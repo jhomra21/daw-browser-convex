@@ -652,7 +652,7 @@ test('the structs the browser host writes at literal offsets have the wasm32 lay
   expect(layout(28)).toBe(-1)
   expect(reported).toEqual([
     // synth: size, oscillators, oscillator stride, noise_enabled, filter_enabled, amp_attack_ms, lfo_enabled, output_gain, output_pan
-    156, 8, 24, 56, 64, 104, 120, 148, 152,
+    164, 8, 24, 56, 64, 104, 120, 148, 152,
     // sampler: size, zone_count, filter_enabled, filter_cutoff_hz, lfo_rate_hz, retrigger
     88, 4, 24, 32, 64, 84,
     // sample zone: size, key_low, tune_cents, round_robin_group, choke_group

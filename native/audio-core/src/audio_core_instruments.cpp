@@ -200,6 +200,16 @@ bool settle_filter(BiquadHistory &history) {
   return true;
 }
 
+// The filter reads its modulation sources and redesigns this often: 16 samples is 0.33 ms at 48 kHz, well inside the 5 ms parameter slew.
+constexpr uint32_t kFilterControlInterval = 16;
+
+dsp::SvfMode synth_filter_mode(uint32_t mode) {
+  return mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS ? dsp::SvfMode::HighPass
+    : mode == DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS ? dsp::SvfMode::BandPass
+    : mode == DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH ? dsp::SvfMode::Notch
+    : dsp::SvfMode::LowPass;
+}
+
 InstrumentVoice new_synth_voice(const InstrumentNodeState &instrument, uint64_t age, const daw_audio_instrument_event &event) {
   uint32_t seed = instrument.synth.seed ^ static_cast<uint32_t>(event.note_id) ^ (event.note * 0x9E3779B1U);
   if (seed == 0) seed = 0xA341316CU;
@@ -242,7 +252,7 @@ bool set_synth_parameter(daw_audio_synth_state &synth, uint32_t target, float va
   if (target == DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN && value >= 0.0F && value <= 1.5F) synth.output_gain = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_PAN && value >= -1.0F && value <= 1.0F) synth.output_pan = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ && value >= 20.0F && value <= 20000.0F) synth.filter_cutoff_hz = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_FILTER_RESONANCE && value >= 0.0001F && value <= 30.0F) synth.filter_resonance = value;
+  else if (target == DAW_AUDIO_SYNTH_PARAMETER_FILTER_RESONANCE && value >= 0.0F && value <= 1.0F) synth.filter_resonance = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_ATTACK_MS && value >= 0.0F && value <= 60000.0F) synth.amp_attack_ms = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_DECAY_MS && value >= 0.0F && value <= 60000.0F) synth.amp_decay_ms = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_SUSTAIN && value >= 0.0F && value <= 1.0F) synth.amp_sustain = value;
@@ -290,24 +300,22 @@ void render_instrument_frame(
       if (!std::isfinite(phase)) phase = 0.0F;
       sample += oscillator_waveform(oscillator.waveform, phase, increment) * oscillator.level;
     }
-    float cutoff = synth.filter_cutoff_hz;
-    cutoff *= std::pow(2.0F, (static_cast<float>(voice.note) - 60.0F) / 12.0F * synth.filter_key_tracking
-      + voice.filter_level * synth.filter_envelope_amount_octaves + lfo * synth.lfo_filter_octaves);
-    cutoff = std::fmax(20.0F, std::fmin(cutoff, static_cast<float>(sample_rate_hz) * 0.45F));
-    const float resonance = synth.filter_resonance;
-    const uint32_t filter_type = synth.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS
-      ? DAW_AUDIO_EQ_BAND_HIGHPASS
-      : synth.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS
-        ? DAW_AUDIO_EQ_BAND_BANDPASS
-        : synth.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH
-          ? DAW_AUDIO_EQ_BAND_NOTCH
-          : DAW_AUDIO_EQ_BAND_LOWPASS;
-    const BiquadCoefficients filter_coefficients = rbj_coefficients(
-      filter_type, cutoff, std::fmax(0.0001F, resonance), 0.0F, sample_rate_hz);
     float filtered = sample;
     if (synth.filter_enabled != 0) {
-      filtered = process_biquad(sample, filter_coefficients, voice.filter_history[0]);
-      if (!settle_filter(voice.filter_history[0])) filtered = 0.0F;
+      // The modulation sources are read, and the filter redesigned, every kFilterControlInterval samples, not on every one.
+      if (voice.filter_countdown == 0) {
+        voice.filter_countdown = kFilterControlInterval;
+        const float nyquist_share = static_cast<float>(sample_rate_hz) * 0.45F;
+        const float cutoff = std::fmax(20.0F, std::fmin(nyquist_share, synth.filter_cutoff_hz
+          * std::pow(2.0F, (static_cast<float>(voice.note) - 60.0F) / 12.0F * synth.filter_key_tracking
+            + voice.filter_level * synth.filter_envelope_amount_octaves + lfo * synth.lfo_filter_octaves)));
+        voice.filter.configure({
+          .mode = synth_filter_mode(synth.filter_mode), .steep = synth.filter_slope == DAW_AUDIO_SYNTH_FILTER_SLOPE_24_DB,
+          .cutoffHz = cutoff, .resonance = synth.filter_resonance, .highpassHz = std::fmin(synth.filter_highpass_hz, nyquist_share)},
+          sample_rate_hz);
+      }
+      --voice.filter_countdown;
+      filtered = voice.filter.process(sample);
     }
     const float amplitude = voice.amp_level * voice.velocity * instrument.expression * synth.output_gain * voice.fade_gain
       * std::fmax(0.0F, 1.0F - lfo * synth.lfo_amplitude);

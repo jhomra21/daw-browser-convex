@@ -45,11 +45,26 @@ inline SvfCoefficients designSvf(SvfMode mode, double frequency, double sampleRa
   return SvfCoefficients{a1, g * a1, g * g * a1, m0, m1, m2};
 }
 
+// Linear inside +-knee, then a tanh knee that approaches +-ceiling smoothly (value and slope match at the knee).
+template <class T>
+inline T softLimit(T value, T knee, T ceiling) {
+  const T magnitude = std::fabs(value);
+  if (magnitude <= knee) return value;
+  const T span = ceiling - knee;
+  return std::copysign(knee + span * std::tanh((magnitude - knee) / span), value);
+}
+
 // Coefficients are an argument of process() so a processor can pass new ones every sample.
 template <class State = float>
 class Svf {
  public:
   void reset() { ic1_ = ic2_ = State(0); }
+
+  // Soft-limits the filter memory, so a resonance with no damping rings at a bounded level instead of growing.
+  void limit(State knee, State ceiling) {
+    ic1_ = softLimit(ic1_, knee, ceiling);
+    ic2_ = softLimit(ic2_, knee, ceiling);
+  }
 
   State process(State input, const SvfCoefficients &c) {
     const State v3 = input - ic2_;

@@ -278,7 +278,7 @@ test('synth instrument codec emits the fixed native default profile', () => {
     parameterTargets: [{ id: 'synth.outputGain', target: 1 }],
   }, () => 0n)
 
-  expect(binary.state.byteLength).toBe(156)
+  expect(binary.state.byteLength).toBe(164)
   const view = new DataView(binary.state.buffer)
   expect(view.getUint32(0, true)).toBe(1)
   expect(view.getFloat32(72, true)).toBe(20_000)

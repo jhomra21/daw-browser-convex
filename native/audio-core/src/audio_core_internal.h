@@ -12,6 +12,7 @@
 #include "dsp/eq_band.h"
 #include "dsp/parameter_smoother.h"
 #include "dsp/polyphase_iir_half_band.h"
+#include "dsp/synth_filter.h"
 
 #include <algorithm>
 #include <array>
@@ -500,7 +501,8 @@ struct InstrumentVoice {
   float filter_release_level = 0.0F;
   float fade_gain = 1.0F;
   PanGains pan_gains{};
-  BiquadHistory filter_history[2]{};
+  dsp::SynthFilter filter{};
+  uint32_t filter_countdown = 0;
   uint32_t amp_stage = 0;
   uint32_t filter_stage = 0;
   bool held = false;
@@ -1380,13 +1382,13 @@ inline constexpr daw_audio_synth_state default_synth_state() {
     },
     .noise_enabled = 0, .noise_level = 0.25F,
     .filter_enabled = 1, .filter_mode = DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS,
-    .filter_cutoff_hz = 12000.0F, .filter_resonance = 0.7F, .filter_key_tracking = 0.0F,
+    .filter_cutoff_hz = 12000.0F, .filter_resonance = 0.0F, .filter_key_tracking = 0.0F,
     .filter_envelope_amount_octaves = 0.0F, .filter_attack_ms = 5.0F, .filter_decay_ms = 150.0F,
     .filter_sustain = 0.0F, .filter_release_ms = 150.0F,
     .amp_attack_ms = 5.0F, .amp_decay_ms = 100.0F, .amp_sustain = 0.8F, .amp_release_ms = 120.0F,
     .lfo_enabled = 0, .lfo_waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .lfo_rate_hz = 5.0F,
     .lfo_pitch_cents = 0.0F, .lfo_filter_octaves = 0.0F, .lfo_amplitude = 0.0F, .lfo_pan = 0.0F,
-    .output_gain = 0.8F, .output_pan = 0.0F,
+    .output_gain = 0.8F, .output_pan = 0.0F, .filter_slope = DAW_AUDIO_SYNTH_FILTER_SLOPE_12_DB, .filter_highpass_hz = 20.0F,
   };
 }
 
@@ -1693,7 +1695,8 @@ void visit_synth(daw_audio_synth_state &to, const daw_audio_synth_state &from, V
     &daw_audio_synth_state::filter_release_ms, &daw_audio_synth_state::amp_attack_ms, &daw_audio_synth_state::amp_decay_ms,
     &daw_audio_synth_state::amp_sustain, &daw_audio_synth_state::amp_release_ms, &daw_audio_synth_state::lfo_rate_hz,
     &daw_audio_synth_state::lfo_pitch_cents, &daw_audio_synth_state::lfo_filter_octaves, &daw_audio_synth_state::lfo_amplitude,
-    &daw_audio_synth_state::lfo_pan, &daw_audio_synth_state::output_gain, &daw_audio_synth_state::output_pan}, visit);
+    &daw_audio_synth_state::lfo_pan, &daw_audio_synth_state::output_gain, &daw_audio_synth_state::output_pan,
+    &daw_audio_synth_state::filter_highpass_hz}, visit);
   for (uint32_t index = 0; index < 2; ++index) {
     visit(to.oscillators[index].level, from.oscillators[index].level);
     visit(to.oscillators[index].detune_cents, oscillator_cents(from.oscillators[index]));

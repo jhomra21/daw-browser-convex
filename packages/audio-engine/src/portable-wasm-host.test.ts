@@ -1414,7 +1414,7 @@ const heldSynth: Extract<AudioCoreInstrumentState, { kind: 'synth' }> = {
     { enabled: true, waveform: 0, level: 0.8, octave: 0, semitone: 0, detuneCents: 0 },
     { enabled: false, waveform: 0, level: 0, octave: 0, semitone: 0, detuneCents: 0 },
   ],
-  noiseEnabled: false, noiseLevel: 0, filterEnabled: false, filterMode: 0, filterCutoffHz: 4000, filterResonance: 0.7,
+  noiseEnabled: false, noiseLevel: 0, filterEnabled: false, filterMode: 0, filterSlope: 0, filterCutoffHz: 4000, filterResonance: 0, filterHighpassHz: 20,
   filterKeyTracking: 0, filterEnvelopeAmountOctaves: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0,
   ampAttackMs: 0, ampDecayMs: 0, ampSustain: 0.8, ampReleaseMs: 1, lfoEnabled: false, lfoWaveform: 0, lfoRateHz: 1,
   lfoPitchCents: 0, lfoFilterOctaves: 0, lfoAmplitude: 0, lfoPan: 0, outputGain: 0.8, outputPan: 0,
@@ -1632,8 +1632,8 @@ const dragged = (values: readonly number[], instrument: DragInstrument) => {
 const steady = (value: number, values: readonly number[], instrument: DragInstrument) =>
   playDragged([instrument(value)], [heldDragKey], dragStepBlocks * (values.length - 1) + dragSettleBlocks)
 
-// Resonance 25 with the cutoff above the tone, so the peak never crosses it.
-const cutoffSynth = (filterCutoffHz: number): typeof heldSynth => ({ ...heldSynth, filterEnabled: true, filterResonance: 25, filterCutoffHz })
+// Resonance 87% (the peak of a Q of 25) with the cutoff above the tone, so the peak never crosses it.
+const cutoffSynth = (filterCutoffHz: number): typeof heldSynth => ({ ...heldSynth, filterEnabled: true, filterResonance: 0.87, filterCutoffHz })
 
 const transposedSynth = (semitone: number): typeof heldSynth => ({
   ...heldSynth, oscillators: [

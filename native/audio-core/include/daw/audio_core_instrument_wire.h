@@ -10,7 +10,7 @@
 
 namespace daw::audio_core_wire {
 
-inline constexpr std::size_t kSynthStateBytes = 156;
+inline constexpr std::size_t kSynthStateBytes = 164;
 inline constexpr std::size_t kSamplerStateBytes = 88;
 inline constexpr std::size_t kSampleZoneBytes = 80;
 
@@ -87,6 +87,8 @@ inline bool DecodeSynthState(
   state.lfo_pan = ReadFloat(bytes.data() + 144);
   state.output_gain = ReadFloat(bytes.data() + 148);
   state.output_pan = ReadFloat(bytes.data() + 152);
+  state.filter_slope = ReadU32(bytes.data() + 156);
+  state.filter_highpass_hz = ReadFloat(bytes.data() + 160);
   *output = state;
   return true;
 }

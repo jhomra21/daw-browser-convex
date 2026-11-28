@@ -11,6 +11,7 @@
 #include "../src/dsp/numeric_safety.h"
 #include "../src/dsp/parameter_smoother.h"
 #include "../src/dsp/svf.h"
+#include "../src/dsp/synth_filter.h"
 
 #include <algorithm>
 #include <chrono>
@@ -1232,6 +1233,143 @@ void filtersSvfPerSampleUpdate() {
   expectAtMost("swept_resonant_svf_stays_bounded", peak, 100.0);
 }
 
+// ---- Synth filter (zero-delay-feedback SVF, 12 or 24 dB, series high-pass) -----------------------------------------------
+
+// The reference is written out again here from the analog prototypes at the pre-warped frequency, not taken from the filter's own design.
+double synthFilterReferenceDb(dsp::SvfMode mode, bool steep, double cutoff, double resonance, double highpass, double rate, double probe) {
+  const auto warp = [rate](double hz) { return std::tan(kPi * hz / rate); };
+  const double x = warp(probe) / warp(cutoff);
+  const double damping = (1.0 - resonance) * (1.0 - resonance);
+  const auto stage = [&](double k) {
+    const std::complex<double> s(0.0, x);
+    const std::complex<double> denominator = s * s + k * s + 1.0;
+    const std::complex<double> numerator = mode == dsp::SvfMode::LowPass ? 1.0 : mode == dsp::SvfMode::HighPass ? s * s : mode == dsp::SvfMode::BandPass ? k * s : s * s + 1.0;
+    return numerator / denominator;
+  };
+  const bool twoStage = steep && (mode == dsp::SvfMode::LowPass || mode == dsp::SvfMode::HighPass);
+  std::complex<double> response = twoStage ? stage(2.0 * std::sin(3.0 * kPi / 8.0)) * stage(2.0 * std::sin(kPi / 8.0) * damping) : stage(std::sqrt(2.0) * damping);
+  if (highpass > 20.0) {
+    const std::complex<double> s(0.0, warp(probe) / warp(highpass));
+    response *= s * s / (s * s + std::sqrt(2.0) * s + 1.0);
+  }
+  return 20.0 * std::log10(std::max(std::abs(response), 1.0e-4));
+}
+
+dsp::SynthFilterSettings synthFilterSettings(dsp::SvfMode mode, bool steep, double cutoff, double resonance, double highpass) {
+  return {.mode = mode, .steep = steep, .cutoffHz = cutoff, .resonance = resonance, .highpassHz = highpass};
+}
+
+void filtersSynthFilterMatchesTheAnalyticResponse() {
+  struct Row { dsp::SvfMode mode; bool steep; const char *name; };
+  const Row rows[] = {
+    {dsp::SvfMode::LowPass, false, "lowpass 12"}, {dsp::SvfMode::LowPass, true, "lowpass 24"},
+    {dsp::SvfMode::HighPass, false, "highpass 12"}, {dsp::SvfMode::HighPass, true, "highpass 24"},
+    {dsp::SvfMode::BandPass, false, "bandpass"}, {dsp::SvfMode::Notch, false, "notch"},
+  };
+  constexpr double rate = 48000.0;
+  for (const Row &row : rows) {
+    double worst = 0.0;
+    for (const double cutoff : {50.0, 1000.0, 8000.0}) {
+      for (const double resonance : {0.0, 0.5, 0.8}) {
+        for (const double highpass : {20.0, 400.0}) {
+          dsp::SynthFilter filter;
+          filter.configure(synthFilterSettings(row.mode, row.steep, cutoff, resonance, highpass), rate);
+          // An impulse small enough to stay inside the filter's linear range at every Q.
+          const int length = 1 << 17;
+          std::vector<std::complex<double>> sums(25, 0.0);
+          for (int n = 0; n < length; ++n) {
+            const double y = filter.process(n == 0 ? 1.0e-3F : 0.0F) / 1.0e-3;
+            for (int i = 0; i <= 24; ++i) sums[i] += y * std::polar(1.0, -2.0 * kPi * (20.0 * std::pow(0.45 * rate / 20.0, i / 24.0)) / rate * n);
+          }
+          for (int i = 0; i <= 24; ++i) {
+            const double probe = 20.0 * std::pow(0.45 * rate / 20.0, i / 24.0);
+            const double measured = 20.0 * std::log10(std::max(std::abs(sums[i]), 1.0e-4));
+            const double reference = synthFilterReferenceDb(row.mode, row.steep, cutoff, resonance, highpass, rate, probe);
+            // Under -40 dB the float input and output of the measurement, not the filter, set the error.
+            if (reference > -40.0) worst = std::max(worst, std::fabs(measured - reference));
+          }
+        }
+      }
+    }
+    std::printf("  %s, 50/1000/8000 Hz, resonance 0/0.5/0.8, high-pass off and 400 Hz: worst %.5f dB from the analytic response (above -40 dB)\n", row.name, worst);
+    expectAtMost("synth_filter_matches_the_analytic_response_db", worst, 0.05);
+  }
+}
+
+// A sine at the cutoff comes out Q times larger: the peak the saved Q of old projects means.
+void filtersSynthFilterPeakIsTheOldQ() {
+  for (const double q : {2.0, 10.0, 30.0}) {
+    const double resonance = 1.0 - std::sqrt(1.0 / (std::sqrt(2.0) * q));
+    dsp::SynthFilter filter;
+    filter.configure(synthFilterSettings(dsp::SvfMode::LowPass, false, 1000.0, resonance, 20.0), 48000.0);
+    double peak = 0.0;
+    for (int n = 0; n < 48000; ++n) {
+      const double y = filter.process(static_cast<float>(1.0e-2 * std::sin(2.0 * kPi * 1000.0 / 48000.0 * n))) / 1.0e-2;
+      if (n > 24000) peak = std::max(peak, std::fabs(y));
+    }
+    expectNear("lowpass_peak_at_the_cutoff_equals_the_old_q", peak, q, 0.02 * q);
+  }
+}
+
+// At 100% there is no damping: a kick keeps ringing, and the limiter in the filter memory holds it under the ceiling.
+void filtersSynthFilterSelfOscillationIsBounded() {
+  for (const bool steep : {false, true}) {
+    dsp::SynthFilter filter;
+    filter.configure(synthFilterSettings(dsp::SvfMode::LowPass, steep, 1000.0, 1.0, 20.0), 48000.0);
+    Lcg rng;
+    double peak = 0.0;
+    double tail = 0.0;
+    bool finite = true;
+    for (int n = 0; n < 48000 * 10; ++n) {
+      const float y = filter.process(n < 1000 ? static_cast<float>(rng.between(-1.0, 1.0)) : 0.0F);
+      finite = finite && std::isfinite(y);
+      peak = std::max(peak, static_cast<double>(std::fabs(y)));
+      if (n >= 48000 * 9) tail = std::max(tail, static_cast<double>(std::fabs(y)));
+    }
+    std::printf("  %s, resonance 100%%: peak %.3f, still ringing at 9 to 10 s: %.3f\n", steep ? "24 dB" : "12 dB", peak, tail);
+    expectTrue("self_oscillation_stays_finite", finite);
+    expectAtMost("self_oscillation_peak_is_bounded", peak, 8.0);
+    expectAtLeast("self_oscillation_keeps_ringing", tail, 0.5);
+  }
+}
+
+// Redesigning only when the cutoff moved by more than the tolerance must not be heard against designing on every sample.
+void filtersSynthFilterSweepHasNoZipper() {
+  constexpr double rate = 48000.0;
+  dsp::SynthFilter cached;
+  dsp::SynthFilter exact(0.0);
+  Lcg rng;
+  double error = 0.0;
+  double signal = 0.0;
+  for (int n = 0; n < 48000 * 2; ++n) {
+    const double cutoff = 100.0 * std::pow(100.0, std::fabs(n / 48000.0 - 1.0) * -1.0 + 1.0);
+    const float x = static_cast<float>(0.1 * rng.between(-1.0, 1.0));
+    cached.configure(synthFilterSettings(dsp::SvfMode::LowPass, true, cutoff, 0.7, 60.0), rate);
+    exact.configure(synthFilterSettings(dsp::SvfMode::LowPass, true, cutoff, 0.7, 60.0), rate);
+    const double a = cached.process(x);
+    const double b = exact.process(x);
+    error += (a - b) * (a - b);
+    signal += b * b;
+  }
+  const double errorDb = 10.0 * std::log10(error / signal + 1.0e-30);
+  std::printf("  cutoff sweep 100 Hz to 10 kHz and back, 24 dB, resonance 70%%: cached vs per-sample design %.1f dB\n", errorDb);
+  expectAtMost("cached_design_is_inaudibly_close_to_a_per_sample_design_db", errorDb, -55.0);
+}
+
+void filtersSynthFilterRecoversFromNonFiniteInput() {
+  dsp::SynthFilter filter;
+  filter.configure(synthFilterSettings(dsp::SvfMode::LowPass, true, 1000.0, 0.5, 100.0), 48000.0);
+  for (int n = 0; n < 200; ++n) filter.process(0.5F);
+  filter.process(std::numeric_limits<float>::quiet_NaN());
+  float last = 0.0F;
+  for (int n = 0; n < 4800; ++n) last = filter.process(0.5F);
+  dsp::SynthFilter fresh;
+  fresh.configure(synthFilterSettings(dsp::SvfMode::LowPass, true, 1000.0, 0.5, 100.0), 48000.0);
+  float reference = 0.0F;
+  for (int n = 0; n < 4800; ++n) reference = fresh.process(0.5F);
+  expectTrue("a_nan_input_leaves_no_memory", std::isfinite(last) && std::fabs(last - reference) < 1.0e-6F);
+}
+
 // ---- LFO -------------------------------------------------------------------------------------------------------
 
 void lfoFastSineAccuracy() {
@@ -1305,6 +1443,11 @@ constexpr Case kCases[] = {
   {"filters", "low_frequency_precision", filtersLowFrequencyPrecision},
   {"filters", "safety", filtersSafety},
   {"filters", "svf_per_sample_update", filtersSvfPerSampleUpdate},
+  {"filters", "synth_filter_matches_the_analytic_response", filtersSynthFilterMatchesTheAnalyticResponse},
+  {"filters", "synth_filter_peak_is_the_old_q", filtersSynthFilterPeakIsTheOldQ},
+  {"filters", "synth_filter_self_oscillation_is_bounded", filtersSynthFilterSelfOscillationIsBounded},
+  {"filters", "synth_filter_sweep_has_no_zipper", filtersSynthFilterSweepHasNoZipper},
+  {"filters", "synth_filter_recovers_from_non_finite_input", filtersSynthFilterRecoversFromNonFiniteInput},
   {"oversampler", "latency_and_dc", oversamplerLatencyAndDc},
   {"oversampler", "passband_and_stopband", oversamplerPassbandAndStopband},
   {"oversampler", "image_rejection", oversamplerImageRejection},

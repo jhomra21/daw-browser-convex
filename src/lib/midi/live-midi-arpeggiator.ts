@@ -239,7 +239,13 @@ export function createLiveMidiArpeggiator<Handle>(
     if (nextKey === configKey) return
     const bpm = Math.max(1, nextConfig.bpm)
 
-    if (bpm !== grid.bpm) anchorGrid(clock.now(), bpm)
+    // With no set held the next press anchors the grid, so a tempo or track change alone does not read (and start) the
+    // audio clock.
+    if (bpm !== grid.bpm) {
+      if (sourceNotes.size > 0) anchorGrid(clock.now(), bpm)
+      else grid = { ...grid, bpm }
+    }
+
     const hadConfig = previousConfig !== undefined
     const trackChanged = hadConfig && previousConfig?.trackId !== nextConfig.trackId
     const wasEnabled = previousConfig?.params?.enabled === true

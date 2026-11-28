@@ -2212,6 +2212,68 @@ void TestPagedInstrumentOutput(const std::uint32_t kind, const float position = 
   assert(paged.instrumentLockedBytes() == 0);
 }
 
+// A live note scheduled for a later block must not hold up a note queued after it for the current one.
+void TestImmediateLiveNoteIsNotDelayedBehindAFutureOne() {
+  using namespace daw::audio_host_macos;
+  constexpr std::uint32_t kFutureBlock = 4;
+  const auto render = [](const bool with_future_note) {
+    AudioHost host;
+    assert(host.Configure({.device_uid = "diagnostic", .sample_rate_hz = 48000,
+      .max_frames_per_block = 128, .channel_count = 2, .revision = 1}));
+    UploadInstrument(host, 3, SampleInstrumentPcm(-2.0F));
+    UploadInstrument(host, 1, SampleInstrumentPcm());
+    UploadInstrument(host, 2, SampleInstrumentPcm(-1.0F));
+    assert(host.PrepareGraphRevision(1, SampleInstrumentGraph(1, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK)).code
+      == GraphRevisionStatusCode::kPrepared);
+    auto state = SampleInstrumentPayload(DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK, 1, true);
+    constexpr std::size_t zones_offset = 28 + daw::audio_core_wire::kSamplerStateBytes;
+    // Pad 0 is MIDI 60 and pad 1 is MIDI 61; their PCM has opposite polarity.
+    WriteLeU32(state, zones_offset + daw::audio_core_wire::kSampleZoneBytes + 8, 61);
+    WriteLeU32(state, zones_offset + daw::audio_core_wire::kSampleZoneBytes + 12, 61);
+    WriteLeU32(state, zones_offset + daw::audio_core_wire::kSampleZoneBytes + 16, 61);
+    assert(host.ConfigureInstrumentStates(state));
+    assert(host.PublishGraphRevision(1).code == GraphRevisionStatusCode::kPublished);
+    assert(host.SetTransport(1, false, 0));
+    assert(host.StartOffline());
+    assert(host.SetTransport(1, true, 0));
+    const auto note_on = [&](const std::uint32_t note, const std::uint32_t frame, const std::uint64_t sequence) {
+      auto event = UrgentTransportRelease(1);
+      WriteLeU32(event, 20, static_cast<std::uint32_t>(sequence));
+      WriteLeU32(event, 32, frame);
+      WriteLeU32(event, 36, static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn));
+      WriteLeU32(event, 44, note);
+      const float velocity = 0.8F;
+      std::memcpy(event.data() + 48, &velocity, sizeof(velocity));
+      assert(host.QueueInstrumentEvents(event));
+    };
+    if (with_future_note) note_on(60, kFutureBlock * 128, 1);
+    note_on(61, 0, 2);
+    std::array<float, 128> silence{}, left{}, right{};
+    const std::array<const float*, 2> input{silence.data(), silence.data()};
+    const std::array<float*, 2> output{left.data(), right.data()};
+    std::vector<float> sums;
+    for (unsigned block = 0; block < 8; ++block) {
+      assert(host.ProcessPlanar(input, output, 128));
+      // The held note keeps the later one from being acknowledged until the cursor passes it.
+      if (with_future_note && block < kFutureBlock) assert(host.appliedUrgentSequence() == 0);
+      if (block == 7) assert(host.appliedUrgentSequence() == 2);
+      float sum = 0;
+      for (const float sample : left) sum += sample;
+      sums.push_back(sum);
+    }
+    host.Stop();
+    host.Teardown();
+    return sums;
+  };
+  const auto alone = render(false);
+  const auto behind = render(true);
+  assert(alone[0] < -0.01F); // The immediate pad sounds in the first block.
+  for (unsigned block = 0; block < kFutureBlock; ++block) assert(behind[block] == alone[block]);
+  bool future_sounded = false;
+  for (unsigned block = kFutureBlock; block < 8; ++block) future_sounded = future_sounded || behind[block] != alone[block];
+  assert(future_sounded); // The held note still plays once its block arrives.
+}
+
 void TestDrumRackPadsUseTheirOwnAssets() {
   using namespace daw::audio_host_macos;
   AudioHost host;
@@ -7261,6 +7323,7 @@ int main(const int argc, const char* const argv[]) {
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER);
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK);
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR);
+  TestImmediateLiveNoteIsNotDelayedBehindAFutureOne();
   TestDrumRackPadsUseTheirOwnAssets();
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 0.05F, 0);
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 0.5F, 0.5F);

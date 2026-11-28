@@ -12,7 +12,7 @@ import { createLiveMidiRouter } from '~/lib/midi/live-midi-router'
 import { shouldUseNativeLiveMidi } from '~/lib/midi/live-midi-backend'
 import { projectMidiProjectTracks, subscribeMidiProjectProjection } from '~/lib/midi/editor-persistence'
 import { createDesktopAudioLifecycleReconciler } from '~/lib/desktop-audio-lifecycle'
-import { createLiveMidiArpeggiator, type LiveMidiArpeggiatorRelease } from '~/lib/midi/live-midi-arpeggiator'
+import { createLiveMidiArpeggiator, type LiveMidiArpeggiatorClock, type LiveMidiArpeggiatorRelease } from '~/lib/midi/live-midi-arpeggiator'
 import { createAuditionReleaseTimerOwnership } from '~/lib/audition-release-timer-ownership'
 
 import type { TimelineSelectionController } from '~/lib/timeline-selection'
@@ -34,15 +34,17 @@ type UseTimelineMidiOverlayOptions = {
   nativeLiveMidi?: {
     isActive: () => boolean
     isAvailable: () => boolean
-    start: (note: { trackId: string; pitch: number; velocity: number }) => NativeLiveMidiNoteHandle | undefined
-    stop: (handle: NativeLiveMidiNoteHandle, force?: boolean) => void
+    start: (note: { trackId: string; pitch: number; velocity: number; songSec?: number }) => NativeLiveMidiNoteHandle | undefined
+    stop: (handle: NativeLiveMidiNoteHandle, force?: boolean, songSec?: number) => void
+    // Whether the host holds an event for a future transport frame: while the transport runs without a loop.
+    canHoldFrames?: () => boolean
     subscribeReset?: (listener: () => void) => () => boolean
   }
   effectsPanelOpen: Accessor<boolean>
   portableLiveMidi?: {
     prepare: () => void
-    start: (note: { trackId: string; pitch: number; velocity: number }) => PortableLiveNoteHandle | undefined
-    stop: (handle: PortableLiveNoteHandle, force?: boolean) => void
+    start: (note: { trackId: string; pitch: number; velocity: number; when?: number }) => PortableLiveNoteHandle | undefined
+    stop: (handle: PortableLiveNoteHandle, force?: boolean, when?: number) => void
   }
 }
 
@@ -58,6 +60,12 @@ type UseTimelineMidiOverlayReturn = {
     isActive: (pitch: number) => boolean
   }
 }
+
+// The native host holds a live event until its frame; a longer lead holds up the notes behind it in its queue.
+const NATIVE_LIVE_LEAD_SEC = 0.05
+
+// One 128-frame render quantum at 44.1 kHz and a little more: the portable host applies an event in the next block.
+const PORTABLE_LIVE_LEAD_SEC = 0.006
 
 type LiveBackendHandle = NativeLiveMidiNoteHandle | PortableLiveNoteHandle
 
@@ -196,11 +204,37 @@ export function useTimelineMidiOverlay(
     && !midiSuspended
     && (requiresNativeAudio || (nativeMidiReady && shouldUseNativeLiveMidi(native)))
 
-  // Every note, played or arpeggiated, goes to the native host or to the portable session; neither is timed from here.
+  // The arp's audio clock. The portable session plays on the audio context, so its time is the context's and the song
+  // position the engine clock's. The native host has no context here: its notes are placed by song position (the
+  // host holds an event for its transport frame), so time only paces the timer and the position is the published
+  // playhead. The portable host takes an event only in the next render block; the native one holds it, over IPC.
+  const liveClock: LiveMidiArpeggiatorClock = {
+    now: () => {
+      if (usesNativeLiveMidi(options.nativeLiveMidi)) return performance.now() / 1000
+      // Before the context exists the audio clock reads 0, which would anchor a fresh set's grid at the wrong time.
+      options.audioEngine.ensureAudio()
+
+      return options.audioEngine.currentTime
+    },
+    songBeat: () => {
+      if (!options.isPlaying()) return undefined
+      const songSec = usesNativeLiveMidi(options.nativeLiveMidi) ? options.playheadSec() : options.audioEngine.currentTimelineSec
+
+      return songSec * options.bpm() / 60
+    },
+    leadSec: () => usesNativeLiveMidi(options.nativeLiveMidi)
+      ? options.nativeLiveMidi.canHoldFrames?.() ? NATIVE_LIVE_LEAD_SEC : 0
+      : PORTABLE_LIVE_LEAD_SEC,
+  }
+
+  const songSecOfBeat = (songBeat: number | undefined) => songBeat === undefined ? undefined : songBeat * 60 / options.bpm()
+
+  // Every note, played or arpeggiated, goes to the native host or to the portable session. An arp step carries its audio
+  // time and song position; the backend places it inside the block (portable) or at the transport frame (native).
   const liveNoteBackend = {
-    start: (note: { trackId: string; pitch: number; velocity: number }): LiveBackendHandle | undefined => {
+    start: (note: { trackId: string; pitch: number; velocity: number; when?: number; at?: number; songBeat?: number }): LiveBackendHandle | undefined => {
       if (usesNativeLiveMidi(options.nativeLiveMidi)) {
-        const handle = options.nativeLiveMidi.start(note)
+        const handle = options.nativeLiveMidi.start({ trackId: note.trackId, pitch: note.pitch, velocity: note.velocity, songSec: songSecOfBeat(note.songBeat) })
 
         if (handle) return handle
       }
@@ -210,19 +244,19 @@ export function useTimelineMidiOverlay(
       options.audioEngine.ensureAudio()
       bestEffort(options.audioEngine.resume(), 'the note starts without waiting for the context to resume')
 
-      return options.portableLiveMidi?.start(note)
+      return options.portableLiveMidi?.start({ trackId: note.trackId, pitch: note.pitch, velocity: note.velocity, when: note.at ?? note.when })
     },
     stop: (handle: LiveBackendHandle, release: LiveMidiArpeggiatorRelease = {}) => {
       const force = release.force === true
 
-      if (handle.backend === 'native') options.nativeLiveMidi?.stop(handle, force)
-      else options.portableLiveMidi?.stop(handle, force)
+      if (handle.backend === 'native') options.nativeLiveMidi?.stop(handle, force, songSecOfBeat(release.songBeat))
+      else options.portableLiveMidi?.stop(handle, force, release.when)
     },
   }
 
   const liveArpeggiator = createLiveMidiArpeggiator<LiveBackendHandle>({
     ...liveNoteBackend,
-    isPlaying: options.isPlaying,
+    clock: liveClock,
     getConfig: () => {
       const trackId = resolveTargetTrackId()
 
@@ -265,7 +299,7 @@ export function useTimelineMidiOverlay(
 
       const auditionArpeggiator = createLiveMidiArpeggiator<LiveBackendHandle>({
         ...liveNoteBackend,
-        isPlaying: options.isPlaying,
+        clock: liveClock,
         getConfig: () => ({
           trackId,
           params: options.audioEngine.instruments.getTrackArpeggiator(trackId),

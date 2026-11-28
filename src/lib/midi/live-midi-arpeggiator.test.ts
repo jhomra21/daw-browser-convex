@@ -22,13 +22,19 @@ const params = (overrides: Partial<{
   ...overrides,
 })
 
-const createHarness = (initialParams = params()) => {
+type HarnessOptions = {
+  // Extra milliseconds a timer fires after its time, by the order it fires in.
+  lateness?: (timer: number) => number
+}
+
+const createHarness = (initialParams = params(), harnessOptions: HarnessOptions = {}) => {
   let now = 0
+  let firedTimers = 0
   let nextTimerId = 1
   const timers = new Map<number, { callback: () => void; at: number }>()
   const started: Array<{ pitch: number; velocity: number }> = []
   const startTimes: Array<number | undefined> = []
-  const startedAt: number[] = []
+  const startBeats: Array<number | undefined> = []
   const stopped: Array<{ id: number; force: LiveMidiArpeggiatorRelease | undefined }> = []
 
   const scheduler: LiveMidiArpeggiatorScheduler = {
@@ -45,18 +51,22 @@ const createHarness = (initialParams = params()) => {
   }
 
   let config = { trackId: 'track-1', params: initialParams, bpm: 60 }
-  let playing = false
+  // The song position is the transport origin plus the time played since, as the engine clock reports it.
+  let transport: { originSec: number; originBeat: number } | undefined
   let nextHandle = 1
 
   const arp = createLiveMidiArpeggiator<number>({
     getConfig: () => config,
     scheduler,
-    now: () => now,
-    isPlaying: () => playing,
-    start: ({ pitch, velocity, when }) => {
+    clock: {
+      now: () => now / 1000,
+      leadSec: () => 0.006,
+      songBeat: () => transport && transport.originBeat + (now / 1000 - transport.originSec) * config.bpm / 60,
+    },
+    start: ({ pitch, velocity, when, at, songBeat }) => {
       started.push({ pitch, velocity })
-      startedAt.push(now)
-      startTimes.push(when)
+      startTimes.push(at ?? when)
+      startBeats.push(songBeat)
 
       return nextHandle++
     },
@@ -68,7 +78,8 @@ const createHarness = (initialParams = params()) => {
     let next = [...timers.entries()].sort((left, right) => left[1].at - right[1].at)[0]
 
     while (next && next[1].at <= target) {
-      now = Math.max(now, next[1].at)
+      now = Math.max(now, next[1].at + (harnessOptions.lateness?.(firedTimers) ?? 0))
+      firedTimers += 1
       timers.delete(next[0])
       next[1].callback()
       next = [...timers.entries()].sort((left, right) => left[1].at - right[1].at)[0]
@@ -81,11 +92,19 @@ const createHarness = (initialParams = params()) => {
     arp,
     started,
     startTimes,
-    startedAt,
+    startBeats,
     stopped,
     setParams: (nextParams: typeof initialParams) => { config = { ...config, params: nextParams } },
-    setPlaying: (value: boolean) => { playing = value },
-    setBpm: (bpm: number) => { config = { ...config, bpm } },
+    setPlaying: (value: boolean) => { transport = value ? { originSec: now / 1000, originBeat: 0 } : undefined },
+    locate: (beat: number) => { transport = { originSec: now / 1000, originBeat: beat } },
+    now: () => now,
+    // Audio time of each started note in whole milliseconds.
+    startedAtMs: () => startTimes.map((time) => Math.round((time ?? Number.NaN) * 1000)),
+    // The transport reports a continuous beat across a tempo change.
+    setBpm: (bpm: number) => {
+      transport = transport && { originSec: now / 1000, originBeat: transport.originBeat + (now / 1000 - transport.originSec) * config.bpm / 60 }
+      config = { ...config, bpm }
+    },
     setTrack: (trackId: string) => { config = { ...config, trackId } },
     advance,
   }
@@ -280,7 +299,7 @@ describe('live MIDI arpeggiator', () => {
     for (let index = 0; index < 120; index += 1) harness.advance(500 + (index % 3) * 7)
     harness.advance(2_000)
     expect(harness.started.length).toBeGreaterThan(100)
-    expect(harness.startedAt.every((at, index) => at === index * 500)).toBe(true)
+    expect(harness.startTimes.every((at, index) => at === index * 0.5)).toBe(true)
   })
 
   test('adding and releasing keys keeps the pattern position', () => {
@@ -295,7 +314,7 @@ describe('live MIDI arpeggiator', () => {
     harness.advance(1_000)
     harness.advance(1_000)
     expect(harness.started.map((note) => note.pitch)).toEqual([60, 64, 67, 67, 64])
-    expect(harness.startedAt).toEqual([0, 1_000, 2_000, 3_000, 4_000])
+    expect(harness.startedAtMs()).toEqual([0, 1_000, 2_000, 3_000, 4_000])
   })
 
   test('hold extends while keys are down and the next chord after every key is up replaces it', () => {
@@ -334,7 +353,7 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.arp.noteOn(62, 1)).toBeUndefined()
     harness.advance(3_000)
     expect(harness.started.slice(8).map((note) => note.pitch)).toEqual([67, 60, 64])
-    expect(harness.startedAt).toEqual(harness.startedAt.map((_, index) => index * 1_000))
+    expect(harness.startedAtMs()).toEqual(harness.startedAtMs().map((_, index) => index * 1_000))
     harness.arp.noteOff(c)
     harness.arp.noteOn(62, 1)
     harness.advance(1_000)
@@ -363,7 +382,7 @@ describe('live MIDI arpeggiator', () => {
     harness.arp.noteOn(64, 1)
     harness.advance(0)
     harness.advance(1_000)
-    expect(harness.startedAt).toEqual([2_300, 3_300, 3_700, 4_700])
+    expect(harness.startedAtMs()).toEqual([2_300, 3_300, 3_700, 4_700])
   })
 
   test('stopped transport: keys added to a running set keep its grid', () => {
@@ -373,7 +392,7 @@ describe('live MIDI arpeggiator', () => {
     harness.advance(400)
     harness.arp.noteOn(64, 1)
     harness.advance(1_600)
-    expect(harness.startedAt).toEqual([0, 1_000, 2_000])
+    expect(harness.startedAtMs()).toEqual([0, 1_000, 2_000])
   })
 
   test('playing transport: a fresh set waits for the next rate-grid beat', () => {
@@ -382,11 +401,11 @@ describe('live MIDI arpeggiator', () => {
     harness.arp.configure()
     harness.advance(2_300)
     harness.arp.noteOn(60, 1)
-    harness.advance(699)
-    expect(harness.startedAt).toEqual([])
-    harness.advance(1)
-    harness.advance(1_000)
-    expect(harness.startedAt).toEqual([3_000, 4_000])
+    // The step is handed over just ahead of its audio time, never before the lead.
+    harness.advance(693)
+    expect(harness.started).toEqual([])
+    harness.advance(1_007)
+    expect(harness.startedAtMs()).toEqual([3_000, 4_000])
   })
 
   test('turning hold off drops the keys it was keeping', () => {
@@ -399,5 +418,72 @@ describe('live MIDI arpeggiator', () => {
     const count = harness.started.length
     harness.advance(3_000)
     expect(harness.started.length).toBe(count)
+  })
+
+  describe('on the song grid', () => {
+    const FRAME_RATE = 48_000
+    const frames = (seconds: number | undefined) => Math.round((seconds ?? Number.NaN) * FRAME_RATE)
+
+    const play = (harness: ReturnType<typeof createHarness>, until: number, step = 5) => {
+      for (let at = 0; at < until; at += step) harness.advance(step)
+    }
+
+    const chord = (harness: ReturnType<typeof createHarness>) => {
+      harness.setPlaying(true)
+      harness.arp.configure()
+
+      for (const pitch of [60, 64, 67]) harness.arp.noteOn(pitch, 1)
+    }
+
+    test('1/16 at 120 bpm over 4 bars: every step and gate release is on its exact frame with no drift or jitter', () => {
+      const harness = createHarness(params({ rate: '1/16', gate: 0.8, hold: false }), { lateness: (timer) => (timer * 7) % 5 })
+      harness.setBpm(120)
+      chord(harness)
+      play(harness, 8_000)
+      const steps = 64
+      const stepFrames = 6_000
+      expect(harness.started.slice(0, steps).map((note) => note.pitch)).toEqual(Array.from({ length: steps }, (_, index) => [60, 64, 67][index % 3]))
+      expect(harness.startTimes.slice(0, steps).map(frames)).toEqual(Array.from({ length: steps }, (_, index) => index * stepFrames))
+      expect(harness.startBeats.slice(0, steps)).toEqual(Array.from({ length: steps }, (_, index) => index / 4))
+      const releases = harness.stopped.slice(0, steps).map((stop) => frames(stop.force?.when))
+      expect(releases).toEqual(Array.from({ length: steps }, (_, index) => index * stepFrames + 4_800))
+    })
+
+    test('a tempo change keeps the song grid: every step once, spaced by the new tempo', () => {
+      const harness = createHarness(params({ rate: '1/16', gate: 0.5, hold: false }), { lateness: (timer) => timer % 4 })
+      harness.setBpm(120)
+      chord(harness)
+      play(harness, 1_000)
+      harness.setBpm(90)
+      harness.arp.configure()
+      play(harness, 3_000)
+      const beats = harness.startBeats.map((beat) => beat ?? Number.NaN)
+      expect(beats).toEqual(Array.from({ length: beats.length }, (_, index) => index / 4))
+      const seconds = harness.startTimes.map((time) => time ?? Number.NaN)
+      const changeIndex = beats.findIndex((_, index) => index > 0 && seconds[index]! - seconds[index - 1]! > 0.14)
+      expect(changeIndex).toBeGreaterThan(6)
+
+      for (let index = changeIndex; index < beats.length; index += 1) {
+        expect(frames(seconds[index]! - seconds[index - 1]!)).toBe(frames(0.25 * 60 / 90))
+      }
+    })
+
+    test('a locate while playing re-syncs to the song grid without a double or skipped step', () => {
+      const harness = createHarness(params({ rate: '1/16', gate: 0.5, hold: false }))
+      harness.setBpm(120)
+      chord(harness)
+      play(harness, 1_000)
+      const before = harness.started.length
+      harness.locate(40.1)
+      play(harness, 1_000)
+      const beats = harness.startBeats.map((beat) => beat ?? Number.NaN)
+      expect(beats.slice(0, before)).toEqual(Array.from({ length: before }, (_, index) => index / 4))
+      expect(beats.slice(before)).toEqual(Array.from({ length: beats.length - before }, (_, index) => 40.25 + index / 4))
+      harness.locate(2.1)
+      play(harness, 600)
+      expect(harness.startBeats.slice(beats.length).map((beat) => beat ?? Number.NaN)).toEqual(
+        Array.from({ length: harness.startBeats.length - beats.length }, (_, index) => 2.25 + index / 4),
+      )
+    })
   })
 })

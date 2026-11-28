@@ -10,7 +10,7 @@ export const synthFilterQ = (resonance: number) => 1 / (Math.SQRT2 * (1 - resona
 // cutoff is Q). A Q under Butterworth was a droop the new knob cannot draw; it lands on 0.
 export const synthResonanceForOldQ = (q: number) => clamp(1 - Math.sqrt(1 / (Math.SQRT2 * q)), 0, 1)
 
-export type SynthFilterShape = {
+export type SynthFilterCurve = {
   mode: SynthFilterMode
   slope: 12 | 24
   frequencyHz: number
@@ -38,17 +38,17 @@ const SECOND_STAGE_DAMPING = 2 * Math.sin(Math.PI / 8)
  * The exact magnitude response of the Synth filter at `frequencyHz`: the main stage (two stages for the 24 dB low-pass and
  * high-pass; the band-pass and notch are always 12 dB) times the series 12 dB Butterworth high-pass, which is off at 20 Hz.
  */
-export const synthFilterMagnitude = (shape: SynthFilterShape, frequencyHz: number, sampleRateHz: number) => {
+export const synthFilterMagnitude = (curve: SynthFilterCurve, frequencyHz: number, sampleRateHz: number) => {
   const warp = (hz: number) => Math.tan(Math.PI * Math.min(hz, 0.499 * sampleRateHz) / sampleRateHz)
-  const x = warp(frequencyHz) / warp(shape.frequencyHz)
-  const damping = (1 - shape.resonance) ** 2
-  const twoStage = shape.slope === 24 && (shape.mode === 'lowpass' || shape.mode === 'highpass')
+  const x = warp(frequencyHz) / warp(curve.frequencyHz)
+  const damping = (1 - curve.resonance) ** 2
+  const twoStage = curve.slope === 24 && (curve.mode === 'lowpass' || curve.mode === 'highpass')
 
   const main = twoStage
-    ? stageMagnitude(shape.mode, x, FIRST_STAGE_DAMPING) * stageMagnitude(shape.mode, x, SECOND_STAGE_DAMPING * damping)
-    : stageMagnitude(shape.mode, x, Math.SQRT2 * damping)
+    ? stageMagnitude(curve.mode, x, FIRST_STAGE_DAMPING) * stageMagnitude(curve.mode, x, SECOND_STAGE_DAMPING * damping)
+    : stageMagnitude(curve.mode, x, Math.SQRT2 * damping)
 
-  const highpass = shape.highpassHz <= 20 ? 1 : stageMagnitude('highpass', warp(frequencyHz) / warp(shape.highpassHz), Math.SQRT2)
+  const highpass = curve.highpassHz <= 20 ? 1 : stageMagnitude('highpass', warp(frequencyHz) / warp(curve.highpassHz), Math.SQRT2)
 
   return main * highpass
 }

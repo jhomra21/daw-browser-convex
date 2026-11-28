@@ -1,4 +1,4 @@
-import { clamp, synthFilterMagnitude, type SynthEnvelopeParams, type SynthFilterShape, type SynthWave } from '@daw-browser/shared'
+import { clamp, synthFilterMagnitude, type SynthEnvelopeParams, type SynthFilterCurve, type SynthWave } from '@daw-browser/shared'
 
 const pathFromPoints = (points: readonly [number, number][]) => (
   points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ')
@@ -58,7 +58,7 @@ export function createSynthEnvelopePath(
 }
 
 export function createSynthFilterResponsePath(
-  shape: SynthFilterShape,
+  curve: SynthFilterCurve,
   width: number,
   height: number,
 ): string {
@@ -73,7 +73,7 @@ export function createSynthFilterResponsePath(
   for (let index = 0; index <= steps; index += 1) {
     const fraction = index / steps
     const sampleFrequencyHz = Math.exp(logMin + (logMax - logMin) * fraction)
-    const magnitudeDb = 20 * Math.log10(synthFilterMagnitude(shape, sampleFrequencyHz, 48_000))
+    const magnitudeDb = 20 * Math.log10(synthFilterMagnitude(curve, sampleFrequencyHz, 48_000))
     const x = padding + fraction * (width - padding * 2)
     const y = padding + (clamp(magnitudeDb, -48, 18) - 18) / -66 * (height - padding * 2)
     points.push([x, y])

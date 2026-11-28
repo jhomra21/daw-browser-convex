@@ -8,7 +8,7 @@ import type { Scenario } from '../harness'
 import type { InstrumentNote } from '../render-instrument'
 import type { SynthParamsUpdate } from '../../../packages/shared/src/synth-params'
 import { synthFilterMagnitude, synthResonanceForOldQ } from '../../../packages/shared/src/synth-filter'
-import type { SynthFilterShape } from '../../../packages/shared/src/synth-filter'
+import type { SynthFilterCurve } from '../../../packages/shared/src/synth-filter'
 
 // A pitch and the detune on it that put the oscillator on exactly `frequencyHz` (the synth's note table is 12-TET at A4 = 440 Hz).
 const tuned = (frequencyHz: number) => {
@@ -157,7 +157,8 @@ const filterResponse: Scenario = {
     const frames = 10 * h.rate
     const notes = [{ frame: 0, pitch: 60, velocity: 1 }]
     const flat = (await h.renderInstrument(instruments.synth({ ...bare, ...noiseVoice }), { frames, notes }))[0]
-    const shapes: SynthFilterShape[] = [
+
+    const curves: SynthFilterCurve[] = [
       { mode: 'lowpass', slope: 12, frequencyHz: 1000, resonance: 0, highpassHz: 20 },
       { mode: 'lowpass', slope: 24, frequencyHz: 1000, resonance: 0.5, highpassHz: 20 },
       { mode: 'highpass', slope: 12, frequencyHz: 1000, resonance: 0.5, highpassHz: 20 },
@@ -168,15 +169,15 @@ const filterResponse: Scenario = {
       { mode: 'lowpass', slope: 24, frequencyHz: 8000, resonance: 0, highpassHz: 1000 },
     ]
 
-    for (const shape of shapes) {
-      const filter = { enabled: true, mode: shape.mode, slope: shape.slope, frequencyHz: shape.frequencyHz, resonance: shape.resonance, highpassHz: shape.highpassHz }
+    for (const curve of curves) {
+      const filter = { enabled: true, mode: curve.mode, slope: curve.slope, frequencyHz: curve.frequencyHz, resonance: curve.resonance, highpassHz: curve.highpassHz }
       const filtered = (await h.renderInstrument(instruments.synth({ ...bare, ...noiseVoice, filter }), { frames, notes }))[0]
-      const analyticDb = (hz: number) => 20 * Math.log10(synthFilterMagnitude(shape, hz, h.rate))
+      const analyticDb = (hz: number) => 20 * Math.log10(synthFilterMagnitude(curve, hz, h.rate))
       const frequencies = [100, 300, 700, 1000, 1400, 3000, 6000, 10000].filter((hz) => analyticDb(hz) > -40)
       const measured = gainsDb(filtered, flat, h.rate, size, frequencies)
       const worst = Math.max(...measured.map((db, index) => Math.abs(db - analyticDb(frequencies[index]))))
 
-      h.atMost(`${shape.mode} ${shape.slope} dB, fc ${shape.frequencyHz} Hz, resonance ${shape.resonance}, high-pass ${shape.highpassHz} Hz: worst gap to the analytic response over ${frequencies.length} points`, worst, 0.75, 'dB', 'S4')
+      h.atMost(`${curve.mode} ${curve.slope} dB, fc ${curve.frequencyHz} Hz, resonance ${curve.resonance}, high-pass ${curve.highpassHz} Hz: worst gap to the analytic response over ${frequencies.length} points`, worst, 0.75, 'dB', 'S4')
     }
   },
 }

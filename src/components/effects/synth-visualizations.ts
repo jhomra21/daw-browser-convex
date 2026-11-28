@@ -4,7 +4,21 @@ const pathFromPoints = (points: readonly [number, number][]) => (
   points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ')
 )
 
-export function createSynthWavePath(wave: SynthWave, width: number, height: number): string {
+// The classic wave at `morph` 0; the shaped waves are the ones native/audio-core/src/dsp/synth_oscillator.h renders, before band-limiting.
+const waveValue = (wave: SynthWave, phase: number, morph: number) => {
+  if (wave === 'sine') return Math.sin(phase * Math.PI * 2)
+
+  if (wave === 'square') return phase < 0.5 - 0.45 * morph ? 1 : -1
+
+  const saw = (cycle: number) => cycle * 2 - 1
+
+  if (wave === 'sawtooth') return saw(phase) - morph * saw((phase + 0.5) % 1)
+  const peak = 0.5 + 0.45 * morph
+
+  return phase < peak ? -1 + 2 * phase / peak : 1 - 2 * (phase - peak) / (1 - peak)
+}
+
+export function createSynthWavePath(wave: SynthWave, width: number, height: number, morph = 0): string {
   const padding = 4
   const steps = 64
   const middle = height / 2
@@ -14,17 +28,9 @@ export function createSynthWavePath(wave: SynthWave, width: number, height: numb
   for (let index = 0; index <= steps; index += 1) {
     const phase = index / steps
 
-    const value = wave === 'sine'
-      ? Math.sin(phase * Math.PI * 2)
-      : wave === 'square'
-        ? (phase < 0.5 ? 1 : -1)
-        : wave === 'sawtooth'
-          ? phase * 2 - 1
-          : 1 - 4 * Math.abs(phase - 0.5)
-
     points.push([
       padding + phase * (width - padding * 2),
-      middle - value * amplitude,
+      middle - waveValue(wave, phase, morph) * amplitude,
     ])
   }
 

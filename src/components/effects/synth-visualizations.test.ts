@@ -18,6 +18,19 @@ describe('synth visualizations', () => {
     expect(sine).not.toBe(square)
   })
 
+  test('draws Shape as the core renders it: a narrower pulse, a saw leaning into a square, a triangle leaning into a saw', () => {
+    const heights = (path: string) => Array.from(path.matchAll(/[ML][\d.]+,([\d.]+)/g), (match) => Number(match[1]))
+    const high = (path: string) => heights(path).filter((y) => y < 20).length
+    const peakIndex = (path: string) => heights(path).indexOf(Math.min(...heights(path)))
+
+    expect(createSynthWavePath('square', 120, 40, 0)).toBe(createSynthWavePath('square', 120, 40))
+    expect(high(createSynthWavePath('square', 120, 40, 1))).toBeLessThan(high(createSynthWavePath('square', 120, 40, 0)) / 4)
+    expect(createSynthWavePath('sine', 120, 40, 1)).toBe(createSynthWavePath('sine', 120, 40, 0))
+    expect(createSynthWavePath('sawtooth', 120, 40, 1)).not.toBe(createSynthWavePath('sawtooth', 120, 40, 0))
+    // The triangle's peak moves from the middle of the cycle toward its end.
+    expect(peakIndex(createSynthWavePath('triangle', 120, 40, 1))).toBeGreaterThan(peakIndex(createSynthWavePath('triangle', 120, 40, 0)))
+  })
+
   test('includes attack, decay, sustain, and release envelope stages', () => {
     expect(createSynthEnvelopePath(
       { attackSec: 0.1, decaySec: 0.2, sustain: 0.4, releaseSec: 0.3 },

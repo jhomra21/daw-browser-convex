@@ -4,6 +4,7 @@ import type {
   SynthAutomationParameterId,
   SynthEnvelopeParams,
   SynthFilterMode,
+  SynthFilterShape,
   SynthOscillatorParams,
   SynthParams,
   SynthParamsUpdate,
@@ -124,11 +125,11 @@ function EnvelopePreview(props: { envelope: SynthEnvelopeParams; color: string }
   )
 }
 
-function FilterPreview(props: { mode: SynthFilterMode; frequencyHz: number; q: number }) {
+function FilterPreview(props: { shape: SynthFilterShape }) {
   return (
     <svg class="h-9 w-full" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">
       <line class="stroke-border" x1="6" y1="18" x2="234" y2="18" stroke-width="1" />
-      <path d={createSynthFilterResponsePath(props.mode, props.frequencyHz, props.q, 240, 36)} stroke="#c084fc" stroke-width="2" fill="none" />
+      <path d={createSynthFilterResponsePath(props.shape, 240, 36)} stroke="#c084fc" stroke-width="2" fill="none" />
     </svg>
   )
 }
@@ -286,6 +287,16 @@ function FilterPanel(props: {
         <div class="flex items-center gap-1">
           <NativeSelect
             class="h-6 max-w-15 border border-border bg-muted px-1 text-2xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            ariaLabel="Filter slope"
+            disabled={props.disabled}
+            value={String(props.params.filter.slope)}
+            onChange={(value) => props.onChange({ filter: { slope: value === '24' ? 24 : 12 } })}
+          >
+            <option value="12">12 dB</option>
+            <option value="24">24 dB</option>
+          </NativeSelect>
+          <NativeSelect
+            class="h-6 max-w-15 border border-border bg-muted px-1 text-2xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             ariaLabel="Filter mode"
             disabled={props.disabled}
             value={props.params.filter.mode}
@@ -303,10 +314,11 @@ function FilterPanel(props: {
       )}
     >
       <div class="flex h-full flex-col gap-1.5">
-        <div class={cn('border-y border-border/60 bg-background/40', !props.params.filter.enabled && 'opacity-50')}><FilterPreview mode={props.params.filter.mode} frequencyHz={props.params.filter.frequencyHz} q={props.params.filter.q} /></div>
-        <div class="grid grid-cols-4 gap-1 justify-items-center">
+        <div class={cn('border-y border-border/60 bg-background/40', !props.params.filter.enabled && 'opacity-50')}><FilterPreview shape={{ mode: props.params.filter.mode, slope: props.params.filter.slope, frequencyHz: props.params.filter.frequencyHz, resonance: props.params.filter.resonance, highpassHz: props.params.filter.highpassHz }} /></div>
+        <div class="grid grid-cols-5 gap-1 justify-items-center">
           <SynthKnob label="Cutoff" value={props.params.filter.frequencyHz} valueLabel={formatFrequency(props.params.filter.frequencyHz)} resetValue={props.defaults.filter.frequencyHz} {...SYNTH_PARAMETER_LIMITS.filterFrequencyHz} step={1} logarithmic parameterId="filter.frequency" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(frequencyHz) => props.onChange({ filter: { frequencyHz } })} />
-          <SynthKnob label="Resonance" visibleLabel="Q" value={props.params.filter.q} valueLabel={props.params.filter.q.toFixed(2)} resetValue={props.defaults.filter.q} {...SYNTH_PARAMETER_LIMITS.filterQ} step={0.01} logarithmic parameterId="filter.q" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(q) => props.onChange({ filter: { q } })} />
+          <SynthKnob label="Resonance" visibleLabel="Res" value={props.params.filter.resonance} valueLabel={formatPercent(props.params.filter.resonance)} resetValue={props.defaults.filter.resonance} {...SYNTH_PARAMETER_LIMITS.filterResonance} step={0.01} parameterId="filter.q" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(resonance) => props.onChange({ filter: { resonance } })} />
+          <SynthKnob label="High-pass frequency" visibleLabel="HP" value={props.params.filter.highpassHz} valueLabel={props.params.filter.highpassHz <= SYNTH_PARAMETER_LIMITS.filterHighpassHz.min ? 'Off' : formatFrequency(props.params.filter.highpassHz)} resetValue={props.defaults.filter.highpassHz} {...SYNTH_PARAMETER_LIMITS.filterHighpassHz} step={1} logarithmic disabled={filterDisabled()} onValueChange={(highpassHz) => props.onChange({ filter: { highpassHz } })} />
           <SynthKnob label="Key tracking" visibleLabel="Key" value={props.params.filter.keyTracking} valueLabel={formatPercent(props.params.filter.keyTracking)} resetValue={props.defaults.filter.keyTracking} {...SYNTH_PARAMETER_LIMITS.filterKeyTracking} step={0.01} disabled={filterDisabled()} onValueChange={(keyTracking) => props.onChange({ filter: { keyTracking } })} />
           <SynthKnob label="Envelope amount" visibleLabel="Env" value={props.params.filter.envelopeAmountOctaves} valueLabel={formatOctaves(props.params.filter.envelopeAmountOctaves)} resetValue={props.defaults.filter.envelopeAmountOctaves} {...SYNTH_PARAMETER_LIMITS.filterEnvelopeAmountOctaves} step={0.01} bipolar parameterId="filter.envAmount" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(envelopeAmountOctaves) => props.onChange({ filter: { envelopeAmountOctaves } })} />
         </div>

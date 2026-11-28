@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test'
+import type { SynthFilterMode, SynthFilterShape } from '@daw-browser/shared'
 import {
   createSynthEnvelopePath,
   createSynthFilterResponsePath,
   createSynthWavePath,
 } from './synth-visualizations'
+
+const shape = (mode: SynthFilterMode, frequencyHz: number): SynthFilterShape => ({ mode, slope: 12, frequencyHz, resonance: 0, highpassHz: 20 })
 
 describe('synth visualizations', () => {
   test('draws distinct mathematical waveform paths', () => {
@@ -43,17 +46,26 @@ describe('synth visualizations', () => {
   })
 
   test('changes the static filter response with filter mode and cutoff', () => {
-    const lowpass = createSynthFilterResponsePath('lowpass', 1000, 0.7, 240, 60)
-    const highpass = createSynthFilterResponsePath('highpass', 1000, 0.7, 240, 60)
-    const openLowpass = createSynthFilterResponsePath('lowpass', 12_000, 0.7, 240, 60)
+    const lowpass = createSynthFilterResponsePath(shape('lowpass', 1000), 240, 60)
+    const highpass = createSynthFilterResponsePath(shape('highpass', 1000), 240, 60)
+    const openLowpass = createSynthFilterResponsePath(shape('lowpass', 12_000), 240, 60)
 
     expect(lowpass).not.toBe(highpass)
     expect(lowpass).not.toBe(openLowpass)
   })
 
+  test('draws the 24 dB slope, the resonance peak and the series high-pass', () => {
+    const base = shape('lowpass', 1000)
+    const path = (updates: Partial<SynthFilterShape>) => createSynthFilterResponsePath({ ...base, ...updates }, 240, 60)
+
+    expect(path({ slope: 24 })).not.toBe(path({}))
+    expect(path({ resonance: 0.8 })).not.toBe(path({}))
+    expect(path({ highpassHz: 400 })).not.toBe(path({}))
+  })
+
   test('draws low-pass and high-pass responses in opposite directions', () => {
-    const lowpass = createSynthFilterResponsePath('lowpass', 1000, 0.7, 240, 60)
-    const highpass = createSynthFilterResponsePath('highpass', 1000, 0.7, 240, 60)
+    const lowpass = createSynthFilterResponsePath(shape('lowpass', 1000), 240, 60)
+    const highpass = createSynthFilterResponsePath(shape('highpass', 1000), 240, 60)
     const yCoordinates = (path: string) => path.match(/,(\d+\.\d+)/g)?.map((match) => Number(match.slice(1))) ?? []
     const lowpassY = yCoordinates(lowpass)
     const highpassY = yCoordinates(highpass)

@@ -25,7 +25,7 @@ describe('synth parameter contract', () => {
       version: 999,
       oscillators: [{ wave: 'invalid', octave: 9.5, semitone: -15.5, detuneCents: Infinity, level: -1 }],
       ampEnvelope: { attackSec: NaN, decaySec: 100, sustain: -1, releaseSec: Infinity },
-      filter: { frequencyHz: 99999, q: -4, keyTracking: 2, envelopeAmountOctaves: -9, envelope: { attackSec: -1 } },
+      filter: { frequencyHz: 99999, slope: 36, resonance: -4, highpassHz: 5, keyTracking: 2, envelopeAmountOctaves: -9, envelope: { attackSec: -1 } },
       lfo: { wave: 'invalid', frequencyHz: 0, pitchCents: 1300, filterOctaves: -7, amp: 2, pan: -1 },
       gain: 2,
       pan: -2,
@@ -39,7 +39,7 @@ describe('synth parameter contract', () => {
       ],
       ampEnvelope: { attackSec: 0.005, decaySec: 60, sustain: 0, releaseSec: 0.12 },
       filter: {
-        enabled: true, mode: 'lowpass', frequencyHz: 20000, q: 0.0001, keyTracking: 1, envelopeAmountOctaves: -6,
+        enabled: true, mode: 'lowpass', slope: 12, frequencyHz: 20000, resonance: 0, highpassHz: 20, keyTracking: 1, envelopeAmountOctaves: -6,
         envelope: { attackSec: 0, decaySec: 0.15, sustain: 0, releaseSec: 0.15 },
       },
       lfo: { enabled: false, wave: 'sine', frequencyHz: 0.01, pitchCents: 1200, filterOctaves: -6, amp: 1, pan: 0 },

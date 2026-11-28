@@ -1,7 +1,8 @@
 import type { InstrumentKind } from './instrument-params'
 import type { JsonValue } from './json-value'
 import { migrateParamsStepwise, type ParamsVersioning } from './params-versioning'
-import { migrateSynthParamsV1 } from './synth-params'
+import { synthResonanceForOldQ } from './synth-filter'
+import { migrateSynthParamsV1, migrateSynthParamsV2 } from './synth-params'
 
 // Storage-only versioning, the instrument counterpart of audio-effect-param-versions.ts: the persisted effect row of an
 // instrument, a legacy synth or an arpeggiator carries the same optional `paramsVersion` (absent = 1). Public contracts and
@@ -9,7 +10,7 @@ import { migrateSynthParamsV1 } from './synth-params'
 export type VersionedInstrumentKind = InstrumentKind | 'arpeggiator'
 
 export const INSTRUMENT_PARAMS_VERSION: Readonly<Record<VersionedInstrumentKind, number>> = {
-  synth: 2,
+  synth: 3,
   sampler: 1,
   'drum-rack': 1,
   granular: 1,
@@ -22,9 +23,10 @@ export const INSTRUMENT_PARAMS_VERSIONING: InstrumentParamsVersioning = {
   current: INSTRUMENT_PARAMS_VERSION,
   migrations: {
     // Synth v1 is the wave1/wave2/attackMs/releaseMs shape; rows written before versions existed hold either shape, so the step tells them apart.
-    synth: { 1: migrateSynthParamsV1 },
+    synth: { 1: migrateSynthParamsV1, 2: migrateSynthParamsV2 },
   },
-  parameterValues: {},
+  // Lanes of the old Q (the id stays 'filter.q', it now carries Resonance) move to the knob with the same peak.
+  parameterValues: { synth: { 2: { 'filter.q': synthResonanceForOldQ } } },
 }
 
 /** Upgrades stored instrument or arpeggiator params to the current version; see migrateParamsStepwise. */

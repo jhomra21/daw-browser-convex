@@ -1,7 +1,8 @@
 import { clamp } from './numeric'
+import { synthResonanceForOldQ } from './synth-filter'
 import { isJsonBoolean, isJsonNumber, isJsonObject, type JsonObject, type JsonValue } from './json-value'
 
-export const SYNTH_STATE_VERSION = 2
+export const SYNTH_STATE_VERSION = 3
 
 export const SYNTH_PARAMETER_LIMITS = {
   envelopeSeconds: { min: 0, max: 60 },
@@ -11,7 +12,8 @@ export const SYNTH_PARAMETER_LIMITS = {
   oscillatorDetuneCents: { min: -100, max: 100 },
   oscillatorLevel: { min: 0, max: 1 },
   filterFrequencyHz: { min: 20, max: 20_000 },
-  filterQ: { min: 0.0001, max: 30 },
+  filterResonance: { min: 0, max: 1 },
+  filterHighpassHz: { min: 20, max: 20_000 }, // 20 Hz is off
   filterKeyTracking: { min: 0, max: 1 },
   filterEnvelopeAmountOctaves: { min: -6, max: 6 },
   lfoFrequencyHz: { min: 0.01, max: 100 },
@@ -28,6 +30,8 @@ export const SYNTH_PARAMETER_LIMITS = {
 export type SynthWave = 'sine' | 'square' | 'sawtooth' | 'triangle'
 
 export type SynthFilterMode = 'lowpass' | 'highpass' | 'bandpass' | 'notch'
+
+export type SynthFilterSlope = 12 | 24
 
 export type SynthOscillatorParams = {
   enabled: boolean
@@ -48,8 +52,10 @@ export type SynthEnvelopeParams = {
 export type SynthFilterParams = {
   enabled: boolean
   mode: SynthFilterMode
+  slope: SynthFilterSlope
   frequencyHz: number
-  q: number
+  resonance: number
+  highpassHz: number
   keyTracking: number
   envelopeAmountOctaves: number
   envelope: SynthEnvelopeParams
@@ -146,8 +152,10 @@ export const createDefaultSynthParams = (): SynthParams => ({
   filter: {
     enabled: true,
     mode: 'lowpass',
+    slope: 12,
     frequencyHz: 12000,
-    q: 0.7,
+    resonance: 0,
+    highpassHz: 20,
     keyTracking: 0,
     envelopeAmountOctaves: 0,
     envelope: { attackSec: 0.005, decaySec: 0.15, sustain: 0, releaseSec: 0.15 },
@@ -201,8 +209,10 @@ const normalizeV2SynthParams = (input: JsonObject): SynthParams => {
     filter: {
       enabled: isJsonBoolean(filterInput.enabled) ? filterInput.enabled : defaults.filter.enabled,
       mode: isSynthFilterMode(filterInput.mode) ? filterInput.mode : defaults.filter.mode,
+      slope: filterInput.slope === 24 ? 24 : 12,
       frequencyHz: number(filterInput.frequencyHz, defaults.filter.frequencyHz, SYNTH_PARAMETER_LIMITS.filterFrequencyHz.min, SYNTH_PARAMETER_LIMITS.filterFrequencyHz.max),
-      q: number(filterInput.q, defaults.filter.q, SYNTH_PARAMETER_LIMITS.filterQ.min, SYNTH_PARAMETER_LIMITS.filterQ.max),
+      resonance: number(filterInput.resonance, defaults.filter.resonance, SYNTH_PARAMETER_LIMITS.filterResonance.min, SYNTH_PARAMETER_LIMITS.filterResonance.max),
+      highpassHz: number(filterInput.highpassHz, defaults.filter.highpassHz, SYNTH_PARAMETER_LIMITS.filterHighpassHz.min, SYNTH_PARAMETER_LIMITS.filterHighpassHz.max),
       keyTracking: number(filterInput.keyTracking, defaults.filter.keyTracking, SYNTH_PARAMETER_LIMITS.filterKeyTracking.min, SYNTH_PARAMETER_LIMITS.filterKeyTracking.max),
       envelopeAmountOctaves: number(filterInput.envelopeAmountOctaves, defaults.filter.envelopeAmountOctaves, SYNTH_PARAMETER_LIMITS.filterEnvelopeAmountOctaves.min, SYNTH_PARAMETER_LIMITS.filterEnvelopeAmountOctaves.max),
       envelope: normalizeEnvelope(filterInput.envelope, defaults.filter.envelope),
@@ -266,7 +276,9 @@ const isCompleteSynthParams = (value: JsonObject): boolean => (
   && isJsonBoolean(value.filter.enabled)
   && isSynthFilterMode(value.filter.mode)
   && isFiniteNumber(value.filter.frequencyHz)
-  && isFiniteNumber(value.filter.q)
+  && isFiniteNumber(value.filter.resonance)
+  && isFiniteNumber(value.filter.highpassHz)
+  && (value.filter.slope === 12 || value.filter.slope === 24)
   && isFiniteNumber(value.filter.keyTracking)
   && isFiniteNumber(value.filter.envelopeAmountOctaves)
   && isCompleteSynthEnvelope(value.filter.envelope)
@@ -335,10 +347,18 @@ export const normalizeSynthParams = (input: SynthParamsInput): SynthParams => {
   return normalizeV2SynthParams(input)
 }
 
-/** The v1 -> v2 step: legacy params (wave1, attackMs, ...) become the v2 shape; params already in the v2 shape pass through. */
+/** The v1 -> v2 step: legacy params (wave1, attackMs, ...) become the current shape; params already in a v2 shape pass through. */
 export const migrateSynthParamsV1 = (params: JsonValue): JsonValue => (
   isJsonObject(params) && isLegacySynthParams(params) ? normalizeSynthParams(params) : params
 )
+
+/** The v2 -> v3 step: the linear Q becomes the Resonance with the same peak at the cutoff; the type is 12 dB and the high-pass off. */
+export const migrateSynthParamsV2 = (params: JsonValue): JsonValue => {
+  if (!isJsonObject(params) || !isJsonObject(params.filter) || !isJsonNumber(params.filter.q)) return params
+  const { q, ...filter } = params.filter
+
+  return { ...params, version: SYNTH_STATE_VERSION, filter: { ...filter, slope: 12, resonance: synthResonanceForOldQ(q), highpassHz: 20 } }
+}
 
 export const mergeSynthParams = (current: SynthParams, update: SynthParamsUpdate): SynthParams => {
   const base = normalizeSynthParams(current)

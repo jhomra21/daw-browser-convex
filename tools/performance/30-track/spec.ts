@@ -95,7 +95,7 @@ const colorAt = (index: number): ThirtyTrackColor => {
 }
 
 const synthParamsSchema = z.object({
-  version: z.literal(2),
+  version: z.literal(3),
   oscillators: z.tuple([
     z.object({ enabled: z.literal(true), wave: z.literal("sawtooth"), octave: z.literal(0), semitone: z.literal(0), detuneCents: z.literal(-7), level: z.literal(0.7) }).strict(),
     z.object({ enabled: z.literal(true), wave: z.literal("sawtooth"), octave: z.literal(0), semitone: z.literal(0), detuneCents: z.literal(7), level: z.literal(0.45) }).strict(),
@@ -104,8 +104,10 @@ const synthParamsSchema = z.object({
   filter: z.object({
     enabled: z.literal(true),
     mode: z.literal("lowpass"),
+    slope: z.literal(12),
     frequencyHz: z.literal(12000),
-    q: z.literal(0.7),
+    resonance: z.literal(0),
+    highpassHz: z.literal(20),
     keyTracking: z.literal(0),
     envelopeAmountOctaves: z.literal(0),
     envelope: z.object({ attackSec: z.literal(0.005), decaySec: z.literal(0.15), sustain: z.literal(0), releaseSec: z.literal(0.15) }).strict(),

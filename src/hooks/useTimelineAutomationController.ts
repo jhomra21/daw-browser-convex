@@ -268,7 +268,7 @@ const readInstrumentParameterValue = (instrument: TrackInstrumentParams, paramet
 
     if (synth.parameterId === "filter.frequency") return instrument.params.filter.frequencyHz;
 
-    if (synth.parameterId === "filter.q") return instrument.params.filter.q;
+    if (synth.parameterId === "filter.q") return instrument.params.filter.resonance;
 
     if (synth.parameterId === "filter.envAmount") return instrument.params.filter.envelopeAmountOctaves;
 

@@ -13,7 +13,7 @@ export const SYNTH_AUTOMATION_PARAMETER_IDS = [
   'amp.sustain',
   'amp.release',
   'filter.frequency',
-  'filter.q',
+  'filter.q', // the id is persisted in saved lanes; it carries the Resonance since synth version 3
   'filter.envAmount',
   'filter.attack',
   'filter.decay',
@@ -51,7 +51,7 @@ export const SYNTH_AUTOMATION_DESCRIPTORS = {
   'amp.sustain': { defaultValue: defaults.ampEnvelope.sustain, ...SYNTH_PARAMETER_LIMITS.sustain, unit: 'ratio', rate: 'note' },
   'amp.release': { defaultValue: defaults.ampEnvelope.releaseSec, ...SYNTH_PARAMETER_LIMITS.envelopeSeconds, unit: 'seconds', rate: 'note' },
   'filter.frequency': { defaultValue: defaults.filter.frequencyHz, ...SYNTH_PARAMETER_LIMITS.filterFrequencyHz, unit: 'hz', rate: 'a-rate' },
-  'filter.q': { defaultValue: defaults.filter.q, ...SYNTH_PARAMETER_LIMITS.filterQ, unit: 'ratio', rate: 'a-rate' },
+  'filter.q': { defaultValue: defaults.filter.resonance, ...SYNTH_PARAMETER_LIMITS.filterResonance, unit: 'ratio', rate: 'a-rate' },
   'filter.envAmount': { defaultValue: defaults.filter.envelopeAmountOctaves, ...SYNTH_PARAMETER_LIMITS.filterEnvelopeAmountOctaves, unit: 'octaves', rate: 'note' },
   'filter.attack': { defaultValue: defaults.filter.envelope.attackSec, ...SYNTH_PARAMETER_LIMITS.envelopeSeconds, unit: 'seconds', rate: 'note' },
   'filter.decay': { defaultValue: defaults.filter.envelope.decaySec, ...SYNTH_PARAMETER_LIMITS.envelopeSeconds, unit: 'seconds', rate: 'note' },

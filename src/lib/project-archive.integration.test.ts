@@ -4,6 +4,8 @@ import { readStoredZipEntries, writeStoredZip } from './project-archive-stream'
 import { createLocalProject, deleteLocalProject, getLocalProject } from './local-project-db'
 import { createLocalAsset, listLocalAssets, readLocalAssetBytes } from './local-assets'
 import { exportDawProjectArchiveStreamed, importDawProjectArchiveStreamed } from './project-archive'
+import { createDefaultEqParams, createDefaultSaturatorParams } from '@daw-browser/shared'
+import { getLocalEffect, setLocalEffect } from './local-effects'
 
 test('streamed archive roundtrips an empty project in bounded chunks', async () => {
   const original = await createLocalProject(`archive-roundtrip-${crypto.randomUUID()}`)
@@ -18,6 +20,27 @@ test('streamed archive roundtrips an empty project in bounded chunks', async () 
     restored = await importDawProjectArchiveStreamed(new File(chunks.map((chunk) => Uint8Array.from(chunk).buffer), 'roundtrip.dawproject'))
     expect(restored).not.toBe(original.id)
     expect((await getLocalProject(restored))?.name).toBe(original.name)
+  } finally {
+    if (restored) await deleteLocalProject(restored)
+    await deleteLocalProject(original.id)
+  }
+})
+
+test('archive roundtrip preserves current built-in effect params', async () => {
+  const original = await createLocalProject(`archive-effects-${crypto.randomUUID()}`)
+  let restored: string | undefined
+  const params = { ...createDefaultSaturatorParams(), driveDb: 6 }
+  const eqParams = createDefaultEqParams()
+
+  try {
+    await setLocalEffect(original.id, 'track-1', 'saturator', params)
+    await setLocalEffect(original.id, 'track-1', 'eq', eqParams)
+    const chunks: Uint8Array[] = []
+    await exportDawProjectArchiveStreamed(original.id, (chunk) => { chunks.push(Uint8Array.from(chunk)) })
+    restored = await importDawProjectArchiveStreamed(new File(chunks.map((chunk) => Uint8Array.from(chunk).buffer), 'effects.dawproject'))
+
+    expect((await getLocalEffect(restored, 'track-1', 'saturator'))?.params).toEqual(params)
+    expect((await getLocalEffect(restored, 'track-1', 'eq'))?.params).toEqual(eqParams)
   } finally {
     if (restored) await deleteLocalProject(restored)
     await deleteLocalProject(original.id)

@@ -61,11 +61,8 @@ type UseTimelineMidiOverlayReturn = {
   }
 }
 
-// The native host holds a live event until its frame; a longer lead holds up the notes behind it in its queue.
-const NATIVE_LIVE_LEAD_SEC = 0.05
-
-// One 128-frame render quantum at 44.1 kHz and a little more: the portable host applies an event in the next block.
-const PORTABLE_LIVE_LEAD_SEC = 0.006
+// Both hosts hold a live event until its frame, and a note played in the meantime is not held up behind it.
+const LIVE_LEAD_SEC = 0.05
 
 type LiveBackendHandle = NativeLiveMidiNoteHandle | PortableLiveNoteHandle
 
@@ -207,7 +204,7 @@ export function useTimelineMidiOverlay(
   // The arp's audio clock. The portable session plays on the audio context, so its time is the context's and the song
   // position the engine clock's. The native host has no context here: its notes are placed by song position (the
   // host holds an event for its transport frame), so time only paces the timer and the position is the published
-  // playhead. The portable host takes an event only in the next render block; the native one holds it, over IPC.
+  // playhead. The portable host holds an event for its context frame; the native one for its transport frame.
   const liveClock: LiveMidiArpeggiatorClock = {
     now: () => {
       if (usesNativeLiveMidi(options.nativeLiveMidi)) return performance.now() / 1000
@@ -223,14 +220,14 @@ export function useTimelineMidiOverlay(
       return songSec * options.bpm() / 60
     },
     leadSec: () => usesNativeLiveMidi(options.nativeLiveMidi)
-      ? options.nativeLiveMidi.canHoldFrames?.() ? NATIVE_LIVE_LEAD_SEC : 0
-      : PORTABLE_LIVE_LEAD_SEC,
+      ? options.nativeLiveMidi.canHoldFrames?.() ? LIVE_LEAD_SEC : 0
+      : LIVE_LEAD_SEC,
   }
 
   const songSecOfBeat = (songBeat: number | undefined) => songBeat === undefined ? undefined : songBeat * 60 / options.bpm()
 
   // Every note, played or arpeggiated, goes to the native host or to the portable session. An arp step carries its audio
-  // time and song position; the backend places it inside the block (portable) or at the transport frame (native).
+  // time and song position; the backend places it at the context frame (portable) or the transport frame (native).
   const liveNoteBackend = {
     start: (note: { trackId: string; pitch: number; velocity: number; when?: number; at?: number; songBeat?: number }): LiveBackendHandle | undefined => {
       if (usesNativeLiveMidi(options.nativeLiveMidi)) {

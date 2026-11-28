@@ -2087,7 +2087,7 @@ export const createPortableBrowserPlaybackController = (input: {
 
         return target === undefined || !Number.isFinite(value.value) ? undefined : {
           nodeId: node.id, type: "parameter", noteId: 1, sequence: ++nextLiveProcessorSequence,
-          frameOffset: 0, channel: 0, note: target, value: value.value,
+          frame: 0, channel: 0, note: target, value: value.value,
         } satisfies PortableWasmInstrumentEvent
       })
 
@@ -2233,24 +2233,19 @@ export const createPortableBrowserPlaybackController = (input: {
     })
   }
 
-  // The host applies an instrument event in the first render block after it arrives and takes only an offset inside
-  // that block. The context time is the start of the block being rendered, so that block starts one quantum later:
-  // `when` (seconds on the context clock) becomes an offset from it, and a time past that block, or one already
-  // gone, plays at its edge.
-  const liveFrameOffset = (when: number | undefined) => {
+  // The host holds an instrument event until the render block that contains its frame, and plays one already gone at the
+  // start of the next block. `when` (seconds on the context clock) becomes the context frame the host counts blocks on;
+  // a note with no time is immediate, which is frame 0.
+  const liveFrame = (when: number | undefined) => {
     const context = input.getAudioContext()
 
-    if (when === undefined || !context) return 0
-
-    const landingSec = context.currentTime + renderQuantumFrames / context.sampleRate
-
-    return Math.min(Math.max(Math.round((when - landingSec) * context.sampleRate), 0), renderQuantumFrames - 1)
+    return when === undefined || !context ? 0 : Math.max(Math.round(when * context.sampleRate), 0)
   }
 
   const postLiveNoteEvent = (session: PortableSession, handle: PortableLiveNoteHandle, type: "note-on" | "note-off", value: number, when: number | undefined) =>
     session.queueInstrumentEvents?.(epoch, [{
       nodeId: handle.trackId, noteId: handle.noteId, sequence: nextLiveNoteSequence++,
-      frameOffset: liveFrameOffset(when), type, channel: 0, note: handle.pitch, value,
+      frame: liveFrame(when), type, channel: 0, note: handle.pitch, value,
     }])
 
   // Readies the paused session ahead of the first note; a session or a start in flight already is that.

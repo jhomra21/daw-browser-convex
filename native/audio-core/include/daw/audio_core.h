@@ -356,7 +356,27 @@ typedef struct daw_audio_synth_state {
   /* The wasm host writes the wire bytes straight over this struct: these three words are its last twelve bytes. */
   float oscillator_shape[2]; /* 0 to 1 per oscillator; 0 is the classic wave (see dsp/synth_oscillator.h) */
   uint32_t hi_quality; /* 1 renders the oscillators at twice the sample rate */
+  /* Voice modes (Ableton Drift). The wasm host writes the wire bytes straight over this struct: these eight words are its last 32 bytes. */
+  uint32_t voice_mode; /* daw_audio_synth_voice_mode */
+  uint32_t legato; /* 1: in Mono, a note played over a held one changes its pitch and keeps the envelopes */
+  uint32_t free_running; /* 0: every oscillator starts at phase 0 with each note (Retrigger on); 1: at a phase taken from the seed and the note */
+  float glide_ms; /* Mono: time a note takes to slide from the pitch of the one it overlaps; 0 is off */
+  float thickness; /* 0 to 1, Mono: the level of the three extra voices of a note */
+  float spread; /* 0 to 1, Stereo: how far the two voices of a note pan apart */
+  float strength; /* 0 to 1, Unison: how far the four voices of a note detune apart (the outer pair sit +-50 ct at 1) */
+  float drift; /* 0 to 1: how far each voice's pitch and filter cutoff wander (see DAW_AUDIO_SYNTH_DRIFT_MAX_CENTS) */
 } daw_audio_synth_state;
+
+/* A note takes 1 (Poly), 4 (Mono), 2 (Stereo) or 4 (Unison) of the instrument's voices; the voice capacity counts those voices. */
+typedef enum daw_audio_synth_voice_mode {
+  DAW_AUDIO_SYNTH_VOICE_MODE_POLY = 0,
+  DAW_AUDIO_SYNTH_VOICE_MODE_MONO = 1,
+  DAW_AUDIO_SYNTH_VOICE_MODE_STEREO = 2,
+  DAW_AUDIO_SYNTH_VOICE_MODE_UNISON = 3
+} daw_audio_synth_voice_mode;
+
+/* A voice at Drift 1 strays at most this far from its pitch, and its filter cutoff 0.25 octave from its own. */
+#define DAW_AUDIO_SYNTH_DRIFT_MAX_CENTS 20.0f
 
 /* This is copied by value into a prepared graph. It deliberately contains no
  * browser object, asset handle, native handle, or caller-owned memory. */

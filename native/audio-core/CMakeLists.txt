@@ -83,6 +83,13 @@ if(BUILD_TESTING)
     DAW_AUDIO_CORE_TEST_SPECTRAL_INTERNALS=1)
   add_test(NAME daw-phase6i-replacement-leaves-no-voice-on-a-missing-zone
     COMMAND daw-audio-core-voice-state-test --phase-6i-contract zones-gone)
+  # Synth voice modes (S6): one ctest per group, through the public C API.
+  add_executable(daw-synth-voice-modes-test tests/synth_voice_modes_test.cpp)
+  target_compile_features(daw-synth-voice-modes-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-synth-voice-modes-test PRIVATE daw-audio-core)
+  foreach(group steal mono glide unison drift retrigger publication wire)
+    add_test(NAME daw-synth-voice-modes-${group} COMMAND daw-synth-voice-modes-test ${group})
+  endforeach()
   # Shared DSP blocks (src/dsp, header-only). One ctest per block group; the executable prints each measured value.
   add_executable(daw-dsp-blocks-test tests/dsp_blocks_test.cpp)
   target_compile_features(daw-dsp-blocks-test PRIVATE cxx_std_20)

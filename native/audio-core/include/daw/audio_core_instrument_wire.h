@@ -10,7 +10,7 @@
 
 namespace daw::audio_core_wire {
 
-inline constexpr std::size_t kSynthStateBytes = 176;
+inline constexpr std::size_t kSynthStateBytes = 208;
 inline constexpr std::size_t kSamplerStateBytes = 88;
 inline constexpr std::size_t kSampleZoneBytes = 80;
 
@@ -92,6 +92,14 @@ inline bool DecodeSynthState(
   state.oscillator_shape[0] = ReadFloat(bytes.data() + 164);
   state.oscillator_shape[1] = ReadFloat(bytes.data() + 168);
   state.hi_quality = ReadU32(bytes.data() + 172);
+  state.voice_mode = ReadU32(bytes.data() + 176);
+  state.legato = ReadU32(bytes.data() + 180);
+  state.free_running = ReadU32(bytes.data() + 184);
+  state.glide_ms = ReadFloat(bytes.data() + 188);
+  state.thickness = ReadFloat(bytes.data() + 192);
+  state.spread = ReadFloat(bytes.data() + 196);
+  state.strength = ReadFloat(bytes.data() + 200);
+  state.drift = ReadFloat(bytes.data() + 204);
   *output = state;
   return true;
 }

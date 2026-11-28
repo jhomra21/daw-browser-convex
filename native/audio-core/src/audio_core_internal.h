@@ -113,7 +113,8 @@ constexpr uint32_t kSpectralInputFrames = 16384;
 constexpr float kSampleTerminationFadeMilliseconds = 6.0F;
 // A voice that gives way to a new note keeps sounding in one of these slots while it fades.
 constexpr float kVoiceStealFadeMilliseconds = 5.0F;
-constexpr uint32_t kMaximumDyingVoices = 4;
+// Two stolen notes of four voices each (Unison) fade side by side.
+constexpr uint32_t kMaximumDyingVoices = 8;
 static_assert(sizeof(uintptr_t) <= sizeof(daw_audio_core_handle));
 static_assert(DAW_AUDIO_CORE_PROCESSOR_CONTRACT_VERSION == 1u);
 
@@ -1390,6 +1391,7 @@ inline constexpr daw_audio_synth_state default_synth_state() {
     .lfo_enabled = 0, .lfo_waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .lfo_rate_hz = 5.0F,
     .lfo_pitch_cents = 0.0F, .lfo_filter_octaves = 0.0F, .lfo_amplitude = 0.0F, .lfo_pan = 0.0F,
     .output_gain = 0.8F, .output_pan = 0.0F, .filter_slope = DAW_AUDIO_SYNTH_FILTER_SLOPE_12_DB, .filter_highpass_hz = 20.0F, .oscillator_shape = {0.0F, 0.0F}, .hi_quality = 1,
+    .voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_POLY, .legato = 0, .free_running = 0, .glide_ms = 0.0F, .thickness = 0.5F, .spread = 0.5F, .strength = 0.5F, .drift = 0.0F,
   };
 }
 
@@ -1697,7 +1699,8 @@ void visit_synth(daw_audio_synth_state &to, const daw_audio_synth_state &from, V
     &daw_audio_synth_state::amp_sustain, &daw_audio_synth_state::amp_release_ms, &daw_audio_synth_state::lfo_rate_hz,
     &daw_audio_synth_state::lfo_pitch_cents, &daw_audio_synth_state::lfo_filter_octaves, &daw_audio_synth_state::lfo_amplitude,
     &daw_audio_synth_state::lfo_pan, &daw_audio_synth_state::output_gain, &daw_audio_synth_state::output_pan,
-    &daw_audio_synth_state::filter_highpass_hz}, visit);
+    &daw_audio_synth_state::filter_highpass_hz, &daw_audio_synth_state::glide_ms, &daw_audio_synth_state::thickness,
+    &daw_audio_synth_state::spread, &daw_audio_synth_state::strength, &daw_audio_synth_state::drift}, visit);
   for (uint32_t index = 0; index < 2; ++index) {
     visit(to.oscillators[index].level, from.oscillators[index].level);
     visit(to.oscillator_shape[index], from.oscillator_shape[index]);

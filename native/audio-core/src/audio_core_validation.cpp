@@ -33,6 +33,11 @@ bool valid_synth_state(const daw_audio_synth_state &state) {
       || oscillator.octave < -3 || oscillator.octave > 3 || oscillator.semitone < -12 || oscillator.semitone > 12
       || !std::isfinite(oscillator.detune_cents) || oscillator.detune_cents < -100.0F || oscillator.detune_cents > 100.0F) return false;
   }
+  if (state.voice_mode > DAW_AUDIO_SYNTH_VOICE_MODE_UNISON || state.legato > 1 || state.free_running > 1
+    || !std::isfinite(state.glide_ms) || state.glide_ms < 0.0F || state.glide_ms > 5000.0F) return false;
+  for (const float unit : {state.thickness, state.spread, state.strength, state.drift}) {
+    if (!std::isfinite(unit) || unit < 0.0F || unit > 1.0F) return false;
+  }
   for (const float shape : state.oscillator_shape) {
     if (!std::isfinite(shape) || shape < 0.0F || shape > 1.0F) return false;
   }

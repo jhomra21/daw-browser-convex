@@ -103,7 +103,8 @@ describe('arpeggiateClipNotes', () => {
     const notes = [note(0, 2, 60, 1), note(0, 2, 64, 1), note(2, 2, 67, 1)]
     const played = arpeggiateClipNotes(notes, quarter, 4)
     expect(summary(played)).toEqual([[0, 0.5, 60, 1], [1, 0.5, 64, 1], [2, 0.5, 67, 1], [3, 0.5, 67, 1]])
-    expect(arpeggiateClipNotes(notes, { ...quarter, hold: false }, 4)).toEqual(played)
+    const holdOff = { ...quarter, hold: false }
+    expect(arpeggiateClipNotes(notes, holdOff, 4)).toEqual(played)
   })
 
   test('golden: overlapping notes form one held set, so there is one arp', () => {

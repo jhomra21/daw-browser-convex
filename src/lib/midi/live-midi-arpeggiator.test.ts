@@ -28,6 +28,7 @@ const createHarness = (initialParams = params()) => {
   const timers = new Map<number, { callback: () => void; at: number }>()
   const started: Array<{ pitch: number; velocity: number }> = []
   const startTimes: Array<number | undefined> = []
+  const startedAt: number[] = []
   const stopped: Array<{ id: number; force: LiveMidiArpeggiatorRelease | undefined }> = []
 
   const scheduler: LiveMidiArpeggiatorScheduler = {
@@ -49,8 +50,10 @@ const createHarness = (initialParams = params()) => {
   const arp = createLiveMidiArpeggiator<number>({
     getConfig: () => config,
     scheduler,
+    now: () => now,
     start: ({ pitch, velocity, when }) => {
       started.push({ pitch, velocity })
+      startedAt.push(now)
       startTimes.push(when)
 
       return nextHandle++
@@ -59,20 +62,24 @@ const createHarness = (initialParams = params()) => {
   })
 
   const advance = (ms: number) => {
-    now += ms
+    const target = now + ms
     let next = [...timers.entries()].sort((left, right) => left[1].at - right[1].at)[0]
 
-    while (next && next[1].at <= now) {
+    while (next && next[1].at <= target) {
+      now = Math.max(now, next[1].at)
       timers.delete(next[0])
       next[1].callback()
       next = [...timers.entries()].sort((left, right) => left[1].at - right[1].at)[0]
     }
+
+    now = target
   }
 
   return {
     arp,
     started,
     startTimes,
+    startedAt,
     stopped,
     setParams: (nextParams: typeof initialParams) => { config = { ...config, params: nextParams } },
     setBpm: (bpm: number) => { config = { ...config, bpm } },
@@ -88,13 +95,13 @@ describe('live MIDI arpeggiator', () => {
     harness.arp.noteOn(64, 0.9)
     expect(first).toBe(1)
     harness.advance(0)
-    expect(harness.started).toEqual([{ pitch: 60, velocity: 0.9 }])
+    expect(harness.started).toEqual([{ pitch: 60, velocity: 0.7 }])
     harness.advance(500)
     expect(harness.started.at(-1)).toEqual({ pitch: 64, velocity: 0.9 })
     harness.advance(250)
     expect(harness.stopped.length).toBe(2)
     harness.advance(500)
-    expect(harness.started.at(-1)).toEqual({ pitch: 72, velocity: 0.9 })
+    expect(harness.started.at(-1)).toEqual({ pitch: 72, velocity: 0.7 })
   })
 
   test('holds until the final source release and panic releases emitted notes', () => {
@@ -122,7 +129,7 @@ describe('live MIDI arpeggiator', () => {
     harness.advance(500)
     expect(harness.started.length).toBeGreaterThan(startedBeforeReplacement)
     const replacement = harness.arp.noteOn(67, 1)
-    harness.advance(0)
+    harness.advance(500)
     expect(harness.started.at(-1)?.pitch).toBe(67)
     harness.arp.noteOff(replacement ?? 0)
     harness.arp.panic()
@@ -174,7 +181,8 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.started).toEqual([{ pitch: 60, velocity: 0.8 }])
     harness.setBpm(120)
     harness.arp.configure()
-    harness.advance(250)
+    expect(harness.started).toHaveLength(1)
+    harness.advance(500)
     expect(harness.started).toHaveLength(2)
     expect(harness.stopped).toHaveLength(1)
   })
@@ -201,7 +209,10 @@ describe('live MIDI arpeggiator', () => {
     harness.arp.configure()
     expect(harness.stopped.length).toBe(1)
     harness.advance(0)
+    expect(harness.started).toHaveLength(1)
+    harness.advance(250)
     expect(harness.started.at(-1)?.pitch).toBe(60)
+    expect(harness.started).toHaveLength(2)
   })
 
   test('covers directional, random, octave, and rate sequencing', () => {
@@ -256,5 +267,63 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.stopped).toEqual([
       { id: 1, force: { force: false, reason: 'manual', when: 13.25 } },
     ])
+  })
+
+  test('steps land on the beat grid however late the timers run', () => {
+    const harness = createHarness(params({ rate: '1/8' }))
+    harness.arp.noteOn(60, 1)
+    harness.advance(0)
+    for (let index = 0; index < 120; index += 1) harness.advance(500 + (index % 3) * 7)
+    harness.advance(2_000)
+    expect(harness.started.length).toBeGreaterThan(100)
+    expect(harness.startedAt.every((at, index) => at === index * 500)).toBe(true)
+  })
+
+  test('adding and releasing keys keeps the pattern position', () => {
+    const harness = createHarness(params({ hold: false, rate: '1/4', gate: 1 }))
+    const c = harness.arp.noteOn(60, 1)
+    harness.arp.noteOn(64, 1)
+    harness.advance(0)
+    harness.advance(1_000)
+    harness.arp.noteOn(67, 1)
+    harness.advance(1_000)
+    harness.arp.noteOff(c ?? 0)
+    harness.advance(1_000)
+    harness.advance(1_000)
+    expect(harness.started.map((note) => note.pitch)).toEqual([60, 64, 67, 67, 64])
+    expect(harness.startedAt).toEqual([0, 1_000, 2_000, 3_000, 4_000])
+  })
+
+  test('hold extends while keys are down and the next chord after every key is up replaces it', () => {
+    const harness = createHarness(params({ hold: true, rate: '1/4', gate: 1 }))
+    const c = harness.arp.noteOn(60, 1) ?? 0
+    const e = harness.arp.noteOn(64, 1) ?? 0
+    harness.advance(0)
+    harness.arp.noteOff(c)
+    const g = harness.arp.noteOn(67, 1) ?? 0
+    harness.arp.noteOff(e)
+    harness.advance(1_000)
+    harness.advance(1_000)
+    expect(harness.started.map((note) => note.pitch)).toEqual([60, 64, 67])
+    harness.arp.noteOff(g)
+    const keys = [...harness.started]
+    harness.advance(1_000)
+    expect(harness.started.slice(keys.length).map((note) => note.pitch)).toEqual([60])
+    harness.arp.noteOn(72, 1)
+    harness.advance(1_000)
+    harness.advance(1_000)
+    expect(harness.started.slice(keys.length + 1).map((note) => note.pitch)).toEqual([72, 72])
+  })
+
+  test('turning hold off drops the keys it was keeping', () => {
+    const harness = createHarness(params({ hold: true, rate: '1/4' }))
+    const a = harness.arp.noteOn(60, 1) ?? 0
+    const b = harness.arp.noteOn(64, 1) ?? 0
+    harness.arp.noteOff(a)
+    harness.setParams(params({ hold: false, rate: '1/4' }))
+    harness.arp.noteOff(b)
+    const count = harness.started.length
+    harness.advance(3_000)
+    expect(harness.started.length).toBe(count)
   })
 })

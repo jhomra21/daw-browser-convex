@@ -102,7 +102,7 @@ export const BUILTIN_INSTRUMENT_PRESETS: readonly InstrumentPreset[] = [
         rate: "1/16",
         octaves: 2,
         gate: 0.62,
-        hold: true,
+        hold: false,
       }),
     ],
     audioEffects: [

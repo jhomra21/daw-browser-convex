@@ -1988,7 +1988,7 @@ export function createDefaultArpeggiatorParams(): ArpeggiatorParams {
     rate: '1/16',
     octaves: 1,
     gate: 0.8,
-    hold: true,
+    hold: false,
   }
 }
 

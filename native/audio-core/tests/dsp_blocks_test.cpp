@@ -12,6 +12,7 @@
 #include "../src/dsp/parameter_smoother.h"
 #include "../src/dsp/svf.h"
 #include "../src/dsp/synth_filter.h"
+#include "../src/dsp/synth_oscillator.h"
 
 #include <algorithm>
 #include <chrono>
@@ -1426,7 +1427,174 @@ void lfoClockAndPhase() {
   expectNear("sync_rate_falls_back_to_120_bpm", dsp::lfoSyncRateHz(5, 0.0), 2.0, 1.0e-6);
 }
 
+// ---- synth oscillators ------------------------------------------------------------------------------------------
+
+// The kernel behind the 4-point corrections is the cubic B-spline over four samples. Its step and ramp responses are integrated
+// numerically here, so the closed forms in synth_oscillator.h are checked against something they were not derived from.
+double cubicBSpline(double t) {
+  const double a = std::fabs(t);
+  if (a < 1.0) return 2.0 / 3.0 - a * a + a * a * a / 2.0;
+  if (a < 2.0) return (2.0 - a) * (2.0 - a) * (2.0 - a) / 6.0;
+  return 0.0;
+}
+
+void oscillatorKernelsMatchNumericalIntegrals() {
+  constexpr int stepsPerSample = 20000;
+  double step = 0.0;
+  double ramp = 0.0;
+  double worstStep = 0.0;
+  double worstRamp = 0.0;
+  for (int i = 0; i < 2 * 2 * stepsPerSample; ++i) {
+    const double t = -2.0 + (i + 0.5) / stepsPerSample;
+    step += cubicBSpline(t) / stepsPerSample;
+    ramp += step / stepsPerSample;
+    const double t1 = t + 0.5 / stepsPerSample;
+    worstStep = std::max(worstStep, std::fabs((step - (t1 > 0.0 ? 1.0 : 0.0)) - dsp::synthBlepResidual(t1)));
+    worstRamp = std::max(worstRamp, std::fabs((ramp - std::max(t1, 0.0)) - dsp::synthBlampResidual(t1)));
+  }
+  expectAtMost("step_residual_error", worstStep, 2.0e-4);
+  expectAtMost("ramp_residual_error", worstRamp, 2.0e-4);
+  expectTrue("residuals_vanish_outside_four_samples", dsp::synthBlepResidual(2.0) == 0.0 && dsp::synthBlampResidual(-2.5) == 0.0);
+  expectNear("step_residual_is_odd", dsp::synthBlepResidual(0.3) + dsp::synthBlepResidual(-0.3), 0.0, 1.0e-15);
+}
+
+constexpr int kOscillatorLength = 65536;
+
+std::vector<float> renderOscillator(dsp::SynthWave wave, double cyclesPerSample, double shape) {
+  std::vector<float> out(kOscillatorLength);
+  double phase = 0.0;
+  for (float &sample : out) {
+    sample = static_cast<float>(dsp::synthOscillator(wave, phase, cyclesPerSample, shape));
+    phase += cyclesPerSample;
+    phase -= std::floor(phase);
+  }
+  return out;
+}
+
+// Energy in the bins that are not a multiple of the tone's bin, up to 20 kHz at 48 kHz, relative to the tone and its multiples.
+double oscillatorAliasDb(const std::vector<float> &signal, int cycles) {
+  const std::vector<std::complex<double>> spectrum = fft(signal);
+  const int audibleBins = static_cast<int>(20000.0 / 48000.0 * kOscillatorLength);
+  double harmonic = 0.0;
+  double alias = 0.0;
+  for (int bin = 1; bin <= kOscillatorLength / 2; ++bin) {
+    if (bin % cycles == 0) harmonic += std::norm(spectrum[bin]);
+    else if (bin <= audibleBins) alias += std::norm(spectrum[bin]);
+  }
+  return 10.0 * std::log10(std::max(alias, 1e-30) / harmonic);
+}
+
+// 5717 cycles in 65536 samples is 4186.6 Hz at 48 kHz; 1365 is 999.7 Hz.
+void oscillatorSawAliasBeatsTheTwoPointCorrection() {
+  const double aliasAt4186 = oscillatorAliasDb(renderOscillator(dsp::SynthWave::Sawtooth, 5717.0 / kOscillatorLength, 0.0), 5717);
+  const double aliasAt1000 = oscillatorAliasDb(renderOscillator(dsp::SynthWave::Sawtooth, 1365.0 / kOscillatorLength, 0.0), 1365);
+  std::printf("  saw alias: 4186 Hz %.1f dB, 1000 Hz %.1f dB (the 2-point correction before: -23.7 and -31.2 dB)\n", aliasAt4186, aliasAt1000);
+  expectAtMost("alias_4186_hz_better_than_the_two_point_correction", aliasAt4186, -26.0);
+  expectAtMost("alias_1000_hz_better_than_the_two_point_correction", aliasAt1000, -40.0);
+}
+
+// A saw's harmonics all come from its edge, so the kernel multiplies harmonic n by its own response sinc(n f / fs)^4.
+void oscillatorSawHarmonicsFollowTheKernelResponse() {
+  constexpr int cycles = 1365;
+  const std::vector<std::complex<double>> spectrum = fft(renderOscillator(dsp::SynthWave::Sawtooth, static_cast<double>(cycles) / kOscillatorLength, 0.0));
+  double worst = 0.0;
+  for (int order = 1; order * cycles <= static_cast<int>(0.4 * kOscillatorLength); ++order) {
+    const double x = kPi * order * cycles / kOscillatorLength;
+    const double expected = (2.0 / (kPi * order)) * std::pow(std::sin(x) / x, 4.0);
+    const double measured = 2.0 * std::abs(spectrum[static_cast<size_t>(order * cycles)]) / kOscillatorLength;
+    worst = std::max(worst, std::fabs(20.0 * std::log10(measured / expected)));
+  }
+  expectAtMost("harmonics_within_0_05_db_of_the_kernel_response", worst, 0.05);
+}
+
+void oscillatorShapeZeroIsTheClassicWave() {
+  const double increment = 0.01;
+  double worst = 0.0;
+  for (double phase = 0.05; phase < 0.95; phase += 0.001) {
+    if (std::fabs(phase - 0.5) < 2.0 * increment) continue;
+    const double expected[4] = {std::sin(2.0 * kPi * phase), phase < 0.5 ? 1.0 : -1.0, 2.0 * phase - 1.0, 1.0 - 4.0 * std::fabs(phase - 0.5)};
+    for (uint32_t wave = 0; wave < 4; ++wave) {
+      const bool nearEdge = (wave == 1 || wave == 2) && (phase < 2.0 * increment || phase > 1.0 - 2.0 * increment);
+      if (nearEdge) continue;
+      worst = std::max(worst, std::fabs(dsp::synthOscillator(static_cast<dsp::SynthWave>(wave), phase, increment, 0.0) - expected[wave]));
+    }
+  }
+  expectAtMost("shape_zero_matches_sine_square_saw_triangle_away_from_the_corrections", worst, 1.0e-12);
+}
+
+void oscillatorPulseWidthAndDc() {
+  for (const double shape : {0.0, 0.5, 1.0}) {
+    const double duty = 0.5 - 0.45 * shape;
+    const std::vector<float> pulse = renderOscillator(dsp::SynthWave::Square, 1.0 / 256.0, shape);
+    double mean = 0.0;
+    int high = 0;
+    for (const float sample : pulse) {
+      mean += sample;
+      high += sample > 0.0F ? 1 : 0;
+    }
+    mean /= static_cast<double>(pulse.size());
+    std::printf("  shape %.1f: duty %.4f (expected %.4f), mean %.2e\n", shape, static_cast<double>(high) / pulse.size(), duty, mean);
+    expectNear("pulse_width_follows_shape", static_cast<double>(high) / pulse.size(), duty, 0.01);
+    expectNear("pulse_has_no_dc", mean, 0.0, 2.0e-3);
+  }
+}
+
+void oscillatorTriangleAndSawMorphAreContinuous() {
+  const double increment = 5717.0 / kOscillatorLength;
+  for (const double shape : {0.0, 0.5, 1.0}) {
+    const std::vector<float> triangle = renderOscillator(dsp::SynthWave::Triangle, increment, shape);
+    double largestStep = 0.0;
+    for (size_t i = 1; i < triangle.size(); ++i) largestStep = std::max(largestStep, static_cast<double>(std::fabs(triangle[i] - triangle[i - 1])));
+    // The steepest side climbs 2 / (1 - peak) per cycle; the bound is 20% over that.
+    expectAtMost("triangle_has_no_jump", largestStep, 1.2 * 2.0 * increment / (1.0 - (0.5 + 0.45 * shape)));
+  }
+  const std::vector<float> morphed = renderOscillator(dsp::SynthWave::Sawtooth, 0.003, 1.0);
+  const std::vector<float> square = renderOscillator(dsp::SynthWave::Square, 0.003, 0.0);
+  double worst = 0.0;
+  for (size_t i = 0; i < morphed.size(); ++i) worst = std::max(worst, static_cast<double>(std::fabs(morphed[i] + square[i])));
+  expectAtMost("saw_at_full_shape_is_the_square_half_a_cycle_later", worst, 1.0e-6);
+}
+
+std::vector<float> renderOscillatorObject(dsp::SynthWave wave, double cyclesPerSample, double shape, bool oversampled) {
+  std::vector<float> out(kOscillatorLength);
+  dsp::SynthOscillator oscillator;
+  // The half-band's start-up transient is broadband; a whole number of cycles after it is a coherent window.
+  for (int i = 0; i < 4096; ++i) oscillator.next(wave, cyclesPerSample, shape, oversampled);
+  for (float &sample : out) sample = static_cast<float>(oscillator.next(wave, cyclesPerSample, shape, oversampled));
+  return out;
+}
+
+void oscillatorOversamplingLowersTheAlias() {
+  for (const int cycles : {5717, 1365}) {
+    const double plain = oscillatorAliasDb(renderOscillatorObject(dsp::SynthWave::Sawtooth, static_cast<double>(cycles) / kOscillatorLength, 0.0, false), cycles);
+    const double doubled = oscillatorAliasDb(renderOscillatorObject(dsp::SynthWave::Sawtooth, static_cast<double>(cycles) / kOscillatorLength, 0.0, true), cycles);
+    std::printf("  %d cycles: 1x %.1f dB, 2x %.1f dB\n", cycles, plain, doubled);
+    expectAtMost("alias_with_oversampling_is_lower", doubled, plain - 3.0);
+  }
+}
+
+void oscillatorOversampledLevelAndRecovery() {
+  const std::vector<float> square = renderOscillatorObject(dsp::SynthWave::Square, 1.0 / 512.0, 0.0, true);
+  double power = 0.0;
+  for (const float sample : square) power += static_cast<double>(sample) * sample;
+  expectNear("square_keeps_its_rms_through_the_half_band", std::sqrt(power / square.size()), 1.0, 0.02);
+  dsp::SynthOscillator oscillator;
+  for (int i = 0; i < 64; ++i) oscillator.next(dsp::SynthWave::Sawtooth, 0.01, 0.0, true);
+  oscillator.next(dsp::SynthWave::Sawtooth, std::numeric_limits<double>::quiet_NaN(), 0.0, true);
+  double last = 0.0;
+  for (int i = 0; i < 64; ++i) last = oscillator.next(dsp::SynthWave::Sawtooth, 0.01, 0.0, true);
+  expectTrue("a_non_finite_increment_does_not_stay_in_the_state", std::isfinite(last) && std::fabs(last) <= 1.5);
+}
+
 constexpr Case kCases[] = {
+  {"oscillator", "oversampling_lowers_the_alias", oscillatorOversamplingLowersTheAlias},
+  {"oscillator", "oversampled_level_and_recovery", oscillatorOversampledLevelAndRecovery},
+  {"oscillator", "kernels_match_numerical_integrals", oscillatorKernelsMatchNumericalIntegrals},
+  {"oscillator", "saw_alias", oscillatorSawAliasBeatsTheTwoPointCorrection},
+  {"oscillator", "saw_harmonics", oscillatorSawHarmonicsFollowTheKernelResponse},
+  {"oscillator", "shape_zero", oscillatorShapeZeroIsTheClassicWave},
+  {"oscillator", "pulse_width_and_dc", oscillatorPulseWidthAndDc},
+  {"oscillator", "triangle_and_morph", oscillatorTriangleAndSawMorphAreContinuous},
   {"lfo", "fast_sine_accuracy", lfoFastSineAccuracy},
   {"lfo", "shapes", lfoShapes},
   {"lfo", "clock_and_phase", lfoClockAndPhase},

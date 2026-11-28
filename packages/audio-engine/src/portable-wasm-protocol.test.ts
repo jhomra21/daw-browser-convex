@@ -805,8 +805,8 @@ test('accepts bounded epoch-scoped synth state and ordered MIDI events', () => {
   expect([0, -120, Number.NaN, Number.POSITIVE_INFINITY].map((bpm) => parsePortableWasmControlMessage({ version: portableWasmProtocolVersion, type: 'tempo', bpm }))).toEqual([null, null, null, null])
 
   const events = [
-    { nodeId: 'synth-1', noteId: 2, sequence: 1, frameOffset: 3, type: 'note-on', channel: 0, note: 60, value: 1 },
-    { nodeId: 'synth-1', noteId: 2, sequence: 2, frameOffset: 3, type: 'note-off', channel: 0, note: 60, value: 0 },
+    { nodeId: 'synth-1', noteId: 2, sequence: 1, frame: 3, type: 'note-on', channel: 0, note: 60, value: 1 },
+    { nodeId: 'synth-1', noteId: 2, sequence: 2, frame: 3, type: 'note-off', channel: 0, note: 60, value: 0 },
   ] as const
 
   expect(parsePortableWasmControlMessage({
@@ -819,7 +819,16 @@ test('accepts bounded epoch-scoped synth state and ordered MIDI events', () => {
     version: portableWasmProtocolVersion,
     type: 'instrument-events',
     epoch: 2,
-    events: [{ nodeId: 'synth-1', noteId: 3, sequence: 3, frameOffset: 0, type: 'sustain', channel: 0, note: 0, value: Number.NaN }],
+    events: [{ nodeId: 'synth-1', noteId: 3, sequence: 3, frame: 0, type: 'sustain', channel: 0, note: 0, value: Number.NaN }],
+  })).toBeNull()
+  // A live event names an engine frame, which is far past one render block.
+  expect(parsePortableWasmControlMessage({
+    version: portableWasmProtocolVersion, type: 'instrument-events', epoch: 2,
+    events: [{ nodeId: 'synth-1', noteId: 3, sequence: 3, frame: 1_000_000, type: 'note-on', channel: 0, note: 60, value: 1 }],
+  })).toMatchObject({ type: 'instrument-events', events: [{ frame: 1_000_000 }] })
+  expect(parsePortableWasmControlMessage({
+    version: portableWasmProtocolVersion, type: 'instrument-events', epoch: 2,
+    events: [{ nodeId: 'synth-1', noteId: 3, sequence: 3, frame: -1, type: 'note-on', channel: 0, note: 60, value: 1 }],
   })).toBeNull()
   expect(portableWasmMaxInstrumentEvents).toBe(256)
 })

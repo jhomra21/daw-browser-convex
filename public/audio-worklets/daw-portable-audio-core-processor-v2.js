@@ -17,7 +17,7 @@ class DawPortableAudioCoreProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
-    return this.host.process(inputs, outputs)
+    return this.host.process(inputs, outputs, currentFrame)
   }
 }
 

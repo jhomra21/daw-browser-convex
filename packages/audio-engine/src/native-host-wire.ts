@@ -314,7 +314,8 @@ const tap = (value: AudioCoreGraphSnapshot["edges"][number]["tap"]) => (
   value === "pre-fx" ? 1 : value === "pre-fader" ? 2 : 3
 )
 
-export type NativeInstrumentEvent = Omit<PortableWasmInstrumentEvent, "type"> & {
+export type NativeInstrumentEvent = Omit<PortableWasmInstrumentEvent, "type" | "frame"> & {
+  frameOffset: number
   type: PortableWasmInstrumentEvent["type"] | "live-note-on" | "live-note-off" | "transport-release" | "all-sound-off"
 }
 

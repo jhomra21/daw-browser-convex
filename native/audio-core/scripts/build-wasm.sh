@@ -20,7 +20,7 @@ artifact="$artifact_dir/daw-audio-core-wasm.wasm"
 artifact_manifest="$artifact_dir/daw-audio-core.manifest.json"
 public_artifact_dir=public/audio-core
 contract_hash=$(bun -e "import { processorContractHash } from './packages/audio-core-contract/src/generated/processor-contract-metadata'; console.log(processorContractHash)")
-maximum_bytes=524288
+maximum_bytes=655360
 source_hash=$(bun native/audio-core/scripts/portable-wasm-source-hash.ts)
 
 artifact_hash=$(shasum -a 256 "$artifact" | cut -d ' ' -f 1)

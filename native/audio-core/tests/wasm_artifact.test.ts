@@ -648,17 +648,19 @@ test('the structs the browser host writes at literal offsets have the wasm32 lay
   const layout = instance.instance.exports.daw_audio_core_wasm_harness_struct_layout
 
   if (!isWasmFunctionExport(layout)) throw new Error('The struct layout export is unavailable.')
-  const reported = Array.from({ length: 28 }, (_, index) => layout(index))
-  expect(layout(28)).toBe(-1)
+  const reported = Array.from({ length: 33 }, (_, index) => layout(index))
+  expect(layout(33)).toBe(-1)
   expect(reported).toEqual([
     // synth: size, oscillators, oscillator stride, noise_enabled, filter_enabled, amp_attack_ms, lfo_enabled, output_gain, output_pan
-    208, 8, 24, 56, 64, 104, 120, 148, 152,
+    260, 8, 24, 56, 64, 104, 120, 148, 152,
     // sampler: size, zone_count, filter_enabled, filter_cutoff_hz, lfo_rate_hz, retrigger
     88, 4, 24, 32, 64, 84,
     // sample zone: size, key_low, tune_cents, round_robin_group, choke_group
     80, 8, 28, 40, 72,
     // granular: size, asset, seed, max_grains, window_shape, freeze, grain_size_ms, stereo_spread
     64, 8, 16, 20, 24, 28, 32, 56,
+    // synth LFO and matrix: lfo_sync, velocity_floor, mod_source, mod_destination, mod_amount
+    208, 220, 224, 236, 248,
   ])
 })
 

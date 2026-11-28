@@ -419,7 +419,12 @@ export type AudioCoreSynthState = {
   ampSustain?: number
   ampReleaseMs?: number
   lfoEnabled?: boolean
-  lfoWaveform?: 0 | 1 | 2 | 3
+  lfoWaveform?: 0 | 1 | 2 | 3 | 4 | 5 | 6 // Sine, Square, Saw Up, Triangle, Saw Down, Sample & Hold, Wander
+  lfoSync?: boolean // a division of the transport tempo instead of lfoRateHz
+  lfoDivision?: number // 0 to 15
+  lfoRetrigger?: boolean // off: one LFO per instrument that runs on
+  velocityToVolume?: number // Vel > Vol, 0 to 1; 1 is the linear response
+  modulation?: readonly { source: number; destination: number; amount: number }[] // sources 0 to 3 (Env 2, LFO, Key, Velocity), destinations 0 (none) to 10, in the core's order
   lfoRateHz?: number
   lfoPitchCents?: number
   lfoFilterOctaves?: number
@@ -599,7 +604,7 @@ export const encodeAudioCoreInstrumentState = (
       { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
     ]
 
-    const output = new Uint8Array(208)
+    const output = new Uint8Array(260)
     const view = new DataView(output.buffer)
     view.setUint32(0, state.version, true)
     view.setUint32(4, 0xA341316C, true)
@@ -651,6 +656,15 @@ export const encodeAudioCoreInstrumentState = (
     view.setFloat32(196, state.spread ?? 0, true)
     view.setFloat32(200, state.strength ?? 0, true)
     view.setFloat32(204, state.drift ?? 0, true)
+    view.setUint32(208, state.lfoSync ? 1 : 0, true)
+    view.setUint32(212, state.lfoDivision ?? 0, true)
+    view.setUint32(216, state.lfoRetrigger === false ? 1 : 0, true) // the core's word says free running
+    view.setFloat32(220, 1 - (state.velocityToVolume ?? 1), true) // the core's word is the part of the level velocity does not move
+    state.modulation?.slice(0, 3).forEach((slot, index) => {
+      view.setUint32(224 + index * 4, slot.source, true)
+      view.setUint32(236 + index * 4, slot.destination, true)
+      view.setFloat32(248 + index * 4, slot.amount, true)
+    })
 
     return { state: output }
   }
@@ -742,13 +756,20 @@ const isAudioCoreSynthOscillator = <Value>(
   && isBoundedFloat(value.morph, 0, 1)
 )
 
+const isAudioCoreSynthModulationSlot = <Value>(value: Value): boolean => (
+  isRecord(value) && hasOnlyKeys(value, ['source', 'destination', 'amount'])
+  && isJsonNumber(value.source) && [0, 1, 2, 3].includes(value.source)
+  && isJsonNumber(value.destination) && Number.isInteger(value.destination) && value.destination >= 0 && value.destination <= 10
+  && isBoundedFloat(value.amount, -1, 1)
+)
+
 export const isAudioCoreSynthState = <Value>(value: Value): value is Value & AudioCoreSynthState => {
   if (!isRecord(value) || !hasOnlyKeys(value, [
     'version', 'kind', 'voiceCapacity', 'outputLayout', 'parameterTargets', 'oscillators', 'hiQuality',
     'voiceMode', 'legato', 'retrigger', 'glideMs', 'thickness', 'spread', 'strength', 'drift', 'noiseEnabled', 'noiseLevel', 'filterEnabled', 'filterMode', 'filterSlope', 'filterCutoffHz',
     'filterResonance', 'filterHighpassHz', 'filterKeyTracking', 'filterEnvelopeAmountOctaves', 'filterAttackMs',
     'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'ampAttackMs', 'ampDecayMs',
-    'ampSustain', 'ampReleaseMs', 'lfoEnabled', 'lfoWaveform', 'lfoRateHz', 'lfoPitchCents',
+    'ampSustain', 'ampReleaseMs', 'lfoEnabled', 'lfoWaveform', 'lfoSync', 'lfoDivision', 'lfoRetrigger', 'velocityToVolume', 'modulation', 'lfoRateHz', 'lfoPitchCents',
     'lfoFilterOctaves', 'lfoAmplitude', 'lfoPan', 'outputGain', 'outputPan',
   ])) return false
   const complete = value.oscillators !== undefined
@@ -785,7 +806,11 @@ export const isAudioCoreSynthState = <Value>(value: Value): value is Value & Aud
     || !isBoundedFloat(value.ampSustain, 0, 1)
     || !isBoundedFloat(value.ampReleaseMs, 0, 60_000)
     || !isJsonBoolean(value.lfoEnabled)
-    || !isJsonNumber(value.lfoWaveform) || ![0, 1, 2, 3].includes(value.lfoWaveform)
+    || !isJsonNumber(value.lfoWaveform) || ![0, 1, 2, 3, 4, 5, 6].includes(value.lfoWaveform)
+    || !isJsonBoolean(value.lfoSync) || !isJsonBoolean(value.lfoRetrigger)
+    || !isJsonNumber(value.lfoDivision) || !Number.isInteger(value.lfoDivision) || value.lfoDivision < 0 || value.lfoDivision > 15
+    || !isBoundedFloat(value.velocityToVolume, 0, 1)
+    || !Array.isArray(value.modulation) || value.modulation.length !== 3 || !value.modulation.every(isAudioCoreSynthModulationSlot)
     || !isBoundedFloat(value.lfoRateHz, 0.01, 100)
     || !isBoundedFloat(value.lfoPitchCents, -1_200, 1_200)
     || !isBoundedFloat(value.lfoFilterOctaves, -6, 6)

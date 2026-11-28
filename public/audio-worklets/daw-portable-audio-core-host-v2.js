@@ -1754,10 +1754,10 @@ export class DawPortableAudioCoreHost {
 
     if (state.kind === 'synth') {
       if (!this.synthConfigure) return false
-      const allocation = this.malloc(208)
+      const allocation = this.malloc(260)
 
       if (!allocation) return false
-      const view = new DataView(this.memory.buffer, allocation, 208)
+      const view = new DataView(this.memory.buffer, allocation, 260)
       view.setUint32(0, 1, true)
       view.setUint32(4, 0xA341316C, true)
 
@@ -1812,6 +1812,18 @@ export class DawPortableAudioCoreHost {
       view.setFloat32(196, state.spread ?? 0, true)
       view.setFloat32(200, state.strength ?? 0, true)
       view.setFloat32(204, state.drift ?? 0, true)
+      view.setUint32(208, state.lfoSync ? 1 : 0, true)
+      view.setUint32(212, state.lfoDivision ?? 0, true)
+      view.setUint32(216, state.lfoRetrigger === false ? 1 : 0, true)
+      view.setFloat32(220, 1 - (state.velocityToVolume ?? 1), true)
+      // An unfilled slot is the core's zero words: no destination.
+      for (let slot = 0; slot < 3; slot += 1) {
+        const modulation = state.modulation && state.modulation[slot]
+
+        view.setUint32(224 + slot * 4, modulation ? modulation.source : 0, true)
+        view.setUint32(236 + slot * 4, modulation ? modulation.destination : 0, true)
+        view.setFloat32(248 + slot * 4, modulation ? modulation.amount : 0, true)
+      }
       const result = this.synthConfigure(node, allocation) === 0
       this.free(allocation)
 

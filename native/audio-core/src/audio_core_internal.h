@@ -1412,6 +1412,7 @@ inline constexpr daw_audio_synth_state default_synth_state() {
     .lfo_pitch_cents = 0.0F, .lfo_filter_octaves = 0.0F, .lfo_amplitude = 0.0F, .lfo_pan = 0.0F,
     .output_gain = 0.8F, .output_pan = 0.0F, .filter_slope = DAW_AUDIO_SYNTH_FILTER_SLOPE_12_DB, .filter_highpass_hz = 20.0F, .oscillator_shape = {0.0F, 0.0F}, .hi_quality = 1,
     .voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_POLY, .legato = 0, .free_running = 0, .glide_ms = 0.0F, .thickness = 0.5F, .spread = 0.5F, .strength = 0.5F, .drift = 0.0F,
+    .lfo_sync = 0, .lfo_division = 5, .lfo_free_running = 0, .velocity_floor = 0.0F, .mod_source = {}, .mod_destination = {}, .mod_amount = {},
   };
 }
 

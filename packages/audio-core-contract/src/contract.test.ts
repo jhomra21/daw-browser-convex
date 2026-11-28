@@ -278,13 +278,34 @@ test('synth instrument codec emits the fixed native default profile', () => {
     parameterTargets: [{ id: 'synth.outputGain', target: 1 }],
   }, () => 0n)
 
-  expect(binary.state.byteLength).toBe(208)
+  expect(binary.state.byteLength).toBe(260)
   const view = new DataView(binary.state.buffer)
   expect(view.getUint32(0, true)).toBe(1)
   expect(view.getFloat32(72, true)).toBe(20_000)
   expect(view.getFloat32(116, true)).toBe(60_000)
   expect(view.getFloat32(148, true)).toBe(1)
   expect([view.getFloat32(164, true), view.getFloat32(168, true), view.getUint32(172, true)]).toEqual([0, 0, 0])
+  // The words of the S7 and S9 fields: an LFO that restarts per note and Vel > Vol at 100% are the zero words.
+  expect(Array.from({ length: 13 }, (_, index) => view.getUint32(208 + index * 4, true))).toEqual(new Array(13).fill(0))
+})
+
+test('synth instrument codec carries the LFO sync, retrigger, Vel > Vol and the three matrix slots in its last 52 bytes', () => {
+  const binary = encodeAudioCoreInstrumentState({
+    version: 1,
+    kind: 'synth',
+    voiceCapacity: 2,
+    outputLayout: 'stereo',
+    lfoWaveform: 6, lfoSync: true, lfoDivision: 9, lfoRetrigger: false, velocityToVolume: 0.25,
+    modulation: [{ source: 3, destination: 6, amount: 1 }, { source: 1, destination: 9, amount: -0.5 }, { source: 2, destination: 10, amount: 0.75 }],
+    parameterTargets: [],
+  }, () => 0n)
+
+  const view = new DataView(binary.state.buffer)
+  expect(view.getUint32(124, true)).toBe(6)
+  expect([208, 212, 216].map(offset => view.getUint32(offset, true))).toEqual([1, 9, 1])
+  expect(view.getFloat32(220, true)).toBe(0.75) // the core's word is the part of the level velocity does not move
+  expect([224, 228, 232, 236, 240, 244].map(offset => view.getUint32(offset, true))).toEqual([3, 1, 2, 6, 9, 10])
+  expect([248, 252, 256].map(offset => view.getFloat32(offset, true))).toEqual([1, -0.5, 0.75])
 })
 
 test('synth instrument codec carries each oscillator Shape and Hi-Quality in its last three words', () => {
@@ -302,6 +323,8 @@ test('synth instrument codec carries each oscillator Shape and Hi-Quality in its
     filterKeyTracking: 0, filterEnvelopeAmountOctaves: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0,
     ampAttackMs: 0, ampDecayMs: 0, ampSustain: 0.8, ampReleaseMs: 1, lfoEnabled: false, lfoWaveform: 0, lfoRateHz: 1,
     lfoPitchCents: 0, lfoFilterOctaves: 0, lfoAmplitude: 0, lfoPan: 0, outputGain: 0.8, outputPan: 0,
+    lfoSync: false, lfoDivision: 5, lfoRetrigger: true, velocityToVolume: 1,
+    modulation: [{ source: 0, destination: 0, amount: 0 }, { source: 0, destination: 0, amount: 0 }, { source: 0, destination: 0, amount: 0 }],
     parameterTargets: [],
   }, () => 0n)
 

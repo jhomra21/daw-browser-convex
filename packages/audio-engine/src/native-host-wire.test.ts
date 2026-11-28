@@ -280,10 +280,10 @@ test("serializes native synth state with its bounded ABI payload", () => {
 
   const view = new DataView(bytes.buffer)
 
-  expect(bytes.byteLength).toBe(236)
+  expect(bytes.byteLength).toBe(288)
   expect(view.getUint32(0, true)).toBe(1)
   expect(view.getUint32(12, true)).toBe(1)
-  expect(view.getUint32(16, true)).toBe(208)
+  expect(view.getUint32(16, true)).toBe(260)
   expect(view.getUint32(20, true)).toBe(0)
   expect(view.getFloat32(28 + 148, true)).toBeCloseTo(0.75)
   expect(view.getFloat32(28 + 152, true)).toBeCloseTo(-0.25)

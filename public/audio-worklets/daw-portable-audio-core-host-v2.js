@@ -1754,10 +1754,10 @@ export class DawPortableAudioCoreHost {
 
     if (state.kind === 'synth') {
       if (!this.synthConfigure) return false
-      const allocation = this.malloc(176)
+      const allocation = this.malloc(208)
 
       if (!allocation) return false
-      const view = new DataView(this.memory.buffer, allocation, 176)
+      const view = new DataView(this.memory.buffer, allocation, 208)
       view.setUint32(0, 1, true)
       view.setUint32(4, 0xA341316C, true)
 
@@ -1804,6 +1804,14 @@ export class DawPortableAudioCoreHost {
       view.setUint32(156, state.filterSlope ?? 0, true)
       view.setFloat32(160, state.filterHighpassHz ?? 20, true)
       view.setUint32(172, state.hiQuality ? 1 : 0, true)
+      view.setUint32(176, state.voiceMode ?? 0, true)
+      view.setUint32(180, state.legato ? 1 : 0, true)
+      view.setUint32(184, state.retrigger === false ? 1 : 0, true)
+      view.setFloat32(188, state.glideMs ?? 0, true)
+      view.setFloat32(192, state.thickness ?? 0, true)
+      view.setFloat32(196, state.spread ?? 0, true)
+      view.setFloat32(200, state.strength ?? 0, true)
+      view.setFloat32(204, state.drift ?? 0, true)
       const result = this.synthConfigure(node, allocation) === 0
       this.free(allocation)
 

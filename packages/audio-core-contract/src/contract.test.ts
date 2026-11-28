@@ -278,7 +278,7 @@ test('synth instrument codec emits the fixed native default profile', () => {
     parameterTargets: [{ id: 'synth.outputGain', target: 1 }],
   }, () => 0n)
 
-  expect(binary.state.byteLength).toBe(176)
+  expect(binary.state.byteLength).toBe(208)
   const view = new DataView(binary.state.buffer)
   expect(view.getUint32(0, true)).toBe(1)
   expect(view.getFloat32(72, true)).toBe(20_000)
@@ -297,6 +297,7 @@ test('synth instrument codec carries each oscillator Shape and Hi-Quality in its
     outputLayout: 'stereo',
     oscillators: [{ ...oscillator, morph: 0.25 }, { ...oscillator, morph: 1 }],
     hiQuality: true,
+    voiceMode: 3, legato: true, retrigger: false, glideMs: 120, thickness: 0.25, spread: 0.75, strength: 0.5, drift: 0.5,
     noiseEnabled: false, noiseLevel: 0, filterEnabled: false, filterMode: 0, filterSlope: 0, filterCutoffHz: 4000, filterResonance: 0, filterHighpassHz: 20,
     filterKeyTracking: 0, filterEnvelopeAmountOctaves: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0,
     ampAttackMs: 0, ampDecayMs: 0, ampSustain: 0.8, ampReleaseMs: 1, lfoEnabled: false, lfoWaveform: 0, lfoRateHz: 1,
@@ -306,6 +307,8 @@ test('synth instrument codec carries each oscillator Shape and Hi-Quality in its
 
   const view = new DataView(binary.state.buffer)
   expect([view.getFloat32(164, true), view.getFloat32(168, true), view.getUint32(172, true)]).toEqual([0.25, 1, 1])
+  expect([176, 180, 184].map(offset => view.getUint32(offset, true))).toEqual([3, 1, 1])
+  expect([188, 192, 196, 200, 204].map(offset => view.getFloat32(offset, true))).toEqual([120, 0.25, 0.75, 0.5, 0.5])
 })
 
 test('utility parameter metadata matches the supported worklet AudioParams', () => {

@@ -146,6 +146,9 @@ const toPortableMixerState = (
 const waveform = (value: 'sine' | 'square' | 'sawtooth' | 'triangle'): 0 | 1 | 2 | 3 =>
   value === 'square' ? 1 : value === 'sawtooth' ? 2 : value === 'triangle' ? 3 : 0
 
+const voiceMode = (value: 'poly' | 'mono' | 'stereo' | 'unison'): 0 | 1 | 2 | 3 =>
+  value === 'mono' ? 1 : value === 'stereo' ? 2 : value === 'unison' ? 3 : 0
+
 const filterMode = (value: 'lowpass' | 'highpass' | 'bandpass' | 'notch'): 0 | 1 | 2 | 3 =>
   value === 'highpass' ? 1 : value === 'bandpass' ? 2 : value === 'notch' ? 3 : 0
 
@@ -170,6 +173,14 @@ export const compilePortableSynthState = (input: SynthParamsInput): AudioCoreSyn
       morph: oscillator.morph,
     })),
     hiQuality: params.hiQuality,
+    voiceMode: voiceMode(params.voiceMode),
+    legato: params.legato,
+    retrigger: params.retrigger,
+    glideMs: params.glideMs,
+    thickness: params.thickness,
+    spread: params.spread,
+    strength: params.strength,
+    drift: params.drift,
     noiseEnabled: params.noise.enabled,
     noiseLevel: params.noise.level,
     filterEnabled: params.filter.enabled,

@@ -9,6 +9,8 @@ import {
   serializeSynthParams,
 } from './synth-params'
 
+const emptySlot = { source: 'env2', destination: 'none', amount: 0 }
+
 describe('synth parameter contract', () => {
   test('creates independent nested defaults', () => {
     const first = createDefaultSynthParams()
@@ -42,10 +44,11 @@ describe('synth parameter contract', () => {
         enabled: true, mode: 'lowpass', slope: 12, frequencyHz: 20000, resonance: 0, highpassHz: 20, keyTracking: 1, envelopeAmountOctaves: -6,
         envelope: { attackSec: 0, decaySec: 0.15, sustain: 0, releaseSec: 0.15 },
       },
-      lfo: { enabled: false, wave: 'sine', frequencyHz: 0.01, pitchCents: 1200, filterOctaves: -6, amp: 1, pan: 0 },
+      lfo: { enabled: false, wave: 'sine', frequencyHz: 0.01, pitchCents: 1200, filterOctaves: -6, amp: 1, pan: 0, sync: false, division: 5, retrigger: true },
       noise: { enabled: false, level: 0.25 },
       gain: 1.5, pan: -1, polyphony: 10, retrigger: true, hiQuality: true,
       voiceMode: 'poly', legato: false, glideMs: 0, thickness: 0.5, spread: 0.5, strength: 0.5, drift: 0,
+      modulation: [emptySlot, emptySlot, emptySlot], velocityToVolume: 1,
     })
   })
 
@@ -67,6 +70,27 @@ describe('synth parameter contract', () => {
       voiceMode: 'poly', glideMs: 5000, thickness: 0, spread: 1, strength: 0.5, drift: 1,
     })
     expect(mergeSynthParams(defaults, { voiceMode: 'unison', strength: 0.8, legato: true })).toMatchObject({ voiceMode: 'unison', strength: 0.8, legato: true })
+  })
+
+  test('the LFO takes seven waves, sync and retrigger; the matrix takes three slots; Vel > Vol defaults to the linear response', () => {
+    const defaults = createDefaultSynthParams()
+
+    expect(defaults.lfo).toMatchObject({ wave: 'sine', sync: false, division: 5, retrigger: true })
+    expect(defaults).toMatchObject({ modulation: [emptySlot, emptySlot, emptySlot], velocityToVolume: 1 })
+    for (const wave of ['sine', 'triangle', 'sawUp', 'sawDown', 'square', 'sampleHold', 'wander']) {
+      expect(normalizeSynthParams({ lfo: { wave } }).lfo.wave).toBe(wave)
+    }
+    expect(normalizeSynthParams({ lfo: { wave: 'sawtooth', division: 99, sync: 1 } }).lfo).toMatchObject({ wave: 'sine', division: 15, sync: false })
+    expect(normalizeSynthParams({
+      velocityToVolume: 4,
+      modulation: [{ source: 'velocity', destination: 'lpFrequency', amount: -3 }, { source: 'pressure', destination: 'nowhere', amount: 0.5 }, 7],
+    })).toMatchObject({
+      velocityToVolume: 1,
+      modulation: [{ source: 'velocity', destination: 'lpFrequency', amount: -1 }, { source: 'env2', destination: 'none', amount: 0.5 }, emptySlot],
+    })
+    expect(mergeSynthParams(defaults, { velocityToVolume: 0.25, modulation: [undefined, { destination: 'osc2Detune', amount: 0.5 }], lfo: { sync: true, division: 2 } })).toMatchObject({
+      velocityToVolume: 0.25, modulation: [emptySlot, { source: 'env2', destination: 'osc2Detune', amount: 0.5 }, emptySlot], lfo: { sync: true, division: 2, wave: 'sine' },
+    })
   })
 
   test('caps polyphony at the 32 voices the audio core holds, on load and on update', () => {

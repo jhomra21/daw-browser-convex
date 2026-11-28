@@ -10,6 +10,7 @@ import {
 import { compilePortableAutomationEvents } from '@daw-browser/audio-engine/portable-automation-schedule'
 import { getScheduledMidiEvents } from '@daw-browser/audio-engine/audio-scheduling'
 import { resolveTrackMidiExpressionSchedule } from '@daw-browser/audio-engine/midi-expression-scheduling'
+import { compileClipInstrumentExpression, type ExpressionNote, type InstrumentExpressionEvent } from '@daw-browser/audio-engine/midi-instrument-expression'
 import { normalizeLegacyMidiClip, type ArpParams, type AutomationEnvelope } from '@daw-browser/shared'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import {
@@ -71,9 +72,11 @@ const midiExpressionTarget = (
   parameterId: parameterId === 'volume' ? 'mixer.gain' : parameterId,
 })
 
-const eventPriorityAtFrame = (event: PortableFrameScheduleEvent) => (
+export const eventPriorityAtFrame = (event: PortableFrameScheduleEvent) => (
   event.type === 'note-off' ? 0 : event.type === 'note-on' ? 1 : 2
 )
+
+const noteChannel = (note: { channel?: number }) => note.channel ?? 1
 
 type PreparedMidiClip = {
   notes: Array<ReturnType<typeof getScheduledMidiEvents>[number] & { noteId: number }>
@@ -115,6 +118,8 @@ const compileSinglePortableFrameSchedule = (
   }
 
   for (const track of input.tracks) {
+    const instrumentExpression: InstrumentExpressionEvent[] = []
+
     const expressions = prepared && !prepared.expressionTracks.has(track) ? [] : resolveTrackMidiExpressionSchedule({
       clips: track.clips,
       trackId: track.id,
@@ -151,6 +156,8 @@ const compileSinglePortableFrameSchedule = (
           arp: input.arpeggiators.get(track.id),
         })
 
+      const expressionNotes: ExpressionNote[] = []
+
       for (const note of notes) {
         const noteId = input.stableNoteIds
           ? note.noteId ?? stableNoteId(track.id, clip.id, noteIdentity(input, note.identity))
@@ -171,6 +178,7 @@ const compileSinglePortableFrameSchedule = (
         }
 
         nextNoteId += 1
+        expressionNotes.push({ noteId, pitch: note.pitch, channel: noteChannel(note), startSec: note.startSec, endSec: note.endSec })
         append(note.startSec, {
           type: 'note-on',
           target: { kind: 'instrument', trackId: track.id },
@@ -185,6 +193,23 @@ const compileSinglePortableFrameSchedule = (
           pitch: note.pitch,
         })
       }
+
+      // A note's own events follow its note-on, so a bend sent before the note starts it bent.
+      for (const event of compileClipInstrumentExpression({
+        clip,
+        bpm: input.bpm,
+        notes: expressionNotes,
+        rangeStartSec: input.eventRangeStartSec ?? input.timeOrigin.timelineSec,
+        rangeEndSec: input.rangeEndSec,
+      })) {
+        if (event.noteId === 0) instrumentExpression.push(event)
+        else append(event.timeSec, { type: 'instrument-expression', target: { kind: 'instrument', trackId: track.id }, expression: event.expression, noteId: event.noteId, value: event.value })
+      }
+    }
+
+    // One clip's end returns the instrument to rest, but never over the value a following clip sets at the same time.
+    for (const event of instrumentExpression.sort((left, right) => left.timeSec - right.timeSec || Number(right.rest === true) - Number(left.rest === true))) {
+      append(event.timeSec, { type: 'instrument-expression', target: { kind: 'instrument', trackId: track.id }, expression: event.expression, noteId: 0, value: event.value })
     }
   }
 
@@ -229,6 +254,7 @@ export const compilePortableFrameSchedule = (
   )
 
   const slices = splitLoopScheduleRange(startFrame, endFrame, loop)
+  const passEndRests = new Set<PortableFrameScheduleEvent>()
 
   const schedules = slices.map((slice) => {
     const schedule = compileSinglePortableFrameSchedule({
@@ -248,23 +274,36 @@ export const compilePortableFrameSchedule = (
     })
 
     const activeNotes = new Map<number, Extract<PortableFrameScheduleEvent, { type: 'note-on' }>>()
+    const heldExpression = new Map<string, Extract<PortableFrameScheduleEvent, { type: 'instrument-expression' }>>()
 
     for (const event of schedule.events) {
       if (event.type === 'note-on') activeNotes.set(event.noteId, event)
 
       if (event.type === 'note-off') activeNotes.delete(event.noteId)
+
+      if (event.type === 'instrument-expression' && event.noteId === 0) {
+        heldExpression.set(`${event.target.trackId}\u0000${event.expression}`, event)
+      }
     }
 
-    if (activeNotes.size === 0) return schedule
+    // The loop jumps back, so a note ends and the instrument-wide expression the pass left held returns to rest.
+    const boundaryEvents: PortableFrameScheduleEvent[] = [
+      ...[...activeNotes.values()].map((event): PortableFrameScheduleEvent => ({
+        type: 'note-off',
+        target: event.target,
+        noteId: event.noteId,
+        pitch: event.pitch,
+        frame: slice.nativeEndFrame,
+        sequence: 0,
+      })),
+      ...[...heldExpression.values()].filter((event) => event.value !== 0).map((event): PortableFrameScheduleEvent => ({
+        ...event, value: 0, frame: slice.nativeEndFrame, sequence: 0,
+      })),
+    ].map((event, index) => ({ ...event, sequence: schedule.events.length + index + 1 }))
 
-    const boundaryEvents: PortableFrameScheduleEvent[] = [...activeNotes.values()].map((event, index) => ({
-      type: 'note-off',
-      target: event.target,
-      noteId: event.noteId,
-      pitch: event.pitch,
-      frame: slice.nativeEndFrame,
-      sequence: schedule.events.length + index + 1,
-    }))
+    if (boundaryEvents.length === 0) return schedule
+
+    for (const event of boundaryEvents) if (event.type === 'instrument-expression') passEndRests.add(event)
 
     return assertPortableFrameSchedule({
       ...schedule,
@@ -275,6 +314,8 @@ export const compilePortableFrameSchedule = (
   const events = schedules.flatMap((schedule) => schedule.events)
     .sort((left, right) => left.frame - right.frame
       || eventPriorityAtFrame(left) - eventPriorityAtFrame(right)
+      // The next pass sets its own value at its first frame, after this pass's rest.
+      || Number(!passEndRests.has(left)) - Number(!passEndRests.has(right))
       || left.sequence - right.sequence)
     .map((event, index) => ({ ...event, sequence: index + 1 }))
 

@@ -11,6 +11,7 @@
     "./browser-characterization": "./src/browser-characterization.ts",
     "./audio-scheduling": "./src/audio-scheduling.ts",
     "./midi-expression-scheduling": "./src/midi-expression-scheduling.ts",
+    "./midi-instrument-expression": "./src/midi-instrument-expression.ts",
     "./portable-frame-scheduling": "./src/portable-frame-scheduling.ts",
     "./portable-automation-schedule": "./src/portable-automation-schedule.ts",
     "./loop-frame-schedule": "./src/loop-frame-schedule.ts",

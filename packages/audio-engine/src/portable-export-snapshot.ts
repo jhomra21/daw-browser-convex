@@ -18,7 +18,7 @@ import { nativeAudioCoreProcessorKinds } from './backends/native-audio-core-capa
 import type { AutomationEnvelope } from '@daw-browser/shared'
 import type { ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
 import { compilePortableExportAutomation } from './portable-automation-schedule'
-import type { PortableFrameScheduleEvent } from './portable-frame-scheduling'
+import type { InstrumentScheduleEvent, PortableFrameScheduleEvent } from './portable-frame-scheduling'
 import type { ResolvedMixerGraph } from './mixer/types'
 import {
   validatePortablePreparedStretchAsset,
@@ -84,7 +84,7 @@ export type PortableExportSnapshotInput = {
   preparedStretchAssets?: readonly (PortablePreparedStretchAsset | PortablePagedStretchAsset | NativePreparedStretchAsset)[]
   allowInstruments?: boolean
   /** Instrument notes already in render frames, as the playback schedule compiles them. */
-  instrumentNotes?: readonly Extract<PortableFrameScheduleEvent, { type: 'note-on' | 'note-off' }>[]
+  instrumentNotes?: readonly InstrumentScheduleEvent[]
   externalLatencyFrames?: ExternalNodeLatencyFrames
   capabilityTarget?: 'portable-wasm' | 'native'
   metadataSourceAssets?: readonly {

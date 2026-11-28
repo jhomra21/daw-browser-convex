@@ -84,6 +84,9 @@ export type PortableFrameScheduleEvent =
     interpolation: 'linear'
   }
 
+/** What an instrument plays: its notes and the expression that moves them. */
+export type InstrumentScheduleEvent = Extract<PortableFrameScheduleEvent, { type: 'note-on' | 'note-off' | 'instrument-expression' }>
+
 /** A schedule event before its timeline time is resolved to a frame; shared by the live and export compilers. */
 export type PortableSchedulePayload =
   | {

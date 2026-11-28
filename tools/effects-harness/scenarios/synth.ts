@@ -1,11 +1,11 @@
 // Acceptance tests S2-S5 (f) from instruments-research-2026-11-27/synth.md: alias ratio, envelope stage times, a held-note sustain change,
 // voice-steal click and filter peak gain, rendered through the production wasm core. The core's synth does not meet most of them yet.
-import { gainsDb, peakGainDb, decayTimeSec, spectralPeaksHz, inharmonicRatioDb, releaseTimeSec, sineEnvelope, stepRatio } from '../instrument-dsp'
+import { peakFrequencyHz, gainsDb, peakGainDb, decayTimeSec, spectralPeaksHz, inharmonicRatioDb, releaseTimeSec, sineEnvelope, stepRatio } from '../instrument-dsp'
 import { hann, maxAbsDiff, peakFrame, rms, spectrum } from '../dsp'
 import { instruments, synthTarget } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
-import type { InstrumentNote } from '../render-instrument'
+import type { InstrumentNote, InstrumentRenderOptions } from '../render-instrument'
 import type { SynthLfoWave, SynthParamsUpdate } from '../../../packages/shared/src/synth-params'
 import { synthFilterMagnitude, synthResonanceForOldQ } from '../../../packages/shared/src/synth-filter'
 import type { SynthFilterCurve } from '../../../packages/shared/src/synth-filter'
@@ -508,9 +508,43 @@ const velocityToVolume: Scenario = {
   },
 }
 
+// A pitch bend through the schedule the host installs: the whole instrument, then one note of two.
+const pitchBend: Scenario = {
+  effect: 'synth',
+  name: 's8-pitch-bend',
+  rates: [48000],
+  run: async (h) => {
+    const frames = h.rate
+    const size = 16384
+    const from = Math.round(0.6 * h.rate)
+    const bendFrame = Math.round(0.3 * h.rate) + 17
+    const render = (expression: InstrumentRenderOptions['expression'], notes: readonly InstrumentNote[], update: SynthParamsUpdate = sine) =>
+      h.renderInstrument(instruments.synth(update), { frames, notes, expression })
+
+    const held = [{ frame: 0, pitch: 69, velocity: 1 }]
+    const flat = (await render([], held))[0]
+    const bent = (await render([{ frame: bendFrame, kind: 'pitch-bend', value: 1 }], held))[0]
+    await h.wav('bend', [bent, bent])
+
+    h.within('A4 after +1 on the default 2 st PB Range: shift of the FFT peak', cents(peakFrequencyHz(bent, h.rate, from, size), peakFrequencyHz(flat, h.rate, from, size)), 200, 2, 'ct', 'S8: 200 ± 2')
+    const diverged = bent.findIndex((value, index) => Math.abs(value - flat[index]) > 1e-6)
+    h.between('first sample the bend changes, from the event frame', diverged - bendFrame, 0, 1, 'frames', 'S8: the step lands within 1 sample of the event')
+
+    const two = [{ frame: 0, pitch: 60, velocity: 1 }, { frame: 0, pitch: 72, velocity: 1 }]
+    const own = (await render([{ frame: bendFrame, kind: 'pitch-bend', value: 1, note: 0 }], two))[0]
+    const both = (await render([], two))[0]
+    const [bentLow, steadyHigh] = [peakFrequencyHz(own, h.rate, from, size), spectralPeaksHz(own, h.rate, from, size).find((hz) => hz > 400) ?? 0]
+    h.within('two notes, one bent +1: the bent C4 against the unbent C4', cents(bentLow, peakFrequencyHz(both, h.rate, from, size)), 200, 2, 'ct', 'S8: per-note bend')
+    h.within('two notes, one bent +1: the other note (C5) against unbent', cents(steadyHigh, spectralPeaksHz(both, h.rate, from, size).find((hz) => hz > 400) ?? 0), 0, 1, 'ct', 'S8: nothing leaks to another note')
+
+    const noNotePb = (await render([{ frame: bendFrame, kind: 'pitch-bend', value: 1, note: 0 }], held, { ...sine, notePitchBend: false }))[0]
+    h.within('Note PB off, the note bent +1: shift of the FFT peak', cents(peakFrequencyHz(noNotePb, h.rate, from, size), peakFrequencyHz(flat, h.rate, from, size)), 0, 1, 'ct', 'S8: Note PB gates a note\'s own bend')
+  },
+}
+
 export const synth: Family = {
-  scenarios: [alias, envelopes, sustainChange, steal, filterPeak, filterResponse, selfOscillation, cutoffZipper, voiceSteal, monoLegato, glide, unisonSplit, drift, ampLfo, lfoRate, lfoRandom, matrixVelocity, velocityToVolume],
+  scenarios: [alias, envelopes, sustainChange, steal, filterPeak, filterResponse, selfOscillation, cutoffZipper, voiceSteal, monoLegato, glide, unisonSplit, drift, ampLfo, lfoRate, lfoRandom, matrixVelocity, velocityToVolume, pitchBend],
   notEncoded: [
-    'S4 fast cutoff modulation and NaN fuzz; S5 harmonic amplitudes against 1/n; S7 matrix destinations other than LP Freq (the core tests cover each); S8 and S10-S12 (pitch bend, MPE, safety).',
+    'S4 fast cutoff modulation and NaN fuzz; S5 harmonic amplitudes against 1/n; S7 matrix destinations other than LP Freq (the core tests cover each); S8 beyond the pitch bend (the core tests cover mod wheel, pressure and slide) and S10-S12 (MPE, safety).',
   ],
 }

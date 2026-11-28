@@ -85,7 +85,7 @@ const synthOscillatorValidator = v.object({
 });
 
 export const synthParamsValidator = v.object({
-  version: v.literal(4),
+  version: v.literal(5),
   oscillators: v.array(synthOscillatorValidator),
   ampEnvelope: synthEnvelopeValidator,
   filter: v.object({
@@ -117,6 +117,13 @@ export const synthParamsValidator = v.object({
   polyphony: v.number(),
   retrigger: v.boolean(),
   hiQuality: v.boolean(),
+  voiceMode: v.union(v.literal("poly"), v.literal("mono"), v.literal("stereo"), v.literal("unison")),
+  legato: v.boolean(),
+  glideMs: v.number(),
+  thickness: v.number(),
+  spread: v.number(),
+  strength: v.number(),
+  drift: v.number(),
 });
 
 export const legacySynthParamsValidator = v.object({

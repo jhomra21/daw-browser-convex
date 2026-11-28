@@ -173,7 +173,7 @@ const synthEnvelope = z.object({
 }).strict()
 
 const synth = z.object({
-  version: z.literal(4),
+  version: z.literal(5),
   oscillators: z.tuple([
     z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber, morph: finiteNumber }).strict(),
     z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber, morph: finiteNumber }).strict(),
@@ -191,6 +191,8 @@ const synth = z.object({
   }).strict(),
   noise: z.object({ enabled: z.boolean(), level: finiteNumber }).strict(),
   gain: finiteNumber, pan: finiteNumber, polyphony: finiteNumber, retrigger: z.boolean(), hiQuality: z.boolean(),
+  voiceMode: z.enum(['poly', 'mono', 'stereo', 'unison']), legato: z.boolean(), glideMs: finiteNumber,
+  thickness: finiteNumber, spread: finiteNumber, strength: finiteNumber, drift: finiteNumber,
 }).strict()
 
 const legacySynth = z.object({

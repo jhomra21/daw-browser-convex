@@ -45,6 +45,7 @@ describe('synth parameter contract', () => {
       lfo: { enabled: false, wave: 'sine', frequencyHz: 0.01, pitchCents: 1200, filterOctaves: -6, amp: 1, pan: 0 },
       noise: { enabled: false, level: 0.25 },
       gain: 1.5, pan: -1, polyphony: 10, retrigger: true, hiQuality: true,
+      voiceMode: 'poly', legato: false, glideMs: 0, thickness: 0.5, spread: 0.5, strength: 0.5, drift: 0,
     })
   })
 
@@ -56,6 +57,16 @@ describe('synth parameter contract', () => {
     expect(SYNTH_PARAMETER_LIMITS.oscillatorMorph).toEqual({ min: 0, max: 1 })
     expect(mergeSynthParams(defaults, { oscillators: [{ morph: 0.4 }], hiQuality: false })).toMatchObject({ oscillators: [{ morph: 0.4 }, { morph: 0 }], hiQuality: false })
     expect(normalizeSynthParams({ hiQuality: 'no' }).hiQuality).toBe(true)
+  })
+
+  test('voice modes start as Poly with no glide or drift, clamp their domains and merge', () => {
+    const defaults = createDefaultSynthParams()
+
+    expect(defaults).toMatchObject({ voiceMode: 'poly', legato: false, glideMs: 0, drift: 0 })
+    expect(normalizeSynthParams({ voiceMode: 'chord', glideMs: 99999, thickness: -1, spread: 3, strength: NaN, drift: 2 })).toMatchObject({
+      voiceMode: 'poly', glideMs: 5000, thickness: 0, spread: 1, strength: 0.5, drift: 1,
+    })
+    expect(mergeSynthParams(defaults, { voiceMode: 'unison', strength: 0.8, legato: true })).toMatchObject({ voiceMode: 'unison', strength: 0.8, legato: true })
   })
 
   test('caps polyphony at the 32 voices the audio core holds, on load and on update', () => {

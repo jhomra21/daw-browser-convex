@@ -2,7 +2,7 @@ import { clamp } from './numeric'
 import { synthResonanceForOldQ } from './synth-filter'
 import { isJsonBoolean, isJsonNumber, isJsonObject, type JsonObject, type JsonValue } from './json-value'
 
-export const SYNTH_STATE_VERSION = 4
+export const SYNTH_STATE_VERSION = 5
 
 export const SYNTH_PARAMETER_LIMITS = {
   envelopeSeconds: { min: 0, max: 60 },
@@ -25,7 +25,9 @@ export const SYNTH_PARAMETER_LIMITS = {
   noiseLevel: { min: 0, max: 1 },
   gain: { min: 0, max: 1.5 },
   pan: { min: -1, max: 1 },
-  polyphony: { min: 1, max: 32 }, // the audio core holds 32 voices per instrument
+  polyphony: { min: 1, max: 32 }, // Voices: the audio core holds 32 voices per instrument, and a Stereo, Unison or Mono note takes 2 or 4 of them
+  glideMs: { min: 0, max: 5000 },
+  unit: { min: 0, max: 1 }, // Thickness, Spread, Strength and Drift
 }
 
 export type SynthWave = 'sine' | 'square' | 'sawtooth' | 'triangle'
@@ -33,6 +35,8 @@ export type SynthWave = 'sine' | 'square' | 'sawtooth' | 'triangle'
 export type SynthFilterMode = 'lowpass' | 'highpass' | 'bandpass' | 'notch'
 
 export type SynthFilterSlope = 12 | 24
+
+export type SynthVoiceMode = 'poly' | 'mono' | 'stereo' | 'unison'
 
 export type SynthOscillatorParams = {
   enabled: boolean
@@ -87,9 +91,16 @@ export type SynthParams = {
   noise: SynthNoiseParams
   gain: number
   pan: number
-  polyphony: number
-  retrigger: boolean
+  polyphony: number // Voices, counted in sub-voices
+  retrigger: boolean // off: oscillators start at a phase taken from the seed and the note instead of 0
   hiQuality: boolean // renders the oscillators at twice the sample rate
+  voiceMode: SynthVoiceMode
+  legato: boolean // Mono: a note over a held one changes its pitch and keeps the envelopes
+  glideMs: number // Mono with Legato: the slide to the new pitch, a constant time
+  thickness: number // Mono: level of the three extra voices of a note
+  spread: number // Stereo: how far the two voices of a note pan apart
+  strength: number // Unison: how far the four voices of a note detune apart
+  drift: number // how far each voice's pitch and filter cutoff wander
 }
 
 export type SynthParamsInput = JsonValue
@@ -108,6 +119,13 @@ export type SynthParamsUpdate = {
   polyphony?: number
   retrigger?: boolean
   hiQuality?: boolean
+  voiceMode?: SynthVoiceMode
+  legato?: boolean
+  glideMs?: number
+  thickness?: number
+  spread?: number
+  strength?: number
+  drift?: number
 }
 
 type LegacySynthParams = {
@@ -146,6 +164,10 @@ export const isSynthFilterMode = (value: JsonValue): value is SynthFilterMode =>
   value === 'lowpass' || value === 'highpass' || value === 'bandpass' || value === 'notch'
 )
 
+export const isSynthVoiceMode = (value: JsonValue | undefined): value is SynthVoiceMode => (
+  value === 'poly' || value === 'mono' || value === 'stereo' || value === 'unison'
+)
+
 export const createDefaultSynthParams = (): SynthParams => ({
   version: SYNTH_STATE_VERSION,
   oscillators: [
@@ -171,6 +193,13 @@ export const createDefaultSynthParams = (): SynthParams => ({
   polyphony: 16,
   retrigger: true,
   hiQuality: true,
+  voiceMode: 'poly',
+  legato: false,
+  glideMs: 0,
+  thickness: 0.5,
+  spread: 0.5,
+  strength: 0.5,
+  drift: 0,
 })
 
 const normalizeEnvelope = (input: JsonValue | undefined, defaults: SynthEnvelopeParams): SynthEnvelopeParams => {
@@ -241,6 +270,13 @@ const normalizeV2SynthParams = (input: JsonObject): SynthParams => {
     polyphony: integer(input.polyphony, defaults.polyphony, SYNTH_PARAMETER_LIMITS.polyphony.min, SYNTH_PARAMETER_LIMITS.polyphony.max),
     retrigger: isJsonBoolean(input.retrigger) ? input.retrigger : defaults.retrigger,
     hiQuality: isJsonBoolean(input.hiQuality) ? input.hiQuality : defaults.hiQuality,
+    voiceMode: isSynthVoiceMode(input.voiceMode) ? input.voiceMode : defaults.voiceMode,
+    legato: isJsonBoolean(input.legato) ? input.legato : defaults.legato,
+    glideMs: number(input.glideMs, defaults.glideMs, SYNTH_PARAMETER_LIMITS.glideMs.min, SYNTH_PARAMETER_LIMITS.glideMs.max),
+    thickness: number(input.thickness, defaults.thickness, SYNTH_PARAMETER_LIMITS.unit.min, SYNTH_PARAMETER_LIMITS.unit.max),
+    spread: number(input.spread, defaults.spread, SYNTH_PARAMETER_LIMITS.unit.min, SYNTH_PARAMETER_LIMITS.unit.max),
+    strength: number(input.strength, defaults.strength, SYNTH_PARAMETER_LIMITS.unit.min, SYNTH_PARAMETER_LIMITS.unit.max),
+    drift: number(input.drift, defaults.drift, SYNTH_PARAMETER_LIMITS.unit.min, SYNTH_PARAMETER_LIMITS.unit.max),
   }
 }
 
@@ -304,6 +340,9 @@ const isCompleteSynthParams = (value: JsonObject): boolean => (
   && isFiniteNumber(value.polyphony)
   && isJsonBoolean(value.retrigger)
   && (value.hiQuality === undefined || isJsonBoolean(value.hiQuality))
+  && (value.voiceMode === undefined || isSynthVoiceMode(value.voiceMode))
+  && (value.legato === undefined || isJsonBoolean(value.legato))
+  && [value.glideMs, value.thickness, value.spread, value.strength, value.drift].every((field) => field === undefined || isFiniteNumber(field))
 )
 
 const isCompleteLegacySynthParams = (value: JsonObject): boolean => (
@@ -375,8 +414,19 @@ export const migrateSynthParamsV3 = (params: JsonValue): JsonValue => (
     ? {
       hiQuality: true,
       ...params,
-      version: SYNTH_STATE_VERSION,
+      version: 4,
       oscillators: params.oscillators.map((oscillator) => isJsonObject(oscillator) ? { morph: 0, ...oscillator } : oscillator),
+    }
+    : params
+)
+
+/** The v4 -> v5 step: Poly, no glide, no drift, so a stored project sounds as it did; the mode controls start at the defaults. */
+export const migrateSynthParamsV4 = (params: JsonValue): JsonValue => (
+  isJsonObject(params)
+    ? {
+      voiceMode: 'poly', legato: false, glideMs: 0, thickness: 0.5, spread: 0.5, strength: 0.5, drift: 0,
+      ...params,
+      version: SYNTH_STATE_VERSION,
     }
     : params
 )
@@ -403,6 +453,13 @@ export const mergeSynthParams = (current: SynthParams, update: SynthParamsUpdate
     polyphony: update.polyphony ?? base.polyphony,
     retrigger: update.retrigger ?? base.retrigger,
     hiQuality: update.hiQuality ?? base.hiQuality,
+    voiceMode: update.voiceMode ?? base.voiceMode,
+    legato: update.legato ?? base.legato,
+    glideMs: update.glideMs ?? base.glideMs,
+    thickness: update.thickness ?? base.thickness,
+    spread: update.spread ?? base.spread,
+    strength: update.strength ?? base.strength,
+    drift: update.drift ?? base.drift,
   })
 }
 

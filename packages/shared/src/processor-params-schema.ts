@@ -173,10 +173,10 @@ const synthEnvelope = z.object({
 }).strict()
 
 const synth = z.object({
-  version: z.literal(3),
+  version: z.literal(4),
   oscillators: z.tuple([
-    z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber }).strict(),
-    z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber }).strict(),
+    z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber, morph: finiteNumber }).strict(),
+    z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber, morph: finiteNumber }).strict(),
   ]),
   ampEnvelope: synthEnvelope,
   filter: z.object({
@@ -190,7 +190,7 @@ const synth = z.object({
     amp: finiteNumber, pan: finiteNumber,
   }).strict(),
   noise: z.object({ enabled: z.boolean(), level: finiteNumber }).strict(),
-  gain: finiteNumber, pan: finiteNumber, polyphony: finiteNumber, retrigger: z.boolean(),
+  gain: finiteNumber, pan: finiteNumber, polyphony: finiteNumber, retrigger: z.boolean(), hiQuality: z.boolean(),
 }).strict()
 
 const legacySynth = z.object({

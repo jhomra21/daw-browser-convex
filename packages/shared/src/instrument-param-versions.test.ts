@@ -45,18 +45,18 @@ describe('instrument parameter versions', () => {
       expect(effectRowParamsVersionStamp('instrument', envelope(kind))).toEqual({ paramsVersion: INSTRUMENT_PARAMS_VERSION[kind] })
     }
 
-    expect(effectRowParamsVersionStamp('synth', defaults.synth)).toEqual({ paramsVersion: 3 })
+    expect(effectRowParamsVersionStamp('synth', defaults.synth)).toEqual({ paramsVersion: 4 })
     expect(effectRowParamsVersionStamp('arpeggiator', defaults.arpeggiator)).toEqual({ paramsVersion: 1 })
     expect(effectRowParamsVersionStamp('reverb', {})).toEqual({ paramsVersion: 2 })
     expect(effectRowParamsVersionStamp('external', {})).toEqual({})
     expect(effectRowParamsVersionStamp('instrument', { nothing: true })).toEqual({})
   })
 
-  it('migrates a v1 synth (wave1/attackMs shape) to the current shape, bare or inside an instrument row', () => {
+  it('migrates a v1 synth (wave1/attackMs morph) to the current morph, bare or inside an instrument row', () => {
     const migrated = migrateInstrumentParams('synth', legacySynth, 1)
 
     expect(migrated).toEqual(normalizeSynthParams(legacySynth))
-    expect(isJsonObject(migrated) && migrated.version).toBe(3)
+    expect(isJsonObject(migrated) && migrated.version).toBe(4)
     expect(migrateInstrumentParams('synth', legacySynth, undefined)).toEqual(migrated)
     expect(migrateEffectRowParams('synth', legacySynth, undefined)).toEqual(migrated)
     expect(migrateEffectRowParams('instrument', { kind: 'synth', instanceId: 'i', params: legacySynth }, undefined)).toEqual({ kind: 'synth', instanceId: 'i', params: migrated })
@@ -124,7 +124,7 @@ describe('synth v2 to v3 (Resonance, Type and HP replace the linear Q)', () => {
   it('turns a stored Q into the Resonance with the same peak and adds the 12 dB type and an off high-pass', () => {
     const migrated = migrateInstrumentParams('synth', v2(10), 2)
 
-    expect(isJsonObject(migrated) && migrated.version).toBe(3)
+    expect(isJsonObject(migrated) && migrated.version).toBe(4)
     expect(isJsonObject(migrated) && isJsonObject(migrated.filter) && migrated.filter).toMatchObject({ slope: 12, highpassHz: 20 })
     expect(isJsonObject(migrated) && isJsonObject(migrated.filter) && 'q' in migrated.filter).toBe(false)
     expect(isJsonObject(migrated) && isJsonObject(migrated.filter) && migrated.filter.resonance).toBe(synthResonanceForOldQ(10))
@@ -135,8 +135,8 @@ describe('synth v2 to v3 (Resonance, Type and HP replace the linear Q)', () => {
     expect(migrateInstrumentParams('synth', v2(0.7), undefined)).toEqual(createDefaultSynthParams())
   })
 
-  it('leaves v3 params alone', () => {
-    expect(migrateInstrumentParams('synth', createDefaultSynthParams(), 3)).toEqual(createDefaultSynthParams())
+  it('leaves v4 params alone', () => {
+    expect(migrateInstrumentParams('synth', createDefaultSynthParams(), 4)).toEqual(createDefaultSynthParams())
   })
 
   it('moves a Q automation lane to the same Resonance, whatever the track and instance ids', () => {
@@ -148,9 +148,37 @@ describe('synth v2 to v3 (Resonance, Type and HP replace the linear Q)', () => {
   })
 })
 
+describe('synth v3 to v4 (oscillator Shape and Hi-Quality)', () => {
+  const v3 = () => {
+    const { hiQuality: _hiQuality, ...params } = createDefaultSynthParams()
+
+    return { ...params, version: 3, oscillators: params.oscillators.map(({ morph: _morph, ...oscillator }) => ({ ...oscillator, wave: 'square' })) }
+  }
+
+  it('keeps every oscillator on its classic wave and turns Hi-Quality on', () => {
+    const migrated = migrateInstrumentParams('synth', v3(), 3)
+
+    expect(isJsonObject(migrated) && migrated.version).toBe(4)
+    expect(isJsonObject(migrated) && migrated.hiQuality).toBe(true)
+    expect(isJsonObject(migrated) && Array.isArray(migrated.oscillators) && migrated.oscillators).toMatchObject([{ wave: 'square', morph: 0 }, { wave: 'square', morph: 0 }])
+  })
+
+  it('reaches v4 from a v2 row with a stored Q', () => {
+    const { resonance: _resonance, slope: _slope, highpassHz: _highpassHz, ...filter } = createDefaultSynthParams().filter
+    const migrated = migrateInstrumentParams('synth', { ...v3(), version: 2, filter: { ...filter, q: 5 } }, 2)
+
+    expect(isJsonObject(migrated) && migrated.version).toBe(4)
+    expect(isJsonObject(migrated) && isJsonObject(migrated.filter) && migrated.filter.resonance).toBe(synthResonanceForOldQ(5))
+  })
+
+  it('does not touch a lane of any other parameter', () => {
+    expect(migrateAutomationPointValues(synthAutomationKey('t', 'i', 'filter.frequency'), [{ value: 900 }], 3)).toEqual([{ value: 900 }])
+  })
+})
+
 describe('instrument automation value versions', () => {
   const lanes = [
-    ['synth', synthAutomationKey('t', 'i', 'output.gain'), 3],
+    ['synth', synthAutomationKey('t', 'i', 'output.gain'), 4],
     ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 1],
     ['granular', granularAutomationKey('t', 'i', 'position'), 1],
   ] as const

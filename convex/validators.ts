@@ -81,10 +81,11 @@ const synthOscillatorValidator = v.object({
   semitone: v.number(),
   detuneCents: v.number(),
   level: v.number(),
+  morph: v.number(),
 });
 
 export const synthParamsValidator = v.object({
-  version: v.literal(3),
+  version: v.literal(4),
   oscillators: v.array(synthOscillatorValidator),
   ampEnvelope: synthEnvelopeValidator,
   filter: v.object({
@@ -115,6 +116,7 @@ export const synthParamsValidator = v.object({
   pan: v.number(),
   polyphony: v.number(),
   retrigger: v.boolean(),
+  hiQuality: v.boolean(),
 });
 
 export const legacySynthParamsValidator = v.object({

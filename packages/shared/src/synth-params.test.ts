@@ -23,7 +23,7 @@ describe('synth parameter contract', () => {
   test('normalizes unknown values and clamps every numeric domain', () => {
     expect(normalizeSynthParams({
       version: 999,
-      oscillators: [{ wave: 'invalid', octave: 9.5, semitone: -15.5, detuneCents: Infinity, level: -1 }],
+      oscillators: [{ wave: 'invalid', octave: 9.5, semitone: -15.5, detuneCents: Infinity, level: -1, morph: 3 }],
       ampEnvelope: { attackSec: NaN, decaySec: 100, sustain: -1, releaseSec: Infinity },
       filter: { frequencyHz: 99999, slope: 36, resonance: -4, highpassHz: 5, keyTracking: 2, envelopeAmountOctaves: -9, envelope: { attackSec: -1 } },
       lfo: { wave: 'invalid', frequencyHz: 0, pitchCents: 1300, filterOctaves: -7, amp: 2, pan: -1 },
@@ -34,8 +34,8 @@ describe('synth parameter contract', () => {
     })).toEqual({
       version: SYNTH_STATE_VERSION,
       oscillators: [
-        { enabled: true, wave: 'sawtooth', octave: 3, semitone: -12, detuneCents: -7, level: 0 },
-        { enabled: true, wave: 'sawtooth', octave: 0, semitone: 0, detuneCents: 7, level: 0.45 },
+        { enabled: true, wave: 'sawtooth', octave: 3, semitone: -12, detuneCents: -7, level: 0, morph: 1 },
+        { enabled: true, wave: 'sawtooth', octave: 0, semitone: 0, detuneCents: 7, level: 0.45, morph: 0 },
       ],
       ampEnvelope: { attackSec: 0.005, decaySec: 60, sustain: 0, releaseSec: 0.12 },
       filter: {
@@ -44,8 +44,18 @@ describe('synth parameter contract', () => {
       },
       lfo: { enabled: false, wave: 'sine', frequencyHz: 0.01, pitchCents: 1200, filterOctaves: -6, amp: 1, pan: 0 },
       noise: { enabled: false, level: 0.25 },
-      gain: 1.5, pan: -1, polyphony: 10, retrigger: true,
+      gain: 1.5, pan: -1, polyphony: 10, retrigger: true, hiQuality: true,
     })
+  })
+
+  test('Shape starts at the classic wave and Hi-Quality starts on', () => {
+    const defaults = createDefaultSynthParams()
+
+    expect(defaults.oscillators.map((oscillator) => oscillator.morph)).toEqual([0, 0])
+    expect(defaults.hiQuality).toBe(true)
+    expect(SYNTH_PARAMETER_LIMITS.oscillatorMorph).toEqual({ min: 0, max: 1 })
+    expect(mergeSynthParams(defaults, { oscillators: [{ morph: 0.4 }], hiQuality: false })).toMatchObject({ oscillators: [{ morph: 0.4 }, { morph: 0 }], hiQuality: false })
+    expect(normalizeSynthParams({ hiQuality: 'no' }).hiQuality).toBe(true)
   })
 
   test('caps polyphony at the 32 voices the audio core holds, on load and on update', () => {

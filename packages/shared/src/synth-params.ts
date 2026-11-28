@@ -2,7 +2,7 @@ import { clamp } from './numeric'
 import { synthResonanceForOldQ } from './synth-filter'
 import { isJsonBoolean, isJsonNumber, isJsonObject, type JsonObject, type JsonValue } from './json-value'
 
-export const SYNTH_STATE_VERSION = 3
+export const SYNTH_STATE_VERSION = 4
 
 export const SYNTH_PARAMETER_LIMITS = {
   envelopeSeconds: { min: 0, max: 60 },
@@ -11,6 +11,7 @@ export const SYNTH_PARAMETER_LIMITS = {
   oscillatorSemitone: { min: -12, max: 12 },
   oscillatorDetuneCents: { min: -100, max: 100 },
   oscillatorLevel: { min: 0, max: 1 },
+  oscillatorMorph: { min: 0, max: 1 }, // 0 is the classic wave
   filterFrequencyHz: { min: 20, max: 20_000 },
   filterResonance: { min: 0, max: 1 },
   filterHighpassHz: { min: 20, max: 20_000 }, // 20 Hz is off
@@ -40,6 +41,7 @@ export type SynthOscillatorParams = {
   semitone: number
   detuneCents: number
   level: number
+  morph: number
 }
 
 export type SynthEnvelopeParams = {
@@ -87,6 +89,7 @@ export type SynthParams = {
   pan: number
   polyphony: number
   retrigger: boolean
+  hiQuality: boolean // renders the oscillators at twice the sample rate
 }
 
 export type SynthParamsInput = JsonValue
@@ -104,6 +107,7 @@ export type SynthParamsUpdate = {
   pan?: number
   polyphony?: number
   retrigger?: boolean
+  hiQuality?: boolean
 }
 
 type LegacySynthParams = {
@@ -145,8 +149,8 @@ export const isSynthFilterMode = (value: JsonValue): value is SynthFilterMode =>
 export const createDefaultSynthParams = (): SynthParams => ({
   version: SYNTH_STATE_VERSION,
   oscillators: [
-    { enabled: true, wave: 'sawtooth', octave: 0, semitone: 0, detuneCents: -7, level: 0.7 },
-    { enabled: true, wave: 'sawtooth', octave: 0, semitone: 0, detuneCents: 7, level: 0.45 },
+    { enabled: true, wave: 'sawtooth', octave: 0, semitone: 0, detuneCents: -7, level: 0.7, morph: 0 },
+    { enabled: true, wave: 'sawtooth', octave: 0, semitone: 0, detuneCents: 7, level: 0.45, morph: 0 },
   ],
   ampEnvelope: { attackSec: 0.005, decaySec: 0.1, sustain: 0.8, releaseSec: 0.12 },
   filter: {
@@ -166,6 +170,7 @@ export const createDefaultSynthParams = (): SynthParams => ({
   pan: 0,
   polyphony: 16,
   retrigger: true,
+  hiQuality: true,
 })
 
 const normalizeEnvelope = (input: JsonValue | undefined, defaults: SynthEnvelopeParams): SynthEnvelopeParams => {
@@ -189,6 +194,7 @@ const normalizeOscillator = (input: JsonValue | undefined, defaults: SynthOscill
     semitone: integer(value.semitone, defaults.semitone, SYNTH_PARAMETER_LIMITS.oscillatorSemitone.min, SYNTH_PARAMETER_LIMITS.oscillatorSemitone.max),
     detuneCents: number(value.detuneCents, defaults.detuneCents, SYNTH_PARAMETER_LIMITS.oscillatorDetuneCents.min, SYNTH_PARAMETER_LIMITS.oscillatorDetuneCents.max),
     level: number(value.level, defaults.level, SYNTH_PARAMETER_LIMITS.oscillatorLevel.min, SYNTH_PARAMETER_LIMITS.oscillatorLevel.max),
+    morph: number(value.morph, defaults.morph, SYNTH_PARAMETER_LIMITS.oscillatorMorph.min, SYNTH_PARAMETER_LIMITS.oscillatorMorph.max),
   }
 }
 
@@ -234,6 +240,7 @@ const normalizeV2SynthParams = (input: JsonObject): SynthParams => {
     pan: number(input.pan, defaults.pan, SYNTH_PARAMETER_LIMITS.pan.min, SYNTH_PARAMETER_LIMITS.pan.max),
     polyphony: integer(input.polyphony, defaults.polyphony, SYNTH_PARAMETER_LIMITS.polyphony.min, SYNTH_PARAMETER_LIMITS.polyphony.max),
     retrigger: isJsonBoolean(input.retrigger) ? input.retrigger : defaults.retrigger,
+    hiQuality: isJsonBoolean(input.hiQuality) ? input.hiQuality : defaults.hiQuality,
   }
 }
 
@@ -257,6 +264,7 @@ const isCompleteSynthOscillator = (value: JsonValue | undefined): boolean => (
   && isFiniteNumber(value.semitone)
   && isFiniteNumber(value.detuneCents)
   && isFiniteNumber(value.level)
+  && (value.morph === undefined || isFiniteNumber(value.morph))
 )
 
 const isCompleteSynthNoise = (value: JsonValue | undefined): boolean => (
@@ -295,6 +303,7 @@ const isCompleteSynthParams = (value: JsonObject): boolean => (
   && isFiniteNumber(value.pan)
   && isFiniteNumber(value.polyphony)
   && isJsonBoolean(value.retrigger)
+  && (value.hiQuality === undefined || isJsonBoolean(value.hiQuality))
 )
 
 const isCompleteLegacySynthParams = (value: JsonObject): boolean => (
@@ -347,7 +356,7 @@ export const normalizeSynthParams = (input: SynthParamsInput): SynthParams => {
   return normalizeV2SynthParams(input)
 }
 
-/** The v1 -> v2 step: legacy params (wave1, attackMs, ...) become the current shape; params already in a v2 shape pass through. */
+/** The v1 -> v2 step: legacy params (wave1, attackMs, ...) become the current morph; params already in a v2 morph pass through. */
 export const migrateSynthParamsV1 = (params: JsonValue): JsonValue => (
   isJsonObject(params) && isLegacySynthParams(params) ? normalizeSynthParams(params) : params
 )
@@ -357,8 +366,20 @@ export const migrateSynthParamsV2 = (params: JsonValue): JsonValue => {
   if (!isJsonObject(params) || !isJsonObject(params.filter) || !isJsonNumber(params.filter.q)) return params
   const { q, ...filter } = params.filter
 
-  return { ...params, version: SYNTH_STATE_VERSION, filter: { ...filter, slope: 12, resonance: synthResonanceForOldQ(q), highpassHz: 20 } }
+  return { ...params, version: 3, filter: { ...filter, slope: 12, resonance: synthResonanceForOldQ(q), highpassHz: 20 } }
 }
+
+/** The v3 -> v4 step: every oscillator keeps its classic wave (Shape 0) and Hi-Quality is on. */
+export const migrateSynthParamsV3 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) && Array.isArray(params.oscillators)
+    ? {
+      hiQuality: true,
+      ...params,
+      version: SYNTH_STATE_VERSION,
+      oscillators: params.oscillators.map((oscillator) => isJsonObject(oscillator) ? { morph: 0, ...oscillator } : oscillator),
+    }
+    : params
+)
 
 export const mergeSynthParams = (current: SynthParams, update: SynthParamsUpdate): SynthParams => {
   const base = normalizeSynthParams(current)
@@ -381,6 +402,7 @@ export const mergeSynthParams = (current: SynthParams, update: SynthParamsUpdate
     pan: update.pan ?? base.pan,
     polyphony: update.polyphony ?? base.polyphony,
     retrigger: update.retrigger ?? base.retrigger,
+    hiQuality: update.hiQuality ?? base.hiQuality,
   })
 }
 

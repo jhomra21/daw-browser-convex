@@ -45,7 +45,7 @@ const validateSnapshot = (request) => {
   if (!Array.isArray(graph.nodes) || !Array.isArray(graph.edges) || graph.nodes.length > MAX_NODES || graph.edges.length > MAX_EDGES) return 'The graph snapshot is outside the portable capability matrix.'
 
   if (!graph.nodes.every((node) => node
-    && (node.kind === 'source' || node.kind === 'mixer' || node.kind === 'return' || node.kind === 'group' || node.kind === 'master')
+    && (node.kind === 'source' || node.kind === 'instrument' || node.kind === 'mixer' || node.kind === 'return' || node.kind === 'group' || node.kind === 'master')
     && Array.isArray(node.processorOrder)
     && node.processorOrder.every((processor) => SUPPORTED_PROCESSORS.has(processor.kind)))) return 'The export snapshot contains a processor or instrument unsupported by the portable core.'
   const assets = new Map()

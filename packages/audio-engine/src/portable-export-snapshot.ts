@@ -59,7 +59,7 @@ export type PortableExportSnapshot =
     assets: readonly PortableExportAsset[]
     instrumentRegionSources?: readonly { sourceAssetKey: string; buffer: AudioBuffer }[]
     events: readonly AudioCoreSampleSourceEventDto[]
-    /** Mixer and processor automation in render frames (frame 0 is the range start), ordered by frame. */
+    /** Mixer and processor automation plus instrument notes in render frames (frame 0 is the range start), ordered by frame. */
     automation: readonly PortableFrameScheduleEvent[]
   }
   | {
@@ -83,6 +83,8 @@ export type PortableExportSnapshotInput = {
   projectGeneration?: number
   preparedStretchAssets?: readonly (PortablePreparedStretchAsset | PortablePagedStretchAsset | NativePreparedStretchAsset)[]
   allowInstruments?: boolean
+  /** Instrument notes already in render frames, as the playback schedule compiles them. */
+  instrumentNotes?: readonly Extract<PortableFrameScheduleEvent, { type: 'note-on' | 'note-off' }>[]
   externalLatencyFrames?: ExternalNodeLatencyFrames
   capabilityTarget?: 'portable-wasm' | 'native'
   metadataSourceAssets?: readonly {
@@ -740,7 +742,8 @@ export const compilePortableExportSnapshot = (
     })
 
     const { graph } = instrumentGraph
-    const automationReasons = [...new Set(automation.flatMap((event) => targetReasons(event, graph)))]
+    const scheduled = [...automation, ...(input.instrumentNotes ?? [])].sort((left, right) => left.frame - right.frame)
+    const automationReasons = [...new Set(scheduled.flatMap((event) => targetReasons(event, graph)))]
 
     if (automationReasons.length > 0) return unsupported([...reasons, ...automationReasons], diagnostics)
 
@@ -755,7 +758,7 @@ export const compilePortableExportSnapshot = (
       ).graphLatencyFrames,
       assets,
       events,
-      automation,
+      automation: scheduled,
     } satisfies Extract<PortableExportSnapshot, { supported: true }>
 
     if (input.instrumentRegionMode !== 'metadata') return snapshot

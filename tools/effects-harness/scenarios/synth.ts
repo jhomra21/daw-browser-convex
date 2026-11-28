@@ -1,7 +1,7 @@
 // Acceptance tests S2-S5 (f) from instruments-research-2026-11-27/synth.md: alias ratio, envelope stage times, a held-note sustain change,
 // voice-steal click and filter peak gain, rendered through the production wasm core. The core's synth does not meet most of them yet.
-import { gainsDb, peakGainDb, decayTimeSec, inharmonicRatioDb, releaseTimeSec, sineEnvelope, stepRatio } from '../instrument-dsp'
-import { peakFrame } from '../dsp'
+import { gainsDb, peakGainDb, decayTimeSec, spectralPeaksHz, inharmonicRatioDb, releaseTimeSec, sineEnvelope, stepRatio } from '../instrument-dsp'
+import { hann, maxAbsDiff, peakFrame, rms, spectrum } from '../dsp'
 import { instruments, synthTarget } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
@@ -221,9 +221,162 @@ const cutoffZipper: Scenario = {
   },
 }
 
+// ---- S6 voice modes ----------------------------------------------------------------------------------------------------------------
+
+const sine: SynthParamsUpdate = { ...bare, oscillators: [{ wave: 'sine', level: 1, detuneCents: 0 }, { enabled: false }] }
+const cents = (hz: number, referenceHz: number) => 1200 * Math.log2(hz / referenceHz)
+
+// Frequency of a sine over [from, from + length) from its linearly interpolated rising zero crossings.
+const crossingHz = (signal: Float32Array, rate: number, from: number, length: number) => {
+  const crossings: number[] = []
+
+  for (let n = from; n < from + length - 1; n += 1) {
+    if (signal[n] < 0 && signal[n + 1] >= 0) crossings.push(n + -signal[n] / (signal[n + 1] - signal[n]))
+  }
+
+  return crossings.length < 2 ? 0 : (crossings.length - 1) * rate / (crossings[crossings.length - 1] - crossings[0])
+}
+
+// Power of the strongest line within 3% of `hz`, in dB, over a Hann window.
+const toneDb = (signal: Float32Array, hz: number, rate: number, from: number, size: number) => {
+  const { re, im } = spectrum(signal.subarray(from, from + size), size, hann(size))
+  let power = 0
+
+  for (let bin = Math.floor(0.97 * hz * size / rate); bin <= Math.ceil(1.03 * hz * size / rate); bin += 1) power = Math.max(power, re[bin] ** 2 + im[bin] ** 2)
+
+  return 10 * Math.log10(power + 1e-30)
+}
+
+const noteHz = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12)
+
+const voiceSteal: Scenario = {
+  effect: 'synth',
+  name: 's6-steal-vs-capacity',
+  rates: [48000],
+  run: async (h) => {
+    const size = 8192
+    const from = Math.round(0.4 * h.rate)
+    const notes = (pitches: readonly number[]): InstrumentNote[] => pitches.map((pitch, index) => ({ frame: index * 480, pitch, velocity: 1 }))
+    const render = async (update: SynthParamsUpdate, pitches: readonly number[]) => (await h.renderInstrument(instruments.synth({ ...sine, ...update }), { frames: Math.round(0.6 * h.rate), notes: notes(pitches) }))[0]
+
+    // Voices count sub-voices: Poly 4 holds four notes, a fifth takes the oldest; Unison 8 holds two notes of four voices.
+    const poly = await render({ voiceMode: 'poly', polyphony: 4 }, [48, 55, 62, 69, 76])
+    h.atMost('Poly 4 voices, 5th note: the oldest note is silent after its fade (re the 2nd)', toneDb(poly, noteHz(48), h.rate, from, size) - toneDb(poly, noteHz(55), h.rate, from, size), -60, 'dB', 'S6')
+    const polyHeld = await render({ voiceMode: 'poly', polyphony: 4 }, [48, 55, 62, 69])
+    h.atLeast('Poly 4 voices, 4 notes: the oldest note still sounds (re the 2nd)', toneDb(polyHeld, noteHz(48), h.rate, from, size) - toneDb(polyHeld, noteHz(55), h.rate, from, size), -6, 'dB', 'S6')
+
+    const unison = await render({ voiceMode: 'unison', polyphony: 8 }, [48, 55, 62])
+    h.atMost('Unison 8 voices, 3rd note: the whole oldest group is silent (re the 2nd)', toneDb(unison, noteHz(48), h.rate, from, size) - toneDb(unison, noteHz(55), h.rate, from, size), -60, 'dB', 'S6')
+    const unisonHeld = await render({ voiceMode: 'unison', polyphony: 8 }, [48, 55])
+    const unisonAlone = await render({ voiceMode: 'unison', polyphony: 8 }, [48])
+    h.atLeast('Unison 8 voices, 2 notes: the oldest group keeps its level (re the same note alone)', toneDb(unisonHeld, noteHz(48), h.rate, from, size) - toneDb(unisonAlone, noteHz(48), h.rate, from, size), -1, 'dB', 'S6')
+  },
+}
+
+const monoLegato: Scenario = {
+  effect: 'synth',
+  name: 's6-mono-legato-level',
+  rates: [48000],
+  run: async (h) => {
+    const window = Math.round(0.01 * h.rate)
+    const sustain = 0.6
+    const update: SynthParamsUpdate = { ...sine, voiceMode: 'mono', thickness: 0, ampEnvelope: { attackSec: 0.05, decaySec: 0.05, sustain, releaseSec: 0.05 } }
+    const notes: InstrumentNote[] = [{ frame: 0, pitch: 60, velocity: 1, offFrame: Math.round(0.9 * h.rate) }, { frame: Math.round(0.5 * h.rate), pitch: 67, velocity: 1, offFrame: Math.round(1.3 * h.rate) }]
+    const plateau = rms((await h.renderInstrument(instruments.synth(update), { frames: h.rate, notes: notes.slice(0, 1) }))[0], Math.round(0.3 * h.rate), Math.round(0.4 * h.rate))
+
+    for (const legato of [true, false]) {
+      const output = (await h.renderInstrument(instruments.synth({ ...update, legato }), { frames: Math.round(1.5 * h.rate), notes }))[0]
+      let lowest = Infinity
+
+      // Between the second note-on (0.5 s) and the first note-off (0.9 s) both notes are held.
+      for (let from = Math.round(0.5 * h.rate); from + window < Math.round(0.9 * h.rate); from += window) lowest = Math.min(lowest, rms(output, from, from + window) / plateau)
+
+      if (legato) h.atLeast('Mono legato, overlapping notes: lowest 10 ms level / sustain level', lowest, 0.9, '', 'S6: 0.9 x sustain')
+      else h.info('Mono without legato, overlapping notes: lowest 10 ms level / sustain level', lowest, '', 'the second note re-attacks')
+    }
+  },
+}
+
+const glide: Scenario = {
+  effect: 'synth',
+  name: 's6-glide-time',
+  rates: [48000],
+  run: async (h) => {
+    const glideSec = 0.2
+    const start = Math.round(0.5 * h.rate)
+
+    const output = (await h.renderInstrument(
+      instruments.synth({ ...sine, voiceMode: 'mono', legato: true, glideMs: 1000 * glideSec }),
+      { frames: h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1, offFrame: Math.round(0.9 * h.rate) }, { frame: start, pitch: 72, velocity: 1, offFrame: Math.round(0.95 * h.rate) }] },
+    ))[0]
+
+    const window = Math.round(0.01 * h.rate)
+    const target = noteHz(72)
+    const hz = (seconds: number) => crossingHz(output, h.rate, start + Math.round(seconds * h.rate), window)
+
+    h.within('before the second note: pitch of note 1', cents(crossingHz(output, h.rate, start - 2 * window, window), noteHz(60)), 0, 3, 'ct', 'S6')
+    // The ramp is linear in log-frequency: half way through the glide the pitch is half way up.
+    h.within('half way through the glide: pitch above note 1', cents(hz(glideSec / 2 - 0.005), noteHz(60)), 600, 40, 'ct', 'S6: log-domain ramp')
+    h.within('2% of the glide time after its end: pitch above the target', cents(hz(glideSec * 1.02), target), 0, 3, 'ct', 'S6: target within 2% of glide time')
+    let highest = -Infinity
+
+    for (let seconds = 0; seconds < 0.4; seconds += 0.01) highest = Math.max(highest, cents(hz(seconds), target))
+    h.atMost('highest pitch of the glide above the target', highest, 3, 'ct', 'S6: no overshoot')
+  },
+}
+
+const unisonSplit: Scenario = {
+  effect: 'synth',
+  name: 's6-unison-peak-split',
+  rates: [48000],
+  run: async (h) => {
+    const size = 131072
+    const from = Math.round(0.25 * h.rate)
+
+    for (const strength of [0.6, 1]) {
+      const output = (await h.renderInstrument(instruments.synth({ ...sine, voiceMode: 'unison', polyphony: 4, strength }), { frames: from + size, notes: [{ frame: 0, pitch: 84, velocity: 1 }] }))[0]
+      const peaks = spectralPeaksHz(output, h.rate, from, size)
+
+      h.within(`Unison strength ${strength}: peaks found`, peaks.length, 4, 0, '', 'S6')
+
+      if (peaks.length >= 2) h.within(`Unison strength ${strength}: split of the outer peaks`, cents(peaks[peaks.length - 1], peaks[0]), 100 * strength, 1, 'ct', 'S6: Strength +-1 ct')
+    }
+  },
+}
+
+const drift: Scenario = {
+  effect: 'synth',
+  name: 's6-drift',
+  rates: [48000],
+  run: async (h) => {
+    const notes: InstrumentNote[] = [{ frame: 0, pitch: 69, velocity: 1 }]
+    const render = async (drift: number, frames: number, played = notes) => (await h.renderInstrument(instruments.synth({ ...sine, drift }), { frames, notes: played }))[0]
+    const identical = (a: Float32Array, b: Float32Array) => maxAbsDiff(a, b)
+
+    h.atMost('Drift 0: two renders differ by', identical(await render(0, 2 * h.rate), await render(0, 2 * h.rate)), 0, '', 'S6: bit-identical')
+    h.atMost('Drift 1: two renders differ by', identical(await render(1, 2 * h.rate), await render(1, 2 * h.rate)), 0, '', 'S6: seeded, so repeatable')
+    // An offline export renders whole blocks in one go and the live path in render quanta: a longer render must start with the shorter one.
+    h.atMost('Drift 1: a 1 s render and the first second of a 3 s render differ by', identical(await render(1, h.rate), (await render(1, 3 * h.rate)).subarray(0, h.rate)), 0, '', 'S6: live = export')
+
+    const flat = await render(0, 2 * h.rate)
+    const drifting = await render(1, 2 * h.rate)
+    h.atLeast('Drift 1 against Drift 0: largest difference', maxAbsDiff(flat, drifting), 0.05, '', 'S6: the voice moves')
+
+    let widest = 0
+    const window = Math.round(0.05 * h.rate)
+
+    for (let from = Math.round(0.1 * h.rate); from + window < 2 * h.rate; from += window) widest = Math.max(widest, Math.abs(cents(crossingHz(drifting, h.rate, from, window), 440)))
+    h.atMost('Drift 1: largest pitch deviation of a voice', widest, 21, 'ct', 'S6: set maximum 20 ct')
+
+    // Two notes of one pitch start in the same block with their own seeds: their voices do not stay together.
+    const pair = await render(1, 2 * h.rate, [{ frame: 0, pitch: 69, velocity: 1 }, { frame: 0, pitch: 69, velocity: 1 }])
+    h.atLeast('Drift 1: two voices of one pitch, difference to twice one voice', maxAbsDiff(pair, drifting.map((value) => 2 * value)), 0.05, '', 'S6: voices differ')
+  },
+}
+
 export const synth: Family = {
-  scenarios: [alias, envelopes, sustainChange, steal, filterPeak, filterResponse, selfOscillation, cutoffZipper],
+  scenarios: [alias, envelopes, sustainChange, steal, filterPeak, filterResponse, selfOscillation, cutoffZipper, voiceSteal, monoLegato, glide, unisonSplit, drift],
   notEncoded: [
-    'S4 fast cutoff modulation and NaN fuzz; S5 harmonic amplitudes against 1/n; S6-S12 (voice modes, modulation, pitch bend, velocity, safety).',
+    'S4 fast cutoff modulation and NaN fuzz; S5 harmonic amplitudes against 1/n; S7-S12 (modulation, pitch bend, velocity, safety).',
   ],
 }

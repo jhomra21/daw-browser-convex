@@ -1,12 +1,14 @@
 // Acceptance tests S2-S5 (f) from instruments-research-2026-11-27/synth.md: alias ratio, envelope stage times, a held-note sustain change,
 // voice-steal click and filter peak gain, rendered through the production wasm core. The core's synth does not meet most of them yet.
-import { peakGainDb, decayTimeSec, inharmonicRatioDb, releaseTimeSec, sineEnvelope, stepRatio } from '../instrument-dsp'
+import { gainsDb, peakGainDb, decayTimeSec, inharmonicRatioDb, releaseTimeSec, sineEnvelope, stepRatio } from '../instrument-dsp'
 import { peakFrame } from '../dsp'
 import { instruments, synthTarget } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
 import type { InstrumentNote } from '../render-instrument'
 import type { SynthParamsUpdate } from '../../../packages/shared/src/synth-params'
+import { synthFilterMagnitude, synthResonanceForOldQ } from '../../../packages/shared/src/synth-filter'
+import type { SynthFilterShape } from '../../../packages/shared/src/synth-filter'
 
 // A pitch and the detune on it that put the oscillator on exactly `frequencyHz` (the synth's note table is 12-TET at A4 = 440 Hz).
 const tuned = (frequencyHz: number) => {
@@ -133,18 +135,94 @@ const filterPeak: Scenario = {
     const notes = [{ frame: 0, pitch: 60, velocity: 1 }]
     const flat = (await h.renderInstrument(instruments.synth({ ...bare, ...noiseVoice }), { frames, notes }))[0]
 
-    // The native filter has a linear Q, so the response peaks at about Q (RBJ): 0 dB for 0.7, 14.0 dB for 5, 20.0 dB for 10 (D5).
+    // A stored linear Q (the old RBJ peak at the cutoff is Q) migrates to the Resonance with the same peak: 0 dB for 0.7, 14.0 dB for 5, 20.0 dB for 10 (D5).
     for (const [q, peakDb] of [[0.7, 0], [5, 14], [10, 20]]) {
-      const synth = instruments.synth({ ...bare, ...noiseVoice, filter: { enabled: true, mode: 'lowpass', frequencyHz: 1000, q } })
+      const synth = instruments.synth({ ...bare, ...noiseVoice, filter: { enabled: true, mode: 'lowpass', frequencyHz: 1000, resonance: synthResonanceForOldQ(q) } })
       const filtered = (await h.renderInstrument(synth, { frames, notes }))[0]
-      h.within(`low-pass peak gain, 1 kHz, stored q ${q}`, peakGainDb(filtered, flat, h.rate, 4096, 300, 3000), peakDb, 0.5, 'dB', 'S4: native linear Q is the reference')
+      h.within(`low-pass peak gain, 1 kHz, stored q ${q}`, peakGainDb(filtered, flat, h.rate, 4096, 300, 3000), peakDb, 0.5, 'dB', 'S4: the old Q at the same resonant peak')
+    }
+  },
+}
+
+const noiseVoice: SynthParamsUpdate = { oscillators: [{ enabled: false }, { enabled: false }], noise: { enabled: true, level: 1 } }
+
+// White noise through the filter against the analytic TPT SVF transfer function (packages/shared synthFilterMagnitude).
+// A point where the analytic gain is under -40 dB is left out: the noise estimate has no resolution there.
+const filterResponse: Scenario = {
+  effect: 'synth',
+  name: 's4-filter-magnitude-vs-analytic',
+  rates: [48000],
+  run: async (h) => {
+    const size = 8192
+    const frames = 10 * h.rate
+    const notes = [{ frame: 0, pitch: 60, velocity: 1 }]
+    const flat = (await h.renderInstrument(instruments.synth({ ...bare, ...noiseVoice }), { frames, notes }))[0]
+    const shapes: SynthFilterShape[] = [
+      { mode: 'lowpass', slope: 12, frequencyHz: 1000, resonance: 0, highpassHz: 20 },
+      { mode: 'lowpass', slope: 24, frequencyHz: 1000, resonance: 0.5, highpassHz: 20 },
+      { mode: 'highpass', slope: 12, frequencyHz: 1000, resonance: 0.5, highpassHz: 20 },
+      { mode: 'highpass', slope: 24, frequencyHz: 1000, resonance: 0, highpassHz: 20 },
+      { mode: 'lowpass', slope: 12, frequencyHz: 8000, resonance: 0.3, highpassHz: 20 },
+      { mode: 'highpass', slope: 12, frequencyHz: 50, resonance: 0.3, highpassHz: 20 },
+      { mode: 'lowpass', slope: 12, frequencyHz: 8000, resonance: 0, highpassHz: 400 },
+      { mode: 'lowpass', slope: 24, frequencyHz: 8000, resonance: 0, highpassHz: 1000 },
+    ]
+
+    for (const shape of shapes) {
+      const filter = { enabled: true, mode: shape.mode, slope: shape.slope, frequencyHz: shape.frequencyHz, resonance: shape.resonance, highpassHz: shape.highpassHz }
+      const filtered = (await h.renderInstrument(instruments.synth({ ...bare, ...noiseVoice, filter }), { frames, notes }))[0]
+      const analyticDb = (hz: number) => 20 * Math.log10(synthFilterMagnitude(shape, hz, h.rate))
+      const frequencies = [100, 300, 700, 1000, 1400, 3000, 6000, 10000].filter((hz) => analyticDb(hz) > -40)
+      const measured = gainsDb(filtered, flat, h.rate, size, frequencies)
+      const worst = Math.max(...measured.map((db, index) => Math.abs(db - analyticDb(frequencies[index]))))
+
+      h.atMost(`${shape.mode} ${shape.slope} dB, fc ${shape.frequencyHz} Hz, resonance ${shape.resonance}, high-pass ${shape.highpassHz} Hz: worst gap to the analytic response over ${frequencies.length} points`, worst, 0.75, 'dB', 'S4')
+    }
+  },
+}
+
+// Resonance at 100% rings on its own and stays bounded; the output is finite throughout.
+const selfOscillation: Scenario = {
+  effect: 'synth',
+  name: 's4-self-oscillation-bounded',
+  rates: [48000],
+  run: async (h) => {
+    const frames = 6 * h.rate
+    const notes = [{ frame: 0, pitch: 60, velocity: 1, offFrame: 3 * h.rate }]
+
+    for (const slope of [12, 24] as const) {
+      const synth = instruments.synth({ ...bare, ...noiseVoice, filter: { enabled: true, mode: 'lowpass', slope, frequencyHz: 1000, resonance: 1 } })
+      const output = (await h.renderInstrument(synth, { frames, notes }))[0]
+      const peak = output.reduce((largest, value) => Math.max(largest, Math.abs(value)), 0)
+
+      h.atMost(`${slope} dB low-pass at resonance 100%: peak`, Number.isFinite(peak) ? peak : Infinity, 6, '', 'S4: bounded by the filter memory limit')
+    }
+  },
+}
+
+// A 100 Hz sine, well under both cutoffs so its own level does not change, through a low-pass whose cutoff jumps from 800 Hz to 6 kHz:
+// the step in the output at the jump, against the steady state before it.
+const cutoffZipper: Scenario = {
+  effect: 'synth',
+  name: 's4-cutoff-step-no-zipper',
+  rates: [48000],
+  run: async (h) => {
+    const { pitch, detuneCents } = tuned(100)
+    const jump = Math.round(0.5 * h.rate)
+    const window = Math.round(0.01 * h.rate)
+
+    for (const slope of [12, 24] as const) {
+      const synth = instruments.synth({ ...bare, oscillators: [{ wave: 'sine', level: 1, detuneCents }, { enabled: false }], filter: { enabled: true, mode: 'lowpass', slope, frequencyHz: 800, resonance: 0.6 } })
+      const output = await h.renderInstrument(synth, { frames: h.rate, notes: [{ frame: 0, pitch, velocity: 1 }], parameters: [{ frame: jump, target: synthTarget('synth.filterCutoffHz'), value: 6000 }] })
+
+      h.atMost(`${slope} dB, cutoff 800 Hz to 6 kHz on a 100 Hz sine: largest step in 10 ms / largest step in the 50 ms before`, stepRatio(output[0], jump, window, 5 * window), 2, '', 'S4')
     }
   },
 }
 
 export const synth: Family = {
-  scenarios: [alias, envelopes, sustainChange, steal, filterPeak],
+  scenarios: [alias, envelopes, sustainChange, steal, filterPeak, filterResponse, selfOscillation, cutoffZipper],
   notEncoded: [
-    'S4 magnitude response at fc 50 and 8000 Hz, fast cutoff modulation, cutoff-step zipper and NaN fuzz; S5 harmonic amplitudes against 1/n; S6-S12 (voice modes, modulation, pitch bend, velocity, safety).',
+    'S4 fast cutoff modulation and NaN fuzz; S5 harmonic amplitudes against 1/n; S6-S12 (voice modes, modulation, pitch bend, velocity, safety).',
   ],
 }

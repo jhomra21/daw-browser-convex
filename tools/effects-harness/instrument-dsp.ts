@@ -109,10 +109,10 @@ export const releaseTimeSec = (envelope: Float64Array, rate: number, period: num
 }
 
 /**
- * Peak of the power gain from `reference` to `signal` between `fromHz` and `toHz`, in dB: Hann-windowed Welch averages of
+ * The power gain from `reference` to `signal` at each bin, as a function of the bin: Hann-windowed Welch averages of
  * `size`-frame segments at half overlap, the ratio smoothed over three bins. Both are the same noise through a filter and without it.
  */
-export const peakGainDb = (signal: Float32Array, reference: Float32Array, rate: number, size: number, fromHz: number, toHz: number) => {
+const welchGain = (signal: Float32Array, reference: Float32Array, size: number) => {
   const window = hann(size)
 
   const average = (x: Float32Array) => {
@@ -130,16 +130,26 @@ export const peakGainDb = (signal: Float32Array, reference: Float32Array, rate: 
   }
 
   const [filtered, flat] = [average(signal), average(reference)]
+
+  return (bin: number) => (filtered[bin - 1] + filtered[bin] + filtered[bin + 1]) / (flat[bin - 1] + flat[bin] + flat[bin + 1])
+}
+
+/** Peak of the power gain from `reference` to `signal` between `fromHz` and `toHz`, in dB (see welchGain). */
+export const peakGainDb = (signal: Float32Array, reference: Float32Array, rate: number, size: number, fromHz: number, toHz: number) => {
+  const gain = welchGain(signal, reference, size)
   let peak = 0
 
-  for (let bin = Math.max(1, Math.floor(fromHz * size / rate)); bin <= Math.min(size / 2 - 2, Math.ceil(toHz * size / rate)); bin += 1) {
-    const ratio = (filtered[bin - 1] + filtered[bin] + filtered[bin + 1]) / (flat[bin - 1] + flat[bin] + flat[bin + 1])
-    peak = Math.max(peak, ratio)
-  }
+  for (let bin = Math.max(1, Math.floor(fromHz * size / rate)); bin <= Math.min(size / 2 - 2, Math.ceil(toHz * size / rate)); bin += 1) peak = Math.max(peak, gain(bin))
 
   return 10 * Math.log10(peak)
 }
 
+/** The gain from `reference` to `signal` at each of `frequenciesHz`, in dB (10 log10 of the power ratio; see welchGain). */
+export const gainsDb = (signal: Float32Array, reference: Float32Array, rate: number, size: number, frequenciesHz: readonly number[]) => {
+  const gain = welchGain(signal, reference, size)
+
+  return frequenciesHz.map((hz) => 10 * Math.log10(gain(Math.round(hz * size / rate))))
+}
 /**
  * Click metric: the largest sample-to-sample step in the `window` frames from an event, relative to the largest step in the
  * `reference` frames before it (the steady state the event interrupts).

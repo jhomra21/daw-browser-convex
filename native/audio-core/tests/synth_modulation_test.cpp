@@ -69,7 +69,7 @@ void amp_lfo_never_exceeds_the_unmodulated_peak() {
   square.lfo_amplitude = 1.0F;
   const std::vector<float> gated = render(square, 60, 1.0F, 96000);
   check(rms(gated, 7200, 2400) < 0.02 * rms(plain, 7200, 2400), "amp LFO square at amount 1 turns the level down to nothing", rms(gated, 7200, 2400), 0.0);
-  check(rms(gated, 31200, 2400) > 0.98 * rms(plain, 31200, 2400), "and back up to the unmodulated level, not past it", rms(gated, 31200, 2400), rms(plain, 31200, 2400));
+  check(rms(gated, 14400, 2400) > 0.98 * rms(plain, 14400, 2400), "and back up to the unmodulated level, not past it", rms(gated, 14400, 2400), rms(plain, 14400, 2400));
 }
 
 // ---- S7: rate -------------------------------------------------------------------------------------------------------------------
@@ -123,7 +123,7 @@ void sync_follows_the_tempo() {
   const std::vector<double> edges = rising_edges(rig.left);
   std::vector<double> first;
   std::vector<double> second;
-  for (const double edge : edges) (edge < 4.9 ? first : edge > 5.6 ? second : first).push_back(edge);
+  for (const double edge : edges) (edge < 5.0 ? first : second).push_back(edge);
   check(first.size() >= 8 && second.size() >= 3, "sync: cycles before and after the tempo change", static_cast<double>(second.size()), 3.0);
   if (first.size() < 8 || second.size() < 3) return;
   const double before = (first.back() - first.front()) / static_cast<double>(first.size() - 1);

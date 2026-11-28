@@ -328,7 +328,7 @@ bool same_sample_zone(const daw_audio_sample_zone &left, const daw_audio_sample_
 //
 // What carries, and why:
 //
-//  Synth (voices[], sustain, expression, next_age)
+//  Synth (voices[], sustain, expression, next_age, lfo_clock)
 //   voices        carried whole: note, note_id, velocity, references, held and released,
 //                 envelope levels and stages, oscillator, LFO and noise phase, filter
 //                 history, the voice mode and place in its group, drift walks and glide. All of it is signal state; every setting (waveform, filter
@@ -336,7 +336,7 @@ bool same_sample_zone(const daw_audio_sample_zone &left, const daw_audio_sample_
 //                 each frame, so none is stored in a voice.
 //   sustain       carried: the pedal is a held controller, not a setting. A note-off
 //                 after the edit finds its voice by note_id and releases it.
-//   expression    carried (controller state). next_age carried so ages stay ordered.
+//   expression    carried (controller state). next_age carried so ages stay ordered. lfo_clock carried: the free-running LFO goes on where it was.
 //   synth (live)  NOT carried: the replacement's configuration is the authority, as it is for a
 //                 slot with no predecessor.
 //   polyphony     lowered: the notes a full instrument would keep (not released
@@ -379,6 +379,7 @@ void seed_instrument_runtime(
       to.sustain = from.sustain;
       to.expression = from.expression;
       to.next_age = from.next_age;
+      to.lfo_clock = from.lfo_clock;
       carry_voices(from.voices, surviving_voice_groups(from.voices, capacity), to.voices);
       break;
     case DAW_AUDIO_INSTRUMENT_KIND_SAMPLER:

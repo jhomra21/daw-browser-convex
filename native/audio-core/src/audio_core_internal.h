@@ -495,7 +495,7 @@ struct InstrumentVoice {
   uint32_t references = 0;
   uint64_t age = 0;
   dsp::SynthOscillator oscillators[2]{};
-  float lfo_phase = 0.0F;
+  dsp::LfoClock lfo{};  // a Retrigger note starts it at 0, a free-running one joins the instrument's clock where it is
   uint32_t noise_state = 1;
   float frequency = 0.0F;
   float amp_level = 0.0F;
@@ -591,6 +591,7 @@ struct InstrumentNodeState {
   bool sustain = false;
   float expression = 1.0F;
   uint64_t next_age = 1;
+  dsp::LfoClock lfo_clock{};  // free-running LFO: where a note with Retrigger off starts, at the unmodulated rate
   daw_audio_sampler_state sampler{};
   std::array<daw_audio_sample_zone, DAW_AUDIO_CORE_MAX_SAMPLE_ZONES> zones{};
   std::array<uint32_t, DAW_AUDIO_CORE_MAX_SAMPLE_ZONES> round_robin_cursors{};
@@ -1253,6 +1254,7 @@ void render_instrument_frame(
   InstrumentNodeState &instrument,
   const daw_audio_instrument_state_descriptor &descriptor,
   uint32_t sample_rate_hz,
+  double tempo_bpm,
   float *left_output,
   float *right_output);
 void render_sample_instrument_frame(
@@ -1718,7 +1720,9 @@ void visit_synth(daw_audio_synth_state &to, const daw_audio_synth_state &from, V
     &daw_audio_synth_state::lfo_pitch_cents, &daw_audio_synth_state::lfo_filter_octaves, &daw_audio_synth_state::lfo_amplitude,
     &daw_audio_synth_state::lfo_pan, &daw_audio_synth_state::output_gain, &daw_audio_synth_state::output_pan,
     &daw_audio_synth_state::filter_highpass_hz, &daw_audio_synth_state::glide_ms, &daw_audio_synth_state::thickness,
-    &daw_audio_synth_state::spread, &daw_audio_synth_state::strength, &daw_audio_synth_state::drift}, visit);
+    &daw_audio_synth_state::spread, &daw_audio_synth_state::strength, &daw_audio_synth_state::drift,
+    &daw_audio_synth_state::velocity_floor}, visit);
+  for (uint32_t index = 0; index < 3; ++index) visit(to.mod_amount[index], from.mod_amount[index]);
   for (uint32_t index = 0; index < 2; ++index) {
     visit(to.oscillators[index].level, from.oscillators[index].level);
     visit(to.oscillator_shape[index], from.oscillator_shape[index]);

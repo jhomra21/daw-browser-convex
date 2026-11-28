@@ -224,6 +224,7 @@ InstrumentVoice new_synth_voice(
   if (seed == 0) seed = 0xA341316CU;
   InstrumentVoice voice{.note_id = event.note_id, .channel = event.channel, .note = event.note, .velocity = event.value, .references = 1,
     .age = age, .noise_state = seed, .frequency = midi_frequency(event.note), .held = true, .active = true, .released = false};
+  if (instrument.synth.lfo_free_running != 0) voice.lfo = instrument.lfo_clock;
   voice.mode = instrument.synth.voice_mode;
   voice.sub_index = sub_index;
   voice.sub_count = sub_count;
@@ -265,6 +266,33 @@ void update_voice_controls(InstrumentVoice &voice, const daw_audio_synth_state &
   voice.sub_gain = gain;
   voice.sub_pan = pan;
 }
+
+constexpr uint32_t kModDestinations = DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUME + 1;
+using ModSums = std::array<float, kModDestinations>;
+
+float mod_source_value(const InstrumentVoice &voice, uint32_t source, float lfo) {
+  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_LFO) return lfo;
+  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_KEY) return std::fmax(-1.0F, std::fmin(1.0F, (static_cast<float>(voice.note) - 60.0F) / 60.0F));
+  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY) return voice.velocity;
+  return voice.filter_level;
+}
+
+// The matrix for one voice: each slot adds source x amount to its destination (slots that name one destination sum).
+ModSums modulation_sums(const InstrumentVoice &voice, const daw_audio_synth_state &synth, float lfo) {
+  ModSums sums{};
+  for (uint32_t slot = 0; slot < 3; ++slot) {
+    if (synth.mod_destination[slot] != DAW_AUDIO_SYNTH_MOD_DESTINATION_NONE) {
+      sums[synth.mod_destination[slot]] += synth.mod_amount[slot] * mod_source_value(voice, synth.mod_source[slot], lfo);
+    }
+  }
+  return sums;
+}
+
+// A knob's value moved by the matrix, kept inside the knob's range.
+float modulated(float value, float offset, float limit = 1.0F) { return std::fmax(0.0F, std::fmin(limit, value + offset)); }
+
+// The wire's LFO waveforms in the order of dsp/lfo.h.
+constexpr std::array<uint32_t, 7> kLfoShapes{0, 4, 3, 1, 2, 5, 6};
 
 // The pitch of a voice follows a new note without a new envelope; with a glide time it slides there in a straight line of cents.
 void retarget_voice(InstrumentVoice &voice, const daw_audio_instrument_event &event, float glide_ms) {
@@ -328,6 +356,7 @@ void render_instrument_frame(
   InstrumentNodeState &instrument,
   const daw_audio_instrument_state_descriptor &descriptor,
   uint32_t sample_rate_hz,
+  double tempo_bpm,
   float *left_output,
   float *right_output) {
   float left = 0.0F;
@@ -338,6 +367,15 @@ void render_instrument_frame(
   const bool pitch_modulated = synth.lfo_enabled != 0 && synth.lfo_pitch_cents != 0.0F;
   const double seconds_per_frame = 1.0 / static_cast<double>(sample_rate_hz);
   const bool hi_quality = synth.hi_quality != 0;
+  bool matrix_active = false;
+  for (uint32_t slot = 0; slot < 3; ++slot) {
+    matrix_active = matrix_active || (synth.mod_destination[slot] != DAW_AUDIO_SYNTH_MOD_DESTINATION_NONE && synth.mod_amount[slot] != 0.0F);
+  }
+  // The LFO runs at the Rate knob, or at its division of the tempo with Sync on; the clock is advanced by this many cycles a frame.
+  const double lfo_cycles_per_frame = (synth.lfo_sync != 0 ? static_cast<double>(dsp::lfoSyncRateHz(synth.lfo_division, tempo_bpm)) : static_cast<double>(synth.lfo_rate_hz))
+    * seconds_per_frame;
+  if (synth.lfo_enabled != 0 && synth.lfo_free_running != 0) instrument.lfo_clock.advance(lfo_cycles_per_frame);
+  const float velocity_floor = synth.velocity_floor;
   const float detune_ratios[2] = {
     pitch_modulated ? 1.0F : std::pow(2.0F, synth.oscillators[0].detune_cents / 1200.0F),
     pitch_modulated ? 1.0F : std::pow(2.0F, synth.oscillators[1].detune_cents / 1200.0F)};
@@ -358,19 +396,28 @@ void render_instrument_frame(
       voice.glide_progress = std::fmin(1.0F, voice.glide_progress + 1.0F / std::fmax(1.0F, voice.glide_ms * static_cast<float>(sample_rate_hz) / 1000.0F));
       glide_scale = std::exp2(static_cast<double>(voice.glide_start) * (1.0 - static_cast<double>(voice.glide_progress)));
     }
-    voice.lfo_phase += synth.lfo_rate_hz / static_cast<float>(sample_rate_hz);
-    voice.lfo_phase -= std::floor(voice.lfo_phase);
-    const float lfo = synth.lfo_enabled == 0 ? 0.0F : waveform(synth.lfo_waveform, voice.lfo_phase);
-    float sample = synth.noise_enabled != 0 ? next_noise(voice) * synth.noise_level : 0.0F;
+    const float lfo = synth.lfo_enabled == 0 ? 0.0F
+      : std::fmax(-1.0F, std::fmin(1.0F, voice.lfo.shape(kLfoShapes[synth.lfo_waveform], 0.0)));
+    const ModSums mod = matrix_active ? modulation_sums(voice, synth, lfo) : ModSums{};
+    if (synth.lfo_enabled != 0) {
+      const float rate_octaves = mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_LFO_RATE] * DAW_AUDIO_SYNTH_MOD_RATE_OCTAVES;
+      voice.lfo.advance(rate_octaves == 0.0F ? lfo_cycles_per_frame : lfo_cycles_per_frame * std::exp2(static_cast<double>(rate_octaves)));
+    }
+    float sample = synth.noise_enabled != 0 ? next_noise(voice) * modulated(synth.noise_level, mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_NOISE_GAIN]) : 0.0F;
     for (uint32_t oscillator_index = 0; oscillator_index < 2; ++oscillator_index) {
       const daw_audio_synth_oscillator_state &oscillator = synth.oscillators[oscillator_index];
       if (oscillator.enabled == 0) continue;
-      const float ratio = pitch_modulated
+      float ratio = pitch_modulated
         ? std::pow(2.0F, (oscillator.detune_cents + lfo * synth.lfo_pitch_cents) / 1200.0F)
         : detune_ratios[oscillator_index];
+      if (oscillator_index == 1 && mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_DETUNE] != 0.0F) {
+        ratio *= std::exp2(mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_DETUNE] * DAW_AUDIO_SYNTH_MOD_DETUNE_CENTS / 1200.0F);
+      }
       const double increment = static_cast<double>(voice.frequency) * ratio * static_cast<double>(voice.pitch_scale) * glide_scale * seconds_per_frame;
+      const float shape = oscillator_index == 0 ? modulated(synth.oscillator_shape[0], mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_SHAPE]) : synth.oscillator_shape[1];
+      const float level = modulated(oscillator.level, mod[oscillator_index == 0 ? DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_GAIN : DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_GAIN]);
       sample += static_cast<float>(voice.oscillators[oscillator_index].next(
-        static_cast<dsp::SynthWave>(oscillator.waveform), increment, synth.oscillator_shape[oscillator_index], hi_quality)) * oscillator.level;
+        static_cast<dsp::SynthWave>(oscillator.waveform), increment, shape, hi_quality)) * level;
     }
     float filtered = sample;
     if (synth.filter_enabled != 0) {
@@ -381,17 +428,24 @@ void render_instrument_frame(
         const float cutoff = std::fmax(20.0F, std::fmin(nyquist_share, synth.filter_cutoff_hz
           * std::pow(2.0F, (static_cast<float>(voice.note) - 60.0F) / 12.0F * synth.filter_key_tracking
             + voice.filter_level * synth.filter_envelope_amount_octaves + lfo * synth.lfo_filter_octaves
-            + voice.drift_cutoff * synth.drift * kDriftCutoffOctaves)));
+            + voice.drift_cutoff * synth.drift * kDriftCutoffOctaves
+            + mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_LP_FREQUENCY] * DAW_AUDIO_SYNTH_MOD_FILTER_OCTAVES)));
+        // 20 Hz and below is off, so an off high-pass starts its climb from 20 Hz.
+        const float highpass = mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_HP_FREQUENCY] == 0.0F ? synth.filter_highpass_hz
+          : std::fmax(20.0F, synth.filter_highpass_hz) * std::exp2(mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_HP_FREQUENCY] * DAW_AUDIO_SYNTH_MOD_FILTER_OCTAVES);
         voice.filter.configure({
           .mode = synth_filter_mode(synth.filter_mode), .steep = synth.filter_slope == DAW_AUDIO_SYNTH_FILTER_SLOPE_24_DB,
-          .cutoffHz = cutoff, .resonance = synth.filter_resonance, .highpassHz = std::fmin(synth.filter_highpass_hz, nyquist_share)},
+          .cutoffHz = cutoff, .resonance = modulated(synth.filter_resonance, mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_LP_RESONANCE]),
+          .highpassHz = std::fmin(highpass, nyquist_share)},
           sample_rate_hz);
       }
       --voice.filter_countdown;
       filtered = voice.filter.process(sample);
     }
-    const float amplitude = voice.amp_level * voice.velocity * instrument.expression * synth.output_gain * voice.fade_gain
-      * std::fmax(0.0F, 1.0F - lfo * synth.lfo_amplitude) * voice.sub_gain;
+    // The amp LFO is a tremolo: the level swings between 1 and 1 - amount, never above the unmodulated level.
+    const float amplitude = voice.amp_level * (velocity_floor + (1.0F - velocity_floor) * voice.velocity) * instrument.expression
+      * modulated(synth.output_gain, mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUME] * 1.5F, 1.5F) * voice.fade_gain
+      * (synth.lfo_enabled == 0 ? 1.0F : 1.0F - synth.lfo_amplitude * (0.5F + 0.5F * lfo)) * voice.sub_gain;
     const PanGains &pan = equal_power_pan(
       voice.pan_gains, std::fmax(-1.0F, std::fmin(1.0F, synth.output_pan + lfo * synth.lfo_pan + voice.sub_pan)));
     left += filtered * amplitude * pan.left;

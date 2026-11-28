@@ -2,7 +2,7 @@ import { clamp } from './numeric'
 import { synthResonanceForOldQ } from './synth-filter'
 import { isJsonBoolean, isJsonNumber, isJsonObject, type JsonObject, type JsonValue } from './json-value'
 
-export const SYNTH_STATE_VERSION = 6
+export const SYNTH_STATE_VERSION = 7
 
 export const SYNTH_PARAMETER_LIMITS = {
   envelopeSeconds: { min: 0, max: 60 },
@@ -29,6 +29,8 @@ export const SYNTH_PARAMETER_LIMITS = {
   lfoDivision: { min: 0, max: 15 }, // 2 bars down to a triplet 1/32 (AUTO_FILTER_LFO_DIVISIONS)
   modulationAmount: { min: -1, max: 1 },
   velocityToVolume: { min: 0, max: 1 },
+  transpose: { min: -48, max: 48 }, // semitones, Drift's Transpose
+  pitchBendRange: { min: 0, max: 48 }, // semitones a full pitch bend moves
   glideMs: { min: 0, max: 5000 },
   unit: { min: 0, max: 1 }, // Thickness, Spread, Strength and Drift
 }
@@ -40,8 +42,8 @@ export const SYNTH_LFO_WAVES = ['sine', 'triangle', 'sawUp', 'sawDown', 'square'
 
 export type SynthLfoWave = typeof SYNTH_LFO_WAVES[number]
 
-// Modwheel, Pressure and Slide are Drift's other sources: the core has no input for them yet.
-export const SYNTH_MODULATION_SOURCES = ['env2', 'lfo', 'key', 'velocity'] as const
+// The core's order (daw_audio_synth_mod_source). Modwheel is CC1; Pressure and Slide are channel plus per-note (MPE) values.
+export const SYNTH_MODULATION_SOURCES = ['env2', 'lfo', 'key', 'velocity', 'modwheel', 'pressure', 'slide'] as const
 
 export type SynthModulationSource = typeof SYNTH_MODULATION_SOURCES[number]
 
@@ -132,6 +134,9 @@ export type SynthParams = {
   drift: number // how far each voice's pitch and filter cutoff wander
   modulation: [SynthModulationSlot, SynthModulationSlot, SynthModulationSlot]
   velocityToVolume: number // Vel > Vol: 1 plays velocity linearly, 0 ignores it
+  transpose: number // semitones, whole
+  notePitchBend: boolean // Note PB: a note's own (MPE) bend moves it, as well as the instrument's
+  pitchBendRange: number // PB Range: semitones a full bend moves, whole
 }
 
 export type SynthParamsInput = JsonValue
@@ -159,6 +164,9 @@ export type SynthParamsUpdate = {
   drift?: number
   modulation?: readonly [Partial<SynthModulationSlot>?, Partial<SynthModulationSlot>?, Partial<SynthModulationSlot>?]
   velocityToVolume?: number
+  transpose?: number
+  notePitchBend?: boolean
+  pitchBendRange?: number
 }
 
 type LegacySynthParams = {
@@ -247,6 +255,9 @@ export const createDefaultSynthParams = (): SynthParams => ({
     { source: 'env2', destination: 'none', amount: 0 },
   ],
   velocityToVolume: 1,
+  transpose: 0,
+  notePitchBend: true,
+  pitchBendRange: 2,
 })
 
 const normalizeEnvelope = (input: JsonValue | undefined, defaults: SynthEnvelopeParams): SynthEnvelopeParams => {
@@ -344,6 +355,9 @@ const normalizeV2SynthParams = (input: JsonObject): SynthParams => {
       normalizeModulationSlot(modulation[2], defaults.modulation[2]),
     ],
     velocityToVolume: number(input.velocityToVolume, defaults.velocityToVolume, SYNTH_PARAMETER_LIMITS.velocityToVolume.min, SYNTH_PARAMETER_LIMITS.velocityToVolume.max),
+    transpose: integer(input.transpose, defaults.transpose, SYNTH_PARAMETER_LIMITS.transpose.min, SYNTH_PARAMETER_LIMITS.transpose.max),
+    notePitchBend: isJsonBoolean(input.notePitchBend) ? input.notePitchBend : defaults.notePitchBend,
+    pitchBendRange: integer(input.pitchBendRange, defaults.pitchBendRange, SYNTH_PARAMETER_LIMITS.pitchBendRange.min, SYNTH_PARAMETER_LIMITS.pitchBendRange.max),
   }
 }
 
@@ -409,8 +423,9 @@ const isCompleteSynthParams = (value: JsonObject): boolean => (
   && (value.hiQuality === undefined || isJsonBoolean(value.hiQuality))
   && (value.voiceMode === undefined || isSynthVoiceMode(value.voiceMode))
   && (value.legato === undefined || isJsonBoolean(value.legato))
-  && [value.glideMs, value.thickness, value.spread, value.strength, value.drift, value.velocityToVolume].every((field) => field === undefined || isFiniteNumber(field))
+  && [value.glideMs, value.thickness, value.spread, value.strength, value.drift, value.velocityToVolume, value.transpose, value.pitchBendRange].every((field) => field === undefined || isFiniteNumber(field))
   && (value.modulation === undefined || Array.isArray(value.modulation))
+  && (value.notePitchBend === undefined || isJsonBoolean(value.notePitchBend))
 )
 
 const isCompleteLegacySynthParams = (value: JsonObject): boolean => (
@@ -511,12 +526,17 @@ export const migrateSynthParamsV5 = (params: JsonValue): JsonValue => (
       velocityToVolume: 1,
       modulation: [0, 1, 2].map(() => ({ source: 'env2', destination: 'none', amount: 0 })),
       ...params,
-      version: SYNTH_STATE_VERSION,
+      version: 6,
       lfo: isJsonObject(params.lfo)
         ? { sync: false, division: 5, retrigger: true, ...params.lfo, wave: params.lfo.wave === 'sawtooth' ? 'sawUp' : params.lfo.wave }
         : params.lfo,
     }
     : params
+)
+
+/** The v6 -> v7 step: no transposition, a 2 st PB Range with Note PB on, which is what a note without bend events always sounded like. */
+export const migrateSynthParamsV6 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) ? { transpose: 0, notePitchBend: true, pitchBendRange: 2, ...params, version: SYNTH_STATE_VERSION } : params
 )
 
 export const mergeSynthParams = (current: SynthParams, update: SynthParamsUpdate): SynthParams => {
@@ -550,6 +570,9 @@ export const mergeSynthParams = (current: SynthParams, update: SynthParamsUpdate
     drift: update.drift ?? base.drift,
     modulation: base.modulation.map((slot, index) => ({ ...slot, ...update.modulation?.[index] })),
     velocityToVolume: update.velocityToVolume ?? base.velocityToVolume,
+    transpose: update.transpose ?? base.transpose,
+    notePitchBend: update.notePitchBend ?? base.notePitchBend,
+    pitchBendRange: update.pitchBendRange ?? base.pitchBendRange,
   })
 }
 

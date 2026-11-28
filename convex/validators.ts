@@ -85,7 +85,7 @@ const synthOscillatorValidator = v.object({
 });
 
 const synthModulationSlotValidator = v.object({
-  source: v.union(v.literal("env2"), v.literal("lfo"), v.literal("key"), v.literal("velocity")),
+  source: v.union(v.literal("env2"), v.literal("lfo"), v.literal("key"), v.literal("velocity"), v.literal("modwheel"), v.literal("pressure"), v.literal("slide")),
   destination: v.union(
     v.literal("none"), v.literal("osc1Gain"), v.literal("osc1Shape"), v.literal("osc2Gain"), v.literal("osc2Detune"), v.literal("noiseGain"),
     v.literal("lpFrequency"), v.literal("lpResonance"), v.literal("hpFrequency"), v.literal("lfoRate"), v.literal("mainVolume"),
@@ -94,7 +94,7 @@ const synthModulationSlotValidator = v.object({
 });
 
 export const synthParamsValidator = v.object({
-  version: v.literal(6),
+  version: v.literal(7),
   oscillators: v.array(synthOscillatorValidator),
   ampEnvelope: synthEnvelopeValidator,
   filter: v.object({
@@ -138,6 +138,9 @@ export const synthParamsValidator = v.object({
   drift: v.number(),
   modulation: v.array(synthModulationSlotValidator),
   velocityToVolume: v.number(),
+  transpose: v.number(),
+  notePitchBend: v.boolean(),
+  pitchBendRange: v.number(),
 });
 
 export const legacySynthParamsValidator = v.object({

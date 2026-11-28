@@ -178,7 +178,7 @@ const synthModulationSlot = z.object({
 }).strict()
 
 const synth = z.object({
-  version: z.literal(6),
+  version: z.literal(7),
   oscillators: z.tuple([
     z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber, morph: finiteNumber }).strict(),
     z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber, morph: finiteNumber }).strict(),
@@ -199,6 +199,7 @@ const synth = z.object({
   voiceMode: z.enum(['poly', 'mono', 'stereo', 'unison']), legato: z.boolean(), glideMs: finiteNumber,
   thickness: finiteNumber, spread: finiteNumber, strength: finiteNumber, drift: finiteNumber,
   modulation: z.tuple([synthModulationSlot, synthModulationSlot, synthModulationSlot]), velocityToVolume: finiteNumber,
+  transpose: finiteNumber, notePitchBend: z.boolean(), pitchBendRange: finiteNumber,
 }).strict()
 
 const legacySynth = z.object({

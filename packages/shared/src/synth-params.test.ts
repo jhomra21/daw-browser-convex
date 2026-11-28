@@ -49,7 +49,7 @@ describe('synth parameter contract', () => {
       noise: { enabled: false, level: 0.25 },
       gain: 1.5, pan: -1, polyphony: 10, retrigger: true, hiQuality: true,
       voiceMode: 'poly', legato: false, glideMs: 0, thickness: 0.5, spread: 0.5, strength: 0.5, drift: 0,
-      modulation: [emptySlot, emptySlot, emptySlot], velocityToVolume: 1,
+      modulation: [emptySlot, emptySlot, emptySlot], velocityToVolume: 1, transpose: 0, notePitchBend: true, pitchBendRange: 2,
     })
   })
 
@@ -89,11 +89,24 @@ describe('synth parameter contract', () => {
       modulation: [{ source: 'velocity', destination: 'lpFrequency', amount: -3 }, { source: 'pressure', destination: 'nowhere', amount: 0.5 }, 7],
     })).toMatchObject({
       velocityToVolume: 1,
-      modulation: [{ source: 'velocity', destination: 'lpFrequency', amount: -1 }, { source: 'env2', destination: 'none', amount: 0.5 }, emptySlot],
+      modulation: [{ source: 'velocity', destination: 'lpFrequency', amount: -1 }, { source: 'pressure', destination: 'none', amount: 0.5 }, emptySlot],
     })
     expect(mergeSynthParams(defaults, { velocityToVolume: 0.25, modulation: [undefined, { destination: 'osc2Detune', amount: 0.5 }], lfo: { sync: true, division: 2 } })).toMatchObject({
       velocityToVolume: 0.25, modulation: [emptySlot, { source: 'env2', destination: 'osc2Detune', amount: 0.5 }, emptySlot], lfo: { sync: true, division: 2, wave: 'sine' },
     })
+  })
+
+  test('Transpose, Note PB and PB Range start neutral, clamp their domains, merge, and the matrix takes the expression sources', () => {
+    const defaults = createDefaultSynthParams()
+
+    expect(defaults).toMatchObject({ transpose: 0, notePitchBend: true, pitchBendRange: 2 })
+    expect(normalizeSynthParams({ transpose: 99, pitchBendRange: -3, notePitchBend: 'no' })).toMatchObject({ transpose: 48, pitchBendRange: 0, notePitchBend: true })
+    expect(normalizeSynthParams({ transpose: -7.6, pitchBendRange: 12.4 })).toMatchObject({ transpose: -8, pitchBendRange: 12 })
+    expect(mergeSynthParams(defaults, { transpose: -12, notePitchBend: false, pitchBendRange: 24 })).toMatchObject({ transpose: -12, notePitchBend: false, pitchBendRange: 24 })
+
+    for (const source of ['modwheel', 'pressure', 'slide']) {
+      expect(normalizeSynthParams({ modulation: [{ source, destination: 'osc1Gain', amount: 0.5 }] }).modulation[0]).toMatchObject({ source, destination: 'osc1Gain', amount: 0.5 })
+    }
   })
 
   test('caps polyphony at the 32 voices the audio core holds, on load and on update', () => {

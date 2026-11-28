@@ -253,7 +253,7 @@ describe('shared timeline operations', () => {
         trackId: 'track-1',
         instanceId: 'instrument:synth-1',
         params: {
-          version: 6,
+          version: 7,
           oscillators: [{ wave: 'sine' }, { wave: 'square' }],
         },
       },

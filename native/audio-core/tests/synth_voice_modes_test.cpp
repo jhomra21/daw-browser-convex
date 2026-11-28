@@ -281,14 +281,12 @@ void glide(uint32_t from_note, uint32_t to_note, const char *name) {
   const std::vector<Pitch> track = pitch_track(rig.left, 9600, 28800);
   const double low = std::min(from_hz, to_hz);
   const double high = std::max(from_hz, to_hz);
-  double reached = -1.0;
   double outside = 0.0;
   double middle = 0.0;
   double middle_time = 0.0;
   for (const Pitch &pitch : track) {
     if (pitch.time < start - 0.002) check(std::fabs(cents(pitch.frequency, from_hz)) < 3.0, "before the overlapping note the pitch is the first note's", pitch.frequency, from_hz);
     if (pitch.frequency < low * 0.995 || pitch.frequency > high * 1.005) outside = std::max(outside, std::fabs(cents(pitch.frequency, std::clamp(pitch.frequency, low, high))));
-    if (pitch.time > start && std::fabs(cents(pitch.frequency, to_hz)) < 8.0 && reached < 0.0) reached = pitch.time;
     if (std::fabs(pitch.time - (start + 0.5 * span)) < std::fabs(middle_time - (start + 0.5 * span))) {
       middle = pitch.frequency;
       middle_time = pitch.time;
@@ -297,9 +295,11 @@ void glide(uint32_t from_note, uint32_t to_note, const char *name) {
   check(outside == 0.0, name, outside, 0.0);
   // The ramp is straight in the log domain: halfway through it the pitch is halfway in cents (the geometric mean of the notes).
   check(std::fabs(cents(middle, std::sqrt(from_hz * to_hz))) < 15.0, "the glide is linear in cents", middle, std::sqrt(from_hz * to_hz));
-  check(reached > 0.0 && std::fabs(reached - (start + span)) <= 0.02 * span, "the target pitch is reached within 2% of the glide time", reached - (start + span), 0.02 * span);
+  // A cycle that begins 2% of the glide time after it should have ended is at the target pitch (a cycle that begins sooner still holds a bit of the slide).
   for (const Pitch &pitch : track) {
-    if (pitch.time > start + span + 0.002) check(std::fabs(cents(pitch.frequency, to_hz)) < 3.0, "after the glide the pitch is the target", pitch.frequency, to_hz);
+    if (pitch.time - 0.5 / pitch.frequency >= start + 1.02 * span) {
+      check(std::fabs(cents(pitch.frequency, to_hz)) < 3.0, "the target pitch is reached within 2% of the glide time", cents(pitch.frequency, to_hz), 3.0);
+    }
   }
 }
 

@@ -122,7 +122,7 @@ float envelope_step(
   return std::fabs(delta) < 1e-5F ? sustain : level + delta * frames.sustain_follow;
 }
 
-// Quietest released voice, then the oldest released, then the oldest held.
+// Quietest released voice, then the oldest released, then the oldest held, among the active voices (null when none is).
 template <typename Voice>
 Voice *steal_victim(std::array<Voice, kMaximumInstrumentVoices> &voices, uint32_t capacity) {
   const auto gives_way_to = [](const Voice &candidate, const Voice &current) {
@@ -130,9 +130,9 @@ Voice *steal_victim(std::array<Voice, kMaximumInstrumentVoices> &voices, uint32_
     if (candidate.released && candidate.amp_level != current.amp_level) return candidate.amp_level < current.amp_level;
     return candidate.age < current.age;
   };
-  Voice *victim = &voices[0];
-  for (uint32_t index = 1; index < capacity; ++index) {
-    if (gives_way_to(voices[index], *victim)) victim = &voices[index];
+  Voice *victim = nullptr;
+  for (uint32_t index = 0; index < capacity; ++index) {
+    if (voices[index].active && (victim == nullptr || gives_way_to(voices[index], *victim))) victim = &voices[index];
   }
   return victim;
 }
@@ -184,11 +184,100 @@ dsp::SvfMode synth_filter_mode(uint32_t mode) {
     : dsp::SvfMode::LowPass;
 }
 
-InstrumentVoice new_synth_voice(const InstrumentNodeState &instrument, uint64_t age, const daw_audio_instrument_event &event) {
-  uint32_t seed = instrument.synth.seed ^ static_cast<uint32_t>(event.note_id) ^ (event.note * 0x9E3779B1U);
+uint32_t mix_bits(uint32_t value) {
+  value ^= value >> 16U;
+  value *= 0x7FEB352DU;
+  value ^= value >> 15U;
+  value *= 0x846CA68BU;
+  return value ^ (value >> 16U);
+}
+
+// A step of a xorshift generator, as a number in [-1, 1).
+float next_unit(uint32_t &state) {
+  state ^= state << 13U;
+  state ^= state >> 17U;
+  state ^= state << 5U;
+  return static_cast<float>(state) / 2147483648.0F - 1.0F;
+}
+
+// Where voice `index` of `count` sits between the two ends of its group, -1 to 1.
+float group_position(uint32_t index, uint32_t count) {
+  return count < 2 ? 0.0F : 2.0F * static_cast<float>(index) / static_cast<float>(count - 1) - 1.0F;
+}
+
+// A note takes this many of the instrument's voices; a capacity under it gives the note what there is.
+uint32_t voices_per_note(uint32_t mode, uint32_t capacity) {
+  return std::min(capacity, mode == DAW_AUDIO_SYNTH_VOICE_MODE_POLY ? 1U : mode == DAW_AUDIO_SYNTH_VOICE_MODE_STEREO ? 2U : 4U);
+}
+
+constexpr float kUnisonOuterCents = 50.0F;
+// The three extra voices of a Mono note sit a few cents off the first, so Thickness thickens instead of just adding level.
+constexpr std::array<float, 4> kMonoVoiceCents{0.0F, -8.0F, 8.0F, 0.0F};
+constexpr float kDriftCutoffOctaves = 0.25F;
+// A walk that leaks 1/4500 of its value and takes a kick of up to 0.013 every 16 frames (at 48 kHz: a memory of 1.5 s, a spread near 0.35).
+constexpr float kDriftLeak = 1.0F / 4500.0F;
+constexpr float kDriftKick = 0.013F;
+
+InstrumentVoice new_synth_voice(
+  const InstrumentNodeState &instrument, uint64_t age, const daw_audio_instrument_event &event, uint32_t sub_index, uint32_t sub_count) {
+  uint32_t seed = instrument.synth.seed ^ static_cast<uint32_t>(event.note_id) ^ (event.note * 0x9E3779B1U) ^ (sub_index * 0x85EBCA6BU);
   if (seed == 0) seed = 0xA341316CU;
-  return {.note_id = event.note_id, .channel = event.channel, .note = event.note, .velocity = event.value, .references = 1,
+  InstrumentVoice voice{.note_id = event.note_id, .channel = event.channel, .note = event.note, .velocity = event.value, .references = 1,
     .age = age, .noise_state = seed, .frequency = midi_frequency(event.note), .held = true, .active = true, .released = false};
+  voice.mode = instrument.synth.voice_mode;
+  voice.sub_index = sub_index;
+  voice.sub_count = sub_count;
+  voice.drift_state = mix_bits(seed ^ 0xD1F7C0DEU) | 1U;
+  voice.drift_pitch = 0.7F * next_unit(voice.drift_state);
+  voice.drift_cutoff = 0.7F * next_unit(voice.drift_state);
+  if (instrument.synth.free_running != 0) {
+    for (uint32_t index = 0; index < 2; ++index) {
+      voice.oscillators[index].setPhase(static_cast<double>(mix_bits(seed + index + 1U)) / 4294967296.0);
+    }
+  }
+  return voice;
+}
+
+// What a voice's place in its group and Drift make of it, read every control interval: a scale on the pitch, a gain and a pan.
+void update_voice_controls(InstrumentVoice &voice, const daw_audio_synth_state &synth) {
+  const float position = group_position(voice.sub_index, voice.sub_count);
+  float cents = 0.0F;
+  float gain = 1.0F;
+  float pan = 0.0F;
+  if (voice.mode == DAW_AUDIO_SYNTH_VOICE_MODE_UNISON) {
+    cents = position * kUnisonOuterCents * synth.strength;
+    gain = 1.0F / std::sqrt(static_cast<float>(voice.sub_count));
+  } else if (voice.mode == DAW_AUDIO_SYNTH_VOICE_MODE_STEREO) {
+    pan = position * synth.spread;
+    gain = 1.0F / std::sqrt(static_cast<float>(voice.sub_count));
+  } else if (voice.mode == DAW_AUDIO_SYNTH_VOICE_MODE_MONO) {
+    cents = kMonoVoiceCents[voice.sub_index];
+    const float extra = static_cast<float>(voice.sub_count - 1);
+    gain = (voice.sub_index == 0 ? 1.0F : synth.thickness) / std::sqrt(1.0F + extra * synth.thickness * synth.thickness);
+  }
+  const auto walk = [&voice](float value) {
+    return std::fmax(-1.0F, std::fmin(1.0F, value - value * kDriftLeak + next_unit(voice.drift_state) * kDriftKick));
+  };
+  voice.drift_pitch = walk(voice.drift_pitch);
+  voice.drift_cutoff = walk(voice.drift_cutoff);
+  cents += synth.drift * DAW_AUDIO_SYNTH_DRIFT_MAX_CENTS * voice.drift_pitch;
+  voice.pitch_scale = cents == 0.0F ? 1.0F : std::exp2(cents / 1200.0F);
+  voice.sub_gain = gain;
+  voice.sub_pan = pan;
+}
+
+// The pitch of a voice follows a new note without a new envelope; with a glide time it slides there in a straight line of cents.
+void retarget_voice(InstrumentVoice &voice, const daw_audio_instrument_event &event, float glide_ms) {
+  const float pitch_octaves = (static_cast<float>(voice.note) - static_cast<float>(event.note)) / 12.0F
+    + voice.glide_start * (1.0F - voice.glide_progress);
+  voice.note_id = event.note_id;
+  voice.channel = event.channel;
+  voice.note = event.note;
+  voice.frequency = midi_frequency(event.note);
+  voice.references = 1;
+  voice.glide_start = glide_ms > 0.0F ? pitch_octaves : 0.0F;
+  voice.glide_progress = glide_ms > 0.0F ? 0.0F : 1.0F;
+  voice.glide_ms = glide_ms;
 }
 
 // A kept instrument's targets move at once; `applied` follows them. One pole per
@@ -259,6 +348,16 @@ void render_instrument_frame(
       voice = {};
       return;
     }
+    if (voice.control_countdown == 0) {
+      voice.control_countdown = kFilterControlInterval;
+      update_voice_controls(voice, synth);
+    }
+    --voice.control_countdown;
+    double glide_scale = 1.0;
+    if (voice.glide_progress < 1.0F) {
+      voice.glide_progress = std::fmin(1.0F, voice.glide_progress + 1.0F / std::fmax(1.0F, voice.glide_ms * static_cast<float>(sample_rate_hz) / 1000.0F));
+      glide_scale = std::exp2(static_cast<double>(voice.glide_start) * (1.0 - static_cast<double>(voice.glide_progress)));
+    }
     voice.lfo_phase += synth.lfo_rate_hz / static_cast<float>(sample_rate_hz);
     voice.lfo_phase -= std::floor(voice.lfo_phase);
     const float lfo = synth.lfo_enabled == 0 ? 0.0F : waveform(synth.lfo_waveform, voice.lfo_phase);
@@ -269,7 +368,7 @@ void render_instrument_frame(
       const float ratio = pitch_modulated
         ? std::pow(2.0F, (oscillator.detune_cents + lfo * synth.lfo_pitch_cents) / 1200.0F)
         : detune_ratios[oscillator_index];
-      const double increment = static_cast<double>(voice.frequency) * ratio * seconds_per_frame;
+      const double increment = static_cast<double>(voice.frequency) * ratio * static_cast<double>(voice.pitch_scale) * glide_scale * seconds_per_frame;
       sample += static_cast<float>(voice.oscillators[oscillator_index].next(
         static_cast<dsp::SynthWave>(oscillator.waveform), increment, synth.oscillator_shape[oscillator_index], hi_quality)) * oscillator.level;
     }
@@ -281,7 +380,8 @@ void render_instrument_frame(
         const float nyquist_share = static_cast<float>(sample_rate_hz) * 0.45F;
         const float cutoff = std::fmax(20.0F, std::fmin(nyquist_share, synth.filter_cutoff_hz
           * std::pow(2.0F, (static_cast<float>(voice.note) - 60.0F) / 12.0F * synth.filter_key_tracking
-            + voice.filter_level * synth.filter_envelope_amount_octaves + lfo * synth.lfo_filter_octaves)));
+            + voice.filter_level * synth.filter_envelope_amount_octaves + lfo * synth.lfo_filter_octaves
+            + voice.drift_cutoff * synth.drift * kDriftCutoffOctaves)));
         voice.filter.configure({
           .mode = synth_filter_mode(synth.filter_mode), .steep = synth.filter_slope == DAW_AUDIO_SYNTH_FILTER_SLOPE_24_DB,
           .cutoffHz = cutoff, .resonance = synth.filter_resonance, .highpassHz = std::fmin(synth.filter_highpass_hz, nyquist_share)},
@@ -291,9 +391,9 @@ void render_instrument_frame(
       filtered = voice.filter.process(sample);
     }
     const float amplitude = voice.amp_level * voice.velocity * instrument.expression * synth.output_gain * voice.fade_gain
-      * std::fmax(0.0F, 1.0F - lfo * synth.lfo_amplitude);
+      * std::fmax(0.0F, 1.0F - lfo * synth.lfo_amplitude) * voice.sub_gain;
     const PanGains &pan = equal_power_pan(
-      voice.pan_gains, std::fmax(-1.0F, std::fmin(1.0F, synth.output_pan + lfo * synth.lfo_pan)));
+      voice.pan_gains, std::fmax(-1.0F, std::fmin(1.0F, synth.output_pan + lfo * synth.lfo_pan + voice.sub_pan)));
     left += filtered * amplitude * pan.left;
     right += filtered * amplitude * pan.right;
   };
@@ -684,36 +784,67 @@ bool apply_instrument_event(
   }
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF) {
     for (InstrumentVoice &voice : instrument.voices) {
-      if (voice.active && voice.note_id == event.note_id) {
-        if (voice.references > 1) {
-          --voice.references;
-          return true;
-        }
+      if (!voice.active || voice.note_id != event.note_id) continue;
+      if (voice.references > 1) {
+        --voice.references;
+      } else {
         voice.references = 0;
         voice.held = false;
         voice.released = !instrument.sustain;
-        return true;
       }
     }
     return true;
   }
   if (type != DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON) return false;
+  bool pressed_again = false;
   for (uint32_t index = 0; index < capacity; ++index) {
     InstrumentVoice &voice = instrument.voices[index];
     if (voice.active && voice.note_id == event.note_id) {
       ++voice.references;
       voice.held = true;
       voice.released = false;
-      return true;
-    }
-    if (!voice.active) {
-      voice = new_synth_voice(instrument, instrument.next_age++, event);
-      return true;
+      pressed_again = true;
     }
   }
-  InstrumentVoice &victim = *steal_victim(instrument.voices, capacity);
-  fade_out_voice(instrument.dying_voices, victim);
-  victim = new_synth_voice(instrument, instrument.next_age++, event);
+  if (pressed_again) return true;
+  if (instrument.synth.voice_mode == DAW_AUDIO_SYNTH_VOICE_MODE_MONO) {
+    // A Mono note takes over from the one still held: with Legato it is that note's voices that change pitch (no new envelope),
+    // otherwise they fade out and the new note starts its own.
+    bool taken_over = false;
+    for (uint32_t index = 0; index < capacity; ++index) {
+      InstrumentVoice &voice = instrument.voices[index];
+      if (!voice.active || !voice.held || voice.released || voice.mode != DAW_AUDIO_SYNTH_VOICE_MODE_MONO) continue;
+      if (instrument.synth.legato != 0) {
+        retarget_voice(voice, event, instrument.synth.glide_ms);
+        taken_over = true;
+      } else {
+        fade_out_voice(instrument.dying_voices, voice);
+        voice = {};
+      }
+    }
+    if (taken_over) return true;
+  }
+  const uint32_t count = voices_per_note(instrument.synth.voice_mode, capacity);
+  uint32_t free_voices = 0;
+  for (uint32_t index = 0; index < capacity; ++index) free_voices += instrument.voices[index].active ? 0U : 1U;
+  while (free_voices < count) {
+    // The note that gives way goes whole: a group left part-sounding would be a different chord.
+    const InstrumentVoice *victim = steal_victim(instrument.voices, capacity);
+    if (victim == nullptr) break;
+    const uint64_t victim_note = victim->note_id;
+    for (uint32_t index = 0; index < capacity; ++index) {
+      InstrumentVoice &voice = instrument.voices[index];
+      if (!voice.active || voice.note_id != victim_note) continue;
+      fade_out_voice(instrument.dying_voices, voice);
+      voice = {};
+      ++free_voices;
+    }
+  }
+  const uint64_t age = instrument.next_age++;
+  uint32_t placed = 0;
+  for (uint32_t index = 0; index < capacity && placed < count; ++index) {
+    if (!instrument.voices[index].active) instrument.voices[index] = new_synth_voice(instrument, age, event, placed++, count);
+  }
   return true;
 }
 }  // namespace daw::audio_core_internal

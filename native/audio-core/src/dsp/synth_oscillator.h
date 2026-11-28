@@ -99,6 +99,8 @@ class SynthOscillator {
     for (Biquad<double> &stage : cut_) stage.reset();
   }
 
+  void setPhase(double phase) { phase_ = phase; }
+
   double next(SynthWave wave, double increment, double shape, bool oversampled) {
     if (!oversampled) return synthOscillator(wave, advance(increment), increment, shape);
     return oversampledNext(wave, increment, shape);

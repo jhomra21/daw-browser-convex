@@ -507,6 +507,23 @@ struct InstrumentVoice {
   uint32_t filter_countdown = 0;
   uint32_t amp_stage = 0;
   uint32_t filter_stage = 0;
+  // A note is a group of sub-voices that share its note id and age. A voice keeps the mode it was played in and its place in the
+  // group; what they make of Strength, Spread, Thickness and Drift is worked out every control interval, because those move.
+  uint32_t mode = DAW_AUDIO_SYNTH_VOICE_MODE_POLY;
+  uint32_t sub_index = 0;
+  uint32_t sub_count = 1;
+  uint32_t control_countdown = 0;
+  float pitch_scale = 1.0F;
+  float sub_gain = 1.0F;
+  float sub_pan = 0.0F;
+  // Drift: two random walks in [-1, 1] (pitch, filter cutoff) from a generator seeded by the synth seed, the note id and the place in the group.
+  uint32_t drift_state = 1;
+  float drift_pitch = 0.0F;
+  float drift_cutoff = 0.0F;
+  // Glide: the pitch starts `glide_start` octaves off the note's and closes that distance in a straight line as `glide_progress` goes from 0 to 1.
+  float glide_start = 0.0F;
+  float glide_progress = 1.0F;
+  float glide_ms = 0.0F;
   bool held = false;
   bool active = false;
   bool released = false;

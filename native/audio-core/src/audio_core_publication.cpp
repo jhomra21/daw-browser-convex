@@ -267,6 +267,37 @@ std::array<bool, kMaximumInstrumentVoices> surviving_voices(
   return keep;
 }
 
+// The same for synth voices, which come in groups that share a note id: a note is kept whole or not at all, so a capacity
+// that fits a group and a half keeps the group that outranks and passes over the half that does not fit.
+std::array<bool, kMaximumInstrumentVoices> surviving_voice_groups(
+  const std::array<InstrumentVoice, kMaximumInstrumentVoices> &voices, uint32_t capacity) {
+  const auto outranks = [](const InstrumentVoice &a, const InstrumentVoice &b) {
+    return a.released != b.released ? !a.released : a.age > b.age;
+  };
+  std::array<bool, kMaximumInstrumentVoices> keep{};
+  std::array<bool, kMaximumInstrumentVoices> decided{};
+  uint32_t kept = 0;
+  for (;;) {
+    int32_t best = -1;
+    for (uint32_t index = 0; index < voices.size(); ++index) {
+      if (voices[index].active && !decided[index] && (best < 0 || outranks(voices[index], voices[static_cast<uint32_t>(best)]))) {
+        best = static_cast<int32_t>(index);
+      }
+    }
+    if (best < 0) return keep;
+    const uint64_t note_id = voices[static_cast<uint32_t>(best)].note_id;
+    uint32_t size = 0;
+    for (uint32_t index = 0; index < voices.size(); ++index) size += voices[index].active && !decided[index] && voices[index].note_id == note_id ? 1U : 0U;
+    const bool fits = kept + size <= capacity;
+    for (uint32_t index = 0; index < voices.size(); ++index) {
+      if (!voices[index].active || decided[index] || voices[index].note_id != note_id) continue;
+      decided[index] = true;
+      keep[index] = fits;
+    }
+    if (fits) kept += size;
+  }
+}
+
 template <typename Voice>
 void carry_voices(
   const std::array<Voice, kMaximumInstrumentVoices> &voices, const std::array<bool, kMaximumInstrumentVoices> &keep,
@@ -300,7 +331,7 @@ bool same_sample_zone(const daw_audio_sample_zone &left, const daw_audio_sample_
 //  Synth (voices[], sustain, expression, next_age)
 //   voices        carried whole: note, note_id, velocity, references, held and released,
 //                 envelope levels and stages, oscillator, LFO and noise phase, filter
-//                 history. All of it is signal state; every setting (waveform, filter
+//                 history, the voice mode and place in its group, drift walks and glide. All of it is signal state; every setting (waveform, filter
 //                 mode, envelope times, level, pan) is read from the replacement's configuration
 //                 each frame, so none is stored in a voice.
 //   sustain       carried: the pedal is a held controller, not a setting. A note-off
@@ -308,9 +339,10 @@ bool same_sample_zone(const daw_audio_sample_zone &left, const daw_audio_sample_
 //   expression    carried (controller state). next_age carried so ages stay ordered.
 //   synth (live)  NOT carried: the replacement's configuration is the authority, as it is for a
 //                 slot with no predecessor.
-//   polyphony     lowered: the voices a full instrument would keep (not released
-//                 first, then newest) carry into slots 0..capacity-1 and the rest stay
-//                 in the old slot, fading with its crossfade. Raised: every voice carries.
+//   polyphony     lowered: the notes a full instrument would keep (not released
+//                 first, then newest), each with every voice of its group, carry into
+//                 slots 0..capacity-1 and the rest stay in the old slot, fading with its
+//                 crossfade. A note whose group no longer fits goes whole. Raised: every voice carries.
 //
 //  Sampler and Drum Rack (sample_voices[], round_robin_cursors, next_age; no pedal)
 //   voices        carried with their zone re-resolved in the replacement's zones by what the
@@ -347,9 +379,7 @@ void seed_instrument_runtime(
       to.sustain = from.sustain;
       to.expression = from.expression;
       to.next_age = from.next_age;
-      carry_voices(from.voices, surviving_voices(from.voices, capacity, [](const InstrumentVoice &a, const InstrumentVoice &b) {
-        return a.released != b.released ? !a.released : a.age > b.age;
-      }), to.voices);
+      carry_voices(from.voices, surviving_voice_groups(from.voices, capacity), to.voices);
       break;
     case DAW_AUDIO_INSTRUMENT_KIND_SAMPLER:
     case DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK: {

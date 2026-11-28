@@ -14,6 +14,7 @@ export type NativeLiveMidiNoteHandle = {
 type LiveNoteReadiness = {
   promise: Promise<void>
   released: boolean
+  releaseSongSec: number | undefined
   force: boolean
   noteOnQueued: boolean
   releaseQueued: boolean
@@ -33,7 +34,11 @@ type NativeLiveMidiHost = {
   observeControl: <T>(operation: Promise<T>) => Promise<T>
   reportStopped: (message: string) => void
   ensureLivePreview: (playheadSec: number) => Promise<string>
+  // The transport frame of a song position, while the running transport's frames are the song's own.
+  transportFrameAt: (songSec: number) => number | undefined
 }
+
+const maxHostFrame = 0xffff_ffff
 
 // Live MIDI notes played into the native session, and the one ordered queue their events and the transport's release
 // events travel through.
@@ -46,6 +51,12 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
   const releasedLiveNoteHandles = new WeakSet<NativeLiveMidiNoteHandle>()
   let liveMidiTailOwned = false
   const resetListeners = new Set<() => void>()
+
+  const hostFrame = (songSec: number | undefined) => {
+    const frame = songSec === undefined ? undefined : host.transportFrameAt(songSec)
+
+    return frame !== undefined && Number.isSafeInteger(frame) && frame > 0 && frame <= maxHostFrame ? frame : 0
+  }
 
   const queueLiveInstrumentEvent = (event: NativeInstrumentEvent) => {
     const bridge = host.bridge
@@ -106,11 +117,14 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
 
       return () => resetListeners.delete(listener)
     },
+    // `songSec` places the note on a song position: the host holds a live event until its transport frame, in
+    // the block that frame falls in. Without it, or with the transport stopped, the event plays at once.
     startNote: (note: {
       trackId: string
       pitch: number
       velocity: number
       playheadSec?: number
+      songSec?: number
     }): NativeLiveMidiNoteHandle | undefined => {
       if (!host.bridge || host.state().hostLost || !Number.isInteger(note.pitch) || note.pitch < 0 || note.pitch > 127
         || !Number.isFinite(note.velocity) || note.velocity < 0 || note.velocity > 1) return undefined
@@ -133,7 +147,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
           nodeId: note.trackId,
           noteId,
           sequence: nextLiveEventSequence++,
-          frameOffset: 0,
+          frameOffset: hostFrame(note.songSec),
           type: "live-note-on",
           channel: 0,
           note: note.pitch,
@@ -146,6 +160,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
         force: false,
         noteOnQueued: false,
         releaseQueued: false,
+        releaseSongSec: undefined,
       }
 
       const queueRelease = () => {
@@ -155,7 +170,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
           nodeId: note.trackId,
           noteId,
           sequence: nextLiveEventSequence++,
-          frameOffset: 0,
+          frameOffset: hostFrame(readiness.releaseSongSec),
           type: "live-note-off",
           channel: 0,
           note: note.pitch,
@@ -201,7 +216,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
 
       return { backend: "native", trackId: note.trackId, pitch: note.pitch, noteId }
     },
-    releaseNote: (handle: NativeLiveMidiNoteHandle, force = false) => {
+    releaseNote: (handle: NativeLiveMidiNoteHandle, force = false, songSec?: number) => {
       if (handle.backend !== "native" || !host.bridge) return
 
       if (releasedLiveNoteHandles.has(handle)) return
@@ -210,6 +225,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
 
       if (readiness) {
         readiness.released = true
+        readiness.releaseSongSec = songSec
         readiness.force = force
         void readiness.promise
 
@@ -221,7 +237,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
         nodeId: handle.trackId,
         noteId: handle.noteId,
         sequence: nextLiveEventSequence++,
-        frameOffset: 0,
+        frameOffset: hostFrame(songSec),
         type: "live-note-off",
         channel: 0,
         note: handle.pitch,

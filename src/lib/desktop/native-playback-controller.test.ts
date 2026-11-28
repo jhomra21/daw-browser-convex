@@ -9471,6 +9471,51 @@ test("keeps released live-note ownership separate across focused instrument targ
   await controller.dispose()
 })
 
+// [type, frameOffset] of each live note event, in the order sent.
+const nativeLiveEventFrames = (payloads: readonly Uint8Array[]) => payloads.flatMap((payload) => {
+  const view = new DataView(payload.buffer)
+
+  return Array.from({ length: view.getUint32(0, true) }, (_, index) => [view.getUint32(36 + index * 48, true), view.getUint32(32 + index * 48, true)])
+    .filter(([type]) => type === 101 || type === 102)
+})
+
+test("places a live note on its song position as a transport frame only while the transport runs without a loop", async () => {
+  const fixture = createBridge()
+  const base = liveMidiInput()
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    compileSnapshot: async () => compileLivePlaybackSnapshot(base),
+  })
+
+  await expect(controller.ensureLivePreview(0)).resolves.toBe("started")
+  const stopped = controller.startLiveMidiNote({ trackId: "instrument", pitch: 60, velocity: 0.8, songSec: 1.5 })
+
+  if (!stopped) throw new Error("Native live note did not start.")
+  controller.releaseLiveMidiNote(stopped, false, 2)
+  await Bun.sleep(0)
+  expect(controller.canHoldLiveMidiFrames()).toBeFalse()
+  expect(nativeLiveEventFrames(fixture.instrumentPayloads)).toEqual([[101, 0], [102, 0]])
+  await controller.dispose()
+
+  const running = createBridge()
+
+  const playing = createObservedController({
+    bridge: running.bridge,
+    compileSnapshot: async () => compileLivePlaybackSnapshot(base),
+  })
+
+  await expect(playing.start({ ...base.transport, loopEnabled: false })).resolves.toBe("started")
+  expect(playing.canHoldLiveMidiFrames()).toBeTrue()
+  const note = playing.startLiveMidiNote({ trackId: "instrument", pitch: 60, velocity: 0.8, songSec: 1.5 })
+
+  if (!note) throw new Error("Native live note did not start.")
+  playing.releaseLiveMidiNote(note, false, 2)
+  await Bun.sleep(0)
+  expect(nativeLiveEventFrames(running.instrumentPayloads)).toEqual([[101, 72_000], [102, 96_000]])
+  await playing.dispose()
+})
+
 const utilityPlaybackInput = (): LivePlaybackSnapshotInput => {
   const utility = createDefaultUtilityParams()
 

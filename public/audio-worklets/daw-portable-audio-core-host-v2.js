@@ -1816,6 +1816,7 @@ export class DawPortableAudioCoreHost {
       view.setUint32(212, state.lfoDivision ?? 0, true)
       view.setUint32(216, state.lfoRetrigger === false ? 1 : 0, true)
       view.setFloat32(220, 1 - (state.velocityToVolume ?? 1), true)
+
       // An unfilled slot is the core's zero words: no destination.
       for (let slot = 0; slot < 3; slot += 1) {
         const modulation = state.modulation && state.modulation[slot]
@@ -1824,6 +1825,7 @@ export class DawPortableAudioCoreHost {
         view.setUint32(236 + slot * 4, modulation ? modulation.destination : 0, true)
         view.setFloat32(248 + slot * 4, modulation ? modulation.amount : 0, true)
       }
+
       const result = this.synthConfigure(node, allocation) === 0
       this.free(allocation)
 

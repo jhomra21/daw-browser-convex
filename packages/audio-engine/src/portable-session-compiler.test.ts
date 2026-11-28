@@ -123,7 +123,7 @@ test('compiles normalized browser synth controls into the portable synth ABI pro
   for (const [index, wave] of waves.entries()) {
     const defaults = createDefaultSynthParams()
 
-    expect(compilePortableSynthConfiguration('track-w', 'instrument:w', { ...defaults, lfo: { ...defaults.lfo, wave } }).values.lfoWaveform).toBe(index)
+    expect(Number(compilePortableSynthConfiguration('track-w', 'instrument:w', { ...defaults, lfo: { ...defaults.lfo, wave } }).values.lfoWaveform)).toBe(index)
   }
 })
 

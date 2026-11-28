@@ -286,7 +286,7 @@ test('synth instrument codec emits the fixed native default profile', () => {
   expect(view.getFloat32(148, true)).toBe(1)
   expect([view.getFloat32(164, true), view.getFloat32(168, true), view.getUint32(172, true)]).toEqual([0, 0, 0])
   // The words of the S7 and S9 fields: an LFO that restarts per note and Vel > Vol at 100% are the zero words.
-  expect(Array.from({ length: 13 }, (_, index) => view.getUint32(208 + index * 4, true))).toEqual(new Array(13).fill(0))
+  expect(Array.from({ length: 13 }, (_, index) => view.getUint32(208 + index * 4, true))).toEqual(Array.from({ length: 13 }, () => 0))
 })
 
 test('synth instrument codec carries the LFO sync, retrigger, Vel > Vol and the three matrix slots in its last 52 bytes', () => {

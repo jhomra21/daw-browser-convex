@@ -37,16 +37,19 @@ export type SynthWave = 'sine' | 'square' | 'sawtooth' | 'triangle'
 
 // The LFO's waves in Drift's order; a rising saw is Saw Up.
 export const SYNTH_LFO_WAVES = ['sine', 'triangle', 'sawUp', 'sawDown', 'square', 'sampleHold', 'wander'] as const
+
 export type SynthLfoWave = typeof SYNTH_LFO_WAVES[number]
 
 // Modwheel, Pressure and Slide are Drift's other sources: the core has no input for them yet.
 export const SYNTH_MODULATION_SOURCES = ['env2', 'lfo', 'key', 'velocity'] as const
+
 export type SynthModulationSource = typeof SYNTH_MODULATION_SOURCES[number]
 
 // Cyc Env Rate is Drift's other destination: this synth has no cycling envelope.
 export const SYNTH_MODULATION_DESTINATIONS = [
   'none', 'osc1Gain', 'osc1Shape', 'osc2Gain', 'osc2Detune', 'noiseGain', 'lpFrequency', 'lpResonance', 'hpFrequency', 'lfoRate', 'mainVolume',
 ] as const
+
 export type SynthModulationDestination = typeof SYNTH_MODULATION_DESTINATIONS[number]
 
 export type SynthModulationSlot = {

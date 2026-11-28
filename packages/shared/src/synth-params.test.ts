@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   SYNTH_PARAMETER_LIMITS,
   SYNTH_STATE_VERSION,
+  type SynthModulationSlot,
   createDefaultSynthParams,
   mergeSynthParams,
   normalizeSynthParams,
@@ -9,7 +10,7 @@ import {
   serializeSynthParams,
 } from './synth-params'
 
-const emptySlot = { source: 'env2', destination: 'none', amount: 0 }
+const emptySlot: SynthModulationSlot = { source: 'env2', destination: 'none', amount: 0 }
 
 describe('synth parameter contract', () => {
   test('creates independent nested defaults', () => {
@@ -77,9 +78,11 @@ describe('synth parameter contract', () => {
 
     expect(defaults.lfo).toMatchObject({ wave: 'sine', sync: false, division: 5, retrigger: true })
     expect(defaults).toMatchObject({ modulation: [emptySlot, emptySlot, emptySlot], velocityToVolume: 1 })
+
     for (const wave of ['sine', 'triangle', 'sawUp', 'sawDown', 'square', 'sampleHold', 'wander']) {
-      expect(normalizeSynthParams({ lfo: { wave } }).lfo.wave).toBe(wave)
+      expect(normalizeSynthParams({ lfo: { wave } }).lfo.wave === wave).toBe(true)
     }
+
     expect(normalizeSynthParams({ lfo: { wave: 'sawtooth', division: 99, sync: 1 } }).lfo).toMatchObject({ wave: 'sine', division: 15, sync: false })
     expect(normalizeSynthParams({
       velocityToVolume: 4,

@@ -10,6 +10,7 @@
 
 #include "dsp/biquad.h"
 #include "dsp/eq_band.h"
+#include "dsp/lfo.h"
 #include "dsp/parameter_smoother.h"
 #include "dsp/polyphase_iir_half_band.h"
 #include "dsp/synth_filter.h"

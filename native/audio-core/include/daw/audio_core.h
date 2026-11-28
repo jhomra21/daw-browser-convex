@@ -365,7 +365,56 @@ typedef struct daw_audio_synth_state {
   float spread; /* 0 to 1, Stereo: how far the two voices of a note pan apart */
   float strength; /* 0 to 1, Unison: how far the four voices of a note detune apart (the outer pair sit +-50 ct at 1) */
   float drift; /* 0 to 1: how far each voice's pitch and filter cutoff wander (see DAW_AUDIO_SYNTH_DRIFT_MAX_CENTS) */
+  /* LFO and modulation (Ableton Drift). The wasm host writes the wire bytes straight over this struct: these thirteen words are its last 52 bytes.
+   * lfo_waveform (above) is a daw_audio_synth_lfo_waveform. */
+  uint32_t lfo_sync; /* 1: the LFO runs at lfo_division of the transport tempo and lfo_rate_hz is ignored */
+  uint32_t lfo_division; /* 0 to 15, from 2 bars to a triplet 1/32 (dsp/lfo.h) */
+  uint32_t lfo_free_running; /* 0: the LFO restarts with each note (Retrigger on); 1: one LFO per instrument that runs on */
+  float velocity_floor; /* 0 to 1: the part of a note's level that does not follow its velocity (1 - Vel>Vol); 0 is today's linear response */
+  uint32_t mod_source[3]; /* daw_audio_synth_mod_source */
+  uint32_t mod_destination[3]; /* daw_audio_synth_mod_destination */
+  float mod_amount[3]; /* -1 to 1 */
 } daw_audio_synth_state;
+
+/* The first four keep the numbers of daw_audio_synth_waveform (a rising saw is Saw Up). */
+typedef enum daw_audio_synth_lfo_waveform {
+  DAW_AUDIO_SYNTH_LFO_SINE = 0,
+  DAW_AUDIO_SYNTH_LFO_SQUARE = 1,
+  DAW_AUDIO_SYNTH_LFO_SAW_UP = 2,
+  DAW_AUDIO_SYNTH_LFO_TRIANGLE = 3,
+  DAW_AUDIO_SYNTH_LFO_SAW_DOWN = 4,
+  DAW_AUDIO_SYNTH_LFO_SAMPLE_HOLD = 5,
+  DAW_AUDIO_SYNTH_LFO_WANDER = 6
+} daw_audio_synth_lfo_waveform;
+
+/* Sources are per voice: Env 2 is the filter envelope (0 to 1), LFO is -1 to 1, Key is (note - 60) / 60 clamped to -1 to 1, Velocity is 0 to 1.
+ * Modwheel, Pressure and Slide are not here: the core has no input for them yet. */
+typedef enum daw_audio_synth_mod_source {
+  DAW_AUDIO_SYNTH_MOD_SOURCE_ENV2 = 0,
+  DAW_AUDIO_SYNTH_MOD_SOURCE_LFO = 1,
+  DAW_AUDIO_SYNTH_MOD_SOURCE_KEY = 2,
+  DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY = 3
+} daw_audio_synth_mod_source;
+
+/* What source x amount (-1 to 1) moves, summed over the slots that name it: the gains, Shape and Resonance add it to the knob's value
+ * (0 to 1, clamped); Osc 2 Detune adds DAW_AUDIO_SYNTH_MOD_DETUNE_CENTS times it; LP and HP Frequency scale the cutoff by DAW_AUDIO_SYNTH_MOD_FILTER_OCTAVES
+ * octaves times it, LFO Rate scales the rate by DAW_AUDIO_SYNTH_MOD_RATE_OCTAVES times it. Main Volume adds 1.5 times it to the output gain (0 to 1.5). */
+typedef enum daw_audio_synth_mod_destination {
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_NONE = 0,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_GAIN = 1,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_SHAPE = 2,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_GAIN = 3,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_DETUNE = 4,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_NOISE_GAIN = 5,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_LP_FREQUENCY = 6,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_LP_RESONANCE = 7,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_HP_FREQUENCY = 8,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_LFO_RATE = 9,
+  DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUME = 10
+} daw_audio_synth_mod_destination;
+#define DAW_AUDIO_SYNTH_MOD_DETUNE_CENTS 100.0f
+#define DAW_AUDIO_SYNTH_MOD_FILTER_OCTAVES 5.0f
+#define DAW_AUDIO_SYNTH_MOD_RATE_OCTAVES 4.0f
 
 /* A note takes 1 (Poly), 4 (Mono), 2 (Stereo) or 4 (Unison) of the instrument's voices; the voice capacity counts those voices. */
 typedef enum daw_audio_synth_voice_mode {

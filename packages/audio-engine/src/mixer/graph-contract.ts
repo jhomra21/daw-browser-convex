@@ -198,6 +198,9 @@ export const compilePortableSynthState = (input: SynthParamsInput): AudioCoreSyn
     strength: params.strength,
     drift: params.drift,
     velocityToVolume: params.velocityToVolume,
+    pitchBendRange: params.pitchBendRange,
+    notePitchBend: params.notePitchBend,
+    transpose: params.transpose,
     // The enums of the core are the order of these lists (daw_audio_synth_mod_source and _destination).
     modulation: params.modulation.map((slot) => ({
       source: SYNTH_MODULATION_SOURCES.indexOf(slot.source),

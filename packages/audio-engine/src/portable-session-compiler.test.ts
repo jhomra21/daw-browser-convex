@@ -127,6 +127,25 @@ test('compiles normalized browser synth controls into the portable synth ABI pro
   }
 })
 
+test('compiles Transpose, Note PB, PB Range and the expression sources into the synth state', () => {
+  const defaults = createDefaultSynthParams()
+  const compiled = compilePortableSynthConfiguration('track-e', 'instrument:e', {
+    ...defaults,
+    transpose: -7, notePitchBend: false, pitchBendRange: 12,
+    modulation: [
+      { source: 'modwheel', destination: 'lpFrequency', amount: 1 },
+      { source: 'pressure', destination: 'mainVolume', amount: 0.5 },
+      { source: 'slide', destination: 'osc2Detune', amount: -1 },
+    ],
+  })
+
+  expect(compiled.values).toMatchObject({
+    transpose: -7, notePitchBend: false, pitchBendRange: 12,
+    modulation: [{ source: 4, destination: 6, amount: 1 }, { source: 5, destination: 10, amount: 0.5 }, { source: 6, destination: 4, amount: -1 }],
+  })
+  expect(compilePortableSynthConfiguration('track-e', 'instrument:e', defaults).values).toMatchObject({ transpose: 0, notePitchBend: true, pitchBendRange: 2 })
+})
+
 test('encodes every portable synth filter mode', () => {
   const modes = ['lowpass', 'highpass', 'bandpass', 'notch'] as const
 

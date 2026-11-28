@@ -646,7 +646,7 @@ export const targetReasons = (
 ): readonly string[] => {
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]))
   const target = event.target
-  const noteEvent = event.type === 'note-on' || event.type === 'note-off'
+  const noteEvent = event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression'
 
   if (!noteEvent && target.kind === 'parameter' && (
     target.parameterId.startsWith('synth-instrument:')
@@ -981,7 +981,7 @@ export const compilePreparedPortableSession = (
     sampleRateHz: input.schedule.sampleRateHz,
     inputBusCount: 1,
     channelCount: 2,
-    hasSynthMidi: input.schedule.events.some((event) => event.type === 'note-on' || event.type === 'note-off'),
+    hasSynthMidi: input.schedule.events.some((event) => event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression'),
   }
 
   return {

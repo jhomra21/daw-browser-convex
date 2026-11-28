@@ -278,7 +278,7 @@ test('synth instrument codec emits the fixed native default profile', () => {
     parameterTargets: [{ id: 'synth.outputGain', target: 1 }],
   }, () => 0n)
 
-  expect(binary.state.byteLength).toBe(260)
+  expect(binary.state.byteLength).toBe(272)
   const view = new DataView(binary.state.buffer)
   expect(view.getUint32(0, true)).toBe(1)
   expect(view.getFloat32(72, true)).toBe(20_000)
@@ -287,6 +287,24 @@ test('synth instrument codec emits the fixed native default profile', () => {
   expect([view.getFloat32(164, true), view.getFloat32(168, true), view.getUint32(172, true)]).toEqual([0, 0, 0])
   // The words of the S7 and S9 fields: an LFO that restarts per note and Vel > Vol at 100% are the zero words.
   expect(Array.from({ length: 13 }, (_, index) => view.getUint32(208 + index * 4, true))).toEqual(Array.from({ length: 13 }, () => 0))
+  // And the S8 words: a 2 st PB Range with Note PB on and no transposition, the sound of a note without bend events.
+  expect([view.getFloat32(260, true), view.getUint32(264, true), view.getFloat32(268, true)]).toEqual([2, 1, 0])
+})
+
+test('synth instrument codec carries PB Range, Note PB and Transpose in its last 12 bytes, and the new matrix sources', () => {
+  const binary = encodeAudioCoreInstrumentState({
+    version: 1,
+    kind: 'synth',
+    voiceCapacity: 2,
+    outputLayout: 'stereo',
+    pitchBendRange: 12, notePitchBend: false, transpose: -7,
+    modulation: [{ source: 4, destination: 6, amount: 1 }, { source: 5, destination: 2, amount: -0.5 }, { source: 6, destination: 10, amount: 0.75 }],
+    parameterTargets: [],
+  }, () => 0n)
+
+  const view = new DataView(binary.state.buffer)
+  expect([view.getFloat32(260, true), view.getUint32(264, true), view.getFloat32(268, true)]).toEqual([12, 0, -7])
+  expect([224, 228, 232].map(offset => view.getUint32(offset, true))).toEqual([4, 5, 6])
 })
 
 test('synth instrument codec carries the LFO sync, retrigger, Vel > Vol and the three matrix slots in its last 52 bytes', () => {
@@ -323,7 +341,7 @@ test('synth instrument codec carries each oscillator Shape and Hi-Quality in its
     filterKeyTracking: 0, filterEnvelopeAmountOctaves: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0,
     ampAttackMs: 0, ampDecayMs: 0, ampSustain: 0.8, ampReleaseMs: 1, lfoEnabled: false, lfoWaveform: 0, lfoRateHz: 1,
     lfoPitchCents: 0, lfoFilterOctaves: 0, lfoAmplitude: 0, lfoPan: 0, outputGain: 0.8, outputPan: 0,
-    lfoSync: false, lfoDivision: 5, lfoRetrigger: true, velocityToVolume: 1,
+    lfoSync: false, lfoDivision: 5, lfoRetrigger: true, velocityToVolume: 1, pitchBendRange: 2, notePitchBend: true, transpose: 0,
     modulation: [{ source: 0, destination: 0, amount: 0 }, { source: 0, destination: 0, amount: 0 }, { source: 0, destination: 0, amount: 0 }],
     parameterTargets: [],
   }, () => 0n)

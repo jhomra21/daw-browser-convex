@@ -113,6 +113,10 @@ const eventEnvelope = (events) => {
   return output
 }
 
+// Kinds 6 to 9 move the whole instrument (note id 0) or one note's voices: a bend runs -1..1, the others 0..1.
+const instrumentEventKinds = { 'note-on': 1, 'note-off': 2, sustain: 3, expression: 4, parameter: 5, 'pitch-bend': 6, 'mod-wheel': 7, pressure: 8, slide: 9 }
+const expressionValueValid = (type, value) => Number.isFinite(value) && value >= (type === 'pitch-bend' ? -1 : 0) && value <= 1
+
 // The offset in the block is left at 0: the block that renders an event sets it from the event's frame.
 const writeInstrumentEvents = (view, events) => {
   view.setUint32(0, events.length, true)
@@ -124,7 +128,7 @@ const writeInstrumentEvents = (view, events) => {
     view.setBigUint64(offset + 16, BigInt(event.sequence), true)
     view.setUint32(offset + 24, event.epoch, true)
     view.setUint32(offset + 28, 0, true)
-    view.setUint32(offset + 32, event.type === 'note-on' ? 1 : event.type === 'note-off' ? 2 : event.type === 'sustain' ? 3 : event.type === 'parameter' ? 5 : 4, true)
+    view.setUint32(offset + 32, instrumentEventKinds[event.type], true)
     view.setUint32(offset + 36, event.channel, true)
     view.setUint32(offset + 40, event.note, true)
     view.setFloat32(offset + 44, event.value, true)
@@ -768,12 +772,12 @@ export class DawPortableAudioCoreHost {
 
     for (const event of message.events) {
       if (!event || !isString(event.nodeId) || !Number.isSafeInteger(event.sequence) || event.sequence < 1
-        || !Number.isSafeInteger(event.noteId) || event.noteId < 1
+        || !Number.isSafeInteger(event.noteId) || event.noteId < (event.type in instrumentEventKinds && instrumentEventKinds[event.type] >= 6 ? 0 : 1)
         || !Number.isSafeInteger(event.frame) || event.frame < 0
-        || !['note-on', 'note-off', 'sustain', 'expression', 'parameter'].includes(event.type)
+        || !Object.hasOwn(instrumentEventKinds, event.type)
         || !Number.isInteger(event.channel) || event.channel < 0 || event.channel > 15
         || !Number.isInteger(event.note) || event.note < 0 || event.note > 127 || !Number.isFinite(event.value)
-        || event.type !== 'parameter' && (event.value < 0 || event.value > 1)
+        || (instrumentEventKinds[event.type] >= 6 ? !expressionValueValid(event.type, event.value) : event.type !== 'parameter' && (event.value < 0 || event.value > 1))
         || event.frame < previousFrame || event.sequence <= previousSequence) return false
       previousFrame = event.frame
       previousSequence = event.sequence
@@ -1603,7 +1607,8 @@ export class DawPortableAudioCoreHost {
 
     for (const event of schedule.events) {
       if (!isRecord(event)) return this.scheduleResult(message, 'rejected')
-      const isNote = event.type === 'note-on' || event.type === 'note-off'
+      const isExpression = event.type === 'instrument-expression'
+      const isNote = event.type === 'note-on' || event.type === 'note-off' || isExpression
       const targetsInstrument = event.target && event.target.kind === 'instrument'
 
       const key = targetsInstrument
@@ -1619,15 +1624,18 @@ export class DawPortableAudioCoreHost {
 
       const malformedParameter = event.type !== 'parameter-ramp' && !isNote && !Number.isFinite(event.value)
 
-      const malformedNote = isNote
-        && (!Number.isInteger(event.noteId) || event.noteId < 1
-          || !Number.isInteger(event.pitch) || event.pitch < 0 || event.pitch > 127
-          || (event.type === 'note-on' && (!Number.isFinite(event.velocity) || event.velocity < 0 || event.velocity > 1)))
+      const malformedNote = isExpression
+        ? !Object.hasOwn(instrumentEventKinds, event.expression) || instrumentEventKinds[event.expression] < 6
+          || !Number.isInteger(event.noteId) || event.noteId < 0 || !expressionValueValid(event.expression, event.value)
+        : isNote
+          && (!Number.isInteger(event.noteId) || event.noteId < 1
+            || !Number.isInteger(event.pitch) || event.pitch < 0 || event.pitch > 127
+            || (event.type === 'note-on' && (!Number.isFinite(event.velocity) || event.velocity < 0 || event.velocity > 1)))
 
       if (!Number.isSafeInteger(event.frame) || event.frame < 0 || !Number.isInteger(event.sequence)
         || event.sequence <= previousSequence || event.frame < previousFrame || !targets.has(key)
         || isNote !== targetsInstrument
-        || !['note-on', 'note-off', 'parameter-set', 'parameter-restore', 'parameter-ramp'].includes(event.type)
+        || !['note-on', 'note-off', 'instrument-expression', 'parameter-set', 'parameter-restore', 'parameter-ramp'].includes(event.type)
         || malformedRamp || malformedParameter || malformedNote) {
         return this.scheduleResult(message, 'rejected')
       }
@@ -1642,9 +1650,9 @@ export class DawPortableAudioCoreHost {
           nodeId: target.nodeId,
           noteId: BigInt(event.noteId),
           sequence: BigInt(event.sequence),
-          type: event.type === 'note-on' ? 1 : 2,
-          pitch: event.pitch,
-          value: event.type === 'note-on' ? event.velocity : 0,
+          type: isExpression ? instrumentEventKinds[event.expression] : event.type === 'note-on' ? 1 : 2,
+          pitch: isExpression ? 0 : event.pitch,
+          value: isExpression ? event.value : event.type === 'note-on' ? event.velocity : 0,
         })
         continue
       }
@@ -1754,10 +1762,10 @@ export class DawPortableAudioCoreHost {
 
     if (state.kind === 'synth') {
       if (!this.synthConfigure) return false
-      const allocation = this.malloc(260)
+      const allocation = this.malloc(272)
 
       if (!allocation) return false
-      const view = new DataView(this.memory.buffer, allocation, 260)
+      const view = new DataView(this.memory.buffer, allocation, 272)
       view.setUint32(0, 1, true)
       view.setUint32(4, 0xA341316C, true)
 
@@ -1825,6 +1833,10 @@ export class DawPortableAudioCoreHost {
         view.setUint32(236 + slot * 4, modulation ? modulation.destination : 0, true)
         view.setFloat32(248 + slot * 4, modulation ? modulation.amount : 0, true)
       }
+
+      view.setFloat32(260, state.pitchBendRange ?? 2, true)
+      view.setUint32(264, state.notePitchBend === false ? 0 : 1, true)
+      view.setFloat32(268, state.transpose ?? 0, true)
 
       const result = this.synthConfigure(node, allocation) === 0
       this.free(allocation)

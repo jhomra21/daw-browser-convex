@@ -6,6 +6,7 @@ import type {
   AudioCoreInstrumentState,
 } from "../../audio-core-contract/src/index"
 import type { PortableWasmInstrumentEvent, PortableWasmProcessorEvent } from "./portable-wasm-protocol"
+import { isPortableExpressionKind, portableExpressionValueValid } from "./portable-frame-scheduling"
 import {
   nativeAudioHostMaximumScheduleAutomationSegments,
   nativeAudioHostMaximumScheduleChunks,
@@ -326,6 +327,10 @@ const eventKind = (value: NativeInstrumentEvent["type"]) => {
     case "sustain": return 3
     case "expression": return 4
     case "parameter": return 5
+    case "pitch-bend": return 6
+    case "mod-wheel": return 7
+    case "pressure": return 8
+    case "slide": return 9
     case "live-note-on": return 101
     case "live-note-off": return 102
     case "transport-release": return 103
@@ -692,7 +697,10 @@ export const serializeNativeInstrumentEvents = (epoch: number, events: readonly 
     const noteEvent = event.type === "note-on" || event.type === "note-off"
       || event.type === "live-note-on" || event.type === "live-note-off"
 
-    if (!Number.isSafeInteger(event.noteId) || event.noteId <= 0
+    const expression = isPortableExpressionKind(event.type) ? event.type : undefined
+
+    if (!Number.isSafeInteger(event.noteId) || event.noteId < (expression ? 0 : 1)
+      || (expression && !portableExpressionValueValid(expression, event.value))
       || !Number.isSafeInteger(event.sequence) || event.sequence <= 0
       || !Number.isSafeInteger(event.frameOffset) || event.frameOffset < 0 || event.frameOffset > 0xffff_ffff
       || !Number.isInteger(event.channel) || event.channel < 0 || event.channel > 15

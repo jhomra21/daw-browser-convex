@@ -93,6 +93,10 @@ daw_audio_synth_state synth_state(bool worst_case, uint32_t hi_quality, uint32_t
     .hi_quality = hi_quality,
     .voice_mode = voice_mode,
     .strength = 0.5F,
+    // All three matrix slots run: Velocity to LP Freq, LFO to Osc 1 Shape, Env 2 to LP Resonance.
+    .mod_source = {DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY, DAW_AUDIO_SYNTH_MOD_SOURCE_LFO, DAW_AUDIO_SYNTH_MOD_SOURCE_ENV2},
+    .mod_destination = {DAW_AUDIO_SYNTH_MOD_DESTINATION_LP_FREQUENCY, DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_SHAPE, DAW_AUDIO_SYNTH_MOD_DESTINATION_LP_RESONANCE},
+    .mod_amount = {0.5F, 0.4F, 0.3F},
   };
 }
 

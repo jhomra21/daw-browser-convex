@@ -269,6 +269,7 @@ void update_voice_controls(InstrumentVoice &voice, const daw_audio_synth_state &
 
 constexpr uint32_t kModDestinations = DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUME + 1;
 using ModSums = std::array<float, kModDestinations>;
+constexpr ModSums kNoModulation{};
 
 float mod_source_value(const InstrumentVoice &voice, uint32_t source, float lfo) {
   if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_LFO) return lfo;
@@ -289,7 +290,9 @@ ModSums modulation_sums(const InstrumentVoice &voice, const daw_audio_synth_stat
 }
 
 // A knob's value moved by the matrix, kept inside the knob's range.
-float modulated(float value, float offset, float limit = 1.0F) { return std::fmax(0.0F, std::fmin(limit, value + offset)); }
+float modulated(float value, float offset, float limit = 1.0F) {
+  return offset == 0.0F ? value : std::fmax(0.0F, std::fmin(limit, value + offset));
+}
 
 // The wire's LFO waveforms in the order of dsp/lfo.h.
 constexpr std::array<uint32_t, 7> kLfoShapes{0, 4, 3, 1, 2, 5, 6};
@@ -398,7 +401,8 @@ void render_instrument_frame(
     }
     const float lfo = synth.lfo_enabled == 0 ? 0.0F
       : std::fmax(-1.0F, std::fmin(1.0F, voice.lfo.shape(kLfoShapes[synth.lfo_waveform], 0.0)));
-    const ModSums mod = matrix_active ? modulation_sums(voice, synth, lfo) : ModSums{};
+    ModSums computed;
+    const ModSums &mod = matrix_active ? (computed = modulation_sums(voice, synth, lfo)) : kNoModulation;
     if (synth.lfo_enabled != 0) {
       const float rate_octaves = mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_LFO_RATE] * DAW_AUDIO_SYNTH_MOD_RATE_OCTAVES;
       voice.lfo.advance(rate_octaves == 0.0F ? lfo_cycles_per_frame : lfo_cycles_per_frame * std::exp2(static_cast<double>(rate_octaves)));

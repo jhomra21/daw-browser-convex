@@ -6,7 +6,7 @@ import { instruments, synthTarget } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
 import type { InstrumentNote } from '../render-instrument'
-import type { SynthParamsUpdate } from '../../../packages/shared/src/synth-params'
+import type { SynthLfoWave, SynthParamsUpdate } from '../../../packages/shared/src/synth-params'
 import { synthFilterMagnitude, synthResonanceForOldQ } from '../../../packages/shared/src/synth-filter'
 import type { SynthFilterCurve } from '../../../packages/shared/src/synth-filter'
 
@@ -374,9 +374,143 @@ const drift: Scenario = {
   },
 }
 
+// ---- S7 modulation and S9 velocity -------------------------------------------------------------------------------------------------
+
+// A sine held at full level with the LFO on the amplitude only: the output envelope is the tremolo `1 - amount * (0.5 + 0.5 * lfo)`.
+const tremolo = (update: SynthParamsUpdate['lfo']): SynthParamsUpdate => ({ ...sine, lfo: { enabled: true, amp: 1, pitchCents: 0, filterOctaves: 0, pan: 0, ...update } })
+const lfoWaves: SynthLfoWave[] = ['sine', 'triangle', 'sawUp', 'sawDown', 'square', 'sampleHold', 'wander']
+const randomWaves: SynthLfoWave[] = ['sampleHold', 'wander']
+const held = (frames: number): InstrumentNote[] => [{ frame: 0, pitch: 69, velocity: 1, offFrame: frames }]
+
+// The 10 ms peak of a signal, one value per window.
+const peaks = (signal: Float32Array, rate: number, frames: number) => {
+  const window = Math.round(0.01 * rate)
+  const out: number[] = []
+
+  for (let from = 0; from + window <= frames; from += window) out.push(signal.subarray(from, from + window).reduce((largest, value) => Math.max(largest, Math.abs(value)), 0))
+
+  return out
+}
+
+// The LFO rate from the tremolo: the interpolated falling crossings of the envelope's mid level; the first and last bound whole cycles.
+const tremoloRateHz = (signal: Float32Array, rate: number, frames: number) => {
+  const envelope = peaks(signal, rate, frames)
+  const mid = (Math.max(...envelope) + Math.min(...envelope)) / 2
+  const crossings: number[] = []
+
+  for (let index = 1; index < envelope.length; index += 1) {
+    if (envelope[index - 1] > mid && envelope[index] <= mid) crossings.push(index - 1 + (envelope[index - 1] - mid) / (envelope[index - 1] - envelope[index]))
+  }
+
+  return (crossings.length - 1) / ((crossings[crossings.length - 1] - crossings[0]) * 0.01)
+}
+
+const ampLfo: Scenario = {
+  effect: 'synth',
+  name: 's7-amp-lfo-tremolo-never-above-unmodulated',
+  rates: [48000],
+  run: async (h) => {
+    const frames = 4 * h.rate
+    const peakOf = (signal: Float32Array) => signal.reduce((largest, value) => Math.max(largest, Math.abs(value)), 0)
+    const plain = peakOf((await h.renderInstrument(instruments.synth(sine), { frames, notes: held(frames) }))[0])
+
+    for (const wave of lfoWaves) {
+      const output = (await h.renderInstrument(instruments.synth(tremolo({ wave, frequencyHz: 5 })), { frames, notes: held(frames) }))[0]
+
+      h.atMost(`amp LFO ${wave}, amount 100%: peak / unmodulated peak`, peakOf(output) / plain, 1.001, '', 'S7: never above the unmodulated level')
+    }
+
+    const envelope = peaks((await h.renderInstrument(instruments.synth(tremolo({ wave: 'sine', frequencyHz: 5 })), { frames, notes: held(frames) }))[0], h.rate, frames)
+    h.atMost('amp LFO sine, amount 100%: quietest 10 ms / unmodulated peak', Math.min(...envelope) / plain, 0.1, '', 'S7: the tremolo reaches 1 - amount')
+  },
+}
+
+const lfoRate: Scenario = {
+  effect: 'synth',
+  name: 's7-lfo-rate-and-tempo-sync',
+  rates: [48000],
+  run: async (h) => {
+    const frames = 10 * h.rate
+
+    for (const frequencyHz of [0.5, 2.3]) {
+      const output = (await h.renderInstrument(instruments.synth(tremolo({ wave: 'sine', frequencyHz })), { frames, notes: held(frames) }))[0]
+
+      h.within(`LFO ${frequencyHz} Hz over 10 s: measured rate`, tremoloRateHz(output, h.rate, frames) / frequencyHz, 1, 0.001, '', 'S7: within 0.1%')
+    }
+
+    // The harness plays at 120 bpm: a quarter note (division 5) is 2 Hz, a dotted eighth (division 7) is 8/3 Hz.
+    for (const [division, frequencyHz] of [[5, 2], [7, 8 / 3]]) {
+      const output = (await h.renderInstrument(instruments.synth(tremolo({ wave: 'sine', sync: true, division, frequencyHz: 0.1 })), { frames, notes: held(frames) }))[0]
+
+      h.within(`LFO synced to division ${division} at 120 bpm: measured rate`, tremoloRateHz(output, h.rate, frames) / frequencyHz, 1, 0.001, '', 'S7: the division of the tempo')
+    }
+  },
+}
+
+const lfoRandom: Scenario = {
+  effect: 'synth',
+  name: 's7-lfo-random-waves-repeat',
+  rates: [48000],
+  run: async (h) => {
+    const render = async (wave: SynthLfoWave, frames: number) => (await h.renderInstrument(instruments.synth(tremolo({ wave, frequencyHz: 4 })), { frames, notes: held(2 * h.rate) }))[0]
+
+    for (const wave of randomWaves) {
+      const first = await render(wave, 2 * h.rate)
+
+      h.atMost(`LFO ${wave}: two renders differ by`, maxAbsDiff(first, await render(wave, 2 * h.rate)), 0, '', 'S7: bit-identical')
+      // An export renders in one go and the live path in quanta: the longer render must start with the shorter one.
+      h.atMost(`LFO ${wave}: a 1 s render and the first second of a 2 s render differ by`, maxAbsDiff(first.subarray(0, h.rate), (await render(wave, h.rate))), 0, '', 'S7: live = export')
+      const levels = peaks(first, h.rate, 2 * h.rate)
+
+      h.atLeast(`LFO ${wave}: spread of the 10 ms levels`, Math.max(...levels) - Math.min(...levels), 0.2, '', 'S7: the wave moves')
+    }
+  },
+}
+
+const matrixVelocity: Scenario = {
+  effect: 'synth',
+  name: 's7-matrix-velocity-to-cutoff',
+  rates: [48000],
+  run: async (h) => {
+    const size = 8192
+    const frames = 6 * h.rate
+    const amount = 0.4
+    const fc = 500
+
+    // Velocity moves the low-pass cutoff by amount x 5 octaves x velocity.
+    for (const velocity of [0.2, 1]) {
+      const notes = [{ frame: 0, pitch: 60, velocity }]
+      const flat = (await h.renderInstrument(instruments.synth({ ...bare, ...noiseVoice }), { frames, notes }))[0]
+      const synth = instruments.synth({ ...bare, ...noiseVoice, filter: { enabled: true, mode: 'lowpass', slope: 12, frequencyHz: fc, resonance: 0 }, modulation: [{ source: 'velocity', destination: 'lpFrequency', amount }] })
+      const filtered = (await h.renderInstrument(synth, { frames, notes }))[0]
+      const curve: SynthFilterCurve = { mode: 'lowpass', slope: 12, frequencyHz: fc * 2 ** (amount * 5 * velocity), resonance: 0, highpassHz: 20 }
+      const frequencies = [100, 300, 700, 1000, 1400, 3000, 6000, 10000]
+      const measured = gainsDb(filtered, flat, h.rate, size, frequencies)
+      const worst = Math.max(...measured.map((db, index) => Math.abs(db - 20 * Math.log10(synthFilterMagnitude(curve, frequencies[index], h.rate)))))
+
+      h.atMost(`velocity ${velocity} to LP Freq 40%: worst gap to the low-pass at ${Math.round(curve.frequencyHz)} Hz`, worst, 0.75, 'dB', 'S7: +2 octaves at velocity 1, +0.4 at 0.2')
+    }
+  },
+}
+
+const velocityToVolume: Scenario = {
+  effect: 'synth',
+  name: 's9-velocity-to-volume',
+  rates: [48000],
+  run: async (h) => {
+    const frames = h.rate
+    const level = async (velocity: number, velocityToVolume: number) => rms((await h.renderInstrument(instruments.synth({ ...sine, velocityToVolume }), { frames, notes: [{ frame: 0, pitch: 69, velocity }] }))[0], Math.round(0.2 * h.rate), Math.round(0.8 * h.rate))
+
+    // amplitude = (1 - a) + a x velocity, so the level at velocity 0.5 against velocity 1 is (1 - a/2).
+    for (const a of [0, 0.5, 1]) {
+      h.within(`Vel > Vol ${a * 100}%: level at velocity 0.5 against velocity 1`, 20 * Math.log10(await level(0.5, a) / await level(1, a)), 20 * Math.log10(1 - a / 2), 0.1, 'dB', 'S9')
+    }
+  },
+}
+
 export const synth: Family = {
-  scenarios: [alias, envelopes, sustainChange, steal, filterPeak, filterResponse, selfOscillation, cutoffZipper, voiceSteal, monoLegato, glide, unisonSplit, drift],
+  scenarios: [alias, envelopes, sustainChange, steal, filterPeak, filterResponse, selfOscillation, cutoffZipper, voiceSteal, monoLegato, glide, unisonSplit, drift, ampLfo, lfoRate, lfoRandom, matrixVelocity, velocityToVolume],
   notEncoded: [
-    'S4 fast cutoff modulation and NaN fuzz; S5 harmonic amplitudes against 1/n; S7-S12 (modulation, pitch bend, velocity, safety).',
+    'S4 fast cutoff modulation and NaN fuzz; S5 harmonic amplitudes against 1/n; S7 matrix destinations other than LP Freq (the core tests cover each); S8 and S10-S12 (pitch bend, MPE, safety).',
   ],
 }

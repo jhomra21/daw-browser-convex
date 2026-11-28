@@ -149,8 +149,8 @@ const synthGraphSnapshot = {
         outputLayout: 'stereo',
         parameterTargets: [],
         oscillators: [
-          { enabled: true, waveform: 0, level: 0.8, octave: 0, semitone: 0, detuneCents: 0 },
-          { enabled: false, waveform: 0, level: 0, octave: 0, semitone: 0, detuneCents: 0 },
+          { enabled: true, waveform: 0, level: 0.8, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
+          { enabled: false, waveform: 0, level: 0, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
         ],
         noiseEnabled: false,
         noiseLevel: 0,
@@ -160,6 +160,7 @@ const synthGraphSnapshot = {
         filterCutoffHz: 4000,
         filterResonance: 0,
         filterHighpassHz: 20,
+        hiQuality: false,
         filterKeyTracking: 0,
         filterEnvelopeAmountOctaves: 0,
         filterAttackMs: 0,

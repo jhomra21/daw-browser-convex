@@ -1754,16 +1754,16 @@ export class DawPortableAudioCoreHost {
 
     if (state.kind === 'synth') {
       if (!this.synthConfigure) return false
-      const allocation = this.malloc(164)
+      const allocation = this.malloc(176)
 
       if (!allocation) return false
-      const view = new DataView(this.memory.buffer, allocation, 164)
+      const view = new DataView(this.memory.buffer, allocation, 176)
       view.setUint32(0, 1, true)
       view.setUint32(4, 0xA341316C, true)
 
       const oscillators = state.oscillators || [
-        { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0 },
-        { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0 },
+        { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
+        { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
       ]
 
       oscillators.forEach((oscillator, index) => {
@@ -1774,6 +1774,7 @@ export class DawPortableAudioCoreHost {
         view.setInt32(offset + 12, oscillator.octave, true)
         view.setInt32(offset + 16, oscillator.semitone, true)
         view.setFloat32(offset + 20, oscillator.detuneCents, true)
+        view.setFloat32(164 + index * 4, oscillator.morph, true)
       })
       view.setUint32(56, state.noiseEnabled ? 1 : 0, true)
       view.setFloat32(60, state.noiseLevel, true)
@@ -1802,6 +1803,7 @@ export class DawPortableAudioCoreHost {
       view.setFloat32(152, state.outputPan, true)
       view.setUint32(156, state.filterSlope ?? 0, true)
       view.setFloat32(160, state.filterHighpassHz ?? 20, true)
+      view.setUint32(172, state.hiQuality ? 1 : 0, true)
       const result = this.synthConfigure(node, allocation) === 0
       this.free(allocation)
 

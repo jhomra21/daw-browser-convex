@@ -389,7 +389,9 @@ export type AudioCoreSynthState = {
     octave: number
     semitone: number
     detuneCents: number
+    morph: number
   }[]
+  hiQuality?: boolean
   noiseEnabled?: boolean
   noiseLevel?: number
   filterEnabled?: boolean
@@ -585,11 +587,11 @@ export const encodeAudioCoreInstrumentState = (
 
   if (state.kind === 'synth') {
     const oscillators = state.oscillators ?? [
-      { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0 },
-      { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0 },
+      { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
+      { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
     ]
 
-    const output = new Uint8Array(164)
+    const output = new Uint8Array(176)
     const view = new DataView(output.buffer)
     view.setUint32(0, state.version, true)
     view.setUint32(4, 0xA341316C, true)
@@ -631,6 +633,8 @@ export const encodeAudioCoreInstrumentState = (
     view.setFloat32(152, state.outputPan ?? 0, true)
     view.setUint32(156, state.filterSlope ?? 0, true)
     view.setFloat32(160, state.filterHighpassHz ?? 20, true)
+    oscillators.slice(0, 2).forEach((oscillator, index) => view.setFloat32(164 + index * 4, oscillator.morph, true))
+    view.setUint32(172, state.hiQuality ? 1 : 0, true)
 
     return { state: output }
   }
@@ -712,18 +716,19 @@ const isAudioCoreSynthOscillator = <Value>(
   value: Value,
 ): value is Value & NonNullable<AudioCoreSynthState['oscillators']>[number] => (
   isRecord(value)
-  && hasOnlyKeys(value, ['enabled', 'waveform', 'level', 'octave', 'semitone', 'detuneCents'])
+  && hasOnlyKeys(value, ['enabled', 'waveform', 'level', 'octave', 'semitone', 'detuneCents', 'morph'])
   && isJsonBoolean(value.enabled)
   && isJsonNumber(value.waveform) && [0, 1, 2, 3].includes(value.waveform)
   && isBoundedFloat(value.level, 0, 1)
   && isJsonNumber(value.octave) && Number.isInteger(value.octave) && value.octave >= -3 && value.octave <= 3
   && isJsonNumber(value.semitone) && Number.isInteger(value.semitone) && value.semitone >= -12 && value.semitone <= 12
   && isBoundedFloat(value.detuneCents, -100, 100)
+  && isBoundedFloat(value.morph, 0, 1)
 )
 
 export const isAudioCoreSynthState = <Value>(value: Value): value is Value & AudioCoreSynthState => {
   if (!isRecord(value) || !hasOnlyKeys(value, [
-    'version', 'kind', 'voiceCapacity', 'outputLayout', 'parameterTargets', 'oscillators',
+    'version', 'kind', 'voiceCapacity', 'outputLayout', 'parameterTargets', 'oscillators', 'hiQuality',
     'noiseEnabled', 'noiseLevel', 'filterEnabled', 'filterMode', 'filterSlope', 'filterCutoffHz',
     'filterResonance', 'filterHighpassHz', 'filterKeyTracking', 'filterEnvelopeAmountOctaves', 'filterAttackMs',
     'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'ampAttackMs', 'ampDecayMs',
@@ -741,6 +746,7 @@ export const isAudioCoreSynthState = <Value>(value: Value): value is Value & Aud
 
   if (complete && (
     !Array.isArray(value.oscillators) || value.oscillators.length !== 2
+    || !isJsonBoolean(value.hiQuality)
     || !isJsonBoolean(value.noiseEnabled) || !isFiniteNumber(value.noiseLevel)
     || !isJsonBoolean(value.filterEnabled) || !isJsonNumber(value.filterMode) || ![0, 1, 2, 3].includes(value.filterMode)
     || !isJsonNumber(value.filterSlope) || ![0, 1].includes(value.filterSlope)

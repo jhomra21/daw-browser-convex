@@ -14,15 +14,17 @@ const bpm = 120
 
 type PlayedNote = { type: 'note-on' | 'note-off'; frame: number; pitch: number; velocity: number }
 
-const fx = (arp: ExportFx['trackFx'] extends infer T ? T : never): ExportFx => ({ masterFxInstances: [], masterVolume: 1, trackFx: arp })
-
-const arpFx = fx({
-  lead: {
-    instances: [],
-    arp: { ...createDefaultArpeggiatorParams(), pattern: 'updown', gate: 0.5 },
-    instrument: { kind: 'synth', instanceId: 'synth:lead', params: createDefaultSynthParams() },
+const arpFx: ExportFx = {
+  masterFxInstances: [],
+  masterVolume: 1,
+  trackFx: {
+    lead: {
+      instances: [],
+      arp: { ...createDefaultArpeggiatorParams(), pattern: 'updown', gate: 0.5 },
+      instrument: { kind: 'synth', instanceId: 'synth:lead', params: createDefaultSynthParams() },
+    },
   },
-})
+}
 
 // Off the grid origin (1.3 s is beat 2.6), trimmed by a MIDI offset, with a chord held across a second chord.
 const lead = (): RuntimeTrack => ({
@@ -54,7 +56,7 @@ const ranges: readonly { name: string; range: ExportRange }[] = [
   { name: 'loop region off the clip start', range: { mode: 'loop', startSec: 2, endSec: 4 } },
 ]
 
-const played = (events: readonly PortableFrameScheduleEvent[], originFrame = 0): PlayedNote[] => events.flatMap((event) => (
+const played = (events: readonly PortableFrameScheduleEvent[], originFrame = 0): PlayedNote[] => events.flatMap((event): PlayedNote[] => (
   event.type === 'note-on'
     ? [{ type: event.type, frame: event.frame - originFrame, pitch: event.pitch, velocity: Math.fround(event.velocity) }]
     : event.type === 'note-off'

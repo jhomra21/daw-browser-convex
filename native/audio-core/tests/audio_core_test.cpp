@@ -5334,7 +5334,7 @@ struct OscillatorMeasurement {
 };
 
 // One held voice with the filter off: the oscillator is the only thing heard.
-OscillatorMeasurement measure_oscillator(uint32_t waveform, uint32_t note) {
+OscillatorMeasurement measure_oscillator(uint32_t waveform, uint32_t note, uint32_t hi_quality) {
   constexpr uint32_t kRate = 48000, kBlock = 1024, kSkip = 4096, kAnalysis = 32768;
   constexpr float kLevel = 0.5F;
   const daw_audio_synth_state synth{
@@ -5344,7 +5344,7 @@ OscillatorMeasurement measure_oscillator(uint32_t waveform, uint32_t note) {
       {.enabled = 0, .waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .level = 0.0F, .octave = 0, .semitone = 0, .detune_cents = 0.0F},
     },
     .filter_enabled = 0, .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.0F, .amp_attack_ms = 0.0F, .amp_decay_ms = 0.0F, .amp_sustain = 1.0F, .amp_release_ms = 4.0F,
-    .lfo_enabled = 0, .lfo_rate_hz = 1.0F, .output_gain = 1.0F, .output_pan = 0.0F,
+    .lfo_enabled = 0, .lfo_rate_hz = 1.0F, .output_gain = 1.0F, .output_pan = 0.0F, .hi_quality = hi_quality,
   };
   const std::array<daw_audio_graph_node_descriptor, 2> nodes{{
     {.id = 1, .kind = DAW_AUDIO_GRAPH_NODE_INSTRUMENT, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
@@ -5403,14 +5403,17 @@ OscillatorMeasurement measure_oscillator(uint32_t waveform, uint32_t note) {
 }
 
 void test_synth_saw_and_square_are_band_limited() {
-  for (const uint32_t waveform : {DAW_AUDIO_SYNTH_WAVEFORM_SAWTOOTH, DAW_AUDIO_SYNTH_WAVEFORM_SQUARE, DAW_AUDIO_SYNTH_WAVEFORM_TRIANGLE}) {
-    for (const uint32_t note : {45u, 69u, 81u, 93u}) {
-      const OscillatorMeasurement measured = measure_oscillator(waveform, note);
-      std::fprintf(stderr, "oscillator waveform=%u note=%u alias=%.1f dB rms_error=%.2f dB mean=%.5f peak=%.3f\n",
-        waveform, note, measured.alias_db, measured.rms_error_db, measured.mean, measured.peak);
-      assert(measured.alias_db <= -45.0);
-      assert(std::fabs(measured.rms_error_db) <= 0.5);
-      assert(std::fabs(measured.mean) <= 0.5 / measured.periods + 0.002);
+  for (const uint32_t hi_quality : {1u, 0u}) {
+    for (const uint32_t waveform : {DAW_AUDIO_SYNTH_WAVEFORM_SAWTOOTH, DAW_AUDIO_SYNTH_WAVEFORM_SQUARE, DAW_AUDIO_SYNTH_WAVEFORM_TRIANGLE}) {
+      for (const uint32_t note : {45u, 69u, 81u, 93u}) {
+        const OscillatorMeasurement measured = measure_oscillator(waveform, note, hi_quality);
+        std::fprintf(stderr, "oscillator hi_quality=%u waveform=%u note=%u alias=%.1f dB rms_error=%.2f dB mean=%.5f peak=%.3f\n",
+          hi_quality, waveform, note, measured.alias_db, measured.rms_error_db, measured.mean, measured.peak);
+        assert(measured.alias_db <= -45.0);
+        // The four-point kernel takes more off a 7 kHz saw than the old two-point one did; the half-band path takes half as much.
+        assert(std::fabs(measured.rms_error_db) <= (hi_quality != 0 ? 0.5 : 0.75));
+        assert(std::fabs(measured.mean) <= 0.5 / measured.periods + 0.002);
+      }
     }
   }
 }

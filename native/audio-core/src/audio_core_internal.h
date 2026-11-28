@@ -13,6 +13,7 @@
 #include "dsp/parameter_smoother.h"
 #include "dsp/polyphase_iir_half_band.h"
 #include "dsp/synth_filter.h"
+#include "dsp/synth_oscillator.h"
 
 #include <algorithm>
 #include <array>
@@ -491,7 +492,7 @@ struct InstrumentVoice {
   float velocity = 0.0F;
   uint32_t references = 0;
   uint64_t age = 0;
-  float oscillator_phase[2]{};
+  dsp::SynthOscillator oscillators[2]{};
   float lfo_phase = 0.0F;
   uint32_t noise_state = 1;
   float frequency = 0.0F;
@@ -1388,7 +1389,7 @@ inline constexpr daw_audio_synth_state default_synth_state() {
     .amp_attack_ms = 5.0F, .amp_decay_ms = 100.0F, .amp_sustain = 0.8F, .amp_release_ms = 120.0F,
     .lfo_enabled = 0, .lfo_waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .lfo_rate_hz = 5.0F,
     .lfo_pitch_cents = 0.0F, .lfo_filter_octaves = 0.0F, .lfo_amplitude = 0.0F, .lfo_pan = 0.0F,
-    .output_gain = 0.8F, .output_pan = 0.0F, .filter_slope = DAW_AUDIO_SYNTH_FILTER_SLOPE_12_DB, .filter_highpass_hz = 20.0F,
+    .output_gain = 0.8F, .output_pan = 0.0F, .filter_slope = DAW_AUDIO_SYNTH_FILTER_SLOPE_12_DB, .filter_highpass_hz = 20.0F, .oscillator_shape = {0.0F, 0.0F}, .hi_quality = 1,
   };
 }
 
@@ -1699,6 +1700,7 @@ void visit_synth(daw_audio_synth_state &to, const daw_audio_synth_state &from, V
     &daw_audio_synth_state::filter_highpass_hz}, visit);
   for (uint32_t index = 0; index < 2; ++index) {
     visit(to.oscillators[index].level, from.oscillators[index].level);
+    visit(to.oscillator_shape[index], from.oscillator_shape[index]);
     visit(to.oscillators[index].detune_cents, oscillator_cents(from.oscillators[index]));
   }
 }

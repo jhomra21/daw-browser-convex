@@ -28,7 +28,7 @@ void check(const char *operation, daw_audio_core_result result) {
   if (result != DAW_AUDIO_CORE_OK) fail(operation, result);
 }
 
-daw_audio_synth_state synth_state(bool worst_case) {
+daw_audio_synth_state synth_state(bool worst_case, uint32_t hi_quality) {
   if (!worst_case) {
     return {
       .version = 1,
@@ -53,6 +53,7 @@ daw_audio_synth_state synth_state(bool worst_case) {
       .lfo_waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE,
       .lfo_rate_hz = 5.0F,
       .output_gain = 0.8F,
+      .hi_quality = hi_quality,
     };
   }
   return {
@@ -86,6 +87,7 @@ daw_audio_synth_state synth_state(bool worst_case) {
     .lfo_amplitude = 0.1F,
     .lfo_pan = 0.2F,
     .output_gain = 0.8F,
+    .hi_quality = hi_quality,
   };
 }
 
@@ -102,7 +104,7 @@ struct Metrics {
   uint32_t estimated_tracks_70;
 };
 
-Metrics measure(uint32_t frames, uint32_t voices, bool worst_case) {
+Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_quality) {
   const daw_audio_core_config config{
     .abi_version = DAW_AUDIO_CORE_ABI_VERSION,
     .max_frames_per_block = frames,
@@ -129,7 +131,7 @@ Metrics measure(uint32_t frames, uint32_t voices, bool worst_case) {
     .node_count = 2, .edge_count = 1, .nodes = nodes, .edges = &edge,
   };
   check("prepare graph", daw_audio_core_prepare_graph(core, &request));
-  const daw_audio_synth_state synth = synth_state(worst_case);
+  const daw_audio_synth_state synth = synth_state(worst_case, hi_quality);
   check("configure synth", daw_audio_core_configure_synth(core, 1, &synth));
   check("publish graph", daw_audio_core_publish(core, 1));
   const daw_audio_transport_state transport{.epoch = 1, .running = 1, .frame = 0};
@@ -229,7 +231,9 @@ void print_result(uint32_t frames, uint32_t voices, std::string_view patch, cons
 
 }  // namespace
 
-int main() {
+// Pass --hi-quality to render the oscillators at twice the sample rate; the default is the 1x oscillators.
+int main(int argc, char **argv) {
+  const uint32_t hi_quality = argc > 1 && std::string_view(argv[1]) == "--hi-quality" ? 1 : 0;
   std::cout.precision(10);
   std::cout << "{\n  \"sampleRateHz\":" << kSampleRate
             << ",\n  \"warmupBlocks\":" << kWarmupBlocks
@@ -238,8 +242,8 @@ int main() {
   bool first = true;
   for (uint32_t frames : kBlockSizes) {
     for (uint32_t voices : kVoiceCounts) {
-      print_result(frames, voices, "default", measure(frames, voices, false), first);
-      print_result(frames, voices, "worst-case", measure(frames, voices, true), first);
+      print_result(frames, voices, "default", measure(frames, voices, false, hi_quality), first);
+      print_result(frames, voices, "worst-case", measure(frames, voices, true, hi_quality), first);
     }
   }
   std::cout << "\n  ]\n}\n";

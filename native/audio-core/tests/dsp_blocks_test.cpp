@@ -1558,7 +1558,7 @@ void oscillatorTriangleAndSawMorphAreContinuous() {
 std::vector<float> renderOscillatorObject(dsp::SynthWave wave, double cyclesPerSample, double shape, bool oversampled) {
   std::vector<float> out(kOscillatorLength);
   dsp::SynthOscillator oscillator;
-  // The half-band's start-up transient is broadband; a whole number of cycles after it is a coherent window.
+  // The filter's start-up transient is broadband; a whole number of cycles after it is a coherent window.
   for (int i = 0; i < 4096; ++i) oscillator.next(wave, cyclesPerSample, shape, oversampled);
   for (float &sample : out) sample = static_cast<float>(oscillator.next(wave, cyclesPerSample, shape, oversampled));
   return out;
@@ -1570,14 +1570,24 @@ void oscillatorOversamplingLowersTheAlias() {
     const double doubled = oscillatorAliasDb(renderOscillatorObject(dsp::SynthWave::Sawtooth, static_cast<double>(cycles) / kOscillatorLength, 0.0, true), cycles);
     std::printf("  %d cycles: 1x %.1f dB, 2x %.1f dB\n", cycles, plain, doubled);
     expectAtMost("alias_with_oversampling_is_lower", doubled, plain - 3.0);
+    expectAtMost("alias_with_oversampling_is_under_minus_55_db", doubled, -55.0);
   }
+}
+
+// The 24th partial of a 1000.4 Hz saw is 10 Hz above Nyquist and folds to 23990 Hz, in the one place a half-band cannot reach.
+void oscillatorPartialJustAboveNyquistIsFiltered() {
+  constexpr int cycles = 1366;
+  const std::vector<std::complex<double>> spectrum = fft(renderOscillatorObject(dsp::SynthWave::Sawtooth, static_cast<double>(cycles) / kOscillatorLength, 0.0, true));
+  const double foldedDb = 20.0 * std::log10(std::abs(spectrum[kOscillatorLength - 24 * cycles]) / std::abs(spectrum[cycles]));
+  std::printf("  folded 24th partial: %.1f dB (the 24th partial alone is -27.6 dB)\n", foldedDb);
+  expectAtMost("folded_partial_just_above_nyquist", foldedDb, -55.0);
 }
 
 void oscillatorOversampledLevelAndRecovery() {
   const std::vector<float> square = renderOscillatorObject(dsp::SynthWave::Square, 1.0 / 512.0, 0.0, true);
   double power = 0.0;
   for (const float sample : square) power += static_cast<double>(sample) * sample;
-  expectNear("square_keeps_its_rms_through_the_half_band", std::sqrt(power / square.size()), 1.0, 0.02);
+  expectNear("square_keeps_its_rms_through_the_decimation_filter", std::sqrt(power / square.size()), 1.0, 0.02);
   dsp::SynthOscillator oscillator;
   for (int i = 0; i < 64; ++i) oscillator.next(dsp::SynthWave::Sawtooth, 0.01, 0.0, true);
   oscillator.next(dsp::SynthWave::Sawtooth, std::numeric_limits<double>::quiet_NaN(), 0.0, true);
@@ -1588,6 +1598,7 @@ void oscillatorOversampledLevelAndRecovery() {
 
 constexpr Case kCases[] = {
   {"oscillator", "oversampling_lowers_the_alias", oscillatorOversamplingLowersTheAlias},
+  {"oscillator", "partial_just_above_nyquist", oscillatorPartialJustAboveNyquistIsFiltered},
   {"oscillator", "oversampled_level_and_recovery", oscillatorOversampledLevelAndRecovery},
   {"oscillator", "kernels_match_numerical_integrals", oscillatorKernelsMatchNumericalIntegrals},
   {"oscillator", "saw_alias", oscillatorSawAliasBeatsTheTwoPointCorrection},

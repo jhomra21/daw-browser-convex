@@ -1,6 +1,6 @@
 #pragma once
 
-#include "polyphase_iir_half_band.h"
+#include "biquad.h"
 
 #include <algorithm>
 #include <cmath>
@@ -64,12 +64,17 @@ inline double saw(double phase, double increment) {
 // The wave at `phase` (cycles, 0 to 1) for an oscillator that advances `increment` cycles per sample, shape 0 to 1.
 inline double synthOscillator(SynthWave wave, double phase, double increment, double shape) {
   namespace detail = synth_oscillator_detail;
-  const double step = std::fmin(increment, 0.25);
   if (wave == SynthWave::Sine) return std::sin(detail::kTwoPi * phase);
+  const double step = increment < 0.25 ? increment : 0.25;
+  // Away from every edge (nearly every sample) the wave is its naive form.
+  const double reach = 2.0 * step;
+  if (wave == SynthWave::Sawtooth && shape <= 0.0 && phase >= reach && phase <= 1.0 - reach) return 2.0 * phase - 1.0;
   if (wave == SynthWave::Square) {
     const double width = 0.5 - 0.45 * shape;
     const double level = phase < width ? 1.0 : -1.0;
-    return level + 2.0 * detail::jump(phase, 0.0, step) - 2.0 * detail::jump(phase, width, step) - (2.0 * width - 1.0);
+    const double offset = 1.0 - 2.0 * width;
+    if (std::fabs(phase - width) >= reach && phase >= reach && phase <= 1.0 - reach) return level + offset;
+    return level + 2.0 * detail::jump(phase, 0.0, step) - 2.0 * detail::jump(phase, width, step) + offset;
   }
   if (wave == SynthWave::Sawtooth) {
     const double value = detail::saw(phase, step);
@@ -84,33 +89,53 @@ inline double synthOscillator(SynthWave wave, double phase, double increment, do
   return value + slopeChange * (detail::corner(phase, 0.0, step) - detail::corner(phase, peak, step));
 }
 
-// One oscillator of a voice: its phase and, with oversampling, the half-band that brings the 2x output back down. The 2x path
-// evaluates the wave twice per sample at half the increment (a wave needs no up-sampler) and delays the output by about three samples.
+// One oscillator of a voice: its phase and, with oversampling, the filter that brings the 2x output back down. The 2x path
+// evaluates the wave twice per sample at half the increment (a wave needs no up-sampler), filters both and keeps the second.
 class SynthOscillator {
  public:
+
   void reset() {
     phase_ = 0.0;
-    halfBand_.reset();
+    for (Biquad<double> &stage : cut_) stage.reset();
   }
 
   double next(SynthWave wave, double increment, double shape, bool oversampled) {
     if (!oversampled) return synthOscillator(wave, advance(increment), increment, shape);
-    const double half = 0.5 * increment;
-    const double first = synthOscillator(wave, advance(half), half, shape);
-    const double second = synthOscillator(wave, advance(half), half, shape);
-    return halfBand_.down(first, second);
+    return oversampledNext(wave, increment, shape);
   }
 
  private:
+  // Out of line so the 1x path stays small enough for the voice loop to keep inlining.
+  [[gnu::noinline]] double oversampledNext(SynthWave wave, double increment, double shape) {
+    const double half = 0.5 * increment;
+    cut(synthOscillator(wave, advance(half), half, shape));
+    return cut(synthOscillator(wave, advance(half), half, shape));
+  }
+
+  // The anti-alias filter of the decimation. A half-band is 6 dB down at the base Nyquist wherever its transition sits, so a partial
+  // at 24.02 kHz would fold to 23.98 kHz at -6 dB; these three notch sections (zeros and poles found by a search for a flat band
+  // to 0.198 of the 2x rate and -34 dB from 0.249) are -36 dB there. At 48 kHz: within 0.2 dB to 19 kHz, -2 dB at 20 kHz,
+  // -22 dB at 23 kHz. The fractions of the rate are the same at any base rate, so the coefficients are constants.
+  double cut(double x) {
+    static constexpr std::array<BiquadCoefficients, 3> kSections{{
+      {.b0 = 0.346446153843, .b1 = 0.649749392766, .b2 = 0.346446153843, .a1 = -0.438828703935, .a2 = 0.781470404388},
+      {.b0 = 0.274052580545, .b1 = 0.0182519578037, .b2 = 0.274052580545, .a1 = -0.614554901649, .a2 = 0.180912020542},
+      {.b0 = 0.370168404053, .b1 = 0.425063377113, .b2 = 0.370168404053, .a1 = -0.263490345675, .a2 = 0.428890530893}}};
+    for (size_t i = 0; i < kSections.size(); ++i) x = cut_[i].process(x, kSections[i]);
+    return x;
+  }
+
   double advance(double increment) {
     phase_ += increment;
-    phase_ -= std::floor(phase_);
-    if (!std::isfinite(phase_)) phase_ = 0.0;
+    if (!(phase_ < 1.0)) {  // also true for NaN
+      phase_ -= std::floor(phase_);
+      if (!std::isfinite(phase_)) phase_ = 0.0;
+    }
     return phase_;
   }
 
   double phase_ = 0.0;
-  PolyphaseIirHalfBand2x halfBand_;
+  std::array<Biquad<double>, 3> cut_;
 };
 
 }  // namespace daw::audio_core::dsp

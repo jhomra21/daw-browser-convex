@@ -9,7 +9,7 @@ import type {
   SynthParamsUpdate,
   SynthWave,
 } from '@daw-browser/shared'
-import { createDefaultSynthParams, isSynthFilterMode, isSynthWave, SYNTH_PARAMETER_LIMITS } from '@daw-browser/shared'
+import { createDefaultSynthParams, isSynthFilterMode, isSynthVoiceMode, isSynthWave, SYNTH_PARAMETER_LIMITS } from '@daw-browser/shared'
 import EffectShell from '~/components/effects/EffectShell'
 import {
   createSynthEnvelopePath,
@@ -381,15 +381,49 @@ function VoiceDrawer(props: {
   onChange: (updates: SynthParamsUpdate) => void
   disabled?: boolean
 } & AutomationProps) {
+  const mode = () => props.params.voiceMode
+
   return (
     <div class="flex h-28 items-center gap-3 px-2 py-1.5">
-      <div class="grid flex-1 grid-cols-3 gap-1 justify-items-center">
-        <SynthKnob label="Polyphony" visibleLabel="Voices" value={props.params.polyphony} valueLabel={`${props.params.polyphony} voices`} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
+      <div class="flex shrink-0 flex-col gap-1">
+        <NativeSelect
+          class="h-6 w-16 border border-border bg-muted px-1 text-2xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          ariaLabel="Voice mode"
+          disabled={props.disabled}
+          value={mode()}
+          onChange={(value) => {
+            if (isSynthVoiceMode(value)) props.onChange({ voiceMode: value })
+          }}
+        >
+          <option value="poly">Poly</option>
+          <option value="mono">Mono</option>
+          <option value="stereo">Stereo</option>
+          <option value="unison">Unison</option>
+        </NativeSelect>
+        <Show when={mode() === 'mono'}>
+          <button type="button" class={toggleClass(props.params.legato)} disabled={props.disabled} aria-pressed={props.params.legato ? "true" : "false"} aria-label="Legato" onClick={() => props.onChange({ legato: !props.params.legato })}>Legato {props.params.legato ? 'On' : 'Off'}</button>
+        </Show>
+      </div>
+      <div class="grid flex-1 grid-cols-6 gap-1 justify-items-center">
+        <SynthKnob label="Voices" value={props.params.polyphony} valueLabel={`${props.params.polyphony} voices`} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
+        <Show when={mode() === 'mono'}>
+          <SynthKnob label="Thickness" value={props.params.thickness} valueLabel={formatPercent(props.params.thickness)} resetValue={props.defaults.thickness} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(thickness) => props.onChange({ thickness })} />
+          <SynthKnob label="Glide" value={props.params.glideMs} valueLabel={formatSeconds(props.params.glideMs / 1000)} resetValue={props.defaults.glideMs} {...SYNTH_PARAMETER_LIMITS.glideMs} step={1} zeroAwareLogarithmic disabled={props.disabled || !props.params.legato} onValueChange={(glideMs) => props.onChange({ glideMs })} />
+        </Show>
+        <Show when={mode() === 'stereo'}>
+          <SynthKnob label="Spread" value={props.params.spread} valueLabel={formatPercent(props.params.spread)} resetValue={props.defaults.spread} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(spread) => props.onChange({ spread })} />
+        </Show>
+        <Show when={mode() === 'unison'}>
+          <SynthKnob label="Strength" value={props.params.strength} valueLabel={formatPercent(props.params.strength)} resetValue={props.defaults.strength} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(strength) => props.onChange({ strength })} />
+        </Show>
+        <SynthKnob label="Drift" value={props.params.drift} valueLabel={formatPercent(props.params.drift)} resetValue={props.defaults.drift} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(drift) => props.onChange({ drift })} />
         <SynthKnob label="Gain" value={props.params.gain} valueLabel={formatPercent(props.params.gain)} resetValue={props.defaults.gain} {...SYNTH_PARAMETER_LIMITS.gain} step={0.01} parameterId="output.gain" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(gain) => props.onChange({ gain })} />
         <SynthKnob label="Pan" value={props.params.pan} valueLabel={formatPercent((props.params.pan + 1) / 2)} resetValue={props.defaults.pan} {...SYNTH_PARAMETER_LIMITS.pan} step={0.01} bipolar parameterId="output.pan" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ pan })} />
       </div>
-      <button type="button" class={cn(toggleClass(props.params.retrigger), 'min-w-16 shrink-0')} disabled={props.disabled} aria-pressed={props.params.retrigger ? "true" : "false"} aria-label="Retrigger voices" onClick={() => props.onChange({ retrigger: !props.params.retrigger })}>Retrig {props.params.retrigger ? 'On' : 'Off'}</button>
-      <button type="button" class={cn(toggleClass(props.params.hiQuality), 'min-w-16 shrink-0')} disabled={props.disabled} aria-pressed={props.params.hiQuality ? "true" : "false"} aria-label="Hi-Quality oscillators" title="Renders the oscillators at twice the sample rate" onClick={() => props.onChange({ hiQuality: !props.params.hiQuality })}>HQ {props.params.hiQuality ? 'On' : 'Off'}</button>
+      <div class="flex shrink-0 flex-col gap-1">
+        <button type="button" class={cn(toggleClass(props.params.retrigger), 'min-w-16')} disabled={props.disabled} aria-pressed={props.params.retrigger ? "true" : "false"} aria-label="Retrigger voices" onClick={() => props.onChange({ retrigger: !props.params.retrigger })}>Retrig {props.params.retrigger ? 'On' : 'Off'}</button>
+        <button type="button" class={cn(toggleClass(props.params.hiQuality), 'min-w-16')} disabled={props.disabled} aria-pressed={props.params.hiQuality ? "true" : "false"} aria-label="Hi-Quality oscillators" title="Renders the oscillators at twice the sample rate" onClick={() => props.onChange({ hiQuality: !props.params.hiQuality })}>HQ {props.params.hiQuality ? 'On' : 'Off'}</button>
+      </div>
     </div>
   )
 }

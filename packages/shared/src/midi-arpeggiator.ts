@@ -136,6 +136,7 @@ export const arpeggiateClipNotes = (
   const offset = Math.abs(gridSteps - Math.round(gridSteps)) < STEP_EDGE_TOLERANCE ? Math.round(gridSteps) * stepBeats : gridOffsetBeats
   const starts = notes.filter((note) => note.beat < endBeat).sort((left, right) => left.beat - right.beat)
   const ends = starts.toSorted((left, right) => (left.beat + left.length) - (right.beat + right.length))
+
   const bounds = [...new Set([0, endBeat, ...starts.flatMap((note) => [note.beat, note.beat + note.length])])]
     .filter((beat) => beat >= 0 && beat <= endBeat)
     .sort((left, right) => left - right)

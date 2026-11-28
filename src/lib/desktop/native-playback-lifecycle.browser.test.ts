@@ -796,7 +796,7 @@ test('real Chromium owns late Commit cancellation, Stop settlement, and the next
       host.scheduleInstrumentCursor=0;host.scheduleCursor=0;
       host.scheduleEventView=new DataView(host.memory.buffer,64,4+256*20);
       host.scheduleInstrumentEventView=new DataView(host.memory.buffer,16384,4+256*48);
-      for(const [sequence,value] of [[1000001,913],[1000002,740]])host.handleMessage({version:2,type:'instrument-events',epoch:1,events:[{nodeId:'track',noteId:1,sequence,frameOffset:0,type:'parameter',channel:0,note:3,value}]});
+      for(const [sequence,value] of [[1000001,913],[1000002,740]])host.handleMessage({version:2,type:'instrument-events',epoch:1,events:[{nodeId:'track',noteId:1,sequence,frame:0,type:'parameter',channel:0,note:3,value}]});
       const materialized=host.materializeSchedule(0,128);const events=[];
       for(let i=0;i<host.scheduleInstrumentEventCount;i++){const at=4+i*48;events.push({kind:host.scheduleInstrumentEventView.getUint32(at+32,true),target:host.scheduleInstrumentEventView.getUint32(at+40,true),value:host.scheduleInstrumentEventView.getFloat32(at+44,true),epoch:host.scheduleInstrumentEventView.getUint32(at+24,true)})}
       return JSON.stringify({materialized,events,faults});

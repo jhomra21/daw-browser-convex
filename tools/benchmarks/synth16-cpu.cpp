@@ -16,7 +16,8 @@ namespace {
 constexpr uint32_t kSampleRate = 48'000;
 constexpr uint32_t kWarmupBlocks = 256;
 constexpr uint32_t kMeasuredBlocks = 2'000;
-constexpr std::array<uint32_t, 4> kVoiceCounts{1, 4, 8, 16};
+constexpr std::array<uint32_t, 5> kVoiceCounts{1, 4, 8, 16, 32};
+constexpr uint32_t kUnisonVoices = 4;
 constexpr std::array<uint32_t, 2> kBlockSizes{128, 512};
 
 [[noreturn]] void fail(const char *operation, daw_audio_core_result result) {
@@ -28,7 +29,7 @@ void check(const char *operation, daw_audio_core_result result) {
   if (result != DAW_AUDIO_CORE_OK) fail(operation, result);
 }
 
-daw_audio_synth_state synth_state(bool worst_case, uint32_t hi_quality) {
+daw_audio_synth_state synth_state(bool worst_case, uint32_t hi_quality, uint32_t voice_mode) {
   if (!worst_case) {
     return {
       .version = 1,
@@ -54,6 +55,8 @@ daw_audio_synth_state synth_state(bool worst_case, uint32_t hi_quality) {
       .lfo_rate_hz = 5.0F,
       .output_gain = 0.8F,
       .hi_quality = hi_quality,
+      .voice_mode = voice_mode,
+      .strength = 0.5F,
     };
   }
   return {
@@ -88,6 +91,8 @@ daw_audio_synth_state synth_state(bool worst_case, uint32_t hi_quality) {
     .lfo_pan = 0.2F,
     .output_gain = 0.8F,
     .hi_quality = hi_quality,
+    .voice_mode = voice_mode,
+    .strength = 0.5F,
   };
 }
 
@@ -104,7 +109,8 @@ struct Metrics {
   uint32_t estimated_tracks_70;
 };
 
-Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_quality) {
+// `voices` counts sub-voices: a Unison note takes four of them.
+Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_quality, uint32_t voice_mode) {
   const daw_audio_core_config config{
     .abi_version = DAW_AUDIO_CORE_ABI_VERSION,
     .max_frames_per_block = frames,
@@ -118,7 +124,7 @@ Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_q
   const daw_audio_graph_node_descriptor nodes[]{
     {.id = 1, .kind = DAW_AUDIO_GRAPH_NODE_INSTRUMENT, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
       .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .input_bus = 0, .latency_frames = 0,
-      .instrument = {.kind = DAW_AUDIO_INSTRUMENT_KIND_SYNTH, .version = 1, .voice_capacity = 16}},
+      .instrument = {.kind = DAW_AUDIO_INSTRUMENT_KIND_SYNTH, .version = 1, .voice_capacity = 32}},
     {.id = 2, .kind = DAW_AUDIO_GRAPH_NODE_MASTER, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
       .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .input_bus = 0, .latency_frames = 0},
   };
@@ -131,19 +137,20 @@ Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_q
     .node_count = 2, .edge_count = 1, .nodes = nodes, .edges = &edge,
   };
   check("prepare graph", daw_audio_core_prepare_graph(core, &request));
-  const daw_audio_synth_state synth = synth_state(worst_case, hi_quality);
+  const daw_audio_synth_state synth = synth_state(worst_case, hi_quality, voice_mode);
   check("configure synth", daw_audio_core_configure_synth(core, 1, &synth));
   check("publish graph", daw_audio_core_publish(core, 1));
   const daw_audio_transport_state transport{.epoch = 1, .running = 1, .frame = 0};
   check("set transport", daw_audio_core_set_transport(core, &transport));
 
+  const uint32_t note_count = voice_mode == DAW_AUDIO_SYNTH_VOICE_MODE_UNISON ? voices / kUnisonVoices : voices;
   std::vector<daw_audio_instrument_event> notes;
-  notes.reserve(voices);
-  for (uint32_t voice = 0; voice < voices; ++voice) {
+  notes.reserve(note_count);
+  for (uint32_t voice = 0; voice < note_count; ++voice) {
     notes.push_back({
       .node_id = 1, .note_id = voice + 1, .sequence = voice + 1, .epoch = 1,
       .frame_offset = 0, .type = DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON, .channel = 0,
-      .note = 48 + voice * 3, .value = 0.8F,
+      .note = 36 + (voice * 3) % 60, .value = 0.8F,
     });
   }
   std::vector<float> left(frames), right(frames);
@@ -151,7 +158,7 @@ Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_q
   const daw_audio_core_process_block start{
     .abi_version = DAW_AUDIO_CORE_ABI_VERSION, .frame_count = frames, .channel_count = 2,
     .input_bus_count = 0, .inputs = nullptr, .outputs = outputs, .graph_revision = 1,
-    .transport_epoch = 1, .instrument_event_count = voices, .instrument_events = notes.data(),
+    .transport_epoch = 1, .instrument_event_count = note_count, .instrument_events = notes.data(),
   };
   check("start held notes", daw_audio_core_process(core, &start));
   const daw_audio_core_process_block block{
@@ -231,9 +238,14 @@ void print_result(uint32_t frames, uint32_t voices, std::string_view patch, cons
 
 }  // namespace
 
-// Pass --hi-quality to render the oscillators at twice the sample rate; the default is the 1x oscillators.
+// Pass --hi-quality to render the oscillators at twice the sample rate (the default is 1x) and --unison to play every note as four voices.
 int main(int argc, char **argv) {
-  const uint32_t hi_quality = argc > 1 && std::string_view(argv[1]) == "--hi-quality" ? 1 : 0;
+  uint32_t hi_quality = 0;
+  uint32_t voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_POLY;
+  for (int index = 1; index < argc; ++index) {
+    if (std::string_view(argv[index]) == "--hi-quality") hi_quality = 1;
+    if (std::string_view(argv[index]) == "--unison") voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_UNISON;
+  }
   std::cout.precision(10);
   std::cout << "{\n  \"sampleRateHz\":" << kSampleRate
             << ",\n  \"warmupBlocks\":" << kWarmupBlocks
@@ -242,8 +254,9 @@ int main(int argc, char **argv) {
   bool first = true;
   for (uint32_t frames : kBlockSizes) {
     for (uint32_t voices : kVoiceCounts) {
-      print_result(frames, voices, "default", measure(frames, voices, false, hi_quality), first);
-      print_result(frames, voices, "worst-case", measure(frames, voices, true, hi_quality), first);
+      if (voice_mode == DAW_AUDIO_SYNTH_VOICE_MODE_UNISON && voices % kUnisonVoices != 0) continue;
+      print_result(frames, voices, "default", measure(frames, voices, false, hi_quality, voice_mode), first);
+      print_result(frames, voices, "worst-case", measure(frames, voices, true, hi_quality, voice_mode), first);
     }
   }
   std::cout << "\n  ]\n}\n";

@@ -755,6 +755,8 @@ test('the fixed-memory Wasm artifact matches the Utility fixture vector', async 
     const leftOutput = rightInput + Float32Array.BYTES_PER_ELEMENT
     const rightOutput = leftOutput + Float32Array.BYTES_PER_ELEMENT
     const state = rightOutput + Float32Array.BYTES_PER_ELEMENT
+    // malloc hands back whatever the earlier headroom allocation left; the words of the state this test does not set must be zero.
+    new Uint8Array(exports.memory.buffer, state, stateBytes).fill(0)
     memory.setFloat32(leftInput, 0.25, true)
     memory.setFloat32(rightInput, -0.5, true)
     memory.setUint32(state, 1, true)

@@ -6,7 +6,7 @@ namespace {
 
 bool ValidNativeInstrumentEvent(const daw_audio_instrument_event& event) {
   const bool portable = event.type >= DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON
-    && event.type <= DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER;
+    && event.type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE;
   const bool native = event.type >= static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn)
     && event.type <= static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kAllSoundOff);
   if (event.node_id == 0 || event.epoch == 0 || event.sequence == 0 || event.channel > 15
@@ -17,6 +17,8 @@ bool ValidNativeInstrumentEvent(const daw_audio_instrument_event& event) {
   if ((event.type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF
       || event.type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOff))
     && event.note_id == 0) return false;
+  if (event.type == DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND) return event.value >= -1.0F && event.value <= 1.0F;
+  if (event.type >= DAW_AUDIO_INSTRUMENT_EVENT_MOD_WHEEL && event.type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE) return event.value >= 0.0F && event.value <= 1.0F;
   return true;
 }
 
@@ -202,6 +204,7 @@ bool AudioHost::QueueInstrumentEvents(const std::span<const std::uint8_t> payloa
     // Built-in instrument targets are not processor instances. Reuse the live
     // instrument lane and its post-process acknowledgement, ahead of notes.
     return type == DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER
+      || (type >= DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND && type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE)
       || type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn)
       || type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOff)
       || type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kTransportRelease)

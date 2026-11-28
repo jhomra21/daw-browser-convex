@@ -134,23 +134,22 @@ void global_bend_reaches_every_voice() {
   synth.strength = 1.0F;
   Rig rig(synth, 8);
   rig.note_on(1, 69, 0);
-  rig.control(DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND, 0, 40000, 1.0F);
-  rig.note_on(2, 81, 60000);
-  rig.run(60000 + 40000);
-  const std::vector<double> before = spectral_peaks(rig.left, 10000, 32768);
-  const std::vector<double> after = spectral_peaks(rig.left, 45000, 32768);
+  rig.control(DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND, 0, 50000, 1.0F);
+  rig.note_on(2, 81, 100000);
+  rig.run(100000 + 48000);
+  const std::vector<double> before = spectral_peaks(rig.left, 8000, 32768);
+  const std::vector<double> after = spectral_peaks(rig.left, 54000, 32768);
   check(before.size() == 4 && after.size() == 4, "a Unison note shows four peaks before and after the bend", static_cast<double>(after.size()), 4.0);
   if (before.size() == 4 && after.size() == 4) {
     for (size_t index = 0; index < 4; ++index) {
       check(std::fabs(cents(after[index], before[index]) - 200.0) <= 2.0, "every sub-voice moves by the bend", cents(after[index], before[index]), 200.0);
     }
   }
-  const double late = peak_hz(rig.left, 60000 + 20000, 8192);
-  // Two notes sound: the late A5 (880 Hz bent) and the first note's four voices; the late one is the loudest-peak neighbour above 880 Hz * 1.12.
-  const std::vector<double> peaks = spectral_peaks(rig.left, 60000 + 20000, 65536);
+  // The late A5 is four voices at -50 ct to +50 ct of 880 Hz, all bent by 200 ct: its outer low voice sits 150 ct above 880 Hz.
+  const std::vector<double> peaks = spectral_peaks(rig.left, 100000 + 8000, 32768);
   bool found = false;
-  for (const double peak : peaks) found = found || std::fabs(cents(peak, 880.0 * std::pow(2.0, 2.0 / 12.0))) <= 3.0;
-  check(found, "a note that starts after the bend starts bent", late, 880.0 * std::pow(2.0, 2.0 / 12.0));
+  for (const double peak : peaks) found = found || std::fabs(cents(peak, 880.0) - 150.0) <= 3.0;
+  check(found, "a note that starts after the bend starts bent", static_cast<double>(peaks.size()), 150.0);
 }
 
 // ---- Per-note bend ---------------------------------------------------------------------------------------------------------------
@@ -213,10 +212,11 @@ void transpose_shifts_every_note() {
     std::snprintf(name, sizeof(name), "transpose %.0f st", semitones);
     check(measured != 0.0 && std::fabs(cents(measured, expected)) <= 2.0, name, measured != 0.0 ? cents(measured, expected) : 1e9, 0.0);
   }
-  daw_audio_synth_state synth = tone_synth();
-  synth.transpose_semitones = 0.0F;
+  daw_audio_synth_state flat = base_synth();
+  flat.pitch_bend_range = 2.0F;
+  flat.note_pitch_bend = 1;
   Rig plain(base_synth(), 4);
-  Rig zero(synth, 4);
+  Rig zero(flat, 4);
   plain.note_on(1, 60, 0);
   zero.note_on(1, 60, 0);
   plain.run(4800);

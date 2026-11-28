@@ -19,6 +19,8 @@ void release_instrument_state(InstrumentNodeState &instrument) {
   instrument.granular_note_count = 0;
   instrument.granular_next_note_age = 1;
   instrument.sustain = false;
+  instrument.performance = {};
+  instrument.mod_wheel = 0.0F;
 }
 
 void clear_instrument_state(InstrumentNodeState &instrument) {
@@ -35,6 +37,8 @@ void clear_instrument_state(InstrumentNodeState &instrument) {
   instrument.granular_frozen_position = -1.0F;
   instrument.granular_random_state = instrument.granular.seed == 0 ? 1 : instrument.granular.seed;
   instrument.expression = 1.0F;
+  instrument.performance = {};
+  instrument.mod_wheel = 0.0F;
   instrument.sustain = false;
   instrument.next_age = 1;
 }
@@ -239,8 +243,15 @@ InstrumentVoice new_synth_voice(
   return voice;
 }
 
+// The frequency ratio of the bend a voice follows: the instrument's, plus its note's with Note PB on, kept inside a full bend.
+float voice_bend_scale(const InstrumentNodeState &instrument, const InstrumentVoice &voice, const daw_audio_synth_state &synth) {
+  const float bend = std::fmax(-1.0F, std::fmin(1.0F, instrument.performance.bend + (synth.note_pitch_bend != 0 ? voice.performance.bend : 0.0F)));
+  return bend == 0.0F || synth.pitch_bend_range == 0.0F ? 1.0F : std::exp2(bend * synth.pitch_bend_range / 12.0F);
+}
+
 // What a voice's place in its group and Drift make of it, read every control interval: a scale on the pitch, a gain and a pan.
-void update_voice_controls(InstrumentVoice &voice, const daw_audio_synth_state &synth) {
+void update_voice_controls(const InstrumentNodeState &instrument, InstrumentVoice &voice, const daw_audio_synth_state &synth) {
+  voice.bend_scale = voice_bend_scale(instrument, voice, synth);
   const float position = group_position(voice.sub_index, voice.sub_count);
   float cents = 0.0F;
   float gain = 1.0F;
@@ -271,7 +282,10 @@ constexpr uint32_t kModDestinations = DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUM
 using ModSums = std::array<float, kModDestinations>;
 constexpr ModSums kNoModulation{};
 
-float mod_source_value(const InstrumentVoice &voice, uint32_t source, float lfo) {
+float mod_source_value(const InstrumentNodeState &instrument, const InstrumentVoice &voice, uint32_t source, float lfo) {
+  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_MODWHEEL) return instrument.mod_wheel;
+  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_PRESSURE) return std::fmin(1.0F, instrument.performance.pressure + voice.performance.pressure);
+  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_SLIDE) return std::fmin(1.0F, instrument.performance.slide + voice.performance.slide);
   if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_LFO) return lfo;
   if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_KEY) return std::fmax(-1.0F, std::fmin(1.0F, (static_cast<float>(voice.note) - 60.0F) / 60.0F));
   if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY) return voice.velocity;
@@ -279,11 +293,11 @@ float mod_source_value(const InstrumentVoice &voice, uint32_t source, float lfo)
 }
 
 // The matrix for one voice: each slot adds source x amount to its destination (slots that name one destination sum).
-ModSums modulation_sums(const InstrumentVoice &voice, const daw_audio_synth_state &synth, float lfo) {
+ModSums modulation_sums(const InstrumentNodeState &instrument, const InstrumentVoice &voice, const daw_audio_synth_state &synth, float lfo) {
   ModSums sums{};
   for (uint32_t slot = 0; slot < 3; ++slot) {
     if (synth.mod_destination[slot] != DAW_AUDIO_SYNTH_MOD_DESTINATION_NONE) {
-      sums[synth.mod_destination[slot]] += synth.mod_amount[slot] * mod_source_value(voice, synth.mod_source[slot], lfo);
+      sums[synth.mod_destination[slot]] += synth.mod_amount[slot] * mod_source_value(instrument, voice, synth.mod_source[slot], lfo);
     }
   }
   return sums;
@@ -306,6 +320,7 @@ void retarget_voice(InstrumentVoice &voice, const daw_audio_instrument_event &ev
   voice.note = event.note;
   voice.frequency = midi_frequency(event.note);
   voice.references = 1;
+  voice.performance = {};
   voice.glide_start = glide_ms > 0.0F ? pitch_octaves : 0.0F;
   voice.glide_progress = glide_ms > 0.0F ? 0.0F : 1.0F;
   voice.glide_ms = glide_ms;
@@ -379,9 +394,10 @@ void render_instrument_frame(
     * seconds_per_frame;
   if (synth.lfo_enabled != 0 && synth.lfo_free_running != 0) instrument.lfo_clock.advance(lfo_cycles_per_frame);
   const float velocity_floor = synth.velocity_floor;
+  const float transpose_cents = synth.transpose_semitones * 100.0F;
   const float detune_ratios[2] = {
-    pitch_modulated ? 1.0F : std::pow(2.0F, synth.oscillators[0].detune_cents / 1200.0F),
-    pitch_modulated ? 1.0F : std::pow(2.0F, synth.oscillators[1].detune_cents / 1200.0F)};
+    pitch_modulated ? 1.0F : std::pow(2.0F, (synth.oscillators[0].detune_cents + transpose_cents) / 1200.0F),
+    pitch_modulated ? 1.0F : std::pow(2.0F, (synth.oscillators[1].detune_cents + transpose_cents) / 1200.0F)};
   const auto render_voice = [&](InstrumentVoice &voice) {
     voice.amp_level = envelope_step(voice.amp_level, &voice.amp_stage, &voice.amp_release_level, voice.released, amp_frames, instrument.synth.amp_sustain);
     voice.filter_level = envelope_step(voice.filter_level, &voice.filter_stage, &voice.filter_release_level, voice.released, filter_frames, instrument.synth.filter_sustain);
@@ -391,7 +407,7 @@ void render_instrument_frame(
     }
     if (voice.control_countdown == 0) {
       voice.control_countdown = kFilterControlInterval;
-      update_voice_controls(voice, synth);
+      update_voice_controls(instrument, voice, synth);
     }
     --voice.control_countdown;
     double glide_scale = 1.0;
@@ -402,7 +418,7 @@ void render_instrument_frame(
     const float lfo = synth.lfo_enabled == 0 ? 0.0F
       : std::fmax(-1.0F, std::fmin(1.0F, voice.lfo.shape(kLfoShapes[synth.lfo_waveform], 0.0)));
     ModSums computed;
-    const ModSums &mod = matrix_active ? (computed = modulation_sums(voice, synth, lfo)) : kNoModulation;
+    const ModSums &mod = matrix_active ? (computed = modulation_sums(instrument, voice, synth, lfo)) : kNoModulation;
     if (synth.lfo_enabled != 0) {
       const float rate_octaves = mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_LFO_RATE] * DAW_AUDIO_SYNTH_MOD_RATE_OCTAVES;
       voice.lfo.advance(rate_octaves == 0.0F ? lfo_cycles_per_frame : lfo_cycles_per_frame * std::exp2(static_cast<double>(rate_octaves)));
@@ -412,12 +428,12 @@ void render_instrument_frame(
       const daw_audio_synth_oscillator_state &oscillator = synth.oscillators[oscillator_index];
       if (oscillator.enabled == 0) continue;
       float ratio = pitch_modulated
-        ? std::pow(2.0F, (oscillator.detune_cents + lfo * synth.lfo_pitch_cents) / 1200.0F)
+        ? std::pow(2.0F, (oscillator.detune_cents + transpose_cents + lfo * synth.lfo_pitch_cents) / 1200.0F)
         : detune_ratios[oscillator_index];
       if (oscillator_index == 1 && mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_DETUNE] != 0.0F) {
         ratio *= std::exp2(mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_DETUNE] * DAW_AUDIO_SYNTH_MOD_DETUNE_CENTS / 1200.0F);
       }
-      const double increment = static_cast<double>(voice.frequency) * ratio * static_cast<double>(voice.pitch_scale) * glide_scale * seconds_per_frame;
+      const double increment = static_cast<double>(voice.frequency) * ratio * static_cast<double>(voice.pitch_scale) * static_cast<double>(voice.bend_scale) * glide_scale * seconds_per_frame;
       const float shape = oscillator_index == 0 ? modulated(synth.oscillator_shape[0], mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_SHAPE]) : synth.oscillator_shape[1];
       const float level = modulated(oscillator.level, mod[oscillator_index == 0 ? DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_GAIN : DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_GAIN]);
       sample += static_cast<float>(voice.oscillators[oscillator_index].next(
@@ -716,7 +732,8 @@ bool apply_granular_instrument_event(
     }
     return true;
   }
-  return type == DAW_AUDIO_INSTRUMENT_EVENT_SUSTAIN || type == DAW_AUDIO_INSTRUMENT_EVENT_EXPRESSION;
+  return type == DAW_AUDIO_INSTRUMENT_EVENT_SUSTAIN || type == DAW_AUDIO_INSTRUMENT_EVENT_EXPRESSION
+    || (type >= DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND && type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE);
 }
 
 bool apply_sample_instrument_event(
@@ -817,6 +834,30 @@ bool apply_sample_instrument_event(
   return true;
 }
 
+// Sets the value an expression event names: for the instrument (note_id 0) or for the voices of one note (a note not sounding ignores it).
+// A bend moves the voices at this frame; pressure and slide are read by the matrix as the voice renders.
+void apply_expression(InstrumentNodeState &instrument, uint32_t type, uint64_t note_id, float value) {
+  const auto field = [type](NoteExpression &expression) -> float & {
+    return type == DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND ? expression.bend
+      : type == DAW_AUDIO_INSTRUMENT_EVENT_PRESSURE ? expression.pressure : expression.slide;
+  };
+  const daw_audio_synth_state &synth = instrument.applied.synth;
+  if (type == DAW_AUDIO_INSTRUMENT_EVENT_MOD_WHEEL) {
+    if (note_id == 0) instrument.mod_wheel = value;
+    return;
+  }
+  const auto bend_voices = [&](auto &voices, bool whole_instrument) {
+    for (InstrumentVoice &voice : voices) {
+      if (!voice.active || (!whole_instrument && voice.note_id != note_id)) continue;
+      if (!whole_instrument) field(voice.performance) = value;
+      if (type == DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND) voice.bend_scale = voice_bend_scale(instrument, voice, synth);
+    }
+  };
+  if (note_id == 0) field(instrument.performance) = value;
+  bend_voices(instrument.voices, note_id == 0);
+  if (note_id == 0) bend_voices(instrument.dying_voices, true);
+}
+
 bool apply_instrument_event(
   InstrumentNodeState &instrument,
   const daw_audio_instrument_state_descriptor &descriptor,
@@ -838,6 +879,10 @@ bool apply_instrument_event(
   }
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_EXPRESSION) {
     instrument.expression = event.value;
+    return true;
+  }
+  if (type >= DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND && type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE) {
+    apply_expression(instrument, type, event.note_id, event.value);
     return true;
   }
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF) {

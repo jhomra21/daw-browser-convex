@@ -222,6 +222,7 @@ export function useTimelineMidiOverlay(
 
   const liveArpeggiator = createLiveMidiArpeggiator<LiveBackendHandle>({
     ...liveNoteBackend,
+    isPlaying: options.isPlaying,
     getConfig: () => {
       const trackId = resolveTargetTrackId()
 
@@ -264,6 +265,7 @@ export function useTimelineMidiOverlay(
 
       const auditionArpeggiator = createLiveMidiArpeggiator<LiveBackendHandle>({
         ...liveNoteBackend,
+        isPlaying: options.isPlaying,
         getConfig: () => ({
           trackId,
           params: options.audioEngine.instruments.getTrackArpeggiator(trackId),

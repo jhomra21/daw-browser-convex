@@ -36,6 +36,8 @@ type LiveMidiArpeggiatorOptions<Handle> = {
   start: (note: { trackId: string; pitch: number; velocity: number; when?: number }) => Handle | undefined
   stop: (handle: Handle, release?: LiveMidiArpeggiatorRelease) => void
   scheduler?: LiveMidiArpeggiatorScheduler
+  // A stopped transport has no song position to wait for, so a fresh set starts its own grid on the press.
+  isPlaying: () => boolean
   // Milliseconds on any monotonic clock; injected so tests step time without timers.
   now?: () => number
 }
@@ -115,6 +117,8 @@ export function createLiveMidiArpeggiator<Handle>(
 
   let latched = false
 
+  const allReleased = () => sourceNotes.size > 0 && [...sourceNotes.values()].every((held) => held.down === false)
+
   // Keys Hold kept in the pattern leave it once Hold is off.
   const dropReleasedSources = () => {
     for (const [sourceId, source] of sourceNotes) if (source.down === false) sourceNotes.delete(sourceId)
@@ -189,6 +193,7 @@ export function createLiveMidiArpeggiator<Handle>(
     previousConfig = nextConfig
 
     if (trackChanged || holdDisabled) latched = false
+
     if (nextConfig.params?.hold !== true) dropReleasedSources()
     const sources = [...sourceNotes.entries()]
     stopArpeggiator()
@@ -262,12 +267,6 @@ export function createLiveMidiArpeggiator<Handle>(
 
       if (!config.trackId) return undefined
 
-      // The first key after every key went up starts a new chord; the pattern position carries on.
-      if (latched) {
-        sourceNotes.clear()
-        latched = false
-      }
-
       const sourceId = nextSourceId
       nextSourceId += 1
 
@@ -280,6 +279,24 @@ export function createLiveMidiArpeggiator<Handle>(
         return sourceId
       }
 
+      // Hold toggles a released held pitch: playing it again takes it out of the pattern.
+      const released = [...sourceNotes].filter(([, held]) => held.pitch === pitch)
+
+      if (config.params.hold === true && released.length > 0 && released.every(([, held]) => held.down === false)) {
+        for (const [releasedId] of released) sourceNotes.delete(releasedId)
+        latched = allReleased()
+
+        if (sourceNotes.size === 0) stopArpeggiator()
+
+        return undefined
+      }
+
+      if (sourceNotes.size === 0 && !options.isPlaying()) {
+        anchorBeat = 0
+        anchorMs = now()
+      }
+
+      latched = false
       sourceNotes.set(sourceId, { pitch, velocity, when, down: true })
 
       if (nextStepTimer === undefined) startStepping(beatNow())
@@ -299,10 +316,10 @@ export function createLiveMidiArpeggiator<Handle>(
         return
       }
 
-      // Hold keeps a released key in the pattern; the set is replaced by the next chord once every key is up.
+      // Hold keeps a released key in the pattern; new presses add to it until Hold is turned off.
       if (currentConfig().params?.hold === true && !force) {
         sourceNotes.set(sourceId, { ...source, down: false })
-        latched = [...sourceNotes.values()].every((held) => held.down === false)
+        latched = allReleased()
 
         return
       }

@@ -45,12 +45,14 @@ const createHarness = (initialParams = params()) => {
   }
 
   let config = { trackId: 'track-1', params: initialParams, bpm: 60 }
+  let playing = false
   let nextHandle = 1
 
   const arp = createLiveMidiArpeggiator<number>({
     getConfig: () => config,
     scheduler,
     now: () => now,
+    isPlaying: () => playing,
     start: ({ pitch, velocity, when }) => {
       started.push({ pitch, velocity })
       startedAt.push(now)
@@ -82,6 +84,7 @@ const createHarness = (initialParams = params()) => {
     startedAt,
     stopped,
     setParams: (nextParams: typeof initialParams) => { config = { ...config, params: nextParams } },
+    setPlaying: (value: boolean) => { playing = value },
     setBpm: (bpm: number) => { config = { ...config, bpm } },
     setTrack: (trackId: string) => { config = { ...config, trackId } },
     advance,
@@ -120,7 +123,7 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.stopped.at(-1)?.force?.force).toBe(true)
   })
 
-  test('hold latches the last chord, then replacement notes replace it', () => {
+  test('hold latches the last chord, then new notes join it', () => {
     const harness = createHarness(params({ hold: true, rate: '1/8' }))
     const source = harness.arp.noteOn(60, 1)
     harness.advance(0)
@@ -130,7 +133,8 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.started.length).toBeGreaterThan(startedBeforeReplacement)
     const replacement = harness.arp.noteOn(67, 1)
     harness.advance(500)
-    expect(harness.started.at(-1)?.pitch).toBe(67)
+    harness.advance(500)
+    expect(harness.started.slice(-2).map((note) => note.pitch)).toEqual([60, 67])
     harness.arp.noteOff(replacement ?? 0)
     harness.arp.panic()
     expect(harness.stopped.at(-1)?.force?.force).toBe(true)
@@ -273,6 +277,7 @@ describe('live MIDI arpeggiator', () => {
     const harness = createHarness(params({ rate: '1/8' }))
     harness.arp.noteOn(60, 1)
     harness.advance(0)
+
     for (let index = 0; index < 120; index += 1) harness.advance(500 + (index % 3) * 7)
     harness.advance(2_000)
     expect(harness.started.length).toBeGreaterThan(100)
@@ -294,7 +299,7 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.startedAt).toEqual([0, 1_000, 2_000, 3_000, 4_000])
   })
 
-  test('hold extends while keys are down and the next chord after every key is up replaces it', () => {
+  test('hold keeps every released key and new presses add to the held set', () => {
     const harness = createHarness(params({ hold: true, rate: '1/4', gate: 1 }))
     const c = harness.arp.noteOn(60, 1) ?? 0
     const e = harness.arp.noteOn(64, 1) ?? 0
@@ -312,7 +317,82 @@ describe('live MIDI arpeggiator', () => {
     harness.arp.noteOn(72, 1)
     harness.advance(1_000)
     harness.advance(1_000)
-    expect(harness.started.slice(keys.length + 1).map((note) => note.pitch)).toEqual([72, 72])
+    expect(harness.started.slice(keys.length + 1).map((note) => note.pitch)).toEqual([60, 64])
+  })
+
+  test('hold: playing a held note again removes it and the step position carries on', () => {
+    const harness = createHarness(params({ hold: true, rate: '1/4', gate: 1 }))
+    const keys = [60, 64, 67].map((pitch) => harness.arp.noteOn(pitch, 1) ?? 0)
+    harness.advance(0)
+
+    for (const key of keys) harness.arp.noteOff(key)
+    harness.advance(3_000)
+    expect(harness.started.map((note) => note.pitch)).toEqual([60, 64, 67, 60])
+    const d = harness.arp.noteOn(62, 1) ?? 0
+    harness.arp.noteOff(d)
+    harness.advance(4_000)
+    expect(harness.started.slice(4).map((note) => note.pitch)).toEqual([60, 62, 64, 67])
+    expect(harness.arp.noteOn(62, 1)).toBeUndefined()
+    harness.advance(3_000)
+    expect(harness.started.slice(8).map((note) => note.pitch)).toEqual([67, 60, 64])
+    expect(harness.startedAt).toEqual(harness.startedAt.map((_, index) => index * 1_000))
+  })
+
+  test('hold: a key that is still down is not removed by a second press of its pitch', () => {
+    const harness = createHarness(params({ hold: true, rate: '1/4', gate: 1 }))
+    harness.arp.noteOn(60, 1)
+    harness.arp.noteOn(60, 1)
+    harness.advance(0)
+    harness.advance(2_000)
+    expect(harness.started.map((note) => note.pitch)).toEqual([60, 60, 60])
+  })
+
+  test('hold: removing the last held note stops the arp', () => {
+    const harness = createHarness(params({ hold: true, rate: '1/4' }))
+    harness.arp.noteOff(harness.arp.noteOn(60, 1) ?? 0)
+    harness.advance(0)
+    expect(harness.arp.noteOn(60, 1)).toBeUndefined()
+    const count = harness.started.length
+    harness.advance(3_000)
+    expect(harness.started.length).toBe(count)
+  })
+
+  test('stopped transport: a fresh set starts on its press, not on the next grid beat', () => {
+    const harness = createHarness(params({ hold: false, rate: '1/4', gate: 1 }))
+    harness.arp.configure()
+    harness.advance(2_300)
+    const a = harness.arp.noteOn(60, 1) ?? 0
+    harness.advance(0)
+    harness.advance(1_000)
+    harness.arp.noteOff(a)
+    harness.advance(400)
+    harness.arp.noteOn(64, 1)
+    harness.advance(0)
+    harness.advance(1_000)
+    expect(harness.startedAt).toEqual([2_300, 3_300, 3_700, 4_700])
+  })
+
+  test('stopped transport: keys added to a running set keep its grid', () => {
+    const harness = createHarness(params({ hold: false, rate: '1/4', gate: 1 }))
+    harness.arp.noteOn(60, 1)
+    harness.advance(0)
+    harness.advance(400)
+    harness.arp.noteOn(64, 1)
+    harness.advance(1_600)
+    expect(harness.startedAt).toEqual([0, 1_000, 2_000])
+  })
+
+  test('playing transport: a fresh set waits for the next rate-grid beat', () => {
+    const harness = createHarness(params({ hold: false, rate: '1/4', gate: 1 }))
+    harness.setPlaying(true)
+    harness.arp.configure()
+    harness.advance(2_300)
+    harness.arp.noteOn(60, 1)
+    harness.advance(699)
+    expect(harness.startedAt).toEqual([])
+    harness.advance(1)
+    harness.advance(1_000)
+    expect(harness.startedAt).toEqual([3_000, 4_000])
   })
 
   test('turning hold off drops the keys it was keeping', () => {

@@ -9,7 +9,7 @@ bool same_float(float left, float right) {
 // The synth and sampler states are packed 4-byte words, so a byte compare is a value compare. A sample zone and the granular
 // state open with a 64-bit handle that sits on an 8-byte boundary: they carry padding that the caller leaves as its heap held
 // it, so they compare by field.
-static_assert(sizeof(daw_audio_synth_state) == 260 && sizeof(daw_audio_sampler_state) == 88);
+static_assert(sizeof(daw_audio_synth_state) == 272 && sizeof(daw_audio_sampler_state) == 88);
 }  // namespace
 
 namespace daw::audio_core_internal {

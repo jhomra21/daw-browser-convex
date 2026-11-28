@@ -487,6 +487,13 @@ struct PanGains {
   float right = 0.0F;
 };
 
+// What a performer adds to a note: pitch bend -1 to 1, pressure and slide 0 to 1. The instrument holds the instrument-wide one, each voice its note's (MPE).
+struct NoteExpression {
+  float bend = 0.0F;
+  float pressure = 0.0F;
+  float slide = 0.0F;
+};
+
 struct InstrumentVoice {
   uint64_t note_id = 0;
   uint32_t channel = 0;
@@ -495,6 +502,8 @@ struct InstrumentVoice {
   uint32_t references = 0;
   uint64_t age = 0;
   dsp::SynthOscillator oscillators[2]{};
+  NoteExpression performance{};
+  float bend_scale = 1.0F;  // the frequency ratio of the bend the voice follows: the instrument's and, with Note PB, its note's
   dsp::LfoClock lfo{};  // a Retrigger note starts it at 0, a free-running one joins the instrument's clock where it is
   uint32_t noise_state = 1;
   float frequency = 0.0F;
@@ -590,6 +599,8 @@ struct InstrumentNodeState {
   daw_audio_synth_state synth{};
   bool sustain = false;
   float expression = 1.0F;
+  NoteExpression performance{};  // instrument-wide bend, pressure and slide
+  float mod_wheel = 0.0F;
   uint64_t next_age = 1;
   dsp::LfoClock lfo_clock{};  // free-running LFO: where a note with Retrigger off starts, at the unmodulated rate
   daw_audio_sampler_state sampler{};
@@ -1413,6 +1424,7 @@ inline constexpr daw_audio_synth_state default_synth_state() {
     .output_gain = 0.8F, .output_pan = 0.0F, .filter_slope = DAW_AUDIO_SYNTH_FILTER_SLOPE_12_DB, .filter_highpass_hz = 20.0F, .oscillator_shape = {0.0F, 0.0F}, .hi_quality = 1,
     .voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_POLY, .legato = 0, .free_running = 0, .glide_ms = 0.0F, .thickness = 0.5F, .spread = 0.5F, .strength = 0.5F, .drift = 0.0F,
     .lfo_sync = 0, .lfo_division = 5, .lfo_free_running = 0, .velocity_floor = 0.0F, .mod_source = {}, .mod_destination = {}, .mod_amount = {},
+    .pitch_bend_range = 2.0F, .note_pitch_bend = 1, .transpose_semitones = 0.0F,
   };
 }
 
@@ -1722,7 +1734,7 @@ void visit_synth(daw_audio_synth_state &to, const daw_audio_synth_state &from, V
     &daw_audio_synth_state::lfo_pan, &daw_audio_synth_state::output_gain, &daw_audio_synth_state::output_pan,
     &daw_audio_synth_state::filter_highpass_hz, &daw_audio_synth_state::glide_ms, &daw_audio_synth_state::thickness,
     &daw_audio_synth_state::spread, &daw_audio_synth_state::strength, &daw_audio_synth_state::drift,
-    &daw_audio_synth_state::velocity_floor}, visit);
+    &daw_audio_synth_state::velocity_floor, &daw_audio_synth_state::pitch_bend_range, &daw_audio_synth_state::transpose_semitones}, visit);
   for (uint32_t index = 0; index < 3; ++index) visit(to.mod_amount[index], from.mod_amount[index]);
   for (uint32_t index = 0; index < 2; ++index) {
     visit(to.oscillators[index].level, from.oscillators[index].level);

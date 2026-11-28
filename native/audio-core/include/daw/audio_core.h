@@ -374,6 +374,11 @@ typedef struct daw_audio_synth_state {
   uint32_t mod_source[3]; /* daw_audio_synth_mod_source */
   uint32_t mod_destination[3]; /* daw_audio_synth_mod_destination */
   float mod_amount[3]; /* -1 to 1 */
+  /* Pitch bend and transposition (Ableton Drift Global). pitch_bend_range is the semitones a full bend moves (0 to 48); note_pitch_bend 1 lets
+   * per-note (MPE) bends move their note as well as the instrument-wide one; transpose_semitones shifts every note (-48 to 48). */
+  float pitch_bend_range;
+  uint32_t note_pitch_bend;
+  float transpose_semitones;
 } daw_audio_synth_state;
 
 /* The first four keep the numbers of daw_audio_synth_waveform (a rising saw is Saw Up). */
@@ -388,12 +393,16 @@ typedef enum daw_audio_synth_lfo_waveform {
 } daw_audio_synth_lfo_waveform;
 
 /* Sources are per voice: Env 2 is the filter envelope (0 to 1), LFO is -1 to 1, Key is (note - 60) / 60 clamped to -1 to 1, Velocity is 0 to 1.
- * Modwheel, Pressure and Slide are not here: the core has no input for them yet. */
+ * Modwheel is the instrument's CC1 (0 to 1). Pressure and Slide (0 to 1) are the sum of the instrument-wide value and the value of the voice's own note
+ * (MPE), clamped. All three are set by instrument events (DAW_AUDIO_INSTRUMENT_EVENT_MOD_WHEEL, _PRESSURE, _SLIDE). */
 typedef enum daw_audio_synth_mod_source {
   DAW_AUDIO_SYNTH_MOD_SOURCE_ENV2 = 0,
   DAW_AUDIO_SYNTH_MOD_SOURCE_LFO = 1,
   DAW_AUDIO_SYNTH_MOD_SOURCE_KEY = 2,
-  DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY = 3
+  DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY = 3,
+  DAW_AUDIO_SYNTH_MOD_SOURCE_MODWHEEL = 4,
+  DAW_AUDIO_SYNTH_MOD_SOURCE_PRESSURE = 5,
+  DAW_AUDIO_SYNTH_MOD_SOURCE_SLIDE = 6
 } daw_audio_synth_mod_source;
 
 /* What source x amount (-1 to 1) moves, summed over the slots that name it: the gains, Shape and Resonance add it to the knob's value
@@ -1346,7 +1355,14 @@ typedef enum daw_audio_instrument_event_type {
   DAW_AUDIO_INSTRUMENT_EVENT_EXPRESSION = 4,
   /* parameter_target uses the note field; this avoids widening the fixed
    * sample-frame command while retaining separate note IDs and targets. */
-  DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER = 5
+  DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER = 5,
+  /* Expression for a synth. note_id 0 sets the instrument-wide value, any other note_id sets the value of the voices of that note (MPE; a
+   * note that is not sounding ignores it). value: pitch bend -1 to 1 (a full bend moves pitch_bend_range semitones), the others 0 to 1.
+   * Release and all-sound-off return all four to 0. */
+  DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND = 6,
+  DAW_AUDIO_INSTRUMENT_EVENT_MOD_WHEEL = 7,
+  DAW_AUDIO_INSTRUMENT_EVENT_PRESSURE = 8,
+  DAW_AUDIO_INSTRUMENT_EVENT_SLIDE = 9
 } daw_audio_instrument_event_type;
 
 typedef struct daw_audio_instrument_event {

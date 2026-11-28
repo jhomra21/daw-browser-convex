@@ -3,7 +3,6 @@
 // the core, one ctest per group (argv[1]).
 #include "synth_test_rig.h"
 
-#include <complex>
 #include <cstring>
 #include <span>
 
@@ -167,55 +166,6 @@ void glide(uint32_t from_note, uint32_t to_note, const char *name) {
 
 // ---- Unison ----------------------------------------------------------------------------------------------------------------------
 
-std::vector<std::complex<double>> fft(std::vector<std::complex<double>> data) {
-  const size_t size = data.size();
-  for (size_t index = 1, other = 0; index < size; ++index) {
-    size_t bit = size >> 1;
-    for (; other & bit; bit >>= 1) other ^= bit;
-    other ^= bit;
-    if (index < other) std::swap(data[index], data[other]);
-  }
-  for (size_t length = 2; length <= size; length <<= 1) {
-    const std::complex<double> step = std::polar(1.0, -2.0 * kPi / static_cast<double>(length));
-    for (size_t start = 0; start < size; start += length) {
-      std::complex<double> twiddle = 1.0;
-      for (size_t index = 0; index < length / 2; ++index, twiddle *= step) {
-        const std::complex<double> even = data[start + index];
-        const std::complex<double> odd = data[start + index + length / 2] * twiddle;
-        data[start + index] = even + odd;
-        data[start + index + length / 2] = even - odd;
-      }
-    }
-  }
-  return data;
-}
-
-// The frequencies of the spectral peaks within 30 dB of the largest, refined by a parabola through the log power of the neighbours.
-std::vector<double> spectral_peaks(const std::vector<float> &signal, size_t from, size_t size) {
-  std::vector<std::complex<double>> data(size);
-  for (size_t n = 0; n < size; ++n) {
-    const double phase = 2.0 * kPi * static_cast<double>(n) / static_cast<double>(size);
-    const double window = 0.35875 - 0.48829 * std::cos(phase) + 0.14128 * std::cos(2.0 * phase) - 0.01168 * std::cos(3.0 * phase);
-    data[n] = window * signal[from + n];
-  }
-  data = fft(data);
-  std::vector<double> power(size / 2);
-  double largest = 0.0;
-  for (size_t bin = 0; bin < size / 2; ++bin) {
-    power[bin] = std::norm(data[bin]);
-    largest = std::max(largest, power[bin]);
-  }
-  std::vector<double> peaks;
-  for (size_t bin = 2; bin + 2 < size / 2; ++bin) {
-    if (power[bin] < largest * 1e-3 || power[bin] < power[bin - 1] || power[bin] <= power[bin + 1]) continue;
-    const double a = std::log(power[bin - 1]);
-    const double b = std::log(power[bin]);
-    const double c = std::log(power[bin + 1]);
-    peaks.push_back((static_cast<double>(bin) + 0.5 * (a - c) / (a - 2.0 * b + c)) * kRate / static_cast<double>(size));
-  }
-  return peaks;
-}
-
 void unison_split(float strength) {
   daw_audio_synth_state synth = base_synth();
   synth.voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_UNISON;
@@ -350,7 +300,7 @@ void publication_keeps_whole_groups(uint32_t lowered) {
 // ---- Wire ------------------------------------------------------------------------------------------------------------------------
 
 void wire_size_and_layout() {
-  static_assert(sizeof(daw_audio_synth_state) == 260 && daw::audio_core_wire::kSynthStateBytes == 260);
+  static_assert(sizeof(daw_audio_synth_state) == 272 && daw::audio_core_wire::kSynthStateBytes == 272);
   daw_audio_synth_state state = base_synth();
   state.voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_UNISON;
   state.legato = 1;
@@ -360,10 +310,10 @@ void wire_size_and_layout() {
   state.spread = 0.5F;
   state.strength = 0.75F;
   state.drift = 0.125F;
-  std::array<std::uint8_t, 260> bytes{};
+  std::array<std::uint8_t, 272> bytes{};
   std::memcpy(bytes.data(), &state, bytes.size());
   daw_audio_synth_state decoded{};
-  check(daw::audio_core_wire::DecodeSynthState(bytes, &decoded), "the 260-byte state decodes");
+  check(daw::audio_core_wire::DecodeSynthState(bytes, &decoded), "the 272-byte state decodes");
   check(std::memcmp(&decoded, &state, sizeof(state)) == 0, "decoding gives back every field");
   check(!daw::audio_core_wire::DecodeSynthState(std::span<const std::uint8_t>(bytes.data(), 208), &decoded), "the old 208-byte state is refused");
 }

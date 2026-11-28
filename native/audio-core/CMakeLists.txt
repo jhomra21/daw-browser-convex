@@ -97,6 +97,13 @@ if(BUILD_TESTING)
   foreach(group amp-lfo rate sync random matrix velocity lfo-phase wire)
     add_test(NAME daw-synth-modulation-${group} COMMAND daw-synth-modulation-test ${group})
   endforeach()
+  # Synth expression (S8): one ctest per group, through the public C API.
+  add_executable(daw-synth-expression-test tests/synth_expression_test.cpp)
+  target_compile_features(daw-synth-expression-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-synth-expression-test PRIVATE daw-audio-core)
+  foreach(group bend frame blocks global per-note note-pb transpose sources publication validation wire)
+    add_test(NAME daw-synth-expression-${group} COMMAND daw-synth-expression-test ${group})
+  endforeach()
   # Shared DSP blocks (src/dsp, header-only). One ctest per block group; the executable prints each measured value.
   add_executable(daw-dsp-blocks-test tests/dsp_blocks_test.cpp)
   target_compile_features(daw-dsp-blocks-test PRIVATE cxx_std_20)

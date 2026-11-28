@@ -40,9 +40,11 @@ bool valid_synth_state(const daw_audio_synth_state &state) {
   }
   if (!std::isfinite(state.velocity_floor) || state.velocity_floor < 0.0F || state.velocity_floor > 1.0F) return false;
   for (uint32_t slot = 0; slot < 3; ++slot) {
-    if (state.mod_source[slot] > DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY || state.mod_destination[slot] > DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUME
+    if (state.mod_source[slot] > DAW_AUDIO_SYNTH_MOD_SOURCE_SLIDE || state.mod_destination[slot] > DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUME
       || !std::isfinite(state.mod_amount[slot]) || state.mod_amount[slot] < -1.0F || state.mod_amount[slot] > 1.0F) return false;
   }
+  if (!std::isfinite(state.pitch_bend_range) || state.pitch_bend_range < 0.0F || state.pitch_bend_range > 48.0F || state.note_pitch_bend > 1
+    || !std::isfinite(state.transpose_semitones) || state.transpose_semitones < -48.0F || state.transpose_semitones > 48.0F) return false;
   for (const float shape : state.oscillator_shape) {
     if (!std::isfinite(shape) || shape < 0.0F || shape > 1.0F) return false;
   }

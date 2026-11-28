@@ -329,7 +329,7 @@ void publication_keeps_the_lfo_phase() {
 // ---- Wire -----------------------------------------------------------------------------------------------------------------------
 
 void wire_layout() {
-  static_assert(sizeof(daw_audio_synth_state) == 260 && daw::audio_core_wire::kSynthStateBytes == 260);
+  static_assert(sizeof(daw_audio_synth_state) == 272 && daw::audio_core_wire::kSynthStateBytes == 272);
   static_assert(offsetof(daw_audio_synth_state, lfo_sync) == 208 && offsetof(daw_audio_synth_state, lfo_division) == 212
     && offsetof(daw_audio_synth_state, lfo_free_running) == 216 && offsetof(daw_audio_synth_state, velocity_floor) == 220
     && offsetof(daw_audio_synth_state, mod_source) == 224 && offsetof(daw_audio_synth_state, mod_destination) == 236
@@ -342,10 +342,10 @@ void wire_layout() {
   state.velocity_floor = 0.25F;
   slot(state, 0, DAW_AUDIO_SYNTH_MOD_SOURCE_KEY, DAW_AUDIO_SYNTH_MOD_DESTINATION_LFO_RATE, -0.5F);
   slot(state, 2, DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY, DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUME, 1.0F);
-  std::array<std::uint8_t, 260> bytes{};
+  std::array<std::uint8_t, 272> bytes{};
   std::memcpy(bytes.data(), &state, bytes.size());
   daw_audio_synth_state decoded{};
-  check(daw::audio_core_wire::DecodeSynthState(bytes, &decoded), "the 260-byte state decodes");
+  check(daw::audio_core_wire::DecodeSynthState(bytes, &decoded), "the 272-byte state decodes");
   check(std::memcmp(&decoded, &state, sizeof(state)) == 0, "decoding gives back every field");
   check(!daw::audio_core_wire::DecodeSynthState(std::span<const std::uint8_t>(bytes.data(), 208), &decoded), "the 208-byte state is refused");
   daw_audio_core_handle core = 0;
@@ -361,7 +361,7 @@ void wire_layout() {
   expect_ok(daw_audio_core_prepare_graph(core, &request), "prepare");
   expect_ok(daw_audio_core_configure_synth(core, 1, &state), "the new fields validate");
   for (const auto corrupt : {+[](daw_audio_synth_state &s) { s.lfo_waveform = 7; }, +[](daw_audio_synth_state &s) { s.lfo_division = 16; },
-         +[](daw_audio_synth_state &s) { s.velocity_floor = 1.5F; }, +[](daw_audio_synth_state &s) { s.mod_source[1] = 4; },
+         +[](daw_audio_synth_state &s) { s.velocity_floor = 1.5F; }, +[](daw_audio_synth_state &s) { s.mod_source[1] = 7; },
          +[](daw_audio_synth_state &s) { s.mod_destination[2] = 11; }, +[](daw_audio_synth_state &s) { s.mod_amount[0] = -1.5F; }}) {
     daw_audio_synth_state bad = state;
     corrupt(bad);

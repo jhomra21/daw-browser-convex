@@ -113,14 +113,16 @@ bool bind_process_transport(Core &core, const daw_audio_core_process_block &bloc
     if (node_index < 0 || (*core.published_graph).nodes[static_cast<uint32_t>(node_index)].kind != DAW_AUDIO_GRAPH_NODE_INSTRUMENT
       || event.epoch != core.transport.epoch || event.sequence == 0 || event.frame_offset >= block.frame_count
       || (!native_event && (portable_type < DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON
-        || portable_type > DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER))
+        || portable_type > DAW_AUDIO_INSTRUMENT_EVENT_SLIDE))
       || event.channel > 15 || event.note > 127 || !std::isfinite(event.value)
       || ((portable_type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON || is_native_live_note_on(event.type))
         && (event.note_id == 0 || event.value < 0.0F || event.value > 1.0F))
       || ((portable_type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF || is_native_live_note_off(event.type))
         && event.note_id == 0)
-      || ((portable_type == DAW_AUDIO_INSTRUMENT_EVENT_SUSTAIN || portable_type == DAW_AUDIO_INSTRUMENT_EVENT_EXPRESSION)
+      || ((portable_type == DAW_AUDIO_INSTRUMENT_EVENT_SUSTAIN || portable_type == DAW_AUDIO_INSTRUMENT_EVENT_EXPRESSION
+          || (portable_type >= DAW_AUDIO_INSTRUMENT_EVENT_MOD_WHEEL && portable_type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE))
         && (event.value < 0.0F || event.value > 1.0F))
+      || (portable_type == DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND && (event.value < -1.0F || event.value > 1.0F))
       || (portable_type == DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER
         && !instrument_declares_target((*core.published_graph).nodes[static_cast<uint32_t>(node_index)].instrument, event.note))
       || (has_previous_instrument && (event.frame_offset < previous_instrument_offset

@@ -10,7 +10,7 @@
 
 namespace daw::audio_core_wire {
 
-inline constexpr std::size_t kSynthStateBytes = 260;
+inline constexpr std::size_t kSynthStateBytes = 272;
 inline constexpr std::size_t kSamplerStateBytes = 88;
 inline constexpr std::size_t kSampleZoneBytes = 80;
 
@@ -109,6 +109,9 @@ inline bool DecodeSynthState(
     state.mod_destination[slot] = ReadU32(bytes.data() + 236 + slot * 4);
     state.mod_amount[slot] = ReadFloat(bytes.data() + 248 + slot * 4);
   }
+  state.pitch_bend_range = ReadFloat(bytes.data() + 260);
+  state.note_pitch_bend = ReadU32(bytes.data() + 264);
+  state.transpose_semitones = ReadFloat(bytes.data() + 268);
   *output = state;
   return true;
 }

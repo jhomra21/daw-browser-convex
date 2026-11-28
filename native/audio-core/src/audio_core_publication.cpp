@@ -378,6 +378,8 @@ void seed_instrument_runtime(
       visit_synth(to.applied.synth, from.applied.synth, carry);
       to.sustain = from.sustain;
       to.expression = from.expression;
+      to.performance = from.performance;
+      to.mod_wheel = from.mod_wheel;
       to.next_age = from.next_age;
       to.lfo_clock = from.lfo_clock;
       carry_voices(from.voices, surviving_voice_groups(from.voices, capacity), to.voices);

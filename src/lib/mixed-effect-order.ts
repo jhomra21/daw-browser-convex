@@ -22,6 +22,7 @@ type EffectValue = {
   targetId: string
   effect: string
   params?: JsonValue
+  paramsVersion?: number
   instanceId?: string
   index?: number
 }
@@ -112,7 +113,7 @@ const orderedRowsForTarget = <Row extends EntityRow>(rows: readonly Row[], targe
 }
 
 const withoutLegacyOrderFields = (value: EffectValue, instanceId: string, index: number): EffectValue => {
-  return {
+  const normalized: EffectValue = {
     id: value.id ? value.id : undefined,
     targetId: value.targetId,
     effect: value.effect,
@@ -120,6 +121,10 @@ const withoutLegacyOrderFields = (value: EffectValue, instanceId: string, index:
     instanceId,
     index,
   }
+
+  if (value.paramsVersion !== undefined) normalized.paramsVersion = value.paramsVersion
+
+  return normalized
 }
 
 export const normalizeMixedEffectEntityRows = <Row extends EntityRow>(rows: readonly Row[]): Row[] => {

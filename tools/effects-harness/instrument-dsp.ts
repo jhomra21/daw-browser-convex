@@ -150,6 +150,7 @@ export const gainsDb = (signal: Float32Array, reference: Float32Array, rate: num
 
   return frequenciesHz.map((hz) => 10 * Math.log10(gain(Math.round(hz * size / rate))))
 }
+
 /**
  * Click metric: the largest sample-to-sample step in the `window` frames from an event, relative to the largest step in the
  * `reference` frames before it (the steady state the event interrupts).

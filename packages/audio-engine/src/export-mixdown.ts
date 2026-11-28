@@ -10,7 +10,7 @@ import { resolveExportMixerGraph } from './export-mixer-graph'
 import type { ExportFx } from './export-types'
 import type { PlanarPcm } from '../../audio-core-contract/src/index'
 import { loadAudioCoreWasmArtifact, type AudioCoreWasmArtifact, type AudioCoreWasmArtifactResult } from '../../audio-core-wasm/src/index'
-import { compilePortableExportSnapshot, type PortableExportSnapshot } from './portable-export-snapshot'
+import { compilePortableExportSnapshot, type PortableExportSnapshot, type PortableExportSnapshotInput } from './portable-export-snapshot'
 import { PortableExportWorker } from './portable-export-worker'
 import { portableExportWorkerMaxAssets, portableExportWorkerMaxEvents, portableExportWorkerMaxGraphEdges, portableExportWorkerMaxGraphNodes } from './portable-export-worker-protocol'
 import { resolvePortableWasmManifestUrl } from './worklet-manifest'
@@ -48,6 +48,8 @@ export type ExportRequest = {
   projectGeneration?: number
   mixerGraph?: ResolvedMixerGraph
   trackIds?: ReadonlySet<string>
+  /** Instrument notes in render frames (frame 0 is the range start), as playback compiles them, arpeggiators included. */
+  instrumentNotes?: PortableExportSnapshotInput['instrumentNotes']
 }
 
 
@@ -318,6 +320,8 @@ const selectPortableMixdown = async (
     ? req.tracks.filter((track) => req.trackIds?.has(track.id))
     : req.tracks
 
+  const trackIds = new Set(tracks.map((track) => track.id))
+
   const preparedStretchAssets = await preparePortablePagedStretchAssets({
     tracks,
     projectBpm: req.bpm,
@@ -382,6 +386,8 @@ const selectPortableMixdown = async (
     automationEnvelopes: prepared.automationEnvelopes,
     sidechainRoutes: prepared.sidechainRoutes,
     hasExternalPlugins: false,
+    allowInstruments: true,
+    instrumentNotes: req.instrumentNotes?.filter((note) => trackIds.has(note.target.trackId)),
     projectGeneration,
     preparedStretchAssets: preparedStretchAssets.assets,
     mixerGraph: prepared.mixerGraph,

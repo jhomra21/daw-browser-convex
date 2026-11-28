@@ -4775,14 +4775,14 @@ test('W-C9-track-R a track added and deleted during a take is adopted and the ta
 })
 
 // Live notes: the portable session plays notes sent as instrument events, whether or not the transport runs.
-const liveNoteFixture = (options: { holdPrepare?: Promise<void> } = {}) => {
+const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: number } = {}) => {
   const sent: Array<{ epoch: number; events: readonly { nodeId: string; noteId: number; sequence: number; frameOffset: number; type: string; note: number; value: number }[] }> = []
   const transportEpochs: number[] = []
   const calls: string[] = []
 
   const controller = createPortableBrowserPlaybackController({
     compileSnapshot: async () => compilation(),
-    getAudioContext: () => context,
+    getAudioContext: () => (options.currentTime === undefined ? context : Object.assign(Object.create(context), { currentTime: options.currentTime })),
     select: async () => selected,
     backend: { createPlaybackSession: async () => {
       const session = createSession(calls, async () => {})
@@ -4820,6 +4820,29 @@ test('live note on and off reach the paused prepared session in order, in its ep
       .toEqual([[f.epoch(), 'synth', 'note-on', 60, 0.5, 0], [f.epoch(), 'synth', 'note-off', 60, 0, 0]])
     expect(events[0]?.noteId).toBe(events[1]?.noteId)
     expect(events[0] && events[1] && events[0].sequence < events[1].sequence && events[0].sequence >= 1_000_000).toBe(true)
+  } finally { f.controller.dispose() }
+})
+
+test('a live note carries its audio time as a frame offset inside the block it lands in, clamped to that block', async () => {
+  // The block being rendered starts at 10 s, so the next one starts a 128-frame quantum later, at 10 + 128 / 48_000.
+  const f = liveNoteFixture({ currentTime: 10 })
+
+  try {
+    expect(await f.controller.ensurePrepared(f.transport)).toBe('started')
+    const landingSec = 10 + 128 / 48_000
+    const at = (frames: number) => landingSec + frames / 48_000
+    const first = f.controller.startLiveNote({ trackId: 'synth', pitch: 60, velocity: 0.5, when: at(37) })
+    f.controller.releaseLiveNote(first ?? expect.unreachable('a prepared session plays the note'), false, at(90))
+    f.controller.releaseLiveNote(f.controller.startLiveNote({ trackId: 'synth', pitch: 62, velocity: 0.5, when: at(1_000) }) ?? expect.unreachable('a prepared session plays the note'))
+    f.controller.releaseLiveNote(f.controller.startLiveNote({ trackId: 'synth', pitch: 64, velocity: 0.5, when: 9 }) ?? expect.unreachable('a prepared session plays the note'))
+    f.controller.releaseLiveNote(f.controller.startLiveNote({ trackId: 'synth', pitch: 65, velocity: 0.5 }) ?? expect.unreachable('a prepared session plays the note'))
+    await Bun.sleep(0)
+    expect(f.flat().map(event => [event.type, event.note, event.frameOffset])).toEqual([
+      ['note-on', 60, 37], ['note-off', 60, 90],
+      ['note-on', 62, 127], ['note-off', 62, 0],
+      ['note-on', 64, 0], ['note-off', 64, 0],
+      ['note-on', 65, 0], ['note-off', 65, 0],
+    ])
   } finally { f.controller.dispose() }
 })
 

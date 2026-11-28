@@ -123,7 +123,7 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.stopped.at(-1)?.force?.force).toBe(true)
   })
 
-  test('hold latches the last chord, then new notes join it', () => {
+  test('hold latches the last chord, then replacement notes replace it', () => {
     const harness = createHarness(params({ hold: true, rate: '1/8' }))
     const source = harness.arp.noteOn(60, 1)
     harness.advance(0)
@@ -133,8 +133,7 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.started.length).toBeGreaterThan(startedBeforeReplacement)
     const replacement = harness.arp.noteOn(67, 1)
     harness.advance(500)
-    harness.advance(500)
-    expect(harness.started.slice(-2).map((note) => note.pitch)).toEqual([60, 67])
+    expect(harness.started.at(-1)?.pitch).toBe(67)
     harness.arp.noteOff(replacement ?? 0)
     harness.arp.panic()
     expect(harness.stopped.at(-1)?.force?.force).toBe(true)
@@ -299,7 +298,7 @@ describe('live MIDI arpeggiator', () => {
     expect(harness.startedAt).toEqual([0, 1_000, 2_000, 3_000, 4_000])
   })
 
-  test('hold keeps every released key and new presses add to the held set', () => {
+  test('hold extends while keys are down and the next chord after every key is up replaces it', () => {
     const harness = createHarness(params({ hold: true, rate: '1/4', gate: 1 }))
     const c = harness.arp.noteOn(60, 1) ?? 0
     const e = harness.arp.noteOn(64, 1) ?? 0
@@ -317,15 +316,15 @@ describe('live MIDI arpeggiator', () => {
     harness.arp.noteOn(72, 1)
     harness.advance(1_000)
     harness.advance(1_000)
-    expect(harness.started.slice(keys.length + 1).map((note) => note.pitch)).toEqual([60, 64])
+    expect(harness.started.slice(keys.length + 1).map((note) => note.pitch)).toEqual([72, 72, 72])
   })
 
-  test('hold: playing a held note again removes it and the step position carries on', () => {
+  test('hold: while a key is down, playing a kept note again removes it and the step position carries on', () => {
     const harness = createHarness(params({ hold: true, rate: '1/4', gate: 1 }))
-    const keys = [60, 64, 67].map((pitch) => harness.arp.noteOn(pitch, 1) ?? 0)
+    const [c = 0, e = 0, g = 0] = [60, 64, 67].map((pitch) => harness.arp.noteOn(pitch, 1) ?? 0)
     harness.advance(0)
-
-    for (const key of keys) harness.arp.noteOff(key)
+    harness.arp.noteOff(e)
+    harness.arp.noteOff(g)
     harness.advance(3_000)
     expect(harness.started.map((note) => note.pitch)).toEqual([60, 64, 67, 60])
     const d = harness.arp.noteOn(62, 1) ?? 0
@@ -336,6 +335,11 @@ describe('live MIDI arpeggiator', () => {
     harness.advance(3_000)
     expect(harness.started.slice(8).map((note) => note.pitch)).toEqual([67, 60, 64])
     expect(harness.startedAt).toEqual(harness.startedAt.map((_, index) => index * 1_000))
+    harness.arp.noteOff(c)
+    harness.arp.noteOn(62, 1)
+    harness.advance(1_000)
+    harness.advance(1_000)
+    expect(harness.started.slice(11).map((note) => note.pitch)).toEqual([62, 62, 62])
   })
 
   test('hold: a key that is still down is not removed by a second press of its pitch', () => {
@@ -345,16 +349,6 @@ describe('live MIDI arpeggiator', () => {
     harness.advance(0)
     harness.advance(2_000)
     expect(harness.started.map((note) => note.pitch)).toEqual([60, 60, 60])
-  })
-
-  test('hold: removing the last held note stops the arp', () => {
-    const harness = createHarness(params({ hold: true, rate: '1/4' }))
-    harness.arp.noteOff(harness.arp.noteOn(60, 1) ?? 0)
-    harness.advance(0)
-    expect(harness.arp.noteOn(60, 1)).toBeUndefined()
-    const count = harness.started.length
-    harness.advance(3_000)
-    expect(harness.started.length).toBe(count)
   })
 
   test('stopped transport: a fresh set starts on its press, not on the next grid beat', () => {

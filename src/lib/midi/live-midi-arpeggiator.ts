@@ -279,7 +279,13 @@ export function createLiveMidiArpeggiator<Handle>(
         return sourceId
       }
 
-      // Hold toggles a released held pitch: playing it again takes it out of the pattern.
+      // The pattern repeats until another key is pressed: the first press after every key went up starts a new set.
+      if (latched) {
+        sourceNotes.clear()
+        latched = false
+      }
+
+      // While a key is down, Hold toggles a kept pitch: playing it again takes it out of the pattern.
       const released = [...sourceNotes].filter(([, held]) => held.pitch === pitch)
 
       if (config.params.hold === true && released.length > 0 && released.every(([, held]) => held.down === false)) {
@@ -294,6 +300,8 @@ export function createLiveMidiArpeggiator<Handle>(
       if (sourceNotes.size === 0 && !options.isPlaying()) {
         anchorBeat = 0
         anchorMs = now()
+        // A latched set was still stepping on the old origin.
+        clearNextStepTimer()
       }
 
       latched = false

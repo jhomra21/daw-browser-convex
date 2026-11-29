@@ -49,6 +49,7 @@ const Sampler: Component<SamplerProps> = (props) => {
 
     if (!sample) return;
     event.preventDefault();
+
     if (props.params.zones.length === 0) setView("simpler");
     props.onAddZone({
       id: crypto.randomUUID(),

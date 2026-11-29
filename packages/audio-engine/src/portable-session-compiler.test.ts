@@ -12,6 +12,7 @@ import {
   createDefaultSynthParams,
   createDefaultUtilityParams,
   type DrumRackPadSample,
+  type SamplerParams,
   type SamplerZone,
 } from '@daw-browser/shared'
 import {
@@ -196,13 +197,14 @@ test('compiles browser sampler controls and exact registered asset metadata into
 })
 
 test('compiles One-Shot as monophonic and maps Resonance to the portable Q curve', () => {
-  const params = {
+  const params: SamplerParams = {
     ...createDefaultSamplerParams(),
     playback: 'one-shot',
     polyphony: 24,
     filterResonance: 1,
     zones: [samplerZone],
   }
+
   const state = compilePortableSamplerConfiguration('track-a', 'sampler:one-shot', params, assets).state
 
   expect(state.voiceCapacity).toBe(1)

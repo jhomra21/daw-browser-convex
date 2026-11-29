@@ -251,6 +251,11 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
                   <DeviceToggleButton label={looping() ? "On" : "Off"} ariaLabel="Loop" active={looping()} disabled={disabled()} class="w-10" onClick={() => props.onUpdateZone(setLoop(props.zone, !looping()))} />
                 </div>
                 <Knob class="w-12" label="Fade" valueLabel={formatSeconds(fadeOf(props.zone))} value={fadeOf(props.zone)} resetValue={0} min={0} max={maxFadeOf(props.zone)} step={0.001} size={28} disabled={disabled() || !looping()} onValueChange={(fadeSec) => props.onUpdateZone(setFade(props.zone, fadeSec))} />
+                <Knob class="w-12" label="Voices" valueLabel={String(props.params.polyphony)} value={props.params.polyphony} resetValue={defaults.polyphony} min={1} max={MAX_SAMPLED_INSTRUMENT_VOICES} step={1} size={28} disabled={disabled()} onValueChange={(polyphony) => props.onUpdate({ polyphony })} />
+                <div class="flex flex-col items-center gap-1 px-1">
+                  <div class="text-xs font-medium leading-none text-muted-foreground">Retrig</div>
+                  <DeviceToggleButton label={props.params.retrigger ? "On" : "Off"} ariaLabel="Retrigger" active={props.params.retrigger} disabled={disabled()} class="w-10" onClick={() => props.onUpdate({ retrigger: !props.params.retrigger })} />
+                </div>
               </>
             )}
           >
@@ -259,11 +264,6 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
               <DeviceToggleButton label={props.zone.envelopeMode === "gate" ? "Gate" : "Trigger"} ariaLabel={`Envelope mode: ${props.zone.envelopeMode}`} active={props.zone.envelopeMode === "gate"} disabled={disabled()} class="w-14" onClick={() => props.onUpdateZone({ envelopeMode: props.zone.envelopeMode === "gate" ? "trigger" : "gate" })} />
             </div>
           </Show>
-          <Knob class="w-12" label="Voices" valueLabel={String(props.params.polyphony)} value={props.params.polyphony} resetValue={defaults.polyphony} min={1} max={MAX_SAMPLED_INSTRUMENT_VOICES} step={1} size={28} disabled={disabled()} onValueChange={(polyphony) => props.onUpdate({ polyphony })} />
-          <div class="flex flex-col items-center gap-1 px-1">
-            <div class="text-xs font-medium leading-none text-muted-foreground">Retrig</div>
-            <DeviceToggleButton label={props.params.retrigger ? "On" : "Off"} ariaLabel="Retrigger" active={props.params.retrigger} disabled={disabled()} class="w-10" onClick={() => props.onUpdate({ retrigger: !props.params.retrigger })} />
-          </div>
           <div class="flex w-20 flex-col items-center gap-1 px-1">
             <div class="text-xs font-medium leading-none text-muted-foreground">Interpol</div>
             <ChoiceMenu label="Interpolation" choices={INTERPOLATIONS} value={props.params.interpolation} disabled={disabled()} onSelect={(value) => props.onUpdate({ interpolation: normalizeSamplerInterpolation(value) })} />

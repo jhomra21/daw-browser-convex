@@ -12,9 +12,9 @@ import {
   type VersionedInstrumentKind,
 } from './instrument-param-versions'
 import { granularAutomationKey } from './granular-automation'
-import { isJsonObject, type JsonValue } from './json-value'
+import { isJsonNumber, isJsonObject, type JsonValue } from './json-value'
 import { instrumentAutomationKey } from './sampler-automation'
-import { createDefaultSamplerParams } from './sampler-params'
+import { createDefaultSamplerParams, samplerFilterQFromResonance } from './sampler-params'
 import { persistedProcessorSnapshotSchema } from './processor-params-schema'
 import { synthResonanceForOldQ } from './synth-filter'
 import { createDefaultSynthParams, normalizeSynthParams } from './synth-params'
@@ -312,6 +312,7 @@ describe('sampler params v4 (playback, filter resonance, and filter enable)', ()
       cachePolicy: 'lazy',
       polyphony: 24,
     }, 3)
+
     const resonance = Math.log(0.7 / 0.5) / Math.log(60)
 
     expect(INSTRUMENT_PARAMS_VERSION.sampler).toBe(4)
@@ -324,8 +325,7 @@ describe('sampler params v4 (playback, filter resonance, and filter enable)', ()
     })
     expect(migrated).not.toHaveProperty('filterQ')
     expect(migrated).not.toHaveProperty('cachePolicy')
-    const recoveredQ = 0.5 * 60 ** migrated.filterResonance
-    expect(recoveredQ).toBeCloseTo(0.7, 12)
+    expect(isJsonObject(migrated) && isJsonNumber(migrated.filterResonance) ? samplerFilterQFromResonance(migrated.filterResonance) : undefined).toBeCloseTo(0.7, 12)
     expect(migrateAutomationPointValues(
       instrumentAutomationKey('track', 'sampler', 'filter.q'),
       [{ value: 0.7 }],

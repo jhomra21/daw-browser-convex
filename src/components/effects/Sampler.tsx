@@ -105,7 +105,7 @@ const Sampler: Component<SamplerProps> = (props) => {
             <div class="min-h-0 flex-1 overflow-auto">
               <div class="grid grid-cols-[1fr_repeat(5,4rem)_5rem_5rem_4rem_2rem] items-center gap-1 border-b border-border px-1 py-1 text-2xs uppercase tracking-wide text-muted-foreground">
                 <span>Sample</span><span>Key Lo</span><span>Key Hi</span><span>Vel Lo</span><span>Vel Hi</span>
-                <span>Root</span><span>Mode</span><span>Env</span><span>Status</span><span aria-hidden="true"></span>
+                <span>Root</span><span>Mode</span><span>Env</span><span>Status</span><span aria-hidden="true" />
               </div>
               <For each={props.params.zones}>
                 {(zone) => (

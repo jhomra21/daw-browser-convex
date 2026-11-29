@@ -254,17 +254,23 @@ const run = async () => {
   await press('1-Shot mode')
   scenarios['gate-writes-only-the-envelope-mode-and-stays-in-the-1-shot-view'] = sameSet(await press('Envelope mode: trigger'), ['zones.0.envelopeMode'])
     && zone().envelopeMode === 'gate' && zone().playbackMode === 'one-shot' && coreZone()?.envelopeMode === 'gate' && panel.pressed('1-Shot mode') === 'true' && find('Envelope mode: gate') !== null
+
   const gatedOneShot = await mountSampler('one-shot-gate-reload', INSTRUMENT_CONTRACTS.sampler.normalizeParams({
     ...panel.params(),
     playback: 'one-shot',
     zones: [{ ...zone(), envelopeMode: 'gate' }],
   }))
+
   scenarios['one-shot-gate-remains-selected-after-normalize-and-reload'] = gatedOneShot.pressed('1-Shot mode') === 'true'
     && gatedOneShot.pressed('Classic mode') === 'false' && gatedOneShot.find('Envelope mode: gate') !== null
+  // Each panel stacks below the last; the screenshot panels must stay inside the viewport.
+  gatedOneShot.host.remove()
   scenarios['trigger-writes-only-the-envelope-mode'] = sameSet(await press('Envelope mode: gate'), ['zones.0.envelopeMode']) && zone().envelopeMode === 'trigger' && coreZone()?.envelopeMode === 'trigger'
   scenarios['classic-restores-gate-and-shows-loop-and-no-trigger-toggle'] = sameSet(await press('Classic mode'), ['playback', 'zones.0.envelopeMode'])
     && panel.params().playback === 'classic' && zone().playbackMode === 'one-shot' && zone().envelopeMode === 'gate' && panel.pressed('Classic mode') === 'true' && panel.pressed('Loop') === 'false' && find('Envelope mode: gate') === null && find('Loop start') === null
   scenarios['1-shot-persists-playback-and-triggers-a-one-shot'] = sameSet(await press('1-Shot mode'), ['playback', 'zones.0.envelopeMode']) && panel.params().playback === 'one-shot' && zone().envelopeMode === 'trigger' && panel.pressed('1-Shot mode') === 'true'
+  // Live: "One-Shot Mode is strictly monophonic", so it shows neither Voices nor Retrig, and compiles one voice.
+  scenarios['1-shot-is-monophonic-and-hides-voices-and-retrig'] = find('Voices') === null && find('Retrigger') === null && state()?.voiceCapacity === 1 && panel.params().polyphony > 1
   await press('Classic mode')
 
   // Loop on: the whole range loops forward, Fade is 0.

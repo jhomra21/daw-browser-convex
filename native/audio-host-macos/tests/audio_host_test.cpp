@@ -1727,6 +1727,8 @@ std::vector<std::uint8_t> SampleInstrumentPayload(
     AppendLeU32(payload, 16380); AppendLeU32(payload, kInstrumentFixtureFrames);
     AppendLeU32(payload, 16380); AppendLeU32(payload, 16420);
     AppendLeU32(payload, 8); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
+    // attack, hold, decay, velocity floor, reverse and the pad-envelope flag: all off.
+    for (unsigned field = 0; field < 6; ++field) AppendLeU32(payload, 0);
   }
   return payload;
 }

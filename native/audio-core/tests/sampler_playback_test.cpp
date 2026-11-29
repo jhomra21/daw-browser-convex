@@ -72,7 +72,7 @@ struct Rig {
   // `asset_rate` is the sample's rate (the core runs at kRate); a `right` plane makes the asset stereo.
   Rig(const std::vector<float> &sample, std::vector<daw_audio_sample_zone> zones, uint32_t kind_in = DAW_AUDIO_INSTRUMENT_KIND_SAMPLER,
     bool retrigger = false, uint32_t voices = 8, uint32_t interpolation = DAW_AUDIO_SAMPLE_INTERPOLATION_NORMAL, uint32_t asset_rate = kRate,
-    const std::vector<float> *right = nullptr)
+    const std::vector<float> *right = nullptr, const daw_audio_sampler_state *state_override = nullptr)
     : kind(kind_in), capacity(voices), pcm(sample), pcm_right(right == nullptr ? std::vector<float>{} : *right) {
     const daw_audio_core_config config{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .max_frames_per_block = 128, .max_channels = 2,
       .max_assets = 1, .sample_rate_hz = kRate};
@@ -92,9 +92,13 @@ struct Rig {
       .frame_count = static_cast<uint32_t>(pcm.size()), .sample_rate_hz = asset_rate, .channel_count = pcm_right.empty() ? 1U : 2U, .planes = planes.data()};
     expect_ok(daw_audio_core_create_asset(core, &descriptor, &asset), "asset");
     for (daw_audio_sample_zone &zone : zones) zone.asset = asset;
-    const daw_audio_sampler_state state{.version = 1, .zone_count = static_cast<uint32_t>(zones.size()), .amp_sustain = 1.0F, .amp_release_ms = 5.0F,
+    daw_audio_sampler_state state{.version = 1, .zone_count = static_cast<uint32_t>(zones.size()), .amp_sustain = 1.0F, .amp_release_ms = 5.0F,
       .filter_mode = DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, .filter_cutoff_hz = 20000.0F, .filter_resonance = 0.7F, .lfo_rate_hz = 1.0F,
       .retrigger = retrigger ? 1U : 0U, .interpolation = interpolation};
+    if (state_override != nullptr) {
+      state = *state_override;
+      state.zone_count = static_cast<uint32_t>(zones.size());
+    }
     expect_ok(daw_audio_core_configure_sampler(core, 1, &state, zones.data()), "configure sampler");
     expect_ok(daw_audio_core_publish(core, 1), "publish");
     const daw_audio_transport_state transport{.epoch = 1, .running = 1};
@@ -637,6 +641,241 @@ void unknown_interpolation_is_refused() {
   state.interpolation = 3;
   check(daw_audio_core_configure_sampler(rig.core, 1, &state, &entry) != DAW_AUDIO_CORE_OK, "an unknown interpolation is refused");
 }
+
+// ---- SMP-6: the voice filter is the TPT SVF, and a flat one is skipped -------------------------------------------------------------
+
+// A sampler state with the voice filter on, as the compiler writes it: a low-pass at 20 kHz with Q 0.7 unless the patch says otherwise.
+daw_audio_sampler_state filtered_state(uint32_t mode = DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, float cutoff_hz = 20000.0F, float q = 0.7F) {
+  return {.version = 1, .amp_sustain = 1.0F, .amp_release_ms = 5.0F, .filter_enabled = 1, .filter_mode = mode, .filter_cutoff_hz = cutoff_hz,
+    .filter_resonance = q, .lfo_rate_hz = 1.0F};
+}
+
+// The level a stretch of the output has at `hz` for a source sine of `hz`, against the source's amplitude (0.5), in dB.
+double filtered_gain_db(const daw_audio_sampler_state &state, double hz) {
+  Rig rig(sine_source(48000, hz, kRate), {zone(48000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, kNormal, kRate, nullptr, &state);
+  rig.note_on(1, 60, 0);
+  rig.run(24000);
+  return 20.0 * std::log10(tone_amplitude(rig.left, hz, 4800, 16384) / 0.5);
+}
+
+// The magnitude of the RBJ cookbook biquad at the same cutoff and Q, the response the voice filter had before: the TPT SVF is the same
+// bilinear design, so both must agree to a few hundredths of a dB.
+double analytic_gain_db(uint32_t mode, double cutoff_hz, double q, double hz) {
+  const double w0 = 2 * kPi * cutoff_hz / kRate;
+  const double alpha = std::sin(w0) / (2 * q);
+  const double c = std::cos(w0);
+  double b0 = 0.0, b1 = 0.0, b2 = 0.0;
+  if (mode == DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS) { b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; }
+  else if (mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS) { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; }
+  else if (mode == DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS) { b0 = alpha; b1 = 0; b2 = -alpha; }
+  else { b0 = 1; b1 = -2 * c; b2 = 1; }
+  const double a0 = 1 + alpha;
+  const double a1 = -2 * c;
+  const double a2 = 1 - alpha;
+  const std::complex<double> z1 = std::polar(1.0, -2 * kPi * hz / kRate);
+  const std::complex<double> z2 = z1 * z1;
+  return 20.0 * std::log10(std::abs((b0 + b1 * z1 + b2 * z2) / (a0 + a1 * z1 + a2 * z2)));
+}
+
+// SMP-6 (f): the default voice (low-pass at 20 kHz, Q 0.7, nothing moving the cutoff) is within 0.1 dB of flat to 18 kHz. The RBJ filter
+// at the 0.45 * rate clamp took about 0.75 dB off 18 kHz.
+void default_filter_is_flat() {
+  const daw_audio_sampler_state state = filtered_state();
+  for (const double hz : {100.0, 1000.0, 5000.0, 10000.0, 15000.0, 18000.0}) {
+    char name[96];
+    std::snprintf(name, sizeof(name), "default low-pass: gain at %.0f Hz (dB)", hz);
+    check(std::fabs(filtered_gain_db(state, hz)) <= 0.1, name, filtered_gain_db(state, hz), 0.0);
+  }
+}
+
+// The SVF answers like the analytic response of the same design (the Synth's s4 rows do the same for its filter), in every mode.
+void filter_matches_the_analytic_response() {
+  struct Case { uint32_t mode; double cutoff; double q; };
+  for (const Case &entry : {Case{DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, 1000, 0.7}, {DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, 4000, 3.0},
+         {DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS, 2000, 1.0}, {DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS, 1000, 2.0}, {DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH, 3000, 1.0},
+         {DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, 12000, 0.7}}) {
+    const daw_audio_sampler_state state = filtered_state(entry.mode, static_cast<float>(entry.cutoff), static_cast<float>(entry.q));
+    for (const double ratio : {0.25, 0.5, 0.9, 1.0, 1.1, 2.0, 4.0}) {
+      const double hz = entry.cutoff * ratio;
+      if (hz > 20000.0) continue;
+      const double analytic = analytic_gain_db(entry.mode, entry.cutoff, entry.q, hz);
+      if (analytic < -50.0) continue;
+      char name[128];
+      std::snprintf(name, sizeof(name), "mode %u, fc %.0f Hz, Q %.1f: gain at %.0f Hz against the analytic response (dB)", entry.mode, entry.cutoff, entry.q, hz);
+      check(std::fabs(filtered_gain_db(state, hz) - analytic) <= 0.1, name, filtered_gain_db(state, hz), analytic);
+    }
+  }
+}
+
+// A filter envelope or an LFO that moves the cutoff keeps the filter on, even from the flat 20 kHz low-pass.
+void moving_cutoff_is_not_skipped() {
+  daw_audio_sampler_state envelope = filtered_state();
+  envelope.filter_envelope_amount = -0.8F;
+  envelope.filter_sustain = 1.0F;
+  check(filtered_gain_db(envelope, 12000.0) < -6.0, "a filter envelope that pulls the cutoff to 4 kHz takes 12 kHz down", filtered_gain_db(envelope, 12000.0), -6.0);
+  daw_audio_sampler_state lfo = filtered_state();
+  lfo.lfo_enabled = 1;
+  lfo.lfo_rate_hz = 4.0F;
+  lfo.lfo_filter_hz = -18000.0F;
+  const std::vector<float> tone = sine_source(48000, 12000, kRate);
+  Rig rig(tone, {zone(48000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, kNormal, kRate, nullptr, &lfo);
+  rig.note_on(1, 60, 0);
+  rig.run(24000);
+  double quietest = 1.0;
+  for (size_t from = 2400; from + 480 < 24000; from += 480) quietest = std::min(quietest, rms(rig.left, from, from + 480));
+  check(quietest < 0.5 * 0.7071 * 0.5, "an LFO on the cutoff dips the 12 kHz tone by more than 6 dB", quietest, 0.18);
+}
+
+// The filter switching on under a sounding note starts from the signal, so nothing steps: a constant source through a 4 kHz low-pass that
+// replaces the flat one keeps its level.
+void switching_the_filter_on_does_not_click() {
+  const std::vector<float> constant(48000, 0.5F);
+  const daw_audio_sampler_state flat = filtered_state();
+  Rig rig(constant, {zone(48000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, kNormal, kRate, nullptr, &flat);
+  rig.note_on(1, 60, 0);
+  rig.run(9600);
+  rig.pending.clear();
+  daw_audio_sampler_state active = filtered_state(DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, 4000.0F);
+  active.zone_count = 1;
+  daw_audio_sample_zone entry = zone(48000);
+  entry.asset = rig.asset;
+  expect_ok(daw_audio_core_configure_sampler(rig.core, 1, &active, &entry), "reconfigure with the filter on");
+  rig.run(9600);
+  check(largest_step(rig.left, 9500, 19200) < 5e-3, "no step when the flat filter becomes a 4 kHz low-pass", largest_step(rig.left, 9500, 19200), 5e-3);
+}
+
+// ---- DRM-1: a pad's own envelope, reverse, and Vel > Vol -----------------------------------------------------------------------------
+
+// A one-shot pad zone of a drum rack with its own AHD envelope (the compiler writes these).
+daw_audio_sample_zone pad_zone(uint32_t frames, float attack_ms, float hold_ms, float decay_ms) {
+  daw_audio_sample_zone entry = zone(frames);
+  entry.key_low = entry.key_high = 60;
+  entry.envelope_mode = DAW_AUDIO_SAMPLE_ENVELOPE_TRIGGER;
+  entry.attack_ms = attack_ms;
+  entry.hold_ms = hold_ms;
+  entry.decay_ms = decay_ms;
+  entry.ahd = 1;
+  return entry;
+}
+
+size_t first_frame_at_least(const std::vector<float> &signal, float level) {
+  for (size_t n = 0; n < signal.size(); ++n) if (signal[n] >= level) return n;
+  return signal.size();
+}
+
+// DRM-1 (f): the level is at its peak within 1 ms of the Attack setting.
+void pad_attack_time() {
+  const std::vector<float> constant(4 * kRate, 0.5F);
+  for (const float attack_ms : {5.0F, 40.0F, 250.0F}) {
+    Rig rig(constant, {pad_zone(4 * kRate, attack_ms, INFINITY, 300.0F)}, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK);
+    rig.note_on(1, 60, 0);
+    rig.run(kRate);
+    const double reached_ms = 1000.0 * static_cast<double>(first_frame_at_least(rig.left, 0.5F * 0.99F)) / kRate;
+    char name[96];
+    std::snprintf(name, sizeof(name), "attack %.0f ms: time to 99%% of the peak (ms)", attack_ms);
+    check(std::fabs(reached_ms - 0.99 * attack_ms) <= 1.0, name, reached_ms, 0.99 * attack_ms);
+  }
+}
+
+// DRM-1 (f): after the Hold the level falls to -60 dB at the Decay setting, within 5%; an infinite Hold plays on at the peak.
+void pad_hold_and_decay() {
+  const std::vector<float> constant(4 * kRate, 0.5F);
+  Rig rig(constant, {pad_zone(4 * kRate, 5.0F, 100.0F, 400.0F)}, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK);
+  rig.note_on(1, 60, 0);
+  rig.run(kRate);
+  check(std::fabs(rig.left[static_cast<size_t>(0.1 * kRate)] - 0.5F) < 1e-3F, "the level holds at the peak through the Hold", rig.left[static_cast<size_t>(0.1 * kRate)], 0.5);
+  size_t silent = 0;
+  for (size_t n = 4800; n < rig.left.size() && silent == 0; ++n) if (rig.left[n] < 0.5F * 0.001F) silent = n;
+  const double decay_ms = 1000.0 * (static_cast<double>(silent) / kRate - 0.105);
+  check(std::fabs(decay_ms - 400.0) <= 20.0, "decay: time from the end of the Hold to -60 dB (ms)", decay_ms, 400.0);
+  Rig held(constant, {pad_zone(4 * kRate, 0.0F, INFINITY, 400.0F)}, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK);
+  held.note_on(1, 60, 0);
+  held.run(3 * kRate);
+  check(std::fabs(held.left[3 * kRate - 1] - 0.5F) < 1e-3F, "an infinite Hold plays on at the peak", held.left[3 * kRate - 1], 0.5);
+}
+
+// DRM-1 (f): Reverse plays the region from its last frame to its first, equal to the reversed source within -90 dB, and never reads outside the
+// region; the Start and End trims bound it.
+void pad_reverse() {
+  std::vector<float> source(6000, 5.0F);
+  uint32_t state = 99;
+  for (uint32_t n = 300; n < 5500; ++n) {
+    state = state * 1664525U + 1013904223U;
+    source[n] = 0.5F * (static_cast<float>(state >> 8) / 8388608.0F - 1.0F);
+  }
+  for (const uint32_t quality : {kNormal, kGood}) {
+    daw_audio_sample_zone entry = pad_zone(5500, 1.0F, INFINITY, 300.0F);
+    entry.start_frame = 300;
+    entry.reverse = 1;
+    Rig rig(source, {entry}, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK, true, 8, quality);
+    rig.note_on(1, 60, 0);
+    rig.run(6144);
+    double error = 0.0;
+    double energy = 0.0;
+    for (size_t n = 100; n < 5200 - 100; ++n) {
+      const double expected = source[5500 - 1 - n];
+      error += (rig.left[n] - expected) * (rig.left[n] - expected);
+      energy += expected * expected;
+    }
+    const double error_db = 10.0 * std::log10(error / energy + 1e-30);
+    check(error_db <= -90.0, quality == kNormal ? "Normal: reversed output against the reversed source (dB)" : "Good: reversed output against the reversed source (dB)", error_db, -90.0);
+    double peak = 0.0;
+    for (const float value : rig.left) peak = std::max(peak, static_cast<double>(std::fabs(value)));
+    check(peak < 1.0, "a reversed pad reads nothing outside its region", peak, 1.0);
+    check(std::fabs(rig.left[5600]) < 1e-6F, "a reversed pad ends at its start frame", rig.left[5600], 0.0);
+  }
+}
+
+// Vel > Vol: the gain follows velocity by the amount, once: 100% is velocity times gain, 0% a gain that ignores velocity.
+void pad_velocity_to_volume() {
+  const std::vector<float> constant(kRate, 0.5F);
+  struct Case { float floor; float velocity; float expected; };
+  for (const Case &entry : {Case{0.0F, 0.5F, 0.25F}, {1.0F, 0.5F, 0.5F}, {0.5F, 0.5F, 0.375F}, {0.0F, 1.0F, 0.5F}, {1.0F, 0.2F, 0.5F}}) {
+    daw_audio_sample_zone pad = pad_zone(kRate, 0.0F, INFINITY, 300.0F);
+    pad.velocity_floor = entry.floor;
+    Rig rig(constant, {pad}, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK);
+    rig.note_on(1, 60, 0, entry.velocity);
+    rig.run(4800);
+    char name[96];
+    std::snprintf(name, sizeof(name), "Vel > Vol floor %.1f at velocity %.1f: level", entry.floor, entry.velocity);
+    check(std::fabs(rig.left[4000] - entry.expected) < 1e-3F, name, rig.left[4000], entry.expected);
+  }
+}
+
+// What a pad may be set to: gain up to +24 dB (16), detune on top of a 48 semitone transpose, no loop that reverses, no NaN hold.
+void pad_zone_validation() {
+  const std::vector<float> constant(4800, 0.25F);
+  Rig rig(constant, {pad_zone(4800, 0.0F, INFINITY, 300.0F)}, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK);
+  daw_audio_sampler_state state = filtered_state();
+  state.zone_count = 1;
+  const auto accepted = [&](const daw_audio_sample_zone &entry) {
+    daw_audio_sample_zone checked = entry;
+    checked.asset = rig.asset;
+    return daw_audio_core_configure_sampler(rig.core, 1, &state, &checked) == DAW_AUDIO_CORE_OK;
+  };
+  daw_audio_sample_zone entry = pad_zone(4800, 0.0F, INFINITY, 300.0F);
+  entry.gain = 15.85F;
+  entry.tune_cents = 4850.0F;
+  check(accepted(entry), "+24 dB of gain and 48 semitones plus 50 cents are accepted");
+  entry.gain = 17.0F;
+  check(!accepted(entry), "a gain over +24 dB is refused");
+  entry.gain = 1.0F;
+  entry.hold_ms = NAN;
+  check(!accepted(entry), "a NaN hold is refused");
+  entry.hold_ms = 0.0F;
+  entry.velocity_floor = 1.5F;
+  check(!accepted(entry), "a velocity floor over 1 is refused");
+  entry.velocity_floor = 0.0F;
+  entry.reverse = 2;
+  check(!accepted(entry), "a reverse flag over 1 is refused");
+  entry.reverse = 1;
+  entry.playback_mode = DAW_AUDIO_SAMPLE_PLAYBACK_FORWARD_LOOP;
+  entry.envelope_mode = DAW_AUDIO_SAMPLE_ENVELOPE_GATE;
+  entry.loop_start_frame = 0;
+  entry.loop_end_frame = 2400;
+  check(!accepted(entry), "a reversed loop is refused");
+}
+
 // What the harness compares with the wasm render of the same scenario: the level (dBFS RMS) from 0.3 s to 1.1 s of a 2 s 440 Hz sample under a
 // 0.1 s note, for Trigger then Gate.
 void print_energy() {
@@ -676,6 +915,15 @@ int main(int argc, char **argv) {
   else if (is("interpolation-channels")) channels_share_one_read();
   else if (is("interpolation-realtime")) render_is_allocation_free_and_denormal_free();
   else if (is("interpolation-validation")) unknown_interpolation_is_refused();
+  else if (is("smp6-flat")) default_filter_is_flat();
+  else if (is("smp6-response")) filter_matches_the_analytic_response();
+  else if (is("smp6-moving")) moving_cutoff_is_not_skipped();
+  else if (is("smp6-switch")) switching_the_filter_on_does_not_click();
+  else if (is("drm1-attack")) pad_attack_time();
+  else if (is("drm1-hold-decay")) pad_hold_and_decay();
+  else if (is("drm1-reverse")) pad_reverse();
+  else if (is("drm1-velocity")) pad_velocity_to_volume();
+  else if (is("drm1-validation")) pad_zone_validation();
   else if (is("energy")) {
     print_energy();
     return 0;

@@ -220,6 +220,18 @@ typedef struct daw_audio_sample_zone {
   uint32_t crossfade_frame_count;
   uint32_t choke_group;
   uint32_t envelope_mode;
+  /* A Drum Rack pad's own envelope, used when `ahd` is 1 in place of the instrument's amp envelope: the level climbs over attack_ms
+   * (at least 1 ms), holds for hold_ms (infinity holds to the end of the region, or to the release), then falls to silence over
+   * decay_ms, which ends the voice. A Sampler zone leaves `ahd` 0. */
+  float attack_ms;
+  float hold_ms;
+  float decay_ms;
+  /* The share of the gain that does not follow velocity: 0 is a gain that follows it fully (velocity times gain), 1 a gain of
+   * its own whatever the velocity (Live's Vel > Vol of 100% and 0%). */
+  float velocity_floor;
+  /* 1 plays the region backwards from its last frame; only a one-shot zone may. */
+  uint32_t reverse;
+  uint32_t ahd;
 } daw_audio_sample_zone;
 
 /* How a sampler or drum rack voice reads between source frames (Ableton's Interpolation). Normal is a

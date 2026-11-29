@@ -60,6 +60,12 @@ class Svf {
  public:
   void reset() { ic1_ = ic2_ = State(0); }
 
+  // The memory a constant `input` settles to in any mode, so a filter switched in under a sounding signal starts without a transient.
+  void settle(State input) {
+    ic1_ = State(0);
+    ic2_ = input;
+  }
+
   // Soft-limits the filter memory, so a resonance with no damping rings at a bounded level instead of growing.
   void limit(State knee, State ceiling) {
     ic1_ = softLimit(ic1_, knee, ceiling);

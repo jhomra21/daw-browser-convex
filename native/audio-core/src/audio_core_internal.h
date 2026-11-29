@@ -379,13 +379,6 @@ using ProcessorRenderer = void (*)(
   float *output_left,
   float *output_right);
 
-struct BiquadHistory {
-  float x1 = 0.0F;
-  float x2 = 0.0F;
-  float y1 = 0.0F;
-  float y2 = 0.0F;
-};
-
 struct UtilityHistory {
   daw::audio_core::UtilityKernel kernel;
   daw::audio_core::UtilityValues values;
@@ -564,7 +557,11 @@ struct SampleVoice {
   PanGains pan_gains{};
   uint32_t filter_stage = 0;
   float lfo_phase = 0.0F;
-  BiquadHistory filter_history[2]{};
+  // The voice filter, one memory per channel; a flat filter is skipped (`filter_active` false) and starts from the signal when it comes on.
+  dsp::Svf<double> filter[2]{};
+  dsp::SvfCoefficients filter_design{};
+  uint32_t filter_countdown = 0;
+  bool filter_active = false;
   float forced_release_ms = 0.0F;
   uint32_t amp_stage = 0;
   uint64_t age = 0;
@@ -572,6 +569,11 @@ struct SampleVoice {
   bool released = false;
   // A looping voice that has gone round its loop at least once: the audio before the loop is behind it for good.
   bool wrapped = false;
+  // A pad's own envelope (zone.ahd): the frames of Hold left once its attack is over (infinity never ends), then the level it decays from 1 to 0.
+  float hold_left = 0.0F;
+  float pad_level = 1.0F;
+  // A reversed one-shot plays its region from the last frame down to the first.
+  bool reverse = false;
 };
 
 struct GranularGrain {
@@ -1543,13 +1545,6 @@ inline float bypass_mix(float processed, float dry, float level) {
   if (level <= 0.0F) return processed;
   if (level >= 1.0F) return dry;
   return processed + (dry - processed) * level;
-}
-
-inline float process_biquad(float input, const BiquadCoefficients &coefficients, BiquadHistory &history) {
-  const float output = coefficients.b0 * input + coefficients.b1 * history.x1 + coefficients.b2 * history.x2
-    - coefficients.a1 * history.y1 - coefficients.a2 * history.y2;
-  history.x2 = history.x1; history.x1 = input; history.y2 = history.y1; history.y1 = output;
-  return output;
 }
 
 inline void reset_spectral_history(SpectralHistory &history, const daw_audio_spectral_state &state) {

@@ -648,15 +648,15 @@ test('the structs the browser host writes at literal offsets have the wasm32 lay
   const layout = instance.instance.exports.daw_audio_core_wasm_harness_struct_layout
 
   if (!isWasmFunctionExport(layout)) throw new Error('The struct layout export is unavailable.')
-  const reported = Array.from({ length: 38 }, (_, index) => layout(index))
-  expect(layout(38)).toBe(-1)
+  const reported = Array.from({ length: 42 }, (_, index) => layout(index))
+  expect(layout(42)).toBe(-1)
   expect(reported).toEqual([
     // synth: size, oscillators, oscillator stride, noise_enabled, filter_enabled, amp_attack_ms, lfo_enabled, output_gain, output_pan
     272, 8, 24, 56, 64, 104, 120, 148, 152,
     // sampler: size, zone_count, filter_enabled, filter_cutoff_hz, lfo_rate_hz, retrigger, interpolation
     92, 4, 24, 32, 64, 84, 88,
-    // sample zone: size, key_low, tune_cents, round_robin_group, choke_group, envelope_mode
-    80, 8, 28, 40, 72, 76,
+    // sample zone: size, key_low, tune_cents, round_robin_group, choke_group, envelope_mode, attack_ms, velocity_floor, reverse, ahd
+    104, 8, 28, 40, 72, 76, 80, 92, 96, 100,
     // granular: size, asset, seed, max_grains, window_shape, freeze, grain_size_ms, stereo_spread
     64, 8, 16, 20, 24, 28, 32, 56,
     // synth LFO and matrix: lfo_sync, velocity_floor, mod_source, mod_destination, mod_amount
@@ -1238,7 +1238,7 @@ test('the Wasm graph bridge renders asset-backed sampler voices', async () => {
   graphView.setBigUint64(256, 2n, true)
   graphView.setFloat32(272, 1, true)
   graphView.setUint32(276, 3, true)
-  const allocation = exports.malloc(graph.byteLength + 4 * 4 + 4 + 8 + 96 + 80 + 8 * 4 + 52)
+  const allocation = exports.malloc(graph.byteLength + 4 * 4 + 4 + 8 + 96 + 104 + 8 * 4 + 52)
 
   if (allocation === 0) throw new Error('Could not allocate sampler bridge fixture.')
 
@@ -1249,7 +1249,7 @@ test('the Wasm graph bridge renders asset-backed sampler voices', async () => {
     const assetOffset = planesOffset + 4
     const stateOffset = assetOffset + 8
     const zoneOffset = stateOffset + 96
-    const pointersOffset = zoneOffset + 80
+    const pointersOffset = zoneOffset + 104
     const eventsOffset = pointersOffset + 8 * 4
     new Uint8Array(exports.memory.buffer, graphOffset, graph.byteLength).set(graph)
     const view = new DataView(exports.memory.buffer)

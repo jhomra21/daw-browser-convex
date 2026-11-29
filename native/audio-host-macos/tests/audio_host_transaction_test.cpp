@@ -463,7 +463,7 @@ void TestOfflineInstrumentPages(const char* executable, const std::uint32_t kind
     AppendLeU64(state, (1ULL << 32) | 1);
     for (const auto value : {60U, 60U, 1U, 127U, 60U}) AppendLeU32(state, value);
     AppendLeFloat(state, 0); AppendLeFloat(state, 0.8F); AppendLeFloat(state, 0);
-    for (const auto value : {0U, 0U, static_cast<unsigned>(DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP), 16380U, frames, 16380U, 16420U, 8U, 0U, 0U})
+    for (const auto value : {0U, 0U, static_cast<unsigned>(DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP), 16380U, frames, 16380U, 16420U, 8U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U})
       AppendLeU32(state, value);
   }
   for (unsigned start = 0; start < frames; start += 16384) {

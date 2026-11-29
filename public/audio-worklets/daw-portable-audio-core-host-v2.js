@@ -1871,13 +1871,12 @@ export class DawPortableAudioCoreHost {
     }
 
     if (!this.samplerConfigure || !Array.isArray(state.zones) || state.zones.length > (state.kind === 'drum-rack' ? 128 : 32)) return false
-    // The 92-byte state is followed by 4 bytes of padding, so the 80-byte zones start 8-byte aligned.
-    const allocation = this.malloc(96 + state.zones.length * 80)
+    // The 92-byte state is followed by 4 bytes of padding, so the 104-byte zones start 8-byte aligned.
+    const allocation = this.malloc(96 + state.zones.length * 104)
 
     if (!allocation) return false
-    // Each 80-byte zone ends in 4 bytes of padding after its 8-byte-aligned handle.
-    new Uint8Array(this.memory.buffer, allocation, 96 + state.zones.length * 80).fill(0)
-    const view = new DataView(this.memory.buffer, allocation, 96 + state.zones.length * 80)
+    new Uint8Array(this.memory.buffer, allocation, 96 + state.zones.length * 104).fill(0)
+    const view = new DataView(this.memory.buffer, allocation, 96 + state.zones.length * 104)
     view.setUint32(0, 1, true)
     view.setUint32(4, state.zones.length, true)
     ;[state.ampAttackMs, state.ampDecayMs, state.ampSustain, state.ampReleaseMs].forEach((value, index) => view.setFloat32(8 + index * 4, value, true))
@@ -1909,7 +1908,7 @@ export class DawPortableAudioCoreHost {
         return false
       }
 
-      const offset = allocation + 96 + index * 80
+      const offset = allocation + 96 + index * 104
       view.setBigUint64(offset - allocation, asset.handle.value, true)
       ;[zone.keyLow, zone.keyHigh, zone.velocityLow, zone.velocityHigh, zone.rootNote].forEach((value, integerIndex) => view.setUint32(offset - allocation + 8 + integerIndex * 4, value, true))
       view.setFloat32(offset - allocation + 28, zone.tuneCents, true)
@@ -1918,6 +1917,14 @@ export class DawPortableAudioCoreHost {
       ;[zone.roundRobinGroup, zone.roundRobinIndex, zone.playbackMode === 'one-shot' ? 0 : zone.playbackMode === 'forward-loop' ? 1 : 2, zone.startFrame, zone.endFrame, zone.loopStartFrame, zone.loopEndFrame, zone.crossfadeFrameCount, zone.chokeGroup]
         .forEach((value, integerIndex) => view.setUint32(offset - allocation + 40 + integerIndex * 4, value, true))
       view.setUint32(offset - allocation + 76, zone.envelopeMode === 'trigger' ? 1 : 0, true)
+      // A pad's own envelope (a null Hold is infinite), the velocity floor, Reverse and the AHD flag.
+      const envelope = zone.padEnvelope
+      view.setFloat32(offset - allocation + 80, envelope?.attackMs ?? 0, true)
+      view.setFloat32(offset - allocation + 84, envelope === undefined ? 0 : envelope.holdMs ?? Infinity, true)
+      view.setFloat32(offset - allocation + 88, envelope?.decayMs ?? 0, true)
+      view.setFloat32(offset - allocation + 92, zone.velocityFloor ?? 0, true)
+      view.setUint32(offset - allocation + 96, zone.reverse ? 1 : 0, true)
+      view.setUint32(offset - allocation + 100, envelope === undefined ? 0 : 1, true)
     }
 
     const result = this.samplerConfigure(node, allocation, allocation + 96) === 0

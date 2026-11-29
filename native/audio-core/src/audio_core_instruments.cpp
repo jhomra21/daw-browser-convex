@@ -164,22 +164,10 @@ const PanGains &equal_power_pan(PanGains &cached, float pan) {
   return cached;
 }
 
-// Flushes denormal filter memory, and clears memory that is not finite (returns false:
-// the sample that produced it is dropped).
-bool settle_filter(BiquadHistory &history) {
-  if (!std::isfinite(history.x1) || !std::isfinite(history.x2) || !std::isfinite(history.y1) || !std::isfinite(history.y2)) {
-    history = {};
-    return false;
-  }
-  history.x1 = dsp::flushDenormal(history.x1);
-  history.x2 = dsp::flushDenormal(history.x2);
-  history.y1 = dsp::flushDenormal(history.y1);
-  history.y2 = dsp::flushDenormal(history.y2);
-  return true;
-}
-
 // The filter reads its modulation sources and redesigns this often: 16 samples is 0.33 ms at 48 kHz, well inside the 5 ms parameter slew.
 constexpr uint32_t kFilterControlInterval = 16;
+// A sampler voice's low-pass at or above this, with nothing moving its cutoff, passes the audible band untouched, so the voice skips it.
+constexpr float kFlatFilterCutoffHz = 18000.0F;
 
 dsp::SvfMode synth_filter_mode(uint32_t mode) {
   return mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS ? dsp::SvfMode::HighPass
@@ -513,7 +501,7 @@ void follow_sample_zone(
     voice.increment = sample_voice_increment(core, asset, voice.note, zone);
   }
   if (voice.start_frame != zone.start_frame) {
-    voice.position += static_cast<double>(zone.start_frame) - static_cast<double>(voice.start_frame);
+    if (!voice.reverse) voice.position += static_cast<double>(zone.start_frame) - static_cast<double>(voice.start_frame);
     voice.start_frame = zone.start_frame;
   }
 }
@@ -535,23 +523,43 @@ void render_sample_instrument_frame(
   const bool pitch_modulated = state.lfo_enabled != 0 && state.lfo_pitch_cents != 0.0F;
   const dsp::SincKernel *kernel = state.interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD ? &core.sinc_kernels.good
     : state.interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_BEST ? &core.sinc_kernels.best : nullptr;
+  // A flat filter is skipped: a low-pass at or above the audible band with no envelope or LFO moving its cutoff.
+  const bool filter_flat = state.filter_enabled == 0
+    || (state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS && state.filter_cutoff_hz >= kFlatFilterCutoffHz && state.filter_envelope_amount == 0.0F
+      && (state.lfo_enabled == 0 || state.lfo_filter_hz == 0.0F));
+  const dsp::SvfMode filter_mode = synth_filter_mode(state.filter_mode);
+  const float highest_cutoff_hz = static_cast<float>(sample_rate_hz) * 0.45F;
   const auto render_voice = [&](SampleVoice &voice) {
+    const daw_audio_sample_zone &zone = instrument.applied.zones[voice.zone];
+    const bool pad = zone.ahd != 0;
     const float release_ms = voice.forced_release_ms > 0.0F ? voice.forced_release_ms : state.amp_release_ms;
     voice.amp_level = envelope_step(voice.amp_level, &voice.amp_stage, &voice.amp_release_level, voice.released,
-      envelope_frames(state.amp_attack_ms, state.amp_decay_ms, release_ms, sample_rate_hz), instrument.sampler.amp_sustain);
+      pad ? envelope_frames(zone.attack_ms, 0.0F, release_ms, sample_rate_hz) : envelope_frames(state.amp_attack_ms, state.amp_decay_ms, release_ms, sample_rate_hz),
+      pad ? 1.0F : instrument.sampler.amp_sustain);
     voice.filter_level = envelope_step(voice.filter_level, &voice.filter_stage, &voice.filter_release_level, voice.released, filter_frames, instrument.sampler.filter_sustain);
-    const daw_audio_sample_zone &zone = instrument.applied.zones[voice.zone];
     AssetSlot *asset = find_asset(&core, zone.asset);
     if (asset == nullptr || (voice.amp_level <= 0.0F && voice.released)) {
       voice = {};
       return;
+    }
+    if (pad && voice.amp_stage == 2) {
+      // The attack is over: the pad holds, then its level falls linearly to silence over Decay and the voice ends.
+      if (voice.hold_left > 0.0F) {
+        voice.hold_left -= 1.0F;
+      } else {
+        voice.pad_level -= 1.0F / std::fmax(1.0F, zone.decay_ms * static_cast<float>(sample_rate_hz) / 1000.0F);
+        if (voice.pad_level <= 0.0F) {
+          voice = {};
+          return;
+        }
+      }
     }
     follow_sample_zone(core, voice, zone, *asset);
     const bool one_shot = zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT;
     const double loop_start = static_cast<double>(zone.loop_start_frame);
     const double loop_end = static_cast<double>(zone.loop_end_frame);
     const double fade_frames = zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP ? static_cast<double>(zone.crossfade_frame_count) : 0.0;
-    if (one_shot ? voice.position >= static_cast<double>(zone.end_frame) : voice.position >= loop_end) {
+    if (one_shot ? (voice.reverse ? voice.position < static_cast<double>(zone.start_frame) : voice.position >= static_cast<double>(zone.end_frame)) : voice.position >= loop_end) {
       if (one_shot) {
         voice = {};
         return;
@@ -608,34 +616,37 @@ void render_sample_instrument_frame(
     }
     float filtered_left = sample_left;
     float filtered_right = sample_right;
-    if (state.filter_enabled != 0) {
-      const float cutoff = std::fmax(20.0F, std::fmin(
-        state.filter_cutoff_hz + state.filter_envelope_amount * 20000.0F * voice.filter_level + lfo * state.lfo_filter_hz,
-        static_cast<float>(sample_rate_hz) * 0.45F));
-      const uint32_t filter_type = state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS
-        ? DAW_AUDIO_EQ_BAND_HIGHPASS
-        : state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS
-          ? DAW_AUDIO_EQ_BAND_BANDPASS
-          : state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH
-            ? DAW_AUDIO_EQ_BAND_NOTCH
-            : DAW_AUDIO_EQ_BAND_LOWPASS;
-      const BiquadCoefficients coefficients = rbj_coefficients(filter_type, cutoff, state.filter_resonance, 0.0F, sample_rate_hz);
-      filtered_left = process_biquad(sample_left, coefficients, voice.filter_history[0]);
-      filtered_right = process_biquad(sample_right, coefficients, voice.filter_history[1]);
-      if (!settle_filter(voice.filter_history[0])) filtered_left = 0.0F;
-      if (!settle_filter(voice.filter_history[1])) filtered_right = 0.0F;
+    if (filter_flat) {
+      voice.filter_active = false;
+    } else {
+      if (!voice.filter_active) {
+        // Switched in under a sounding signal (or at the first frame): start from it, not from silence.
+        voice.filter_active = true;
+        voice.filter_countdown = 0;
+        voice.filter[0].settle(sample_left);
+        voice.filter[1].settle(sample_right);
+      }
+      if (voice.filter_countdown == 0) {
+        voice.filter_countdown = kFilterControlInterval;
+        const float cutoff = std::fmax(20.0F, std::fmin(
+          state.filter_cutoff_hz + state.filter_envelope_amount * 20000.0F * voice.filter_level + lfo * state.lfo_filter_hz, highest_cutoff_hz));
+        voice.filter_design = dsp::designSvf(filter_mode, cutoff, sample_rate_hz, state.filter_resonance);
+      }
+      --voice.filter_countdown;
+      // The filter resets itself on a non-finite output, which is dropped as silence.
+      filtered_left = static_cast<float>(voice.filter[0].process(sample_left, voice.filter_design));
+      filtered_right = static_cast<float>(voice.filter[1].process(sample_right, voice.filter_design));
     }
     // A one-shot ends in a short fade, so a region that stops off zero does not click.
-    const float end_fade = one_shot
-      ? static_cast<float>(std::fmin(1.0, (static_cast<double>(zone.end_frame) - voice.position) / (kSampleEndFadeFrames * voice.increment)))
-      : 1.0F;
-    const float gain = zone.gain * voice.velocity * voice.amp_level * voice.fade_gain * end_fade
-      * std::fmax(0.0F, 1.0F - lfo * state.lfo_amplitude);
+    const double to_region_end = voice.reverse ? voice.position - static_cast<double>(zone.start_frame) : static_cast<double>(zone.end_frame) - voice.position;
+    const float end_fade = one_shot ? static_cast<float>(std::fmin(1.0, to_region_end / (kSampleEndFadeFrames * voice.increment))) : 1.0F;
+    const float gain = zone.gain * (zone.velocity_floor + (1.0F - zone.velocity_floor) * voice.velocity) * voice.amp_level * voice.pad_level
+      * voice.fade_gain * end_fade * std::fmax(0.0F, 1.0F - lfo * state.lfo_amplitude);
     const PanGains &pan = equal_power_pan(
       voice.pan_gains, std::fmax(-1.0F, std::fmin(1.0F, zone.pan + lfo * state.lfo_pan)));
     left += filtered_left * gain * pan.left;
     right += filtered_right * gain * pan.right;
-    voice.position += increment;
+    voice.position += voice.reverse ? -increment : increment;
   };
   for (uint32_t index = 0; index < descriptor.voice_capacity; ++index) {
     if (instrument.sample_voices[index].active) render_voice(instrument.sample_voices[index]);
@@ -869,8 +880,9 @@ bool apply_sample_instrument_event(
   }
   *voice = {.note_id = event.note_id, .note = event.note, .zone = static_cast<uint32_t>(selected - instrument.zones.data()),
     .velocity = event.value, .asset = selected->asset, .start_frame = selected->start_frame, .root_note = selected->root_note,
-    .tune_cents = selected->tune_cents, .position = static_cast<double>(selected->start_frame),
-    .increment = sample_voice_increment(core, *asset, event.note, *selected), .age = instrument.next_age++, .active = true};
+    .tune_cents = selected->tune_cents, .position = static_cast<double>(selected->reverse != 0 ? selected->end_frame - 1 : selected->start_frame),
+    .increment = sample_voice_increment(core, *asset, event.note, *selected), .age = instrument.next_age++, .active = true,
+    .hold_left = selected->hold_ms * static_cast<float>(core.config.sample_rate_hz) / 1000.0F, .reverse = selected->reverse != 0};
   return true;
 }
 

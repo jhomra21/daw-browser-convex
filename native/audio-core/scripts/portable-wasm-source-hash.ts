@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 export const portableWasmBuildInputPaths = [
@@ -85,5 +85,12 @@ export const computePortableWasmSourceHash = async (
 }
 
 if (import.meta.main) {
-  console.log(await computePortableWasmSourceHash(process.cwd()))
+  const sourceHash = await computePortableWasmSourceHash(process.cwd())
+  const outputPath = process.argv[2]
+
+  if (outputPath) {
+    await writeFile(outputPath, `${sourceHash}\n`)
+  } else {
+    console.log(sourceHash)
+  }
 }

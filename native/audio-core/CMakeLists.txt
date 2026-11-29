@@ -237,6 +237,12 @@ if(BUILD_TESTING)
   add_executable(daw-audio-core-graph-fixture tests/graph_fixture_cli.cpp tests/graph_fixture.cpp)
   target_compile_features(daw-audio-core-graph-fixture PRIVATE cxx_std_20)
   target_link_libraries(daw-audio-core-graph-fixture PRIVATE daw-audio-core)
+  add_custom_command(TARGET daw-audio-core-graph-fixture POST_BUILD
+    COMMAND bun ${CMAKE_SOURCE_DIR}/audio-core/scripts/portable-wasm-source-hash.ts
+      $<TARGET_FILE:daw-audio-core-graph-fixture>.source-hash.txt
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..
+    VERBATIM
+  )
   # Reverb kernel (src/reverb_kernel.h). One ctest per measurement group; the executable prints each value.
   add_executable(daw-reverb-test tests/reverb_test.cpp)
   target_compile_features(daw-reverb-test PRIVATE cxx_std_20)
@@ -399,4 +405,10 @@ if(DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
     _daw_audio_core_run_graph_fixture
   )
   configure_audio_core_wasm_target(daw-audio-core-wasm-harness "${DAW_AUDIO_CORE_WASM_HARNESS_EXPORTS}")
+  add_custom_command(TARGET daw-audio-core-wasm-harness POST_BUILD
+    COMMAND bun ${CMAKE_SOURCE_DIR}/audio-core/scripts/portable-wasm-source-hash.ts
+      $<TARGET_FILE:daw-audio-core-wasm-harness>.source-hash.txt
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..
+    VERBATIM
+  )
 endif()

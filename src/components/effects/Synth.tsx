@@ -448,7 +448,7 @@ function VoiceDrawer(props: {
   const mode = () => props.params.voiceMode
 
   return (
-    <div class="flex h-28 items-center gap-3 px-2 py-1.5">
+    <div class="flex h-28 items-center gap-2 px-2 py-1.5">
       <div class="flex shrink-0 flex-col gap-1">
         <NativeSelect
           class="h-6 w-16 border border-border bg-muted px-1 text-2xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
@@ -469,10 +469,10 @@ function VoiceDrawer(props: {
         </Show>
       </div>
       <div class="grid flex-1 grid-cols-8 gap-1 justify-items-center">
-        <SynthKnob label="Transpose" value={props.params.transpose} valueLabel={`${props.params.transpose > 0 ? '+' : ''}${props.params.transpose} st`} resetValue={props.defaults.transpose} {...SYNTH_PARAMETER_LIMITS.transpose} step={1} bipolar disabled={props.disabled} onValueChange={(transpose) => props.onChange({ transpose })} />
-        <SynthKnob label="Voices" value={props.params.polyphony} valueLabel={`${props.params.polyphony} voices`} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
+        <SynthKnob label="Transpose" visibleLabel="Transp" value={props.params.transpose} valueLabel={`${props.params.transpose > 0 ? '+' : ''}${props.params.transpose} st`} resetValue={props.defaults.transpose} {...SYNTH_PARAMETER_LIMITS.transpose} step={1} bipolar disabled={props.disabled} onValueChange={(transpose) => props.onChange({ transpose })} />
+        <SynthKnob label="Voices" value={props.params.polyphony} valueLabel={String(props.params.polyphony)} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
         <Show when={mode() === 'mono'}>
-          <SynthKnob label="Thickness" value={props.params.thickness} valueLabel={formatPercent(props.params.thickness)} resetValue={props.defaults.thickness} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(thickness) => props.onChange({ thickness })} />
+          <SynthKnob label="Thickness" visibleLabel="Thick" value={props.params.thickness} valueLabel={formatPercent(props.params.thickness)} resetValue={props.defaults.thickness} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(thickness) => props.onChange({ thickness })} />
           <SynthKnob label="Glide" value={props.params.glideMs} valueLabel={formatSeconds(props.params.glideMs / 1000)} resetValue={props.defaults.glideMs} {...SYNTH_PARAMETER_LIMITS.glideMs} step={1} zeroAwareLogarithmic disabled={props.disabled || !props.params.legato} onValueChange={(glideMs) => props.onChange({ glideMs })} />
         </Show>
         <Show when={mode() === 'stereo'}>
@@ -481,7 +481,7 @@ function VoiceDrawer(props: {
         <Show when={mode() === 'unison'}>
           <SynthKnob label="Strength" value={props.params.strength} valueLabel={formatPercent(props.params.strength)} resetValue={props.defaults.strength} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(strength) => props.onChange({ strength })} />
         </Show>
-        <SynthKnob label="PB Range" value={props.params.pitchBendRange} valueLabel={`${props.params.pitchBendRange} st`} resetValue={props.defaults.pitchBendRange} {...SYNTH_PARAMETER_LIMITS.pitchBendRange} step={1} disabled={props.disabled} onValueChange={(pitchBendRange) => props.onChange({ pitchBendRange })} />
+        <SynthKnob label="PB Range" visibleLabel="PB" value={props.params.pitchBendRange} valueLabel={`${props.params.pitchBendRange} st`} resetValue={props.defaults.pitchBendRange} {...SYNTH_PARAMETER_LIMITS.pitchBendRange} step={1} disabled={props.disabled} onValueChange={(pitchBendRange) => props.onChange({ pitchBendRange })} />
         <SynthKnob label="Drift" value={props.params.drift} valueLabel={formatPercent(props.params.drift)} resetValue={props.defaults.drift} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(drift) => props.onChange({ drift })} />
         <SynthKnob label="Gain" value={props.params.gain} valueLabel={formatPercent(props.params.gain)} resetValue={props.defaults.gain} {...SYNTH_PARAMETER_LIMITS.gain} step={0.01} parameterId="output.gain" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(gain) => props.onChange({ gain })} />
         <SynthKnob label="Pan" value={props.params.pan} valueLabel={formatPercent((props.params.pan + 1) / 2)} resetValue={props.defaults.pan} {...SYNTH_PARAMETER_LIMITS.pan} step={0.01} bipolar parameterId="output.pan" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ pan })} />
@@ -546,7 +546,7 @@ export default function Synth(props: SynthProps) {
   }
 
   return (
-    <EffectShell title="Synth" typeLabel="Instrument" onReset={props.onReset} disabled={props.disabled} class={cn('min-w-[53rem] max-w-[56rem]', props.class)}>
+    <EffectShell title="Synth" typeLabel="Instrument" onReset={props.onReset} disabled={props.disabled} class={cn('min-w-[59rem] max-w-[62rem]', props.class)}>
       <div class="flex min-h-0 flex-1 flex-col">
         <div class="grid min-h-0 grid-cols-3 divide-x divide-border">
           <OscillatorPanel index={0} params={props.params} defaults={defaults} onChange={props.onChange} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} />
@@ -559,7 +559,7 @@ export default function Synth(props: SynthProps) {
             props.onChange(updates)
           }} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} />
         </div>
-        <div class="grid grid-cols-2 divide-x divide-border border-t border-border">
+        <div class="grid grid-cols-[22.5rem_minmax(0,1fr)] divide-x divide-border border-t border-border">
           <section class="min-w-0">
             <div class="flex min-h-7 border-b border-border" role="tablist" aria-label="Synth envelopes">
               <button id={`${id}-amp-env-tab`} type="button" role="tab" class={tabClass(envelopeTab() === 'amp')} aria-selected={envelopeTab() === 'amp' ? "true" : "false"} aria-controls={`${id}-amp-env-panel`} tabindex={envelopeTab() === 'amp' ? 0 : -1} onClick={() => setEnvelopeTab('amp')} onKeyDown={(event) => handleRovingTabKey(event, envelopeTabs, envelopeTab(), setEnvelopeTab)}>Amp Env</button>

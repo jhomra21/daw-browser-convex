@@ -138,6 +138,8 @@ type EffectsPanelInstrumentDevice = {
   sampler: {
     params: Accessor<SamplerParams | undefined>;
     status: Accessor<SamplerLoadStatus | undefined>;
+    subscribeBuffers: (listener: () => void) => () => void;
+    buffers: (targetId: string, params: SamplerParams) => ReadonlyMap<string, SampledInstrumentBuffer> | undefined;
     retryZone: (zoneId: string) => void;
     reset: () => void;
     update: (updates: Partial<SamplerParams>) => void;
@@ -817,6 +819,14 @@ export function createEffectsPanelInstrumentDevice(
     sampler: {
       params: samplerParams,
       status: samplerStatus,
+      subscribeBuffers: samplerBufferSync.subscribe,
+      buffers: (targetId, params) => {
+        const instrument = instrumentState.readForTarget(targetId);
+
+        return instrument?.kind === "sampler"
+          ? samplerBufferSync.snapshotSamplerBuffers(targetId, { kind: "sampler", instanceId: instrument.instanceId, params })
+          : undefined;
+      },
       retryZone: (zoneId) => {
         const targetId = getTrackTargetId();
 

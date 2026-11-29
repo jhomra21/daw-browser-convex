@@ -273,6 +273,8 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
             <Sampler
               params={params()}
               status={props.instrument.state.sampler.status()}
+              buffers={() => props.instrument.state.sampler.buffers(props.targetId, params())}
+              subscribeBuffers={props.instrument.state.sampler.subscribeBuffers}
               canWrite={props.instrument.canWrite}
               onAddZone={props.instrument.state.sampler.addZone}
               onRemoveZone={props.instrument.state.sampler.removeZone}

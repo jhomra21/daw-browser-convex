@@ -252,9 +252,10 @@ const granular = z.object({
 
 const drumRack = z.object({
   pads: z.array(z.object({
-    id: identifier, note: finiteNumber, name: z.string().optional(), sample: sample.optional(), gain: finiteNumber,
-    pan: finiteNumber, transpose: finiteNumber, startSec: finiteNumber, endSec: finiteNumber.optional(),
-    mute: z.boolean(), chokeGroup: finiteNumber, envelopeMode: z.enum(['trigger', 'gate']),
+    id: identifier, note: finiteNumber, name: z.string().optional(), sample: sample.optional(), gainDb: finiteNumber,
+    pan: finiteNumber, transpose: finiteNumber, detuneCents: finiteNumber, startSec: finiteNumber, endSec: finiteNumber.optional(),
+    mute: z.boolean(), solo: z.boolean(), chokeGroup: finiteNumber, envelopeMode: z.enum(['trigger', 'gate']),
+    attackMs: finiteNumber, holdMs: finiteNumber.optional(), decayMs: finiteNumber, reverse: z.boolean(), velocityToVolume: finiteNumber,
   }).strict()),
   interpolation: z.enum(['normal', 'good', 'best']),
   selectedPadId: identifier.optional(),

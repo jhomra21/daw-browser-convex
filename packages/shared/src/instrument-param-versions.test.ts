@@ -296,14 +296,20 @@ describe('sampler and drum rack params v3 (Interpolation)', () => {
 })
 
 describe('drum rack params v4 (128 pads)', () => {
-  it('is the current version and moves the 16 stored pads onto their notes', () => {
-    expect(INSTRUMENT_PARAMS_VERSION['drum-rack']).toBe(4)
+  it('moves the 16 stored pads onto their notes', () => {
     const pads = Array.from({ length: 16 }, (_, index) => ({ id: `pad-${36 + index}`, note: 36 + index, gain: 0.5 }))
     const migrated = migrateInstrumentParams('drum-rack', { interpolation: 'good', selectedPadId: 'pad-40', pads }, 3)
 
     expect(migrated).toMatchObject({ selectedPadId: 'pad-40', interpolation: 'good' })
     expect(isJsonObject(migrated) && Array.isArray(migrated.pads) && migrated.pads.length).toBe(52)
-    expect(isJsonObject(migrated) && Array.isArray(migrated.pads) && migrated.pads.slice(36)).toEqual(pads)
+    expect(isJsonObject(migrated) && Array.isArray(migrated.pads) && migrated.pads.slice(36)).toEqual(pads.map(({ gain, ...pad }) => ({ ...pad, gainDb: 20 * Math.log10(gain) })))
+  })
+})
+
+describe('drum rack params v5 (dB gain)', () => {
+  it('is the current version and replaces a pad\'s linear gain with dB', () => {
+    expect(INSTRUMENT_PARAMS_VERSION['drum-rack']).toBe(5)
+    expect(migrateInstrumentParams('drum-rack', { pads: [{ id: 'a', gain: 1 }] }, 4)).toEqual({ pads: [{ id: 'a', gainDb: 0 }] })
   })
 })
 

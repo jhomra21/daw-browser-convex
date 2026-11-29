@@ -1646,7 +1646,7 @@ test("3B1 r5 hydration input identities cover loader descriptors and mapping", (
       maxDecodedBytes: granular.params.maxDecodedBytes / 2 } }))).not.toBe(granularKey);
     expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params, zone: undefined } }))).not.toBe(granularKey);
     expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, sample: undefined }] } }))).not.toBe(drumKey);
-    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, transpose: 12, gain: 0.5 }] } }))).toBe(drumKey);
+    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, transpose: 12, gainDb: -6 }] } }))).toBe(drumKey);
     expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params, grainSizeMs: 200 } }))).toBe(granularKey);
   } finally { sampler.dispose(); drum.dispose(); }
 });

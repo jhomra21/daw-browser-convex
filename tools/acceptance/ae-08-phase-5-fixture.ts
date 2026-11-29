@@ -67,7 +67,7 @@ export const sampledInstrumentParams = (kind: "sampler" | "drum-rack" | "granula
   if (kind === "granular") return { ...createDefaultGranularParams(), position: 0.5, spray: 0, reverseProbability: 0, freeze: true, densityHz: change.densityHz ?? 40, zone }
   const rack = assignSampleToDrumRackPad(createDefaultDrumRackParams(), "pad-36", sample)
 
-  return { ...rack, pads: rack.pads.map((pad) => pad.id === "pad-36" ? { ...pad, startSec: 0, endSec: asset.durationSec, gain: change.gain ?? 1 } : pad) }
+  return { ...rack, pads: rack.pads.map((pad) => pad.id === "pad-36" ? { ...pad, startSec: 0, endSec: asset.durationSec, gainDb: 20 * Math.log10(change.gain ?? 1) } : pad) }
 }
 
 // What the UI helpers use of the context.

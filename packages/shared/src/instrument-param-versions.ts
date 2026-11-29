@@ -1,7 +1,7 @@
 import type { InstrumentKind } from './instrument-params'
 import type { JsonValue } from './json-value'
 import { migrateParamsStepwise, type ParamsVersioning } from './params-versioning'
-import { migrateDrumRackParamsV1, migrateDrumRackParamsV2, migrateDrumRackParamsV3 } from './drum-rack-params'
+import { migrateDrumRackParamsV1, migrateDrumRackParamsV2, migrateDrumRackParamsV3, migrateDrumRackParamsV4 } from './drum-rack-params'
 import { migrateSamplerParamsV1, migrateSamplerParamsV2 } from './sampler-params'
 import { synthResonanceForOldQ } from './synth-filter'
 import { migrateSynthParamsV1, migrateSynthParamsV2, migrateSynthParamsV3, migrateSynthParamsV4, migrateSynthParamsV5, migrateSynthParamsV6 } from './synth-params'
@@ -14,7 +14,7 @@ export type VersionedInstrumentKind = InstrumentKind | 'arpeggiator'
 export const INSTRUMENT_PARAMS_VERSION: Readonly<Record<VersionedInstrumentKind, number>> = {
   synth: 7,
   sampler: 3,
-  'drum-rack': 4,
+  'drum-rack': 5,
   granular: 1,
   arpeggiator: 1,
 }
@@ -26,7 +26,7 @@ export const INSTRUMENT_PARAMS_VERSIONING: InstrumentParamsVersioning = {
   migrations: {
     // Synth v1 is the wave1/wave2/attackMs/releaseMs morph; rows written before versions existed hold either morph, so the step tells them apart.
     sampler: { 1: migrateSamplerParamsV1, 2: migrateSamplerParamsV2 },
-    'drum-rack': { 1: migrateDrumRackParamsV1, 2: migrateDrumRackParamsV2, 3: migrateDrumRackParamsV3 },
+    'drum-rack': { 1: migrateDrumRackParamsV1, 2: migrateDrumRackParamsV2, 3: migrateDrumRackParamsV3, 4: migrateDrumRackParamsV4 },
     synth: { 1: migrateSynthParamsV1, 2: migrateSynthParamsV2, 3: migrateSynthParamsV3, 4: migrateSynthParamsV4, 5: migrateSynthParamsV5, 6: migrateSynthParamsV6 },
   },
   // Lanes of the old Q (the id stays 'filter.q', it now carries Resonance) move to the knob with the same peak.

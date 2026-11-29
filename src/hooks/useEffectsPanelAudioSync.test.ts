@@ -1651,7 +1651,7 @@ test("3B0 drum rack edit never uses the synth callback leg", async () => {
   const pad = params.pads[0];
 
   if (!pad) throw new Error("Default drum rack has no pad");
-  device.drumRack.updatePad(pad.id, { gain: 0.4 });
+  device.drumRack.updatePad(pad.id, { gainDb: -8 });
   await device.flushPending();
   expect([preview, flush, synth]).toEqual([0, 0, 0]);
   // Current product still invokes allocateProcessorEdit for sampled content. The real registry rejects it;

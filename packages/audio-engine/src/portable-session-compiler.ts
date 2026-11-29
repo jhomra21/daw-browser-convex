@@ -12,6 +12,7 @@ import {
   type AudioCoreSynthState,
 } from '../../audio-core-contract/src/index'
 import {
+  drumRackGainFromDb,
   normalizeDrumRackParams,
   normalizeGranularParams,
   normalizeSamplerParams,
@@ -309,8 +310,10 @@ export const compilePortableDrumRackConfiguration = (
     return asset ? [{ pad, sample: pad.sample, asset }] : []
   })
 
+  const anySolo = params.pads.some((pad) => pad.solo && !pad.mute)
+
   const zones: AudioCoreSampleZone[] = validatedPads.flatMap(({ pad, sample, asset }) => {
-    if (pad.mute) return []
+    if (pad.mute || (anySolo && !pad.solo)) return []
     const startFrame = frameAt(pad.startSec, asset.decoded.sampleRateHz)
     const endFrame = Math.min(asset.decoded.frameCount, frameAt(pad.endSec ?? sample.source.durationSec, asset.decoded.sampleRateHz))
 
@@ -323,8 +326,11 @@ export const compilePortableDrumRackConfiguration = (
       velocityLow: 1,
       velocityHigh: 127,
       rootNote: pad.note,
-      tuneCents: pad.transpose * 100,
-      gain: pad.gain,
+      tuneCents: pad.transpose * 100 + pad.detuneCents,
+      gain: drumRackGainFromDb(pad.gainDb),
+      padEnvelope: { attackMs: pad.attackMs, holdMs: pad.holdMs ?? null, decayMs: pad.decayMs },
+      velocityFloor: 1 - pad.velocityToVolume,
+      reverse: pad.reverse,
       pan: pad.pan,
       roundRobinGroup: 0,
       roundRobinIndex: 0,

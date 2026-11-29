@@ -2,14 +2,21 @@ import { createEffect, createSignal, For, Show, type Component, untrack, onSettl
 import { drawWaveformSignal } from "@daw-browser/waveforms/draw-waveform-signal";
 import { loadWaveformSourceData } from "@daw-browser/waveforms/select-waveform-window";
 import type { WaveformSourceData } from "@daw-browser/waveforms/types";
-import { formatDeviceFrequency } from "~/lib/device-value-format";
+import { formatDeviceDb, formatDeviceFrequency, formatDeviceMilliseconds, formatDevicePercent } from "~/lib/device-value-format";
 import { resolveWaveformPaintStyle } from "~/lib/waveform-style";
 import {
   sampledInstrumentRegion,
   sampledInstrumentRegionIdentity,
 } from "@daw-browser/audio-engine/sampled-instrument-region";
 import {
+  DRUM_RACK_ATTACK_MS_MAX,
+  DRUM_RACK_DECAY_MS_MAX,
+  DRUM_RACK_DECAY_MS_MIN,
+  DRUM_RACK_DETUNE_CENTS_MAX,
   DRUM_RACK_FIRST_NOTE,
+  DRUM_RACK_GAIN_DB_MAX,
+  DRUM_RACK_GAIN_DB_MIN,
+  DRUM_RACK_HOLD_MS_MAX,
   DRUM_RACK_MAX_WINDOW_START,
   DRUM_RACK_PAD_COUNT,
   DRUM_RACK_WINDOW_PADS,
@@ -522,15 +529,15 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                 <div class="grid grid-cols-4 items-start gap-1 px-1 pt-3">
                   <Knob
                     label="Gain"
-                    valueLabel={pad().gain.toFixed(2)}
-                    value={pad().gain}
-                    resetValue={1}
-                    min={0}
-                    max={2}
-                    step={0.01}
+                    valueLabel={formatDeviceDb(pad().gainDb, 1, true)}
+                    value={pad().gainDb}
+                    resetValue={0}
+                    min={DRUM_RACK_GAIN_DB_MIN}
+                    max={DRUM_RACK_GAIN_DB_MAX}
+                    step={0.1}
                     size={28}
                     disabled={!props.canWrite}
-                    onValueChange={(gain) => props.onUpdatePad(pad().id, { gain })}
+                    onValueChange={(gainDb) => props.onUpdatePad(pad().id, { gainDb })}
                   />
                   <Knob
                     label="Pan"
@@ -558,6 +565,89 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                     disabled={!props.canWrite}
                     onValueChange={(transpose) => props.onUpdatePad(pad().id, { transpose })}
                   />
+                  <Knob
+                    label="Detune"
+                    valueLabel={`${pad().detuneCents > 0 ? "+" : ""}${Math.round(pad().detuneCents)} ct`}
+                    value={pad().detuneCents}
+                    resetValue={0}
+                    min={-DRUM_RACK_DETUNE_CENTS_MAX}
+                    max={DRUM_RACK_DETUNE_CENTS_MAX}
+                    step={1}
+                    bipolar
+                    size={28}
+                    disabled={!props.canWrite}
+                    onValueChange={(detuneCents) => props.onUpdatePad(pad().id, { detuneCents })}
+                  />
+                  <Knob
+                    label="Attack"
+                    valueLabel={formatDeviceMilliseconds(pad().attackMs, 0)}
+                    value={pad().attackMs}
+                    resetValue={0}
+                    min={0}
+                    max={DRUM_RACK_ATTACK_MS_MAX}
+                    step={1}
+                    size={28}
+                    disabled={!props.canWrite}
+                    onValueChange={(attackMs) => props.onUpdatePad(pad().id, { attackMs })}
+                  />
+                  <Knob
+                    label="Hold"
+                    valueLabel={pad().holdMs === undefined ? "∞" : formatDeviceMilliseconds(pad().holdMs ?? 0, 0)}
+                    value={pad().holdMs ?? DRUM_RACK_HOLD_MS_MAX}
+                    resetValue={DRUM_RACK_HOLD_MS_MAX}
+                    min={0}
+                    max={DRUM_RACK_HOLD_MS_MAX}
+                    step={1}
+                    size={28}
+                    disabled={!props.canWrite}
+                    onValueChange={(holdMs) => props.onUpdatePad(pad().id, { holdMs: holdMs >= DRUM_RACK_HOLD_MS_MAX ? undefined : holdMs })}
+                  />
+                  <Knob
+                    label="Decay"
+                    valueLabel={formatDeviceMilliseconds(pad().decayMs, 0)}
+                    value={pad().decayMs}
+                    resetValue={300}
+                    min={DRUM_RACK_DECAY_MS_MIN}
+                    max={DRUM_RACK_DECAY_MS_MAX}
+                    step={1}
+                    size={28}
+                    disabled={!props.canWrite}
+                    onValueChange={(decayMs) => props.onUpdatePad(pad().id, { decayMs })}
+                  />
+                  <Knob
+                    label="Vel>Vol"
+                    valueLabel={formatDevicePercent(pad().velocityToVolume)}
+                    value={pad().velocityToVolume}
+                    resetValue={1}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    size={28}
+                    disabled={!props.canWrite}
+                    onValueChange={(velocityToVolume) => props.onUpdatePad(pad().id, { velocityToVolume })}
+                  />
+                  <div class="flex flex-col items-center gap-1">
+                    <div class="text-xs font-medium leading-none text-muted-foreground">Solo</div>
+                    <DeviceToggleButton
+                      label={pad().solo ? "On" : "Off"}
+                      ariaLabel={`Solo ${padDisplayName(pad())}: ${pad().solo ? "on" : "off"}`}
+                      active={pad().solo}
+                      disabled={!props.canWrite}
+                      class="w-10"
+                      onClick={() => props.onUpdatePad(pad().id, { solo: !pad().solo })}
+                    />
+                  </div>
+                  <div class="flex flex-col items-center gap-1">
+                    <div class="text-xs font-medium leading-none text-muted-foreground">Reverse</div>
+                    <DeviceToggleButton
+                      label={pad().reverse ? "On" : "Off"}
+                      ariaLabel={`Reverse ${padDisplayName(pad())}: ${pad().reverse ? "on" : "off"}`}
+                      active={pad().reverse}
+                      disabled={!props.canWrite}
+                      class="w-10"
+                      onClick={() => props.onUpdatePad(pad().id, { reverse: !pad().reverse })}
+                    />
+                  </div>
                   <div class="flex flex-col items-center gap-1">
                     <div class="text-xs font-medium leading-none text-muted-foreground">Mute</div>
                     <DeviceToggleButton

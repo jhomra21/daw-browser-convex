@@ -8,8 +8,10 @@ import {
   getDrumRackPadNoteLabel,
   getMidiNoteLabel,
   INSTRUMENT_CONTRACTS,
+  INSTRUMENT_PARAMS_VERSION,
   isInstrumentKind,
   migrateDrumRackParamsV3,
+  migrateDrumRackParamsV4,
   normalizeDrumRackParams,
   serializeDrumRackParams,
   type DrumRackSampleAssignment,
@@ -37,16 +39,16 @@ describe('Drum Rack params', () => {
     })
 
     const stored = { interpolation: 'best', selectedPadId: 'pad-38', pads }
-    const normalized = normalizeDrumRackParams(migrateDrumRackParamsV3(stored))
+    const normalized = normalizeDrumRackParams(migrateDrumRackParamsV4(migrateDrumRackParamsV3(stored)))
 
     expect(normalized.pads).toHaveLength(128)
     expect(normalized.selectedPadId).toBe('pad-38')
     expect(normalized.interpolation).toBe('best')
     expect(normalized.pads.filter((pad) => pad.sample).map((pad) => pad.note)).toEqual([38])
     expect(normalized.pads[38]?.sample?.assetKey).toBe('kick')
-    expect(normalized.pads.filter((pad) => pad.gain === 1.5).map((pad) => pad.note)).toEqual(Array.from({ length: 16 }, (_, index) => 36 + index))
+    expect(normalized.pads.filter((pad) => pad.gainDb === 20 * Math.log10(1.5)).map((pad) => pad.note)).toEqual(Array.from({ length: 16 }, (_, index) => 36 + index))
     expect(normalized.pads[42]?.chokeGroup).toBe(3)
-    expect(normalized.pads[35]?.gain).toBe(1)
+    expect(normalized.pads[35]?.gainDb).toBe(0)
     expect(migrateDrumRackParamsV3('nothing')).toBe('nothing')
   })
 
@@ -57,9 +59,15 @@ describe('Drum Rack params', () => {
         id: '',
         note: 999,
         name: '',
-        gain: 99,
+        gainDb: 99,
         pan: -99,
         transpose: 99,
+        detuneCents: -99,
+        attackMs: -5,
+        decayMs: 0,
+        velocityToVolume: 9,
+        solo: true,
+        reverse: true,
         startSec: -1,
         endSec: -2,
         mute: true,
@@ -79,14 +87,34 @@ describe('Drum Rack params', () => {
       note: 36,
       name: undefined,
       sample: undefined,
-      gain: 2,
+      gainDb: 24,
       pan: -1,
       transpose: 48,
+      detuneCents: -50,
       startSec: 0,
       endSec: undefined,
       mute: true,
+      solo: true,
       chokeGroup: 16, envelopeMode: 'gate',
+      attackMs: 0,
+      holdMs: undefined,
+      decayMs: 1,
+      reverse: true,
+      velocityToVolume: 1,
     })
+  })
+
+  test('the v4 to v5 step moves linear gain to the same level in dB', () => {
+    const migrated = migrateDrumRackParamsV4({ pads: [{ gain: 1 }, { gain: 0.5 }, { gain: 2 }, { gain: 0 }, { id: 'x' }] })
+    const gains = normalizeDrumRackParams(migrated).pads.slice(0, 5).map((pad) => pad.gainDb)
+
+    expect(gains[0]).toBe(0)
+    expect(gains[1]).toBeCloseTo(20 * Math.log10(0.5), 12)
+    expect(gains[2]).toBeCloseTo(20 * Math.log10(2), 12)
+    expect(gains[3]).toBe(-70)
+    expect(gains[4]).toBe(0)
+    expect(migrateDrumRackParamsV4('nothing')).toBe('nothing')
+    expect(INSTRUMENT_PARAMS_VERSION['drum-rack']).toBe(5)
   })
 
   test('a pad plays its sample out (Trigger) unless it is set to Gate', () => {

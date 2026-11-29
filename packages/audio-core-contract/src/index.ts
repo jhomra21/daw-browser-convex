@@ -483,6 +483,7 @@ export type AudioCoreSampleZone = {
   loopEndFrame: number
   crossfadeFrameCount: number
   chokeGroup: number
+  envelopeMode: 'trigger' | 'gate'
 }
 
 export type AudioCoreSamplerState = {
@@ -525,7 +526,7 @@ const isNonnegativeSafeInteger = (value: JsonValue): value is number =>
 
 const isAudioCoreSampleZone = <Value>(value: Value, drumRack: boolean): value is Value & AudioCoreSampleZone =>
   isRecord(value)
-  && hasOnlyKeys(value, ['assetId', 'keyLow', 'keyHigh', 'velocityLow', 'velocityHigh', 'rootNote', 'tuneCents', 'gain', 'pan', 'roundRobinGroup', 'roundRobinIndex', 'playbackMode', 'startFrame', 'endFrame', 'loopStartFrame', 'loopEndFrame', 'crossfadeFrameCount', 'chokeGroup'])
+  && hasOnlyKeys(value, ['assetId', 'keyLow', 'keyHigh', 'velocityLow', 'velocityHigh', 'rootNote', 'tuneCents', 'gain', 'pan', 'roundRobinGroup', 'roundRobinIndex', 'playbackMode', 'startFrame', 'endFrame', 'loopStartFrame', 'loopEndFrame', 'crossfadeFrameCount', 'chokeGroup', 'envelopeMode'])
   && isJsonString(value.assetId) && value.assetId.length > 0
   && isFiniteNumber(value.keyLow) && Number.isInteger(value.keyLow) && value.keyLow >= 0 && value.keyLow <= 127
   && isFiniteNumber(value.keyHigh) && Number.isInteger(value.keyHigh) && value.keyHigh >= value.keyLow && value.keyHigh <= 127
@@ -543,6 +544,7 @@ const isAudioCoreSampleZone = <Value>(value: Value, drumRack: boolean): value is
   && isNonnegativeSafeInteger(value.crossfadeFrameCount)
   && value.crossfadeFrameCount <= Math.floor((value.loopEndFrame - value.loopStartFrame) / 2)
   && isNonnegativeSafeInteger(value.chokeGroup)
+  && (value.envelopeMode === 'gate' || (value.envelopeMode === 'trigger' && value.playbackMode === 'one-shot'))
   && (!drumRack || (value.keyLow === value.keyHigh && value.roundRobinGroup === 0))
 
 const isAudioCoreSamplerState = <Value>(
@@ -723,6 +725,7 @@ export const encodeAudioCoreInstrumentState = (
     zoneView.setFloat32(offset + 36, zone.pan, true)
     const tail = [zone.roundRobinGroup, zone.roundRobinIndex, zone.playbackMode === 'one-shot' ? 0 : zone.playbackMode === 'forward-loop' ? 1 : 2, zone.startFrame, zone.endFrame, zone.loopStartFrame, zone.loopEndFrame, zone.crossfadeFrameCount, zone.chokeGroup]
     tail.forEach((value, integerIndex) => zoneView.setUint32(offset + 40 + integerIndex * 4, value, true))
+    zoneView.setUint32(offset + 76, zone.envelopeMode === 'trigger' ? 1 : 0, true)
   })
 
   return { state: binaryState, zones }

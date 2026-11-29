@@ -234,6 +234,7 @@ const samplerZone = (
       )
       : 0,
     chokeGroup: zone.chokeGroup,
+    envelopeMode: zone.envelopeMode,
   }
 }
 
@@ -331,6 +332,7 @@ export const compilePortableDrumRackConfiguration = (
       loopEndFrame: startFrame,
       crossfadeFrameCount: 0,
       chokeGroup: pad.chokeGroup,
+      envelopeMode: pad.envelopeMode,
     }]
   })
 
@@ -363,7 +365,8 @@ export const compilePortableDrumRackConfiguration = (
       lfoFilterHz: 0,
       lfoAmplitude: 0,
       lfoPan: 0,
-      retrigger: false,
+      // A pad is one voice: hitting it again fades its previous hit over the retrigger fade.
+      retrigger: true,
       zones,
     },
   }

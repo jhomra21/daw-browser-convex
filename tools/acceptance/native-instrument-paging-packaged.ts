@@ -318,7 +318,7 @@ const instrumentParams = (device: Device, asset: { id: string; name: string; dur
     startSec: 0,
     endSec: asset.durationSec,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   if (device === "sampler") return { ...createDefaultSamplerParams(), maxDecodedBytes: 1_073_741_824, zones: [zone] }

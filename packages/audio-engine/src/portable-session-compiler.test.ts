@@ -68,7 +68,7 @@ const samplerZone: SamplerZone = {
   loopStartSec: 0.2,
   loopEndSec: 0.6,
   crossfadeSec: 0,
-  chokeGroup: 4,
+  chokeGroup: 4, envelopeMode: 'gate' as const,
 }
 
 test('accepts the fixture-proven portable Reverb capacity and rejects the next processor', () => {
@@ -190,7 +190,7 @@ test('compiles browser sampler controls and exact registered asset metadata into
       loopStartFrame: 9_600,
       loopEndFrame: 28_800,
       roundRobinGroup: 1,
-      chokeGroup: 4,
+      chokeGroup: 4, envelopeMode: 'gate' as const,
     }],
   })
 })
@@ -210,14 +210,14 @@ test('compiles browser drum transpose and 6ms choke state into exact-key portabl
       transpose: 12,
       startSec: 0.25,
       endSec: 0.5,
-      chokeGroup: 2,
+      chokeGroup: 2, envelopeMode: 'gate' as const,
     }],
   }, assets)
 
   expect(state.state).toMatchObject({
     kind: 'drum-rack',
     ampReleaseMs: 6,
-    retrigger: false,
+    retrigger: true,
     zones: [{
       assetId: 'asset:kick:7',
       keyLow: 36,
@@ -226,9 +226,35 @@ test('compiles browser drum transpose and 6ms choke state into exact-key portabl
       tuneCents: 1200,
       startFrame: 12_000,
       endFrame: 24_000,
-      chokeGroup: 2,
+      chokeGroup: 2, envelopeMode: 'gate' as const,
     }],
   })
+})
+
+test('compiles a pad and a one-shot zone as Trigger by default and a gated pad as Gate', () => {
+  const params = createDefaultDrumRackParams()
+  const [first, second] = params.pads
+
+  if (!first || !second) throw new Error('Expected default drum pads.')
+
+  const drums = compilePortableDrumRackConfiguration('track-a', 'drums:modes', {
+    ...params,
+    pads: [{ ...first, sample }, { ...second, sample, envelopeMode: 'gate' }],
+  }, assets).state
+
+  expect(drums.zones.map((zone) => zone.envelopeMode)).toEqual(['trigger', 'gate'])
+
+  const sampler = compilePortableSamplerConfiguration('track-a', 'sampler:modes', {
+    ...createDefaultSamplerParams(),
+    zones: [
+      { ...samplerZone, playbackMode: 'one-shot', loopStartSec: undefined, loopEndSec: undefined, envelopeMode: 'trigger' },
+      { ...samplerZone, playbackMode: 'one-shot', loopStartSec: undefined, loopEndSec: undefined, envelopeMode: 'gate' },
+      { ...samplerZone, playbackMode: 'forward-loop', envelopeMode: 'trigger' },
+    ],
+  }, assets).state
+
+  expect(sampler.zones.map((zone) => zone.envelopeMode)).toEqual(['trigger', 'gate', 'gate'])
+  expect(isAudioCoreSamplerInstrumentState(sampler)).toBe(true)
 })
 
 test('compiles one-shot sampler and drum zones with a start offset into states the graph contract accepts', () => {
@@ -259,7 +285,7 @@ test('compiles one-shot sampler and drum zones with a start offset into states t
 
   const drums = compilePortableDrumRackConfiguration('track-a', 'drums:one-shot', {
     ...params,
-    pads: [{ ...pad, sample, note: 36, transpose: 0, startSec: 0.25, endSec: 0.5, chokeGroup: 0 }],
+    pads: [{ ...pad, sample, note: 36, transpose: 0, startSec: 0.25, endSec: 0.5, chokeGroup: 0, envelopeMode: 'gate' as const }],
   }, assets).state
 
   expect(isAudioCoreDrumRackState(drums)).toBe(true)

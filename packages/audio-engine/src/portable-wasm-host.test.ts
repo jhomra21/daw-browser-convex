@@ -1430,7 +1430,7 @@ const heldSampler = (
   zones: heldNoteKeys.map((key) => ({
     assetId: 'held-sine', keyLow: key, keyHigh: key, velocityLow: 1, velocityHigh: 127, rootNote: key, tuneCents: 0, gain: zoneGain, pan: 0,
     roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'forward-loop', startFrame: 0, endFrame: sineFrames,
-    loopStartFrame: 0, loopEndFrame: sineFrames, crossfadeFrameCount: 0, chokeGroup: 0,
+    loopStartFrame: 0, loopEndFrame: sineFrames, crossfadeFrameCount: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
   })),
 })
 
@@ -1450,8 +1450,8 @@ const playDragged = async (
   expect(await host.initialize({ wasmBytes: await Bun.file(wasmUrl).arrayBuffer(), contractHash: 'test-contract', maxFramesPerBlock: 128 })).toBe(true)
 
   if (paddingByte) {
-    // Sets the padding of every state the host hands the core (a granular state's bytes 4..8 and 60..64, each sample zone's
-    // last four) before each configuration: a heap's leftovers, or a clean heap.
+    // Sets the padding of every state the host hands the core (a granular state's bytes 4..8 and 60..64) before each
+    // configuration: a heap's leftovers, or a clean heap. A sample zone has none left: its last four bytes are the envelope mode.
     let configurations = 0
 
     const pad = (bytes: Uint8Array, offsets: readonly number[]) => {
@@ -1464,14 +1464,6 @@ const playDragged = async (
       pad(new Uint8Array(host.memory.buffer, state, 64), [4, 5, 6, 7, 60, 61, 62, 63])
 
       return configureGranular(node, state)
-    }
-
-    const configureSampler = host.samplerConfigure
-    host.samplerConfigure = (node: bigint, state: number, zones: number) => {
-      const zoneCount = new DataView(host.memory.buffer).getUint32(state + 4, true)
-      pad(new Uint8Array(host.memory.buffer, zones, zoneCount * 80), Array.from({ length: zoneCount * 4 }, (_, index) => Math.floor(index / 4) * 80 + 76 + index % 4))
-
-      return configureSampler(node, state, zones)
     }
   }
 

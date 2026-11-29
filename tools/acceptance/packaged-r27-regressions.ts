@@ -427,7 +427,7 @@ const deviceParams = (kind: "sampler" | "drum-rack" | "granular", asset: { id: s
   const zone = {
     id: `r27-${kind}-zone`, sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,
     rootNote: 60, tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-    playbackMode: "one-shot", startSec: 0, endSec: asset.durationSec, crossfadeSec: 0, chokeGroup: 0,
+    playbackMode: "one-shot", startSec: 0, endSec: asset.durationSec, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   if (kind === "sampler") return { ...createDefaultSamplerParams(), maxDecodedBytes: 1_073_741_824, zones: [zone] }

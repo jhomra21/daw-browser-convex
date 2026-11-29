@@ -222,15 +222,18 @@ const samplerZone = z.object({
   pan: finiteNumber, roundRobinGroup: finiteNumber, roundRobinIndex: finiteNumber,
   playbackMode: z.enum(['one-shot', 'forward-loop', 'crossfade-loop']), startSec: finiteNumber,
   endSec: finiteNumber.optional(), loopStartSec: finiteNumber.optional(), loopEndSec: finiteNumber.optional(),
-  crossfadeSec: finiteNumber, chokeGroup: finiteNumber,
+  crossfadeSec: finiteNumber, chokeGroup: finiteNumber, envelopeMode: z.enum(['trigger', 'gate']),
 }).strict()
+
+// A granular source zone predates the envelope mode and never uses it.
+const granularZone = samplerZone.partial({ envelopeMode: true })
 
 const samplerEnvelope = z.object({
   attackSec: finiteNumber, decaySec: finiteNumber, sustain: finiteNumber, releaseSec: finiteNumber, amount: finiteNumber,
 }).strict()
 
 const sampler = z.object({
-  version: z.literal(1), zones: z.array(samplerZone), ampEnvelope: samplerEnvelope, filterEnvelope: samplerEnvelope,
+  version: z.literal(2), zones: z.array(samplerZone), ampEnvelope: samplerEnvelope, filterEnvelope: samplerEnvelope,
   filterMode: z.enum(['lowpass', 'highpass', 'bandpass', 'notch']), filterFrequencyHz: finiteNumber,
   filterQ: finiteNumber, lfo: z.object({
     enabled: z.boolean(), frequencyHz: finiteNumber, pitchCents: finiteNumber, filterHz: finiteNumber,
@@ -240,7 +243,7 @@ const sampler = z.object({
 }).strict()
 
 const granular = z.object({
-  version: z.literal(1), zone: samplerZone.optional(), grainSizeMs: finiteNumber, densityHz: finiteNumber,
+  version: z.literal(1), zone: granularZone.optional(), grainSizeMs: finiteNumber, densityHz: finiteNumber,
   position: finiteNumber, spray: finiteNumber, pitchSemitones: finiteNumber, reverseProbability: finiteNumber,
   'windowShape': z.enum(['hann', 'tukey', 'gaussian']), stereoSpread: finiteNumber, freeze: z.boolean(),
   seed: finiteNumber, maxGrains: finiteNumber, maxDecodedBytes: finiteNumber,
@@ -250,7 +253,7 @@ const drumRack = z.object({
   pads: z.array(z.object({
     id: identifier, note: finiteNumber, name: z.string().optional(), sample: sample.optional(), gain: finiteNumber,
     pan: finiteNumber, transpose: finiteNumber, startSec: finiteNumber, endSec: finiteNumber.optional(),
-    mute: z.boolean(), chokeGroup: finiteNumber,
+    mute: z.boolean(), chokeGroup: finiteNumber, envelopeMode: z.enum(['trigger', 'gate']),
   }).strict()),
   selectedPadId: identifier.optional(),
 }).strict()

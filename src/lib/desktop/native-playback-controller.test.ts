@@ -6660,7 +6660,7 @@ const sampledNativeInput = (kind: 'sampler' | 'granular' | 'drum-rack', seconds 
 
   const zone: SamplerZone = { id: 'zone', sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,
     rootNote: 60, tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-    playbackMode: 'one-shot', startSec: 0, endSec: seconds, crossfadeSec: 0, chokeGroup: 0 }
+    playbackMode: 'one-shot', startSec: 0, endSec: seconds, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const }
 
   const instrument: TrackInstrumentParams = kind === 'sampler'
     ? { kind, instanceId: 'sampled', params: { ...createDefaultSamplerParams(), zones: [zone] } }
@@ -6739,7 +6739,7 @@ const multiZoneSamplerInput = (zoneCounts: readonly number[]): LivePlaybackSnaps
       sample: { assetKey: `instrument-${track}-${index}`, url: `/sample-${track}-${index}.wav`, sourceKind: 'upload',
         source: { durationSec: 0.01, sampleRate: 48_000, channelCount: 2 } },
       keyLow: index, keyHigh: index, velocityLow: 1, velocityHigh: 127, rootNote: index, tuneCents: 0, gain: 1, pan: 0,
-      roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, endSec: 0.01, crossfadeSec: 0, chokeGroup: 0 }))
+      roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, endSec: 0.01, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const }))
 
     const instrument: TrackInstrumentParams = { kind: 'sampler', instanceId: `sampled-${track}`,
       params: { ...createDefaultSamplerParams(), zones } }

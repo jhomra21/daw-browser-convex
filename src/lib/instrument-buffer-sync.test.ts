@@ -84,7 +84,7 @@ const zone = {
   playbackMode: "one-shot" as const,
   startSec: 0,
   crossfadeSec: 0,
-  chokeGroup: 0,
+  chokeGroup: 0, envelopeMode: 'gate' as const,
 };
 
 const originalFetch = globalThis.fetch;

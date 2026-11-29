@@ -38,7 +38,7 @@ describe('Drum Rack params', () => {
         startSec: -1,
         endSec: -2,
         mute: true,
-        chokeGroup: 99,
+        chokeGroup: 99, envelopeMode: 'gate',
         sample: {
           assetKey: '',
           url: 'https://example.com/kick.wav',
@@ -60,8 +60,15 @@ describe('Drum Rack params', () => {
       startSec: 0,
       endSec: undefined,
       mute: true,
-      chokeGroup: 16,
+      chokeGroup: 16, envelopeMode: 'gate',
     })
+  })
+
+  test('a pad plays its sample out (Trigger) unless it is set to Gate', () => {
+    const normalized = normalizeDrumRackParams({ pads: [{}, { envelopeMode: 'gate' }, { envelopeMode: 'nonsense' }] })
+
+    expect(createDefaultDrumRackParams().pads.every((pad) => pad.envelopeMode === 'trigger')).toBe(true)
+    expect(normalized.pads.slice(0, 3).map((pad) => pad.envelopeMode)).toEqual(['trigger', 'gate', 'trigger'])
   })
 
   test('keeps canonical pad ids and notes during normalization', () => {

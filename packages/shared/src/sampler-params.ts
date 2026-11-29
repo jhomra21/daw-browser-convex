@@ -1,10 +1,13 @@
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonObject, type JsonValue } from './json-value'
 import type { DrumRackPadSample } from './drum-rack-params'
 
-const SAMPLER_STATE_VERSION = 1
+const SAMPLER_STATE_VERSION = 2
 export const MAX_SAMPLED_INSTRUMENT_VOICES = 32
 
 export type SamplerPlaybackMode = 'one-shot' | 'forward-loop' | 'crossfade-loop'
+
+// Gate releases at note-off; Trigger plays a one-shot zone out (Ableton's One-Shot and Drum Sampler envelope modes). A loop always releases.
+export type SamplerEnvelopeMode = 'trigger' | 'gate'
 
 export type SamplerFilterMode = 'lowpass' | 'highpass' | 'bandpass' | 'notch'
 
@@ -47,6 +50,7 @@ export type SamplerZone = {
   loopEndSec?: number
   crossfadeSec: number
   chokeGroup: number
+  envelopeMode: SamplerEnvelopeMode
 }
 
 export type SamplerParams = {
@@ -143,6 +147,7 @@ const normalizeZone = (value: JsonValue, index: number): SamplerZone | undefined
     loopEndSec: mode === 'one-shot' ? undefined : loopEndSec,
     crossfadeSec: mode === 'crossfade-loop' ? clamp(finite(value.crossfadeSec, 0.01), 0, maxCrossfade) : 0,
     chokeGroup: Math.round(clamp(finite(value.chokeGroup, 0), 0, 128)),
+    envelopeMode: mode === 'one-shot' && value.envelopeMode !== 'gate' ? 'trigger' : 'gate',
   }
 }
 
@@ -191,5 +196,18 @@ export function normalizeSamplerParams(input: SamplerParamsInput): SamplerParams
     maxDecodedBytes: Math.round(clamp(finite(input.maxDecodedBytes, defaults.maxDecodedBytes), 1024 * 1024, 2 * 1024 * 1024 * 1024)),
   }
 }
+
+/** The v1 -> v2 step: one-shot zones play out (Trigger), loop zones keep releasing at note-off (Gate). */
+export const migrateSamplerParamsV1 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) && Array.isArray(params.zones)
+    ? {
+      ...params,
+      version: SAMPLER_STATE_VERSION,
+      zones: params.zones.map((zone) => (
+        isJsonObject(zone) ? { envelopeMode: zone.playbackMode === 'forward-loop' || zone.playbackMode === 'crossfade-loop' ? 'gate' : 'trigger', ...zone } : zone
+      )),
+    }
+    : params
+)
 
 export const serializeSamplerParams = (params: SamplerParams): string => JSON.stringify(params)

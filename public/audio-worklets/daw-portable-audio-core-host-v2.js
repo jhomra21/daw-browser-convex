@@ -1915,6 +1915,7 @@ export class DawPortableAudioCoreHost {
       view.setFloat32(offset - allocation + 36, zone.pan, true)
       ;[zone.roundRobinGroup, zone.roundRobinIndex, zone.playbackMode === 'one-shot' ? 0 : zone.playbackMode === 'forward-loop' ? 1 : 2, zone.startFrame, zone.endFrame, zone.loopStartFrame, zone.loopEndFrame, zone.crossfadeFrameCount, zone.chokeGroup]
         .forEach((value, integerIndex) => view.setUint32(offset - allocation + 40 + integerIndex * 4, value, true))
+      view.setUint32(offset - allocation + 76, zone.envelopeMode === 'trigger' ? 1 : 0, true)
     }
 
     const result = this.samplerConfigure(node, allocation, allocation + 88) === 0

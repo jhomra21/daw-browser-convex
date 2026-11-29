@@ -1929,7 +1929,7 @@ test('P1 a Sampler zone edit and a sample swap with real buffers are adopted on 
     params: { ...createDefaultSamplerParams(), zones: [{
       id: 'zone', keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127, rootNote: 60, tuneCents: 0, gain: 1, pan: 0,
       // A one-shot zone with a start offset is supported (9a532e9f).
-      roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0,
+      roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
       sample: { assetKey, url: `local-asset:${assetKey}`, sourceKind: 'upload', source: { durationSec: 1, sampleRate: 48_000, channelCount: 1 } },
       ...zone,
     }] },
@@ -4334,7 +4334,7 @@ type E9State = {
 
 const e9Zone = (assetKey: string): SamplerZone => ({
   id: 'zone', keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127, rootNote: 60, tuneCents: 0, gain: 1, pan: 0,
-  roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0,
+  roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
   sample: { assetKey, url: `local-asset:${assetKey}`, sourceKind: 'upload', source: d9Source },
 })
 

@@ -251,10 +251,40 @@ describe('synth v6 to v7 (Transpose, Note PB, PB Range)', () => {
   })
 })
 
+describe('sampler and drum rack params v2', () => {
+  const zone = (playbackMode: string) => ({ id: playbackMode, playbackMode, chokeGroup: 0 })
+
+  it('plays one-shot zones out (Trigger) and keeps loop zones releasing at note-off (Gate)', () => {
+    const migrated = migrateInstrumentParams('sampler', { version: 1, zones: [zone('one-shot'), zone('forward-loop'), zone('crossfade-loop')] }, 1)
+
+    expect(migrated).toMatchObject({
+      version: 2,
+      zones: [{ envelopeMode: 'trigger' }, { envelopeMode: 'gate' }, { envelopeMode: 'gate' }],
+    })
+  })
+
+  it('keeps an envelope mode a row already holds', () => {
+    expect(migrateInstrumentParams('sampler', { version: 1, zones: [{ ...zone('one-shot'), envelopeMode: 'gate' }] }, 1)).toMatchObject({ zones: [{ envelopeMode: 'gate' }] })
+    expect(migrateInstrumentParams('drum-rack', { pads: [{ id: 'a', envelopeMode: 'gate' }] }, 1)).toMatchObject({ pads: [{ envelopeMode: 'gate' }] })
+  })
+
+  it('makes every drum pad Trigger', () => {
+    expect(migrateInstrumentParams('drum-rack', { pads: [{ id: 'a' }, { id: 'b' }], selectedPadId: 'a' }, 1)).toEqual({
+      pads: [{ envelopeMode: 'trigger', id: 'a' }, { envelopeMode: 'trigger', id: 'b' }],
+      selectedPadId: 'a',
+    })
+  })
+
+  it('passes params it cannot read through', () => {
+    expect(migrateInstrumentParams('sampler', 'nothing', 1)).toBe('nothing')
+    expect(migrateInstrumentParams('drum-rack', { pads: 3 }, 1)).toEqual({ pads: 3 })
+  })
+})
+
 describe('instrument automation value versions', () => {
   const lanes = [
     ['synth', synthAutomationKey('t', 'i', 'output.gain'), 7],
-    ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 1],
+    ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 2],
     ['granular', granularAutomationKey('t', 'i', 'position'), 1],
   ] as const
 

@@ -640,7 +640,7 @@ const sampledFx = () => {
 
   const zone: SamplerZone = { id: 'zone', sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,
     rootNote: 60, tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-    playbackMode: 'one-shot', startSec: 0, endSec: 8, crossfadeSec: 0, chokeGroup: 0 }
+    playbackMode: 'one-shot', startSec: 0, endSec: 8, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const }
 
   const instrument: TrackInstrumentParams = sampledKind === 'sampler'
     ? { kind: 'sampler', instanceId: 'sampled', params: { ...createDefaultSamplerParams(), zones: [zone] } }

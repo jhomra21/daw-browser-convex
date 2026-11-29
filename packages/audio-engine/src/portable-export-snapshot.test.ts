@@ -162,7 +162,7 @@ test('localizes bounded sampled instrument regions for portable compilation', ()
       startSec: 0.5,
       endSec: 1,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     }],
   }
 
@@ -270,7 +270,7 @@ test('collects localized drum-rack and granular metadata while preserving portab
       loopStartSec: 0.375,
       loopEndSec: 0.625,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     },
   }
 
@@ -399,7 +399,7 @@ test('rejects metadata-mode instrument dimensions conflicting with a registered 
       startSec: 0,
       endSec: 1,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     }],
   }
 

@@ -387,7 +387,7 @@ const sampledZone = (assetKey: string, startSec = 0, endSec = 1): SamplerParams[
   startSec,
   endSec,
   crossfadeSec: 0,
-  chokeGroup: 0,
+  chokeGroup: 0, envelopeMode: 'gate' as const,
 });
 
 const decodePages = async function* (

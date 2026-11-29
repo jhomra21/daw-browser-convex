@@ -77,7 +77,7 @@ const zone: SamplerZone = {
   playbackMode: 'one-shot',
   startSec: 0,
   crossfadeSec: 0,
-  chokeGroup: 0,
+  chokeGroup: 0, envelopeMode: 'gate' as const,
 }
 
 const samplerParams = (zones: readonly SamplerZone[]) => {

@@ -2,6 +2,7 @@ import {
   normalizeAudioSourceMetadataPatch,
   type AudioSourceKind,
 } from './audio-source-rules'
+import type { SamplerEnvelopeMode } from './sampler-params'
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue } from './json-value'
 
 export type DrumRackPadSample = {
@@ -28,6 +29,8 @@ export type DrumRackPadParams = {
   endSec?: number
   mute: boolean
   chokeGroup: number
+  // Trigger plays the pad's sample out after the note ends; Gate releases at note-off.
+  envelopeMode: SamplerEnvelopeMode
 }
 
 export type DrumRackParams = {
@@ -55,6 +58,10 @@ function clamp(value: number, min: number, max: number): number {
 
 function readFiniteNumber(value: JsonValue | undefined): number | undefined {
   return isJsonNumber(value) && Number.isFinite(value) ? value : undefined
+}
+
+function normalizeEnvelopeMode(value: JsonValue | undefined): SamplerEnvelopeMode {
+  return value === 'gate' ? 'gate' : 'trigger'
 }
 
 function normalizePadSample(input: JsonValue | undefined): DrumRackPadSample | undefined {
@@ -109,6 +116,7 @@ export function createDefaultDrumRackPad(index: number): DrumRackPadParams {
     startSec: 0,
     mute: false,
     chokeGroup: 0,
+    envelopeMode: 'trigger',
   }
 }
 
@@ -187,6 +195,7 @@ export function normalizeDrumRackParams(input: DrumRackParamsInput): DrumRackPar
       endSec,
       mute: isJsonBoolean(inputPad?.mute) ? inputPad.mute : defaultPad.mute,
       chokeGroup: Math.round(clamp(readFiniteNumber(inputPad?.chokeGroup) ?? defaultPad.chokeGroup, 0, 16)),
+      envelopeMode: normalizeEnvelopeMode(inputPad?.envelopeMode),
     }
   })
 
@@ -196,6 +205,13 @@ export function normalizeDrumRackParams(input: DrumRackParamsInput): DrumRackPar
 
   return { pads, selectedPadId }
 }
+
+/** The v1 -> v2 step: every pad plays its sample out (Trigger). */
+export const migrateDrumRackParamsV1 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) && Array.isArray(params.pads)
+    ? { ...params, pads: params.pads.map((pad) => (isJsonObject(pad) ? { envelopeMode: 'trigger', ...pad } : pad)) }
+    : params
+)
 
 export function serializeDrumRackParams(params: DrumRackParams): string {
   return JSON.stringify(params)

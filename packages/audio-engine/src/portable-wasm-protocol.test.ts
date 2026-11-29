@@ -862,7 +862,7 @@ test('accepts bounded sampler and drum-rack state DTOs before the worklet', () =
     zones: [{
       assetId: 'asset:1', keyLow: 36, keyHigh: 60, velocityLow: 1, velocityHigh: 127, rootNote: 48,
       tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 1, roundRobinIndex: 0, playbackMode: 'one-shot' as const,
-      startFrame: 0, endFrame: 32, loopStartFrame: 0, loopEndFrame: 0, crossfadeFrameCount: 0, chokeGroup: 0,
+      startFrame: 0, endFrame: 32, loopStartFrame: 0, loopEndFrame: 0, crossfadeFrameCount: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
     }],
   }
 

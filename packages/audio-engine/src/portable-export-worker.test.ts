@@ -18,6 +18,7 @@ import {
 } from './portable-export-worker-protocol'
 import type { PortableExportAsset } from './portable-export-snapshot'
 import { portableWasmCapabilityMatrix } from './backends/portable-wasm-capabilities'
+import { portableWasmMaxAssets } from './portable-wasm-protocol'
 import { installPortableExportWorker } from './portable-export-render-harness'
 import { portableWasmCapabilityMatrix as emittedPortableWasmCapabilityMatrix } from '../../../public/audio-workers/daw-portable-capability-metadata-v1.js'
 
@@ -406,7 +407,7 @@ test('the Worker rejects unsupported snapshots and renders the production Wasm a
 
   const distinctAssetJobId = 5
 
-  const distinctAssets = Array.from({ length: 65 }, (_, index) => ({
+  const distinctAssets = Array.from({ length: portableWasmMaxAssets + 1 }, (_, index) => ({
     ...pagedAsset,
     asset: { ...pagedAsset.asset, assetId: `paged-fixture-${index}` },
   }))

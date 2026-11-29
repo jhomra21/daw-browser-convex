@@ -117,7 +117,8 @@ test('r3 multi-track shared-sample projection preserves fixed pre-r2 output and 
     playbackMode: 'one-shot', startSec: 0, endSec: 0.1, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const }
 
   const secondZone = { ...zone, sample: { ...sample, assetKey: 'second', url: '/second.wav' } }
-  const pad = { ...createDefaultDrumRackParams().pads[0]!, sample, endSec: 0.1 }
+  const pad = { ...createDefaultDrumRackParams().pads[36]!, sample, endSec: 0.1 }
+  const rack = { ...createDefaultDrumRackParams(), pads: createDefaultDrumRackParams().pads.map((candidate) => candidate.id === pad.id ? pad : candidate) }
 
   const fx: ExportFx = {
     masterVolume: 1, masterFxInstances: [], trackFx: {
@@ -125,7 +126,7 @@ test('r3 multi-track shared-sample projection preserves fixed pre-r2 output and 
         samplerBuffers: new Map([['zone', { buffer: shared, sourceStartFrame: 0 }]]) },
       g1: { instances: [], instrument: { kind: 'granular', instanceId: 'g1', params: { ...createDefaultGranularParams(), zone } },
         granularBuffer: { buffer: shared, sourceStartFrame: 0, assetKey: sampledInstrumentRegionIdentity(sample, { sourceStartFrame: 0, sourceEndFrame: 4800 }) } },
-      d1: { instances: [], instrument: { kind: 'drum-rack', instanceId: 'd1', params: { ...createDefaultDrumRackParams(), pads: [pad] } },
+      d1: { instances: [], instrument: { kind: 'drum-rack', instanceId: 'd1', params: rack },
         drumRackBuffers: new Map([[pad.id, { buffer: shared, sourceStartFrame: 0 }]]) },
       s2: { instances: [], instrument: { kind: 'sampler', instanceId: 's2', params: { ...createDefaultSamplerParams(), zones: [secondZone] } },
         samplerBuffers: new Map([['zone', { buffer: shared, sourceStartFrame: 0 }]]) },
@@ -599,8 +600,8 @@ test('exposes localized drum-rack and granular buffers in metadata mode', () => 
 
   const drumParams: DrumRackParams = {
     ...createDefaultDrumRackParams(),
-    pads: createDefaultDrumRackParams().pads.map((pad, index) => index < 2
-      ? { ...pad, sample, startSec: index * 0.5, endSec: (index + 1) * 0.5 }
+    pads: createDefaultDrumRackParams().pads.map((pad) => pad.note === 36 || pad.note === 37
+      ? { ...pad, sample, startSec: (pad.note - 36) * 0.5, endSec: (pad.note - 35) * 0.5 }
       : pad),
   }
 
@@ -723,17 +724,15 @@ test('projects the available Drum Rack pad when another sample is missing', () =
   }
 
   const params = createDefaultDrumRackParams()
-  const firstPad = params.pads[0]
-  const secondPad = params.pads[1]
+  const firstPad = params.pads[36]
+  const secondPad = params.pads[37]
 
   if (!firstPad || !secondPad) throw new Error('Expected default drum pads.')
 
   const drumParams: DrumRackParams = {
     ...params,
-    pads: [
-      { ...firstPad, sample: { ...sample, assetKey: 'missing-pad' } },
-      { ...secondPad, sample },
-    ],
+    pads: params.pads.map((pad) => pad.id === firstPad.id ? { ...firstPad, sample: { ...sample, assetKey: 'missing-pad' } }
+      : pad.id === secondPad.id ? { ...secondPad, sample } : pad),
   }
 
   const fx = localizeInstrumentFx({

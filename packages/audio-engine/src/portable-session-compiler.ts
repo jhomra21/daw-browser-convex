@@ -1,5 +1,7 @@
 import {
   audioCoreContractVersion,
+  audioCoreMaxDrumRackZones,
+  audioCoreMaxSamplerZones,
   type AudioAssetRef,
   type AudioCoreGraphSnapshot,
   type AudioCoreDrumRackState,
@@ -249,7 +251,7 @@ export const compilePortableSamplerConfiguration = (
 
   if (params.zones.length > 0 && registry.errors.length > 0) throw new Error(registry.errors.join(' '))
 
-  if (params.zones.length > 32) throw new Error('Sampler exceeds the portable zone limit.')
+  if (params.zones.length > audioCoreMaxSamplerZones) throw new Error('Sampler exceeds the portable zone limit.')
 
   return {
     nodeId,
@@ -337,7 +339,7 @@ export const compilePortableDrumRackConfiguration = (
     }]
   })
 
-  if (zones.length > 32) throw new Error('Drum rack exceeds the portable zone limit.')
+  if (zones.length > audioCoreMaxDrumRackZones) throw new Error('Drum rack exceeds the portable zone limit.')
 
   return {
     nodeId,

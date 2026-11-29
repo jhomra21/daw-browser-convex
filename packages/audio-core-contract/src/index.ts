@@ -462,7 +462,10 @@ export type AudioCoreGranularState = {
 }
 
 const audioCoreMaxGranularGrains = 128
-const audioCoreMaxSampleZones = 32
+
+// A Drum Rack holds a zone per pad (128 notes); a Sampler holds fewer.
+export const audioCoreMaxSamplerZones = 32
+export const audioCoreMaxDrumRackZones = 128
 
 export type AudioCoreSampleZone = {
   assetId: string
@@ -574,7 +577,7 @@ const isAudioCoreSamplerState = <Value>(
   && isBoundedFloat(value.lfoPan, 0, 1)
   && isJsonBoolean(value.retrigger) && (value.interpolation === 'normal' || value.interpolation === 'good' || value.interpolation === 'best')
   && Array.isArray(value.zones)
-  && value.zones.length <= audioCoreMaxSampleZones && value.zones.every((zone) => isAudioCoreSampleZone(zone, kind === 'drum-rack'))
+  && value.zones.length <= (kind === 'drum-rack' ? audioCoreMaxDrumRackZones : audioCoreMaxSamplerZones) && value.zones.every((zone) => isAudioCoreSampleZone(zone, kind === 'drum-rack'))
 
 export const isAudioCoreSamplerInstrumentState = <Value>(value: Value): value is Value & AudioCoreSamplerState =>
   isAudioCoreSamplerState(value, 'sampler')

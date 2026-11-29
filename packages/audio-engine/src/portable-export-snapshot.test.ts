@@ -244,7 +244,7 @@ test('collects localized drum-rack and granular metadata while preserving portab
 
   const drumParams: DrumRackParams = {
     ...createDefaultDrumRackParams(),
-    pads: createDefaultDrumRackParams().pads.map((pad, index) => index < 3
+    pads: createDefaultDrumRackParams().pads.map((pad) => pad.note >= 36 && pad.note < 36 + 3
       ? { ...pad, sample }
       : pad),
   }

@@ -161,6 +161,12 @@ test('sample instrument codecs resolve asset identities only at the ABI boundary
   expect(isAudioCoreSamplerInstrumentState(state)).toBe(true)
   expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: [{ ...state.zones[0], keyHigh: 36, roundRobinGroup: 0 }] })).toBe(true)
   expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack' })).toBe(false)
+  // A rack holds a pad on each of the 128 notes; a Sampler stays at 32 zones.
+  const padZones = (count: number) => Array.from({ length: count }, (_, note) => ({ ...state.zones[0], keyLow: note % 128, keyHigh: note % 128, roundRobinGroup: 0 }))
+  expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: padZones(128) })).toBe(true)
+  expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: padZones(129) })).toBe(false)
+  expect(isAudioCoreSamplerInstrumentState({ ...state, zones: padZones(32) })).toBe(true)
+  expect(isAudioCoreSamplerInstrumentState({ ...state, zones: padZones(33) })).toBe(false)
   const binary = encodeAudioCoreInstrumentState(state, (assetId) => assetId === 'asset:1' ? 0x100000001n : 0n)
   expect(binary.state.byteLength).toBe(92)
   expect(new DataView(binary.state.buffer).getUint32(88, true)).toBe(1)

@@ -47,7 +47,7 @@ test("the host protocol constants keep their wire values", () => {
     deviceId: 4_096,
     assetChannels: 64,
     assetFrames: 262_144,
-    installedAssets: 64,
+    installedAssets: 256,
     assetInstallHeader: 24,
     mappedPageHeader: 16,
     mappedRanges: 256,

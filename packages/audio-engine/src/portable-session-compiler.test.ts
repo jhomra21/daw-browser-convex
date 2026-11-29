@@ -195,24 +195,26 @@ test('compiles browser sampler controls and exact registered asset metadata into
   })
 })
 
+// A rack of the default pads with these replacing the ones on their notes (pads are placed by position, one per note).
+const withPads = (params: ReturnType<typeof createDefaultDrumRackParams>, ...pads: ReturnType<typeof createDefaultDrumRackParams>['pads']) => ({
+  ...params,
+  pads: params.pads.map((pad) => pads.find((candidate) => candidate.note === pad.note) ?? pad),
+})
+
 test('compiles browser drum transpose and 6ms choke state into exact-key portable pads', () => {
   const params = createDefaultDrumRackParams()
-  const pad = params.pads[0]
+  const pad = params.pads[36]
 
   if (!pad) throw new Error('Expected default drum pad.')
 
-  const state = compilePortableDrumRackConfiguration('track-a', 'drums:a', {
-    ...params,
-    pads: [{
-      ...pad,
-      sample,
-      note: 36,
-      transpose: 12,
-      startSec: 0.25,
-      endSec: 0.5,
-      chokeGroup: 2, envelopeMode: 'gate' as const,
-    }],
-  }, assets)
+  const state = compilePortableDrumRackConfiguration('track-a', 'drums:a', withPads(params, {
+    ...pad,
+    sample,
+    transpose: 12,
+    startSec: 0.25,
+    endSec: 0.5,
+    chokeGroup: 2, envelopeMode: 'gate' as const,
+  }), assets)
 
   expect(state.state).toMatchObject({
     kind: 'drum-rack',
@@ -233,7 +235,7 @@ test('compiles browser drum transpose and 6ms choke state into exact-key portabl
 
 test('compiles a pad and a one-shot zone as Trigger by default and a gated pad as Gate', () => {
   const params = createDefaultDrumRackParams()
-  const [first, second] = params.pads
+  const [first, second] = params.pads.slice(36)
 
   if (!first || !second) throw new Error('Expected default drum pads.')
 
@@ -279,7 +281,7 @@ test('compiles one-shot sampler and drum zones with a start offset into states t
   expect(sampler.zones[0]).toMatchObject({ playbackMode: 'one-shot', startFrame: 4_800, endFrame: 38_400 })
 
   const params = createDefaultDrumRackParams()
-  const pad = params.pads[0]
+  const pad = params.pads[36]
 
   if (!pad) throw new Error('Expected default drum pad.')
 
@@ -313,7 +315,7 @@ test('compiles crossfade loops with the same loop bounds as forward loops', () =
 
 test('omits muted and explicitly unavailable drum pad assets without emitting their zones', () => {
   const params = createDefaultDrumRackParams()
-  const pad = params.pads[0]
+  const pad = params.pads[36]
 
   if (!pad) throw new Error('Expected default drum pad.')
   const mutedPad = { ...pad, mute: true, sample }
@@ -342,6 +344,35 @@ test('omits muted and explicitly unavailable drum pad assets without emitting th
     { ...params, pads: [mutedPad] },
     { ...assets, assets: [{ ...assets.assets[0]!, projectGeneration: 6 }] },
   )).toThrow('stale')
+})
+
+test('compiles a 128-pad rack into one zone per pad that has a sample and nothing for the empty pads', () => {
+  const params = createDefaultDrumRackParams()
+const withSample = (note: number) => ({ ...params.pads[note]!, sample: { ...sample, assetKey: `pad-${note}` } })
+
+  const registry = (notes: readonly number[]) => ({
+    ...assets,
+    assets: notes.map((note) => ({ ...assets.assets[0]!, projectAssetId: `pad-${note}`, portableAssetId: `asset:pad-${note}:7` })),
+  })
+
+  const every = Array.from({ length: 128 }, (_, note) => note)
+  const full = compilePortableDrumRackConfiguration('track-a', 'drums:a', { ...params, pads: every.map(withSample) }, registry(every)).state
+
+  expect(full.zones).toHaveLength(128)
+  expect(full.zones.map((zone) => zone.keyLow)).toEqual(every)
+  expect(full.zones.every((zone) => zone.keyLow === zone.keyHigh && zone.rootNote === zone.keyLow)).toBe(true)
+  expect(isAudioCoreDrumRackState(full)).toBe(true)
+
+  const sixteen = Array.from({ length: 16 }, (_, index) => 36 + index)
+  const partial = compilePortableDrumRackConfiguration('track-a', 'drums:a', { ...params, pads: params.pads.map((pad) => sixteen.includes(pad.note) ? withSample(pad.note) : pad) }, registry(sixteen)).state
+
+  expect(partial.zones.map((zone) => zone.keyLow)).toEqual(sixteen)
+})
+
+test('a sampler keeps its 32-zone limit', () => {
+  const zones = Array.from({ length: 33 }, (_, index) => ({ ...samplerZone, id: `zone-${index}` }))
+
+  expect(() => compilePortableSamplerConfiguration('track-a', 'sampler:a', { ...createDefaultSamplerParams(), zones }, assets)).toThrow('zone limit')
 })
 
 test('compiles empty sampled instruments as silent portable configurations', () => {
@@ -441,21 +472,15 @@ test('compiles fixture-proven granular controls and rejects stale assets', () =>
 
 test('compiles available drum pads when another pad sample is missing', () => {
   const params = createDefaultDrumRackParams()
-  const firstPad = params.pads[0]
-  const secondPad = params.pads[1]
+  const firstPad = params.pads[36]
+  const secondPad = params.pads[37]
 
   if (!firstPad || !secondPad) throw new Error('Expected default drum pads.')
 
   const state = compilePortableDrumRackConfiguration(
     'track-a',
     'drums:partial',
-    {
-      ...params,
-      pads: [
-        { ...firstPad, sample: { ...sample, assetKey: 'missing' } },
-        { ...secondPad, sample },
-      ],
-    },
+    withPads(params, { ...firstPad, sample: { ...sample, assetKey: 'missing' } }, { ...secondPad, sample }),
     { ...assets, unavailableProjectAssetIds: ['missing'] },
   )
 
@@ -522,7 +547,7 @@ const portableSessionInput = (): PreparedPortableSessionInput => {
   })
 
   const drumDefaults = createDefaultDrumRackParams()
-  const firstPad = drumDefaults.pads[0]
+  const firstPad = drumDefaults.pads[36]
 
   if (!firstPad) throw new Error('Expected default drum pad.')
 
@@ -534,7 +559,7 @@ const portableSessionInput = (): PreparedPortableSessionInput => {
       trackFx: {
         synth: { instances: [], instrument: { kind: 'synth', instanceId: 'synth:1', params: createDefaultSynthParams() } },
         sampler: { instances: [], instrument: { kind: 'sampler', instanceId: 'sampler:1', params: { ...createDefaultSamplerParams(), zones: [samplerZone] } } },
-        drums: { instances: [], instrument: { kind: 'drum-rack', instanceId: 'drums:1', params: { ...drumDefaults, pads: [{ ...firstPad, sample, note: 36 }] } } },
+        drums: { instances: [], instrument: { kind: 'drum-rack', instanceId: 'drums:1', params: withPads(drumDefaults, { ...firstPad, sample }) } },
         granular: { instances: [], instrument: { kind: 'granular', instanceId: 'granular:1', params: { ...createDefaultGranularParams(), zone: samplerZone } } },
         return: { instances: [utility, compressor] },
       },

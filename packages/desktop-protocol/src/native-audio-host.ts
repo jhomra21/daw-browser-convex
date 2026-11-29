@@ -228,7 +228,9 @@ export const nativeAudioHostMaximumDeviceIdBytes = 4_096
 export const nativeAudioHostAssetInstallHeaderBytes = 24
 export const nativeAudioHostMaximumAssetChannels = 64
 export const nativeAudioHostMaximumAssetFrames = 262_144
-export const nativeAudioHostMaximumInstalledAssets = 64
+
+// The core's DAW_AUDIO_CORE_MAX_ASSETS: one asset per Drum Rack pad (128) plus the project's clip assets.
+export const nativeAudioHostMaximumInstalledAssets = 256
 export const nativeAudioHostMappedAssetPageHeaderBytes = 16
 export const nativeAudioHostMaximumMappedAssetRanges = 256
 export const nativeAudioHostMaximumMappedAssetPageBytes = nativeAudioHostMaximumPayloadBytes - nativeAudioHostMappedAssetPageHeaderBytes

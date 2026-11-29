@@ -15,7 +15,7 @@ import type { ScheduleRevisionCandidate } from "./native-schedule-publication"
 import { nativeTimelinePageStagingBytes } from "./native-timeline-page-manager"
 import { clearInstanceLimits, instanceLimit, vstInstanceFailed } from "./vst-instance-failures"
 import type { DesktopVstInstanceEvent } from "@daw-browser/desktop-protocol"
-import { nativeAudioHostMappedAssetPageHeaderBytes, nativeAudioHostMaximumPayloadBytes } from "@daw-browser/desktop-protocol/native-audio-host"
+import { nativeAudioHostMappedAssetPageHeaderBytes, nativeAudioHostMaximumInstalledAssets, nativeAudioHostMaximumPayloadBytes } from "@daw-browser/desktop-protocol/native-audio-host"
 import { compileDesiredNativeProcessorState, compileLivePlaybackSnapshot, type LivePlaybackCompileContext, type LivePlaybackSnapshotInput } from "~/lib/live-playback-snapshot"
 import { audioCoreContractVersion, encodeUtilityProcessorState, type AudioAssetRef } from "@daw-browser/audio-core-contract"
 import { createProcessorEditRegistry } from "~/components/timeline/create-processor-edit-registry"
@@ -6760,9 +6760,9 @@ const multiZoneSamplerInput = (zoneCounts: readonly number[]): LivePlaybackSnaps
   }
 }
 
-test("an edit whose graph and residents overfill the 64-slot host table reclaims residents before the prepare", async () => {
+test("an edit whose graph and residents overfill the host asset table reclaims residents before the prepare", async () => {
   const fixture = createBridge("runtime-revision-progress")
-  let desired = multiZoneSamplerInput([20])
+  let desired = multiZoneSamplerInput([32, 32, 16])
 
   const controller = createObservedController({ bridge: fixture.bridge, getProjectId: () => "local_project",
     compileSnapshot: async (transport) => compileLivePlaybackSnapshot({ ...desired, transport }) })
@@ -6816,12 +6816,12 @@ test("an edit whose graph and residents overfill the 64-slot host table reclaims
     return capacityAtPrepare
   }
 
-  // The retired 20 stay resident down to 12, the host table's half share beside the 20 installed.
-  await swap([20], 2)
+  // The retired 80 stay resident down to 48, the host table's half share (128 of 256) beside the 80 installed.
+  await swap([32, 32, 16], 2)
   const before = fixture.calls.length
   const capacityBefore = capacity
-  // 33 new assets, 20 still installed and 12 resident: 65 slots.
-  const capacityAtPrepare = await swap([32, 1], 3)
+  // 129 new assets, 80 still installed and 48 resident: 257 slots.
+  const capacityAtPrepare = await swap([32, 32, 32, 32, 1], 3)
   const calls = fixture.calls.slice(before)
   expect(calls.indexOf("release")).toBeGreaterThanOrEqual(0)
   expect(calls.indexOf("release")).toBeLessThan(calls.indexOf("stage-prepare"))
@@ -8410,10 +8410,10 @@ test("does not begin a native transaction when Stretch preparation fails", async
   expect(faults[0]).toContain("only mono and stereo assets are supported")
 })
 
-test("rejects the 65th native asset after final projection", async () => {
+test("rejects the native asset past the installed capacity after final projection", async () => {
   const fixture = createBridge()
   const faults: string[] = []
-  const snapshotInput = inputWithRawAssetsAndStretch(64)
+  const snapshotInput = inputWithRawAssetsAndStretch(nativeAudioHostMaximumInstalledAssets)
   let createBufferCalls = 0
 
   const controller = createObservedController({
@@ -8437,9 +8437,9 @@ test("rejects the 65th native asset after final projection", async () => {
   expect(faults[0]).toContain("installed audio asset capacity")
 })
 
-test("accepts an expanded session at the 64-asset native boundary", async () => {
+test("accepts an expanded session at the installed-asset native boundary", async () => {
   const fixture = createBridge()
-  let snapshotInput = inputWithRawAssetsAndStretch(63)
+  let snapshotInput = inputWithRawAssetsAndStretch(nativeAudioHostMaximumInstalledAssets - 1)
 
   const controller = createObservedController({
     bridge: fixture.bridge,
@@ -8454,9 +8454,9 @@ test("accepts an expanded session at the 64-asset native boundary", async () => 
   })
 
   expect(await controller.start(snapshotInput.transport)).toBe("started")
-  expect(fixture.installedAssets).toHaveLength(64)
+  expect(fixture.installedAssets).toHaveLength(nativeAudioHostMaximumInstalledAssets)
   const before = fixture.calls.length
-  snapshotInput = inputWithRawAssetsAndStretch(64)
+  snapshotInput = inputWithRawAssetsAndStretch(nativeAudioHostMaximumInstalledAssets)
   expect(await controller.adoptSchedule(migrationIntent("asset-boundary"), true)).toMatchObject({
     status: "failed", reason: "Native snapshot exceeds installed audio asset capacity.",
   })
@@ -8477,7 +8477,7 @@ test("W-FB-4 a support error and a capacity overflow answer failed and keep the 
     createBuffer: (channels, frames, sampleRate) => new TestAudioBuffer(Array.from({ length: channels }, () => new Float32Array(frames)), sampleRate),
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
     compileSnapshot: async (transport) => {
-      const compiled = compileLivePlaybackSnapshot({ ...inputWithRawAssetsAndStretch(mode === "capacity" ? 64 : 63), transport })
+      const compiled = compileLivePlaybackSnapshot({ ...inputWithRawAssetsAndStretch(nativeAudioHostMaximumInstalledAssets - (mode === "capacity" ? 0 : 1)), transport })
 
       return compiled.supported && mode === "missing-plan"
         ? { ...compiled, snapshot: { ...compiled.snapshot, requiresNativePlayback: true } } : compiled
@@ -8485,7 +8485,7 @@ test("W-FB-4 a support error and a capacity overflow answer failed and keep the 
   })
 
   try {
-    expect(await controller.start(inputWithRawAssetsAndStretch(63).transport)).toBe("started")
+    expect(await controller.start(inputWithRawAssetsAndStretch(nativeAudioHostMaximumInstalledAssets - 1).transport)).toBe("started")
     const before = fixture.calls.length
     mode = "capacity"
     const capacity = await controller.adoptSchedule(migrationIntent("fb4-capacity"), true)

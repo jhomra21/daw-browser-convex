@@ -8,7 +8,7 @@ import type { DrumRackPadSample } from '../../packages/shared/src/drum-rack-para
 import { createDefaultGranularParams } from '../../packages/shared/src/granular-params'
 import type { GranularParams } from '../../packages/shared/src/granular-params'
 import { createDefaultSamplerParams } from '../../packages/shared/src/sampler-params'
-import type { SamplerParams, SamplerZone } from '../../packages/shared/src/sampler-params'
+import type { SamplerEnvelopeMode, SamplerParams, SamplerZone } from '../../packages/shared/src/sampler-params'
 import { createDefaultSynthParams, mergeSynthParams } from '../../packages/shared/src/synth-params'
 import type { SynthParamsUpdate } from '../../packages/shared/src/synth-params'
 import type { Instrument } from './render-instrument'
@@ -43,7 +43,7 @@ const registered = (assets: readonly SampleAsset[]) =>
 /** A whole-sample zone over every key and velocity, rooted at C4, one-shot unless the patch says otherwise. */
 export const zone = (asset: SampleAsset, patch: Partial<SamplerZone> = {}): SamplerZone => ({
   id: 'zone', sample: sampleRef(asset), keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127, rootNote: 60, tuneCents: 0, gain: 1, pan: 0,
-  roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0, ...patch,
+  roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'trigger', ...patch,
 })
 
 /** The wire id of a synth parameter, for live parameter events. */
@@ -64,9 +64,10 @@ export const instruments = {
     assets: registered([asset]),
   }),
   /** All 16 pads (notes 36 to 51) play `asset`. */
-  drumRack: (asset: SampleAsset): Instrument => {
+  drumRack: (asset: SampleAsset, envelopeMode: SamplerEnvelopeMode = 'trigger'): Instrument => {
     const defaults = createDefaultDrumRackParams()
-    const params = defaults.pads.reduce((current, { id }) => assignSampleToDrumRackPad(current, id, sampleRef(asset)), defaults)
+    const assigned = defaults.pads.reduce((current, { id }) => assignSampleToDrumRackPad(current, id, sampleRef(asset)), defaults)
+    const params = { ...assigned, pads: assigned.pads.map((pad) => ({ ...pad, envelopeMode })) }
 
     return { state: compilePortableDrumRackConfiguration(nodeId, instanceId, params, registry([asset])).state, assets: registered([asset]) }
   },

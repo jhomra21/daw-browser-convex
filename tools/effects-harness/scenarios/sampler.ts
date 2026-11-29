@@ -1,7 +1,8 @@
 // Acceptance tests SMP-1 to SMP-4 (f) from instruments-research-2026-11-27/sampler-drum-rack.md for the Sampler, rendered through the
-// production wasm core: loop wrap and crossfade, velocity zones, interpolation and one-shot length. The core's sampler does not meet most yet.
-import { levelBelowPeakDb, worstSpurDb } from '../instrument-dsp'
-import { maxStep, peakAbs, toneFit } from '../dsp'
+// production wasm core: loop wrap and crossfade, velocity zones, interpolation and Trigger and Gate. SMP-3 does not pass yet.
+import path from 'node:path'
+import { levelBelowPeakDb, stepRatio, worstSpurDb } from '../instrument-dsp'
+import { maxStep, peakAbs, rmsDb, toneFit } from '../dsp'
 import { instruments, sampleAsset, zone } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
@@ -66,6 +67,60 @@ const velocitySweep: Scenario = {
   },
 }
 
+// The native core (the desktop engine's code) against the wasm, on the same Trigger and Gate renders: the level after the note within 1 dB RMS.
+const nativeAgainstWasm: Scenario = {
+  effect: 'sampler',
+  name: 'smp4-desktop-against-wasm',
+  rates,
+  run: async (h) => {
+    const binary = path.resolve(import.meta.dir, '../../../native/build/audio-core-debug/audio-core/daw-sampler-playback-test')
+    const run = Bun.spawnSync([binary, 'energy'])
+
+    if (!run.success) throw new Error(`${binary} energy failed (build it with: cd native && cmake --build --preset audio-core-debug): ${run.stderr.toString()}`)
+    const [nativeTrigger, nativeGate] = run.stdout.toString().trim().split('\n').map(Number)
+    const asset = sampleAsset('sine2s', h.rate, sine(2 * h.rate, 440, h.rate, 0.5))
+    const notes = [{ frame: 0, pitch: 60, velocity: 1, offFrame: Math.round(0.1 * h.rate) }]
+    const from = Math.round(0.3 * h.rate)
+    const to = Math.round(1.1 * h.rate)
+
+    const [trigger, gate] = await Promise.all((['trigger', 'gate'] as const).map((envelopeMode) =>
+      h.renderInstrument(instruments.sampler(asset, [zone(asset, { envelopeMode })]), { frames: Math.round(1.2 * h.rate), notes })))
+
+    h.within('Trigger, 0.1 s note: wasm level 0.3 to 1.1 s against the native core', rmsDb(trigger[0], from, to), nativeTrigger, 1, 'dB', 'SMP-4: desktop and wasm match')
+    h.atMost('Gate, 0.1 s note: native level 0.3 to 1.1 s', nativeGate, -60, 'dBFS', 'SMP-4: desktop Gate releases at the note-off')
+    h.atMost('Gate, 0.1 s note: wasm level 0.3 to 1.1 s', rmsDb(gate[0], from, to), -60, 'dBFS', 'SMP-4: wasm Gate releases at the note-off')
+  },
+}
+
+// 32 notes of a 100 Hz sine sample fill the 32 voices, the 33rd steals one; the steal is tried at eight phases of the victim. (A drum rack
+// holds one voice per pad, so its 16 pads cannot fill 32 voices; the voice code is the same.)
+const steal: Scenario = {
+  effect: 'sampler',
+  name: 'smp2-voice-steal-click',
+  rates,
+  run: async (h) => {
+    const asset = sampleAsset('sine100', h.rate, sine(2 * h.rate, 100, h.rate, 0.5))
+    const rack = instruments.sampler(asset, [zone(asset)])
+    const window = Math.round(0.01 * h.rate)
+    const hits = Array.from({ length: 32 }, (_, index) => ({ frame: index * 96, pitch: 36 + index, velocity: 0.8 }))
+    const first = Math.round(0.5 * h.rate)
+    let worst = { ratio: 0, frame: first }
+
+    for (let trial = 0; trial < 8; trial += 1) {
+      const frame = first + trial * (h.rate / 100 / 8)
+      const output = await h.renderInstrument(rack, { frames: frame + window, notes: [...hits, { frame, pitch: 68, velocity: 0.8 }] })
+      const ratio = stepRatio(output[0], frame, window, 5 * window)
+
+      if (ratio > worst.ratio) {
+        worst = { ratio, frame }
+        await h.wav('steal', output)
+      }
+    }
+
+    h.atMost('33rd hit into 32 voices: worst largest step in 10 ms / largest step in the 50 ms before, 8 phases', worst.ratio, 2, '', `SMP-2, worst at frame ${worst.frame}`)
+  },
+}
+
 const interpolation: Scenario = {
   effect: 'sampler',
   name: 'smp3-interpolation',
@@ -86,22 +141,29 @@ const interpolation: Scenario = {
   },
 }
 
-const oneShot: Scenario = {
+// A 2 s sample under a 0.1 s note: Trigger plays it out, Gate releases at the note-off.
+const envelopeModes: Scenario = {
   effect: 'sampler',
   name: 'smp4-one-shot-short-note',
   rates,
   run: async (h) => {
     const asset = sampleAsset('sine2s', h.rate, sine(2 * h.rate, 440, h.rate, 0.5))
-    const sampler = instruments.sampler(asset, [zone(asset)])
-    const output = await h.renderInstrument(sampler, { frames: Math.round(1.2 * h.rate), notes: [{ frame: 0, pitch: 60, velocity: 1, offFrame: Math.round(0.1 * h.rate) }] })
-    await h.wav('short-note', output)
-    h.atLeast('one-shot zone, 0.1 s note: level 0.3 to 1.1 s re peak', levelBelowPeakDb(output[0], Math.round(0.3 * h.rate), Math.round(1.1 * h.rate)), -30, 'dB', 'SMP-4: Trigger plays to the end')
+    const notes = [{ frame: 0, pitch: 60, velocity: 1, offFrame: Math.round(0.1 * h.rate) }]
+    const frames = Math.round(1.2 * h.rate)
+
+    const [trigger, gate] = await Promise.all((['trigger', 'gate'] as const).map((envelopeMode) =>
+      h.renderInstrument(instruments.sampler(asset, [zone(asset, { envelopeMode })]), { frames, notes })))
+
+    await h.wav('trigger', trigger)
+    await h.wav('gate', gate)
+    h.atLeast('Trigger zone, 0.1 s note: level 0.3 to 1.1 s re peak', levelBelowPeakDb(trigger[0], Math.round(0.3 * h.rate), Math.round(1.1 * h.rate)), -30, 'dB', 'SMP-4: Trigger plays to the end')
+    h.atMost('Gate zone, 0.1 s note: level 0.3 to 1.1 s re peak', levelBelowPeakDb(gate[0], Math.round(0.3 * h.rate), Math.round(1.1 * h.rate)), -60, 'dB', 'SMP-4: Gate releases at the note-off')
   },
 }
 
 export const sampler: Family = {
-  scenarios: [crossfadeWrap, loopEnd, velocitySweep, interpolation, oneShot],
+  scenarios: [crossfadeWrap, loopEnd, velocitySweep, interpolation, envelopeModes, nativeAgainstWasm, steal],
   notEncoded: [
-    'SMP-2 steal click (covered by the drum-rack family) and the one-shot end step; SMP-3 sweep over 1 to 18 kHz at 25 ratios and the 44.1 and 96 to 48 kHz alias cases; SMP-4 Gate mode (absent); SMP-5 to SMP-10.',
+    'SMP-2 one-shot end step; SMP-3 sweep over 1 to 18 kHz at 25 ratios and the 44.1 and 96 to 48 kHz alias cases; SMP-5 to SMP-10.',
   ],
 }

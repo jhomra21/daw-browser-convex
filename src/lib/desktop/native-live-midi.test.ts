@@ -20,7 +20,15 @@ const fixture = () => {
   const queued: Array<ReturnType<typeof decode>[number]> = []
 
   const live = createNativeLiveMidi({
-    bridge: { session: { queueInstrumentEvents: async (bytes: Uint8Array) => { queued.push(...decode(bytes)); return { ok: true as const } } } },
+    bridge: {
+      session: {
+        queueInstrumentEvents: async (bytes: Uint8Array) => {
+          queued.push(...decode(bytes))
+
+          return { ok: true as const }
+        },
+      },
+    },
     state: () => ({
       hostLost: false, livePreviewActive: true, sampleRate: 48_000, transportEpoch: 1, preparedTracks: undefined, preparedNodes: undefined,
     }),

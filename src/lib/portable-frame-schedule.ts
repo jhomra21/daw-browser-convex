@@ -296,9 +296,9 @@ export const compilePortableFrameSchedule = (
         frame: slice.nativeEndFrame,
         sequence: 0,
       })),
-      ...[...heldExpression.values()].filter((event) => event.value !== 0).map((event): PortableFrameScheduleEvent => ({
+      ...[...heldExpression.values()].flatMap((event): PortableFrameScheduleEvent[] => event.value === 0 ? [] : [{
         ...event, value: 0, frame: slice.nativeEndFrame, sequence: 0,
-      })),
+      }]),
     ].map((event, index) => ({ ...event, sequence: schedule.events.length + index + 1 }))
 
     if (boundaryEvents.length === 0) return schedule

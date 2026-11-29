@@ -3,6 +3,7 @@ import type { MidiInputEvent } from './midi-input'
 
 const MOD_WHEEL_CC = 1
 const SLIDE_CC = 74
+
 // What a member channel keeps for its next note.
 const memberKinds: readonly PortableExpressionKind[] = ['pitch-bend', 'pressure', 'slide']
 

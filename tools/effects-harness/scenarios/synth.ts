@@ -518,6 +518,7 @@ const pitchBend: Scenario = {
     const size = 16384
     const from = Math.round(0.6 * h.rate)
     const bendFrame = Math.round(0.3 * h.rate) + 17
+
     const render = (expression: InstrumentRenderOptions['expression'], notes: readonly InstrumentNote[], update: SynthParamsUpdate = sine) =>
       h.renderInstrument(instruments.synth(update), { frames, notes, expression })
 

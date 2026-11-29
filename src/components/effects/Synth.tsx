@@ -59,12 +59,14 @@ const LFO_WAVES: { value: SynthLfoWave; label: string }[] = [
 
 const LFO_DIVISIONS = AUTO_FILTER_LFO_DIVISIONS.map((label, value) => ({ value, label }))
 
-// The sources the core has today; Modwheel, Pressure and Slide arrive with the MPE and controller input.
 const MODULATION_SOURCES: { value: SynthModulationSource; label: string }[] = [
   { value: 'env2', label: 'Env 2' },
   { value: 'lfo', label: 'LFO' },
   { value: 'key', label: 'Key' },
   { value: 'velocity', label: 'Velocity' },
+  { value: 'modwheel', label: 'Modwheel' },
+  { value: 'pressure', label: 'Pressure' },
+  { value: 'slide', label: 'Slide' },
 ]
 
 const MODULATION_DESTINATIONS: { value: SynthModulationDestination; label: string }[] = [
@@ -466,7 +468,8 @@ function VoiceDrawer(props: {
           <button type="button" class={toggleClass(props.params.legato)} disabled={props.disabled} aria-pressed={props.params.legato ? "true" : "false"} aria-label="Legato" onClick={() => props.onChange({ legato: !props.params.legato })}>Legato {props.params.legato ? 'On' : 'Off'}</button>
         </Show>
       </div>
-      <div class="grid flex-1 grid-cols-6 gap-1 justify-items-center">
+      <div class="grid flex-1 grid-cols-8 gap-1 justify-items-center">
+        <SynthKnob label="Transpose" value={props.params.transpose} valueLabel={`${props.params.transpose > 0 ? '+' : ''}${props.params.transpose} st`} resetValue={props.defaults.transpose} {...SYNTH_PARAMETER_LIMITS.transpose} step={1} bipolar disabled={props.disabled} onValueChange={(transpose) => props.onChange({ transpose })} />
         <SynthKnob label="Voices" value={props.params.polyphony} valueLabel={`${props.params.polyphony} voices`} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
         <Show when={mode() === 'mono'}>
           <SynthKnob label="Thickness" value={props.params.thickness} valueLabel={formatPercent(props.params.thickness)} resetValue={props.defaults.thickness} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(thickness) => props.onChange({ thickness })} />
@@ -478,12 +481,14 @@ function VoiceDrawer(props: {
         <Show when={mode() === 'unison'}>
           <SynthKnob label="Strength" value={props.params.strength} valueLabel={formatPercent(props.params.strength)} resetValue={props.defaults.strength} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(strength) => props.onChange({ strength })} />
         </Show>
+        <SynthKnob label="PB Range" value={props.params.pitchBendRange} valueLabel={`${props.params.pitchBendRange} st`} resetValue={props.defaults.pitchBendRange} {...SYNTH_PARAMETER_LIMITS.pitchBendRange} step={1} disabled={props.disabled} onValueChange={(pitchBendRange) => props.onChange({ pitchBendRange })} />
         <SynthKnob label="Drift" value={props.params.drift} valueLabel={formatPercent(props.params.drift)} resetValue={props.defaults.drift} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(drift) => props.onChange({ drift })} />
         <SynthKnob label="Gain" value={props.params.gain} valueLabel={formatPercent(props.params.gain)} resetValue={props.defaults.gain} {...SYNTH_PARAMETER_LIMITS.gain} step={0.01} parameterId="output.gain" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(gain) => props.onChange({ gain })} />
         <SynthKnob label="Pan" value={props.params.pan} valueLabel={formatPercent((props.params.pan + 1) / 2)} resetValue={props.defaults.pan} {...SYNTH_PARAMETER_LIMITS.pan} step={0.01} bipolar parameterId="output.pan" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ pan })} />
       </div>
       <div class="flex shrink-0 flex-col gap-1">
         <button type="button" class={cn(toggleClass(props.params.retrigger), 'min-w-16')} disabled={props.disabled} aria-pressed={props.params.retrigger ? "true" : "false"} aria-label="Retrigger voices" onClick={() => props.onChange({ retrigger: !props.params.retrigger })}>Retrig {props.params.retrigger ? 'On' : 'Off'}</button>
+        <button type="button" class={cn(toggleClass(props.params.notePitchBend), 'min-w-16')} disabled={props.disabled} aria-pressed={props.params.notePitchBend ? "true" : "false"} aria-label="Note pitch bend" title="Per-note pitch bend from MPE controllers and clips" onClick={() => props.onChange({ notePitchBend: !props.params.notePitchBend })}>Note PB {props.params.notePitchBend ? 'On' : 'Off'}</button>
         <button type="button" class={cn(toggleClass(props.params.hiQuality), 'min-w-16')} disabled={props.disabled} aria-pressed={props.params.hiQuality ? "true" : "false"} aria-label="Hi-Quality oscillators" title="Renders the oscillators at twice the sample rate" onClick={() => props.onChange({ hiQuality: !props.params.hiQuality })}>HQ {props.params.hiQuality ? 'On' : 'Off'}</button>
       </div>
     </div>

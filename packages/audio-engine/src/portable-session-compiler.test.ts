@@ -129,6 +129,7 @@ test('compiles normalized browser synth controls into the portable synth ABI pro
 
 test('compiles Transpose, Note PB, PB Range and the expression sources into the synth state', () => {
   const defaults = createDefaultSynthParams()
+
   const compiled = compilePortableSynthConfiguration('track-e', 'instrument:e', {
     ...defaults,
     transpose: -7, notePitchBend: false, pitchBendRange: 12,

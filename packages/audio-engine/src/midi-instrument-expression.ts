@@ -62,6 +62,7 @@ export const compileClipInstrumentExpression = (input: {
       const earlier = stream.samples.findIndex((sample) => sample.trimmedBeat !== undefined)
 
       if (earlier >= 0 && (stream.samples[earlier]?.trimmedBeat ?? 0) > beat) return
+
       if (earlier >= 0) stream.samples.splice(earlier, 1)
       stream.samples.push({ timeSec, value, trimmedBeat: beat })
     } else stream.samples.push({ timeSec, value })
@@ -70,7 +71,9 @@ export const compileClipInstrumentExpression = (input: {
   }
 
   for (const event of midi.pitchBends) add('pitch-bend', event.beat, event.value, { channel: event.channel })
+
   for (const event of midi.channelPressure) add('pressure', event.beat, event.value, { channel: event.channel })
+
   for (const event of midi.polyPressure) add('pressure', event.beat, event.value, { pitch: event.pitch })
 
   for (const event of midi.cc) {

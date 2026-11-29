@@ -57,6 +57,8 @@ daw_audio_synth_state synth_state(bool worst_case, uint32_t hi_quality, uint32_t
       .hi_quality = hi_quality,
       .voice_mode = voice_mode,
       .strength = 0.5F,
+      .pitch_bend_range = 2.0F,
+      .note_pitch_bend = 1,
     };
   }
   return {
@@ -97,6 +99,8 @@ daw_audio_synth_state synth_state(bool worst_case, uint32_t hi_quality, uint32_t
     .mod_source = {DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY, DAW_AUDIO_SYNTH_MOD_SOURCE_LFO, DAW_AUDIO_SYNTH_MOD_SOURCE_ENV2},
     .mod_destination = {DAW_AUDIO_SYNTH_MOD_DESTINATION_LP_FREQUENCY, DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_SHAPE, DAW_AUDIO_SYNTH_MOD_DESTINATION_LP_RESONANCE},
     .mod_amount = {0.5F, 0.4F, 0.3F},
+    .pitch_bend_range = 2.0F,
+    .note_pitch_bend = 1,
   };
 }
 
@@ -114,7 +118,8 @@ struct Metrics {
 };
 
 // `voices` counts sub-voices: a Unison note takes four of them.
-Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_quality, uint32_t voice_mode) {
+// `bend` sends a pitch bend sweep with every measured block, and each note gets its own bend and pressure too.
+Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_quality, uint32_t voice_mode, bool bend) {
   const daw_audio_core_config config{
     .abi_version = DAW_AUDIO_CORE_ABI_VERSION,
     .max_frames_per_block = frames,
@@ -179,9 +184,26 @@ Metrics measure(uint32_t frames, uint32_t voices, bool worst_case, uint32_t hi_q
   uint64_t non_finite_samples = 0;
   uint64_t subnormal_samples = 0;
   double output_peak = 0.0;
+  std::vector<daw_audio_instrument_event> expression(1 + 2 * note_count);
   for (uint32_t index = 0; index < kMeasuredBlocks; ++index) {
+    daw_audio_core_process_block measured = block;
+    if (bend) {
+      const float sweep = std::sin(static_cast<float>(index) * 0.05F);
+      // Events are sorted by frame, with a unique rising sequence.
+      const uint64_t first = 1'000 + static_cast<uint64_t>(index) * expression.size();
+      for (uint32_t note = 0; note < note_count; ++note) {
+        expression[2 * note] = {.node_id = 1, .note_id = note + 1, .sequence = first + 2 * note, .epoch = 1, .frame_offset = 0,
+          .type = DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND, .channel = 0, .note = 0, .value = -sweep};
+        expression[2 * note + 1] = {.node_id = 1, .note_id = note + 1, .sequence = first + 2 * note + 1, .epoch = 1, .frame_offset = 0,
+          .type = DAW_AUDIO_INSTRUMENT_EVENT_PRESSURE, .channel = 0, .note = 0, .value = 0.5F + 0.5F * sweep};
+      }
+      expression.back() = {.node_id = 1, .note_id = 0, .sequence = first + 2 * note_count, .epoch = 1, .frame_offset = frames / 2,
+        .type = DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND, .channel = 0, .note = 0, .value = sweep};
+      measured.instrument_event_count = static_cast<uint32_t>(expression.size());
+      measured.instrument_events = expression.data();
+    }
     const auto before = std::chrono::steady_clock::now();
-    check("measured render", daw_audio_core_process(core, &block));
+    check("measured render", daw_audio_core_process(core, &measured));
     const auto after = std::chrono::steady_clock::now();
     timings.push_back(std::chrono::duration<double, std::micro>(after - before).count());
     for (uint32_t frame = 0; frame < frames; ++frame) {
@@ -242,13 +264,15 @@ void print_result(uint32_t frames, uint32_t voices, std::string_view patch, cons
 
 }  // namespace
 
-// Pass --hi-quality to render the oscillators at twice the sample rate (the default is 1x) and --unison to play every note as four voices.
+// Pass --hi-quality to render the oscillators at twice the sample rate (the default is 1x), --unison to play every note as four voices and --bend to sweep pitch bend and pressure in every block.
 int main(int argc, char **argv) {
   uint32_t hi_quality = 0;
   uint32_t voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_POLY;
+  bool bend = false;
   for (int index = 1; index < argc; ++index) {
     if (std::string_view(argv[index]) == "--hi-quality") hi_quality = 1;
     if (std::string_view(argv[index]) == "--unison") voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_UNISON;
+    if (std::string_view(argv[index]) == "--bend") bend = true;
   }
   std::cout.precision(10);
   std::cout << "{\n  \"sampleRateHz\":" << kSampleRate
@@ -259,8 +283,8 @@ int main(int argc, char **argv) {
   for (uint32_t frames : kBlockSizes) {
     for (uint32_t voices : kVoiceCounts) {
       if (voice_mode == DAW_AUDIO_SYNTH_VOICE_MODE_UNISON && voices % kUnisonVoices != 0) continue;
-      print_result(frames, voices, "default", measure(frames, voices, false, hi_quality, voice_mode), first);
-      print_result(frames, voices, "worst-case", measure(frames, voices, true, hi_quality, voice_mode), first);
+      print_result(frames, voices, "default", measure(frames, voices, false, hi_quality, voice_mode, bend), first);
+      print_result(frames, voices, "worst-case", measure(frames, voices, true, hi_quality, voice_mode, bend), first);
     }
   }
   std::cout << "\n  ]\n}\n";

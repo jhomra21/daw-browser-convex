@@ -283,13 +283,15 @@ using ModSums = std::array<float, kModDestinations>;
 constexpr ModSums kNoModulation{};
 
 float mod_source_value(const InstrumentNodeState &instrument, const InstrumentVoice &voice, uint32_t source, float lfo) {
-  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_MODWHEEL) return instrument.mod_wheel;
-  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_PRESSURE) return std::fmin(1.0F, instrument.performance.pressure + voice.performance.pressure);
-  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_SLIDE) return std::fmin(1.0F, instrument.performance.slide + voice.performance.slide);
-  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_LFO) return lfo;
-  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_KEY) return std::fmax(-1.0F, std::fmin(1.0F, (static_cast<float>(voice.note) - 60.0F) / 60.0F));
-  if (source == DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY) return voice.velocity;
-  return voice.filter_level;
+  switch (source) {
+    case DAW_AUDIO_SYNTH_MOD_SOURCE_LFO: return lfo;
+    case DAW_AUDIO_SYNTH_MOD_SOURCE_KEY: return std::fmax(-1.0F, std::fmin(1.0F, (static_cast<float>(voice.note) - 60.0F) / 60.0F));
+    case DAW_AUDIO_SYNTH_MOD_SOURCE_VELOCITY: return voice.velocity;
+    case DAW_AUDIO_SYNTH_MOD_SOURCE_MODWHEEL: return instrument.mod_wheel;
+    case DAW_AUDIO_SYNTH_MOD_SOURCE_PRESSURE: return std::fmin(1.0F, instrument.performance.pressure + voice.performance.pressure);
+    case DAW_AUDIO_SYNTH_MOD_SOURCE_SLIDE: return std::fmin(1.0F, instrument.performance.slide + voice.performance.slide);
+    default: return voice.filter_level;
+  }
 }
 
 // The matrix for one voice: each slot adds source x amount to its destination (slots that name one destination sum).
@@ -395,9 +397,10 @@ void render_instrument_frame(
   if (synth.lfo_enabled != 0 && synth.lfo_free_running != 0) instrument.lfo_clock.advance(lfo_cycles_per_frame);
   const float velocity_floor = synth.velocity_floor;
   const float transpose_cents = synth.transpose_semitones * 100.0F;
+  const float base_cents[2] = {synth.oscillators[0].detune_cents + transpose_cents, synth.oscillators[1].detune_cents + transpose_cents};
   const float detune_ratios[2] = {
-    pitch_modulated ? 1.0F : std::pow(2.0F, (synth.oscillators[0].detune_cents + transpose_cents) / 1200.0F),
-    pitch_modulated ? 1.0F : std::pow(2.0F, (synth.oscillators[1].detune_cents + transpose_cents) / 1200.0F)};
+    pitch_modulated ? 1.0F : std::pow(2.0F, base_cents[0] / 1200.0F),
+    pitch_modulated ? 1.0F : std::pow(2.0F, base_cents[1] / 1200.0F)};
   const auto render_voice = [&](InstrumentVoice &voice) {
     voice.amp_level = envelope_step(voice.amp_level, &voice.amp_stage, &voice.amp_release_level, voice.released, amp_frames, instrument.synth.amp_sustain);
     voice.filter_level = envelope_step(voice.filter_level, &voice.filter_stage, &voice.filter_release_level, voice.released, filter_frames, instrument.synth.filter_sustain);
@@ -424,16 +427,19 @@ void render_instrument_frame(
       voice.lfo.advance(rate_octaves == 0.0F ? lfo_cycles_per_frame : lfo_cycles_per_frame * std::exp2(static_cast<double>(rate_octaves)));
     }
     float sample = synth.noise_enabled != 0 ? next_noise(voice) * modulated(synth.noise_level, mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_NOISE_GAIN]) : 0.0F;
+    // The voice's share of the phase increment, worked out once, off the chain each oscillator's pitch ratio waits on.
+    const double voice_increment = static_cast<double>(voice.frequency) * static_cast<double>(voice.pitch_scale)
+      * static_cast<double>(voice.bend_scale) * glide_scale * seconds_per_frame;
     for (uint32_t oscillator_index = 0; oscillator_index < 2; ++oscillator_index) {
       const daw_audio_synth_oscillator_state &oscillator = synth.oscillators[oscillator_index];
       if (oscillator.enabled == 0) continue;
       float ratio = pitch_modulated
-        ? std::pow(2.0F, (oscillator.detune_cents + transpose_cents + lfo * synth.lfo_pitch_cents) / 1200.0F)
+        ? std::pow(2.0F, (base_cents[oscillator_index] + lfo * synth.lfo_pitch_cents) / 1200.0F)
         : detune_ratios[oscillator_index];
       if (oscillator_index == 1 && mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_DETUNE] != 0.0F) {
         ratio *= std::exp2(mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_DETUNE] * DAW_AUDIO_SYNTH_MOD_DETUNE_CENTS / 1200.0F);
       }
-      const double increment = static_cast<double>(voice.frequency) * ratio * static_cast<double>(voice.pitch_scale) * static_cast<double>(voice.bend_scale) * glide_scale * seconds_per_frame;
+      const double increment = voice_increment * ratio;
       const float shape = oscillator_index == 0 ? modulated(synth.oscillator_shape[0], mod[DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_SHAPE]) : synth.oscillator_shape[1];
       const float level = modulated(oscillator.level, mod[oscillator_index == 0 ? DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC1_GAIN : DAW_AUDIO_SYNTH_MOD_DESTINATION_OSC2_GAIN]);
       sample += static_cast<float>(voice.oscillators[oscillator_index].next(

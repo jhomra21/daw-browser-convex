@@ -259,6 +259,36 @@ test('compiles a pad and a one-shot zone as Trigger by default and a gated pad a
   expect(isAudioCoreSamplerInstrumentState(sampler)).toBe(true)
 })
 
+test('compiles the Drum Sampler settings: dB gain, detune, AHD, Reverse and Vel>Vol, and plays soloed pads alone with mute winning', () => {
+  const params = createDefaultDrumRackParams()
+  const [first, second, third] = params.pads.slice(36)
+
+  if (!first || !second || !third) throw new Error('Expected default drum pads.')
+
+  const pad = { ...first, sample, gainDb: -6, transpose: 2, detuneCents: -30, attackMs: 5, holdMs: 40, decayMs: 120, reverse: true, velocityToVolume: 0.25 }
+  const [zone] = compilePortableDrumRackConfiguration('track-a', 'drums:d', withPads(params, pad), assets).state.zones
+
+  expect(zone).toMatchObject({
+    tuneCents: 170,
+    padEnvelope: { attackMs: 5, holdMs: 40, decayMs: 120 },
+    velocityFloor: 0.75,
+    reverse: true,
+  })
+  expect(zone?.gain).toBeCloseTo(10 ** (-6 / 20), 12)
+
+  const [plain] = compilePortableDrumRackConfiguration('track-a', 'drums:d', withPads(params, { ...first, sample }), assets).state.zones
+
+  expect(plain).toMatchObject({ gain: 1, tuneCents: 0, padEnvelope: { attackMs: 0, holdMs: null, decayMs: 300 }, velocityFloor: 0, reverse: false })
+
+  const keys = (pads: typeof params.pads) => compilePortableDrumRackConfiguration('track-a', 'drums:d', withPads(params, ...pads), assets).state.zones.map((item) => item.keyLow)
+  const [a, b, c] = [{ ...first, sample }, { ...second, sample }, { ...third, sample }]
+
+  expect(keys([a, b, c])).toEqual([36, 37, 38])
+  expect(keys([{ ...a, solo: true }, b, { ...c, solo: true }])).toEqual([36, 38])
+  expect(keys([{ ...a, solo: true, mute: true }, b, c])).toEqual([37, 38])
+  expect(keys([{ ...a, solo: true, mute: true }, { ...b, solo: true }, c])).toEqual([37])
+})
+
 test('compiles one-shot sampler and drum zones with a start offset into states the graph contract accepts', () => {
   const sampler = compilePortableSamplerConfiguration(
     'track-a',

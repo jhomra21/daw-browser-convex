@@ -1,12 +1,13 @@
-// Acceptance tests SMP-1 to SMP-4 (f) from instruments-research-2026-11-27/sampler-drum-rack.md for the Sampler, rendered through the
+// Acceptance tests SMP-1 to SMP-4 and SMP-6 (f) from instruments-research-2026-11-27/sampler-drum-rack.md for the Sampler, rendered through the
 // production wasm core: loop wrap and crossfade, velocity zones, interpolation and Trigger and Gate.
 import path from 'node:path'
-import { bandPowerDb, levelBelowPeakDb, stepRatio, worstSpurDb } from '../instrument-dsp'
+import { bandPowerDb, gainsDb, levelBelowPeakDb, stepRatio, worstSpurDb } from '../instrument-dsp'
+import { synthFilterMagnitude, synthResonanceForOldQ } from '../../../packages/shared/src/synth-filter'
 import { maxStep, peakAbs, rmsDb, toneFit } from '../dsp'
 import { instruments, sampleAsset, zone } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
-import { constant, linearToDb, ramp, sine, tones } from '../signals'
+import { constant, linearToDb, noise, ramp, sine, tones } from '../signals'
 
 const rates = [48000] as const
 
@@ -287,10 +288,62 @@ const envelopeModes: Scenario = {
   },
 }
 
+// SMP-6: the voice filter is the Synth's TPT SVF, and a filter at or above 18 kHz is skipped. White noise one-shot at its root key, compared
+// with the noise itself; the pan and gain are in every level, so the gap to the level at 200 Hz is read.
+const noiseSource = (rate: number) => sampleAsset('noise10s', rate, noise(10 * rate, 0.25))
+
+const flatFilter: Scenario = {
+  effect: 'sampler',
+  name: 'smp6-default-low-pass-is-flat',
+  rates,
+  run: async (h) => {
+    const asset = noiseSource(h.rate)
+    const frequencies = [200, 1000, 3000, 6000, 10000, 14000, 16000, 18000]
+    const output = (await h.renderInstrument(instruments.sampler(asset, [zone(asset)]), { frames: 10 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }] }))[0]
+    const measured = gainsDb(output, asset.planes[0], h.rate, 8192, frequencies)
+
+    await h.wav('default-filter-noise', [output])
+    h.atMost('default 20 kHz low-pass: worst gap of the level from 1 kHz to 18 kHz to the level at 200 Hz', Math.max(...measured.slice(1).map((db) => Math.abs(db - measured[0]))), 0.1, 'dB', 'SMP-6: within 0.1 dB of flat to 18 kHz')
+  },
+}
+
+const filterResponse: Scenario = {
+  effect: 'sampler',
+  name: 'smp6-filter-magnitude-vs-analytic',
+  rates,
+  run: async (h) => {
+    const size = 8192
+    const asset = noiseSource(h.rate)
+    const notes = [{ frame: 0, pitch: 60, velocity: 1 }]
+
+    const curves = [
+      { mode: 'lowpass', frequencyHz: 1000, q: 0.7 },
+      { mode: 'lowpass', frequencyHz: 1000, q: 3 },
+      { mode: 'lowpass', frequencyHz: 8000, q: 1.5 },
+      { mode: 'highpass', frequencyHz: 1000, q: 0.7 },
+      { mode: 'highpass', frequencyHz: 300, q: 2 },
+    ] as const
+
+    const flat = (await h.renderInstrument(instruments.sampler(asset, [zone(asset)]), { frames: 10 * h.rate, notes }))[0]
+
+    for (const { mode, frequencyHz, q } of curves) {
+      const sampler = instruments.sampler(asset, [zone(asset)], { filterMode: mode, filterFrequencyHz: frequencyHz, filterQ: q })
+      const filtered = (await h.renderInstrument(sampler, { frames: 10 * h.rate, notes }))[0]
+      const curve = { mode, slope: 12, frequencyHz, resonance: synthResonanceForOldQ(q), highpassHz: 20 } as const
+      const analyticDb = (hz: number) => 20 * Math.log10(synthFilterMagnitude(curve, hz, h.rate))
+      const frequencies = [100, 300, 700, 1000, 1400, 3000, 6000, 10000].filter((hz) => analyticDb(hz) > -40)
+      const measured = gainsDb(filtered, flat, h.rate, size, frequencies)
+      const worst = Math.max(...measured.map((db, index) => Math.abs(db - analyticDb(frequencies[index]))))
+
+      h.atMost(`${mode} fc ${frequencyHz} Hz, Q ${q}: worst gap to the analytic response over ${frequencies.length} points`, worst, 0.75, 'dB', 'SMP-6: the Synth\'s SVF')
+    }
+  },
+}
+
 export const sampler: Family = {
-  scenarios: [crossfadeWrap, loopEnd, velocitySweep, interpolation, sweep, rateConversion, onset, envelopeModes, nativeAgainstWasm, steal],
+  scenarios: [crossfadeWrap, loopEnd, velocitySweep, interpolation, sweep, rateConversion, onset, envelopeModes, nativeAgainstWasm, steal, flatFilter, filterResponse],
   notEncoded: [
-    'SMP-2 one-shot end step; SMP-5 to SMP-10.',
+    'SMP-2 one-shot end step; SMP-5; SMP-7 to SMP-10.',
     'SMP-3 96 to 48 kHz: a source tone between 24 and 29 kHz folds to 19 to 24 kHz inside any 32-tap kernel\'s transition band; only content above 29 kHz is removed to -70 dB.',
   ],
 }

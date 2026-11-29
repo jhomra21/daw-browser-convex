@@ -4,7 +4,7 @@ import { synthParameterRegistry } from '../../packages/audio-core-contract/src'
 import { compilePortableDrumRackConfiguration, compilePortableGranularConfiguration, compilePortableSamplerConfiguration, compilePortableSynthConfiguration } from '../../packages/audio-engine/src/portable-session-compiler'
 import type { PortableAssetRegistryInput } from '../../packages/audio-engine/src/portable-session-compiler'
 import { assignSampleToDrumRackPad, createDefaultDrumRackParams } from '../../packages/shared/src/drum-rack-params'
-import type { DrumRackPadSample } from '../../packages/shared/src/drum-rack-params'
+import type { DrumRackPadParams, DrumRackPadSample } from '../../packages/shared/src/drum-rack-params'
 import { createDefaultGranularParams } from '../../packages/shared/src/granular-params'
 import type { GranularParams } from '../../packages/shared/src/granular-params'
 import { createDefaultSamplerParams } from '../../packages/shared/src/sampler-params'
@@ -64,14 +64,14 @@ export const instruments = {
     assets: registered([asset]),
   }),
   /** Every pad (one per note, 0 to 127) plays `asset`, `transpose` semitones up, read with the rack's `interpolation`. */
-  drumRack: (asset: SampleAsset, envelopeMode: SamplerEnvelopeMode = 'trigger', options: { interpolation?: SamplerInterpolation; transpose?: number } = {}): Instrument => {
+  drumRack: (asset: SampleAsset, envelopeMode: SamplerEnvelopeMode = 'trigger', options: { interpolation?: SamplerInterpolation; transpose?: number; pad?: Partial<DrumRackPadParams> } = {}): Instrument => {
     const defaults = createDefaultDrumRackParams()
     const assigned = defaults.pads.reduce((current, { id }) => assignSampleToDrumRackPad(current, id, sampleRef(asset)), defaults)
 
     const params = {
       ...assigned,
       interpolation: options.interpolation ?? assigned.interpolation,
-      pads: assigned.pads.map((pad) => ({ ...pad, envelopeMode, transpose: options.transpose ?? pad.transpose })),
+      pads: assigned.pads.map((pad) => ({ ...pad, envelopeMode, transpose: options.transpose ?? pad.transpose, ...options.pad })),
     }
 
     return { state: compilePortableDrumRackConfiguration(nodeId, instanceId, params, registry([asset])).state, assets: registered([asset]) }

@@ -1,11 +1,12 @@
-// Acceptance tests SMP-2, SMP-4 and DRM-2 (f) from instruments-research-2026-11-27/sampler-drum-rack.md for the Drum Rack, rendered through
+// Acceptance tests SMP-2, SMP-4 and DRM-1 and DRM-2 (f) from instruments-research-2026-11-27/sampler-drum-rack.md for the Drum Rack, rendered through
 // the production wasm core: a long pad sample under a short note, the voice-steal click and one voice per pad.
 import { levelBelowPeakDb, worstSpurDb } from '../instrument-dsp'
 import { peakAbs, toneFit } from '../dsp'
 import { instruments, sampleAsset } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
-import { constant, linearToDb, sine } from '../signals'
+import { constant, linearToDb, noise, sine } from '../signals'
+import type { DrumRackPadParams } from '../../../packages/shared/src/drum-rack-params'
 
 const rates = [48000] as const
 const nativeBinary = new URL('../../../native/build/audio-core-debug/audio-core/daw-drum-rack-pads-test', import.meta.url).pathname
@@ -117,9 +118,81 @@ const everyNote: Scenario = {
   },
 }
 
+// DRM-1 (f): the pad envelope and Reverse, on a constant 2 s sample (so the level is the envelope) and on noise. Times are read from the
+// first frame past a level, so they carry no more than a frame of error.
+const padEnvelope: Scenario = {
+  effect: 'drum-rack',
+  name: 'drm1-attack-hold-decay',
+  rates,
+  run: async (h) => {
+    const asset = sampleAsset('constant2s', h.rate, constant(2 * h.rate, 0.25))
+    const ms = (frames: number) => 1000 * frames / h.rate
+    const notes = [{ frame: 0, pitch: 36, velocity: 1 }]
+    const frames = Math.round(1.5 * h.rate)
+    const render = (pad: Partial<DrumRackPadParams>) => h.renderInstrument(instruments.drumRack(asset, 'trigger', { pad }), { frames, notes })
+
+    const [attack, decay, hold] = await Promise.all([
+      render({ attackMs: 50 }),
+      render({ decayMs: 200 }),
+      render({ holdMs: 100, decayMs: 200 }),
+    ])
+
+    await h.wav('attack-50ms', attack)
+    await h.wav('decay-200ms', decay)
+    const steady = peakAbs(attack[0])
+    const firstAbove = (signal: Float32Array, level: number) => signal.findIndex((value) => Math.abs(value) >= level)
+    const lastAbove = (signal: Float32Array, level: number) => signal.findLastIndex((value) => Math.abs(value) >= level)
+
+    h.within('Attack 50 ms: time to reach 99.9% of the level', ms(firstAbove(attack[0], 0.999 * steady)), 50, 1, 'ms', 'DRM-1: attack within 1 ms of the setting')
+
+    // Hold is infinite until the rack sets one, so Decay 200 ms is read from the start of the hold here: the level is flat until then.
+    const heldFrom = firstAbove(hold[0], 0.999 * steady)
+    const heldUntil = lastAbove(hold[0], 0.999 * steady)
+
+    h.within('Hold 100 ms, Decay 200 ms: time at the full level', ms(heldUntil - heldFrom), 100, 1, 'ms', 'DRM-1: Hold keeps the level')
+    h.within('Hold 100 ms, Decay 200 ms: time the level falls to -60 dB, after the hold', ms(lastAbove(hold[0], 0.001 * steady) - heldUntil), 200, 10, 'ms', 'DRM-1: decay to -60 dB at the setting within 5%')
+    h.atLeast('default Hold (infinite), Decay 200 ms: level at 1 s re peak', levelBelowPeakDb(decay[0], Math.round(0.9 * h.rate), Math.round(1.1 * h.rate)), -0.1, 'dB', 'DRM-1: an infinite Hold plays to the end')
+  },
+}
+
+const padReverse: Scenario = {
+  effect: 'drum-rack',
+  name: 'drm1-reverse-equals-reversed-source',
+  rates,
+  run: async (h) => {
+    const source = noise(Math.round(0.5 * h.rate), 0.4, 7)
+    const asset = sampleAsset('noise500ms', h.rate, source)
+    const frames = source.length + 2000
+    const [forward, reversed] = await Promise.all([false, true].map((reverse) => h.renderInstrument(instruments.drumRack(asset, 'trigger', { pad: { reverse } }), { frames, notes: [{ frame: 0, pitch: 36, velocity: 1 }] })))
+    const expected = Float32Array.from(source).reverse()
+
+    await h.wav('reverse', reversed)
+    // The gain between the render and its source is the pad's pan and gain, so the reversed render is fitted to the reversed source by one gain.
+
+    const residualDb = (output: Float32Array, reference: Float32Array) => {
+      let [dot, power] = [0, 0]
+
+      // Leave out the first and last 200 frames: the 6 ms retrigger fade and the end fade every pad has.
+      const [from, to] = [200, reference.length - 200]
+
+      for (let n = from; n < to; n += 1) { dot += output[n] * reference[n]; power += reference[n] * reference[n] }
+
+      const gain = dot / power
+      let error = 0
+
+      for (let n = from; n < to; n += 1) error += (output[n] - gain * reference[n]) ** 2
+
+      return 10 * Math.log10(error / (gain * gain * power))
+    }
+
+    h.atMost('Reverse: residual of the output against the reversed source, one gain fitted', residualDb(reversed[0], expected), -90, 'dB', 'DRM-1: reverse output equals the reversed source within -90 dB')
+    h.atMost('forward (control): residual of the output against the source', residualDb(forward[0], Float32Array.from(source)), -90, 'dB', 'the same fit without Reverse')
+  },
+}
+
 export const drumRack: Family = {
-  scenarios: [shortNote, padModes, hatPattern, padInterpolation, everyNote],
+  scenarios: [shortNote, padModes, hatPattern, padInterpolation, everyNote, padEnvelope, padReverse],
   notEncoded: [
-    'DRM-1 pad controls (detune, AHD, reverse, solo).',
+    'DRM-1 Detune, Solo and Vel>Vol (covered by the compiler and core tests, not by a harness row).',
   ],
 }

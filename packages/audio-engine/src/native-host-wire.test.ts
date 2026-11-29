@@ -670,3 +670,18 @@ test("addresses a sidechain edge's target processor by its instance id in every 
   expect(sidechainTarget(encodePortableGraphEnvelope(snapshot))).toBe(77n)
   expect(sidechainTarget(graphEnvelope(snapshot))).toBe(77n)
 })
+
+test("serializes expression events as kinds 6 to 9, for the instrument with note id 0 or for one note, and refuses values out of range", () => {
+  const event = (type: "pitch-bend" | "mod-wheel" | "pressure" | "slide", noteId: number, value: number) => (
+    { nodeId: "synth", noteId, sequence: 1, frameOffset: 5, type, channel: 0, note: 0, value }
+  )
+
+  const view = new DataView(serializeNativeInstrumentEvents(1, [
+    event("pitch-bend", 0, -1), event("mod-wheel", 0, 1), event("pressure", 7, 0.5), event("slide", 7, 0),
+  ]).buffer)
+
+  expect([0, 1, 2, 3].map((index) => [view.getUint32(4 + index * 48 + 32, true), Number(view.getBigUint64(4 + index * 48 + 8, true))])).toEqual([[6, 0], [7, 0], [8, 7], [9, 7]])
+  expect(() => serializeNativeInstrumentEvents(1, [event("pitch-bend", 0, 1.5)])).toThrow()
+  expect(() => serializeNativeInstrumentEvents(1, [event("mod-wheel", 0, -0.5)])).toThrow()
+  expect(() => serializeNativeInstrumentEvents(1, [{ ...event("pitch-bend", 0, 0), type: "note-on" }])).toThrow()
+})

@@ -24,7 +24,7 @@ export type InstrumentNote = { frame: number; pitch: number; velocity: number; o
 /** A live instrument parameter event (target ids: `synthParameterRegistry`), applied sample-accurately at `frame`. */
 export type InstrumentParameter = { frame: number; target: number; value: number }
 
-/** Bend (-1..1), mod wheel, pressure or slide (0..1) at `frame`: on the note at that index of `notes`, or on the whole instrument without `note`. */
+/** Bend (-1..1), mod wheel, pressure or slide (0..1) at `frame`: on the note at that index of `notes`, or on the whole instrument without `note`. Sent as live events when the transport is not running. */
 export type InstrumentExpression = { frame: number; kind: PortableExpressionKind; value: number; note?: number }
 
 export type InstrumentRenderOptions = {
@@ -164,6 +164,10 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
 
         return events
       }) : []),
+
+      ...(options.transportRunning === false ? (options.expression ?? []).filter(({ frame }) => frame >= offset && frame < offset + blockFrames).map(({ frame, kind, value, note }, index): PortableWasmInstrumentEvent => ({
+        nodeId, noteId: note === undefined ? 0 : note + 10, sequence: 1_000 + offset + index, frame, type: kind, channel: 0, note: 0, value,
+      })) : []),
     ]
 
     if (events.length > 0) host.handleMessage({ version: protocolVersion, type: 'instrument-events', epoch, events })

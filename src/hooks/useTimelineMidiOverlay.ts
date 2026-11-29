@@ -9,6 +9,7 @@ import { automationTargetKey, compileMidiMappingSourceIndex, isClipKindCompatibl
 import { useMidiKeyboardInput } from './useMidiKeyboardInput'
 import { useMidiAccess } from '~/context/midi-access'
 import { createLiveMidiRouter } from '~/lib/midi/live-midi-router'
+import { createLiveMidiExpression } from '~/lib/midi/live-midi-expression'
 import { shouldUseNativeLiveMidi } from '~/lib/midi/live-midi-backend'
 import { projectMidiProjectTracks, subscribeMidiProjectProjection } from '~/lib/midi/editor-persistence'
 import { createDesktopAudioLifecycleReconciler } from '~/lib/desktop-audio-lifecycle'
@@ -16,8 +17,9 @@ import { createLiveMidiArpeggiator, type LiveMidiArpeggiatorClock, type LiveMidi
 import { createAuditionReleaseTimerOwnership } from '~/lib/audition-release-timer-ownership'
 
 import type { TimelineSelectionController } from '~/lib/timeline-selection'
-import type { NativeLiveMidiNoteHandle } from '~/lib/desktop/native-live-midi'
+import type { createNativeLiveMidi, NativeLiveMidiNoteHandle } from '~/lib/desktop/native-live-midi'
 import type { PortableLiveNoteHandle } from '~/lib/portable-browser-playback-controller'
+import type { PortableExpressionKind } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import { desktopBridge } from '~/lib/runtime'
 
 type UseTimelineMidiOverlayOptions = {
@@ -36,6 +38,7 @@ type UseTimelineMidiOverlayOptions = {
     isAvailable: () => boolean
     start: (note: { trackId: string; pitch: number; velocity: number; songSec?: number }) => NativeLiveMidiNoteHandle | undefined
     stop: (handle: NativeLiveMidiNoteHandle, force?: boolean, songSec?: number) => void
+    expression: ReturnType<typeof createNativeLiveMidi>['sendExpression']
     // Whether the host holds an event for a future transport frame: while the transport runs without a loop.
     canHoldFrames?: () => boolean
     subscribeReset?: (listener: () => void) => () => boolean
@@ -45,6 +48,7 @@ type UseTimelineMidiOverlayOptions = {
     prepare: () => void
     start: (note: { trackId: string; pitch: number; velocity: number; when?: number }) => PortableLiveNoteHandle | undefined
     stop: (handle: PortableLiveNoteHandle, force?: boolean, when?: number) => void
+    expression: (expression: { trackId: string; kind: PortableExpressionKind; value: number; note?: PortableLiveNoteHandle; when?: number }) => void
   }
 }
 
@@ -251,6 +255,23 @@ export function useTimelineMidiOverlay(
     },
   }
 
+  // Wheel and pressure go where the notes they move went: a note's own backend, else the one the next note would use.
+  const liveExpression = createLiveMidiExpression<LiveBackendHandle>({
+    held: (sourceId, channel, note) => hardwareRouter.held(sourceId, channel, note),
+    backendHandle: (sourceId) => liveArpeggiator.backendHandle(sourceId),
+    trackId: resolveTargetTrackId,
+    send: ({ trackId, kind, value, handle, when }) => {
+      if (handle?.backend === 'native' || (handle === undefined && usesNativeLiveMidi(options.nativeLiveMidi))) {
+        options.nativeLiveMidi?.expression({ trackId, kind, value, note: handle?.backend === 'native' ? handle : undefined })
+      } else if (!requiresNativeAudio) {
+        options.portableLiveMidi?.expression({ trackId, kind, value, note: handle?.backend === 'portable' ? handle : undefined, when })
+      }
+    },
+  })
+
+  // The channel each hardware note came in on, for the member channel's expression to forget when the note ends.
+  const hardwareNoteChannels = new Map<number, { sourceId: string; channel: number }>()
+
   const liveArpeggiator = createLiveMidiArpeggiator<LiveBackendHandle>({
     ...liveNoteBackend,
     clock: liveClock,
@@ -284,6 +305,8 @@ export function useTimelineMidiOverlay(
     auditionReleaseTimers.clear()
     hardwareRouter.panic()
     liveArpeggiator.panic()
+    hardwareNoteChannels.clear()
+    liveExpression.reset()
   }
 
   const stopNativeLiveNotes = () => {
@@ -398,7 +421,13 @@ export function useTimelineMidiOverlay(
         const times = options.audioEngine.midiEventTimes(event.timeStamp)
         const sourceId = liveArpeggiator.noteOn(event.note, event.velocity, times?.scheduledContextTime)
 
-        return sourceId === undefined ? undefined : { id: sourceId }
+        if (sourceId === undefined) return undefined
+        hardwareNoteChannels.set(sourceId, { sourceId: event.sourceId, channel: event.channel })
+        const backend = liveArpeggiator.backendHandle(sourceId)
+
+        if (backend) liveExpression.noteStarted(event.sourceId, event.channel, backend)
+
+        return { id: sourceId }
       } catch {
         return undefined
       }
@@ -406,8 +435,13 @@ export function useTimelineMidiOverlay(
     releaseNote: (handle, timeStamp, force) => {
       const times = options.audioEngine.midiEventTimes(timeStamp)
       liveArpeggiator.noteOff(handle.id, force, times?.scheduledContextTime)
+      const note = hardwareNoteChannels.get(handle.id)
+      hardwareNoteChannels.delete(handle.id)
+
+      if (note) liveExpression.noteReleased(note.sourceId, note.channel)
     },
     applyExpression: (event) => {
+      liveExpression.receive(event, options.audioEngine.midiEventTimes(event.timeStamp)?.scheduledContextTime)
       const trackId = resolveTargetTrackId()
       const index = activeMappingIndex()
 

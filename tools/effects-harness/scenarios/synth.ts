@@ -537,6 +537,10 @@ const pitchBend: Scenario = {
     h.within('two notes, one bent +1: the bent C4 against the unbent C4', cents(bentLow, peakFrequencyHz(both, h.rate, from, size)), 200, 2, 'ct', 'S8: per-note bend')
     h.within('two notes, one bent +1: the other note (C5) against unbent', cents(steadyHigh, spectralPeaksHz(both, h.rate, from, size).find((hz) => hz > 400) ?? 0), 0, 1, 'ct', 'S8: nothing leaks to another note')
 
+    // The same bend as a live event, the way a hardware wheel reaches the portable host with the transport stopped.
+    const live = (await h.renderInstrument(instruments.synth(sine), { frames, notes: held, expression: [{ frame: bendFrame, kind: 'pitch-bend', value: 1 }], transportRunning: false }))[0]
+    h.within('live wheel +1 with the transport stopped: shift of the FFT peak', cents(peakFrequencyHz(live, h.rate, from, size), peakFrequencyHz(flat, h.rate, from, size)), 200, 2, 'ct', 'S8: live pitch bend reaches the host')
+
     const noNotePb = (await render([{ frame: bendFrame, kind: 'pitch-bend', value: 1, note: 0 }], held, { ...sine, notePitchBend: false }))[0]
     h.within('Note PB off, the note bent +1: shift of the FFT peak', cents(peakFrequencyHz(noNotePb, h.rate, from, size), peakFrequencyHz(flat, h.rate, from, size)), 0, 1, 'ct', 'S8: Note PB gates a note\'s own bend')
   },

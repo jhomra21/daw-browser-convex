@@ -11,6 +11,7 @@ import type {
   PreparedPortableSession,
   PortablePreparedQualification,
 } from "@daw-browser/audio-engine/portable-session-compiler"
+import { portableExpressionValueValid, type PortableExpressionKind } from "@daw-browser/audio-engine/portable-frame-scheduling"
 import {
   portableWasmPagedMaxChannels,
   portableWasmPagedPageFrames,
@@ -2248,6 +2249,24 @@ export const createPortableBrowserPlaybackController = (input: {
       frame: liveFrame(when), type, channel: 0, note: handle.pitch, value,
     }])
 
+  // Moves the instrument, or one live note, at `when`. An expression for a note waits behind that note's own note-on in the live
+  // tail and is dropped once the note is released or a locate has ended it.
+  const sendLiveExpression = (expression: { trackId: string; kind: PortableExpressionKind; value: number; note?: PortableLiveNoteHandle; when?: number }) => {
+    if (!portableExpressionValueValid(expression.kind, expression.value)) return
+
+    enqueueLiveNote(async () => {
+      await settledSeeks()
+      const session = active
+      const sent = expression.note ? liveNotes.get(expression.note)?.sent : undefined
+
+      if (!session || !isInstrument(expression.trackId) || (expression.note && (sent?.session !== session || sent.epoch !== epoch))) return
+      await session.queueInstrumentEvents?.(epoch, [{
+        nodeId: expression.trackId, noteId: expression.note?.noteId ?? 0, sequence: nextLiveNoteSequence++,
+        frame: liveFrame(expression.when), type: expression.kind, channel: 0, note: 0, value: expression.value,
+      }])
+    })
+  }
+
   // Readies the paused session ahead of the first note; a session or a start in flight already is that.
   const prepareLiveNotes = (transport: LivePlaybackTransport) => {
     if (active || pendingStart) return
@@ -2315,6 +2334,7 @@ export const createPortableBrowserPlaybackController = (input: {
     prepareLiveNotes,
     startLiveNote,
     releaseLiveNote,
+    sendLiveExpression,
     dispose,
     startRecording,
     stopRecording,

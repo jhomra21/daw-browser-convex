@@ -173,6 +173,7 @@ inline bool DecodeSampleZone(
     .loop_end_frame = ReadU32(bytes.data() + 64),
     .crossfade_frame_count = ReadU32(bytes.data() + 68),
     .choke_group = ReadU32(bytes.data() + 72),
+    .envelope_mode = ReadU32(bytes.data() + 76),
   };
   return true;
 }

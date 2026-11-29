@@ -1930,7 +1930,8 @@ inline bool same_zone(const daw_audio_sample_zone &left, const daw_audio_sample_
     && left.round_robin_index == right.round_robin_index && left.playback_mode == right.playback_mode
     && left.start_frame == right.start_frame && left.end_frame == right.end_frame
     && left.loop_start_frame == right.loop_start_frame && left.loop_end_frame == right.loop_end_frame
-    && left.crossfade_frame_count == right.crossfade_frame_count && left.choke_group == right.choke_group;
+    && left.crossfade_frame_count == right.crossfade_frame_count && left.choke_group == right.choke_group
+    && left.envelope_mode == right.envelope_mode;
 }
 
 inline bool same_granular(const daw_audio_granular_state &left, const daw_audio_granular_state &right) {

@@ -96,6 +96,8 @@ bool valid_sample_zone(Core &core, const daw_audio_sample_zone &zone) {
     && std::isfinite(zone.gain) && zone.gain >= 0.0F && zone.gain <= 4.0F
     && std::isfinite(zone.pan) && zone.pan >= -1.0F && zone.pan <= 1.0F
     && zone.playback_mode <= DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP
+    && zone.envelope_mode <= DAW_AUDIO_SAMPLE_ENVELOPE_TRIGGER
+    && (zone.envelope_mode == DAW_AUDIO_SAMPLE_ENVELOPE_GATE || zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT)
     && zone.start_frame < zone.end_frame && zone.end_frame <= asset->frame_count
     && (zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT
       || (zone.loop_start_frame >= zone.start_frame && zone.loop_start_frame < zone.loop_end_frame && zone.loop_end_frame <= zone.end_frame

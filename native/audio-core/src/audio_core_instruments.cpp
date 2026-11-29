@@ -546,30 +546,37 @@ void render_sample_instrument_frame(
     }
     follow_sample_zone(core, voice, zone, *asset);
     const bool one_shot = zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT;
-    if (voice.position >= static_cast<double>(zone.end_frame)) {
+    const double loop_start = static_cast<double>(zone.loop_start_frame);
+    const double loop_end = static_cast<double>(zone.loop_end_frame);
+    const double fade_frames = zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP ? static_cast<double>(zone.crossfade_frame_count) : 0.0;
+    if (one_shot ? voice.position >= static_cast<double>(zone.end_frame) : voice.position >= loop_end) {
       if (one_shot) {
         voice = {};
         return;
       }
-      const double loop_length = static_cast<double>(zone.loop_end_frame - zone.loop_start_frame);
-      voice.position = static_cast<double>(zone.loop_start_frame) + std::fmod(
-        voice.position - static_cast<double>(zone.loop_start_frame), loop_length);
+      // A crossfade loop has already played loop_start + fade_frames as the last of its fade, so each pass after the first starts there.
+      const double cycle_start = loop_start + fade_frames;
+      voice.position = cycle_start + std::fmod(voice.position - cycle_start, loop_end - cycle_start);
     }
-    const auto sample_at = [&core, asset](double position, uint32_t channel) {
-      return asset_sample(core, *asset, nullptr, position, channel);
+    // The frame after the last loop frame is the loop start, so interpolation never reads past the loop.
+    const auto sample_at = [&core, asset, one_shot, loop_start, loop_end](double position, uint32_t channel) {
+      if (one_shot) return asset_sample(core, *asset, nullptr, position, channel);
+      const double frame = std::floor(position);
+      const double next = frame + 1.0 < loop_end ? frame + 1.0 : loop_start;
+      const float first = asset_sample(core, *asset, nullptr, frame, channel);
+      return first + (asset_sample(core, *asset, nullptr, next, channel) - first) * static_cast<float>(position - frame);
     };
     const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
     float sample_left = sample_at(voice.position, 0);
     float sample_right = sample_at(voice.position, right_channel);
-    if (zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP
-      && zone.crossfade_frame_count > 0
-      && voice.position >= static_cast<double>(zone.loop_end_frame - zone.crossfade_frame_count)) {
-      const double fade = (voice.position - static_cast<double>(zone.loop_end_frame - zone.crossfade_frame_count))
-        / static_cast<double>(zone.crossfade_frame_count);
-      const double loop_position = static_cast<double>(zone.loop_start_frame)
-        + (voice.position - static_cast<double>(zone.loop_end_frame - zone.crossfade_frame_count));
-      sample_left = sample_left * static_cast<float>(1.0 - fade) + sample_at(loop_position, 0) * static_cast<float>(fade);
-      sample_right = sample_right * static_cast<float>(1.0 - fade) + sample_at(loop_position, right_channel) * static_cast<float>(fade);
+    if (fade_frames > 0.0 && voice.position >= loop_end - fade_frames) {
+      // Constant power, Ableton's default: the tail fades out as the audio from the loop start fades in.
+      const double into_fade = voice.position - (loop_end - fade_frames);
+      const double angle = 1.5707963267948966192 * into_fade / fade_frames;
+      const double loop_position = loop_start + into_fade;
+      sample_left = sample_left * static_cast<float>(std::cos(angle)) + asset_sample(core, *asset, nullptr, loop_position, 0) * static_cast<float>(std::sin(angle));
+      sample_right = sample_right * static_cast<float>(std::cos(angle))
+        + asset_sample(core, *asset, nullptr, loop_position, right_channel) * static_cast<float>(std::sin(angle));
     }
     voice.lfo_phase += state.lfo_rate_hz / static_cast<float>(sample_rate_hz);
     voice.lfo_phase -= std::floor(voice.lfo_phase);
@@ -749,45 +756,49 @@ bool apply_sample_instrument_event(
   const daw_audio_instrument_event &event) {
   const std::uint32_t type = portable_instrument_event_type(event.type);
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF) {
-    for (SampleVoice &voice : instrument.sample_voices) if (voice.active && voice.note_id == event.note_id) voice.released = true;
+    for (SampleVoice &voice : instrument.sample_voices) {
+      if (!voice.active || voice.note_id != event.note_id) continue;
+      const daw_audio_sample_zone &zone = instrument.zones[voice.zone];
+      const bool trigger = zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT && zone.envelope_mode == DAW_AUDIO_SAMPLE_ENVELOPE_TRIGGER;
+      if (!trigger) voice.released = true;
+    }
     return true;
   }
   if (type != DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON) return type != DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER;
   const daw_audio_sample_zone *selected = nullptr;
   uint32_t matching_group = 0;
   uint32_t *round_robin_cursor = nullptr;
+  // Velocity is the MIDI integer (1 to 127) the value rounds to, so zones that share a boundary leave no gap.
+  const uint32_t velocity = std::max(1U, static_cast<uint32_t>(std::lround(event.value * 127.0F)));
+  const auto matches = [&](const daw_audio_sample_zone &zone) {
+    return event.note >= zone.key_low && event.note <= zone.key_high && velocity >= zone.velocity_low && velocity <= zone.velocity_high;
+  };
   for (uint32_t index = 0; index < instrument.sampler.zone_count; ++index) {
     const daw_audio_sample_zone &zone = instrument.zones[index];
-    if (event.note >= zone.key_low && event.note <= zone.key_high
-      && event.value * 127.0F >= zone.velocity_low && event.value * 127.0F <= zone.velocity_high) {
+    if (matches(zone)) {
       matching_group = zone.round_robin_group;
       if (matching_group == 0) {
         selected = &zone;
         break;
       }
-      round_robin_cursor = &instrument.round_robin_cursors[matching_group % DAW_AUDIO_CORE_MAX_SAMPLE_ZONES];
+      // A group keeps its place in the slot of its first zone, so no two groups share one.
+      uint32_t first_of_group = 0;
+      while (instrument.zones[first_of_group].round_robin_group != matching_group) ++first_of_group;
+      round_robin_cursor = &instrument.round_robin_cursors[first_of_group];
       const uint32_t cursor = *round_robin_cursor;
       uint32_t group_count = 0;
       for (uint32_t group_index = 0; group_index < instrument.sampler.zone_count; ++group_index) {
         const daw_audio_sample_zone &candidate = instrument.zones[group_index];
-        if (candidate.round_robin_group == matching_group
-          && event.note >= candidate.key_low && event.note <= candidate.key_high
-          && event.value * 127.0F >= candidate.velocity_low && event.value * 127.0F <= candidate.velocity_high) {
-          ++group_count;
-        }
+        if (candidate.round_robin_group == matching_group && matches(candidate)) ++group_count;
       }
       const uint32_t selected_rank = cursor % group_count;
       for (uint32_t group_index = 0; group_index < instrument.sampler.zone_count; ++group_index) {
         const daw_audio_sample_zone &candidate = instrument.zones[group_index];
-        if (candidate.round_robin_group != matching_group
-          || event.note < candidate.key_low || event.note > candidate.key_high
-          || event.value * 127.0F < candidate.velocity_low || event.value * 127.0F > candidate.velocity_high) continue;
+        if (candidate.round_robin_group != matching_group || !matches(candidate)) continue;
         uint32_t rank = 0;
         for (uint32_t other_index = 0; other_index < instrument.sampler.zone_count; ++other_index) {
           const daw_audio_sample_zone &other = instrument.zones[other_index];
-          if (other.round_robin_group == matching_group
-            && event.note >= other.key_low && event.note <= other.key_high
-            && event.value * 127.0F >= other.velocity_low && event.value * 127.0F <= other.velocity_high
+          if (other.round_robin_group == matching_group && matches(other)
             && (other.round_robin_index < candidate.round_robin_index
               || (other.round_robin_index == candidate.round_robin_index && other_index < group_index))) {
             ++rank;

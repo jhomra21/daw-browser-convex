@@ -635,6 +635,7 @@ const sampleInstrumentState = (kind: 'sampler' | 'drum-rack', note: number, loop
     loopEndFrame: loop ? 4 : 0,
     crossfadeFrameCount: 0,
     chokeGroup: kind === 'drum-rack' ? 1 : 0,
+    envelopeMode: 'gate',
   }],
 })
 
@@ -692,6 +693,7 @@ const sampleZone = (assetId: string, note: number, overrides: Partial<AudioCoreS
   loopEndFrame: 0,
   crossfadeFrameCount: 0,
   chokeGroup: 0,
+  envelopeMode: 'gate',
   ...overrides,
 })
 

@@ -10090,7 +10090,7 @@ void fill_padding(HeldRig &rig, const unsigned char byte) {
   fill(rig.granular, offsetof(daw_audio_granular_state, version) + sizeof(uint32_t), offsetof(daw_audio_granular_state, asset));
   fill(rig.granular, offsetof(daw_audio_granular_state, stereo_spread) + sizeof(float), sizeof(daw_audio_granular_state));
   for (daw_audio_sample_zone &zone : rig.zones) {
-    fill(zone, offsetof(daw_audio_sample_zone, choke_group) + sizeof(uint32_t), sizeof(daw_audio_sample_zone));
+    fill(zone, offsetof(daw_audio_sample_zone, envelope_mode) + sizeof(uint32_t), sizeof(daw_audio_sample_zone));
   }
 }
 

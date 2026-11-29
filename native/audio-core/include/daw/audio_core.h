@@ -186,6 +186,13 @@ typedef enum daw_audio_sample_playback_mode {
   DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP = 2
 } daw_audio_sample_playback_mode;
 
+/* Gate releases a voice at its note-off. Trigger ignores note-off and plays the
+ * region out; only a one-shot zone may be Trigger (a loop would never end). */
+typedef enum daw_audio_sample_envelope_mode {
+  DAW_AUDIO_SAMPLE_ENVELOPE_GATE = 0,
+  DAW_AUDIO_SAMPLE_ENVELOPE_TRIGGER = 1
+} daw_audio_sample_envelope_mode;
+
 /* Sample zones are copied at configuration time. Their asset handles must
  * remain live until the configuration is replaced and all voices finish. */
 typedef struct daw_audio_sample_zone {
@@ -207,6 +214,7 @@ typedef struct daw_audio_sample_zone {
   uint32_t loop_end_frame;
   uint32_t crossfade_frame_count;
   uint32_t choke_group;
+  uint32_t envelope_mode;
 } daw_audio_sample_zone;
 
 typedef struct daw_audio_sampler_state {

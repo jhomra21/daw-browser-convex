@@ -26,7 +26,7 @@ const Granular: Component<GranularProps> = (props) => {
     const zone: SamplerZone = {
       id: crypto.randomUUID(), sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,
       rootNote: 60, tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-      playbackMode: "one-shot", startSec: 0, endSec: sample.source.durationSec, crossfadeSec: 0, chokeGroup: 0,
+      playbackMode: "one-shot", startSec: 0, endSec: sample.source.durationSec, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'trigger',
     };
 
     props.onUpdate({ zone });

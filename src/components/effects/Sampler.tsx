@@ -43,6 +43,7 @@ const Sampler: Component<SamplerProps> = (props) => {
       endSec: sample.source.durationSec,
       crossfadeSec: 0,
       chokeGroup: 0,
+      envelopeMode: 'trigger',
     });
   };
 
@@ -65,7 +66,7 @@ const Sampler: Component<SamplerProps> = (props) => {
           <For each={props.params.zones}>
             {(zone) => (
               <>
-                <div class="grid grid-cols-[1fr_repeat(5,4rem)_5rem_4rem_2rem] items-center gap-1 border-b border-border py-1">
+                <div class="grid grid-cols-[1fr_repeat(5,4rem)_5rem_5rem_4rem_2rem] items-center gap-1 border-b border-border py-1">
                   <span class="truncate text-foreground">{zone.sample.name ?? zone.sample.assetKey}</span>
                   <input aria-label="Low key" type="number" min="0" max="127" value={zone.keyLow} onChange={(event) => { const keyLow = takeTypedNumber(event.currentTarget, zone.keyLow);
 
@@ -83,6 +84,7 @@ const Sampler: Component<SamplerProps> = (props) => {
 
  if (rootNote !== undefined) props.onUpdateZone(zone.id, { rootNote }); }} />
                   <select value={zone.playbackMode} onChange={(event) => props.onUpdateZone(zone.id, { playbackMode: event.currentTarget.value === "forward-loop" ? "forward-loop" : event.currentTarget.value === "crossfade-loop" ? "crossfade-loop" : "one-shot" })}><option value="one-shot">One shot</option><option value="forward-loop">Loop</option><option value="crossfade-loop">Xfade</option></select>
+                  <select aria-label="Envelope mode" disabled={zone.playbackMode !== "one-shot"} value={zone.envelopeMode} onChange={(event) => props.onUpdateZone(zone.id, { envelopeMode: event.currentTarget.value === "gate" ? "gate" : "trigger" })}><option value="trigger">Trigger</option><option value="gate">Gate</option></select>
                   <button
                     class={{ "text-destructive": props.status?.zones.get(zone.id) === "error" }}
                     title={props.status?.errors.get(zone.id)}

@@ -479,6 +479,17 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                       onClick={() => props.onUpdatePad(pad().id, { mute: !pad().mute })}
                     />
                   </div>
+                  <div class="flex flex-col items-center gap-1">
+                    <div class="text-xs font-medium leading-none text-muted-foreground">Mode</div>
+                    <DeviceToggleButton
+                      label={pad().envelopeMode === "gate" ? "Gate" : "Trig"}
+                      ariaLabel={`Mode of ${padDisplayName(pad())}: ${pad().envelopeMode === "gate" ? "gate" : "trigger"}`}
+                      active={pad().envelopeMode === "gate"}
+                      disabled={!props.canWrite}
+                      class="w-10"
+                      onClick={() => props.onUpdatePad(pad().id, { envelopeMode: pad().envelopeMode === "gate" ? "trigger" : "gate" })}
+                    />
+                  </div>
                 </div>
 
                 <label class="mt-3 flex items-center gap-2 text-2xs">

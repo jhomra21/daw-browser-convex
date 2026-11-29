@@ -1,4 +1,5 @@
-// CPU of 32 sounding sampler voices (looping zones, the default 20 kHz low-pass on every voice) through the public C API, per block size.
+// CPU of 32 sounding sampler voices (looping zones, the default 20 kHz low-pass on every voice) through the public C API, per block size and
+// interpolation (Normal is the linear read, Good and Best the 16 and 32 tap windowed sinc).
 // Prints JSON: median, p95 and p99 of a process call and the share of the block's real time the median takes.
 #include "daw/audio_core.h"
 
@@ -8,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 #include <vector>
 
 namespace {
@@ -27,7 +29,8 @@ struct Metrics {
   double median_us, p95_us, p99_us, budget_percent;
 };
 
-Metrics measure(uint32_t frames, uint32_t playback_mode) {
+// `all_up_two_octaves` puts every voice at C6 over a C4 root: the widest kernel the sinc readers use (stretch 4).
+Metrics measure(uint32_t frames, uint32_t playback_mode, uint32_t interpolation, bool all_up_two_octaves) {
   const daw_audio_core_config config{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .max_frames_per_block = frames, .max_channels = 2, .max_assets = 1,
     .sample_rate_hz = kSampleRate};
   daw_audio_core_handle core = 0;
@@ -52,7 +55,8 @@ Metrics measure(uint32_t frames, uint32_t playback_mode) {
   daw_audio_asset_handle asset = 0;
   check("asset", daw_audio_core_create_asset(core, &descriptor, &asset));
   const daw_audio_sampler_state state{.version = 1, .zone_count = 1, .amp_sustain = 1.0F, .amp_release_ms = 10.0F, .filter_enabled = 1,
-    .filter_mode = DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, .filter_cutoff_hz = 20000.0F, .filter_resonance = 0.7F, .lfo_rate_hz = 1.0F};
+    .filter_mode = DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, .filter_cutoff_hz = 20000.0F, .filter_resonance = 0.7F, .lfo_rate_hz = 1.0F,
+    .interpolation = interpolation};
   const daw_audio_sample_zone zone{.asset = asset, .key_low = 0, .key_high = 127, .velocity_low = 1, .velocity_high = 127, .root_note = 60,
     .gain = 0.2F, .playback_mode = playback_mode, .start_frame = 0, .end_frame = static_cast<uint32_t>(sample.size()),
     .loop_start_frame = 24'000, .loop_end_frame = 120'000, .crossfade_frame_count = playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP ? 4'800U : 0U};
@@ -63,7 +67,7 @@ Metrics measure(uint32_t frames, uint32_t playback_mode) {
   std::vector<daw_audio_instrument_event> notes;
   for (uint32_t voice = 0; voice < kVoices; ++voice) {
     notes.push_back({.node_id = 1, .note_id = voice + 1, .sequence = voice + 1, .epoch = 1, .frame_offset = 0,
-      .type = DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON, .channel = 0, .note = 36 + (voice * 3) % 60, .value = 0.8F});
+      .type = DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON, .channel = 0, .note = all_up_two_octaves ? 84 : 36 + (voice * 3) % 60, .value = 0.8F});
   }
   std::vector<float> left(frames), right(frames);
   float *outputs[]{left.data(), right.data()};
@@ -88,16 +92,20 @@ Metrics measure(uint32_t frames, uint32_t playback_mode) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char **argv) {
+  const bool all_up_two_octaves = argc > 1 && std::string(argv[1]) == "up";
   std::cout.precision(6);
   std::cout << "{\n  \"voices\":" << kVoices << ",\n  \"results\":[\n";
   bool first = true;
   for (const uint32_t frames : {128U, 512U}) {
     for (const uint32_t mode : {DAW_AUDIO_SAMPLE_PLAYBACK_FORWARD_LOOP, DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP}) {
-      const Metrics m = measure(frames, mode);
-      std::cout << (first ? "" : ",\n") << "    {\"frames\":" << frames << ",\"mode\":\"" << (mode == DAW_AUDIO_SAMPLE_PLAYBACK_FORWARD_LOOP ? "loop" : "crossfade-loop")
-                << "\",\"medianUs\":" << m.median_us << ",\"p95Us\":" << m.p95_us << ",\"p99Us\":" << m.p99_us << ",\"medianBudgetPercent\":" << m.budget_percent << "}";
-      first = false;
+      for (const uint32_t interpolation : {DAW_AUDIO_SAMPLE_INTERPOLATION_NORMAL, DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD, DAW_AUDIO_SAMPLE_INTERPOLATION_BEST}) {
+        const Metrics m = measure(frames, mode, interpolation, all_up_two_octaves);
+        std::cout << (first ? "" : ",\n") << "    {\"frames\":" << frames << ",\"mode\":\"" << (mode == DAW_AUDIO_SAMPLE_PLAYBACK_FORWARD_LOOP ? "loop" : "crossfade-loop")
+                  << "\",\"interpolation\":\"" << (interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_NORMAL ? "normal" : interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD ? "good" : "best")
+                  << "\",\"medianUs\":" << m.median_us << ",\"p95Us\":" << m.p95_us << ",\"p99Us\":" << m.p99_us << ",\"medianBudgetPercent\":" << m.budget_percent << "}";
+        first = false;
+      }
     }
   }
   std::cout << "\n  ]\n}\n";

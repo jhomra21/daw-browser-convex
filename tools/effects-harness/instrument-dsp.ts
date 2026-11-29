@@ -81,6 +81,21 @@ export const worstSpurDb = (signal: Float32Array, toneHz: number, rate: number, 
   return 10 * Math.log10(spur / tone + 1e-30)
 }
 
+/** Power from `aboveHz` to Nyquist outside the main lobe of the tone at `toneHz`, relative to the tone's own power, in dB. */
+export const bandPowerDb = (signal: Float32Array, toneHz: number, rate: number, from: number, size: number, aboveHz: number) => {
+  const power = powerBins(signal, from, size)
+  const toneBin = Math.round(toneHz * size / rate)
+  let tone = 0
+  let band = 0
+
+  for (let bin = lobeBins + 1; bin < power.length; bin += 1) {
+    if (Math.abs(bin - toneBin) <= lobeBins) tone += power[bin]
+    else if (bin * rate / size >= aboveHz) band += power[bin]
+  }
+
+  return 10 * Math.log10(band / tone + 1e-30)
+}
+
 /**
  * Amplitude envelope of a sine of exactly `period` frames (an even number): sqrt(2) times the RMS over the centred window of one period,
  * which is exactly constant for a steady sine. The window smooths a ramp's corners by under half a period.

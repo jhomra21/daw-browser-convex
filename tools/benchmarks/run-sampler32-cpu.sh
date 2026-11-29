@@ -8,4 +8,4 @@ cmake -S "$repo_root/tools/benchmarks" -B "$build_dir" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG"
 cmake --build "$build_dir" --target sampler32-cpu --parallel
-"$build_dir/sampler32-cpu"
+"$build_dir/sampler32-cpu" "$@"

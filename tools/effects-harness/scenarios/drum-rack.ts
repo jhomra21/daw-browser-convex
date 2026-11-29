@@ -1,11 +1,11 @@
 // Acceptance tests SMP-2, SMP-4 and DRM-2 (f) from instruments-research-2026-11-27/sampler-drum-rack.md for the Drum Rack, rendered through
 // the production wasm core: a long pad sample under a short note, the voice-steal click and one voice per pad.
-import { levelBelowPeakDb } from '../instrument-dsp'
-import { peakAbs } from '../dsp'
+import { levelBelowPeakDb, worstSpurDb } from '../instrument-dsp'
+import { peakAbs, toneFit } from '../dsp'
 import { instruments, sampleAsset } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
-import { constant, sine } from '../signals'
+import { constant, linearToDb, sine } from '../signals'
 
 const rates = [48000] as const
 
@@ -55,9 +55,35 @@ const padModes: Scenario = {
   },
 }
 
+// SMP-3 on pads: a 10 kHz sample a semitone up through the rack's Interpolation (the rack default is Good).
+const padInterpolation: Scenario = {
+  effect: 'drum-rack',
+  name: 'smp3-pad-interpolation',
+  rates,
+  run: async (h) => {
+    const size = 32768
+    const from = Math.round(0.2 * h.rate)
+    const asset = sampleAsset('sine10k', h.rate, sine(2 * h.rate, 10000, h.rate, 0.5))
+    const shiftedHz = 10000 * 2 ** (1 / 12)
+
+    const render = (options: { interpolation?: 'normal' | 'good' | 'best'; transpose: number }) =>
+      h.renderInstrument(instruments.drumRack(asset, 'trigger', options), { frames: from + size, notes: [{ frame: 0, pitch: 36, velocity: 1 }] })
+
+    const [root, normal, good, best, byDefault] = await Promise.all([render({ transpose: 0 }), ...(['normal', 'good', 'best'] as const).map((interpolation) => render({ interpolation, transpose: 1 })), render({ transpose: 1 })])
+    const reference = toneFit(root[0], 10000, h.rate, from, from + size).amplitude
+
+    await h.wav('best-plus-one-semitone', best)
+    h.info('Normal: worst spur, 10 kHz one semitone up', worstSpurDb(normal[0], shiftedHz, h.rate, from, size), 'dB', 'the linear read, for comparison')
+    h.atMost('Good: worst spur, 10 kHz one semitone up', worstSpurDb(good[0], shiftedHz, h.rate, from, size), -60, 'dB', 'SMP-3 (Good)')
+    h.atMost('Best: worst spur, 10 kHz one semitone up', worstSpurDb(best[0], shiftedHz, h.rate, from, size), -70, 'dB', 'SMP-3 (Best)')
+    h.within('Best: level against the unshifted pad', linearToDb(toneFit(best[0], shiftedHz, h.rate, from, from + size).amplitude / reference), 0, 0.3, 'dB', 'SMP-3 (Best)')
+    h.atMost('default rack: worst spur, 10 kHz one semitone up', worstSpurDb(byDefault[0], shiftedHz, h.rate, from, size), -60, 'dB', 'the rack defaults to Good')
+  },
+}
+
 export const drumRack: Family = {
-  scenarios: [shortNote, padModes, hatPattern],
+  scenarios: [shortNote, padModes, hatPattern, padInterpolation],
   notEncoded: [
-    'DRM-1 pad controls (detune, AHD, reverse, solo); SMP-3 resampler on pads.',
+    'DRM-1 pad controls (detune, AHD, reverse, solo).',
   ],
 }

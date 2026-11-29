@@ -8,7 +8,7 @@ import type { DrumRackPadSample } from '../../packages/shared/src/drum-rack-para
 import { createDefaultGranularParams } from '../../packages/shared/src/granular-params'
 import type { GranularParams } from '../../packages/shared/src/granular-params'
 import { createDefaultSamplerParams } from '../../packages/shared/src/sampler-params'
-import type { SamplerEnvelopeMode, SamplerParams, SamplerZone } from '../../packages/shared/src/sampler-params'
+import type { SamplerEnvelopeMode, SamplerInterpolation, SamplerParams, SamplerZone } from '../../packages/shared/src/sampler-params'
 import { createDefaultSynthParams, mergeSynthParams } from '../../packages/shared/src/synth-params'
 import type { SynthParamsUpdate } from '../../packages/shared/src/synth-params'
 import type { Instrument } from './render-instrument'
@@ -63,11 +63,16 @@ export const instruments = {
     state: compilePortableSamplerConfiguration(nodeId, instanceId, { ...createDefaultSamplerParams(), ...patch, zones }, registry([asset])).state,
     assets: registered([asset]),
   }),
-  /** All 16 pads (notes 36 to 51) play `asset`. */
-  drumRack: (asset: SampleAsset, envelopeMode: SamplerEnvelopeMode = 'trigger'): Instrument => {
+  /** All 16 pads (notes 36 to 51) play `asset`, `transpose` semitones up, read with the rack's `interpolation`. */
+  drumRack: (asset: SampleAsset, envelopeMode: SamplerEnvelopeMode = 'trigger', options: { interpolation?: SamplerInterpolation; transpose?: number } = {}): Instrument => {
     const defaults = createDefaultDrumRackParams()
     const assigned = defaults.pads.reduce((current, { id }) => assignSampleToDrumRackPad(current, id, sampleRef(asset)), defaults)
-    const params = { ...assigned, pads: assigned.pads.map((pad) => ({ ...pad, envelopeMode })) }
+
+    const params = {
+      ...assigned,
+      interpolation: options.interpolation ?? assigned.interpolation,
+      pads: assigned.pads.map((pad) => ({ ...pad, envelopeMode, transpose: options.transpose ?? pad.transpose })),
+    }
 
     return { state: compilePortableDrumRackConfiguration(nodeId, instanceId, params, registry([asset])).state, assets: registered([asset]) }
   },

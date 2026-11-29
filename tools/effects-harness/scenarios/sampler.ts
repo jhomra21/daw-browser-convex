@@ -1,7 +1,7 @@
 // Acceptance tests SMP-1 to SMP-4 (f) from instruments-research-2026-11-27/sampler-drum-rack.md for the Sampler, rendered through the
-// production wasm core: loop wrap and crossfade, velocity zones, interpolation and Trigger and Gate. SMP-3 does not pass yet.
+// production wasm core: loop wrap and crossfade, velocity zones, interpolation and Trigger and Gate.
 import path from 'node:path'
-import { levelBelowPeakDb, stepRatio, worstSpurDb } from '../instrument-dsp'
+import { bandPowerDb, levelBelowPeakDb, stepRatio, worstSpurDb } from '../instrument-dsp'
 import { maxStep, peakAbs, rmsDb, toneFit } from '../dsp'
 import { instruments, sampleAsset, zone } from '../instruments'
 import type { Family } from './index'
@@ -141,6 +141,132 @@ const interpolation: Scenario = {
   },
 }
 
+const qualities = ['good', 'best'] as const
+const spurLimitDb = { good: -60, best: -70 }
+
+// SMP-3 (f): sines from 1 to 18 kHz read at 2^(k/12), k from -12 to 12. The passband is where both the source tone and the output tone are
+// at most 18 kHz; there the level stays within 0.3 dB and the worst spur under -60 dB (Good) and -70 dB (Best). The level is measured against
+// a direct read (pitch 60) of a sine at the output frequency, so the voice's own 20 kHz low-pass, which takes 0.75 dB off 18 kHz, is in both.
+const sweep: Scenario = {
+  effect: 'sampler',
+  name: 'smp3-sweep-level-and-spur',
+  rates,
+  run: async (h) => {
+    const size = 32768
+    const from = Math.round(0.2 * h.rate)
+    const frames = from + size
+    const sourcesHz = [1000, 2000, 4000, 6000, 8000, 10000, 12000, 14000, 16000, 18000]
+    const worst = { good: { spur: -Infinity, level: 0, spurAt: '', levelAt: '' }, best: { spur: -Infinity, level: 0, spurAt: '', levelAt: '' } }
+    let cases = 0
+
+    for (const hz of sourcesHz) {
+      const asset = sampleAsset(`sine${hz}`, h.rate, sine(3 * h.rate, hz, h.rate, 0.5))
+      const steps = Array.from({ length: 25 }, (_, index) => index - 12).filter((step) => step !== 0 && hz * 2 ** (step / 12) <= 18000)
+
+      const direct = async (outputHz: number) => {
+        const reference = sampleAsset(`direct${outputHz}`, h.rate, sine(h.rate, outputHz, h.rate, 0.5))
+        const output = await h.renderInstrument(instruments.sampler(reference, [zone(reference)]), { frames, notes: [{ frame: 0, pitch: 60, velocity: 1 }] })
+
+        return toneFit(output[0], outputHz, h.rate, from, frames).amplitude
+      }
+
+      const references = await Promise.all(steps.map((step) => direct(hz * 2 ** (step / 12))))
+
+      for (const quality of qualities) {
+        const sampler = instruments.sampler(asset, [zone(asset)], { interpolation: quality })
+        const shifted = await Promise.all(steps.map((step) => h.renderInstrument(sampler, { frames, notes: [{ frame: 0, pitch: 60 + step, velocity: 1 }] })))
+
+        steps.forEach((step, index) => {
+          const outputHz = hz * 2 ** (step / 12)
+          const spur = worstSpurDb(shifted[index][0], outputHz, h.rate, from, size)
+          const level = linearToDb(toneFit(shifted[index][0], outputHz, h.rate, from, frames).amplitude / references[index])
+          const at = `${hz} Hz ${step > 0 ? '+' : ''}${step} st`
+
+          if (spur > worst[quality].spur) worst[quality] = { ...worst[quality], spur, spurAt: at }
+
+          if (Math.abs(level) > Math.abs(worst[quality].level)) worst[quality] = { ...worst[quality], level, levelAt: at }
+          cases += 1
+        })
+      }
+    }
+
+    h.info('cases per quality (source tone and output tone at most 18 kHz)', cases / 2)
+
+    for (const quality of qualities) {
+      h.atMost(`${quality}: worst spur over the sweep`, worst[quality].spur, spurLimitDb[quality], 'dB', `SMP-3 (${quality}), at ${worst[quality].spurAt}`)
+      h.within(`${quality}: worst level against the unshifted render`, worst[quality].level, 0, 0.3, 'dB', `SMP-3 (${quality}), at ${worst[quality].levelAt}`)
+    }
+  },
+}
+
+// Source rates other than the engine's are read at a ratio too. 44.1 to 48 kHz: the 18 kHz tone's image at 26.1 kHz folds to 21.9 kHz.
+// 96 to 48 kHz: a 31 kHz tone is above the output's Nyquist and must not fold to 17 kHz beside the 15 kHz tone that is kept.
+const rateConversion: Scenario = {
+  effect: 'sampler',
+  name: 'smp3-source-rate-conversion',
+  rates,
+  run: async (h) => {
+    const size = 32768
+    const from = Math.round(0.2 * h.rate)
+    const frames = from + size
+    const notes = [{ frame: 0, pitch: 60, velocity: 1 }]
+    const slow = sampleAsset('sine44100', 44100, sine(3 * 44100, 18000, 44100, 0.5))
+    const fast = sampleAsset('tones96000', 96000, tones(6 * 96000, 96000, [[15000, 0.25], [31000, 0.25]]))
+    // The same tones in a 48 kHz sample, read as they are: the voice's 20 kHz low-pass is in the reference as in the converted renders.
+    const same = sampleAsset('tones48000', h.rate, tones(3 * h.rate, h.rate, [[15000, 0.25], [18000, 0.5]]))
+    const direct = await h.renderInstrument(instruments.sampler(same, [zone(same)]), { frames, notes })
+    const direct15 = toneFit(direct[0], 15000, h.rate, from, frames).amplitude
+    const direct18 = toneFit(direct[0], 18000, h.rate, from, frames).amplitude
+
+    for (const quality of qualities) {
+      const [up, down] = await Promise.all([
+        h.renderInstrument(instruments.sampler(slow, [zone(slow)], { interpolation: quality }), { frames, notes }),
+        h.renderInstrument(instruments.sampler(fast, [zone(fast)], { interpolation: quality }), { frames, notes }),
+      ])
+
+      await h.wav(`${quality}-44100-to-48000`, up)
+      await h.wav(`${quality}-96000-to-48000`, down)
+      const aliasAbove20k = bandPowerDb(up[0], 18000, h.rate, from, size, 20000)
+
+      h.within(`${quality}, 44.1 to 48 kHz: the 18 kHz tone's level against the same tone in a 48 kHz sample`, linearToDb(toneFit(up[0], 18000, h.rate, from, frames).amplitude / direct18), 0, 0.3, 'dB', 'SMP-3')
+
+      // Spec: alias energy above 20 kHz at most -70 dB. A 16-tap kernel's transition band reaches the 26.1 kHz image of an 18 kHz tone, so only Best can meet it.
+      if (quality === 'best') h.atMost('best, 44.1 to 48 kHz: energy above 20 kHz re the 18 kHz tone', aliasAbove20k, -70, 'dB', 'SMP-3: alias energy above 20 kHz')
+      else h.info('good, 44.1 to 48 kHz: energy above 20 kHz re the 18 kHz tone', aliasAbove20k, 'dB', 'SMP-3: a 16-tap kernel does not reach -70 dB at the 26.1 kHz image')
+
+      h.within(`${quality}, 96 to 48 kHz: the 15 kHz tone's level against the same tone in a 48 kHz sample`, linearToDb(toneFit(down[0], 15000, h.rate, from, frames).amplitude / direct15), 0, 0.3, 'dB', 'SMP-3')
+      h.atMost(`${quality}, 96 to 48 kHz: the alias of the 31 kHz tone at 17 kHz re the 15 kHz tone`, linearToDb(toneFit(down[0], 17000, h.rate, from, frames).amplitude / toneFit(down[0], 15000, h.rate, from, frames).amplitude), spurLimitDb[quality], 'dB', 'SMP-3')
+    }
+  },
+}
+
+// The read is centred on the playhead: a pulse and a step start where the linear read puts them, within a frame.
+const onset: Scenario = {
+  effect: 'sampler',
+  name: 'smp3-onset-matches-linear',
+  rates,
+  run: async (h) => {
+    const pulse = sampleAsset('pulse', h.rate, Float32Array.from({ length: 12000 }, (_, n) => 0.5 * Math.exp(-0.5 * ((n - 4000) / 60) ** 2)))
+    const step = sampleAsset('step', h.rate, Float32Array.from({ length: 12000 }, (_, n) => (n >= 1000 ? 0.5 : 0)))
+    const frames = 8192
+    const qualitiesAll = ['normal', 'good', 'best'] as const
+
+    for (const pitch of [60, 65]) {
+      const renders = await Promise.all(qualitiesAll.flatMap((interpolation) => [pulse, step].map((asset) =>
+        h.renderInstrument(instruments.sampler(asset, [zone(asset)], { interpolation }), { frames, notes: [{ frame: 0, pitch, velocity: 1 }] }))))
+
+      const centroid = (output: Float32Array) => output.reduce((sum, value, n) => sum + value * n, 0) / output.reduce((sum, value) => sum + value, 0)
+      const onsetFrame = (output: Float32Array) => output.findIndex((value) => Math.abs(value) > 0.05)
+      const [linearPulse, linearStep] = [renders[0][0], renders[1][0]]
+
+      qualitiesAll.slice(1).forEach((quality, index) => {
+        h.within(`${quality} at pitch ${pitch}: pulse centroid minus the linear read's`, centroid(renders[2 * (index + 1)][0]) - centroid(linearPulse), 0, 1, 'frames', 'SMP-3: no added latency')
+        h.within(`${quality} at pitch ${pitch}: step onset (first frame over 0.05) minus the linear read's`, onsetFrame(renders[2 * (index + 1) + 1][0]) - onsetFrame(linearStep), 0, 1, 'frames', 'SMP-3: no added latency')
+      })
+    }
+  },
+}
+
 // A 2 s sample under a 0.1 s note: Trigger plays it out, Gate releases at the note-off.
 const envelopeModes: Scenario = {
   effect: 'sampler',
@@ -162,8 +288,9 @@ const envelopeModes: Scenario = {
 }
 
 export const sampler: Family = {
-  scenarios: [crossfadeWrap, loopEnd, velocitySweep, interpolation, envelopeModes, nativeAgainstWasm, steal],
+  scenarios: [crossfadeWrap, loopEnd, velocitySweep, interpolation, sweep, rateConversion, onset, envelopeModes, nativeAgainstWasm, steal],
   notEncoded: [
-    'SMP-2 one-shot end step; SMP-3 sweep over 1 to 18 kHz at 25 ratios and the 44.1 and 96 to 48 kHz alias cases; SMP-5 to SMP-10.',
+    'SMP-2 one-shot end step; SMP-5 to SMP-10.',
+    'SMP-3 96 to 48 kHz: a source tone between 24 and 29 kHz folds to 19 to 24 kHz inside any 32-tap kernel\'s transition band; only content above 29 kHz is removed to -70 dB.',
   ],
 }

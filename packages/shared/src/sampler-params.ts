@@ -1,13 +1,20 @@
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonObject, type JsonValue } from './json-value'
 import type { DrumRackPadSample } from './drum-rack-params'
 
-const SAMPLER_STATE_VERSION = 2
+const SAMPLER_STATE_VERSION = 3
 export const MAX_SAMPLED_INSTRUMENT_VOICES = 32
 
 export type SamplerPlaybackMode = 'one-shot' | 'forward-loop' | 'crossfade-loop'
 
 // Gate releases at note-off; Trigger plays a one-shot zone out (Ableton's One-Shot and Drum Sampler envelope modes). A loop always releases.
 export type SamplerEnvelopeMode = 'trigger' | 'gate'
+
+// How a voice reads between source frames (Ableton's Interpolation): Normal is linear, Good and Best are 16 and 32 tap windowed sinc.
+export type SamplerInterpolation = 'normal' | 'good' | 'best'
+
+export const normalizeSamplerInterpolation = (value: JsonValue | undefined): SamplerInterpolation => (
+  value === 'normal' || value === 'best' ? value : 'good'
+)
 
 export type SamplerFilterMode = 'lowpass' | 'highpass' | 'bandpass' | 'notch'
 
@@ -64,6 +71,7 @@ export type SamplerParams = {
   lfo: SamplerLfo
   polyphony: number
   retrigger: boolean
+  interpolation: SamplerInterpolation
   cachePolicy: SamplerCachePolicy
   maxDecodedBytes: number
 }
@@ -89,6 +97,7 @@ export function createDefaultSamplerParams(): SamplerParams {
     lfo: { enabled: false, frequencyHz: 5, pitchCents: 0, filterHz: 0, amp: 0, pan: 0 },
     polyphony: 32,
     retrigger: true,
+    interpolation: 'good',
     cachePolicy: 'preload',
     maxDecodedBytes: 256 * 1024 * 1024,
   }
@@ -192,6 +201,7 @@ export function normalizeSamplerParams(input: SamplerParamsInput): SamplerParams
     },
     polyphony: Math.round(clamp(finite(input.polyphony, defaults.polyphony), 1, MAX_SAMPLED_INSTRUMENT_VOICES)),
     retrigger: isJsonBoolean(input.retrigger) ? input.retrigger : defaults.retrigger,
+    interpolation: normalizeSamplerInterpolation(input.interpolation),
     cachePolicy: input.cachePolicy === 'lazy' ? 'lazy' : 'preload',
     maxDecodedBytes: Math.round(clamp(finite(input.maxDecodedBytes, defaults.maxDecodedBytes), 1024 * 1024, 2 * 1024 * 1024 * 1024)),
   }
@@ -208,6 +218,11 @@ export const migrateSamplerParamsV1 = (params: JsonValue): JsonValue => (
       )),
     }
     : params
+)
+
+/** The v2 -> v3 step: voices read with Good interpolation, the new default. */
+export const migrateSamplerParamsV2 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) ? { interpolation: 'good', ...params, version: SAMPLER_STATE_VERSION } : params
 )
 
 export const serializeSamplerParams = (params: SamplerParams): string => JSON.stringify(params)

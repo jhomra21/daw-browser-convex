@@ -859,6 +859,7 @@ test('accepts bounded sampler and drum-rack state DTOs before the worklet', () =
     lfoAmplitude: 0,
     lfoPan: 0,
     retrigger: true,
+    interpolation: 'good',
     zones: [{
       assetId: 'asset:1', keyLow: 36, keyHigh: 60, velocityLow: 1, velocityHigh: 127, rootNote: 48,
       tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 1, roundRobinIndex: 0, playbackMode: 'one-shot' as const,

@@ -1426,7 +1426,7 @@ const heldSampler = (
   version: 1, kind, voiceCapacity, outputLayout: 'stereo', ampAttackMs: 0, ampDecayMs: 0, ampSustain: 1, ampReleaseMs: 1,
   filterEnabled: false, filterMode, filterCutoffHz, filterResonance: 0.7, filterEnvelopeAmount: 0,
   filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0, lfoEnabled: false, lfoRateHz: 1,
-  lfoPitchCents: 0, lfoFilterHz: 0, lfoAmplitude: 0, lfoPan: 0, retrigger: false,
+  lfoPitchCents: 0, lfoFilterHz: 0, lfoAmplitude: 0, lfoPan: 0, retrigger: false, interpolation: 'normal',
   zones: heldNoteKeys.map((key) => ({
     assetId: 'held-sine', keyLow: key, keyHigh: key, velocityLow: 1, velocityHigh: 127, rootNote: key, tuneCents: 0, gain: zoneGain, pan: 0,
     roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'forward-loop', startFrame: 0, endFrame: sineFrames,

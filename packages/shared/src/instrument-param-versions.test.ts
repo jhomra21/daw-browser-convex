@@ -258,7 +258,8 @@ describe('sampler and drum rack params v2', () => {
     const migrated = migrateInstrumentParams('sampler', { version: 1, zones: [zone('one-shot'), zone('forward-loop'), zone('crossfade-loop')] }, 1)
 
     expect(migrated).toMatchObject({
-      version: 2,
+      version: 3,
+      interpolation: 'good',
       zones: [{ envelopeMode: 'trigger' }, { envelopeMode: 'gate' }, { envelopeMode: 'gate' }],
     })
   })
@@ -270,6 +271,7 @@ describe('sampler and drum rack params v2', () => {
 
   it('makes every drum pad Trigger', () => {
     expect(migrateInstrumentParams('drum-rack', { pads: [{ id: 'a' }, { id: 'b' }], selectedPadId: 'a' }, 1)).toEqual({
+      interpolation: 'good',
       pads: [{ envelopeMode: 'trigger', id: 'a' }, { envelopeMode: 'trigger', id: 'b' }],
       selectedPadId: 'a',
     })
@@ -277,14 +279,26 @@ describe('sampler and drum rack params v2', () => {
 
   it('passes params it cannot read through', () => {
     expect(migrateInstrumentParams('sampler', 'nothing', 1)).toBe('nothing')
-    expect(migrateInstrumentParams('drum-rack', { pads: 3 }, 1)).toEqual({ pads: 3 })
+    expect(migrateInstrumentParams('drum-rack', { pads: 3 }, 1)).toEqual({ interpolation: 'good', pads: 3 })
+  })
+})
+
+describe('sampler and drum rack params v3 (Interpolation)', () => {
+  it('reads a v2 sampler or rack with Good, the new default', () => {
+    expect(migrateInstrumentParams('sampler', { version: 2, zones: [] }, 2)).toEqual({ version: 3, interpolation: 'good', zones: [] })
+    expect(migrateInstrumentParams('drum-rack', { pads: [] }, 2)).toEqual({ interpolation: 'good', pads: [] })
+  })
+
+  it('keeps a choice a row already holds', () => {
+    expect(migrateInstrumentParams('sampler', { version: 2, interpolation: 'best', zones: [] }, 2)).toMatchObject({ interpolation: 'best' })
+    expect(migrateInstrumentParams('drum-rack', { interpolation: 'normal', pads: [] }, 2)).toMatchObject({ interpolation: 'normal' })
   })
 })
 
 describe('instrument automation value versions', () => {
   const lanes = [
     ['synth', synthAutomationKey('t', 'i', 'output.gain'), 7],
-    ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 2],
+    ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 3],
     ['granular', granularAutomationKey('t', 'i', 'position'), 1],
   ] as const
 

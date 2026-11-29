@@ -648,13 +648,13 @@ test('the structs the browser host writes at literal offsets have the wasm32 lay
   const layout = instance.instance.exports.daw_audio_core_wasm_harness_struct_layout
 
   if (!isWasmFunctionExport(layout)) throw new Error('The struct layout export is unavailable.')
-  const reported = Array.from({ length: 37 }, (_, index) => layout(index))
-  expect(layout(37)).toBe(-1)
+  const reported = Array.from({ length: 38 }, (_, index) => layout(index))
+  expect(layout(38)).toBe(-1)
   expect(reported).toEqual([
     // synth: size, oscillators, oscillator stride, noise_enabled, filter_enabled, amp_attack_ms, lfo_enabled, output_gain, output_pan
     272, 8, 24, 56, 64, 104, 120, 148, 152,
-    // sampler: size, zone_count, filter_enabled, filter_cutoff_hz, lfo_rate_hz, retrigger
-    88, 4, 24, 32, 64, 84,
+    // sampler: size, zone_count, filter_enabled, filter_cutoff_hz, lfo_rate_hz, retrigger, interpolation
+    92, 4, 24, 32, 64, 84, 88,
     // sample zone: size, key_low, tune_cents, round_robin_group, choke_group, envelope_mode
     80, 8, 28, 40, 72, 76,
     // granular: size, asset, seed, max_grains, window_shape, freeze, grain_size_ms, stereo_spread
@@ -1238,7 +1238,7 @@ test('the Wasm graph bridge renders asset-backed sampler voices', async () => {
   graphView.setBigUint64(256, 2n, true)
   graphView.setFloat32(272, 1, true)
   graphView.setUint32(276, 3, true)
-  const allocation = exports.malloc(graph.byteLength + 4 * 4 + 4 + 8 + 88 + 80 + 8 * 4 + 52)
+  const allocation = exports.malloc(graph.byteLength + 4 * 4 + 4 + 8 + 96 + 80 + 8 * 4 + 52)
 
   if (allocation === 0) throw new Error('Could not allocate sampler bridge fixture.')
 
@@ -1248,7 +1248,7 @@ test('the Wasm graph bridge renders asset-backed sampler voices', async () => {
     const planesOffset = sampleOffset + 4 * 4
     const assetOffset = planesOffset + 4
     const stateOffset = assetOffset + 8
-    const zoneOffset = stateOffset + 88
+    const zoneOffset = stateOffset + 96
     const pointersOffset = zoneOffset + 80
     const eventsOffset = pointersOffset + 8 * 4
     new Uint8Array(exports.memory.buffer, graphOffset, graph.byteLength).set(graph)
@@ -1272,6 +1272,7 @@ test('the Wasm graph bridge renders asset-backed sampler voices', async () => {
     view.setFloat32(stateOffset + 36, 0.7, true)
     view.setUint32(stateOffset + 40, 1, true)
     view.setFloat32(stateOffset + 64, 0.01, true)
+    view.setUint32(stateOffset + 88, 0, true)
     view.setBigUint64(zoneOffset, asset, true)
     view.setUint32(zoneOffset + 8, 36, true)
     view.setUint32(zoneOffset + 12, 36, true)

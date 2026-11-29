@@ -511,6 +511,7 @@ export type AudioCoreSamplerState = {
   lfoAmplitude: number
   lfoPan: number
   retrigger: boolean
+  interpolation: 'normal' | 'good' | 'best'
   zones: readonly AudioCoreSampleZone[]
 }
 
@@ -552,7 +553,7 @@ const isAudioCoreSamplerState = <Value>(
   kind: 'sampler' | 'drum-rack',
 ): value is Value & (AudioCoreSamplerState | AudioCoreDrumRackState) =>
   isRecord(value)
-  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'filterEnabled', 'filterMode', 'filterCutoffHz', 'filterResonance', 'filterEnvelopeAmount', 'filterAttackMs', 'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'lfoEnabled', 'lfoRateHz', 'lfoPitchCents', 'lfoFilterHz', 'lfoAmplitude', 'lfoPan', 'retrigger', 'zones'])
+  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'filterEnabled', 'filterMode', 'filterCutoffHz', 'filterResonance', 'filterEnvelopeAmount', 'filterAttackMs', 'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'lfoEnabled', 'lfoRateHz', 'lfoPitchCents', 'lfoFilterHz', 'lfoAmplitude', 'lfoPan', 'retrigger', 'interpolation', 'zones'])
   && value.version === audioCoreContractVersion && value.kind === kind
   && isPositiveSafeInteger(value.voiceCapacity) && value.voiceCapacity <= audioCoreMaxInstrumentVoices
   && value.outputLayout === 'stereo'
@@ -571,7 +572,8 @@ const isAudioCoreSamplerState = <Value>(
   && isBoundedFloat(value.lfoFilterHz, -20000, 20000)
   && isBoundedFloat(value.lfoAmplitude, 0, 1)
   && isBoundedFloat(value.lfoPan, 0, 1)
-  && isJsonBoolean(value.retrigger) && Array.isArray(value.zones)
+  && isJsonBoolean(value.retrigger) && (value.interpolation === 'normal' || value.interpolation === 'good' || value.interpolation === 'best')
+  && Array.isArray(value.zones)
   && value.zones.length <= audioCoreMaxSampleZones && value.zones.every((zone) => isAudioCoreSampleZone(zone, kind === 'drum-rack'))
 
 export const isAudioCoreSamplerInstrumentState = <Value>(value: Value): value is Value & AudioCoreSamplerState =>
@@ -692,7 +694,7 @@ export const encodeAudioCoreInstrumentState = (
     return { state: output }
   }
 
-  const binaryState = new Uint8Array(88)
+  const binaryState = new Uint8Array(92)
   const stateView = new DataView(binaryState.buffer)
   stateView.setUint32(0, state.version, true)
   stateView.setUint32(4, state.zones.length, true)
@@ -713,6 +715,7 @@ export const encodeAudioCoreInstrumentState = (
   stateView.setFloat32(76, state.lfoAmplitude, true)
   stateView.setFloat32(80, state.lfoPan, true)
   stateView.setUint32(84, state.retrigger ? 1 : 0, true)
+  stateView.setUint32(88, state.interpolation === 'normal' ? 0 : state.interpolation === 'good' ? 1 : 2, true)
   const zones = new Uint8Array(state.zones.length * 80)
   const zoneView = new DataView(zones.buffer)
   state.zones.forEach((zone, index) => {

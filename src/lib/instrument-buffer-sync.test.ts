@@ -1615,7 +1615,7 @@ test("3B1 r5 hydration input identities cover loader descriptors and mapping", (
   const pad = { ...createDefaultDrumRackParams().pads[0]!, sample };
 
   const drumInstrument: Extract<TrackInstrumentParams, { kind: "drum-rack" }> = { kind: "drum-rack", instanceId: "drum",
-    params: { pads: [pad] } };
+    params: { ...createDefaultDrumRackParams(), pads: [pad] } };
 
   const samplerKey = JSON.stringify(sampler.hydrationInputs(sampledInstrument));
   const granularKey = JSON.stringify(sampler.hydrationInputs(granular));
@@ -1627,14 +1627,14 @@ test("3B1 r5 hydration input identities cover loader descriptors and mapping", (
         zones: [{ ...zone, sample: variant }] } }))).not.toBe(samplerKey);
       expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params,
         zone: { ...zone, sample: variant } } }))).not.toBe(granularKey);
-      expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { pads: [{ ...pad, sample: variant }] } }))).not.toBe(drumKey);
+      expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, sample: variant }] } }))).not.toBe(drumKey);
     }
 
     for (const patch of [{ id: "renamed" }, { startSec: 0.1 }, { endSec: 0.9 }]) {
       expect(JSON.stringify(sampler.hydrationInputs({ ...sampledInstrument, params: { ...sampledInstrument.params,
         zones: [{ ...zone, ...patch }] } }))).not.toBe(samplerKey);
       expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params, zone: { ...zone, ...patch } } }))).not.toBe(granularKey);
-      expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { pads: [{ ...pad, ...patch }] } }))).not.toBe(drumKey);
+      expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, ...patch }] } }))).not.toBe(drumKey);
     }
 
     expect(JSON.stringify(sampler.hydrationInputs({ ...sampledInstrument, instanceId: "new" }))).not.toBe(samplerKey);
@@ -1645,8 +1645,8 @@ test("3B1 r5 hydration input identities cover loader descriptors and mapping", (
     expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params,
       maxDecodedBytes: granular.params.maxDecodedBytes / 2 } }))).not.toBe(granularKey);
     expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params, zone: undefined } }))).not.toBe(granularKey);
-    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { pads: [{ ...pad, sample: undefined }] } }))).not.toBe(drumKey);
-    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { pads: [{ ...pad, transpose: 12, gain: 0.5 }] } }))).toBe(drumKey);
+    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, sample: undefined }] } }))).not.toBe(drumKey);
+    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, transpose: 12, gain: 0.5 }] } }))).toBe(drumKey);
     expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params, grainSizeMs: 200 } }))).toBe(granularKey);
   } finally { sampler.dispose(); drum.dispose(); }
 });
@@ -1656,7 +1656,7 @@ test.each(["project", "replacement", "clear"])("3B1 r5 native Retry guard reject
   let project = "project:review-guards", armed = false, calls = 0;
   const entered = Promise.withResolvers<void>(), finish = Promise.withResolvers<LocalAssetBytesResult>();
   const localSample = { ...sample, url: "local-asset:asset-runtime" };
-  const params = { pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: localSample }] };
+  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: localSample }] };
 
   const sync = createDrumRackBufferSync({
     nativeAudio: () => true, projectId: () => project,
@@ -1673,7 +1673,7 @@ test.each(["project", "replacement", "clear"])("3B1 r5 native Retry guard reject
     await entered.promise;
 
     if (cause === "project") project = "project:other";
-    else if (cause === "replacement") await sync.syncTrack(engine, "track", { pads: [] }, "replacement");
+    else if (cause === "replacement") await sync.syncTrack(engine, "track", { ...createDefaultDrumRackParams(), pads: [] }, "replacement");
     else sync.clearTrack("track");
     finish.resolve({ status: "ready", file: new File(["sample"], "sample.wav") });
     await retry;
@@ -1708,7 +1708,7 @@ test("3B1 r5 real float-WAV rejects non-finite PCM before caching and Retry prep
   let file = wav(NaN), reads = 0;
 
   const instrument: Extract<TrackInstrumentParams, { kind: "drum-rack" }> = { kind: "drum-rack", instanceId: "drum",
-    params: { pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: { ...sample, url: "local-asset:asset-runtime" } }] } };
+    params: { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: { ...sample, url: "local-asset:asset-runtime" } }] } };
 
   const engine = createEngine(new TestAudioBuffer());
 

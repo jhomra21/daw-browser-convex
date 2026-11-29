@@ -314,6 +314,7 @@ test("serializes empty sampled instruments without staged assets", () => {
     lfoAmplitude: 0,
     lfoPan: 0,
     retrigger: true,
+    interpolation: 'good' as const,
     zones: [],
   }
 
@@ -345,9 +346,9 @@ test("serializes empty sampled instruments without staged assets", () => {
 
   const view = new DataView(bytes.buffer)
   expect(view.getUint32(0, true)).toBe(3)
-  expect(view.getUint32(16, true)).toBe(88)
+  expect(view.getUint32(16, true)).toBe(92)
   expect(view.getUint32(20, true)).toBe(0)
-  expect(view.getBigUint64(4 + 24 + 88 + 24 + 88 + 24 + 4, true)).toBe(0n)
+  expect(view.getBigUint64(4 + 24 + 92 + 24 + 92 + 24 + 4, true)).toBe(0n)
 })
 
 test("serializes bounded native schedule ownership events", () => {

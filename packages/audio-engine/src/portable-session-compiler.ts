@@ -279,6 +279,7 @@ export const compilePortableSamplerConfiguration = (
       lfoAmplitude: params.lfo.amp,
       lfoPan: params.lfo.pan,
       retrigger: params.retrigger,
+      interpolation: params.interpolation,
       zones: params.zones.flatMap((zone) => {
         const compiled = samplerZone(zone, registry)
 
@@ -367,6 +368,7 @@ export const compilePortableDrumRackConfiguration = (
       lfoPan: 0,
       // A pad is one voice: hitting it again fades its previous hit over the retrigger fade.
       retrigger: true,
+      interpolation: params.interpolation,
       zones,
     },
   }

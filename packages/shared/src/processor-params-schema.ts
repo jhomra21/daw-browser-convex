@@ -233,13 +233,14 @@ const samplerEnvelope = z.object({
 }).strict()
 
 const sampler = z.object({
-  version: z.literal(2), zones: z.array(samplerZone), ampEnvelope: samplerEnvelope, filterEnvelope: samplerEnvelope,
+  version: z.literal(3), zones: z.array(samplerZone), ampEnvelope: samplerEnvelope, filterEnvelope: samplerEnvelope,
   filterMode: z.enum(['lowpass', 'highpass', 'bandpass', 'notch']), filterFrequencyHz: finiteNumber,
   filterQ: finiteNumber, lfo: z.object({
     enabled: z.boolean(), frequencyHz: finiteNumber, pitchCents: finiteNumber, filterHz: finiteNumber,
     amp: finiteNumber, pan: finiteNumber,
   }).strict(),
-  polyphony: finiteNumber, retrigger: z.boolean(), cachePolicy: z.enum(['preload', 'lazy']), maxDecodedBytes: finiteNumber,
+  polyphony: finiteNumber, retrigger: z.boolean(), interpolation: z.enum(['normal', 'good', 'best']),
+  cachePolicy: z.enum(['preload', 'lazy']), maxDecodedBytes: finiteNumber,
 }).strict()
 
 const granular = z.object({
@@ -255,6 +256,7 @@ const drumRack = z.object({
     pan: finiteNumber, transpose: finiteNumber, startSec: finiteNumber, endSec: finiteNumber.optional(),
     mute: z.boolean(), chokeGroup: finiteNumber, envelopeMode: z.enum(['trigger', 'gate']),
   }).strict()),
+  interpolation: z.enum(['normal', 'good', 'best']),
   selectedPadId: identifier.optional(),
 }).strict()
 

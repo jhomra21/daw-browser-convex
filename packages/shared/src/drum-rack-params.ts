@@ -2,7 +2,7 @@ import {
   normalizeAudioSourceMetadataPatch,
   type AudioSourceKind,
 } from './audio-source-rules'
-import type { SamplerEnvelopeMode } from './sampler-params'
+import { normalizeSamplerInterpolation, type SamplerEnvelopeMode, type SamplerInterpolation } from './sampler-params'
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue } from './json-value'
 
 export type DrumRackPadSample = {
@@ -35,6 +35,8 @@ export type DrumRackPadParams = {
 
 export type DrumRackParams = {
   pads: DrumRackPadParams[]
+  // The rack reads every pad with this interpolation.
+  interpolation: SamplerInterpolation
   selectedPadId?: string
 }
 
@@ -125,6 +127,7 @@ export function createDefaultDrumRackParams(): DrumRackParams {
 
   return {
     pads,
+    interpolation: 'good',
     selectedPadId: pads[0]?.id,
   }
 }
@@ -203,7 +206,7 @@ export function normalizeDrumRackParams(input: DrumRackParamsInput): DrumRackPar
     ? inputValue.selectedPadId
     : pads[0]?.id
 
-  return { pads, selectedPadId }
+  return { pads, interpolation: normalizeSamplerInterpolation(inputValue.interpolation), selectedPadId }
 }
 
 /** The v1 -> v2 step: every pad plays its sample out (Trigger). */
@@ -211,6 +214,11 @@ export const migrateDrumRackParamsV1 = (params: JsonValue): JsonValue => (
   isJsonObject(params) && Array.isArray(params.pads)
     ? { ...params, pads: params.pads.map((pad) => (isJsonObject(pad) ? { envelopeMode: 'trigger', ...pad } : pad)) }
     : params
+)
+
+/** The v2 -> v3 step: the rack reads with Good interpolation, the new default. */
+export const migrateDrumRackParamsV2 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) ? { interpolation: 'good', ...params } : params
 )
 
 export function serializeDrumRackParams(params: DrumRackParams): string {

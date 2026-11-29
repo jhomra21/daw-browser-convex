@@ -172,6 +172,8 @@ Plugins without editor support can still run for playback and export.
 
 A worker crash marks that worker as failed and cleans up its process group. The supervisor may rebuild from the previously validated startup request and state.
 
+The native audio callback gives up on a worker that has delivered no block for a quarter second of audio (`sample_rate / 4` frames, half a second before its first block). Late blocks play as silence until then, whatever the block size. The supervisor then terminates the worker.
+
 The native supervisor allows at most three worker restarts. Recovery still runs the normal manifest, fingerprint, protocol, and state checks. A restart is not a trust bypass.
 
 If graph preparation, publication, or safe stop fails, the graph revision can be rolled back or retired instead of publishing half-applied native state.

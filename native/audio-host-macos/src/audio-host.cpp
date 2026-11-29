@@ -148,7 +148,6 @@ bool AudioHost::Configure(const HostConfig& config) {
   impl_->prepared_asset_handles.clear();
   for (auto& [instance_id, attachment] : impl_->native_vst_attachments) {
     attachment->realtime_started = false;
-    attachment->missed_callbacks.fill(0);
     attachment->missed_frames.fill(0);
   }
   impl_->graph_prepared = false;

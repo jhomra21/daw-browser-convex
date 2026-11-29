@@ -56,7 +56,6 @@ struct NativeVstWorkerAttachment {
   daw::plugin_host::WorkerControlService worker;
   std::array<std::uint64_t, kMaximumNativeVstSlots> pending_sequences{};
   std::array<std::uint32_t, kMaximumNativeVstSlots> pending_frames{};
-  std::array<std::uint32_t, kMaximumNativeVstSlots> missed_callbacks{};
   std::array<std::uint64_t, kMaximumNativeVstSlots> missed_frames{};
   std::atomic<std::uint64_t> watchdog_misses{0};
   bool realtime_started = false;
@@ -508,7 +507,6 @@ struct NativeVstWorkerAttachment {
         pending_sequences[slot] = 0;
         pending_frames[slot] = 0;
         realtime_started = true;
-        missed_callbacks.fill(0);
         missed_frames.fill(0);
         continue;
       }
@@ -516,8 +514,7 @@ struct NativeVstWorkerAttachment {
         realtime_started,
         render.sample_rate_hz,
         render.frame_count,
-        missed_frames[slot],
-        missed_callbacks[slot]
+        missed_frames[slot]
       )) {
         const auto slot_status = port.ReadStatus(slot, sequence);
         watchdog_misses.fetch_add(1, std::memory_order_relaxed);
@@ -529,7 +526,6 @@ struct NativeVstWorkerAttachment {
         }));
         pending_sequences[slot] = 0;
         pending_frames[slot] = 0;
-        missed_callbacks[slot] = 0;
         missed_frames[slot] = 0;
       }
     }

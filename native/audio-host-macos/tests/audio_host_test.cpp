@@ -2630,27 +2630,73 @@ void TestNativeVstRuntimeControlBounds() {
   assert(!host.SetNativeVstState(invalid_state));
 }
 
+// Ways the watchdog can fail, each covered below:
+//  - a hung worker is never killed (counter reset wrongly or never reaching the limit);
+//  - the kill lands at the wrong time at other block sizes or rates (64/128/512/4096 frames, 44.1/48/96 kHz),
+//    so the limit is checked one frame before and at sample_rate / 4 for every combination;
+//  - a late-but-alive worker is killed (three 128-frame misses must no longer trip it);
+//  - a counter carries across a delivered block (the caller's reset must restart the count);
+//  - the startup grace (sample_rate / 2) changes, or realtime and startup limits get mixed up;
+//  - the frame counter overflows (64-bit accumulation, a huge block still trips instead of wrapping);
+//  - the realtime thread does more work (the function is constexpr, so it is checked at compile time).
 void TestNativeVstWatchdogStartupGrace() {
+  using daw::audio_host_macos::detail::NativeVstWatchdogShouldMiss;
   std::uint64_t missed_frames = 0;
-  std::uint32_t missed_callbacks = 0;
-  assert(!daw::audio_host_macos::detail::NativeVstWatchdogShouldMiss(
-    false, 48'000, 23'999, missed_frames, missed_callbacks
-  ));
-  assert(daw::audio_host_macos::detail::NativeVstWatchdogShouldMiss(
-    false, 48'000, 1, missed_frames, missed_callbacks
-  ));
+  assert(!NativeVstWatchdogShouldMiss(false, 48'000, 23'999, missed_frames));
+  assert(NativeVstWatchdogShouldMiss(false, 48'000, 1, missed_frames));
 
+  // A late worker that has not yet delivered its first block still gets the full startup grace.
   missed_frames = 0;
-  missed_callbacks = 0;
-  assert(!daw::audio_host_macos::detail::NativeVstWatchdogShouldMiss(
-    true, 48'000, 512, missed_frames, missed_callbacks
-  ));
-  assert(!daw::audio_host_macos::detail::NativeVstWatchdogShouldMiss(
-    true, 48'000, 512, missed_frames, missed_callbacks
-  ));
-  assert(daw::audio_host_macos::detail::NativeVstWatchdogShouldMiss(
-    true, 48'000, 512, missed_frames, missed_callbacks
-  ));
+  assert(!NativeVstWatchdogShouldMiss(false, 48'000, 12'000, missed_frames));
+  assert(!NativeVstWatchdogShouldMiss(false, 48'000, 11'999, missed_frames));
+  assert(NativeVstWatchdogShouldMiss(false, 48'000, 1, missed_frames));
+
+  constexpr auto kills_after = [](const std::uint32_t sample_rate_hz, const std::uint32_t frames) {
+    std::uint64_t missed = 0;
+    std::uint64_t delivered = 0;
+    while (true) {
+      delivered += frames;
+      if (NativeVstWatchdogShouldMiss(true, sample_rate_hz, frames, missed)) return delivered;
+    }
+  };
+  static_assert(kills_after(48'000, 128) == 94 * 128);
+  for (const std::uint32_t sample_rate_hz : {44'100U, 48'000U, 96'000U}) {
+    const std::uint64_t limit = sample_rate_hz / 4;
+    for (const std::uint32_t frames : {64U, 128U, 512U, 4096U}) {
+      // One frame short of the limit never kills; the block that reaches it does, and only that block.
+      std::uint64_t missed = 0;
+      std::uint64_t delivered = 0;
+      while (delivered + frames < limit) {
+        assert(!NativeVstWatchdogShouldMiss(true, sample_rate_hz, frames, missed));
+        delivered += frames;
+      }
+      assert(NativeVstWatchdogShouldMiss(true, sample_rate_hz, frames, missed));
+      assert(kills_after(sample_rate_hz, frames) >= limit);
+      assert(kills_after(sample_rate_hz, frames) < limit + frames);
+    }
+    std::uint64_t missed = 0;
+    assert(!NativeVstWatchdogShouldMiss(true, sample_rate_hz, static_cast<std::uint32_t>(limit - 1), missed));
+    assert(NativeVstWatchdogShouldMiss(true, sample_rate_hz, 1, missed));
+  }
+
+  // Three late 128-frame callbacks (the old limit) are no longer a kill.
+  missed_frames = 0;
+  for (int callback = 0; callback < 3; ++callback) {
+    assert(!NativeVstWatchdogShouldMiss(true, 48'000, 128, missed_frames));
+  }
+
+  // A delivered block resets the counter (the caller zeroes it), so earlier misses do not carry over.
+  missed_frames = 0;
+  assert(!NativeVstWatchdogShouldMiss(true, 48'000, 11'999, missed_frames));
+  missed_frames = 0;
+  assert(!NativeVstWatchdogShouldMiss(true, 48'000, 11'999, missed_frames));
+  assert(NativeVstWatchdogShouldMiss(true, 48'000, 1, missed_frames));
+
+  // Degenerate rates give up on the first miss instead of never; a block above 2^32 frames' worth cannot wrap.
+  missed_frames = 0;
+  assert(NativeVstWatchdogShouldMiss(true, 0, 1, missed_frames));
+  missed_frames = 0xFFFF'FFFFULL;
+  assert(NativeVstWatchdogShouldMiss(true, 48'000, 4096, missed_frames));
 }
 
 void TestRealtimeDurationHistogramBucketsAreBounded() {

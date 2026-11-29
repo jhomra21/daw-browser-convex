@@ -92,18 +92,13 @@ constexpr bool NativeVstWatchdogShouldMiss(
   const bool realtime_started,
   const std::uint32_t sample_rate_hz,
   const std::uint32_t frame_count,
-  std::uint64_t& missed_frames,
-  std::uint32_t& missed_callbacks
+  std::uint64_t& missed_frames
 ) noexcept {
-  if (realtime_started) {
-    constexpr std::uint32_t kNativeVstMissLimit = 3;
-    ++missed_callbacks;
-    return missed_callbacks >= kNativeVstMissLimit;
-  }
-  const auto half_sample_rate = sample_rate_hz / 2;
-  const auto startup_grace_frames = half_sample_rate == 0 ? 1U : half_sample_rate;
+  // Callbacks are paced by wall time, so missed frames are elapsed time: a live plug-in that is late keeps
+  // yielding silence and is only given up on after a quarter second (half a second before the first block).
+  const auto limit_frames = realtime_started ? sample_rate_hz / 4 : sample_rate_hz / 2;
   missed_frames += frame_count;
-  return missed_frames >= startup_grace_frames;
+  return missed_frames >= (limit_frames == 0 ? 1U : limit_frames);
 }
 
 }  // namespace detail

@@ -436,6 +436,13 @@ const run = async () => {
   await settle()
   scenarios['a-read-only-sampler-writes-nothing'] = locked.writes.length === 0 && locked.disabled('1-Shot mode') && locked.disabled('Start') && locked.disabled('Interpolation')
 
+  // An empty sampler opens on its zone table, so its instrument controls are in reach before a sample is dropped.
+  const empty = await mountSampler('empty', createDefaultSamplerParams())
+
+  scenarios['an-empty-sampler-opens-on-the-zone-table-with-its-controls'] = empty.tab('Zones')?.getAttribute('aria-selected') === 'true'
+    && empty.find('Interpolation') !== null && empty.find('Interpolation')?.tagName === 'SELECT'
+  empty.host.remove()
+
   // A multisample opens on its zone table; the Simpler view edits the zone it names and nothing else.
   const multi = await mountSampler('zones', { ...createDefaultSamplerParams(), zones: [kick, snare] })
   const zoneOne = () => multi.zoneAt(0)

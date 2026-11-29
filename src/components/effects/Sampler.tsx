@@ -23,8 +23,9 @@ type SamplerProps = {
 };
 
 const Sampler: Component<SamplerProps> = (props) => {
-  // Simpler edits one sample; a multisample opens on its zone table.
-  const [view, setView] = createSignal<"simpler" | "zones">(untrack(() => props.params.zones.length) > 1 ? "zones" : "simpler");
+  // Simpler edits one sample. An empty sampler and a multisample open on the zone table, which keeps the instrument's
+  // own controls in reach; the first sample dropped there opens Simpler.
+  const [view, setView] = createSignal<"simpler" | "zones">(untrack(() => props.params.zones.length) === 1 ? "simpler" : "zones");
   const [selectedZoneId, setSelectedZoneId] = createSignal<string | undefined>(undefined);
   const selectedZone = () => props.params.zones.find((zone) => zone.id === selectedZoneId()) ?? props.params.zones[0];
 
@@ -48,6 +49,7 @@ const Sampler: Component<SamplerProps> = (props) => {
 
     if (!sample) return;
     event.preventDefault();
+    if (props.params.zones.length === 0) setView("simpler");
     props.onAddZone({
       id: crypto.randomUUID(),
       sample,

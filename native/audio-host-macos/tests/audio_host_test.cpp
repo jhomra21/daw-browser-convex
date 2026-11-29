@@ -5577,6 +5577,8 @@ void TestReleasedAssetReclaimsAfterOneEpochWithNoPreparedBank() {
   assert(host.RollbackGraphRevision(2).code == GraphRevisionStatusCode::kRolledBack);
   host.InspectGraphRevision(1);
   assert(host.diagnostics().installed_assets == 1);
+  // The realtime bridge reports the renders' progress on its own thread, so it can still be behind here.
+  assert(host.WaitForScheduleProgress(nullptr));
   const auto before = host.DrainScheduleProgress();
   assert(before && before->admission_capacity_generation == 0);
   render();

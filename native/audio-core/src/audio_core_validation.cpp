@@ -74,6 +74,10 @@ bool valid_sampler_state(const daw_audio_sampler_state &state) {
     && state.retrigger <= 1 && state.interpolation <= DAW_AUDIO_SAMPLE_INTERPOLATION_BEST;
 }
 
+bool valid_sampled_zone_count(uint32_t instrument_kind, uint32_t zone_count) {
+  return zone_count <= (instrument_kind == DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK ? DAW_AUDIO_CORE_MAX_SAMPLE_ZONES : DAW_AUDIO_CORE_MAX_SAMPLER_ZONES);
+}
+
 bool valid_granular_state(Core &core, const daw_audio_granular_state &state) {
   const AssetSlot *asset = state.asset == 0 ? nullptr : find_asset(&core, state.asset);
   return state.version == 1 && (state.asset == 0 || (asset != nullptr && !asset->paged)) && state.seed != 0

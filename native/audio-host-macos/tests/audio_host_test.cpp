@@ -1854,6 +1854,38 @@ void TestInstrumentResidency() {
   assert(host.instrumentLockedBytes() == 0);
 }
 
+// One zone per pad: a drum rack takes 128 of them, a sampler stays at 32.
+void TestDrumRackTakesOneZonePerPad() {
+  using namespace daw::audio_host_macos;
+  const auto record_with = [](const std::uint32_t kind, const std::uint32_t zone_count) {
+    auto record = SampleInstrumentPayload(kind);
+    const auto zone_start = 28 + daw::audio_core_wire::kSamplerStateBytes;
+    const std::vector<std::uint8_t> zone(record.begin() + zone_start, record.end());
+    WriteLeU32(record, 32, zone_count);
+    WriteLeU32(record, 20, zone_count * zone.size());
+    for (unsigned index = 1; index < zone_count; ++index) record.insert(record.end(), zone.begin(), zone.end());
+    for (unsigned index = 0; index < zone_count; ++index) {
+      WriteLeU32(record, zone_start + index * zone.size() + 8, index % 128);
+      WriteLeU32(record, zone_start + index * zone.size() + 12, index % 128);
+    }
+    return record;
+  };
+  const auto accepts = [&](const std::uint32_t kind, const std::uint32_t zone_count) {
+    AudioHost host;
+    assert(host.Configure({.device_uid = "diagnostic", .sample_rate_hz = 48000,
+      .max_frames_per_block = 128, .channel_count = 2, .revision = 1}));
+    UploadInstrument(host, 1, SampleInstrumentPcm());
+    assert(host.PrepareGraphRevision(1, SampleInstrumentGraph(1, kind)).code == GraphRevisionStatusCode::kPrepared);
+    const auto accepted = host.ConfigureInstrumentStates(record_with(kind, zone_count));
+    host.Teardown();
+    return accepted;
+  };
+  assert(accepts(DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK, 128));
+  assert(!accepts(DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK, 129));
+  assert(accepts(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 32));
+  assert(!accepts(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 33));
+}
+
 void TestSharedInstrumentResidency() {
   using namespace daw::audio_host_macos;
   AudioHost host;
@@ -2071,9 +2103,9 @@ void MeasureInstrumentValidation() {
   auto record = SampleInstrumentPayload(2);
   const auto zone_start = 28 + daw::audio_core_wire::kSamplerStateBytes;
   const std::vector<std::uint8_t> zone(record.begin() + zone_start, record.end());
-  WriteLeU32(record, 32, DAW_AUDIO_CORE_MAX_SAMPLE_ZONES);
-  WriteLeU32(record, 20, DAW_AUDIO_CORE_MAX_SAMPLE_ZONES * zone.size());
-  for (unsigned index = 1; index < DAW_AUDIO_CORE_MAX_SAMPLE_ZONES; ++index)
+  WriteLeU32(record, 32, DAW_AUDIO_CORE_MAX_SAMPLER_ZONES);
+  WriteLeU32(record, 20, DAW_AUDIO_CORE_MAX_SAMPLER_ZONES * zone.size());
+  for (unsigned index = 1; index < DAW_AUDIO_CORE_MAX_SAMPLER_ZONES; ++index)
     record.insert(record.end(), zone.begin(), zone.end());
   std::vector<std::uint8_t> payload;
   AppendLeU32(payload, 64);
@@ -5456,11 +5488,11 @@ void TestCheckpoint3Assets(const char failure) {
   } else if (failure == 'f') {
     for (unsigned id = 1; id <= kMaximumInstalledAssets; ++id)
       assert(host.InstallAsset(id, 16, 48000, 2, id, samples));
-    assert(!host.InstallAsset(65, 16, 48000, 2, 65, samples));
+    assert(!host.InstallAsset(kMaximumInstalledAssets + 1, 16, 48000, 2, kMaximumInstalledAssets + 1, samples));
     assert(host.assetOperationError() == "asset-capacity-exceeded");
     assert(host.diagnostics().installed_assets == kMaximumInstalledAssets);
     assert(host.ReleaseAsset(1));
-    assert(host.InstallAsset(65, 16, 48000, 2, 65, samples));
+    assert(host.InstallAsset(kMaximumInstalledAssets + 1, 16, 48000, 2, kMaximumInstalledAssets + 1, samples));
   }
   host.Stop();
   std::fprintf(stderr, "checkpoint3 failure=%c PASS\n", failure);
@@ -7319,6 +7351,7 @@ int main(const int argc, const char* const argv[]) {
   TestMappedAssetSurvivesGraphPublication();
   TestAudioCorePresenceIsTheUnavailableBoundary();
   TestInstrumentResidency();
+  TestDrumRackTakesOneZonePerPad();
   TestSharedInstrumentResidency();
   TestRestoredInstrumentAssetIdentity();
   TestInstrumentResidencyReplacementCapacityRollback();

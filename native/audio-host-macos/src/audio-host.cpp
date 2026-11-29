@@ -106,7 +106,7 @@ bool AudioHost::Configure(const HostConfig& config) {
     .abi_version = DAW_AUDIO_CORE_ABI_VERSION,
     .max_frames_per_block = config.max_frames_per_block,
     .max_channels = config.channel_count,
-    .max_assets = 64,
+    .max_assets = DAW_AUDIO_CORE_MAX_ASSETS,
     .sample_rate_hz = config.sample_rate_hz,
   };
   if (daw_audio_core_create(&core_config, &next_core) != DAW_AUDIO_CORE_OK) return false;

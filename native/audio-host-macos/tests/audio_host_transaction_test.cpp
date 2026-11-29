@@ -387,15 +387,15 @@ void TestCheckpoint3AssetCapacityWire(const int input, const int output) {
   };
   for (unsigned id = 1; id <= daw::audio_host_macos::kMaximumInstalledAssets; ++id) install(id, true);
   install(1, true); // Same session ID is retained, not installed twice.
-  const auto full = install(65, false);
+  const auto full = install(daw::audio_host_macos::kMaximumInstalledAssets + 1, false);
   assert(std::string_view(reinterpret_cast<const char*>(full->payload.data() + 8),
     full->payload.size() - 8) == "asset-capacity-exceeded");
   const auto release = [&](const unsigned id) {
     std::vector<std::uint8_t> payload; AppendU32(payload, id);
     assert(IsAck(RoundTrip(input, output, ControlType::kAssetRelease, payload), ControlType::kAssetRelease, true));
   };
-  release(1); install(65, true);
-  for (unsigned id = 2; id <= 65; ++id) release(id);
+  release(1); install(daw::audio_host_macos::kMaximumInstalledAssets + 1, true);
+  for (unsigned id = 2; id <= daw::audio_host_macos::kMaximumInstalledAssets + 1; ++id) release(id);
 }
 
 // Offline failure cases: a provider stops before full coverage, cancellation

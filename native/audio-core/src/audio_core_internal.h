@@ -57,7 +57,7 @@ namespace dsp = ::daw::audio_core::dsp;
 
 constexpr uint32_t kMaximumFramesPerBlock = 8192;
 constexpr uint32_t kMaximumChannels = 64;
-constexpr uint32_t kMaximumAssets = 64;
+constexpr uint32_t kMaximumAssets = DAW_AUDIO_CORE_MAX_ASSETS;
 constexpr uint32_t kMaximumSampleSources = 256;
 // The upper half holds the sources a seam fades out beside the live ones.
 constexpr uint32_t kSampleSourceSlots = kMaximumSampleSources * 2;
@@ -1136,6 +1136,8 @@ bool initialize_paged_storage(Core &core, const daw_audio_paged_asset_config &co
 bool paged_asset_is_referenced(const Core &core, daw_audio_asset_handle asset);
 bool valid_synth_state(const daw_audio_synth_state &state);
 bool valid_sampler_state(const daw_audio_sampler_state &state);
+// A Drum Rack holds a zone per pad; a Sampler holds fewer.
+bool valid_sampled_zone_count(uint32_t instrument_kind, uint32_t zone_count);
 bool valid_granular_state(Core &core, const daw_audio_granular_state &state);
 bool valid_sample_zone(Core &core, const daw_audio_sample_zone &zone);
 bool valid_instrument_descriptor(const daw_audio_graph_node_descriptor &node);

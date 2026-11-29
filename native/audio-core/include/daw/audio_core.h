@@ -177,7 +177,12 @@ typedef enum daw_audio_instrument_kind {
   DAW_AUDIO_INSTRUMENT_KIND_GRANULAR = 4
 } daw_audio_instrument_kind;
 
-#define DAW_AUDIO_CORE_MAX_SAMPLE_ZONES 32u
+/* Zone storage per instrument node: a Drum Rack holds one zone per pad, 128 pads. A Sampler keeps its own, lower limit. */
+#define DAW_AUDIO_CORE_MAX_SAMPLE_ZONES 128u
+#define DAW_AUDIO_CORE_MAX_SAMPLER_ZONES 32u
+/* Asset slots per core: one per Drum Rack pad plus the project's clip assets. A slot is a few dozen bytes; the samples are not
+ * counted here (they live where the caller registered them). */
+#define DAW_AUDIO_CORE_MAX_ASSETS 256u
 #define DAW_AUDIO_CORE_MAX_GRANULAR_GRAINS 128u
 
 typedef enum daw_audio_sample_playback_mode {

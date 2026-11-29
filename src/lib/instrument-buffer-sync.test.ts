@@ -1503,7 +1503,7 @@ test("3B1 r5 Retry must replace a stale missing error with the fresh decode erro
   const buffer = new TestAudioBuffer(), engine = createEngine(buffer);
   let restored = false;
   const localSample = { ...sample, url: "local-asset:asset-runtime", name: "Kick" };
-  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: localSample }] };
+  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: localSample }] };
   const failure = new Error("fresh restored-file decode failure");
 
   const sync = createDrumRackBufferSync({
@@ -1526,7 +1526,7 @@ test("3B1 r5 Retry must replace a stale missing error with the fresh decode erro
 
 test("3B1 r5 native preparation errors retry with the cached decode", async () => {
   const buffer = new TestAudioBuffer(), engine = createEngine(buffer);
-  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample }] };
+  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample }] };
   let decodes = 0, calls = 0;
 
   const sync = createDrumRackBufferSync({
@@ -1559,7 +1559,7 @@ test("3B1 r5 cached same-key content is not refreshed by Retry", async () => {
   const localSample = { ...sample, url: "local-asset:asset-runtime" };
 
   const instrument: Extract<TrackInstrumentParams, { kind: "drum-rack" }> = { kind: "drum-rack", instanceId: "drum",
-    params: { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: localSample }] } };
+    params: { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: localSample }] } };
 
   let content = 1, reads = 0, decodedContent = 0;
 
@@ -1612,7 +1612,7 @@ test("3B1 r5 hydration input identities cover loader descriptors and mapping", (
   const granular: Extract<TrackInstrumentParams, { kind: "granular" }> = { kind: "granular", instanceId: "granular",
     params: { ...createDefaultGranularParams(), zone } };
 
-  const pad = { ...createDefaultDrumRackParams().pads[0]!, sample };
+  const pad = { ...createDefaultDrumRackParams().pads[36]!, sample };
 
   const drumInstrument: Extract<TrackInstrumentParams, { kind: "drum-rack" }> = { kind: "drum-rack", instanceId: "drum",
     params: { ...createDefaultDrumRackParams(), pads: [pad] } };
@@ -1656,7 +1656,7 @@ test.each(["project", "replacement", "clear"])("3B1 r5 native Retry guard reject
   let project = "project:review-guards", armed = false, calls = 0;
   const entered = Promise.withResolvers<void>(), finish = Promise.withResolvers<LocalAssetBytesResult>();
   const localSample = { ...sample, url: "local-asset:asset-runtime" };
-  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: localSample }] };
+  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: localSample }] };
 
   const sync = createDrumRackBufferSync({
     nativeAudio: () => true, projectId: () => project,
@@ -1708,7 +1708,7 @@ test("3B1 r5 real float-WAV rejects non-finite PCM before caching and Retry prep
   let file = wav(NaN), reads = 0;
 
   const instrument: Extract<TrackInstrumentParams, { kind: "drum-rack" }> = { kind: "drum-rack", instanceId: "drum",
-    params: { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: { ...sample, url: "local-asset:asset-runtime" } }] } };
+    params: { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: { ...sample, url: "local-asset:asset-runtime" } }] } };
 
   const engine = createEngine(new TestAudioBuffer());
 
@@ -3320,8 +3320,8 @@ test("counts reusable Drum Rack regions in the complete resulting budget", async
   const source = { durationSec: frames, sampleRate: 1, channelCount: 1 };
   const firstSample = { ...sample, assetKey: "drum-budget-a", source };
   const secondSample = { ...sample, assetKey: "drum-budget-b", source };
-  const firstPad = { ...createDefaultDrumRackParams().pads[0]!, sample: firstSample };
-  const secondPad = { ...createDefaultDrumRackParams().pads[1]!, sample: secondSample };
+  const firstPad = { ...createDefaultDrumRackParams().pads[36]!, sample: firstSample };
+  const secondPad = { ...createDefaultDrumRackParams().pads[37]!, sample: secondSample };
 
   const firstParams = {
     ...createDefaultDrumRackParams(),
@@ -3808,7 +3808,7 @@ test("native Drum Rack retry reuses loaded regions and requests guarded native p
   });
 
   const engine = createEngine(buffer);
-  const pad = { ...createDefaultDrumRackParams().pads[0]!, sample };
+  const pad = { ...createDefaultDrumRackParams().pads[36]!, sample };
   const params = { ...createDefaultDrumRackParams(), pads: [pad] };
   await sync.syncTrack(engine, "native-drum-retry", params, "drum-instance");
   sync.setNativePreparation("native-drum-retry", {
@@ -3847,7 +3847,7 @@ test("native-only decoded ceilings admit three-minute regions while portable gra
   const granular = { ...createDefaultGranularParams(), zone: longZone };
 
   const drums = { ...createDefaultDrumRackParams(),
-    pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: longSample, endSec: 180 }] };
+    pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: longSample, endSec: 180 }] };
 
   const options = { decodePages: decodeTestPages, createBuffer: () => buffer };
   const engine = createEngine(buffer);
@@ -3891,7 +3891,7 @@ test("does not reuse a Drum Rack snapshot when only the sampled region changes",
   const secondBuffer = regionBuffer(24_000);
 
   const firstPad = {
-    ...createDefaultDrumRackParams().pads[0]!,
+    ...createDefaultDrumRackParams().pads[36]!,
     sample,
     startSec: 0,
     endSec: 0.5,

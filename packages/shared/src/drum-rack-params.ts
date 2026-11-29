@@ -48,8 +48,14 @@ export type DrumRackParamsInput = JsonValue
 
 export type DrumRackSampleAssignment = DrumRackPadSample
 
-export const DRUM_RACK_PAD_COUNT = 16
+// Pad i plays note i (Live's layout); the pads shown at first, C1 (36) to D#2 (51), are where the 16-pad rack kept them.
+export const DRUM_RACK_PAD_COUNT = 128
 export const DRUM_RACK_FIRST_NOTE = 36
+
+// The panel shows 16 pads (4 rows of 4 notes) as a window over the 128; it moves one row at a time, so its first note is a multiple of 4.
+export const DRUM_RACK_WINDOW_PADS = 16
+export const DRUM_RACK_WINDOW_ROW = 4
+export const DRUM_RACK_MAX_WINDOW_START = DRUM_RACK_PAD_COUNT - DRUM_RACK_WINDOW_PADS
 export const DRUM_RACK_MAX_DECODED_BYTES = 64 * 1024 * 1024
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -107,11 +113,9 @@ function normalizePadSample(input: JsonValue | undefined): DrumRackPadSample | u
 }
 
 export function createDefaultDrumRackPad(index: number): DrumRackPadParams {
-  const note = DRUM_RACK_FIRST_NOTE + index
-
   return {
-    id: `pad-${note}`,
-    note,
+    id: `pad-${index}`,
+    note: index,
     gain: 1,
     pan: 0,
     transpose: 0,
@@ -128,7 +132,7 @@ export function createDefaultDrumRackParams(): DrumRackParams {
   return {
     pads,
     interpolation: 'good',
-    selectedPadId: pads[0]?.id,
+    selectedPadId: pads[DRUM_RACK_FIRST_NOTE]?.id,
   }
 }
 
@@ -143,8 +147,24 @@ export function getDrumRackPadNoteLabel(note: number): string {
   return getMidiNoteLabel(note)
 }
 
+// The window start that shows `note`: `current` when it already does, else the row holding the note at the window's bottom.
+export function getDrumRackWindowStart(note: number, current: number): number {
+  if (note >= current && note < current + DRUM_RACK_WINDOW_PADS) return current
+
+  return Math.min(DRUM_RACK_MAX_WINDOW_START, Math.floor(note / DRUM_RACK_WINDOW_ROW) * DRUM_RACK_WINDOW_ROW)
+}
+
+// The window's pads as Live lays them out: the highest row first, each row left to right.
+export function getDrumRackWindowPads(params: DrumRackParams, start: number): DrumRackPadParams[] {
+  const rows = Array.from({ length: DRUM_RACK_WINDOW_PADS / DRUM_RACK_WINDOW_ROW }, (_, row) => start + row * DRUM_RACK_WINDOW_ROW)
+
+  return rows.reverse().flatMap((first) => params.pads.slice(first, first + DRUM_RACK_WINDOW_ROW))
+}
+
 export function findDrumRackPadByNote(params: DrumRackParams, note: number): DrumRackPadParams | undefined {
-  return params.pads.find((pad) => pad.note === note)
+  const pad = params.pads[note]
+
+  return pad?.note === note ? pad : undefined
 }
 
 export function assignSampleToDrumRackPad(
@@ -204,7 +224,7 @@ export function normalizeDrumRackParams(input: DrumRackParamsInput): DrumRackPar
 
   const selectedPadId = isJsonString(inputValue.selectedPadId) && pads.some((pad) => pad.id === inputValue.selectedPadId)
     ? inputValue.selectedPadId
-    : pads[0]?.id
+    : defaults.selectedPadId
 
   return { pads, interpolation: normalizeSamplerInterpolation(inputValue.interpolation), selectedPadId }
 }
@@ -219,6 +239,13 @@ export const migrateDrumRackParamsV1 = (params: JsonValue): JsonValue => (
 /** The v2 -> v3 step: the rack reads with Good interpolation, the new default. */
 export const migrateDrumRackParamsV2 = (params: JsonValue): JsonValue => (
   isJsonObject(params) ? { interpolation: 'good', ...params } : params
+)
+
+/** The v3 -> v4 step: the rack has 128 pads, pad i on note i, so the 16 stored pads (notes 36 to 51, in order) move to index 36 and on. */
+export const migrateDrumRackParamsV3 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) && Array.isArray(params.pads)
+    ? { ...params, pads: [...Array.from({ length: DRUM_RACK_FIRST_NOTE }, () => ({})), ...params.pads] }
+    : params
 )
 
 export function serializeDrumRackParams(params: DrumRackParams): string {

@@ -20,7 +20,7 @@ extern "C" uint32_t daw_audio_core_wasm_harness_struct_layout(uint32_t index) {
     offsetof(daw_audio_synth_state, output_gain), offsetof(daw_audio_synth_state, output_pan),
     sizeof(daw_audio_sampler_state), offsetof(daw_audio_sampler_state, zone_count),
     offsetof(daw_audio_sampler_state, filter_enabled), offsetof(daw_audio_sampler_state, filter_cutoff_hz),
-    offsetof(daw_audio_sampler_state, lfo_rate_hz), offsetof(daw_audio_sampler_state, retrigger),
+    offsetof(daw_audio_sampler_state, lfo_rate_hz), offsetof(daw_audio_sampler_state, retrigger), offsetof(daw_audio_sampler_state, interpolation),
     sizeof(daw_audio_sample_zone), offsetof(daw_audio_sample_zone, key_low), offsetof(daw_audio_sample_zone, tune_cents),
     offsetof(daw_audio_sample_zone, round_robin_group), offsetof(daw_audio_sample_zone, choke_group),
     offsetof(daw_audio_sample_zone, envelope_mode),

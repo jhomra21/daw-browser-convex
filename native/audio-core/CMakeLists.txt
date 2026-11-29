@@ -94,7 +94,9 @@ if(BUILD_TESTING)
   add_executable(daw-sampler-playback-test tests/sampler_playback_test.cpp)
   target_compile_features(daw-sampler-playback-test PRIVATE cxx_std_20)
   target_link_libraries(daw-sampler-playback-test PRIVATE daw-audio-core)
-  foreach(group loop-end loop-interpolation crossfade velocity round-robin pad trigger-gate choke validation)
+  foreach(group loop-end loop-interpolation crossfade velocity round-robin pad trigger-gate choke validation
+    interpolation-sweep interpolation-alias interpolation-level interpolation-onset interpolation-loop interpolation-region
+    interpolation-channels interpolation-realtime interpolation-validation)
     # (the harness runs the "energy" group itself and reads its output)
     add_test(NAME daw-sampler-playback-${group} COMMAND daw-sampler-playback-test ${group})
   endforeach()

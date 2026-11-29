@@ -13,6 +13,7 @@
 #include "dsp/lfo.h"
 #include "dsp/parameter_smoother.h"
 #include "dsp/polyphase_iir_half_band.h"
+#include "dsp/sinc_reader.h"
 #include "dsp/synth_filter.h"
 #include "dsp/synth_oscillator.h"
 
@@ -569,6 +570,8 @@ struct SampleVoice {
   uint64_t age = 0;
   bool active = false;
   bool released = false;
+  // A looping voice that has gone round its loop at least once: the audio before the loop is behind it for good.
+  bool wrapped = false;
 };
 
 struct GranularGrain {
@@ -769,6 +772,8 @@ struct Core {
   daw_audio_utility_state utility{};
   UtilityHistory utility_history{};
   bool utility_configured = false;
+  // The Good and Best interpolation tables of the sample voices, built when the core is created.
+  daw::audio_core::dsp::SincKernels sinc_kernels{};
   std::array<AssetSlot, kMaximumAssets> assets{};
 #if defined(DAW_AUDIO_CORE_ENABLE_NATIVE_GRAPH_HOOKS)
   // 0 open, 1 awaiting final callback readers, 2 quiescent. Fixed capacity,
@@ -1336,7 +1341,8 @@ bool mark_replaced_node(const Core &core, const GraphRevision &current, GraphRev
 inline bool initialize_core_storage(Core &core) {
   core.staged_processor_state_patches.reset(new (std::nothrow) Core::StagedProcessorStatePatch[2]);
   core.graph_prepare_scratch.reset(new (std::nothrow) GraphRevision[2]);
-  return core.staged_processor_state_patches != nullptr && core.graph_prepare_scratch != nullptr;
+  return core.staged_processor_state_patches != nullptr && core.graph_prepare_scratch != nullptr
+    && daw::audio_core::dsp::build_sinc_kernels(core.sinc_kernels);
 }
 
 inline Core *to_core(daw_audio_core_handle handle) {

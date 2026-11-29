@@ -6,9 +6,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <new>
 #include <span>
 #include <vector>
 
@@ -18,6 +21,10 @@ constexpr uint32_t kRate = 48000;
 constexpr double kPi = 3.14159265358979323846;
 int failures = 0;
 
+// Allocations made while the core renders (the test's own buffers are not counted).
+uint64_t g_process_allocations = 0;
+bool g_counting = false;
+
 void check(bool ok, const char *what, double actual = 0.0, double expected = 0.0) {
   if (ok) return;
   ++failures;
@@ -25,6 +32,21 @@ void check(bool ok, const char *what, double actual = 0.0, double expected = 0.0
 }
 
 void expect_ok(daw_audio_core_result result, const char *what) { check(result == DAW_AUDIO_CORE_OK, what, result, DAW_AUDIO_CORE_OK); }
+
+}  // namespace
+
+void *operator new(std::size_t size) {
+  if (g_counting) ++g_process_allocations;
+  if (void *memory = std::malloc(size == 0 ? 1 : size)) return memory;
+  throw std::bad_alloc();
+}
+void *operator new[](std::size_t size) { return operator new(size); }
+void operator delete(void *memory) noexcept { std::free(memory); }
+void operator delete[](void *memory) noexcept { std::free(memory); }
+void operator delete(void *memory, std::size_t) noexcept { std::free(memory); }
+void operator delete[](void *memory, std::size_t) noexcept { std::free(memory); }
+
+namespace {
 
 struct Event {
   uint32_t frame;
@@ -43,11 +65,15 @@ struct Rig {
   std::vector<float> left, right;
   // The core reads an asset's planes where they were registered.
   std::vector<float> pcm;
-  std::array<const float *, 1> planes{};
+  std::vector<float> pcm_right;
+  std::array<const float *, 2> planes{};
+  daw_audio_asset_handle asset = 0;
 
+  // `asset_rate` is the sample's rate (the core runs at kRate); a `right` plane makes the asset stereo.
   Rig(const std::vector<float> &sample, std::vector<daw_audio_sample_zone> zones, uint32_t kind_in = DAW_AUDIO_INSTRUMENT_KIND_SAMPLER,
-    bool retrigger = false, uint32_t voices = 8)
-    : kind(kind_in), capacity(voices), pcm(sample) {
+    bool retrigger = false, uint32_t voices = 8, uint32_t interpolation = DAW_AUDIO_SAMPLE_INTERPOLATION_NORMAL, uint32_t asset_rate = kRate,
+    const std::vector<float> *right = nullptr)
+    : kind(kind_in), capacity(voices), pcm(sample), pcm_right(right == nullptr ? std::vector<float>{} : *right) {
     const daw_audio_core_config config{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .max_frames_per_block = 128, .max_channels = 2,
       .max_assets = 1, .sample_rate_hz = kRate};
     expect_ok(daw_audio_core_create(&config, &core), "create");
@@ -61,14 +87,14 @@ struct Rig {
       .node_count = 2, .edge_count = 1, .nodes = nodes.data(), .edges = &edge};
     expect_ok(daw_audio_core_prepare_graph(core, &request), "prepare");
     planes[0] = pcm.data();
-    const daw_audio_asset_descriptor descriptor{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .revision = 1, .byte_length = pcm.size() * sizeof(float),
-      .frame_count = static_cast<uint32_t>(pcm.size()), .sample_rate_hz = kRate, .channel_count = 1, .planes = planes.data()};
-    daw_audio_asset_handle asset = 0;
+    planes[1] = pcm_right.empty() ? nullptr : pcm_right.data();
+    const daw_audio_asset_descriptor descriptor{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .revision = 1, .byte_length = (pcm.size() + pcm_right.size()) * sizeof(float),
+      .frame_count = static_cast<uint32_t>(pcm.size()), .sample_rate_hz = asset_rate, .channel_count = pcm_right.empty() ? 1U : 2U, .planes = planes.data()};
     expect_ok(daw_audio_core_create_asset(core, &descriptor, &asset), "asset");
     for (daw_audio_sample_zone &zone : zones) zone.asset = asset;
     const daw_audio_sampler_state state{.version = 1, .zone_count = static_cast<uint32_t>(zones.size()), .amp_sustain = 1.0F, .amp_release_ms = 5.0F,
       .filter_mode = DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, .filter_cutoff_hz = 20000.0F, .filter_resonance = 0.7F, .lfo_rate_hz = 1.0F,
-      .retrigger = retrigger ? 1U : 0U};
+      .retrigger = retrigger ? 1U : 0U, .interpolation = interpolation};
     expect_ok(daw_audio_core_configure_sampler(core, 1, &state, zones.data()), "configure sampler");
     expect_ok(daw_audio_core_publish(core, 1), "publish");
     const daw_audio_transport_state transport{.epoch = 1, .running = 1};
@@ -95,7 +121,10 @@ struct Rig {
       const daw_audio_core_process_block request{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .frame_count = 128, .channel_count = 2, .outputs = outputs,
         .graph_revision = 1, .transport_epoch = 1, .instrument_event_count = static_cast<uint32_t>(events.size()),
         .instrument_events = events.empty() ? nullptr : events.data()};
-      expect_ok(daw_audio_core_process(core, &request), "process");
+      g_counting = true;
+      const daw_audio_core_result processed = daw_audio_core_process(core, &request);
+      g_counting = false;
+      expect_ok(processed, "process");
       left.insert(left.end(), out_left.begin(), out_left.end());
       right.insert(right.end(), out_right.begin(), out_right.end());
     }
@@ -333,6 +362,281 @@ void trigger_loops_are_refused() {
   daw_audio_core_destroy(core);
 }
 
+// ---- SMP-3 ----------------------------------------------------------------------------------------------------------------------
+
+constexpr uint32_t kNormal = DAW_AUDIO_SAMPLE_INTERPOLATION_NORMAL;
+constexpr uint32_t kGood = DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD;
+constexpr uint32_t kBest = DAW_AUDIO_SAMPLE_INTERPOLATION_BEST;
+
+const char *quality_name(uint32_t interpolation) { return interpolation == kNormal ? "Normal" : interpolation == kGood ? "Good" : "Best"; }
+
+std::vector<float> sine_source(uint32_t frames, double hz, double rate, double amplitude = 0.5) {
+  std::vector<float> signal(frames);
+  for (uint32_t n = 0; n < frames; ++n) signal[n] = static_cast<float>(amplitude * std::sin(2 * kPi * hz * static_cast<double>(n) / rate));
+  return signal;
+}
+
+// Power spectrum of `size` frames (a power of two) under a four-term Blackman-Harris window: sidelobes below -92 dB.
+std::vector<double> power_spectrum(const std::vector<float> &signal, size_t from, size_t size) {
+  std::vector<std::complex<double>> x(size);
+  for (size_t n = 0; n < size; ++n) {
+    const double phase = 2 * kPi * static_cast<double>(n) / static_cast<double>(size);
+    x[n] = signal[from + n] * (0.35875 - 0.48829 * std::cos(phase) + 0.14128 * std::cos(2 * phase) - 0.01168 * std::cos(3 * phase));
+  }
+  for (size_t i = 1, j = 0; i < size; ++i) {
+    size_t bit = size >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) std::swap(x[i], x[j]);
+  }
+  for (size_t length = 2; length <= size; length <<= 1) {
+    const std::complex<double> step = std::polar(1.0, -2 * kPi / static_cast<double>(length));
+    for (size_t start = 0; start < size; start += length) {
+      std::complex<double> twiddle = 1.0;
+      for (size_t k = 0; k < length / 2; ++k, twiddle *= step) {
+        const std::complex<double> low = x[start + k];
+        const std::complex<double> high = x[start + k + length / 2] * twiddle;
+        x[start + k] = low + high;
+        x[start + k + length / 2] = low - high;
+      }
+    }
+  }
+  std::vector<double> power(size / 2);
+  for (size_t bin = 0; bin < power.size(); ++bin) power[bin] = std::norm(x[bin]);
+  return power;
+}
+
+// The strongest spectral line outside the main lobe of the tone, relative to the tone, in dB.
+double worst_spur_db(const std::vector<float> &signal, double tone_hz, size_t from, size_t size) {
+  const std::vector<double> power = power_spectrum(signal, from, size);
+  const long tone_bin = std::lround(tone_hz * static_cast<double>(size) / kRate);
+  double tone = 0.0;
+  double spur = 0.0;
+  for (long bin = 5; bin < static_cast<long>(power.size()); ++bin) {
+    if (std::labs(bin - tone_bin) <= 4) tone = std::max(tone, power[bin]);
+    else spur = std::max(spur, power[bin]);
+  }
+  return 10.0 * std::log10(spur / tone + 1e-30);
+}
+
+// Amplitude of the sine at `hz` in a stretch, by correlation.
+double tone_amplitude(const std::vector<float> &signal, double hz, size_t from, size_t size) {
+  double in_phase = 0.0;
+  double quadrature = 0.0;
+  for (size_t n = 0; n < size; ++n) {
+    const double phase = 2 * kPi * hz * static_cast<double>(from + n) / kRate;
+    in_phase += signal[from + n] * std::sin(phase);
+    quadrature += signal[from + n] * std::cos(phase);
+  }
+  return 2.0 * std::sqrt(in_phase * in_phase + quadrature * quadrature) / static_cast<double>(size);
+}
+
+constexpr size_t kAnalysis = 16384;
+constexpr size_t kSettle = 1024;
+
+// A sine of `hz` played `semitones` above its root: the output tone is at hz * 2^(semitones / 12).
+std::vector<float> pitched_sine(double hz, int semitones, uint32_t interpolation, uint32_t source_rate = kRate) {
+  Rig rig(sine_source(120000, hz, source_rate), {zone(120000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, interpolation, source_rate);
+  rig.note_on(1, static_cast<uint32_t>(60 + semitones), 0);
+  rig.run(kSettle + kAnalysis + 128);
+  return rig.left;
+}
+
+// SMP-3 (f): level within 0.3 dB and the worst spur under -60 dB (Good) and -70 dB (Best) over the passband, where the source tone and the output
+// tone are both at most 18 kHz. A linear read fails these (it loses 1.4 dB and has spurs at -23 dB for 10 kHz one semitone up).
+void sweep_level_and_spur() {
+  struct Case { double hz; int semitones; };
+  for (const Case &entry : {Case{1000, 12}, {5000, 7}, {10000, 1}, {12000, 1}, {9000, 12}, {16000, -12}, {17000, -12}, {18000, -8}, {3000, -5}}) {
+    const double output_hz = entry.hz * std::pow(2.0, entry.semitones / 12.0);
+    const double reference = tone_amplitude(pitched_sine(entry.hz, 0, kNormal), entry.hz, kSettle, kAnalysis);
+    for (const uint32_t quality : {kGood, kBest}) {
+      const std::vector<float> output = pitched_sine(entry.hz, entry.semitones, quality);
+      const double spur = worst_spur_db(output, output_hz, kSettle, kAnalysis);
+      const double level = 20.0 * std::log10(tone_amplitude(output, output_hz, kSettle, kAnalysis) / reference);
+      char name[128];
+      std::snprintf(name, sizeof(name), "%s, %.0f Hz %+d st: worst spur (dB)", quality_name(quality), entry.hz, entry.semitones);
+      check(spur <= (quality == kGood ? -60.0 : -70.0), name, spur, quality == kGood ? -60.0 : -70.0);
+      std::snprintf(name, sizeof(name), "%s, %.0f Hz %+d st: level against the unshifted render (dB)", quality_name(quality), entry.hz, entry.semitones);
+      check(std::fabs(level) <= 0.3, name, level, 0.0);
+    }
+  }
+}
+
+// Reading faster than the source moves content above the output's Nyquist: the kernel is stretched, so a 16 kHz tone an octave up (32 kHz) is
+// removed instead of folding to 16 kHz.
+void pitching_up_removes_aliases() {
+  const double full = 0.5;  // the source amplitude: a centred pan leaves it as it is
+  for (const uint32_t quality : {kGood, kBest}) {
+    const std::vector<float> output = pitched_sine(16000, 12, quality);
+    const double alias = 20.0 * std::log10(tone_amplitude(output, 16000, kSettle, kAnalysis) / full + 1e-12);
+    check(alias <= (quality == kGood ? -60.0 : -70.0), quality == kGood ? "Good: the 16 kHz alias of a 32 kHz tone (dB)" : "Best: the 16 kHz alias of a 32 kHz tone (dB)", alias, -60.0);
+  }
+}
+
+// A constant keeps its level at every ratio and position: the kernel is normalised, so a stretched kernel does not change the gain.
+void constant_keeps_its_level() {
+  const std::vector<float> constant(40000, 0.5F);
+  for (const uint32_t quality : {kGood, kBest}) {
+    for (const int semitones : {-12, -5, 1, 7, 12, 19, 24}) {
+      Rig rig(constant, {zone(40000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, quality);
+      rig.note_on(1, static_cast<uint32_t>(60 + semitones), 0);
+      rig.run(6000);
+      double worst = 0.0;
+      for (size_t n = 600; n < 5000; ++n) worst = std::max(worst, static_cast<double>(std::fabs(rig.left[n] - 0.5F)));
+      char name[96];
+      std::snprintf(name, sizeof(name), "%s, a constant %+d st: largest deviation from its level", quality_name(quality), semitones);
+      check(worst < 2e-4, name, worst, 0.0);
+    }
+  }
+}
+
+// The read is centred on the playhead, so a pulse lands where the linear read puts it, and at ratio 1.0 the sample is read as it is.
+void onset_matches_the_linear_read() {
+  std::vector<float> pulse(12000, 0.0F);
+  for (uint32_t n = 0; n < pulse.size(); ++n) pulse[n] = static_cast<float>(0.5 * std::exp(-0.5 * std::pow((static_cast<double>(n) - 4000.0) / 60.0, 2)));
+  const auto centroid = [&pulse](uint32_t interpolation, uint32_t note) {
+    Rig rig(pulse, {zone(12000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, interpolation);
+    rig.note_on(1, note, 0);
+    rig.run(8192);
+    double weight = 0.0;
+    double moment = 0.0;
+    for (size_t n = 0; n < 8192; ++n) {
+      weight += rig.left[n];
+      moment += rig.left[n] * static_cast<double>(n);
+    }
+    return moment / weight;
+  };
+  const double expected = 4000.0 / std::pow(2.0, 5.0 / 12.0);
+  const double linear = centroid(kNormal, 65);
+  check(std::fabs(linear - expected) < 0.5, "the linear read puts the pulse where the ratio says", linear, expected);
+  for (const uint32_t quality : {kGood, kBest}) {
+    const double position = centroid(quality, 65);
+    check(std::fabs(position - linear) <= 1.0, quality == kGood ? "Good: the pulse lands within a frame of the linear read" : "Best: the pulse lands within a frame of the linear read", position, linear);
+  }
+  std::vector<float> noise(6000);
+  uint32_t state = 777;
+  for (float &value : noise) {
+    state = state * 1664525U + 1013904223U;
+    value = static_cast<float>(state >> 8) / 8388608.0F - 1.0F;
+  }
+  Rig linear_rig(noise, {zone(6000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, kNormal);
+  linear_rig.note_on(1, 60, 0);
+  linear_rig.run(4096);
+  for (const uint32_t quality : {kGood, kBest}) {
+    Rig rig(noise, {zone(6000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, quality);
+    rig.note_on(1, 60, 0);
+    rig.run(4096);
+    check(rig.left == linear_rig.left, quality == kGood ? "Good at ratio 1.0 is the direct read, bit for bit" : "Best at ratio 1.0 is the direct read, bit for bit");
+  }
+}
+
+// Taps past the loop end come from the loop start and taps before it from the loop's tail, never from the audio around the loop: a looping sine
+// whose cycles divide the loop plays as a steady tone through the wraps, with noise before and after the loop.
+void loops_read_through_the_wrap() {
+  std::vector<float> sample(12000);
+  uint32_t state = 4242;
+  for (uint32_t n = 0; n < sample.size(); ++n) {
+    state = state * 1664525U + 1013904223U;
+    const float noise = 0.3F * (static_cast<float>(state >> 8) / 8388608.0F - 1.0F);
+    sample[n] = n >= 2000 && n < 6800 ? static_cast<float>(0.5 * std::sin(2 * kPi * 480.0 * static_cast<double>(n - 2000) / kRate)) : noise;
+  }
+  const double ratio = std::pow(2.0, 5.0 / 12.0);
+  const double largest = 2 * kPi * 480.0 * ratio / kRate * 0.5;
+  for (const uint32_t mode : {DAW_AUDIO_SAMPLE_PLAYBACK_FORWARD_LOOP, DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP}) {
+    for (const uint32_t quality : {kGood, kBest}) {
+      daw_audio_sample_zone looped = zone(12000, mode);
+      looped.loop_start_frame = 2000;
+      looped.loop_end_frame = 6800;
+      looped.crossfade_frame_count = mode == DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP ? 480 : 0;
+      Rig rig(sample, {looped}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, quality);
+      rig.note_on(1, 65, 0);
+      rig.run(20000);
+      const double step = largest_step(rig.left, 2600, 20000);
+      char name[128];
+      std::snprintf(name, sizeof(name), "%s %s loop at +5 st: largest step through the wraps against the tone's", quality_name(quality),
+        mode == DAW_AUDIO_SAMPLE_PLAYBACK_FORWARD_LOOP ? "forward" : "crossfade");
+      // A forward loop of whole cycles is the same tone before and after the wrap; the crossfade of identical content adds nothing.
+      check(step <= 1.15 * largest, name, step / largest, 1.15);
+    }
+  }
+}
+
+// Nothing outside the region is read: with the sample at full scale around a silent region the output is exactly silent, at both edges and
+// in the loop wraps.
+void reads_stay_inside_the_region() {
+  std::vector<float> sample(8000, 1.0F);
+  std::fill(sample.begin() + 1000, sample.begin() + 5000, 0.0F);
+  for (const uint32_t quality : {kGood, kBest}) {
+    for (const uint32_t mode : {DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT, DAW_AUDIO_SAMPLE_PLAYBACK_FORWARD_LOOP, DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP}) {
+      for (const int semitones : {-7, 0, 3, 12}) {
+        daw_audio_sample_zone region = zone(5000, mode);
+        region.start_frame = 1000;
+        region.loop_start_frame = 1200;
+        region.loop_end_frame = 4800;
+        region.crossfade_frame_count = mode == DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP ? 300 : 0;
+        Rig rig(sample, {region}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, quality);
+        rig.note_on(1, static_cast<uint32_t>(60 + semitones), 0);
+        rig.run(12000);
+        double peak = 0.0;
+        for (const float value : rig.left) peak = std::max(peak, static_cast<double>(std::fabs(value)));
+        char name[128];
+        std::snprintf(name, sizeof(name), "%s, mode %u, %+d st: peak of a region whose neighbours are at full scale", quality_name(quality), mode, semitones);
+        check(peak < 1e-6, name, peak, 0.0);
+      }
+    }
+  }
+}
+
+// Both channels are read at the same positions with the same weights: a right channel at half the left stays at half, frame by frame.
+void channels_share_one_read() {
+  const std::vector<float> left = sine_source(60000, 3100, kRate, 0.5);
+  std::vector<float> right = left;
+  for (float &value : right) value *= 0.5F;
+  for (const uint32_t quality : {kGood, kBest}) {
+    Rig rig(left, {zone(60000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, quality, kRate, &right);
+    rig.note_on(1, 63, 0);
+    rig.run(20000);
+    double worst = 0.0;
+    for (size_t n = 200; n < 18000; ++n) worst = std::max(worst, static_cast<double>(std::fabs(rig.right[n] - 0.5F * rig.left[n])));
+    check(worst < 1e-6, quality == kGood ? "Good: right channel against half the left" : "Best: right channel against half the left", worst, 0.0);
+  }
+}
+
+// Real time: 32 Best voices across the pitch range make no allocation while rendering (the kernel table is built when the core is created), and
+// a source of denormals never reaches the output as one.
+void render_is_allocation_free_and_denormal_free() {
+  for (const uint32_t quality : {kGood, kBest}) {
+    Rig rig(sine_source(96000, 440, kRate), {zone(96000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 32, quality);
+    for (uint32_t voice = 0; voice < 32; ++voice) rig.note_on(voice + 1, 36 + voice * 2, voice * 17);
+    const uint64_t before = g_process_allocations;
+    rig.run(4096);
+    check(g_process_allocations == before, quality == kGood ? "Good: allocations while 32 voices render" : "Best: allocations while 32 voices render",
+      static_cast<double>(g_process_allocations - before), 0.0);
+  }
+  const std::vector<float> tiny(20000, 1e-39F);
+  Rig rig(tiny, {zone(20000)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, kBest);
+  rig.note_on(1, 66, 0);
+  rig.run(8000);
+  uint32_t denormals = 0;
+  for (const float value : rig.left) if (value != 0.0F && std::fabs(value) < 1.17549435e-38F) ++denormals;
+  check(denormals == 0, "no denormal reaches the output", denormals, 0);
+}
+
+// An interpolation the core does not know is refused.
+void unknown_interpolation_is_refused() {
+  const std::vector<float> constant(4800, 0.25F);
+  Rig rig(constant, {zone(4800)});
+  daw_audio_sampler_state state{.version = 1, .zone_count = 1, .amp_sustain = 1.0F, .amp_release_ms = 5.0F, .filter_cutoff_hz = 20000.0F,
+    .filter_resonance = 0.7F, .lfo_rate_hz = 1.0F, .interpolation = DAW_AUDIO_SAMPLE_INTERPOLATION_BEST};
+  const daw_audio_sample_zone entry = [&rig] {
+    daw_audio_sample_zone result = zone(4800);
+    result.asset = rig.asset;
+    return result;
+  }();
+  expect_ok(daw_audio_core_configure_sampler(rig.core, 1, &state, &entry), "Best is accepted");
+  state.interpolation = 3;
+  check(daw_audio_core_configure_sampler(rig.core, 1, &state, &entry) != DAW_AUDIO_CORE_OK, "an unknown interpolation is refused");
+}
 // What the harness compares with the wasm render of the same scenario: the level (dBFS RMS) from 0.3 s to 1.1 s of a 2 s 440 Hz sample under a
 // 0.1 s note, for Trigger then Gate.
 void print_energy() {
@@ -363,6 +667,15 @@ int main(int argc, char **argv) {
   else if (is("trigger-gate")) trigger_and_gate();
   else if (is("choke")) choke_fades_a_trigger_note();
   else if (is("validation")) trigger_loops_are_refused();
+  else if (is("interpolation-sweep")) sweep_level_and_spur();
+  else if (is("interpolation-alias")) pitching_up_removes_aliases();
+  else if (is("interpolation-level")) constant_keeps_its_level();
+  else if (is("interpolation-onset")) onset_matches_the_linear_read();
+  else if (is("interpolation-loop")) loops_read_through_the_wrap();
+  else if (is("interpolation-region")) reads_stay_inside_the_region();
+  else if (is("interpolation-channels")) channels_share_one_read();
+  else if (is("interpolation-realtime")) render_is_allocation_free_and_denormal_free();
+  else if (is("interpolation-validation")) unknown_interpolation_is_refused();
   else if (is("energy")) {
     print_energy();
     return 0;

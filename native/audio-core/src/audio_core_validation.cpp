@@ -71,7 +71,7 @@ bool valid_sampler_state(const daw_audio_sampler_state &state) {
     && std::isfinite(state.lfo_filter_hz) && state.lfo_filter_hz >= -20000.0F && state.lfo_filter_hz <= 20000.0F
     && std::isfinite(state.lfo_amplitude) && state.lfo_amplitude >= 0.0F && state.lfo_amplitude <= 1.0F
     && std::isfinite(state.lfo_pan) && state.lfo_pan >= 0.0F && state.lfo_pan <= 1.0F
-    && state.retrigger <= 1;
+    && state.retrigger <= 1 && state.interpolation <= DAW_AUDIO_SAMPLE_INTERPOLATION_BEST;
 }
 
 bool valid_granular_state(Core &core, const daw_audio_granular_state &state) {

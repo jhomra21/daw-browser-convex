@@ -217,6 +217,14 @@ typedef struct daw_audio_sample_zone {
   uint32_t envelope_mode;
 } daw_audio_sample_zone;
 
+/* How a sampler or drum rack voice reads between source frames (Ableton's Interpolation). Normal is a
+ * two-point linear read; Good and Best are windowed-sinc readers of 16 and 32 taps. */
+typedef enum daw_audio_sample_interpolation {
+  DAW_AUDIO_SAMPLE_INTERPOLATION_NORMAL = 0,
+  DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD = 1,
+  DAW_AUDIO_SAMPLE_INTERPOLATION_BEST = 2
+} daw_audio_sample_interpolation;
+
 typedef struct daw_audio_sampler_state {
   uint32_t version;
   uint32_t zone_count;
@@ -240,6 +248,7 @@ typedef struct daw_audio_sampler_state {
   float lfo_amplitude;
   float lfo_pan;
   uint32_t retrigger;
+  uint32_t interpolation;
 } daw_audio_sampler_state;
 
 /* Granular state is deliberately a fixed-size, asset-handle based ABI. The

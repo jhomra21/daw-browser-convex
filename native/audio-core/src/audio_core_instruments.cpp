@@ -533,6 +533,8 @@ void render_sample_instrument_frame(
   const uint32_t sample_rate_hz = core.config.sample_rate_hz;
   const EnvelopeFrames filter_frames = envelope_frames(state.filter_attack_ms, state.filter_decay_ms, state.filter_release_ms, sample_rate_hz);
   const bool pitch_modulated = state.lfo_enabled != 0 && state.lfo_pitch_cents != 0.0F;
+  const dsp::SincKernel *kernel = state.interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD ? &core.sinc_kernels.good
+    : state.interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_BEST ? &core.sinc_kernels.best : nullptr;
   const auto render_voice = [&](SampleVoice &voice) {
     const float release_ms = voice.forced_release_ms > 0.0F ? voice.forced_release_ms : state.amp_release_ms;
     voice.amp_level = envelope_step(voice.amp_level, &voice.amp_stage, &voice.amp_release_level, voice.released,
@@ -557,7 +559,14 @@ void render_sample_instrument_frame(
       // A crossfade loop has already played loop_start + fade_frames as the last of its fade, so each pass after the first starts there.
       const double cycle_start = loop_start + fade_frames;
       voice.position = cycle_start + std::fmod(voice.position - cycle_start, loop_end - cycle_start);
+      voice.wrapped = true;
     }
+    voice.lfo_phase += state.lfo_rate_hz / static_cast<float>(sample_rate_hz);
+    voice.lfo_phase -= std::floor(voice.lfo_phase);
+    const float lfo = state.lfo_enabled == 0 ? 0.0F : std::sin(6.2831853071795864769F * voice.lfo_phase);
+    const double increment = pitch_modulated
+      ? voice.increment * std::pow(2.0, static_cast<double>(lfo * state.lfo_pitch_cents) / 1200.0)
+      : voice.increment;
     // The frame after the last loop frame is the loop start, so interpolation never reads past the loop.
     const auto sample_at = [&core, asset, one_shot, loop_start, loop_end](double position, uint32_t channel) {
       if (one_shot) return asset_sample(core, *asset, nullptr, position, channel);
@@ -567,20 +576,36 @@ void render_sample_instrument_frame(
       return first + (asset_sample(core, *asset, nullptr, next, channel) - first) * static_cast<float>(position - frame);
     };
     const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
-    float sample_left = sample_at(voice.position, 0);
-    float sample_right = sample_at(voice.position, right_channel);
+    const float *const planes[2]{asset->planes[0], asset->planes[right_channel]};
+    const dsp::SincRegion region{
+      .start = zone.start_frame, .end = zone.end_frame, .loop_start = zone.loop_start_frame, .loop_end = zone.loop_end_frame,
+      .loops = !one_shot, .wrapped = voice.wrapped};
+    // `second` is the read of the audio the crossfade brings in from the loop start, which is what the voice plays on from after the wrap.
+    const auto read = [&](double position, bool second, float *pair) {
+      if (kernel != nullptr) {
+        dsp::SincRegion read_region = region;
+        read_region.wrapped = region.wrapped || second;
+        dsp::read_sinc(*kernel, planes, asset->channel_count > 1 ? 2 : 1, position, increment, read_region, pair);
+      } else if (second) {
+        pair[0] = asset_sample(core, *asset, nullptr, position, 0);
+        pair[1] = asset_sample(core, *asset, nullptr, position, right_channel);
+      } else {
+        pair[0] = sample_at(position, 0);
+        pair[1] = sample_at(position, right_channel);
+      }
+    };
+    float pair[2];
+    read(voice.position, false, pair);
+    float sample_left = pair[0];
+    float sample_right = pair[1];
     if (fade_frames > 0.0 && voice.position >= loop_end - fade_frames) {
       // Constant power, Ableton's default: the tail fades out as the audio from the loop start fades in.
       const double into_fade = voice.position - (loop_end - fade_frames);
       const double angle = 1.5707963267948966192 * into_fade / fade_frames;
-      const double loop_position = loop_start + into_fade;
-      sample_left = sample_left * static_cast<float>(std::cos(angle)) + asset_sample(core, *asset, nullptr, loop_position, 0) * static_cast<float>(std::sin(angle));
-      sample_right = sample_right * static_cast<float>(std::cos(angle))
-        + asset_sample(core, *asset, nullptr, loop_position, right_channel) * static_cast<float>(std::sin(angle));
+      read(loop_start + into_fade, true, pair);
+      sample_left = sample_left * static_cast<float>(std::cos(angle)) + pair[0] * static_cast<float>(std::sin(angle));
+      sample_right = sample_right * static_cast<float>(std::cos(angle)) + pair[1] * static_cast<float>(std::sin(angle));
     }
-    voice.lfo_phase += state.lfo_rate_hz / static_cast<float>(sample_rate_hz);
-    voice.lfo_phase -= std::floor(voice.lfo_phase);
-    const float lfo = state.lfo_enabled == 0 ? 0.0F : std::sin(6.2831853071795864769F * voice.lfo_phase);
     float filtered_left = sample_left;
     float filtered_right = sample_right;
     if (state.filter_enabled != 0) {
@@ -610,9 +635,7 @@ void render_sample_instrument_frame(
       voice.pan_gains, std::fmax(-1.0F, std::fmin(1.0F, zone.pan + lfo * state.lfo_pan)));
     left += filtered_left * gain * pan.left;
     right += filtered_right * gain * pan.right;
-    voice.position += pitch_modulated
-      ? voice.increment * std::pow(2.0, static_cast<double>(lfo * state.lfo_pitch_cents) / 1200.0)
-      : voice.increment;
+    voice.position += increment;
   };
   for (uint32_t index = 0; index < descriptor.voice_capacity; ++index) {
     if (instrument.sample_voices[index].active) render_voice(instrument.sample_voices[index]);

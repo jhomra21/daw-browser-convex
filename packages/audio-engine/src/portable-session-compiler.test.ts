@@ -304,7 +304,7 @@ test('compiles the Drum Sampler settings: dB gain, detune, AHD, Reverse and Vel>
 
   expect(keys([a, b, c])).toEqual([36, 37, 38])
   expect(keys([{ ...a, solo: true }, b, { ...c, solo: true }])).toEqual([36, 38])
-  expect(keys([{ ...a, solo: true, mute: true }, b, c])).toEqual([37, 38])
+  expect(keys([{ ...a, solo: true, mute: true }, b, c])).toEqual([])
   expect(keys([{ ...a, solo: true, mute: true }, { ...b, solo: true }, c])).toEqual([37])
 })
 

@@ -360,7 +360,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                   )}
                 </Show>
 
-                <div class="grid grid-cols-4 items-start gap-1 px-1 pt-3">
+                <div class="grid grid-cols-4 items-start gap-x-1 gap-y-3 px-1 pt-3">
                   <Knob
                     label="Gain"
                     valueLabel={formatDeviceDb(pad().gainDb, 1, true)}
@@ -420,6 +420,8 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                     min={0}
                     max={DRUM_RACK_ATTACK_MS_MAX}
                     step={1}
+                    logarithmic
+                    zeroAwareLogarithmic
                     size={28}
                     disabled={!props.canWrite}
                     onValueChange={(attackMs) => props.onUpdatePad(pad().id, { attackMs })}
@@ -432,6 +434,8 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                     min={0}
                     max={DRUM_RACK_HOLD_MS_MAX}
                     step={1}
+                    logarithmic
+                    zeroAwareLogarithmic
                     size={28}
                     disabled={!props.canWrite}
                     onValueChange={(holdMs) => props.onUpdatePad(pad().id, { holdMs: holdMs >= DRUM_RACK_HOLD_MS_MAX ? undefined : holdMs })}
@@ -444,6 +448,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                     min={DRUM_RACK_DECAY_MS_MIN}
                     max={DRUM_RACK_DECAY_MS_MAX}
                     step={1}
+                    logarithmic
                     size={28}
                     disabled={!props.canWrite}
                     onValueChange={(decayMs) => props.onUpdatePad(pad().id, { decayMs })}

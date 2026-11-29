@@ -316,7 +316,7 @@ export const compilePortableDrumRackConfiguration = (
     return asset ? [{ pad, sample: pad.sample, asset }] : []
   })
 
-  const anySolo = params.pads.some((pad) => pad.solo && !pad.mute)
+  const anySolo = params.pads.some((pad) => pad.solo)
 
   const zones: AudioCoreSampleZone[] = validatedPads.flatMap(({ pad, sample, asset }) => {
     if (pad.mute || (anySolo && !pad.solo)) return []

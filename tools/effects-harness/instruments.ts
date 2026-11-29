@@ -63,7 +63,7 @@ export const instruments = {
     state: compilePortableSamplerConfiguration(nodeId, instanceId, { ...createDefaultSamplerParams(), ...patch, zones }, registry([asset])).state,
     assets: registered([asset]),
   }),
-  /** All 16 pads (notes 36 to 51) play `asset`, `transpose` semitones up, read with the rack's `interpolation`. */
+  /** Every pad (one per note, 0 to 127) plays `asset`, `transpose` semitones up, read with the rack's `interpolation`. */
   drumRack: (asset: SampleAsset, envelopeMode: SamplerEnvelopeMode = 'trigger', options: { interpolation?: SamplerInterpolation; transpose?: number } = {}): Instrument => {
     const defaults = createDefaultDrumRackParams()
     const assigned = defaults.pads.reduce((current, { id }) => assignSampleToDrumRackPad(current, id, sampleRef(asset)), defaults)
@@ -75,6 +75,13 @@ export const instruments = {
     }
 
     return { state: compilePortableDrumRackConfiguration(nodeId, instanceId, params, registry([asset])).state, assets: registered([asset]) }
+  },
+  /** A rack whose pad on note `n` plays `assets[n]`; a note without an asset keeps an empty pad. */
+  drumRackPerPad: (assets: readonly SampleAsset[]): Instrument => {
+    const defaults = createDefaultDrumRackParams()
+    const params = assets.reduce((current, asset, note) => assignSampleToDrumRackPad(current, `pad-${note}`, sampleRef(asset)), defaults)
+
+    return { state: compilePortableDrumRackConfiguration(nodeId, instanceId, params, registry(assets)).state, assets: registered(assets) }
   },
   granular: (asset: SampleAsset, patch: Partial<GranularParams> = {}): Instrument => ({
     state: compilePortableGranularConfiguration(nodeId, instanceId, { ...createDefaultGranularParams(), ...patch, zone: zone(asset) }, registry([asset])).state,

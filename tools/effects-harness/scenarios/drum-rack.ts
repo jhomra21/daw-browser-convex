@@ -8,6 +8,7 @@ import type { Scenario } from '../harness'
 import { constant, linearToDb, sine } from '../signals'
 
 const rates = [48000] as const
+const nativeBinary = new URL('../../../native/build/audio-core-debug/audio-core/daw-drum-rack-pads-test', import.meta.url).pathname
 
 const shortNote: Scenario = {
   effect: 'drum-rack',
@@ -81,8 +82,43 @@ const padInterpolation: Scenario = {
   },
 }
 
+// Instruments Phase 2 step 2c: a 128-pad rack with a distinct constant sample per pad. Note n must answer with pad n's sample on the wasm core
+// (level n+1 times note 0's) and with the same level as the native core, whose test binary plays the same schedule.
+const everyNote: Scenario = {
+  effect: 'drum-rack',
+  name: 'pads128-every-note-plays-its-pad',
+  rates,
+  run: async (h) => {
+    const slot = 1024
+    const from = 64
+    const to = 400
+    const assets = Array.from({ length: 128 }, (_, note) => sampleAsset(`pad-sample-${note}`, h.rate, constant(480, (note + 1) / 256)))
+    const notes = assets.map((_, note) => ({ frame: note * slot, pitch: note, velocity: 1 }))
+    const output = await h.renderInstrument(instruments.drumRackPerPad(assets), { frames: 128 * slot, notes })
+    const level = (note: number) => output[0].subarray(note * slot + from, note * slot + to).reduce((sum, value) => sum + value, 0) / (to - from)
+    const unit = level(0)
+    let worstRatio = 0
+
+    for (let note = 0; note < 128; note += 1) worstRatio = Math.max(worstRatio, Math.abs(level(note) / unit / (note + 1) - 1))
+
+    await h.wav('every-note', output)
+    h.atMost('128 pads: worst deviation of a note\'s level from (note + 1) x note 0\'s', worstRatio, 0.01, 'ratio', 'each note 0..127 plays its own pad\'s sample')
+
+    const native = Bun.spawnSync([nativeBinary, 'levels'])
+
+    if (native.exitCode !== 0) throw new Error('native test binary missing: cmake --build --preset audio-core-debug')
+
+    const nativeLevels = native.stdout.toString().trim().split('\n').map(Number)
+    let worstApart = 0
+
+    for (let note = 0; note < 128; note += 1) worstApart = Math.max(worstApart, Math.abs(level(note) / nativeLevels[note] - 1))
+
+    h.atMost('128 pads: worst difference between the wasm and native level of a note', worstApart, 0.01, 'ratio', 'wasm and native play the same pad on every note')
+  },
+}
+
 export const drumRack: Family = {
-  scenarios: [shortNote, padModes, hatPattern, padInterpolation],
+  scenarios: [shortNote, padModes, hatPattern, padInterpolation, everyNote],
   notEncoded: [
     'DRM-1 pad controls (detune, AHD, reverse, solo).',
   ],

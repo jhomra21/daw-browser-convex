@@ -8,6 +8,7 @@ type DeviceToggleButtonProps = {
   active?: boolean
   disabled?: boolean
   class?: string
+  title?: string
   onClick: () => void
 }
 
@@ -23,6 +24,7 @@ export function DeviceToggleButton(props: DeviceToggleButtonProps) {
       disabled={props.disabled}
       aria-pressed={props.active === true ? "true" : "false"}
       aria-label={props.ariaLabel}
+      title={props.title}
       onClick={() => props.onClick()}
     >
       {props.label}

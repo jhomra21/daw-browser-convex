@@ -132,7 +132,6 @@ const run = async () => {
   const knob = (label: string, index = 0) => host.querySelectorAll<HTMLElement>('[role="slider"][aria-label="' + label + '"]')[index]
   const knobIsOff = (label: string, index = 0) => knob(label, index)?.getAttribute('aria-disabled') === 'true'
   const select = (label: string) => host.querySelector<HTMLSelectElement>('select[aria-label="' + label + '"]')
-  const range = (label: string) => host.querySelector<HTMLInputElement>('input[aria-label="' + label + '"]')
   const visible = (labels: readonly string[]) => labels.filter((label) => knob(label) !== undefined)
   const read = (path: string) => new Map(leaves(json(current))).get(path)
 
@@ -163,12 +162,23 @@ const run = async () => {
     await settle()
   }
 
-  const setRange = async (label: string, value: number) => {
-    const element = range(label)
+  const setKnobPercent = async (label: string, value: number) => {
+    const element = knob(label)
 
     if (element) {
-      element.value = String(value)
-      element.dispatchEvent(new Event('input', { bubbles: true }))
+      press(element, 'Home')
+      await settle()
+      const stepsFromMinimum = value + (label === 'Velocity to volume' ? 0 : 100)
+
+      for (let index = 0; index < Math.floor(stepsFromMinimum / 10); index += 1) {
+        press(element, 'PageUp')
+        await settle()
+      }
+
+      for (let index = 0; index < stepsFromMinimum % 10; index += 1) {
+        press(element, 'ArrowUp')
+        await settle()
+      }
     }
 
     await settle()
@@ -364,7 +374,7 @@ const run = async () => {
     const scope = 'mod-slot' + (slot + 1)
     const base = 'modulation.' + slot + '.'
     const amountLabel = 'Modulation ' + (slot + 1) + ' amount'
-    check(scope + '-amount-is-off-with-no-destination', range(amountLabel)?.disabled === true)
+    check(scope + '-amount-is-off-with-no-destination', knobIsOff(amountLabel))
 
     for (const [index, label] of sourceLabels.entries()) {
       await expectChange(scope + '-source-' + label + '-writes-only-the-source', () => choose('Modulation ' + (slot + 1) + ' source', label), current.modulation[slot].source === SYNTH_MODULATION_SOURCES[index] ? [] : [base + 'source'], current.modulation[slot].source === SYNTH_MODULATION_SOURCES[index] ? [] : [base + 'source'])
@@ -375,19 +385,21 @@ const run = async () => {
     for (const [index, label] of destinationLabels.entries()) {
       await expectChange(scope + '-destination-' + label + '-writes-only-the-destination', () => choose('Modulation ' + (slot + 1) + ' destination', label), current.modulation[slot].destination === SYNTH_MODULATION_DESTINATIONS[index] ? [] : [base + 'destination'], current.modulation[slot].destination === SYNTH_MODULATION_DESTINATIONS[index] ? [] : [base + 'destination'])
       check(scope + '-destination-' + label + '-reaches-the-core-as-' + index, compilePortableSynthState(current).modulation?.at(slot)?.destination === index && current.modulation[slot].destination === SYNTH_MODULATION_DESTINATIONS[index])
-      check(scope + '-destination-' + label + '-amount-is-' + (index === 0 ? 'off' : 'live'), (range(amountLabel)?.disabled === true) === (index === 0))
+      check(scope + '-destination-' + label + '-amount-is-' + (index === 0 ? 'off' : 'live'), knobIsOff(amountLabel) === (index === 0))
 
       if (index > 0) {
         for (const amount of [-100, 100, 37]) {
-          await expectChange(scope + '-' + label + '-amount-' + amount + '-writes-only-the-amount', () => setRange(amountLabel, amount), [base + 'amount'], [base + 'amount'])
-          check(scope + '-' + label + '-amount-' + amount + '-reaches-the-core', compilePortableSynthState(current).modulation?.at(slot)?.amount === amount / 100 && range(amountLabel)?.value === String(amount) && host.textContent?.includes(amount + '%') === true)
+          await expectChange(scope + '-' + label + '-amount-' + amount + '-writes-only-the-amount', () => setKnobPercent(amountLabel, amount), [base + 'amount'], [base + 'amount'])
+          const compiledAmount = compilePortableSynthState(current).modulation?.at(slot)?.amount
+          const shownAmount = knob(amountLabel)?.getAttribute('aria-valuenow')
+          check(scope + '-' + label + '-amount-' + amount + '-reaches-the-core', compiledAmount === amount / 100 && Number(shownAmount) === amount / 100 && host.textContent?.includes(amount + '%') === true, JSON.stringify({ compiledAmount, shownAmount, expected: amount / 100 }))
         }
 
         remember(scope + '-destination-' + label, false)
       }
     }
 
-    await expectChange(scope + '-double-click-resets-the-amount', () => { range(amountLabel)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }, [base + 'amount'], [base + 'amount'])
+    await expectChange(scope + '-double-click-resets-the-amount', () => { knob(amountLabel)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }, [base + 'amount'], [base + 'amount'])
     check(scope + '-double-click-reads-zero', current.modulation[slot].amount === 0)
     await expectChange(scope + '-destination-none-writes-only-the-destination', () => choose('Modulation ' + (slot + 1) + ' destination', 'None'), [base + 'destination'], [base + 'destination'])
   }
@@ -397,12 +409,12 @@ const run = async () => {
   await choose('Modulation 2 destination', 'None')
 
   for (const amount of [0, 50, 100]) {
-    await expectChange('vel-vol-' + amount + '-writes-only-velocity-to-volume', () => setRange('Velocity to volume', amount), current.velocityToVolume === amount / 100 ? [] : ['velocityToVolume'], current.velocityToVolume === amount / 100 ? [] : ['velocityToVolume'])
+    await expectChange('vel-vol-' + amount + '-writes-only-velocity-to-volume', () => setKnobPercent('Velocity to volume', amount), current.velocityToVolume === amount / 100 ? [] : ['velocityToVolume'], current.velocityToVolume === amount / 100 ? [] : ['velocityToVolume'])
     check('vel-vol-' + amount + '-reaches-the-core', compilePortableSynthState(current).velocityToVolume === amount / 100)
   }
 
-  await setRange('Velocity to volume', 20)
-  await expectChange('vel-vol-double-click-resets-to-default', () => { range('Velocity to volume')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }, ['velocityToVolume'], ['velocityToVolume'])
+  await setKnobPercent('Velocity to volume', 20)
+  await expectChange('vel-vol-double-click-resets-to-default', () => { knob('Velocity to volume')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }, ['velocityToVolume'], ['velocityToVolume'])
   check('vel-vol-default-is-full', current.velocityToVolume === defaults.velocityToVolume)
 
   // ---- S6 voices, S8 global ----
@@ -479,10 +491,10 @@ const run = async () => {
   await tab('Mod')
   await choose('Modulation 1 source', 'Velocity')
   await choose('Modulation 1 destination', 'LP Freq')
-  await setRange('Modulation 1 amount', -60)
+  await setKnobPercent('Modulation 1 amount', -60)
   await choose('Modulation 3 source', 'Slide')
   await choose('Modulation 3 destination', 'Main Volume')
-  await setRange('Modulation 3 amount', 45)
+  await setKnobPercent('Modulation 3 amount', 45)
   await tab('Voice / Out')
   await pick('Voice mode', 'mono')
   named('Legato')?.click()

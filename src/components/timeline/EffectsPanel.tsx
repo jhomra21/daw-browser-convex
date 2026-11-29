@@ -252,6 +252,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
               onRetry={props.instrument.state.drumRack.retry}
               onReset={props.instrument.state.drumRack.reset}
               onUpdatePad={props.instrument.state.drumRack.updatePad}
+              onUpdateInterpolation={props.instrument.state.drumRack.updateInterpolation}
             />
           </ParameterGestureProvider>
         </EffectsPanelDeviceBoundary>

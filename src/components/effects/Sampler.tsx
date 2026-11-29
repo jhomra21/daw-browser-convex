@@ -1,6 +1,6 @@
 import { takeTypedNumber } from "~/lib/when-number";
 import { For, type Component } from "solid-js";
-import { MAX_SAMPLED_INSTRUMENT_VOICES, type SamplerParams, type SamplerZone } from "@daw-browser/shared";
+import { MAX_SAMPLED_INSTRUMENT_VOICES, normalizeSamplerInterpolation, type SamplerParams, type SamplerZone } from "@daw-browser/shared";
 import EffectShell from "~/components/effects/EffectShell";
 import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE } from "~/lib/sample-drag-data";
 import type { SamplerLoadStatus } from "~/lib/sampler-buffer-sync";
@@ -55,6 +55,7 @@ const Sampler: Component<SamplerProps> = (props) => {
 
  if (polyphony !== undefined) props.onUpdate({ polyphony }); }} /></label>
           <label>Cache <select class="bg-app-surface text-foreground" value={props.params.cachePolicy} onChange={(event) => props.onUpdate({ cachePolicy: event.currentTarget.value === "lazy" ? "lazy" : "preload" })}><option value="preload">Preload</option><option value="lazy">Lazy</option></select></label>
+          <label>Interpol <select aria-label="Interpolation" class="bg-app-surface text-foreground" disabled={!props.canWrite} value={props.params.interpolation} onChange={(event) => props.onUpdate({ interpolation: normalizeSamplerInterpolation(event.currentTarget.value) })}><option value="normal">Normal</option><option value="good">Good</option><option value="best">Best</option></select></label>
           <span>{props.params.zones.length} zones</span>
           <span>{Math.round((props.status?.totalBytes ?? 0) / 1048576)} / {Math.round((props.status?.maxBytes ?? props.params.maxDecodedBytes) / 1048576)} MB</span>
           <span class={{ "text-destructive": props.status?.overBudgetPinned }}> {props.status?.overBudgetPinned ? "Over budget" : ""}</span>

@@ -133,6 +133,7 @@ type EffectsPanelInstrumentDevice = {
     readForTarget: (targetId: string) => DrumRackParams | undefined;
     reset: () => void;
     updatePad: (padId: string, updates: Partial<DrumRackParams["pads"][number]>) => void;
+    updateInterpolation: (interpolation: DrumRackParams["interpolation"]) => void;
   };
   sampler: {
     params: Accessor<SamplerParams | undefined>;
@@ -544,6 +545,17 @@ export function createEffectsPanelInstrumentDevice(
     });
   }
 
+  function updateCurrentDrumRackInterpolation(interpolation: DrumRackParams["interpolation"]): void {
+    const targetId = getTrackTargetId();
+
+    if (!targetId) return;
+    instrumentState.updateForTarget(targetId, (prev) => ({
+      kind: "drum-rack",
+      instanceId: prev.kind === "drum-rack" ? prev.instanceId : createInstrumentInstanceId(),
+      params: { ...(prev.kind === "drum-rack" ? prev.params : INSTRUMENT_CONTRACTS["drum-rack"].createDefaultParams()), interpolation },
+    }));
+  }
+
   function switchInstrumentForTarget(targetId: Track["id"], kind: InstrumentKind): boolean {
     const track = getTrackByTargetId(targetId);
 
@@ -800,6 +812,7 @@ export function createEffectsPanelInstrumentDevice(
         instrumentState.updateForTarget(targetId, (previous) => ({ kind: "drum-rack", instanceId: previous.kind === "drum-rack" ? previous.instanceId : createInstrumentInstanceId(), params: createDefaultDrumRackParams() }));
       },
       updatePad: updateCurrentDrumRackPad,
+      updateInterpolation: updateCurrentDrumRackInterpolation,
     },
     sampler: {
       params: samplerParams,

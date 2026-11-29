@@ -12,6 +12,7 @@ import {
   DRUM_RACK_FIRST_NOTE,
   DRUM_RACK_PAD_COUNT,
   getDrumRackPadNoteLabel,
+  normalizeSamplerInterpolation,
   type DrumRackPadParams,
   type DrumRackParams,
   type DrumRackSampleAssignment,
@@ -39,6 +40,7 @@ type DrumRackProps = {
   onAssignSampleToPad: (padId: string, sample: DrumRackSampleAssignment) => void;
   onReset: () => void;
   onUpdatePad: (padId: string, updates: Partial<DrumRackPadParams>) => void;
+  onUpdateInterpolation: (interpolation: DrumRackParams["interpolation"]) => void;
   onRetry: () => void;
   buffers?: () => ReadonlyMap<string, SampledInstrumentBuffer> | undefined;
   subscribeBuffers: (listener: () => void) => () => void;
@@ -327,6 +329,20 @@ const DrumRack: Component<DrumRackProps> = (props) => {
           <Show when={props.nativeStatus?.error}>
             {(error) => <p class="py-1 text-destructive" role="alert">{error()}</p>}
           </Show>
+          <label class="mb-2 flex items-center gap-2 text-2xs">
+            <span>Interpol</span>
+            <select
+              aria-label="Interpolation"
+              class="border border-border bg-app-surface px-1 py-0.5 text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              value={props.params.interpolation}
+              disabled={!props.canWrite}
+              onChange={(event) => props.onUpdateInterpolation(normalizeSamplerInterpolation(event.currentTarget.value))}
+            >
+              <option value="normal">Normal</option>
+              <option value="good">Good</option>
+              <option value="best">Best</option>
+            </select>
+          </label>
           <div class="flex items-center justify-between">
             <div class="text-2xs uppercase tracking-widest text-muted-foreground">{DRUM_RACK_PAD_COUNT} pads</div>
             <div class="text-2xs text-muted-foreground">

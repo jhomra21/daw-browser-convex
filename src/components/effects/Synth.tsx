@@ -410,11 +410,11 @@ function ModulationSlotRow(props: {
   )
 
   return (
-    <div class="grid grid-cols-[4.5rem_6.5rem_minmax(3.5rem,1fr)] items-center gap-1">
+    <div class="grid grid-cols-[4.5rem_6.5rem_auto] items-center justify-start gap-x-2 gap-y-1">
       <ChoiceMenu label={`Modulation ${props.index + 1} source`} choices={MODULATION_SOURCES} value={slot().source} disabled={props.disabled === true} onSelect={(source) => update({ source })} />
       <ChoiceMenu label={`Modulation ${props.index + 1} destination`} choices={MODULATION_DESTINATIONS} value={slot().destination} disabled={props.disabled === true} onSelect={(destination) => update({ destination })} />
-      <div class="flex h-6 min-w-0 items-center justify-center gap-1">
-        <Knob ariaLabel={`Modulation ${props.index + 1} amount`} value={slot().amount} valueLabel={`${Math.round(slot().amount * 100)}%`} resetValue={props.defaults.modulation[props.index].amount} min={-1} max={1} step={0.01} size={12} bipolar disabled={props.disabled || slot().destination === 'none'} showValue={false} onValueChange={(amount) => update({ amount: Math.round(amount * 100) / 100 })} />
+      <div class="flex h-6 min-w-0 items-center gap-1">
+        <Knob ariaLabel={`Modulation ${props.index + 1} amount`} value={slot().amount} valueLabel={`${Math.round(slot().amount * 100)}%`} resetValue={props.defaults.modulation[props.index].amount} min={-1} max={1} step={0.01} size={13} bipolar disabled={props.disabled || slot().destination === 'none'} showValue={false} onValueChange={(amount) => update({ amount: Math.round(amount * 100) / 100 })} />
         <span class="w-8 shrink-0 text-right text-2xs tabular-nums text-muted-foreground">{Math.round(slot().amount * 100)}%</span>
       </div>
     </div>
@@ -432,10 +432,10 @@ function ModulationDrawer(props: {
       <ModulationSlotRow index={0} {...props} />
       <ModulationSlotRow index={1} {...props} />
       <ModulationSlotRow index={2} {...props} />
-      <div class="grid h-6 grid-cols-[4.5rem_6.5rem_minmax(3.5rem,1fr)] items-center gap-1 border-t border-border/60">
+      <div class="grid h-7 grid-cols-[4.5rem_6.5rem_auto] items-center justify-start gap-x-2 border-t border-border/60">
         <span class="col-span-2 text-2xs text-muted-foreground">Vel &gt; Vol</span>
-        <div class="flex min-w-0 items-center justify-center gap-1">
-          <Knob ariaLabel="Velocity to volume" value={props.params.velocityToVolume} valueLabel={formatPercent(props.params.velocityToVolume)} resetValue={props.defaults.velocityToVolume} min={0} max={1} step={0.01} size={12} disabled={props.disabled} showValue={false} onValueChange={(velocityToVolume) => props.onChange({ velocityToVolume: Math.round(velocityToVolume * 100) / 100 })} />
+        <div class="flex min-w-0 items-center gap-1">
+          <Knob ariaLabel="Velocity to volume" value={props.params.velocityToVolume} valueLabel={formatPercent(props.params.velocityToVolume)} resetValue={props.defaults.velocityToVolume} min={0} max={1} step={0.01} size={13} disabled={props.disabled} showValue={false} onValueChange={(velocityToVolume) => props.onChange({ velocityToVolume: Math.round(velocityToVolume * 100) / 100 })} />
           <span class="w-8 shrink-0 text-right text-2xs tabular-nums text-muted-foreground">{Math.round(props.params.velocityToVolume * 100)}%</span>
         </div>
       </div>

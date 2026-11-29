@@ -73,9 +73,12 @@ const formatSignedHz = (value: number) => `${value > 0 ? "+" : ""}${Math.abs(val
 
 const formatGain = (gain: number) => gain === 0 ? "-inf dB" : formatDeviceDb(20 * Math.log10(gain), 1);
 
-const Section: Component<{ title: string; children: JSX.Element }> = (props) => (
+const Section: Component<{ title: string; headerAction?: JSX.Element; children: JSX.Element }> = (props) => (
   <section class="flex flex-col gap-1 border-l border-border pl-2">
-    <div class="text-2xs uppercase leading-none tracking-widest text-muted-foreground">{props.title}</div>
+    <div class="flex items-center justify-between gap-2 text-2xs uppercase leading-none tracking-widest text-muted-foreground">
+      <span>{props.title}</span>
+      {props.headerAction}
+    </div>
     <div class="flex items-start gap-0.5">{props.children}</div>
   </section>
 );
@@ -197,10 +200,8 @@ const AdsrKnobs: Component<{
 const SimplerView: Component<SimplerViewProps> = (props) => {
   const devicePixelRatio = useDevicePixelRatio();
   let track: HTMLDivElement | undefined;
-  // 1-Shot with Gate is a releasing one-shot, which Classic with Loop off is too; this remembers which of the two the user chose.
-  const [oneShotChosen, setOneShotChosen] = createSignal(false);
   const [envelopeTab, setEnvelopeTab] = createSignal<"amp" | "filter">("amp");
-  const oneShot = () => isOneShotMode(props.zone, oneShotChosen());
+  const oneShot = () => isOneShotMode(props.params.playback);
   const looping = () => isLooping(props.zone);
   const duration = () => props.zone.sample.source.durationSec;
   const percent = (sec: number) => `${sec / duration() * 100}%`;
@@ -209,8 +210,8 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
   return (
     <div class="flex min-h-0 flex-1 gap-2 p-1.5 text-xs text-muted-foreground">
       <div class="flex w-12 shrink-0 flex-col gap-1">
-        <DeviceToggleButton label="Classic" ariaLabel="Classic mode" active={!oneShot()} disabled={disabled()} class="py-2" onClick={() => { setOneShotChosen(false); props.onUpdateZone(setOneShotMode(props.zone, false)); }} />
-        <DeviceToggleButton label="1-Shot" ariaLabel="1-Shot mode" active={oneShot()} disabled={disabled()} class="py-2" onClick={() => { setOneShotChosen(true); props.onUpdateZone(setOneShotMode(props.zone, true)); }} />
+        <DeviceToggleButton label="Classic" ariaLabel="Classic mode" active={!oneShot()} disabled={disabled()} class="py-2" onClick={() => { props.onUpdate({ playback: "classic" }); props.onUpdateZone(setOneShotMode(props.zone, false)); }} />
+        <DeviceToggleButton label="1-Shot" ariaLabel="1-Shot mode" active={oneShot()} disabled={disabled()} class="py-2" onClick={() => { props.onUpdate({ playback: "one-shot" }); props.onUpdateZone(setOneShotMode(props.zone, true)); }} />
       </div>
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
         <div class="relative h-16 bg-background/80" ref={(element) => { track = element; }}>
@@ -255,7 +256,7 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
           >
             <div class="flex flex-col items-center gap-1 px-1">
               <div class="text-xs font-medium leading-none text-muted-foreground">Mode</div>
-              <DeviceToggleButton label={props.zone.envelopeMode === "gate" ? "Gate" : "Trigger"} ariaLabel={`Envelope mode: ${props.zone.envelopeMode}`} active={props.zone.envelopeMode === "gate"} disabled={disabled()} class="w-14" onClick={() => { setOneShotChosen(true); props.onUpdateZone({ envelopeMode: props.zone.envelopeMode === "gate" ? "trigger" : "gate" }); }} />
+              <DeviceToggleButton label={props.zone.envelopeMode === "gate" ? "Gate" : "Trigger"} ariaLabel={`Envelope mode: ${props.zone.envelopeMode}`} active={props.zone.envelopeMode === "gate"} disabled={disabled()} class="w-14" onClick={() => props.onUpdateZone({ envelopeMode: props.zone.envelopeMode === "gate" ? "trigger" : "gate" })} />
             </div>
           </Show>
           <Knob class="w-12" label="Voices" valueLabel={String(props.params.polyphony)} value={props.params.polyphony} resetValue={defaults.polyphony} min={1} max={MAX_SAMPLED_INSTRUMENT_VOICES} step={1} size={28} disabled={disabled()} onValueChange={(polyphony) => props.onUpdate({ polyphony })} />
@@ -269,13 +270,13 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
           </div>
         </div>
         <div class="flex items-start gap-1">
-          <Section title="Filter">
+          <Section title="Filter" headerAction={<DeviceToggleButton label={props.params.filterEnabled ? "On" : "Off"} ariaLabel="Filter enabled" active={props.params.filterEnabled} disabled={disabled()} class="px-1.5 py-0.5" onClick={() => props.onUpdate({ filterEnabled: !props.params.filterEnabled })} />}>
             <div class="flex w-20 flex-col gap-1 pr-1">
-              <ChoiceMenu label="Filter type" choices={FILTER_MODES} value={props.params.filterMode} disabled={disabled()} onSelect={(filterMode) => props.onUpdate({ filterMode })} />
+              <ChoiceMenu label="Filter type" choices={FILTER_MODES} value={props.params.filterMode} disabled={disabled() || !props.params.filterEnabled} onSelect={(filterMode) => props.onUpdate({ filterMode })} />
             </div>
-            <Knob class="w-14" label="Frequency" visibleLabel="Freq" valueLabel={formatDeviceFrequency(props.params.filterFrequencyHz, 1)} value={props.params.filterFrequencyHz} resetValue={defaults.filterFrequencyHz} min={20} max={20_000} step={1} logarithmic size={28} disabled={disabled()} onValueChange={(filterFrequencyHz) => props.onUpdate({ filterFrequencyHz })} />
-            <Knob class="w-12" label="Resonance" visibleLabel="Res" valueLabel={props.params.filterQ.toFixed(2)} value={props.params.filterQ} resetValue={defaults.filterQ} min={0.05} max={30} step={0.01} logarithmic size={28} disabled={disabled()} onValueChange={(filterQ) => props.onUpdate({ filterQ })} />
-            <Knob class="w-12" label="Filter envelope amount" visibleLabel="Env" valueLabel={formatDevicePercent(props.params.filterEnvelope.amount)} value={props.params.filterEnvelope.amount} resetValue={0} min={-1} max={1} step={0.01} bipolar size={28} disabled={disabled()} onValueChange={(amount) => props.onUpdate({ filterEnvelope: { ...props.params.filterEnvelope, amount } })} />
+            <Knob class="w-14" label="Frequency" visibleLabel="Freq" valueLabel={formatDeviceFrequency(props.params.filterFrequencyHz, 1)} value={props.params.filterFrequencyHz} resetValue={defaults.filterFrequencyHz} min={20} max={20_000} step={1} logarithmic size={28} disabled={disabled() || !props.params.filterEnabled} onValueChange={(filterFrequencyHz) => props.onUpdate({ filterFrequencyHz })} />
+            <Knob class="w-12" label="Resonance" visibleLabel="Res" valueLabel={formatDevicePercent(props.params.filterResonance)} value={props.params.filterResonance} resetValue={defaults.filterResonance} min={0} max={1} step={0.01} size={28} disabled={disabled() || !props.params.filterEnabled} onValueChange={(filterResonance) => props.onUpdate({ filterResonance })} />
+            <Knob class="w-12" label="Filter envelope amount" visibleLabel="Env" valueLabel={formatDevicePercent(props.params.filterEnvelope.amount)} value={props.params.filterEnvelope.amount} resetValue={0} min={-1} max={1} step={0.01} bipolar size={28} disabled={disabled() || !props.params.filterEnabled} onValueChange={(amount) => props.onUpdate({ filterEnvelope: { ...props.params.filterEnvelope, amount } })} />
           </Section>
           <Section title="Env">
             <div class="flex flex-col gap-1 pr-1">

@@ -3,6 +3,7 @@
 import path from 'node:path'
 import { bandPowerDb, gainsDb, levelBelowPeakDb, stepRatio, worstSpurDb } from '../instrument-dsp'
 import { synthFilterMagnitude, synthResonanceForOldQ } from '../../../packages/shared/src/synth-filter'
+import { samplerFilterQFromResonance } from '../../../packages/shared/src/sampler-params'
 import { maxStep, peakAbs, rmsDb, toneFit } from '../dsp'
 import { instruments, sampleAsset, zone } from '../instruments'
 import type { Family } from './index'
@@ -327,9 +328,10 @@ const filterResponse: Scenario = {
     const flat = (await h.renderInstrument(instruments.sampler(asset, [zone(asset)]), { frames: 10 * h.rate, notes }))[0]
 
     for (const { mode, frequencyHz, q } of curves) {
-      const sampler = instruments.sampler(asset, [zone(asset)], { filterMode: mode, filterFrequencyHz: frequencyHz, filterQ: q })
+      const filterResonance = Math.log(q / 0.5) / Math.log(60)
+      const sampler = instruments.sampler(asset, [zone(asset)], { filterMode: mode, filterFrequencyHz: frequencyHz, filterResonance })
       const filtered = (await h.renderInstrument(sampler, { frames: 10 * h.rate, notes }))[0]
-      const curve = { mode, slope: 12, frequencyHz, resonance: synthResonanceForOldQ(q), highpassHz: 20 } as const
+      const curve = { mode, slope: 12, frequencyHz, resonance: synthResonanceForOldQ(samplerFilterQFromResonance(filterResonance)), highpassHz: 20 } as const
       const analyticDb = (hz: number) => 20 * Math.log10(synthFilterMagnitude(curve, hz, h.rate))
       const frequencies = [100, 300, 700, 1000, 1400, 3000, 6000, 10000].filter((hz) => analyticDb(hz) > -40)
       const measured = gainsDb(filtered, flat, h.rate, size, frequencies)

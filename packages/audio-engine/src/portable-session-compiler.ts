@@ -16,6 +16,7 @@ import {
   normalizeDrumRackParams,
   normalizeGranularParams,
   normalizeSamplerParams,
+  samplerFilterQFromResonance,
   MAX_SAMPLED_INSTRUMENT_VOICES,
   parseSynthAutomationKey,
   type AutomationEnvelope,
@@ -241,6 +242,11 @@ const samplerZone = (
   }
 }
 
+const compileOneShotZone = (zone: AudioCoreSampleZone): AudioCoreSampleZone => ({
+  ...zone,
+  playbackMode: 'one-shot',
+})
+
 export const compilePortableSamplerConfiguration = (
   nodeId: string,
   instanceId: string,
@@ -260,16 +266,16 @@ export const compilePortableSamplerConfiguration = (
     state: {
       version: audioCoreContractVersion,
       kind: 'sampler',
-      voiceCapacity: Math.min(MAX_SAMPLED_INSTRUMENT_VOICES, params.polyphony),
+      voiceCapacity: params.playback === 'one-shot' ? 1 : Math.min(MAX_SAMPLED_INSTRUMENT_VOICES, params.polyphony),
       outputLayout: 'stereo',
       ampAttackMs: params.ampEnvelope.attackSec * 1000,
       ampDecayMs: params.ampEnvelope.decaySec * 1000,
       ampSustain: params.ampEnvelope.sustain,
       ampReleaseMs: params.ampEnvelope.releaseSec * 1000,
-      filterEnabled: true,
+      filterEnabled: params.filterEnabled,
       filterMode: params.filterMode,
       filterCutoffHz: params.filterFrequencyHz,
-      filterResonance: params.filterQ,
+      filterResonance: samplerFilterQFromResonance(params.filterResonance),
       filterEnvelopeAmount: params.filterEnvelope.amount,
       filterAttackMs: params.filterEnvelope.attackSec * 1000,
       filterDecayMs: params.filterEnvelope.decaySec * 1000,
@@ -286,7 +292,7 @@ export const compilePortableSamplerConfiguration = (
       zones: params.zones.flatMap((zone) => {
         const compiled = samplerZone(zone, registry)
 
-        return compiled ? [compiled] : []
+        return compiled ? [params.playback === 'one-shot' ? compileOneShotZone(compiled) : compiled] : []
       }),
     },
   }

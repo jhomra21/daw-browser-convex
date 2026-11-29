@@ -233,14 +233,15 @@ const samplerEnvelope = z.object({
 }).strict()
 
 const sampler = z.object({
-  version: z.literal(3), zones: z.array(samplerZone), ampEnvelope: samplerEnvelope, filterEnvelope: samplerEnvelope,
+  version: z.literal(4), playback: z.enum(['classic', 'one-shot']),
+  zones: z.array(samplerZone), ampEnvelope: samplerEnvelope, filterEnvelope: samplerEnvelope,
   filterMode: z.enum(['lowpass', 'highpass', 'bandpass', 'notch']), filterFrequencyHz: finiteNumber,
-  filterQ: finiteNumber, lfo: z.object({
+  filterResonance: finiteNumber.min(0).max(1), filterEnabled: z.boolean(), lfo: z.object({
     enabled: z.boolean(), frequencyHz: finiteNumber, pitchCents: finiteNumber, filterHz: finiteNumber,
     amp: finiteNumber, pan: finiteNumber,
   }).strict(),
   polyphony: finiteNumber, retrigger: z.boolean(), interpolation: z.enum(['normal', 'good', 'best']),
-  cachePolicy: z.enum(['preload', 'lazy']), maxDecodedBytes: finiteNumber,
+  maxDecodedBytes: finiteNumber,
 }).strict()
 
 const granular = z.object({

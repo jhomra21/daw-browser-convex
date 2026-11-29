@@ -170,7 +170,7 @@ test('compiles browser sampler controls and exact registered asset metadata into
     filterEnvelope: { attackSec: 0.01, decaySec: 0.02, sustain: 0.5, releaseSec: 0.03, amount: 0 },
     filterMode: 'highpass',
     filterFrequencyHz: 200,
-    filterQ: 0.7,
+    filterResonance: Math.log(0.7 / 0.5) / Math.log(60),
     polyphony: 128,
     retrigger: true,
   }, assets)
@@ -193,6 +193,23 @@ test('compiles browser sampler controls and exact registered asset metadata into
       chokeGroup: 4, envelopeMode: 'gate' as const,
     }],
   })
+})
+
+test('compiles One-Shot as monophonic and maps Resonance to the portable Q curve', () => {
+  const params = {
+    ...createDefaultSamplerParams(),
+    playback: 'one-shot',
+    polyphony: 24,
+    filterResonance: 1,
+    zones: [samplerZone],
+  }
+  const state = compilePortableSamplerConfiguration('track-a', 'sampler:one-shot', params, assets).state
+
+  expect(state.voiceCapacity).toBe(1)
+  expect(params.polyphony).toBe(24)
+  expect(state.filterResonance).toBe(30)
+  expect(state.zones[0]?.playbackMode).toBe('one-shot')
+  expect(state.zones[0]?.envelopeMode).toBe('gate')
 })
 
 // A rack of the default pads with these replacing the ones on their notes (pads are placed by position, one per note).

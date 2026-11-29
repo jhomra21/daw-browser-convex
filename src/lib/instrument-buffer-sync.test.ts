@@ -4311,7 +4311,7 @@ test("an equal sampler sync joins a failing load and the next equal sync loads a
   };
 
   const sync = createSamplerBufferSync({ decodePages, createBuffer: () => buffer });
-  const params = { ...createDefaultSamplerParams(), cachePolicy: "preload" as const, zones: [zone] };
+  const params = { ...createDefaultSamplerParams(), zones: [zone] };
 
   const first = sync.syncTrack(engine, "sampler-failure-join", params, "sampler-instance");
   const second = sync.syncTrack(engine, "sampler-failure-join", { ...params }, "sampler-instance");
@@ -4337,7 +4337,7 @@ test("joined sampler syncs settle superseded when a replacement loads", async ()
 });
 
 // Two one-byte regions under a one-region aggregate budget: loading the second evicts the first.
-const createEvictionFixture = (cachePolicy: SamplerParams["cachePolicy"]) => {
+const createEvictionFixture = () => {
   const source = { durationSec: 2, sampleRate: 1, channelCount: 1 };
   const firstZone = { ...zone, id: "evicted-first", sample: { ...sample, assetKey: "evicted-first", source }, startSec: 0, endSec: 1 };
   const secondZone = { ...zone, id: "evicted-second", sample: { ...sample, assetKey: "evicted-second", source }, startSec: 1, endSec: 2 };
@@ -4363,21 +4363,18 @@ const createEvictionFixture = (cachePolicy: SamplerParams["cachePolicy"]) => {
 
   const engine = createEngine(new TestAudioBuffer());
   const sync = createSamplerBufferSync({ aggregateBudget: createSampledInstrumentRegionBudget(4), decodePages, createBuffer });
-  const firstParams = { ...createDefaultSamplerParams(), cachePolicy, maxDecodedBytes: 4, zones: [firstZone] };
-  const secondParams = { ...createDefaultSamplerParams(), cachePolicy, maxDecodedBytes: 4, zones: [secondZone] };
+  const firstParams = { ...createDefaultSamplerParams(), maxDecodedBytes: 4, zones: [firstZone] };
+  const secondParams = { ...createDefaultSamplerParams(), maxDecodedBytes: 4, zones: [secondZone] };
 
-  // A lazy track loads a region only when asked to.
   const load = async (trackId: string, params: SamplerParams, instanceId: string) => {
     await sync.syncTrack(engine, trackId, params, instanceId);
-
-    if (cachePolicy === "lazy") await sync.retryZone(engine, trackId, params.zones[0].id);
   };
 
   return { engine, sync, firstZone, firstParams, secondParams, load };
 };
 
 test("applies an equal preload sync again after another track evicted its regions", async () => {
-  const { engine, sync, firstZone, firstParams, secondParams } = createEvictionFixture("preload");
+  const { engine, sync, firstZone, firstParams, secondParams } = createEvictionFixture();
   await sync.syncTrack(engine, "evicted-track-a", firstParams, "instance-a");
   await sync.syncTrack(engine, "evicted-track-b", secondParams, "instance-b");
   expect(engine.samplerBufferIds("evicted-track-a")).toEqual([]);
@@ -4388,9 +4385,8 @@ test("applies an equal preload sync again after another track evicted its region
   sync.dispose();
 });
 
-for (const cachePolicy of ["preload", "lazy"] satisfies SamplerParams["cachePolicy"][]) {
-  test(`a ${cachePolicy} region evicted after a parameter-only sync leaves neither the proof nor the engine buffer`, async () => {
-    const { engine, sync, firstZone, firstParams, secondParams, load } = createEvictionFixture(cachePolicy);
+test("a region evicted after a parameter-only sync leaves neither the proof nor the engine buffer", async () => {
+    const { engine, sync, firstZone, firstParams, secondParams, load } = createEvictionFixture();
     await load("evicted-track-a", firstParams, "instance-a");
     const changed = { ...firstParams, zones: [{ ...firstZone, gain: 0.5 }] };
     await sync.syncTrack(engine, "evicted-track-a", changed, "instance-a");
@@ -4403,13 +4399,12 @@ for (const cachePolicy of ["preload", "lazy"] satisfies SamplerParams["cachePoli
     expect(await sync.syncTrack(engine, "evicted-track-a", { ...changed }, "instance-a")).toBe("applied");
     sync.dispose();
   });
-}
 
 test("a cached sampler load joined by an equal request resolves superseded for both when the track is cleared", async () => {
   const buffer = new TestAudioBuffer();
   const engine = createEngine(buffer);
   const sync = createSamplerBufferSync({ decodePages: decodeTestPages, createBuffer: () => buffer });
-  const params: SamplerParams = { ...createDefaultSamplerParams(), cachePolicy: "preload", zones: [zone] };
+  const params: SamplerParams = { ...createDefaultSamplerParams(), zones: [zone] };
   await sync.syncTrack(engine, "sampler-cached-join-cleared", params, "sampler-instance");
   const changed: SamplerParams = { ...params, zones: [{ ...zone, gain: 0.5 }] };
 

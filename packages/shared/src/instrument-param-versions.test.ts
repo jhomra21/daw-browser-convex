@@ -15,6 +15,7 @@ import { granularAutomationKey } from './granular-automation'
 import { isJsonObject, type JsonValue } from './json-value'
 import { instrumentAutomationKey } from './sampler-automation'
 import { createDefaultSamplerParams } from './sampler-params'
+import { persistedProcessorSnapshotSchema } from './processor-params-schema'
 import { synthResonanceForOldQ } from './synth-filter'
 import { createDefaultSynthParams, normalizeSynthParams } from './synth-params'
 import { synthAutomationKey } from './synth-automation'
@@ -259,7 +260,7 @@ describe('sampler and drum rack params v2', () => {
     const migrated = migrateInstrumentParams('sampler', { version: 1, zones: [zone('one-shot'), zone('forward-loop'), zone('crossfade-loop')] }, 1)
 
     expect(migrated).toMatchObject({
-      version: 3,
+      version: 4,
       interpolation: 'good',
       zones: [{ envelopeMode: 'trigger' }, { envelopeMode: 'gate' }, { envelopeMode: 'gate' }],
     })
@@ -285,13 +286,83 @@ describe('sampler and drum rack params v2', () => {
 
 describe('sampler and drum rack params v3 (Interpolation)', () => {
   it('reads a v2 sampler or rack with Good, the new default', () => {
-    expect(migrateInstrumentParams('sampler', { version: 2, zones: [] }, 2)).toEqual({ version: 3, interpolation: 'good', zones: [] })
+    expect(migrateInstrumentParams('sampler', { version: 2, zones: [] }, 2)).toEqual({
+      version: 4,
+      interpolation: 'good',
+      playback: 'classic',
+      filterResonance: Math.log(0.7071 / 0.5) / Math.log(60),
+      filterEnabled: true,
+      zones: [],
+    })
     expect(migrateInstrumentParams('drum-rack', { pads: [] }, 2)).toMatchObject({ interpolation: 'good' })
   })
 
   it('keeps a choice a row already holds', () => {
     expect(migrateInstrumentParams('sampler', { version: 2, interpolation: 'best', zones: [] }, 2)).toMatchObject({ interpolation: 'best' })
     expect(migrateInstrumentParams('drum-rack', { interpolation: 'normal', pads: [] }, 2)).toMatchObject({ interpolation: 'normal' })
+  })
+})
+
+describe('sampler params v4 (playback, filter resonance, and filter enable)', () => {
+  it('migrates v3 Q and removes cachePolicy without changing the filter sound', () => {
+    const migrated = migrateInstrumentParams('sampler', {
+      version: 3,
+      zones: [],
+      filterQ: 0.7,
+      cachePolicy: 'lazy',
+      polyphony: 24,
+    }, 3)
+    const resonance = Math.log(0.7 / 0.5) / Math.log(60)
+
+    expect(INSTRUMENT_PARAMS_VERSION.sampler).toBe(4)
+    expect(migrated).toMatchObject({
+      version: 4,
+      playback: 'classic',
+      filterResonance: resonance,
+      filterEnabled: true,
+      polyphony: 24,
+    })
+    expect(migrated).not.toHaveProperty('filterQ')
+    expect(migrated).not.toHaveProperty('cachePolicy')
+    const recoveredQ = 0.5 * 60 ** migrated.filterResonance
+    expect(recoveredQ).toBeCloseTo(0.7, 12)
+    expect(migrateAutomationPointValues(
+      instrumentAutomationKey('track', 'sampler', 'filter.q'),
+      [{ value: 0.7 }],
+      3,
+    )).toEqual([{ value: resonance }])
+  })
+
+  it('migrates a stored v3 sampler before the strict persisted-row schema sees it', () => {
+    const v3Row = {
+      kind: 'sampler',
+      instanceId: 'sampler:old',
+      params: { ...createDefaultSamplerParams(), version: 3, filterQ: 0.7, cachePolicy: 'lazy' },
+    }
+
+    expect(persistedProcessorSnapshotSchema.safeParse({ kind: 'instrument', params: v3Row }).success).toBe(false)
+
+    const migrated = migrateEffectRowParams('instrument', v3Row, 3)
+
+    expect(migrated).not.toBeNull()
+    expect(persistedProcessorSnapshotSchema.safeParse({
+      kind: 'instrument',
+      params: migrated,
+    }).success).toBe(true)
+  })
+
+  it('always starts a migrated sampler in Classic with its filter enabled', () => {
+    expect(migrateInstrumentParams('sampler', {
+      version: 3,
+      zones: [],
+      playback: 'one-shot',
+      filterResonance: 0.4,
+      filterEnabled: false,
+    }, 3)).toMatchObject({
+      version: 4,
+      playback: 'classic',
+      filterEnabled: true,
+    })
   })
 })
 
@@ -316,7 +387,7 @@ describe('drum rack params v5 (dB gain)', () => {
 describe('instrument automation value versions', () => {
   const lanes = [
     ['synth', synthAutomationKey('t', 'i', 'output.gain'), 7],
-    ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 3],
+    ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 4],
     ['granular', granularAutomationKey('t', 'i', 'position'), 1],
   ] as const
 

@@ -20,9 +20,7 @@ export const fadeOf = (zone: SamplerZone) => zone.playbackMode === "crossfade-lo
 export const maxFadeOf = (zone: SamplerZone) => Math.max(0, (loopEndOf(zone) - loopStartOf(zone)) / 2);
 
 // A one-shot zone is "1-Shot" while it triggers; "Gate" is the one-shot that releases at note-off, which Classic with Loop off also is.
-export const isOneShotMode = (zone: SamplerZone, oneShotChosen: boolean) => (
-  zone.playbackMode === "one-shot" && (zone.envelopeMode === "trigger" || oneShotChosen)
-);
+export const isOneShotMode = (playback: "classic" | "one-shot") => playback === "one-shot";
 
 export const markerRange = (zone: SamplerZone, marker: SimplerMarker): readonly [number, number] => {
   const gap = minGapSec(zone);

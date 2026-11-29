@@ -247,17 +247,24 @@ const run = async () => {
 
   scenarios['a-one-zone-sampler-opens-in-the-simpler-view'] = panel.tab('Simpler')?.getAttribute('aria-selected') === 'true' && find('Start') !== null && find('Low key') === null
   scenarios['the-waveform-of-the-zones-sample-is-painted'] = await panel.painted()
-  scenarios['a-dropped-sample-reads-as-1-shot-with-trigger'] = panel.pressed('1-Shot mode') === 'true' && panel.pressed('Classic mode') === 'false'
-    && find('Envelope mode: trigger') !== null && find('Loop') === null && find('Loop start') === null && find('Fade') === null && find('Start') !== null && find('End') !== null
+  scenarios['a-new-sampler-defaults-to-classic'] = panel.pressed('Classic mode') === 'true' && panel.pressed('1-Shot mode') === 'false'
   scenarios['the-dropped-zone-is-a-contract-valid-trigger-one-shot'] = coreZone()?.envelopeMode === 'trigger' && coreZone()?.playbackMode === 'one-shot'
 
   // Mode: Classic releases at note-off (Gate), 1-Shot plays out (Trigger). Gate beside Trigger is still 1-Shot; it plays like Classic with Loop off.
+  await press('1-Shot mode')
   scenarios['gate-writes-only-the-envelope-mode-and-stays-in-the-1-shot-view'] = sameSet(await press('Envelope mode: trigger'), ['zones.0.envelopeMode'])
     && zone().envelopeMode === 'gate' && zone().playbackMode === 'one-shot' && coreZone()?.envelopeMode === 'gate' && panel.pressed('1-Shot mode') === 'true' && find('Envelope mode: gate') !== null
+  const gatedOneShot = await mountSampler('one-shot-gate-reload', INSTRUMENT_CONTRACTS.sampler.normalizeParams({
+    ...panel.params(),
+    playback: 'one-shot',
+    zones: [{ ...zone(), envelopeMode: 'gate' }],
+  }))
+  scenarios['one-shot-gate-remains-selected-after-normalize-and-reload'] = gatedOneShot.pressed('1-Shot mode') === 'true'
+    && gatedOneShot.pressed('Classic mode') === 'false' && gatedOneShot.find('Envelope mode: gate') !== null
   scenarios['trigger-writes-only-the-envelope-mode'] = sameSet(await press('Envelope mode: gate'), ['zones.0.envelopeMode']) && zone().envelopeMode === 'trigger' && coreZone()?.envelopeMode === 'trigger'
-  scenarios['classic-writes-gate-and-shows-loop-and-no-trigger-toggle'] = sameSet(await press('Classic mode'), ['zones.0.envelopeMode'])
-    && zone().playbackMode === 'one-shot' && zone().envelopeMode === 'gate' && panel.pressed('Classic mode') === 'true' && panel.pressed('Loop') === 'false' && find('Envelope mode: gate') === null && find('Loop start') === null
-  scenarios['1-shot-writes-trigger-on-a-one-shot'] = sameSet(await press('1-Shot mode'), ['zones.0.envelopeMode']) && zone().envelopeMode === 'trigger' && panel.pressed('1-Shot mode') === 'true'
+  scenarios['classic-restores-gate-and-shows-loop-and-no-trigger-toggle'] = sameSet(await press('Classic mode'), ['playback', 'zones.0.envelopeMode'])
+    && panel.params().playback === 'classic' && zone().playbackMode === 'one-shot' && zone().envelopeMode === 'gate' && panel.pressed('Classic mode') === 'true' && panel.pressed('Loop') === 'false' && find('Envelope mode: gate') === null && find('Loop start') === null
+  scenarios['1-shot-persists-playback-and-triggers-a-one-shot'] = sameSet(await press('1-Shot mode'), ['playback', 'zones.0.envelopeMode']) && panel.params().playback === 'one-shot' && zone().envelopeMode === 'trigger' && panel.pressed('1-Shot mode') === 'true'
   await press('Classic mode')
 
   // Loop on: the whole range loops forward, Fade is 0.
@@ -325,7 +332,7 @@ const run = async () => {
   // Switching modes never leaves a zone the core refuses.
   const toOneShot = await press('1-Shot mode')
   scenarios['1-shot-on-a-crossfade-loop-drops-the-loop-and-the-fade'] = zone().playbackMode === 'one-shot' && zone().envelopeMode === 'trigger' && zone().crossfadeSec === 0
-    && zone().loopStartSec === undefined && toOneShot.includes('zones.0.playbackMode') && state() !== undefined && coreZone()?.envelopeMode === 'trigger' && find('Loop start') === null && find('Loop') === null
+    && zone().loopStartSec === undefined && toOneShot.includes('playback') && state() !== undefined && coreZone()?.envelopeMode === 'trigger' && find('Loop start') === null && find('Loop') === null
   await press('Classic mode')
   await press('Loop')
   scenarios['classic-loop-on-again-after-1-shot-restores-a-valid-whole-range-loop'] = zone().playbackMode === 'forward-loop' && near(zone().loopStartSec, zone().startSec) && near(zone().loopEndSec, zone().endSec ?? 0) && state() !== undefined
@@ -357,10 +364,14 @@ const run = async () => {
   await press('Retrigger')
   scenarios['interpolation-writes-the-interpolation'] = sameSet(await act(() => choose('Interpolation', 'Best')), ['interpolation']) && panel.params().interpolation === 'best' && state()?.interpolation === 'best' && panel.chooserText('Interpolation') === 'Best'
   scenarios['filter-type-writes-the-filter-mode'] = sameSet(await act(() => choose('Filter type', 'High-pass')), ['filterMode']) && panel.params().filterMode === 'highpass' && state()?.filterMode === 'highpass'
+  scenarios['filter-toggle-off-disables-filter-controls'] = sameSet(await press('Filter enabled'), ['filterEnabled'])
+    && panel.params().filterEnabled === false && state()?.filterEnabled === false
+    && ['Filter type', 'Frequency', 'Resonance', 'Filter envelope amount'].every((name) => panel.disabled(name))
+  await press('Filter enabled')
   scenarios['filter-frequency-writes-the-cutoff-across-its-range'] = sameSet(await setKey('Frequency', 'Home'), ['filterFrequencyHz']) && panel.params().filterFrequencyHz === 20 && state()?.filterCutoffHz === 20
     && sameSet(await setKey('Frequency', 'ArrowUp'), ['filterFrequencyHz']) && sameSet(await setKey('Frequency', 'End'), ['filterFrequencyHz']) && panel.params().filterFrequencyHz === 20_000
-  scenarios['filter-resonance-writes-the-q-across-its-range'] = sameSet(await setKey('Resonance', 'End'), ['filterQ']) && panel.params().filterQ === 30 && state()?.filterResonance === 30
-    && sameSet(await setKey('Resonance', 'Home'), ['filterQ']) && panel.params().filterQ === 0.05 && state()?.filterResonance === 0.05
+  scenarios['filter-resonance-writes-percent-and-compiles-the-q-curve'] = sameSet(await setKey('Resonance', 'End'), ['filterResonance']) && panel.params().filterResonance === 1 && state()?.filterResonance === 30
+    && sameSet(await setKey('Resonance', 'Home'), ['filterResonance']) && panel.params().filterResonance === 0 && state()?.filterResonance === 0.5
   scenarios['filter-envelope-amount-writes-the-filter-envelope-amount'] = sameSet(await setKey('Filter envelope amount', 'End'), ['filterEnvelope.amount']) && state()?.filterEnvelopeAmount === 1
     && sameSet(await setKey('Filter envelope amount', 'Home'), ['filterEnvelope.amount']) && state()?.filterEnvelopeAmount === -1
 
@@ -424,6 +435,9 @@ const run = async () => {
   const zoneOne = () => multi.zoneAt(0)
   const zoneTwo = () => multi.zoneAt(1)
   scenarios['a-multi-zone-sampler-opens-on-the-zone-table'] = multi.tab('Zones')?.getAttribute('aria-selected') === 'true' && multi.host.querySelectorAll('[aria-label="Low key"]').length === 2 && multi.find('Start') === null && multi.find('Interpolation') !== null
+  const zoneHeader = multi.host.querySelector('div.grid[class*="tracking-wide"]')
+  const zoneHeaderLabels = [...(zoneHeader?.children ?? [])].map((element) => element.textContent?.trim())
+  scenarios['zone-table-labels-every-column'] = JSON.stringify(zoneHeaderLabels) === JSON.stringify(['Sample', 'Key Lo', 'Key Hi', 'Vel Lo', 'Vel Hi', 'Root', 'Mode', 'Env', 'Status', ''])
 
   multi.tab('Simpler')?.click()
   await settle()
@@ -443,7 +457,7 @@ const run = async () => {
   })()
   await settle()
   const rows = [...multi.host.querySelectorAll('div.grid')]
-  const modeSelect = (index: number) => rows[index]?.querySelector<HTMLSelectElement>('select:not([aria-label])')
+  const modeSelect = (index: number) => rows[index + 1]?.querySelector<HTMLSelectElement>('select:not([aria-label])')
   scenarios['the-zone-table-shows-what-the-simpler-view-wrote'] = modeSelect(1)?.value === 'forward-loop' && modeSelect(0)?.value === 'one-shot'
 
   const select = modeSelect(1)
@@ -473,10 +487,11 @@ const run = async () => {
   await classic.drag('Start', 0.05)
   await classic.drag('End', 0.95)
   await classic.set({
-    filterFrequencyHz: 2400, filterQ: 3, filterMode: 'lowpass', lfo: { enabled: true, frequencyHz: 4.5, pitchCents: 35, filterHz: 800, amp: 0.2, pan: 0.3 },
+    filterFrequencyHz: 2400, filterResonance: Math.log(3 / 0.5) / Math.log(60), filterMode: 'lowpass', lfo: { enabled: true, frequencyHz: 4.5, pitchCents: 35, filterHz: 800, amp: 0.2, pan: 0.3 },
     ampEnvelope: { attackSec: 0.02, decaySec: 0.4, sustain: 0.7, releaseSec: 0.8, amount: 1 }, filterEnvelope: { attackSec: 0.005, decaySec: 0.6, sustain: 0.2, releaseSec: 0.3, amount: 0.45 },
   })
   const oneShot = await mountSampler('one-shot', withZone(snare))
+  await oneShot.press('1-Shot mode')
   scenarios['the-screenshot-panels-paint-their-waveforms-and-fit'] = await classic.painted() && await oneShot.painted() && classic.layout().fits && classic.layout().clipped && oneShot.layout().fits && oneShot.layout().clipped
     && classic.params().zones[0].playbackMode !== 'one-shot' && oneShot.params().zones[0].envelopeMode === 'trigger'
 

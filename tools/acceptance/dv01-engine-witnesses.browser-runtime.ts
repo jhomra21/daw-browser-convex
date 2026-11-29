@@ -480,8 +480,8 @@ const sampledEvictionRow = () => withEngine("sampled-eviction-then-equal", async
     decodePages: regionPages,
   });
 
-  const firstParams: SamplerParams = { ...createDefaultSamplerParams(), cachePolicy: "preload", maxDecodedBytes: oneRegionBytes, zones: [firstZone] };
-  const secondParams: SamplerParams = { ...createDefaultSamplerParams(), cachePolicy: "preload", maxDecodedBytes: oneRegionBytes, zones: [secondZone] };
+  const firstParams: SamplerParams = { ...createDefaultSamplerParams(), maxDecodedBytes: oneRegionBytes, zones: [firstZone] };
+  const secondParams: SamplerParams = { ...createDefaultSamplerParams(), maxDecodedBytes: oneRegionBytes, zones: [secondZone] };
   const first = await outcome(sync.syncTrack(engine, "evicted-track-a", firstParams, "instance-a"));
   await outcome(sync.syncTrack(engine, "evicted-track-b", secondParams, "instance-b"));
   const evictedState = sync.getStatus("evicted-track-a").zones.get(firstZone.id) ?? "none";

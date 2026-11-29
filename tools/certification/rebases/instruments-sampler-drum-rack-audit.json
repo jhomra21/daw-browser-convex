@@ -1,0 +1,73 @@
+{
+ "name": "instruments-sampler-drum-rack-audit",
+ "sequence": 152,
+ "createdAt": "2026-11-29T18:51:21.000Z",
+ "revert": [],
+ "watched": [],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=f-buffer",
+    "judge"
+   ],
+   "old": {
+    "kind": "tests",
+    "exit": 0,
+    "counts": {
+     "pass": 209,
+     "skip": 0,
+     "fail": 0
+    },
+    "fails": [],
+    "appended": null
+   },
+   "new": {
+    "kind": "tests",
+    "exit": 0,
+    "counts": {
+     "pass": 208,
+     "skip": 0,
+     "fail": 0
+    },
+    "fails": [],
+    "appended": null
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-buffer",
+    "judge"
+   ],
+   "old": {
+    "kind": "tests",
+    "exit": 0,
+    "counts": {
+     "pass": 209,
+     "skip": 0,
+     "fail": 0
+    },
+    "fails": [],
+    "appended": null
+   },
+   "new": {
+    "kind": "tests",
+    "exit": 0,
+    "counts": {
+     "pass": 208,
+     "skip": 0,
+     "fail": 0
+    },
+    "fails": [],
+    "appended": null
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "anchor",
+  "reason": "Sampler and Drum Rack playback, pads and Simpler panel (instruments-sampler-drum-rack on instruments-synth-panel-polish ea4bf0de; hand record by direct audit, like instruments-synth-play-audit). One test is removed: the two-case loop `for (const cachePolicy of [\"preload\", \"lazy\"])` around 'a ${cachePolicy} region evicted after a parameter-only sync leaves neither the proof nor the engine buffer' in src/lib/instrument-buffer-sync.test.ts becomes the single test 'a region evicted after a parameter-only sync leaves neither the proof nor the engine buffer' (commit 99a5cb27, 'persist playback and resonance controls (params v4)'). Why: Sampler params v4 removes cachePolicy, which nothing in production read (the v3 -> v4 migration deletes the key), so the preload and lazy cases ran the same code; the remaining test keeps the eviction check. The leaf names appear in no arm's expect.fails and no gate's judge.fails (rg over expectations.json: 0 matches), so they killed no mutant. Pins moved, each only counts.pass 209 -> 208 with exit, skip, fail and the failing set unchanged (measured by the --bless --full run at cf546435, /tmp/fast-cert/isd-bless/live-measure.json): gates f-buffer and last-buffer, which run src/lib/instrument-buffer-sync.test.ts. Not in this record: gate:g-lint, which failed on one readable-spacing blank line in Sampler.tsx, fixed in 3561c984. Watched hashes and the other moved fields move with the next --bless --full.",
+  "expectationsSha256": "5a9dbad253283bae3aa1dc081d140a599afebfed032dcdb051bbb42ae2546bd6"
+ }
+}

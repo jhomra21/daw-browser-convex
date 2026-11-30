@@ -14,7 +14,7 @@ const rates = [48000] as const
 // The research asked for "spread across all 9 <= 3 dB", which contradicts its own 1/sqrt(max(1, overlap)) formula: a cloud that
 // does not overlap (density x grain < 1) is silent between grains, so its time-averaged RMS is lower by design. The core never
 // boosts a sparse cloud, so the level is held across the settings whose clouds overlap, and a sparse cloud peaks no higher than its
-// source (the Hermite read of noise overshoots its peaks, so by up to 3 dB; the boost this guards against was +15 dB). The peak is not checked on overlapping clouds: independent grains of noise sum towards a Gaussian, whose peak runs above
+// source (the Hermite read of noise overshoots its peaks, so by up to 1.5 dB; the boost this guards against was +15 dB). The peak is not checked on overlapping clouds: independent grains of noise sum towards a Gaussian, whose peak runs above
 // the uniform source's by crest factor (+3 dB at 64 grains) with the gain well under unity.
 const levelSpread: Scenario = {
   effect: 'granular',
@@ -46,7 +46,7 @@ const levelSpread: Scenario = {
     }
 
     h.atMost('RMS spread across the settings whose clouds overlap', Math.max(...overlapping) - Math.min(...overlapping), 3, 'dB', 'G1; report: 31 dB swing (D1), default 64-grain cap')
-    h.atMost('output peak above the source peak, worst of the settings whose clouds do not overlap', sparsePeakAboveSource, 3, 'dB', 'G1: no boost (up to +15 dB before); the Hermite read overshoots the peaks of white noise by about +1.3 dB')
+    h.atMost('output peak above the source peak, worst of the settings whose clouds do not overlap', sparsePeakAboveSource, 1.5, 'dB', 'G1: no boost (up to +15 dB before); the Hermite read overshoots the peaks of white noise by about +1.3 dB')
   },
 }
 

@@ -1,10 +1,17 @@
 import type { SamplerZone } from './sampler-params'
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue } from './json-value'
 
-const GRANULAR_STATE_VERSION = 1
+const GRANULAR_STATE_VERSION = 2
 export const GRANULAR_MAX_GRAINS = 128
 
 export type GranularWindowKind = 'hann' | 'tukey' | 'gaussian'
+
+export type GranularEnvelope = {
+  attackSec: number
+  decaySec: number
+  sustain: number
+  releaseSec: number
+}
 
 export type GranularParams = {
   version: typeof GRANULAR_STATE_VERSION
@@ -21,6 +28,14 @@ export type GranularParams = {
   seed: number
   maxGrains: number
   maxDecodedBytes: number
+  /** The level of the whole cloud in dB, after the overlap normalisation. */
+  volumeDb: number
+  /** The amplitude envelope of each note. */
+  ampEnvelope: GranularEnvelope
+  /** How much of a note's distance from the zone's root note moves the grains' pitch: 1 plays the key. */
+  keyFollow: number
+  /** How much velocity moves the level: 1 is full velocity sensitivity. */
+  velocityToVolume: number
 }
 
 export type GranularParamsInput = JsonValue
@@ -43,7 +58,30 @@ export function createDefaultGranularParams(): GranularParams {
     seed: 1,
     maxGrains: 64,
     maxDecodedBytes: 64 * 1024 * 1024,
+    volumeDb: 0,
+    ampEnvelope: { attackSec: 0.001, decaySec: 0.1, sustain: 1, releaseSec: 0.05 },
+    keyFollow: 1,
+    velocityToVolume: 1,
   }
+}
+
+const normalizeEnvelope = (value: JsonValue | undefined, fallback: GranularEnvelope): GranularEnvelope => {
+  const envelope = isJsonObject(value) ? value : {}
+
+  return {
+    attackSec: clamp(finite(envelope.attackSec, fallback.attackSec), 0, 60),
+    decaySec: clamp(finite(envelope.decaySec, fallback.decaySec), 0, 60),
+    sustain: clamp(finite(envelope.sustain, fallback.sustain), 0, 1),
+    releaseSec: clamp(finite(envelope.releaseSec, fallback.releaseSec), 0, 60),
+  }
+}
+
+/** The v1 -> v2 step: the new fields start at their defaults (Key follows the keyboard at 100%). */
+export const migrateGranularParamsV1 = (params: JsonValue): JsonValue => {
+  if (!isJsonObject(params)) return params
+  const { volumeDb, ampEnvelope, keyFollow, velocityToVolume } = createDefaultGranularParams()
+
+  return { volumeDb, ampEnvelope, keyFollow, velocityToVolume, ...params, version: GRANULAR_STATE_VERSION }
 }
 
 const isZone = (value: JsonValue | undefined): value is SamplerZone => {
@@ -73,6 +111,10 @@ export function normalizeGranularParams(input: GranularParamsInput): GranularPar
     seed: Math.round(clamp(finite(value.seed, defaults.seed), 1, 0x7fffffff)),
     maxGrains: Math.round(clamp(finite(value.maxGrains, defaults.maxGrains), 1, GRANULAR_MAX_GRAINS)),
     maxDecodedBytes: Math.round(clamp(finite(value.maxDecodedBytes, defaults.maxDecodedBytes), 1024 * 1024, 256 * 1024 * 1024)),
+    volumeDb: clamp(finite(value.volumeDb, defaults.volumeDb), -60, 12),
+    ampEnvelope: normalizeEnvelope(value.ampEnvelope, defaults.ampEnvelope),
+    keyFollow: clamp(finite(value.keyFollow, defaults.keyFollow), 0, 1),
+    velocityToVolume: clamp(finite(value.velocityToVolume, defaults.velocityToVolume), 0, 1),
   }
 }
 

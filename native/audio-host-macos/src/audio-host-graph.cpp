@@ -13,7 +13,7 @@ bool LockInstrumentMemory(void* address, const std::size_t bytes) {
   return mlock(address, bytes) == 0;
 }
 
-constexpr std::size_t kGranularStateWireBytes = 60;
+constexpr std::size_t kGranularStateWireBytes = 88;
 
 void LogGraphPrepareFailure(
   const std::uint32_t revision,
@@ -361,6 +361,14 @@ bool AudioHost::ConfigureInstrumentStates(const std::span<const std::uint8_t> pa
         state.pitch_semitones = ReadLeFloat(state_bytes + 44);
         state.reverse_probability = ReadLeFloat(state_bytes + 48);
         state.stereo_spread = ReadLeFloat(state_bytes + 52);
+        state.root_note = ReadLeU32(state_bytes + 56);
+        state.volume_db = ReadLeFloat(state_bytes + 60);
+        state.amp_attack_ms = ReadLeFloat(state_bytes + 64);
+        state.amp_decay_ms = ReadLeFloat(state_bytes + 68);
+        state.amp_sustain = ReadLeFloat(state_bytes + 72);
+        state.amp_release_ms = ReadLeFloat(state_bytes + 76);
+        state.key_follow = ReadLeFloat(state_bytes + 80);
+        state.velocity_to_volume = ReadLeFloat(state_bytes + 84);
         if (!admit(state.asset)) return false;
         result = daw::audio_core::ValidateInstrumentState(core, node_id, state)
           ? DAW_AUDIO_CORE_OK : DAW_AUDIO_CORE_INVALID_ARGUMENT;

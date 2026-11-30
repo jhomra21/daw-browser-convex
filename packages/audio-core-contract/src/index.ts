@@ -459,6 +459,15 @@ export type AudioCoreGranularState = {
   pitchSemitones: number
   reverseProbability: number
   stereoSpread: number
+  // A note's pitch is measured from the root note by Key; the level is the volume, the note's envelope and, by Vel > Vol, its velocity.
+  rootNote?: number
+  volumeDb?: number
+  ampAttackMs?: number
+  ampDecayMs?: number
+  ampSustain?: number
+  ampReleaseMs?: number
+  keyFollow?: number
+  velocityToVolume?: number
 }
 
 const audioCoreMaxGranularGrains = 128
@@ -693,7 +702,7 @@ export const encodeAudioCoreInstrumentState = (
   }
 
   if (state.kind === 'granular') {
-    const output = new Uint8Array(60)
+    const output = new Uint8Array(88)
     const view = new DataView(output.buffer)
     view.setUint32(0, state.version, true)
     view.setBigUint64(4, state.assetId === '' ? 0n : resolveAssetHandle(state.assetId), true)
@@ -703,6 +712,9 @@ export const encodeAudioCoreInstrumentState = (
     view.setUint32(24, state.freeze ? 1 : 0, true)
     const values = [state.grainSizeMs, state.densityHz, state.position, state.spray, state.pitchSemitones, state.reverseProbability, state.stereoSpread]
     values.forEach((value, index) => view.setFloat32(28 + index * 4, value, true))
+    view.setUint32(56, state.rootNote ?? 60, true)
+    const levels = [state.volumeDb ?? 0, state.ampAttackMs ?? 1, state.ampDecayMs ?? 0, state.ampSustain ?? 1, state.ampReleaseMs ?? 50, state.keyFollow ?? 1, state.velocityToVolume ?? 1]
+    levels.forEach((value, index) => view.setFloat32(60 + index * 4, value, true))
 
     return { state: output }
   }
@@ -757,7 +769,7 @@ export const encodeAudioCoreInstrumentState = (
 
 export const isAudioCoreGranularState = <Value>(value: Value): value is Value & AudioCoreGranularState =>
   isRecord(value)
-  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'windowShape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread'])
+  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'windowShape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
   && value.version === audioCoreContractVersion
   && value.kind === 'granular'
   && isJsonNumber(value.voiceCapacity) && Number.isSafeInteger(value.voiceCapacity) && value.voiceCapacity >= 1 && value.voiceCapacity <= audioCoreMaxInstrumentVoices
@@ -774,6 +786,14 @@ export const isAudioCoreGranularState = <Value>(value: Value): value is Value & 
   && isFiniteNumber(value.pitchSemitones) && value.pitchSemitones >= -48 && value.pitchSemitones <= 48
   && isFiniteNumber(value.reverseProbability) && value.reverseProbability >= 0 && value.reverseProbability <= 1
   && isFiniteNumber(value.stereoSpread) && value.stereoSpread >= 0 && value.stereoSpread <= 1
+  && (value.rootNote === undefined || (isFiniteNumber(value.rootNote) && Number.isInteger(value.rootNote) && value.rootNote >= 0 && value.rootNote <= 127))
+  && (value.volumeDb === undefined || isBoundedFloat(value.volumeDb, -60, 12))
+  && (value.ampAttackMs === undefined || isBoundedFloat(value.ampAttackMs, 0, 60_000))
+  && (value.ampDecayMs === undefined || isBoundedFloat(value.ampDecayMs, 0, 60_000))
+  && (value.ampSustain === undefined || isBoundedFloat(value.ampSustain, 0, 1))
+  && (value.ampReleaseMs === undefined || isBoundedFloat(value.ampReleaseMs, 0, 60_000))
+  && (value.keyFollow === undefined || isBoundedFloat(value.keyFollow, 0, 1))
+  && (value.velocityToVolume === undefined || isBoundedFloat(value.velocityToVolume, 0, 1))
 
 const isAudioCoreSynthOscillator = <Value>(
   value: Value,

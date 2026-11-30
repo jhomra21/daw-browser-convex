@@ -314,12 +314,14 @@ std::vector<std::uint8_t> ScheduleWindow(const bool invalid_target) {
 std::vector<std::uint8_t> GranularState() {
   std::vector<std::uint8_t> payload;
   AppendLeU32(payload, 1); AppendLeU64(payload, 17); AppendLeU32(payload, 4);
-  AppendLeU32(payload, 60); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
+  AppendLeU32(payload, 88); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
   AppendLeU32(payload, 1); AppendLeU64(payload, (1ULL << 32) | 1);
   AppendLeU32(payload, 1); AppendLeU32(payload, 16); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
-  for (const float value : {100.0F, 10.0F, 0.98F, 1.0F, 0.0F, 1.0F, 0.5F})
+  for (const float value : {100.0F, 10.0F, 0.5F, 0.1F, 0.0F, 1.0F, 0.5F})
     AppendLeFloat(payload, value);
-  AppendLeU32(payload, 0);
+  AppendLeU32(payload, 60);
+  for (const float value : {0.0F, 1.0F, 0.0F, 1.0F, 50.0F, 1.0F, 1.0F})
+    AppendLeFloat(payload, value);
   return payload;
 }
 
@@ -519,7 +521,8 @@ void TestOfflineInstrumentPages(const char* executable, const std::uint32_t kind
   if (kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
     const daw_audio_granular_state decoded{.version = 1, .asset = asset, .seed = 1, .max_grains = 16,
       .window_shape = 0, .freeze = 0, .grain_size_ms = 100, .density_hz = 10,
-      .position = 0.98F, .spray = 1, .pitch_semitones = 0, .reverse_probability = 1, .stereo_spread = 0.5F};
+      .position = 0.5F, .spray = 0.1F, .pitch_semitones = 0, .reverse_probability = 1, .stereo_spread = 0.5F,
+      .root_note = 60, .amp_attack_ms = 1, .amp_sustain = 1, .amp_release_ms = 50, .key_follow = 1, .velocity_to_volume = 1};
     assert(daw_audio_core_configure_granular(reference, 17, &decoded) == DAW_AUDIO_CORE_OK);
   } else {
     daw_audio_sampler_state decoded{}; daw_audio_sample_zone zone{};
@@ -571,9 +574,8 @@ void TestOfflineInstrumentPages(const char* executable, const std::uint32_t kind
     rendered += count;
   }
   assert(audible && rendered == total);
-  // Granular clears its final note's grains immediately; sampler/drums retain
-  // release voices. Both must match the independent reference through the tail.
-  assert(kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR ? !tail : tail);
+  // Every instrument keeps sounding through its release, and must match the independent reference through the tail.
+  assert(tail);
   // Drain telemetry until the one successful, exact-length terminal arrives.
   for (;;) {
     std::array<std::uint8_t, 16> header{}; assert(ReadAll(output[0], header));

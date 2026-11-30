@@ -1450,7 +1450,7 @@ const playDragged = async (
   expect(await host.initialize({ wasmBytes: await Bun.file(wasmUrl).arrayBuffer(), contractHash: 'test-contract', maxFramesPerBlock: 128 })).toBe(true)
 
   if (paddingByte) {
-    // Sets the padding of every state the host hands the core (a granular state's bytes 4..8 and 60..64) before each
+    // Sets the padding of every state the host hands the core (a granular state's bytes 4..8 and 92..96) before each
     // configuration: a heap's leftovers, or a clean heap. A sample zone has none left: its last four bytes are the envelope mode.
     let configurations = 0
 
@@ -1461,7 +1461,7 @@ const playDragged = async (
 
     const configureGranular = host.granularConfigure
     host.granularConfigure = (node: bigint, state: number) => {
-      pad(new Uint8Array(host.memory.buffer, state, 64), [4, 5, 6, 7, 60, 61, 62, 63])
+      pad(new Uint8Array(host.memory.buffer, state, 96), [4, 5, 6, 7, 92, 93, 94, 95])
 
       return configureGranular(node, state)
     }

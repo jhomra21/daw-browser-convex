@@ -3805,6 +3805,7 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
         pitchSemitones: 0,
         reverseProbability: 0,
         stereoSpread: 0,
+        ampReleaseMs: 0,
       },
     }],
     instrumentEvents: instrumentEventEnvelope([

@@ -420,6 +420,14 @@ export const compilePortableGranularConfiguration = (
       pitchSemitones: params.pitchSemitones,
       reverseProbability: params.reverseProbability,
       stereoSpread: params.stereoSpread,
+      rootNote: params.zone?.rootNote ?? 60,
+      volumeDb: params.volumeDb,
+      ampAttackMs: params.ampEnvelope.attackSec * 1000,
+      ampDecayMs: params.ampEnvelope.decaySec * 1000,
+      ampSustain: params.ampEnvelope.sustain,
+      ampReleaseMs: params.ampEnvelope.releaseSec * 1000,
+      keyFollow: params.keyFollow,
+      velocityToVolume: params.velocityToVolume,
     },
   }
 }

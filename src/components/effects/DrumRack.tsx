@@ -44,6 +44,7 @@ type DrumRackProps = {
   buffers?: () => ReadonlyMap<string, SampledInstrumentBuffer> | undefined;
   subscribeBuffers: (listener: () => void) => () => void;
   nativeStatus?: NativeInstrumentPreparation;
+  error?: string;
 };
 
 const sampleToAssignment = (sample: SampleDragData): DrumRackSampleAssignment => ({
@@ -202,7 +203,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
               </div>
             )}
           </Show>
-          <Show when={props.nativeStatus?.error}>
+          <Show when={props.nativeStatus?.error ?? props.error}>
             {(error) => <p class="py-1 text-destructive" role="alert">{error()}</p>}
           </Show>
           <label class="mb-2 flex items-center gap-2 text-2xs">

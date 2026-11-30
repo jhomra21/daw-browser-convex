@@ -47,6 +47,29 @@ export type SampledInstrumentRegionBudgetScope = {
 
 export type SampledInstrumentRegionBudget = ReturnType<typeof createSampledInstrumentRegionBudget>
 
+// What the browser portable core accepts for decoded instrument PCM, with headroom under its measured limit: acceptance-reports/instruments-research-2026-11-27/sample-memory-e2e/report.md
+export const BROWSER_PORTABLE_CORE_SAMPLE_BUDGET_BYTES = 45 * 1024 * 1024
+
+export class SampledInstrumentBudgetExceededError extends Error {
+  constructor(readonly requestedBytes: number, readonly usedBytes: number, readonly maxBytes: number) {
+    super(`Sampled instrument regions exceed the ${maxBytes} byte aggregate limit.`)
+  }
+}
+
+const megabytes = (bytes: number) => bytes / (1024 * 1024)
+
+// Browser wording for a budget failure; the desktop native path keeps the raw error and its own limit.
+export const toBrowserSampleMemoryError = (cause: unknown, native: boolean | undefined, fallback: string): Error => {
+  if (native || !(cause instanceof SampledInstrumentBudgetExceededError)) return cause instanceof Error ? cause : new Error(fallback)
+
+  const needs = `This sample needs ${Math.ceil(megabytes(cause.requestedBytes))} MB`
+  const limit = `${Math.round(megabytes(cause.maxBytes))} MB the browser engine can hold`
+
+  return new Error(cause.usedBytes === 0
+    ? `Not enough sample memory. ${needs}, but the ${limit}. Shorten the sample.`
+    : `Not enough sample memory. ${needs}, and the project's instruments are already using ${Math.round(megabytes(cause.usedBytes))} of the ${limit}. Remove or shorten other samples.`, { cause })
+}
+
 const RETIRED_KEY_MARKER = '\u0000retired\u0000'
 const canEvict = (entry: BudgetEntry) => entry.pins === 0 && (entry.record?.pins ?? 0) === 0
 
@@ -225,7 +248,7 @@ export function createSampledInstrumentRegionBudget(maxBytes: number) {
         && !requested.has(key)
       ))
 
-      if (!candidate) throw new Error(`Sampled instrument regions exceed the ${maxBytes} byte aggregate limit.`)
+      if (!candidate) throw new SampledInstrumentBudgetExceededError(additionalBytes, totalBytes + reservedBytes(), maxBytes)
       removeEntry(candidate[0], true)
       additionalBytes = 0
 
@@ -381,7 +404,7 @@ export function createSampledInstrumentRegionBudget(maxBytes: number) {
     evict(new Set(), additionalBytes)
 
     if (totalBytes + reservedBytes() + additionalBytes > maxBytes) {
-      throw new Error(`Sampled instrument regions exceed the ${maxBytes} byte aggregate limit.`)
+      throw new SampledInstrumentBudgetExceededError(additionalBytes, totalBytes + reservedBytes(), maxBytes)
     }
 
     const id = nextInternalId

@@ -1,9 +1,7 @@
 import { createDrumRackBufferSync } from '~/lib/drum-rack-buffer-sync'
+import { createSamplerBufferSync } from '~/lib/sampler-buffer-sync'
 import {
-  createSamplerBufferSync,
-  DEFAULT_SAMPLED_INSTRUMENT_AGGREGATE_BYTES,
-} from '~/lib/sampler-buffer-sync'
-import {
+  BROWSER_PORTABLE_CORE_SAMPLE_BUDGET_BYTES,
   createSampledInstrumentRegionBudget,
   type SampledInstrumentRegionBudgetScope,
   type SampledInstrumentRegionBudget,
@@ -34,7 +32,7 @@ export const createSampledInstrumentSession = (
   const aggregateBudget = createSampledInstrumentRegionBudget(
     options.aggregateMaxBytes ?? (options.nativeAudio?.()
       ? options.nativeMemoryPolicy?.aggregateBytes ?? 0
-      : DEFAULT_SAMPLED_INSTRUMENT_AGGREGATE_BYTES),
+      : BROWSER_PORTABLE_CORE_SAMPLE_BUDGET_BYTES),
   )
 
   const samplerBufferSync = createSamplerBufferSync({

@@ -155,14 +155,19 @@ const Sampler: Component<SamplerProps> = (props) => {
             fallback={<div class="m-3 flex min-h-14 items-center justify-center border border-dashed border-border p-2" onDragOver={(event) => { if (props.canWrite && event.dataTransfer?.types.includes(SAMPLE_DRAG_DATA_TYPE)) event.preventDefault(); }} onDrop={drop}>Drop a sample here</div>}
           >
             {(zone) => (
-              <SimplerView
-                params={props.params}
-                zone={zone()}
-                buffer={zoneBuffer(zone())}
-                canWrite={props.canWrite}
-                onUpdate={props.onUpdate}
-                onUpdateZone={(updates) => props.onUpdateZone(zone().id, updates)}
-              />
+              <>
+                <Show when={props.status?.errors.get(zone().id)}>
+                  {(error) => <p class="px-3 pt-2 text-destructive" role="alert">{error()}</p>}
+                </Show>
+                <SimplerView
+                  params={props.params}
+                  zone={zone()}
+                  buffer={zoneBuffer(zone())}
+                  canWrite={props.canWrite}
+                  onUpdate={props.onUpdate}
+                  onUpdateZone={(updates) => props.onUpdateZone(zone().id, updates)}
+                />
+              </>
             )}
           </Show>
         </Show>

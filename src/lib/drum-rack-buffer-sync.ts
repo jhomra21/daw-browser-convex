@@ -12,18 +12,16 @@ import {
   type SampledInstrumentRegionLoadResult,
   type SampledInstrumentRegionLoaderOptions,
 } from '~/lib/sampled-instrument-region-loader'
-import {
-  completeNativeRetry,
-  DEFAULT_SAMPLED_INSTRUMENT_AGGREGATE_BYTES,
-  type NativeInstrumentRetryIdentity,
-} from '~/lib/sampler-buffer-sync'
+import { completeNativeRetry, type NativeInstrumentRetryIdentity } from '~/lib/sampler-buffer-sync'
 import {
   replaceSampledInstrumentSync,
   SampledInstrumentSyncSupersededError,
   untilNotSuperseded,
 } from '~/lib/sampled-instrument-sync-error'
 import {
+  BROWSER_PORTABLE_CORE_SAMPLE_BUDGET_BYTES,
   createSampledInstrumentRegionBudget,
+  toBrowserSampleMemoryError,
   type SampledInstrumentRegionBudget,
 } from '~/lib/sampled-instrument-region-budget'
 import { createSamplerBufferCache } from '@daw-browser/audio-engine/sampled-instrument-buffer-cache'
@@ -75,13 +73,16 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
   }>()
 
   const aggregate = options.aggregateBudget ?? createSampledInstrumentRegionBudget(
-    options.aggregateMaxDecodedBytes ?? DEFAULT_SAMPLED_INSTRUMENT_AGGREGATE_BYTES,
+    options.aggregateMaxDecodedBytes ?? BROWSER_PORTABLE_CORE_SAMPLE_BUDGET_BYTES,
   )
 
   const reservations = new Map<string, Set<{ release: () => void; commit: () => void }>>()
   const listeners = new Set<() => void>()
   const nativePreparation = new Map<string, NativeInstrumentPreparation>()
   const missingSampleErrors = new Map<string, Map<string, string>>()
+  const syncErrors = new Map<Track['id'], string>()
+  // A region a current pad references is never evicted by the aggregate budget.
+  const referencePins = new Map<Track['id'], Map<string, { release: () => void }>>()
   const decodedLimit = () => options.nativeAudio?.() ? nativeInstrumentDeviceDecodedBytes : DRUM_RACK_MAX_DECODED_BYTES
   let disposed = false
 
@@ -109,6 +110,33 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     }
   }
 
+  const dropReferencePin = (trackId: Track['id'], regionKey: string) => {
+    const held = referencePins.get(trackId)
+    const pin = held?.get(regionKey)
+
+    held?.delete(regionKey)
+    pin?.release()
+  }
+
+  const holdReferencedRegions = (trackId: Track['id']) => {
+    const held = referencePins.get(trackId) ?? new Map<string, { release: () => void }>()
+    referencePins.set(trackId, held)
+
+    const referenced = new Set(paramsByTrack.get(trackId)?.pads.flatMap((pad) => (
+      pad.sample ? [regionForSample(pad.sample, pad.startSec, pad.endSec).key] : []
+    )))
+
+    for (const key of held.keys()) {
+      if (!referenced.has(key)) dropReferencePin(trackId, key)
+    }
+
+    for (const key of referenced) {
+      const pin = held.has(key) ? undefined : aggregate.pin(aggregateKey(trackId, key))
+
+      if (pin) held.set(key, pin)
+    }
+  }
+
   const releaseTrackCache = (
     trackId: string,
     keep: ReadonlySet<string> = new Set(),
@@ -118,6 +146,7 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     for (const regionKey of regionCache?.keys() ?? []) {
       if (keep.has(regionKey)) continue
       const key = aggregateKey(trackId, regionKey)
+      dropReferencePin(trackId, regionKey)
       aggregate.release(key)
       regionCache?.delete(regionKey)
     }
@@ -155,6 +184,7 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     const created = createSamplerBufferCache<SampledInstrumentBuffer>(
       decodedLimit(),
       (regionKey) => {
+        dropReferencePin(trackId, regionKey)
         aggregate.release(aggregateKey(trackId, regionKey))
         regionCaches.get(trackId)?.delete(regionKey)
         markEvicted(trackId, regionKey)
@@ -186,6 +216,7 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
 
         return Promise.resolve({ status: 'ready', buffer } satisfies SampledInstrumentRegionLoadResult)
       } catch {
+        dropReferencePin(trackId, regional.key)
         regionCache.delete(regional.key)
         aggregate.release(aggregateKey(trackId, regional.key))
       }
@@ -220,6 +251,7 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
         markEvicted(trackId, regional.key)
       }, result.buffer.buffer)
       regionCache.set(regional.key, result.buffer, regional.bytes)
+      holdReferencedRegions(trackId)
 
       // Retain before another completed load can evict this compile's region.
       for (const retain of retainers) retain()
@@ -250,6 +282,8 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     cache.delete(trackId)
     nativePreparation.delete(trackId)
     missingSampleErrors.delete(trackId)
+    syncErrors.delete(trackId)
+    referencePins.delete(trackId)
     regionCaches.delete(trackId)
     cacheProjects.delete(trackId)
 
@@ -264,6 +298,7 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     const abortController = new AbortController()
     abortControllers.set(trackId, abortController)
     releaseTrackReservations(trackId)
+    syncErrors.delete(trackId)
     const projectKey = projectId()
     const previous = cache.get(trackId)
 
@@ -322,6 +357,7 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     const requestedRegionKeys = new Set(unique.keys())
     releaseTrackCache(trackId, requestedRegionKeys)
     const regionCache = getRegionCache(trackId)
+    holdReferencedRegions(trackId)
     const cachedRegionKeys = new Set(regionCache.keys())
 
     if ([...unique.values()].some((job) => !cachedRegionKeys.has(job.regional.key))) cache.delete(trackId)
@@ -513,6 +549,7 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
       nativePreparation.set(trackId, status)
       notify()
     },
+    getSyncError: (trackId: string) => syncErrors.get(trackId),
     getNativePreparation: (trackId: string) => {
       if (!options.nativeAudio?.() || !paramsByTrack.get(trackId)?.pads.some((pad) => pad.sample)) return undefined
       const missingErrors = missingSampleErrors.get(trackId)
@@ -538,6 +575,8 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
       cache.clear()
       nativePreparation.clear()
       missingSampleErrors.clear()
+      syncErrors.clear()
+      referencePins.clear()
       regionCaches.clear()
       cacheProjects.clear()
       versions.clear()
@@ -661,12 +700,13 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
       return request.catch((cause) => {
         if (disposed || versions.get(args[1]) !== version || projectKey !== projectId()) throw cause
 
-        if (options.nativeAudio?.()) {
-          nativePreparation.set(args[1], { state: 'error', error: cause instanceof Error ? cause.message : 'Drum Rack sample preparation failed.' })
-          notify()
-        }
+        const failure = toBrowserSampleMemoryError(cause, options.nativeAudio?.(), 'Drum Rack sample preparation failed.')
 
-        throw cause
+        if (options.nativeAudio?.()) nativePreparation.set(args[1], { state: 'error', error: failure.message })
+        else syncErrors.set(args[1], failure.message)
+        notify()
+
+        throw failure
       })
     },
   }

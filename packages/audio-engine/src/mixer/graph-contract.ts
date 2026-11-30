@@ -25,6 +25,7 @@ import {
   type AudioCoreMixerState,
   type AudioCoreInstrumentState,
   type AudioCoreSynthState,
+  declaredInstrumentParameterTargets,
   synthParameterRegistry,
 } from '../../../audio-core-contract/src/index'
 import { portableGraphContractHash, processorIds } from '../../../audio-core-contract/src/generated/processor-contract-metadata'
@@ -176,9 +177,7 @@ export const compilePortableSynthState = (input: SynthParamsInput): AudioCoreSyn
     kind: 'synth',
     voiceCapacity: Math.min(32, params.polyphony),
     outputLayout: 'stereo',
-    parameterTargets: synthParameterRegistry
-      .filter((entry) => !entry.tombstone)
-      .map(({ id, target }) => ({ id, target })),
+    parameterTargets: declaredInstrumentParameterTargets(synthParameterRegistry),
     oscillators: params.oscillators.map((oscillator) => ({
       enabled: oscillator.enabled,
       waveform: waveform(oscillator.wave),

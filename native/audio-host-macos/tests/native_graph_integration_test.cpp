@@ -102,7 +102,7 @@ std::vector<std::uint8_t> GraphSnapshot(const bool instrument, const bool active
       }) AppendLeU32(payload, target);
       for (std::size_t target = 8; target < DAW_AUDIO_CORE_MAX_INSTRUMENT_PARAMETERS; ++target) AppendLeU32(payload, 0);
     } else {
-      for (std::size_t field = 0; field < 20; ++field) AppendLeU32(payload, 0);
+      for (std::size_t field = 0; field < 36; ++field) AppendLeU32(payload, 0);
     }
     AppendLeU64(payload, synth ? 1 : 0);
     AppendLeFloat(payload, synth ? 1.0F : 0.0F);
@@ -148,7 +148,7 @@ std::vector<std::uint8_t> MultipleSourceGraphSnapshot() {
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, input_bus);
     AppendLeU32(payload, latency);
-    for (std::size_t field = 0; field < 20; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 36; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);

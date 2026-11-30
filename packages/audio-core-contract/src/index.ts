@@ -337,7 +337,7 @@ export type AudioCoreGraphNodeKind = 'source' | 'instrument' | 'mixer' | 'return
 export type AudioCoreGraphTap = 'pre-fx' | 'pre-fader' | 'post-fader'
 
 const audioCoreMaxInstrumentVoices = 32
-const audioCoreMaxInstrumentParameterTargets = 16
+export const audioCoreMaxInstrumentParameterTargets = 32
 
 /**
  * Stable per-node mixer targets. A parameter event at frame N applies before
@@ -372,9 +372,87 @@ export const synthParameterRegistry = [
   { id: 'synth.ampSustain', target: 7, minValue: 0, maxValue: 1, tombstone: false },
   { id: 'synth.ampReleaseMs', target: 8, minValue: 0, maxValue: 60_000, tombstone: false },
   { id: 'synth.reserved', target: 9, minValue: 0, maxValue: 0, tombstone: true },
+  { id: 'synth.osc1Level', target: 10, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'synth.osc1DetuneCents', target: 11, minValue: -100, maxValue: 100, tombstone: false },
+  { id: 'synth.osc2Level', target: 12, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'synth.osc2DetuneCents', target: 13, minValue: -100, maxValue: 100, tombstone: false },
+  { id: 'synth.noiseLevel', target: 14, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'synth.filterEnvelopeAmountOctaves', target: 15, minValue: -6, maxValue: 6, tombstone: false },
+  { id: 'synth.filterAttackMs', target: 16, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'synth.filterDecayMs', target: 17, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'synth.filterSustain', target: 18, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'synth.filterReleaseMs', target: 19, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'synth.lfoRateHz', target: 20, minValue: 0.01, maxValue: 100, tombstone: false },
+  { id: 'synth.lfoPitchCents', target: 21, minValue: -1_200, maxValue: 1_200, tombstone: false },
+  { id: 'synth.lfoFilterOctaves', target: 22, minValue: -6, maxValue: 6, tombstone: false },
+  { id: 'synth.lfoAmplitude', target: 23, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'synth.lfoPan', target: 24, minValue: 0, maxValue: 1, tombstone: false },
 ] as const
 
 export type AudioCoreSynthParameterTarget = typeof synthParameterRegistry[number]
+
+// A sampler's output gain multiplies every zone and its output pan moves every zone; the resonance is the filter's Q.
+export const samplerParameterRegistry = [
+  { id: 'sampler.outputGain', target: 1, minValue: 0, maxValue: 4, tombstone: false },
+  { id: 'sampler.outputPan', target: 2, minValue: -1, maxValue: 1, tombstone: false },
+  { id: 'sampler.ampAttackMs', target: 3, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'sampler.ampDecayMs', target: 4, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'sampler.ampSustain', target: 5, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'sampler.ampReleaseMs', target: 6, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'sampler.filterCutoffHz', target: 7, minValue: 20, maxValue: 20_000, tombstone: false },
+  { id: 'sampler.filterResonance', target: 8, minValue: 0.0001, maxValue: 30, tombstone: false },
+  { id: 'sampler.filterEnvelopeAmount', target: 9, minValue: -1, maxValue: 1, tombstone: false },
+  { id: 'sampler.lfoRateHz', target: 10, minValue: 0.01, maxValue: 100, tombstone: false },
+  { id: 'sampler.lfoPitchCents', target: 11, minValue: -2_400, maxValue: 2_400, tombstone: false },
+  { id: 'sampler.lfoFilterHz', target: 12, minValue: -20_000, maxValue: 20_000, tombstone: false },
+  { id: 'sampler.lfoAmplitude', target: 13, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'sampler.lfoPan', target: 14, minValue: 0, maxValue: 1, tombstone: false },
+] as const
+
+export const granularParameterRegistry = [
+  { id: 'granular.grainSizeMs', target: 1, minValue: 5, maxValue: 1_000, tombstone: false },
+  { id: 'granular.densityHz', target: 2, minValue: 0.25, maxValue: 200, tombstone: false },
+  { id: 'granular.position', target: 3, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'granular.spray', target: 4, minValue: 0, maxValue: 2, tombstone: false },
+  { id: 'granular.pitchSemitones', target: 5, minValue: -48, maxValue: 48, tombstone: false },
+  { id: 'granular.reverseProbability', target: 6, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'granular.stereoSpread', target: 7, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'granular.volumeDb', target: 8, minValue: -60, maxValue: 12, tombstone: false },
+  { id: 'granular.ampAttackMs', target: 9, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'granular.ampDecayMs', target: 10, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'granular.ampSustain', target: 11, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'granular.ampReleaseMs', target: 12, minValue: 0, maxValue: 60_000, tombstone: false },
+  { id: 'granular.keyFollow', target: 13, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'granular.velocityToVolume', target: 14, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'granular.jitter', target: 15, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'granular.scanSpeed', target: 16, minValue: 0, maxValue: 4, tombstone: false },
+  { id: 'granular.scanDistance', target: 17, minValue: 0, maxValue: 1, tombstone: false },
+  { id: 'granular.shape', target: 18, minValue: 0, maxValue: 1, tombstone: false },
+] as const
+
+type AudioCoreInstrumentParameterRegistry = readonly { id: string; target: number; tombstone: boolean }[]
+
+// Every lane a kind declares; a tombstoned id is retired and never declared.
+export const declaredInstrumentParameterTargets = (registry: AudioCoreInstrumentParameterRegistry): AudioCoreProcessorParameterTarget[] =>
+  registry.filter((entry) => !entry.tombstone).map(({ id, target }) => ({ id, target }))
+
+const isInstrumentParameterTargets = <Value>(value: Value, registry: AudioCoreInstrumentParameterRegistry): boolean => {
+  if (!Array.isArray(value) || value.length > audioCoreMaxInstrumentParameterTargets) return false
+  const ids = new Set<string>()
+  const targets = new Set<number>()
+
+  return value.every((parameter) => {
+    if (!isRecord(parameter) || !isJsonString(parameter.id) || !isPositiveSafeInteger(parameter.target)
+      || ids.has(parameter.id) || targets.has(parameter.target)) return false
+    const entry = registry.find((candidate) => candidate.id === parameter.id && candidate.target === parameter.target)
+
+    if (entry === undefined || entry.tombstone) return false
+    ids.add(parameter.id)
+    targets.add(parameter.target)
+
+    return true
+  })
+}
 
 export type AudioCoreSynthState = {
   version: typeof audioCoreContractVersion
@@ -447,6 +525,7 @@ export type AudioCoreGranularState = {
   kind: 'granular'
   voiceCapacity: number
   outputLayout: 'stereo'
+  parameterTargets: readonly AudioCoreProcessorParameterTarget[]
   assetId: string
   seed: number
   maxGrains: number
@@ -517,6 +596,7 @@ export type AudioCoreSamplerState = {
   kind: 'sampler'
   voiceCapacity: number
   outputLayout: 'stereo'
+  parameterTargets: readonly AudioCoreProcessorParameterTarget[]
   ampAttackMs: number
   ampDecayMs: number
   ampSustain: number
@@ -541,7 +621,7 @@ export type AudioCoreSamplerState = {
   zones: readonly AudioCoreSampleZone[]
 }
 
-export type AudioCoreDrumRackState = Omit<AudioCoreSamplerState, 'kind'> & {
+export type AudioCoreDrumRackState = Omit<AudioCoreSamplerState, 'kind' | 'parameterTargets'> & {
   kind: 'drum-rack'
 }
 
@@ -584,8 +664,9 @@ const isAudioCoreSamplerState = <Value>(
   kind: 'sampler' | 'drum-rack',
 ): value is Value & (AudioCoreSamplerState | AudioCoreDrumRackState) =>
   isRecord(value)
-  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'filterEnabled', 'filterMode', 'filterCutoffHz', 'filterResonance', 'filterEnvelopeAmount', 'filterAttackMs', 'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'lfoEnabled', 'lfoRateHz', 'lfoPitchCents', 'lfoFilterHz', 'lfoAmplitude', 'lfoPan', 'retrigger', 'interpolation', 'zones'])
+  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', ...(kind === 'sampler' ? ['parameterTargets'] : []), 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'filterEnabled', 'filterMode', 'filterCutoffHz', 'filterResonance', 'filterEnvelopeAmount', 'filterAttackMs', 'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'lfoEnabled', 'lfoRateHz', 'lfoPitchCents', 'lfoFilterHz', 'lfoAmplitude', 'lfoPan', 'retrigger', 'interpolation', 'zones'])
   && value.version === audioCoreContractVersion && value.kind === kind
+  && (kind === 'drum-rack' || isInstrumentParameterTargets(value.parameterTargets, samplerParameterRegistry))
   && isPositiveSafeInteger(value.voiceCapacity) && value.voiceCapacity <= audioCoreMaxInstrumentVoices
   && value.outputLayout === 'stereo'
   && isBoundedFloat(value.ampAttackMs, 0, 60000) && isBoundedFloat(value.ampDecayMs, 0, 60000)
@@ -784,9 +865,10 @@ export const encodeAudioCoreInstrumentState = (
 
 export const isAudioCoreGranularState = <Value>(value: Value): value is Value & AudioCoreGranularState =>
   isRecord(value)
-  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'shape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'jitter', 'scan', 'scanSpeed', 'scanDistance', 'scanLoop', 'hiQuality', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
+  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'parameterTargets', 'assetId', 'seed', 'maxGrains', 'shape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'jitter', 'scan', 'scanSpeed', 'scanDistance', 'scanLoop', 'hiQuality', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
   && value.version === audioCoreContractVersion
   && value.kind === 'granular'
+  && isInstrumentParameterTargets(value.parameterTargets, granularParameterRegistry)
   && isJsonNumber(value.voiceCapacity) && Number.isSafeInteger(value.voiceCapacity) && value.voiceCapacity >= 1 && value.voiceCapacity <= audioCoreMaxInstrumentVoices
   && value.outputLayout === 'stereo'
   && isJsonString(value.assetId)
@@ -852,8 +934,7 @@ export const isAudioCoreSynthState = <Value>(value: Value): value is Value & Aud
   if (value.version !== audioCoreContractVersion || value.kind !== 'synth'
     || !isJsonNumber(value.voiceCapacity) || !Number.isSafeInteger(value.voiceCapacity)
     || value.voiceCapacity < 1 || value.voiceCapacity > audioCoreMaxInstrumentVoices
-    || value.outputLayout !== 'stereo' || !Array.isArray(value.parameterTargets)
-    || value.parameterTargets.length > audioCoreMaxInstrumentParameterTargets) return false
+    || value.outputLayout !== 'stereo') return false
 
   if (complete && (
     !Array.isArray(value.oscillators) || value.oscillators.length !== 2
@@ -897,20 +978,8 @@ export const isAudioCoreSynthState = <Value>(value: Value): value is Value & Aud
   if (complete && Array.isArray(oscillators) && !oscillators.every((oscillator) => (
     isAudioCoreSynthOscillator(oscillator)
   ))) return false
-  const ids = new Set<string>()
-  const targets = new Set<number>()
 
-  return value.parameterTargets.every((parameter) => {
-    if (!isRecord(parameter) || !isJsonString(parameter.id) || !isPositiveSafeInteger(parameter.target)
-      || ids.has(parameter.id) || targets.has(parameter.target)) return false
-    const entry = synthParameterRegistry.find((candidate) => candidate.id === parameter.id && candidate.target === parameter.target)
-
-    if (entry === undefined || entry.tombstone) return false
-    ids.add(parameter.id)
-    targets.add(parameter.target)
-
-    return true
-  })
+  return isInstrumentParameterTargets(value.parameterTargets, synthParameterRegistry)
 }
 
 /**

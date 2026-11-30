@@ -1433,7 +1433,7 @@ export class DawPortableAudioCoreHost {
 
     if (!envelope || !snapshot) return null
     const envelopeView = new DataView(envelope.buffer, envelope.byteOffset, envelope.byteLength)
-    const edgeOffset = 24 + snapshot.nodes.length * (envelopeView.getUint32(0, true) === GRAPH_ENVELOPE_VERSION_EXTERNAL_LATENCY ? 136 : 132)
+    const edgeOffset = 24 + snapshot.nodes.length * (envelopeView.getUint32(0, true) === GRAPH_ENVELOPE_VERSION_EXTERNAL_LATENCY ? 200 : 196)
 
     return {
       byteLength: envelope.byteLength,

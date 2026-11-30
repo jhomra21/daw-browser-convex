@@ -324,20 +324,130 @@ void advance_applied(const Core &core, InstrumentNodeState &instrument, uint32_t
     for (uint32_t index = 0; index < instrument.sampler.zone_count; ++index) {
       visit_zone(instrument.applied.zones[index], instrument.zones[index], slew);
     }
+    slew(instrument.applied_output.gain, instrument.output.gain);
+    slew(instrument.applied_output.pan, instrument.output.pan);
   }
 }
 
-bool set_synth_parameter(daw_audio_synth_state &synth, uint32_t target, float value) {
-  if (!std::isfinite(value)) return false;
-  if (target == DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN && value >= 0.0F && value <= 1.5F) synth.output_gain = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_PAN && value >= -1.0F && value <= 1.0F) synth.output_pan = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ && value >= 20.0F && value <= 20000.0F) synth.filter_cutoff_hz = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_FILTER_RESONANCE && value >= 0.0F && value <= 1.0F) synth.filter_resonance = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_ATTACK_MS && value >= 0.0F && value <= 60000.0F) synth.amp_attack_ms = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_DECAY_MS && value >= 0.0F && value <= 60000.0F) synth.amp_decay_ms = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_SUSTAIN && value >= 0.0F && value <= 1.0F) synth.amp_sustain = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_RELEASE_MS && value >= 0.0F && value <= 60000.0F) synth.amp_release_ms = value;
-  else return false;
+namespace {
+
+// One automatable value of an instrument: its target id, the range its state validator accepts, and the target field a set writes.
+struct InstrumentParameter {
+  uint32_t target;
+  float minimum;
+  float maximum;
+  float *(*field)(InstrumentNodeState &);
+};
+
+template <float daw_audio_synth_state::*Member>
+float *synth_field(InstrumentNodeState &instrument) { return &(instrument.synth.*Member); }
+template <float daw_audio_sampler_state::*Member>
+float *sampler_field(InstrumentNodeState &instrument) { return &(instrument.sampler.*Member); }
+template <float daw_audio_granular_state::*Member>
+float *granular_field(InstrumentNodeState &instrument) { return &(instrument.granular.*Member); }
+template <uint32_t Oscillator>
+float *oscillator_level(InstrumentNodeState &instrument) { return &instrument.synth.oscillators[Oscillator].level; }
+template <uint32_t Oscillator>
+float *oscillator_detune(InstrumentNodeState &instrument) { return &instrument.synth.oscillators[Oscillator].detune_cents; }
+
+constexpr std::array kSynthParameters{
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN, 0.0F, 1.5F, synth_field<&daw_audio_synth_state::output_gain>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_PAN, -1.0F, 1.0F, synth_field<&daw_audio_synth_state::output_pan>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ, 20.0F, 20000.0F, synth_field<&daw_audio_synth_state::filter_cutoff_hz>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_FILTER_RESONANCE, 0.0F, 1.0F, synth_field<&daw_audio_synth_state::filter_resonance>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_AMP_ATTACK_MS, 0.0F, 60000.0F, synth_field<&daw_audio_synth_state::amp_attack_ms>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_AMP_DECAY_MS, 0.0F, 60000.0F, synth_field<&daw_audio_synth_state::amp_decay_ms>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_AMP_SUSTAIN, 0.0F, 1.0F, synth_field<&daw_audio_synth_state::amp_sustain>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_AMP_RELEASE_MS, 0.0F, 60000.0F, synth_field<&daw_audio_synth_state::amp_release_ms>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_OSC1_LEVEL, 0.0F, 1.0F, oscillator_level<0>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_OSC1_DETUNE_CENTS, -100.0F, 100.0F, oscillator_detune<0>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_OSC2_LEVEL, 0.0F, 1.0F, oscillator_level<1>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_OSC2_DETUNE_CENTS, -100.0F, 100.0F, oscillator_detune<1>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_NOISE_LEVEL, 0.0F, 1.0F, synth_field<&daw_audio_synth_state::noise_level>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_FILTER_ENVELOPE_AMOUNT_OCTAVES, -6.0F, 6.0F, synth_field<&daw_audio_synth_state::filter_envelope_amount_octaves>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_FILTER_ATTACK_MS, 0.0F, 60000.0F, synth_field<&daw_audio_synth_state::filter_attack_ms>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_FILTER_DECAY_MS, 0.0F, 60000.0F, synth_field<&daw_audio_synth_state::filter_decay_ms>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_FILTER_SUSTAIN, 0.0F, 1.0F, synth_field<&daw_audio_synth_state::filter_sustain>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_FILTER_RELEASE_MS, 0.0F, 60000.0F, synth_field<&daw_audio_synth_state::filter_release_ms>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_LFO_RATE_HZ, 0.01F, 100.0F, synth_field<&daw_audio_synth_state::lfo_rate_hz>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_LFO_PITCH_CENTS, -1200.0F, 1200.0F, synth_field<&daw_audio_synth_state::lfo_pitch_cents>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_LFO_FILTER_OCTAVES, -6.0F, 6.0F, synth_field<&daw_audio_synth_state::lfo_filter_octaves>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_LFO_AMPLITUDE, 0.0F, 1.0F, synth_field<&daw_audio_synth_state::lfo_amplitude>},
+  InstrumentParameter{DAW_AUDIO_SYNTH_PARAMETER_LFO_PAN, 0.0F, 1.0F, synth_field<&daw_audio_synth_state::lfo_pan>},
+};
+
+constexpr std::array kSamplerParameters{
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_OUTPUT_GAIN, 0.0F, 4.0F,
+    [](InstrumentNodeState &instrument) { return &instrument.output.gain; }},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_OUTPUT_PAN, -1.0F, 1.0F,
+    [](InstrumentNodeState &instrument) { return &instrument.output.pan; }},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_AMP_ATTACK_MS, 0.0F, 60000.0F, sampler_field<&daw_audio_sampler_state::amp_attack_ms>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_AMP_DECAY_MS, 0.0F, 60000.0F, sampler_field<&daw_audio_sampler_state::amp_decay_ms>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_AMP_SUSTAIN, 0.0F, 1.0F, sampler_field<&daw_audio_sampler_state::amp_sustain>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_AMP_RELEASE_MS, 0.0F, 60000.0F, sampler_field<&daw_audio_sampler_state::amp_release_ms>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_FILTER_CUTOFF_HZ, 20.0F, 20000.0F, sampler_field<&daw_audio_sampler_state::filter_cutoff_hz>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_FILTER_RESONANCE, 0.0001F, 30.0F, sampler_field<&daw_audio_sampler_state::filter_resonance>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_FILTER_ENVELOPE_AMOUNT, -1.0F, 1.0F, sampler_field<&daw_audio_sampler_state::filter_envelope_amount>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_LFO_RATE_HZ, 0.01F, 100.0F, sampler_field<&daw_audio_sampler_state::lfo_rate_hz>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_LFO_PITCH_CENTS, -2400.0F, 2400.0F, sampler_field<&daw_audio_sampler_state::lfo_pitch_cents>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_LFO_FILTER_HZ, -20000.0F, 20000.0F, sampler_field<&daw_audio_sampler_state::lfo_filter_hz>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_LFO_AMPLITUDE, 0.0F, 1.0F, sampler_field<&daw_audio_sampler_state::lfo_amplitude>},
+  InstrumentParameter{DAW_AUDIO_SAMPLER_PARAMETER_LFO_PAN, 0.0F, 1.0F, sampler_field<&daw_audio_sampler_state::lfo_pan>},
+};
+
+constexpr std::array kGranularParameters{
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_GRAIN_SIZE_MS, 5.0F, 1000.0F, granular_field<&daw_audio_granular_state::grain_size_ms>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_DENSITY_HZ, 0.25F, 200.0F, granular_field<&daw_audio_granular_state::density_hz>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_POSITION, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::position>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_SPRAY, 0.0F, 2.0F, granular_field<&daw_audio_granular_state::spray>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_PITCH_SEMITONES, -48.0F, 48.0F, granular_field<&daw_audio_granular_state::pitch_semitones>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_REVERSE_PROBABILITY, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::reverse_probability>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_STEREO_SPREAD, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::stereo_spread>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_VOLUME_DB, -60.0F, 12.0F, granular_field<&daw_audio_granular_state::volume_db>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_AMP_ATTACK_MS, 0.0F, 60000.0F, granular_field<&daw_audio_granular_state::amp_attack_ms>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_AMP_DECAY_MS, 0.0F, 60000.0F, granular_field<&daw_audio_granular_state::amp_decay_ms>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_AMP_SUSTAIN, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::amp_sustain>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_AMP_RELEASE_MS, 0.0F, 60000.0F, granular_field<&daw_audio_granular_state::amp_release_ms>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_KEY_FOLLOW, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::key_follow>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_VELOCITY_TO_VOLUME, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::velocity_to_volume>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_JITTER, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::jitter>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_SCAN_SPEED, 0.0F, 4.0F, granular_field<&daw_audio_granular_state::scan_speed>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_SCAN_DISTANCE, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::scan_distance>},
+  InstrumentParameter{DAW_AUDIO_GRANULAR_PARAMETER_SHAPE, 0.0F, 1.0F, granular_field<&daw_audio_granular_state::shape>},
+};
+
+template <typename Table>
+const InstrumentParameter *find_parameter(const Table &table, uint32_t target) {
+  for (const InstrumentParameter &parameter : table) {
+    if (parameter.target == target) return &parameter;
+  }
+  return nullptr;
+}
+
+const InstrumentParameter *find_instrument_parameter(uint32_t kind, uint32_t target) {
+  switch (kind) {
+    case DAW_AUDIO_INSTRUMENT_KIND_SYNTH: return find_parameter(kSynthParameters, target);
+    case DAW_AUDIO_INSTRUMENT_KIND_SAMPLER: return find_parameter(kSamplerParameters, target);
+    case DAW_AUDIO_INSTRUMENT_KIND_GRANULAR: return find_parameter(kGranularParameters, target);
+    default: return nullptr;
+  }
+}
+
+}  // namespace
+
+bool known_instrument_parameter(uint32_t kind, uint32_t target) {
+  return find_instrument_parameter(kind, target) != nullptr;
+}
+
+bool instrument_parameter_accepts(uint32_t kind, uint32_t target, float value) {
+  const InstrumentParameter *parameter = find_instrument_parameter(kind, target);
+  return parameter != nullptr && std::isfinite(value) && value >= parameter->minimum && value <= parameter->maximum;
+}
+
+bool set_instrument_parameter(InstrumentNodeState &instrument, uint32_t kind, uint32_t target, float value) {
+  const InstrumentParameter *parameter = find_instrument_parameter(kind, target);
+  if (parameter == nullptr || !instrument_parameter_accepts(kind, target, value)) return false;
+  *parameter->field(instrument) = value;
   return true;
 }
 
@@ -843,10 +953,10 @@ void render_sample_instrument_frame(
     // A one-shot ends in a short fade, so a region that stops off zero does not click.
     const double to_region_end = voice.reverse ? voice.position - static_cast<double>(zone.start_frame) : static_cast<double>(zone.end_frame) - voice.position;
     const float end_fade = one_shot ? static_cast<float>(std::fmin(1.0, to_region_end / (kSampleEndFadeFrames * voice.increment))) : 1.0F;
-    const float gain = zone.gain * (zone.velocity_floor + (1.0F - zone.velocity_floor) * voice.velocity) * voice.amp_level * voice.pad_level
+    const float gain = zone.gain * instrument.applied_output.gain * (zone.velocity_floor + (1.0F - zone.velocity_floor) * voice.velocity) * voice.amp_level * voice.pad_level
       * voice.fade_gain * end_fade * std::fmax(0.0F, 1.0F - lfo * state.lfo_amplitude);
     const PanGains &pan = equal_power_pan(
-      voice.pan_gains, std::fmax(-1.0F, std::fmin(1.0F, zone.pan + lfo * state.lfo_pan)));
+      voice.pan_gains, std::fmax(-1.0F, std::fmin(1.0F, zone.pan + instrument.applied_output.pan + lfo * state.lfo_pan)));
     left += filtered_left * gain * pan.left;
     right += filtered_right * gain * pan.right;
     voice.position += voice.reverse ? -increment : increment;
@@ -952,8 +1062,13 @@ void render_granular_instrument_frame(
 // At 32 held voices a new note takes the one steal_victim gives up, and the grains it started go with it.
 bool apply_granular_instrument_event(
   InstrumentNodeState &instrument,
+  const daw_audio_instrument_state_descriptor &descriptor,
   const daw_audio_instrument_event &event) {
   const std::uint32_t type = portable_instrument_event_type(event.type);
+  if (type == DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER) {
+    return instrument_declares_target(descriptor, event.note)
+      && set_instrument_parameter(instrument, descriptor.kind, event.note, event.value);
+  }
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON) {
     GranularVoice *slot = nullptr;
     for (GranularVoice &voice : instrument.granular_voices) {
@@ -993,7 +1108,11 @@ bool apply_sample_instrument_event(
     }
     return true;
   }
-  if (type != DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON) return type != DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER;
+  if (type == DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER) {
+    return instrument_declares_target(descriptor, event.note)
+      && set_instrument_parameter(instrument, descriptor.kind, event.note, event.value);
+  }
+  if (type != DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON) return true;
   const daw_audio_sample_zone *selected = nullptr;
   uint32_t matching_group = 0;
   uint32_t *round_robin_cursor = nullptr;
@@ -1113,7 +1232,7 @@ bool apply_instrument_event(
   const std::uint32_t type = portable_instrument_event_type(event.type);
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER) {
     return instrument_declares_target(descriptor, event.note)
-      && set_synth_parameter(instrument.synth, event.note, event.value);
+      && set_instrument_parameter(instrument, descriptor.kind, event.note, event.value);
   }
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_SUSTAIN) {
     instrument.sustain = event.value >= 0.5F;

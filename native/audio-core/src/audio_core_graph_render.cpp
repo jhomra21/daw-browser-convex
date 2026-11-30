@@ -516,7 +516,7 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
           } else if (node.instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
             (void)apply_instrument_event(instrument_state, node.instrument, event);
           } else if (node.instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
-            (void)apply_granular_instrument_event(instrument_state, event);
+            (void)apply_granular_instrument_event(instrument_state, node.instrument, event);
           } else {
             (void)apply_sample_instrument_event(core, instrument_state, node.instrument, event);
           }

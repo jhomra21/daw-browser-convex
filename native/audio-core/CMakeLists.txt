@@ -116,6 +116,13 @@ if(BUILD_TESTING)
   foreach(group amp-lfo rate sync random matrix velocity lfo-phase wire)
     add_test(NAME daw-synth-modulation-${group} COMMAND daw-synth-modulation-test ${group})
   endforeach()
+  # Instrument automation lanes (Synth, Sampler, Granular): one ctest per group, through the public C API.
+  add_executable(daw-instrument-parameter-test tests/instrument_parameter_test.cpp)
+  target_compile_features(daw-instrument-parameter-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-instrument-parameter-test PRIVATE daw-audio-core)
+  foreach(group synth sampler granular instances validation)
+    add_test(NAME daw-instrument-parameter-${group} COMMAND daw-instrument-parameter-test ${group})
+  endforeach()
   # Synth expression (S8): one ctest per group, through the public C API.
   add_executable(daw-synth-expression-test tests/synth_expression_test.cpp)
   target_compile_features(daw-synth-expression-test PRIVATE cxx_std_20)

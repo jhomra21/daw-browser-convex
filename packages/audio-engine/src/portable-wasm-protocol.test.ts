@@ -834,9 +834,8 @@ test('accepts bounded epoch-scoped synth state and ordered MIDI events', () => {
 })
 
 test('accepts bounded sampler and drum-rack state DTOs before the worklet', () => {
-  const sampler = {
+  const base = {
     version: 1,
-    kind: 'sampler' as const,
     voiceCapacity: 1,
     outputLayout: 'stereo' as const,
     ampAttackMs: 0,
@@ -867,16 +866,18 @@ test('accepts bounded sampler and drum-rack state DTOs before the worklet', () =
     }],
   }
 
+  const sampler = { ...base, kind: 'sampler' as const, parameterTargets: [] }
+
   expect(parsePortableWasmControlMessage({
     version: portableWasmProtocolVersion, type: 'instrument-state', revision: 1, nodeId: 'sampler-1', state: sampler,
   })).toMatchObject({ type: 'instrument-state', nodeId: 'sampler-1' })
   expect(parsePortableWasmControlMessage({
     version: portableWasmProtocolVersion, type: 'instrument-state', revision: 1, nodeId: 'drum-1',
-    state: { ...sampler, kind: 'drum-rack', zones: [{ ...sampler.zones[0], keyHigh: 36, roundRobinGroup: 0 }] },
+    state: { ...base, kind: 'drum-rack', zones: [{ ...base.zones[0], keyHigh: 36, roundRobinGroup: 0 }] },
   })).toMatchObject({ type: 'instrument-state', nodeId: 'drum-1' })
   expect(parsePortableWasmControlMessage({
     version: portableWasmProtocolVersion, type: 'instrument-state', revision: 1, nodeId: 'drum-1',
-    state: { ...sampler, kind: 'drum-rack' },
+    state: { ...base, kind: 'drum-rack' },
   })).toBeNull()
 })
 

@@ -5,6 +5,10 @@ const GRAPH_ENVELOPE_VERSION_EXTERNAL_LATENCY = 4
 // live input carries the recording microphone, which only monitoring may hear.
 const DISCONNECTED_INPUT_BUS = 0xffffffff
 
+// DAW_AUDIO_CORE_MAX_INSTRUMENT_PARAMETERS: a node record holds one u32 slot per declarable instrument parameter target.
+const INSTRUMENT_TARGET_SLOTS = 32
+const INSTRUMENT_TARGET_SLOT_BYTES = INSTRUMENT_TARGET_SLOTS * 4
+
 const graphNodeKind = (kind) => kind === 'source' ? 1 : kind === 'instrument' ? 2 : kind === 'master' ? 6 : 3
 const instrumentKind = (kind) => kind === 'synth' ? 1 : kind === 'sampler' ? 2 : kind === 'drum-rack' ? 3 : kind === 'granular' ? 4 : 0
 
@@ -50,7 +54,7 @@ const processorOutputLayout = (processor, inputLayout) => {
 export const graphEnvelope = (snapshot) => {
   const hasExternalLatency = snapshot.nodes.some((node) => (node.externalLatencyFrames || 0) > 0)
   const hasExtendedNode = hasExternalLatency
-  const nodeBytes = hasExtendedNode ? 136 : 132
+  const nodeBytes = (hasExtendedNode ? 72 : 68) + INSTRUMENT_TARGET_SLOT_BYTES
   const processors = snapshot.nodes.flatMap((node) => node.processorOrder.map((processor) => ({ node, processor })))
   const processorInstanceIds = new Map(processors.map(({ processor }) => [processor.id, processor.instanceId]))
   let bytes = 24 + snapshot.nodes.length * nodeBytes + snapshot.edges.length * 48
@@ -79,14 +83,14 @@ export const graphEnvelope = (snapshot) => {
     view.setUint32(instrumentOffset, instrument ? instrumentKind(instrument.kind) : 0, true)
     view.setUint32(instrumentOffset + 4, instrument ? instrument.version : 0, true)
     view.setUint32(instrumentOffset + 8, instrument ? instrument.voiceCapacity : 0, true)
-    view.setUint32(instrumentOffset + 12, instrument && instrument.kind === 'synth' ? instrument.parameterTargets.length : 0, true)
+    view.setUint32(instrumentOffset + 12, instrument && instrument.parameterTargets ? instrument.parameterTargets.length : 0, true)
 
-    for (let target = 0; target < 16; target += 1) {
-      view.setUint32(instrumentOffset + 16 + target * 4, instrument && instrument.kind === 'synth' && target < instrument.parameterTargets.length ? instrument.parameterTargets[target].target : 0, true)
+    for (let target = 0; target < INSTRUMENT_TARGET_SLOTS; target += 1) {
+      view.setUint32(instrumentOffset + 16 + target * 4, instrument && instrument.parameterTargets && target < instrument.parameterTargets.length ? instrument.parameterTargets[target].target : 0, true)
     }
 
     const mixer = node.mixer
-    const mixerOffset = instrumentOffset + 80
+    const mixerOffset = instrumentOffset + 16 + INSTRUMENT_TARGET_SLOT_BYTES
     view.setBigUint64(mixerOffset, BigInt(mixer ? mixer.instanceId : 0), true)
     view.setFloat32(mixerOffset + 8, mixer ? mixer.gain : 0, true)
     view.setFloat32(mixerOffset + 12, mixer ? mixer.pan : 0, true)

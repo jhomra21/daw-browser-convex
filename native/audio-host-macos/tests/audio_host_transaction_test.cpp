@@ -263,7 +263,7 @@ std::vector<std::uint8_t> InstrumentGraph(const std::uint32_t kind = DAW_AUDIO_I
     AppendLeU32(graph, id == 17 ? 1 : 0);
     AppendLeU32(graph, id == 17 ? 2 : 0);
     AppendLeU32(graph, 0); // No declared parameter targets.
-    for (unsigned field = 0; field < 16; ++field) AppendLeU32(graph, 0);
+    for (unsigned field = 0; field < 32; ++field) AppendLeU32(graph, 0);
     AppendLeU64(graph, 0);
     AppendLeFloat(graph, 0);
     AppendLeFloat(graph, 0);

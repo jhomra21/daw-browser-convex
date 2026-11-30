@@ -133,14 +133,12 @@ bool valid_instrument_descriptor(const daw_audio_graph_node_descriptor &node) {
     || instrument.version != 1 || instrument.voice_capacity == 0
     || instrument.voice_capacity > kMaximumInstrumentVoices
     || instrument.parameter_count > DAW_AUDIO_CORE_MAX_INSTRUMENT_PARAMETERS) return false;
-  if (instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_SAMPLER || instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK
-    || instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
-    return instrument.parameter_count == 0;
-  }
-  if (instrument.kind != DAW_AUDIO_INSTRUMENT_KIND_SYNTH) return false;
+  if (instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK) return instrument.parameter_count == 0;
+  if (instrument.kind != DAW_AUDIO_INSTRUMENT_KIND_SYNTH && instrument.kind != DAW_AUDIO_INSTRUMENT_KIND_SAMPLER
+    && instrument.kind != DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) return false;
   for (uint32_t index = 0; index < instrument.parameter_count; ++index) {
     const uint32_t target = instrument.parameter_targets[index];
-    if (target < DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN || target > DAW_AUDIO_SYNTH_PARAMETER_AMP_RELEASE_MS) return false;
+    if (!known_instrument_parameter(instrument.kind, target)) return false;
     for (uint32_t previous = 0; previous < index; ++previous) {
       if (instrument.parameter_targets[previous] == target) return false;
     }

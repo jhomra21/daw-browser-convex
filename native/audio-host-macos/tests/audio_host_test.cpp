@@ -230,7 +230,7 @@ std::vector<std::uint8_t> GraphSnapshot(
     AppendLeU32(payload, 0);
     AppendLeU32(payload, native_node_latency > 0 ? 0 : id == 2 ? native_node_latency : 0);
     if (native_node_latency > 0) AppendLeU32(payload, id == 2 ? native_node_latency : 0);
-    for (std::size_t field = 0; field < 20; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 36; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);
@@ -300,7 +300,7 @@ std::vector<std::uint8_t> RoutedGraphSnapshot(
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, bus);
-    for (std::size_t field = 0; field < 21; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 37; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);
@@ -1036,7 +1036,7 @@ std::vector<std::uint8_t> SidechainCompressorGraph(
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, 0);
-    for (std::size_t field = 0; field < 21; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 37; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);
@@ -1405,9 +1405,9 @@ void TestCheckpoint4ObservationHandoff(const char mode) {
   auto candidate = GraphSnapshot(2, 0.01F);
   if (mode == 'b' || mode == 'e') {
     WriteLeU32(candidate, 12 + 24, 9); // Replace source ID and its edge reference.
-    WriteLeU32(candidate, 12 + 24 + 264 + 8, 9);
+    WriteLeU32(candidate, 12 + 24 + 392 + 8, 9);
   } else {
-    std::swap_ranges(candidate.begin() + 36, candidate.begin() + 168, candidate.begin() + 168);
+    std::swap_ranges(candidate.begin() + 36, candidate.begin() + 232, candidate.begin() + 232);
   }
   if (mode == 'd') {
     render();
@@ -1901,7 +1901,7 @@ void TestSharedInstrumentResidency() {
   UploadInstrument(host, 1, SampleInstrumentPcm());
   auto graph = FanInGraphSnapshot(1, {{1, 0}, {2, 0}});
   for (const unsigned index : {1, 2}) {
-    const auto node = 12 + 24 + index * 132;
+    const auto node = 12 + 24 + index * 196;
     WriteLeU32(graph, node + 8, 2);
     WriteLeU32(graph, node + 28, DAW_AUDIO_INSTRUMENT_KIND_GRANULAR);
     WriteLeU32(graph, node + 32, 1);
@@ -2021,7 +2021,7 @@ void TestInstrumentResidencyReplacementCapacityRollback() {
   const auto graph = [](const unsigned revision) {
     auto bytes = FanInGraphSnapshot(revision, {{1, 0}, {2, 0}});
     for (const unsigned index : {1, 2}) {
-      const auto node = 12 + 24 + index * 132;
+      const auto node = 12 + 24 + index * 196;
       WriteLeU32(bytes, node + 8, 2);
       WriteLeU32(bytes, node + 28, DAW_AUDIO_INSTRUMENT_KIND_GRANULAR);
       WriteLeU32(bytes, node + 32, 1);
@@ -2100,7 +2100,7 @@ void MeasureInstrumentValidation() {
   for (unsigned node = 1; node <= 63; ++node) nodes.emplace_back(node, 0);
   auto graph = FanInGraphSnapshot(1, nodes);
   for (unsigned index = 1; index <= 63; ++index) {
-    const auto offset = 12 + 24 + index * 132;
+    const auto offset = 12 + 24 + index * 196;
     WriteLeU32(graph, offset + 8, 2); // Portable graph envelope instrument kind.
     WriteLeU32(graph, offset + 28, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER);
     WriteLeU32(graph, offset + 32, 1);
@@ -2986,8 +2986,8 @@ void TestInstrumentRejectionBurstRendersValidSubset() {
     .max_frames_per_block = 128, .channel_count = 2, .revision = 1}));
   auto graph = EmptyGranularGraphSnapshot(1);
   const auto source_graph = GraphSnapshot(1, 1.0F);
-  constexpr std::size_t nodes_end = 36 + 2 * 132;
-  std::vector<std::uint8_t> source(source_graph.begin() + 36, source_graph.begin() + 168);
+  constexpr std::size_t nodes_end = 36 + 2 * 196;
+  std::vector<std::uint8_t> source(source_graph.begin() + 36, source_graph.begin() + 232);
   WriteLeU32(source, 0, 3);
   graph.insert(graph.begin() + nodes_end, source.begin(), source.end());
   std::vector<std::uint8_t> edge(source_graph.begin() + nodes_end, source_graph.end());
@@ -3385,27 +3385,27 @@ void TestKeepLatencyDiagnosticReply() {
   std::vector<std::uint8_t> payload(original.begin() + 12, original.begin() + 36);
   payload[0] = DAW_AUDIO_CORE_NATIVE_GRAPH_ENVELOPE_VERSION_KEEP_LATENCY;
   for (std::size_t node = 0; node < 5; ++node) {
-    const auto begin = original.begin() + 36 + node * 132;
+    const auto begin = original.begin() + 36 + node * 196;
     payload.insert(payload.end(), begin, begin + 28);
     if (node == 4) payload[payload.size() - 3] = 8;  // 2048 intrinsic frames.
     AppendLeU32(payload, 0);
     AppendLeU32(payload, node == 1 ? 1 : 0);     // Keep Latency.
-    payload.insert(payload.end(), begin + 28, begin + 132);
+    payload.insert(payload.end(), begin + 28, begin + 196);
   }
-  payload.insert(payload.end(), original.begin() + 36 + 5 * 132, original.end());
+  payload.insert(payload.end(), original.begin() + 36 + 5 * 196, original.end());
   // Ordinary graph PDC for the short branch, before Keep Latency policy.
-  const auto delay_offset = 24 + 5 * 140 + 4 * 48 + 44;
+  const auto delay_offset = 24 + 5 * 204 + 4 * 48 + 44;
   payload[delay_offset + 1] = 8;  // 2048 little-endian.
   std::vector<std::uint8_t> graph;
   AppendBeU64(graph, 2);
   AppendBeU32(graph, static_cast<std::uint32_t>(payload.size()));
   graph.insert(graph.end(), payload.begin(), payload.end());
-  graph[36 + 3 * 140 + 8] = 3;  // Mixer wire kind, not a source.
-  graph[36 + 4 * 140 + 8] = 3;
+  graph[36 + 3 * 204 + 8] = 3;  // Mixer wire kind, not a source.
+  graph[36 + 4 * 204 + 8] = 3;
   auto initial = graph;
   initial[7] = 1;   // Framed revision.
   initial[16] = 1;  // Graph envelope revision.
-  initial[36 + 140 + 32] = 0;
+  initial[36 + 204 + 32] = 0;
   assert(host.PrepareAndPublishGraph(1, initial));
   assert(host.SetTransport(1, false, 0));
   assert(host.StartDiagnosticMode());
@@ -6830,7 +6830,7 @@ std::vector<std::uint8_t> Graph(const std::uint32_t revision, const std::array<s
     AppendLeU32(payload, 0);
     AppendLeU32(payload, 0);
     AppendLeU32(payload, latency);
-    for (std::size_t field = 0; field < 20; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 36; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);

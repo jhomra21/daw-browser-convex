@@ -141,7 +141,8 @@ bool bind_process_transport(Core &core, const daw_audio_core_process_block &bloc
     } else if ((*core.published_graph).nodes[index].instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
       accepted = apply_instrument_event(proposed_instruments[index], (*core.published_graph).nodes[index].instrument, event);
     } else if ((*core.published_graph).nodes[index].instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
-      accepted = apply_granular_instrument_event(proposed_instruments[index], event);
+      accepted = apply_granular_instrument_event(
+        proposed_instruments[index], (*core.published_graph).nodes[index].instrument, event);
     } else {
       accepted = apply_sample_instrument_event(core, proposed_instruments[index], (*core.published_graph).nodes[index].instrument, event);
     }
@@ -361,12 +362,10 @@ extern "C" daw_audio_core_result daw_audio_core_validate_instrument_target(
   }
   if (event->type != DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER) return DAW_AUDIO_CORE_OK;
   const auto &descriptor = graph.nodes[static_cast<uint32_t>(index)].instrument;
-  // Use the same setter as render validation, on local scalar configuration,
-  // never read/copy the concurrently changing instrument runtime.
-  daw_audio_synth_state candidate{};
-  return descriptor.kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH
-    && instrument_declares_target(descriptor, event->note)
-    && set_synth_parameter(candidate, event->note, event->value)
+  // The same table the render-side setter writes through, read for its range only:
+  // never read or copy the concurrently changing instrument runtime.
+  return instrument_declares_target(descriptor, event->note)
+    && instrument_parameter_accepts(descriptor.kind, event->note, event->value)
       ? DAW_AUDIO_CORE_OK : DAW_AUDIO_CORE_INVALID_ARGUMENT;
 }
 

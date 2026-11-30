@@ -934,7 +934,7 @@ test('the planar graph bridge validates bounded buses and forwards epoch-scoped 
     || !isWasmFunctionExport(exports.daw_audio_core_wasm_graph_process_planar)) throw new Error('The planar graph bridge exports are unavailable.')
   expect(exports.daw_audio_core_wasm_graph_initialize_planar(48_000, 4, 2, 2, 1)).toBe(0)
 
-  const graph = new Uint8Array(24 + 2 * 108 + 48)
+  const graph = new Uint8Array(24 + 2 * 172 + 48)
   const graphView = new DataView(graph.buffer)
   graphView.setUint32(0, 2, true)
   graphView.setUint32(4, 1, true)
@@ -955,8 +955,8 @@ test('the planar graph bridge validates bounded buses and forwards epoch-scoped 
   }
 
   writeNode(24, 1n, 2, 0, true)
-  writeNode(132, 2n, 6, 0, false)
-  const edge = 240
+  writeNode(196, 2n, 6, 0, false)
+  const edge = 368
   graphView.setBigUint64(edge, 3n, true)
   graphView.setBigUint64(edge + 8, 1n, true)
   graphView.setBigUint64(edge + 16, 2n, true)
@@ -1115,7 +1115,7 @@ test('the production Wasm graph bridge renders curved fades and silence after a 
 
   expect(exports.daw_audio_core_wasm_graph_initialize_planar(48_000, 4, 1, 2, 1)).toBe(0)
 
-  const graph = new Uint8Array(24 + 2 * 108 + 48)
+  const graph = new Uint8Array(24 + 2 * 172 + 48)
   const graphView = new DataView(graph.buffer)
   graphView.setUint32(0, 2, true)
   graphView.setUint32(4, 1, true)
@@ -1125,15 +1125,15 @@ test('the production Wasm graph bridge renders curved fades and silence after a 
   graphView.setUint32(32, 1, true)
   graphView.setUint32(36, 2, true)
   graphView.setUint32(40, 2, true)
-  graphView.setBigUint64(132, 2n, true)
-  graphView.setUint32(140, 6, true)
-  graphView.setUint32(144, 2, true)
-  graphView.setUint32(148, 2, true)
-  graphView.setBigUint64(240, 3n, true)
-  graphView.setBigUint64(248, 1n, true)
-  graphView.setBigUint64(256, 2n, true)
-  graphView.setFloat32(272, 1, true)
-  graphView.setUint32(276, 3, true)
+  graphView.setBigUint64(196, 2n, true)
+  graphView.setUint32(204, 6, true)
+  graphView.setUint32(208, 2, true)
+  graphView.setUint32(212, 2, true)
+  graphView.setBigUint64(368, 3n, true)
+  graphView.setBigUint64(376, 1n, true)
+  graphView.setBigUint64(384, 2n, true)
+  graphView.setFloat32(400, 1, true)
+  graphView.setUint32(404, 3, true)
 
   const assetFrames = 8
   const processFrames = 4
@@ -1221,7 +1221,7 @@ test('the Wasm graph bridge renders asset-backed sampler voices', async () => {
   }
 
   expect(exports.daw_audio_core_wasm_graph_initialize_planar(48_000, 4, 1, 2, 1)).toBe(0)
-  const graph = new Uint8Array(24 + 2 * 108 + 48)
+  const graph = new Uint8Array(24 + 2 * 172 + 48)
   const graphView = new DataView(graph.buffer)
   graphView.setUint32(0, 2, true)
   graphView.setUint32(4, 1, true)
@@ -1235,15 +1235,15 @@ test('the Wasm graph bridge renders asset-backed sampler voices', async () => {
   graphView.setUint32(56, 1, true)
   graphView.setUint32(60, 2, true)
   graphView.setUint32(64, 0, true)
-  graphView.setBigUint64(132, 2n, true)
-  graphView.setUint32(140, 6, true)
-  graphView.setUint32(144, 2, true)
-  graphView.setUint32(148, 2, true)
-  graphView.setBigUint64(240, 3n, true)
-  graphView.setBigUint64(248, 1n, true)
-  graphView.setBigUint64(256, 2n, true)
-  graphView.setFloat32(272, 1, true)
-  graphView.setUint32(276, 3, true)
+  graphView.setBigUint64(196, 2n, true)
+  graphView.setUint32(204, 6, true)
+  graphView.setUint32(208, 2, true)
+  graphView.setUint32(212, 2, true)
+  graphView.setBigUint64(368, 3n, true)
+  graphView.setBigUint64(376, 1n, true)
+  graphView.setBigUint64(384, 2n, true)
+  graphView.setFloat32(400, 1, true)
+  graphView.setUint32(404, 3, true)
   const allocation = exports.malloc(graph.byteLength + 4 * 4 + 4 + 8 + 96 + 104 + 8 * 4 + 52)
 
   if (allocation === 0) throw new Error('Could not allocate sampler bridge fixture.')
@@ -1379,16 +1379,16 @@ test('the shared graph fixtures execute through the bounded Wasm runner', async 
         const graphView = new DataView(fixture.graph.buffer, fixture.graph.byteOffset, fixture.graph.byteLength)
         const nodeCount = graphView.getUint32(8, true)
         const edgeCount = graphView.getUint32(12, true)
-        const processorOffset = 24 + nodeCount * 132 + edgeCount * 48
+        const processorOffset = 24 + nodeCount * 196 + edgeCount * 48
         const processorNodeId = graphView.getBigUint64(processorOffset, true)
 
         const processorNodeIndex = Array.from({ length: nodeCount }, (_, index) => index)
-          .find((index) => graphView.getBigUint64(24 + index * 132, true) === processorNodeId)
+          .find((index) => graphView.getBigUint64(24 + index * 196, true) === processorNodeId)
 
         if (processorNodeIndex === undefined) throw new Error(`${fixture.name} processor node is unavailable.`)
         expect(graphView.getUint32(processorOffset + 40, true)).toBe(fixture.expectedLatencyFrames ?? 0)
         expect(graphView.getUint32(processorOffset + 44, true)).toBe(fixture.expectedTailFrames ?? 0)
-        expect(graphView.getUint32(24 + processorNodeIndex * 132 + 24, true)).toBe(fixture.expectedLatencyFrames ?? 0)
+        expect(graphView.getUint32(24 + processorNodeIndex * 196 + 24, true)).toBe(fixture.expectedLatencyFrames ?? 0)
       }
 
       const output = Array.from({ length: fixture.channelCount }, (_, channel) =>
@@ -1617,7 +1617,7 @@ test('the shared graph fixture wire preserves portable tap, latency, and PDC dec
   if (!fixture) throw new Error('The topology fixture is unavailable.')
   const graph = fixture.graph
   const view = new DataView(graph.buffer, graph.byteOffset, graph.byteLength)
-  const nodeBytes = 132
+  const nodeBytes = 196
   const edgeOffset = 24 + 6 * nodeBytes
 
   expect(view.getUint32(24 + nodeBytes + 24, true)).toBe(2)

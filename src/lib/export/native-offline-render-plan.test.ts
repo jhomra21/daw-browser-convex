@@ -1316,11 +1316,11 @@ test('exports a sidechain route to the compressor by its instance id', () => {
     projectGeneration: 1,
   })
 
-  // After the 12-byte frame header and the 24-byte envelope header come the nodes (132 bytes), edges (48), then processors (48 + state).
+  // After the 12-byte frame header and the 24-byte envelope header come the nodes (196 bytes), edges (48), then processors (48 + state).
   const view = new DataView(plan.graph.buffer, plan.graph.byteOffset, plan.graph.byteLength)
   const nodeCount = view.getUint32(12 + 8, true)
   const edgeCount = view.getUint32(12 + 12, true)
-  const edgesAt = 12 + 24 + nodeCount * 132
+  const edgesAt = 12 + 24 + nodeCount * 196
   const processorsAt = edgesAt + edgeCount * 48
 
   const sidechainTargets = Array.from({ length: edgeCount }, (_, index) => edgesAt + index * 48)

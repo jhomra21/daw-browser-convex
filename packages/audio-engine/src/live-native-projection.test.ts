@@ -144,7 +144,8 @@ test('r3 multi-track shared-sample projection preserves fixed pre-r2 output and 
   // states grew from 88 to 92 bytes with Good interpolation (offset 88, 0 to 1); the two samplers' default filter Q is 0.7071 (a
   // Butterworth low-pass, the Resonance default since params v4) in place of 0.7; the granular state grew from 60 to 112 bytes (volume,
   // envelope, key follow and velocity in params v2; Jitter, Scan, Spray in seconds and Hi-Quality in v3), then its window kind (u32 0, Hann, at offset 20) became the float32 Shape (0.5, the Hann
-  // middle) with the size unchanged; the asset hash is unchanged.
+  // middle) with the size unchanged; the asset hash is unchanged. The JSON hashes changed once more: the sampler and granular states now
+  // carry their declared automation targets (14 and 18 entries) and the synth state 15 more; the native instrument bytes are unchanged.
   for (const mode of [undefined, 'metadata'] satisfies readonly (undefined | 'metadata')[]) {
     const result = compileLiveNativeProjection({ tracks, fx: localizeInstrumentFx(fx), bpm: 120, sampleRateHz: 48000,
       revision: 1, epoch: 1, firstSequence: 1, instrumentRegionMode: mode })
@@ -157,8 +158,8 @@ test('r3 multi-track shared-sample projection preserves fixed pre-r2 output and 
     expect(result.assets).toHaveLength(3)
     expect(nativeBytes.byteLength).toBe(1096)
     expect(new Bun.CryptoHasher('sha256').update(JSON.stringify(result)).digest('hex')).toBe(mode === 'metadata'
-      ? 'fe06e91d3f504ed59a4146356e33e6dad8ae27b06624905f6643c86623f6c37c'
-      : 'c157a4a0b494d934c128786214adb1caa0d21c8ae8a60b6bdfb44273ef048fd1')
+      ? '299d069f23962a74571cd33e5a25ac6e0ee0ae99bfcbe595d35d133553f771a9'
+      : '5836d8ccf7bec99c90e27f63c38000cbec0da1f10dbe847c4aef3eea0d49bc7a')
     expect(Buffer.from(nativeBytes).toString('base64')).toBe('BQAAAEnReLUH/9gIAgAAAFwAAABoAAAAAAAAAAEAAAABAAAAAACgQAAAyEIAAIA/AADwQgEAAAAAAAAAAECcRoEENT8AAAAAAACgQAAAFkMAAAAAAAAWQwAAAAAAAKBAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAAQAAAAEAAAAAAAAAfwAAAAEAAAB/AAAAPAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAADAEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVEj+1BweVCAQAAABwAAAAAAAAAAAAAAABAAAAAQAAAAEAAAABAAAAQAAAAAAAAD8AAAAAAACgQgAAQEEAAAA/zcxMPQAAAAAAAAAAAAAAPzwAAAAAAAAAAACAPwAAyEIAAIA/AABIQgAAgD8AAIA/AAAAAAAAAAAAAIA/AACAPgEAAAABAAAAJvU7tQd/kQgDAAAAXAAAAGgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAgD8AAMBAAAAAAAAAAAAAQJxGMzMzPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAQAAAAEAAAABAAAAAQAAACQAAAAkAAAAAQAAAH8AAAAkAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAMASAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAIB/AACWQwAAAAAAAAAAAQAAADDMeLUH/NgIAgAAAFwAAABoAAAAAAAAAAEAAAABAAAAAACgQAAAyEIAAIA/AADwQgEAAAAAAAAAAECcRoEENT8AAAAAAACgQAAAFkMAAAAAAAAWQwAAAAAAAKBAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAAgAAAAEAAAAAAAAAfwAAAAEAAAB/AAAAPAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAADAEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC5QCk111KjfwEAAAAQAQAAAAAAAAAAAAABAAAAbDFBowEAAAACAAAAMzMzPwAAAAAAAAAAAADgwAEAAAACAAAAZmbmPgAAAAAAAAAAAADgQAAAAAAAAIA+AQAAAAAAAAAAgDtGAAAAAAAAAAAAAAAAAACgQAAAFkMAAAAAAAAWQwAAoEAAAMhCzcxMPwAA8EIAAAAAAAAAAAAAoEAAAAAAAAAAAAAAAAAAAAAAzcxMPwAAAAAAAAAAAACgQQAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAPwAAAD8AAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEABAAAAAAAAAA==')
     expect(new Bun.CryptoHasher('sha256').update(JSON.stringify(assets)).digest('hex')).toBe('cab941814c37c6af6fffd2a9c187bce1aa4dd245fa62760aac42b8421ed25778')
   }

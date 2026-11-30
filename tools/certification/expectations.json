@@ -35,13 +35,13 @@
    "tools/acceptance/ae-08-processor-state-fuzz-hook.ts": "2f4995c0ee6ed2683081a39728799649039a329b5642510503e43b3cb6b7e481",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-commit.ts": null,
    "tools/acceptance/device-control-cost.browser.test.ts": "96127fbb6d3d4d8c202abb7b2913c413368212b88440e4ef9633c12017d8a823",
-   "src/lib/instrument-buffer-sync.test.ts": "b4a3dc0061c3ecb4c80269f91960c95a59a260e748ee22af5b48650cdded1b7d",
+   "src/lib/instrument-buffer-sync.test.ts": "2cf49e76058bdaddcff76314c502c20328e2fee5986dde762afe5bbb3cbc8ce8",
    "src/components/timeline/parameter-gesture-owner.ts": "c1508853dec2cbcdd350b27ea5e50861e15acbe2a814f916c13bf140b46c5b48",
    "src/components/timeline/create-persisted-effect-state.ts": "200343a8ef20a412aabdef8c0e8c057cb9e96b0b42db9487e337448de800628d",
-   "src/components/timeline/create-effects-panel-state.ts": "312bc3ffec6a189d2fd8d79e0b8e4ba0a077612959ca6ef3caf6b0b4a546cfb0",
+   "src/components/timeline/create-effects-panel-state.ts": "758417d18dd9c607c74156dc30780836ff76ecbc60f742992107b6e87243a0dc",
    "src/components/timeline/create-effects-panel-controller.ts": "91c61ab86293341896c946a8f2f32b83e1d360ebdd49f68583b7a21d24d93fb0",
    "src/lib/portable-browser-playback-controller.ts": "64bfb604a7311832d5658c9cc38540dc2936ee0aade6429f22137c62b3e89b48",
-   "src/components/effects/Sampler.tsx": "68db164d87ad9aeb5c55daf8002191166abcbe49e8963e4c49c0a63265ef90fb",
+   "src/components/effects/Sampler.tsx": "b5cb0a940c6d1a9068d01aa31d106ec7366a7c815735d1753f4792a51a1c4542",
    "src/components/effects/Granular.tsx": "17b9f1ae3b65e6f3ceb97dd4473bf1b6b24571be19cd4c92406788964fb23937",
    "src/lib/when-number.ts": "3e57f1361e8651d60c0be138c61db9577c7179f689b0b47607770536e6eb44e5",
    "tools/acceptance/device-control-cost.browser-runtime.tsx": "ce527cebd2eea259c903b54da7d6391aa4aa9e41073924899b6068b56be22b7d",
@@ -3601,7 +3601,7 @@
     "exit": 0,
     "files": {
      "results.json": "fdd763e49c039538fb9b144866819cab0d3a1c3a93afcfeeea6cc46e562ab178",
-     "engine-controls.json": "16d622a6c763691736b22a45c7fdff5e1e1c8255750c862fa5fdbc1afabb2c47",
+     "engine-controls.json": "e838e07a7e6e78f2f3f4199c293d775220071a578deca75f2927ba2bae939212",
      "README.md": "ad2dc7449945b1d97e34e3cce18f1205ed10044606ca78937878041d394b6c45"
     }
    }
@@ -3629,7 +3629,7 @@
     "exit": 0,
     "files": {
      "results.json": "fdd763e49c039538fb9b144866819cab0d3a1c3a93afcfeeea6cc46e562ab178",
-     "engine-controls.json": "16d622a6c763691736b22a45c7fdff5e1e1c8255750c862fa5fdbc1afabb2c47",
+     "engine-controls.json": "e838e07a7e6e78f2f3f4199c293d775220071a578deca75f2927ba2bae939212",
      "README.md": "ad2dc7449945b1d97e34e3cce18f1205ed10044606ca78937878041d394b6c45"
     }
    }

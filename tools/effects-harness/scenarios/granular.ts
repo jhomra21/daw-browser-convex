@@ -30,9 +30,12 @@ const levelSpread: Scenario = {
         const granular = instruments.granular(asset, { grainSizeMs, densityHz })
         const output = await h.renderInstrument(granular, { frames: 3 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }] })
         const level = rmsDb(output[0], h.rate, 3 * h.rate)
-        if (densityHz * grainSizeMs / 1000 >= 1) overlapping.push(level)
         const peakAboveSource = linearToDb(peakAbs(output[0]) / sourcePeak)
-        if (densityHz * grainSizeMs / 1000 < 1) sparsePeakAboveSource = Math.max(sparsePeakAboveSource, peakAboveSource)
+        const overlaps = densityHz * grainSizeMs / 1000 >= 1
+
+        if (overlaps) overlapping.push(level)
+        else sparsePeakAboveSource = Math.max(sparsePeakAboveSource, peakAboveSource)
+
         h.info(`RMS, grain ${grainSizeMs} ms, density ${densityHz} Hz`, level, 'dBFS')
         h.info(`Peak above the source, grain ${grainSizeMs} ms, density ${densityHz} Hz`, peakAboveSource, 'dB')
 

@@ -306,6 +306,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
       const cachePin = kind === 'granular' ? cache?.pin(key) : undefined
 
       if (pin) held.set(key, { release: () => { cachePin?.release(); pin.release() } })
+      else cachePin?.release()
     }
   }
 

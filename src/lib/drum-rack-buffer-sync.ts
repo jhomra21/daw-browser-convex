@@ -283,6 +283,8 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     nativePreparation.delete(trackId)
     missingSampleErrors.delete(trackId)
     syncErrors.delete(trackId)
+
+    for (const pin of referencePins.get(trackId)?.values() ?? []) pin.release()
     referencePins.delete(trackId)
     regionCaches.delete(trackId)
     cacheProjects.delete(trackId)

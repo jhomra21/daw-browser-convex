@@ -56,10 +56,15 @@ const noteOrder = (
 
   const notes = [...byPitch.values()]
   const sorted = notes.toSorted((a, b) => a.pitch - b.pitch)
+
+  if (sorted.length < 2) return sorted
+
   const reversed = sorted.toReversed()
-  const centerOutward = sorted.toSorted((a, b) => Math.abs(a.pitch - ((sorted[0]?.pitch ?? 0) + (sorted.at(-1)?.pitch ?? 0)) / 2) - Math.abs(b.pitch - ((sorted[0]?.pitch ?? 0) + (sorted.at(-1)?.pitch ?? 0)) / 2))
-  const interleave = (low: readonly ArpeggiatorHeldNote[], high: readonly ArpeggiatorHeldNote[]) => low.flatMap((note, index) => [note, high[index]]).filter((note): note is ArpeggiatorHeldNote => note !== undefined)
   const unique = (sequence: readonly ArpeggiatorHeldNote[]) => sequence.filter((note, index) => sequence.findIndex((candidate) => candidate.pitch === note.pitch) === index)
+  const interleave = (low: readonly ArpeggiatorHeldNote[], high: readonly ArpeggiatorHeldNote[]) => low.flatMap((note, index) => [note, high[index]]).filter((note): note is ArpeggiatorHeldNote => note !== undefined)
+  const extremesInward = interleave(sorted, reversed)
+  const converge = unique(extremesInward)
+  const highest = sorted.at(-1)
 
   const shuffle = (input: readonly ArpeggiatorHeldNote[]) => {
     const output = [...input]
@@ -100,13 +105,19 @@ const noteOrder = (
     case 'downup': return [...reversed, ...sorted.slice(1)]
     case 'up-and-down': return [...sorted, ...reversed]
     case 'down-and-up': return [...reversed, ...sorted]
-    case 'converge': return unique(interleave(sorted, reversed))
-    case 'diverge': return unique(interleave(centerOutward, centerOutward.toReversed()))
-    case 'con-and-diverge': return unique([...interleave(sorted, reversed), ...interleave(centerOutward, centerOutward.toReversed())])
-    case 'pinky-up': return [...sorted.slice(1), sorted[0]].filter((note): note is ArpeggiatorHeldNote => note !== undefined)
-    case 'pinky-updown': return [...sorted.slice(1), sorted[0], ...sorted.slice(1).toReversed()].filter((note): note is ArpeggiatorHeldNote => note !== undefined)
-    case 'thumb-up': return [sorted[0], ...sorted.slice(1).toReversed()].filter((note): note is ArpeggiatorHeldNote => note !== undefined)
-    case 'thumb-updown': return [sorted[0], ...sorted.slice(1).toReversed(), ...sorted.slice(1)].filter((note): note is ArpeggiatorHeldNote => note !== undefined)
+    case 'converge': return converge
+    case 'diverge': return converge.toReversed()
+    case 'con-and-diverge': return [...converge, ...converge.toReversed().slice(1, -1)]
+    case 'pinky-up': return sorted.slice(0, -1).flatMap((note) => highest === undefined ? [note] : [note, highest])
+    case 'pinky-updown': return [
+      ...sorted.slice(0, -1).flatMap((note) => highest === undefined ? [note] : [note, highest]),
+      ...sorted.slice(1, -2).toReversed().flatMap((note) => highest === undefined ? [note] : [note, highest]),
+    ]
+    case 'thumb-up': return sorted.slice(1).flatMap((note) => sorted[0] === undefined ? [note] : [sorted[0], note])
+    case 'thumb-updown': return [
+      ...sorted.slice(1).flatMap((note) => sorted[0] === undefined ? [note] : [sorted[0], note]),
+      ...sorted.slice(2, -1).toReversed().flatMap((note) => sorted[0] === undefined ? [note] : [sorted[0], note]),
+    ]
     case 'play-order': return [...notes]
     case 'chord-trigger': return [...notes]
     case 'up':

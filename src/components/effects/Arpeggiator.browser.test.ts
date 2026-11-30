@@ -10,13 +10,16 @@ test('the Arpeggiator panel renders its style, rate and transposition controls',
 
   const { results, data } = await runServedBrowserFixture(new URL('./Arpeggiator.browser-runtime.tsx', import.meta.url), {
     styled: true,
-    shots: { selector: '#arp-host', directory: outputDirectory, sections: ['default'] },
+    shots: { selector: '#arp-host', directory: outputDirectory, sections: ['default', 'velocity-beat'] },
   })
 
   expect(data).toBeNull()
   expect(results).toEqual({
     'style chooser is visible': true,
+    'style navigation is accessibly named': true,
     'rate selector is visible': true,
     'distance and steps are exposed': true,
+    'interval is hidden unless retrigger is Beat': true,
+    'velocity controls are hidden unless Velocity is on': true,
   })
 })

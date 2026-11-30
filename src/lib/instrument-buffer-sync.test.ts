@@ -4401,19 +4401,19 @@ test("applies the sync again after another track took the memory of a region no 
 });
 
 test("a parameter-only sync keeps its region and engine buffer when another track needs the memory", async () => {
-    const { engine, sync, firstZone, firstParams, secondParams, load } = createEvictionFixture();
-    await load("evicted-track-a", firstParams, "instance-a");
-    const changed = { ...firstParams, zones: [{ ...firstZone, gain: 0.5 }] };
-    await sync.syncTrack(engine, "evicted-track-a", changed, "instance-a");
-    expect(engine.samplerBufferIds("evicted-track-a")).toEqual([firstZone.id]);
-    await expect(load("evicted-track-b", secondParams, "instance-b")).rejects.toThrow("Not enough sample memory");
+  const { engine, sync, firstZone, firstParams, secondParams, load } = createEvictionFixture();
+  await load("evicted-track-a", firstParams, "instance-a");
+  const changed = { ...firstParams, zones: [{ ...firstZone, gain: 0.5 }] };
+  await sync.syncTrack(engine, "evicted-track-a", changed, "instance-a");
+  expect(engine.samplerBufferIds("evicted-track-a")).toEqual([firstZone.id]);
+  await expect(load("evicted-track-b", secondParams, "instance-b")).rejects.toThrow("Not enough sample memory");
 
-    expect(sync.getStatus("evicted-track-a").totalBytes).toBe(4);
-    expect(engine.samplerBufferIds("evicted-track-a")).toEqual([firstZone.id]);
-    expect(sync.getStatus("evicted-track-a").zones.get(firstZone.id)).toBe("ready");
-    expect(await sync.syncTrack(engine, "evicted-track-a", { ...changed }, "instance-a")).toBe("skipped");
-    sync.dispose();
-  });
+  expect(sync.getStatus("evicted-track-a").totalBytes).toBe(4);
+  expect(engine.samplerBufferIds("evicted-track-a")).toEqual([firstZone.id]);
+  expect(sync.getStatus("evicted-track-a").zones.get(firstZone.id)).toBe("ready");
+  expect(await sync.syncTrack(engine, "evicted-track-a", { ...changed }, "instance-a")).toBe("skipped");
+  sync.dispose();
+});
 
 test("a cached sampler load joined by an equal request resolves superseded for both when the track is cleared", async () => {
   const buffer = new TestAudioBuffer();

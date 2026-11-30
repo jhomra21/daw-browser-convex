@@ -465,6 +465,8 @@ export type AudioCoreGranularState = {
   scanSpeed?: number
   scanDistance?: number
   scanLoop?: boolean
+  // Band-limits a grain that reads faster than the source (a pitch up) before the Hermite read; off, it is read with the Hermite only.
+  hiQuality?: boolean
   // A note's pitch is measured from the root note by Key; the level is the volume, the note's envelope and, by Vel > Vol, its velocity.
   rootNote?: number
   volumeDb?: number
@@ -708,7 +710,7 @@ export const encodeAudioCoreInstrumentState = (
   }
 
   if (state.kind === 'granular') {
-    const output = new Uint8Array(108)
+    const output = new Uint8Array(112)
     const view = new DataView(output.buffer)
     view.setUint32(0, state.version, true)
     view.setBigUint64(4, state.assetId === '' ? 0n : resolveAssetHandle(state.assetId), true)
@@ -726,6 +728,7 @@ export const encodeAudioCoreInstrumentState = (
     view.setFloat32(96, state.scanSpeed ?? 1, true)
     view.setFloat32(100, state.scanDistance ?? 0.25, true)
     view.setUint32(104, state.scanLoop === false ? 0 : 1, true)
+    view.setUint32(108, state.hiQuality === false ? 0 : 1, true)
 
     return { state: output }
   }
@@ -780,7 +783,7 @@ export const encodeAudioCoreInstrumentState = (
 
 export const isAudioCoreGranularState = <Value>(value: Value): value is Value & AudioCoreGranularState =>
   isRecord(value)
-  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'windowShape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'jitter', 'scan', 'scanSpeed', 'scanDistance', 'scanLoop', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
+  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'windowShape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'jitter', 'scan', 'scanSpeed', 'scanDistance', 'scanLoop', 'hiQuality', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
   && value.version === audioCoreContractVersion
   && value.kind === 'granular'
   && isJsonNumber(value.voiceCapacity) && Number.isSafeInteger(value.voiceCapacity) && value.voiceCapacity >= 1 && value.voiceCapacity <= audioCoreMaxInstrumentVoices
@@ -802,6 +805,7 @@ export const isAudioCoreGranularState = <Value>(value: Value): value is Value & 
   && (value.scanSpeed === undefined || isBoundedFloat(value.scanSpeed, 0, 4))
   && (value.scanDistance === undefined || isBoundedFloat(value.scanDistance, 0, 1))
   && (value.scanLoop === undefined || isJsonBoolean(value.scanLoop))
+  && (value.hiQuality === undefined || isJsonBoolean(value.hiQuality))
   && (value.rootNote === undefined || (isFiniteNumber(value.rootNote) && Number.isInteger(value.rootNote) && value.rootNote >= 0 && value.rootNote <= 127))
   && (value.volumeDb === undefined || isBoundedFloat(value.volumeDb, -60, 12))
   && (value.ampAttackMs === undefined || isBoundedFloat(value.ampAttackMs, 0, 60_000))

@@ -10091,7 +10091,7 @@ void fill_padding(HeldRig &rig, const unsigned char byte) {
     std::memset(reinterpret_cast<unsigned char *>(&state) + from, byte, to - from);
   };
   fill(rig.granular, offsetof(daw_audio_granular_state, version) + sizeof(uint32_t), offsetof(daw_audio_granular_state, asset));
-  fill(rig.granular, offsetof(daw_audio_granular_state, scan_loop) + sizeof(uint32_t), sizeof(daw_audio_granular_state));
+  fill(rig.granular, offsetof(daw_audio_granular_state, hi_quality) + sizeof(uint32_t), sizeof(daw_audio_granular_state));
 }
 
 // A drag of one continuous value keeps the instrument and slews, whatever the padding of each published state holds: the

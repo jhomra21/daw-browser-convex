@@ -96,6 +96,15 @@ const run = async () => {
   scenarios['scan-checkbox-writes-scan-only'] = current.scan === true && writes.length === writesBeforeScan + 1
     && Object.keys(writes[writes.length - 1] ?? {}).join() === 'scan'
 
+  // Hi-Quality starts on and one click writes it off, alone.
+  const qualityBox = [...host.querySelectorAll<HTMLLabelElement>('label')].find((label) => label.textContent?.trim() === 'Hi-Quality')?.querySelector('input')
+  const writesBeforeQuality = writes.length
+  const qualityStartedOn = qualityBox?.checked === true
+  qualityBox?.click()
+  await settle()
+  scenarios['hi-quality-starts-on-and-checkbox-writes-it-alone'] = qualityStartedOn && current.hiQuality === false && writes.length === writesBeforeQuality + 1
+    && Object.keys(writes[writes.length - 1] ?? {}).join() === 'hiQuality'
+
   // The knobs show the values the params hold.
   scenarios['knobs-show-the-written-values'] = knob('Volume').getAttribute('aria-valuenow') === '12'
     && knob('Key').getAttribute('aria-valuenow') === '0' && knob('Velocity to volume').getAttribute('aria-valuenow') === '0'

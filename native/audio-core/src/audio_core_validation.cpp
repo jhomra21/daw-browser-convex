@@ -97,7 +97,7 @@ bool valid_granular_state(Core &core, const daw_audio_granular_state &state) {
     && std::isfinite(state.amp_release_ms) && state.amp_release_ms >= 0.0F && state.amp_release_ms <= 60000.0F
     && std::isfinite(state.key_follow) && state.key_follow >= 0.0F && state.key_follow <= 1.0F
     && std::isfinite(state.velocity_to_volume) && state.velocity_to_volume >= 0.0F && state.velocity_to_volume <= 1.0F
-    && std::isfinite(state.jitter) && state.jitter >= 0.0F && state.jitter <= 1.0F && state.scan <= 1 && state.scan_loop <= 1
+    && std::isfinite(state.jitter) && state.jitter >= 0.0F && state.jitter <= 1.0F && state.scan <= 1 && state.scan_loop <= 1 && state.hi_quality <= 1
     && std::isfinite(state.scan_speed) && state.scan_speed >= 0.0F && state.scan_speed <= 4.0F
     && std::isfinite(state.scan_distance) && state.scan_distance >= 0.0F && state.scan_distance <= 1.0F;
 }

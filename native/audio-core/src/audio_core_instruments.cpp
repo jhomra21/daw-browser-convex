@@ -518,6 +518,23 @@ void fold_head(double &cursor, double &step, double last) {
   }
 }
 
+// A head that reads faster than the source (a pitch up, or a source above the core's rate) folds the source content above half the
+// output rate / step back below it. Up to a step of 7/6 the fold lands above 20 kHz, out of the audible band, and the Hermite reads on.
+// Past it the head is band-limited first: a windowed sinc stretched by the step so its cutoff sits at half the output rate and nothing
+// above it folds (it stretches up to four times, two octaves; past that the cutoff stays there). Taps off the source read zero.
+constexpr double kBandLimitedStep = 7.0 / 6.0;
+// A kernel index is kept in 1/65536 of a table entry: a tap's entry and the weight between two entries come from integer shifts, and
+// no float is converted to an integer per tap.
+constexpr uint32_t kIndexBits = 16;
+
+GranularBandLimit band_limit_of(const dsp::SincKernel &kernel, double step) {
+  const double speed = std::fabs(step);
+  if (speed <= kBandLimitedStep) return {};
+  const float stretch = static_cast<float>(std::min(speed, static_cast<double>(dsp::kSincMaxStretch)));
+  const float index_scale = static_cast<float>(dsp::kSincPhases << kIndexBits) / stretch;
+  return {static_cast<int32_t>(std::ceil(static_cast<float>(kernel.half_width) * stretch)), index_scale, static_cast<uint32_t>(index_scale)};
+}
+
 // How far Spread moves the playback of the left and right grain (cents each way, and the part of a grain's source length they start
 // apart by).
 constexpr double kGranularSpreadDetuneCents = 12.0;
@@ -570,7 +587,10 @@ void spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, con
     .split = state.stereo_spread > 0.0F,
     .active = true,
   };
-  for (size_t head = 0; head < grain->cursor.size(); ++head) fold_head(grain->cursor[head], grain->step[head], last);
+  for (size_t head = 0; head < grain->cursor.size(); ++head) {
+    fold_head(grain->cursor[head], grain->step[head], last);
+    if (state.hi_quality != 0) grain->band[head] = band_limit_of(core.sinc_kernels.granular, grain->step[head]);
+  }
 }
 
 // The planes a grain reads, with what a read needs to stay inside them.
@@ -579,7 +599,6 @@ struct GrainSource {
   uint32_t channels;
   int64_t last;
   const dsp::SincKernel *kernel;
-  dsp::SincRegion region;
 };
 
 // 4-point, 3rd-order Hermite (Niemitalo, "Polynomial Interpolators for High-Quality Resampling", the x-form of the Catmull-Rom spline)
@@ -609,35 +628,89 @@ float read_hermite(const float *plane, double cursor, int64_t last) {
   return ((cubic * fraction + curve) * fraction + slope) * fraction + now;
 }
 
-// A head that reads faster than the source (a pitch up, or a source above the core's rate) folds the source content above half the
-// output rate / step back below it. Up to a step of 7/6 the fold lands above 20 kHz, out of the audible band, and the Hermite reads on.
-// Past it the head is band-limited first: the Best windowed-sinc of the Sampler, stretched by the step so its cutoff sits at half the
-// output rate and nothing above it folds (it stretches up to four times, two octaves; past that the cutoff stays there).
-constexpr double kBandLimitedStep = 7.0 / 6.0;
+// What the taps of a head have summed: the weights, and the weighted frames of each plane.
+struct TapSums {
+  float weights = 0.0F;
+  float left = 0.0F;
+  float right = 0.0F;
+};
+
+// The taps run outward from the position on both sides: the ones at and before `centre` (a frame each tap further back) and the ones
+// after it. The kernel index of a tap starts at `index` and grows by the band limit's step per tap. Both sides run `reach` taps and
+// advance together, so their sums do not wait on one another. A tap off the source (a frame before 0 or past `last`) carries its weight
+// into the level and reads silence.
+template <bool Checked, bool Stereo>
+struct Taps {
+  const float *table;
+  const float *left_plane;
+  const float *right_plane;
+  int64_t last;
+
+  void add(TapSums &sums, int64_t frame, uint32_t index) const {
+    const uint32_t entry = index >> kIndexBits;
+    const float *const pair = table + 2 * entry;
+    const float weight = pair[0] + pair[1] * static_cast<float>(index & ((1U << kIndexBits) - 1));
+    sums.weights += weight;
+    if (!Checked || (frame >= 0 && frame <= last)) {
+      sums.left += weight * left_plane[frame];
+      if (Stereo) sums.right += weight * right_plane[frame];
+    }
+  }
+
+  TapSums sum(int64_t centre, const GranularBandLimit &band, uint32_t before_index, uint32_t after_index) const {
+    TapSums before;
+    TapSums after;
+    for (int32_t tap = 0; tap < band.reach; ++tap, before_index += band.index_step, after_index += band.index_step) {
+      add(before, centre - tap, before_index);
+      add(after, centre + 1 + tap, after_index);
+    }
+    return {before.weights + after.weights, before.left + after.left, before.right + after.right};
+  }
+};
+
+// The head at `cursor` of two planes (one plane twice for a mono read), through the kernel stretched to its band limit. Every weight
+// counts toward the level, so a head near an end of the source fades as its taps run off it.
+void read_band_limited(
+  const dsp::SincKernel &kernel, const float *left_plane, const float *right_plane, double cursor, const GranularBandLimit &band, int64_t last,
+  float *pair) {
+  const int64_t centre = static_cast<int64_t>(cursor);
+  const float fraction = static_cast<float>(cursor - static_cast<double>(centre));
+  // The tap at the centre frame sits `fraction` frames from the position, the one after it `1 - fraction`.
+  const uint32_t before_index = static_cast<uint32_t>(fraction * band.index_scale);
+  const uint32_t after_index = static_cast<uint32_t>((1.0F - fraction) * band.index_scale);
+  const bool inside = centre - band.reach + 1 >= 0 && centre + band.reach <= last;
+  const auto sum = [&](const auto &taps) { return taps.sum(centre, band, before_index, after_index); };
+  const bool stereo = left_plane != right_plane;
+  const TapSums sums = inside
+    ? (stereo ? sum(Taps<false, true>{kernel.table, left_plane, right_plane, last}) : sum(Taps<false, false>{kernel.table, left_plane, right_plane, last}))
+    : (stereo ? sum(Taps<true, true>{kernel.table, left_plane, right_plane, last}) : sum(Taps<true, false>{kernel.table, left_plane, right_plane, last}));
+  const float scale_back = sums.weights > 1e-6F ? 1.0F / sums.weights : 0.0F;
+  pair[0] = sums.left * scale_back;
+  pair[1] = stereo ? sums.right * scale_back : pair[0];
+}
 
 void read_grain(const GrainSource &source, const GranularGrain &grain, float *output) {
-  const auto read = [&source](const float *plane, double cursor, double step, float *pair) {
-    if (std::fabs(step) > kBandLimitedStep) {
-      const float *const planes[1]{plane};
-      dsp::read_sinc(*source.kernel, planes, 1, cursor, std::fabs(step), source.region, pair);
-    } else {
-      pair[0] = read_hermite(plane, cursor, source.last);
-    }
-  };
+  const float *const left_plane = source.planes[0];
+  const float *const right_plane = source.channels > 1 ? source.planes[1] : left_plane;
   float pair[2];
   if (grain.split) {
     for (uint32_t channel = 0; channel < 2; ++channel) {
-      read(source.planes[channel], grain.cursor[channel], grain.step[channel], pair);
-      output[channel] = pair[0];
+      const float *const plane = source.planes[channel];
+      if (grain.band[channel].reach > 0) {
+        read_band_limited(*source.kernel, plane, plane, grain.cursor[channel], grain.band[channel], source.last, pair);
+        output[channel] = pair[0];
+      } else {
+        output[channel] = read_hermite(plane, grain.cursor[channel], source.last);
+      }
     }
     return;
   }
-  if (std::fabs(grain.step[0]) > kBandLimitedStep) {
-    dsp::read_sinc(*source.kernel, source.planes.data(), source.channels, grain.cursor[0], std::fabs(grain.step[0]), source.region, output);
+  if (grain.band[0].reach > 0) {
+    read_band_limited(*source.kernel, left_plane, right_plane, grain.cursor[0], grain.band[0], source.last, output);
     return;
   }
-  output[0] = read_hermite(source.planes[0], grain.cursor[0], source.last);
-  output[1] = source.channels > 1 ? read_hermite(source.planes[1], grain.cursor[0], source.last) : output[0];
+  output[0] = read_hermite(left_plane, grain.cursor[0], source.last);
+  output[1] = source.channels > 1 ? read_hermite(right_plane, grain.cursor[0], source.last) : output[0];
 }
 }  // namespace
 
@@ -851,8 +924,7 @@ void render_granular_instrument_frame(
     .planes = {asset->planes[0], asset->planes[right_channel]},
     .channels = asset->channel_count > 1 ? 2U : 1U,
     .last = static_cast<int64_t>(asset->frame_count) - 1,
-    .kernel = &core.sinc_kernels.best,
-    .region = {.start = 0, .end = static_cast<int64_t>(asset->frame_count)},
+    .kernel = &core.sinc_kernels.granular,
   };
   const auto &window = core.granular_windows.tables[state.window_shape];
   for (uint32_t index = 0; index < state.max_grains; ++index) {

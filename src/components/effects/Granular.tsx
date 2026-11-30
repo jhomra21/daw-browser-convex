@@ -79,6 +79,7 @@ const Granular: Component<GranularProps> = (props) => {
           <label class="flex items-center gap-1"><input type="checkbox" checked={props.params.freeze} onChange={(event) => props.onUpdate({ freeze: event.currentTarget.checked })} /> Freeze</label>
           <label class="flex items-center gap-1"><input type="checkbox" checked={props.params.scan} onChange={(event) => props.onUpdate({ scan: event.currentTarget.checked })} /> Scan</label>
           <label class="flex items-center gap-1"><input type="checkbox" checked={props.params.scanLoop} onChange={(event) => props.onUpdate({ scanLoop: event.currentTarget.checked })} /> Loop</label>
+          <label class="flex items-center gap-1" title="Band-limits grains that read faster than the source (a pitch up) so they do not alias"><input type="checkbox" checked={props.params.hiQuality} onChange={(event) => props.onUpdate({ hiQuality: event.currentTarget.checked })} /> Hi-Quality</label>
         </div>
         <div class="flex items-end gap-2">
           <Knob class="w-14" label="Volume" valueLabel={formatDeviceDb(props.params.volumeDb, 1, true)} value={props.params.volumeDb} resetValue={defaults.volumeDb} min={-60} max={12} step={0.1} size={28} disabled={!props.canWrite} onValueChange={(volumeDb) => props.onUpdate({ volumeDb })} />

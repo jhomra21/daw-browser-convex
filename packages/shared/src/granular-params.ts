@@ -28,6 +28,8 @@ export type GranularParams = {
   scanSpeed: number
   scanDistance: number
   scanLoop: boolean
+  /** Band-limits a grain that reads faster than the source (a pitch up) before it is read; off, the read is the Hermite alone. */
+  hiQuality: boolean
   pitchSemitones: number
   reverseProbability: number
   'windowShape': GranularWindowKind
@@ -64,6 +66,7 @@ export function createDefaultGranularParams(): GranularParams {
     scanSpeed: 1,
     scanDistance: 0.25,
     scanLoop: true,
+    hiQuality: true,
     pitchSemitones: 0,
     reverseProbability: 0,
     'windowShape': 'hann',
@@ -124,9 +127,9 @@ export const migrateGranularParamsV2 = (params: JsonValue): JsonValue => {
   const defaults = createDefaultGranularParams()
   const spray = isJsonNumber(params.spray) ? sprayFractionToSeconds(params.spray, params) : undefined
 
-  const { jitter, scan, scanSpeed, scanDistance, scanLoop } = defaults
+  const { jitter, scan, scanSpeed, scanDistance, scanLoop, hiQuality } = defaults
 
-  return { jitter, scan, scanSpeed, scanDistance, scanLoop, ...params, spray: spray ?? defaults.spray, version: GRANULAR_STATE_VERSION }
+  return { jitter, scan, scanSpeed, scanDistance, scanLoop, hiQuality, ...params, spray: spray ?? defaults.spray, version: GRANULAR_STATE_VERSION }
 }
 
 const isZone = (value: JsonValue | undefined): value is SamplerZone => {
@@ -153,6 +156,7 @@ export function normalizeGranularParams(input: GranularParamsInput): GranularPar
     scanSpeed: clamp(finite(value.scanSpeed, defaults.scanSpeed), 0, 4),
     scanDistance: clamp(finite(value.scanDistance, defaults.scanDistance), 0, 1),
     scanLoop: isJsonBoolean(value.scanLoop) ? value.scanLoop : defaults.scanLoop,
+    hiQuality: isJsonBoolean(value.hiQuality) ? value.hiQuality : defaults.hiQuality,
     pitchSemitones: clamp(finite(value.pitchSemitones, defaults.pitchSemitones), -48, 48),
     reverseProbability: clamp(finite(value.reverseProbability, defaults.reverseProbability), 0, 1),
     'windowShape': value['windowShape'] === 'tukey' || value['windowShape'] === 'gaussian' ? value['windowShape'] : 'hann',

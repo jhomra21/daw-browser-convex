@@ -26,6 +26,8 @@ describe('granular params', () => {
     expect(params.scanSpeed).toBe(4)
     expect(params.scanDistance).toBe(0)
     expect(normalizeGranularParams({ spray: 9 }).spray).toBe(2)
+    expect(createDefaultGranularParams().hiQuality).toBe(true)
+    expect(normalizeGranularParams({ hiQuality: false }).hiQuality).toBe(false)
     expect(params.pitchSemitones).toBe(48)
     expect(params.reverseProbability).toBe(1)
     expect(params.stereoSpread).toBe(1)
@@ -36,7 +38,7 @@ describe('granular params', () => {
   test('v2 spray, a fraction of the zone, becomes seconds of it (clamped to 2 s)', () => {
     const sample = { assetKey: 'sample', url: 'local-asset:sample', sourceKind: 'upload', source: { durationSec: 20, sampleRate: 48000, channelCount: 2 } }
     const zone = { id: 'zone', sample }
-    expect(migrateGranularParamsV2({ version: 2, spray: 0.05, zone })).toMatchObject({ spray: expect.closeTo(1, 6), version: 3, jitter: 0, scan: false })
+    expect(migrateGranularParamsV2({ version: 2, spray: 0.05, zone })).toMatchObject({ spray: expect.closeTo(1, 6), version: 3, jitter: 0, scan: false, hiQuality: true })
     expect(migrateGranularParamsV2({ version: 2, spray: 0.5, zone })).toMatchObject({ spray: 2 })
     expect(migrateGranularParamsV2({ version: 2, spray: 0.25 })).toMatchObject({ spray: 0.25 })
   })

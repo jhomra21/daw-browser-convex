@@ -122,9 +122,9 @@ const grainOf = (h: { rate: number }, grainMs: number) => Math.round(grainMs * 0
 // One 200 ms Hann grain of a sine at `position` 0.5, played `pitchSemitones` away. The grain is the whole sound (density 0.25 Hz), so its
 // ideal is known to the sample: the source read at 0.5 * (N - 1) + age * ratio under the window.
 const singleGrain = async (
-  h: Harness, source: Float32Array, pitchSemitones: number,
+  h: Harness, source: Float32Array, pitchSemitones: number, hiQuality = true,
 ) => (await h.renderInstrument(
-  instruments.granular(sampleAsset('tone', h.rate, source), { grainSizeMs: 200, densityHz: 0.25, spray: 0, stereoSpread: 0, pitchSemitones }),
+  instruments.granular(sampleAsset('tone', h.rate, source), { grainSizeMs: 200, densityHz: 0.25, spray: 0, stereoSpread: 0, pitchSemitones, hiQuality }),
   { frames: grainOf(h, 200) + 64, notes: [{ frame: 0, pitch: 60, velocity: 1 }] },
 ))[0]
 
@@ -210,6 +210,7 @@ const interpolation: Scenario = {
     const alias = await singleGrain(h, sine(4 * h.rate, 15000, h.rate, 0.5), 12)
     h.atMost('15 kHz sine 12 st up: alias at 18 kHz', linearToDb(grainComponent(h, alias, 18000)), -60, 'dBFS', 'G6; no prefilter before: a loud 18 kHz tone (D5)')
     await h.wav('alias-15k-up-12', [alias, alias])
+    h.info('15 kHz sine 12 st up, Hi-Quality off: alias at 18 kHz', linearToDb(grainComponent(h, await singleGrain(h, sine(4 * h.rate, 15000, h.rate, 0.5), 12, false), 18000)), 'dBFS', 'G6: the Hermite read alone')
   },
 }
 
@@ -398,6 +399,9 @@ const windowTable: Scenario = {
     const idle = await best(light)
     h.atMost('cost of a grain-sample with 64 grains (Hermite read, window table), wasm in bun', (await best(heavy) - idle) * 1e6 / grainSamples, 4.5, 'ns', 'G10: the linear read with the closed-form window and per-sample pan cost 5.2 ns here; wall clock, best of three')
     h.info('cost of a grain-sample with 64 grains 7.13 st up (band-limited read), wasm in bun', (await best(instruments.granular(dc, { ...cloud, pitchSemitones: 7.13 })) - idle) * 1e6 / grainSamples, 'ns', 'G6')
+    h.info('cost of a grain-sample with 64 grains 12 st up, Hi-Quality off (Hermite read), wasm in bun', (await best(instruments.granular(dc, { ...cloud, pitchSemitones: 12, hiQuality: false })) - idle) * 1e6 / grainSamples, 'ns', 'G6')
+    // 8% of one core at 48 kHz is 26 ns a grain-sample at 64 grains; a wall-clock row on a busy machine swings by more than that margin, so it informs.
+    h.info('cost of a grain-sample with 64 grains 12 st up (band-limited read, Hi-Quality), wasm in bun', (await best(instruments.granular(dc, { ...cloud, pitchSemitones: 12 })) - idle) * 1e6 / grainSamples, 'ns', 'G6: target 26 ns (8% of one core); the Best sinc cost about 90 ns')
   },
 }
 

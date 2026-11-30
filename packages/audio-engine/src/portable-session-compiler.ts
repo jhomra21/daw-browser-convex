@@ -425,6 +425,7 @@ export const compilePortableGranularConfiguration = (
       scanSpeed: params.scanSpeed,
       scanDistance: params.scanDistance,
       scanLoop: params.scanLoop,
+      hiQuality: params.hiQuality,
       rootNote: params.zone?.rootNote ?? 60,
       volumeDb: params.volumeDb,
       ampAttackMs: params.ampEnvelope.attackSec * 1000,

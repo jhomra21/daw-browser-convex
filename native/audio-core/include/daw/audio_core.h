@@ -304,6 +304,8 @@ typedef struct daw_audio_granular_state {
   float scan_speed;
   float scan_distance;
   uint32_t scan_loop;
+  /* 1 band-limits a grain that reads faster than 7/6 of the source rate (a pitch up) with a windowed sinc; 0 reads it with the Hermite only. */
+  uint32_t hi_quality;
 } daw_audio_granular_state;
 
 typedef enum daw_audio_granular_window_shape {

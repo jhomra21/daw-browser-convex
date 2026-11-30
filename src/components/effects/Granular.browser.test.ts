@@ -20,5 +20,5 @@ test('the Granular panel writes Volume, Attack, Release, Key, Vel>Vol, Jitter an
   })
 
   expect(Object.entries(results).filter(([, passed]) => !passed)).toEqual([])
-  expect(Object.keys(results).length).toBe(12)
+  expect(Object.keys(results).length).toBe(13)
 }, 180_000)

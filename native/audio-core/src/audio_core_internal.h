@@ -578,9 +578,18 @@ struct SampleVoice {
 };
 
 // A grain reads the source at one head per channel: Spread detunes them and starts them apart, otherwise they are one.
+// How a head that reads faster than the source is band-limited (zero reach: it is not, and the Hermite reads it): the taps either side
+// of the position, and the kernel index a tap moves by, as a float and in 1/65536 of a table entry. Fixed by the head's step.
+struct GranularBandLimit {
+  int32_t reach = 0;
+  float index_scale = 0.0F;
+  uint32_t index_step = 0;
+};
+
 struct GranularGrain {
   std::array<double, 2> cursor{};
   std::array<double, 2> step{1.0, 1.0};
+  std::array<GranularBandLimit, 2> band{};
   uint32_t age = 0;
   uint32_t length = 0;
   // The note's voice the grain belongs to: its envelope and velocity scale the grain.
@@ -1978,7 +1987,7 @@ inline bool same_granular(const daw_audio_granular_state &left, const daw_audio_
     && left.root_note == right.root_note && left.volume_db == right.volume_db && left.amp_attack_ms == right.amp_attack_ms
     && left.amp_decay_ms == right.amp_decay_ms && left.amp_sustain == right.amp_sustain && left.amp_release_ms == right.amp_release_ms
     && left.key_follow == right.key_follow && left.velocity_to_volume == right.velocity_to_volume && left.jitter == right.jitter
-    && left.scan == right.scan && left.scan_speed == right.scan_speed && left.scan_distance == right.scan_distance && left.scan_loop == right.scan_loop;
+    && left.scan == right.scan && left.scan_speed == right.scan_speed && left.scan_distance == right.scan_distance && left.scan_loop == right.scan_loop && left.hi_quality == right.hi_quality;
 }
 
 inline bool same_zones(const InstrumentConfiguration &left, const InstrumentConfiguration &right) {

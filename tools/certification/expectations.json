@@ -42,10 +42,10 @@
    "src/components/timeline/create-effects-panel-controller.ts": "91c61ab86293341896c946a8f2f32b83e1d360ebdd49f68583b7a21d24d93fb0",
    "src/lib/portable-browser-playback-controller.ts": "64bfb604a7311832d5658c9cc38540dc2936ee0aade6429f22137c62b3e89b48",
    "src/components/effects/Sampler.tsx": "b5cb0a940c6d1a9068d01aa31d106ec7366a7c815735d1753f4792a51a1c4542",
-   "src/components/effects/Granular.tsx": "738a09833fefe7a7414bc0c96a29b826e60b6d34ec0954e38ae045a8c378a66f",
+   "src/components/effects/Granular.tsx": "bd2801912870b4edcca02e4b6dff6343f1ce5b5897a8802d870b8a0f8e8b5aed",
    "src/lib/when-number.ts": "3e57f1361e8651d60c0be138c61db9577c7179f689b0b47607770536e6eb44e5",
-   "tools/acceptance/device-control-cost.browser-runtime.tsx": "ce527cebd2eea259c903b54da7d6391aa4aa9e41073924899b6068b56be22b7d",
-   "tools/acceptance/device-control-cost.ts": "6fa0974b6afd5f8b96e3869bc9c7dc88bbc84be01d3830d2e47bd6e2dc567345",
+   "tools/acceptance/device-control-cost.browser-runtime.tsx": "a8a9861f9a3786ecb198fb33a0adb2aa620f398c0dda5d8833ed01abc8de0d7d",
+   "tools/acceptance/device-control-cost.ts": "ab97ddaff19cee82638c77af7393e6a3ddc914ce4b636de730fee18b57257bd0",
    "src/hooks/useEffectsPanelAudioSync.test.ts": "a25fe1396f872e925d453b88945463ef1ee73d4b9f7d34a1b2fe4a4c6b243c5f",
    "src/lib/portable-browser-playback-controller.test.ts": "c9eff9a985d5c97caea523d7bb997f119f747bb64f7e25d240074622420dafef",
    "src/components/timeline/create-persisted-effect-state.test.ts": "4015e82cc121cb819afb990b2078c06ca996e0732fcb9184592f324682c5eead",
@@ -53,20 +53,20 @@
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "5045900881758bd5b4452eb3ded47af4b20cafed3043c072af24404d04eb583e",
    "src/hooks/pointer-gesture-ownership.browser.test.ts": "a1a04710c05e3dc2324824ff087eeaab4de12260c213b58eeeb676269e3c0d04",
    "native/audio-core/src/audio_core.cpp": "b5b01c55142bae810988fc06179cf5e5bb09ef152f3d53bd6e5748c97e1bdf4e",
-   "native/audio-core/include/daw/audio_core.h": "a390bf19bfebe8a25e8f1bf7db881843ad7cae2dd66017e45cc6319a350017ae",
-   "native/audio-core/tests/audio_core_test.cpp": "cae54de81677ddfba2a31efa891b2fcbb539d436adf4f69f04729ccc0715f0fc",
-   "native/audio-host-macos/tests/audio_host_test.cpp": "fe3153f641ddfc153a9487c5d69cee6023c525ce3e4c71036543c490bf51d0fa",
+   "native/audio-core/include/daw/audio_core.h": "0b5a690c1d730103c3e6cf8905a740082063f136f1916bfcea8c136234d1843d",
+   "native/audio-core/tests/audio_core_test.cpp": "44f941e85655bba37bf9d76a236082b5c47f9dc18813eb67765b62739c776e49",
+   "native/audio-host-macos/tests/audio_host_test.cpp": "b5fea4ab3787e5d43a883665df415ac50ea5578186ceba80f5fbc48c12ed883d",
    "native/audio-host-macos/tests/realtime_callback_guard.test.ts": "de262d58142afc5e94bd95cd1ab06de3478465434cc92455b74a024ea69ea075",
-   "public/audio-core/daw-audio-core.wasm": "8b53a98ee30154e095a24296da8fc0b3db3205c5cd2b66d60ef5a2c4869a9e03",
-   "public/audio-core/daw-audio-core.manifest.json": "acfc0efcbad6fb0bd0aae924d6b070706bcb4d5f70e6b5159a747477afbf0d5b",
+   "public/audio-core/daw-audio-core.wasm": "939228a22edec72ddc4090ffbdc516b9c21753f96b77dc4d125728268e8113af",
+   "public/audio-core/daw-audio-core.manifest.json": "f5180cbb20b82a60b3692dd4f0094f671cecbc5948e2eaa97a3e57a97621b9c5",
    "public/audio-worklets/daw-portable-graph-envelope-v3.js": "53ecf1158f097547efc0d389ab1fe22e2bd3fedd191c8423175aa88174d67712",
-   "public/audio-worklets/daw-portable-audio-core-host-v2.js": "9b40ae80a1f3372c44ff515570743f71e1a12466fbbe63771e503ea1824c944f",
+   "public/audio-worklets/daw-portable-audio-core-host-v2.js": "77f47c0e5b7981fa3bb7698b42c7cfb21ee22343c55b08ad1d2f577cc32f1258",
    "public/audio-worklets/daw-portable-audio-core-processor-v2.js": "0c597b80b1c295c0ac739c613ae98ad3b5c6f92fcab99b3dbec088aefc4085b3",
    "packages/audio-engine/src/portable-wasm-protocol.ts": "1647de1d6a600eafc3cf87d92ac904d7772ea29f5e09da8f62b8fa5660d149ba",
    "packages/audio-engine/src/backends/wasm-audio-worklet-backend.ts": "b74e90e9294e1e7c1a101e78faed82c92a9c985ae56bdcf75e25f5bde89259ce",
    "packages/audio-engine/src/native-host-wire.ts": "0d7c2aa23136ed1ea2a31269e83cf3dd3c777b8ca30970aecba5f4f1ebe27e9c",
-   "packages/audio-engine/src/native-host-wire.test.ts": "673ef3d2706d35d518ce0a644506b97d9600d1d6e2199da373eeee8b1a690b50",
-   "packages/audio-engine/src/portable-wasm-host.test.ts": "927769483c67509ad9295a1f63e66a11835c91ef956617df249b25e1b26aba76",
+   "packages/audio-engine/src/native-host-wire.test.ts": "812b10d259fa1fa78478ca821aa89e68d1b766ee991297ad14d0673f4498bf02",
+   "packages/audio-engine/src/portable-wasm-host.test.ts": "4f46a59b63b323c95c7248a24a078cd54cce82abdc1baf51907154244ce5ff8f",
    "packages/audio-engine/src/portable-wasm-protocol.test.ts": "0adecacdb28977f3c822ac39957144e9aa67c136f262d03e4b9f8d1c7477028b",
    "packages/audio-engine/src/portable-wasm-worklet.test.ts": "d8a4f3c3ba81d9d6ed44a3cc7643ee35b9221c2004dc941f690b7e5fd0992ee9",
    "packages/audio-engine/src/backends/wasm-audio-worklet-backend.session.test.ts": "bb8763b8f9b0e86aabdc782acb2a9ca1625d249c706550135baac50f97d8410f",
@@ -3600,9 +3600,9 @@
     "kind": "dp",
     "exit": 0,
     "files": {
-     "results.json": "5c64af6aba013d2864f8345579aa01b1c1e88f2f86ded60405d768ded07abdce",
+     "results.json": "d159343e803f44d65f787017cd99aae284cbeed3ce33c31be23e5f419c9ff6e9",
      "engine-controls.json": "e838e07a7e6e78f2f3f4199c293d775220071a578deca75f2927ba2bae939212",
-     "README.md": "b05c7d58a2bc3649e4093204eefd6b78581aba5e8fd9f50a362290a9c792002d"
+     "README.md": "81374b0139afd8284570a799c16e15061023bca87bcd06ac603521de083aaad2"
     }
    }
   },
@@ -3628,9 +3628,9 @@
     "kind": "dp",
     "exit": 0,
     "files": {
-     "results.json": "5c64af6aba013d2864f8345579aa01b1c1e88f2f86ded60405d768ded07abdce",
+     "results.json": "d159343e803f44d65f787017cd99aae284cbeed3ce33c31be23e5f419c9ff6e9",
      "engine-controls.json": "e838e07a7e6e78f2f3f4199c293d775220071a578deca75f2927ba2bae939212",
-     "README.md": "b05c7d58a2bc3649e4093204eefd6b78581aba5e8fd9f50a362290a9c792002d"
+     "README.md": "81374b0139afd8284570a799c16e15061023bca87bcd06ac603521de083aaad2"
     }
    }
   },
@@ -3676,11 +3676,11 @@
    "judge": {
     "kind": "stdout",
     "exit": 0,
-    "value": "a4e70c476da6d3539e570d681bb72f04f9b3160217bcfde2a4815f8c99c0c86c",
+    "value": "58be479de437991cb9c78f1d8882071b2a06478a70229af4f3797891bcbcac0a",
     "files": {
-     "public/audio-core/daw-audio-core.wasm": "8b53a98ee30154e095a24296da8fc0b3db3205c5cd2b66d60ef5a2c4869a9e03",
-     "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm": "8b53a98ee30154e095a24296da8fc0b3db3205c5cd2b66d60ef5a2c4869a9e03",
-     "public/audio-core/daw-audio-core.manifest.json": "acfc0efcbad6fb0bd0aae924d6b070706bcb4d5f70e6b5159a747477afbf0d5b"
+     "public/audio-core/daw-audio-core.wasm": "939228a22edec72ddc4090ffbdc516b9c21753f96b77dc4d125728268e8113af",
+     "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm": "939228a22edec72ddc4090ffbdc516b9c21753f96b77dc4d125728268e8113af",
+     "public/audio-core/daw-audio-core.manifest.json": "f5180cbb20b82a60b3692dd4f0094f671cecbc5948e2eaa97a3e57a97621b9c5"
     }
    }
   },

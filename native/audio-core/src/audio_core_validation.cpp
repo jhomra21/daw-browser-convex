@@ -86,7 +86,7 @@ bool valid_granular_state(Core &core, const daw_audio_granular_state &state) {
     && std::isfinite(state.grain_size_ms) && state.grain_size_ms >= 5.0F && state.grain_size_ms <= 1000.0F
     && std::isfinite(state.density_hz) && state.density_hz >= 0.25F && state.density_hz <= 200.0F
     && std::isfinite(state.position) && state.position >= 0.0F && state.position <= 1.0F
-    && std::isfinite(state.spray) && state.spray >= 0.0F && state.spray <= 1.0F
+    && std::isfinite(state.spray) && state.spray >= 0.0F && state.spray <= 2.0F
     && std::isfinite(state.pitch_semitones) && state.pitch_semitones >= -48.0F && state.pitch_semitones <= 48.0F
     && std::isfinite(state.reverse_probability) && state.reverse_probability >= 0.0F && state.reverse_probability <= 1.0F
     && std::isfinite(state.stereo_spread) && state.stereo_spread >= 0.0F && state.stereo_spread <= 1.0F
@@ -96,7 +96,10 @@ bool valid_granular_state(Core &core, const daw_audio_granular_state &state) {
     && std::isfinite(state.amp_sustain) && state.amp_sustain >= 0.0F && state.amp_sustain <= 1.0F
     && std::isfinite(state.amp_release_ms) && state.amp_release_ms >= 0.0F && state.amp_release_ms <= 60000.0F
     && std::isfinite(state.key_follow) && state.key_follow >= 0.0F && state.key_follow <= 1.0F
-    && std::isfinite(state.velocity_to_volume) && state.velocity_to_volume >= 0.0F && state.velocity_to_volume <= 1.0F;
+    && std::isfinite(state.velocity_to_volume) && state.velocity_to_volume >= 0.0F && state.velocity_to_volume <= 1.0F
+    && std::isfinite(state.jitter) && state.jitter >= 0.0F && state.jitter <= 1.0F && state.scan <= 1 && state.scan_loop <= 1
+    && std::isfinite(state.scan_speed) && state.scan_speed >= 0.0F && state.scan_speed <= 4.0F
+    && std::isfinite(state.scan_distance) && state.scan_distance >= 0.0F && state.scan_distance <= 1.0F;
 }
 
 bool valid_sample_zone(Core &core, const daw_audio_sample_zone &zone) {

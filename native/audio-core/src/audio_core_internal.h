@@ -13,6 +13,7 @@
 #include "dsp/lfo.h"
 #include "dsp/parameter_smoother.h"
 #include "dsp/polyphase_iir_half_band.h"
+#include "dsp/granular_window.h"
 #include "dsp/sinc_reader.h"
 #include "dsp/synth_filter.h"
 #include "dsp/synth_oscillator.h"
@@ -576,15 +577,21 @@ struct SampleVoice {
   bool reverse = false;
 };
 
+// A grain reads the source at one head per channel: Spread detunes them and starts them apart, otherwise they are one.
 struct GranularGrain {
-  double cursor = 0.0;
-  double step = 1.0;
+  std::array<double, 2> cursor{};
+  std::array<double, 2> step{1.0, 1.0};
   uint32_t age = 0;
   uint32_t length = 0;
   // The note's voice the grain belongs to: its envelope and velocity scale the grain.
   uint32_t voice = 0;
-  float pan_left = 0.0F;
-  float pan_right = 0.0F;
+  // 1024 / (length - 1): the window table index of one frame of age.
+  float window_step = 0.0F;
+  // The pan, fixed when the grain starts.
+  float gain_left = 0.0F;
+  float gain_right = 0.0F;
+  // The heads differ (Spread above 0); otherwise the right one is the left.
+  bool split = false;
   bool active = false;
 };
 
@@ -592,7 +599,12 @@ struct GranularGrain {
 struct GranularVoice {
   uint64_t note_id = 0;
   uint64_t age = 0;
-  double next_frame = 0.0;
+  // Onsets: the phase gains density / sample rate a frame, and a grain starts when it reaches the threshold (1 plus or minus the
+  // jitter), so a change of density moves the next onset at once. A new voice starts a grain on its first frame.
+  double onset_phase = 1.0;
+  float onset_threshold = 1.0F;
+  // The source frames the scan has moved since the note started.
+  double scan_frames = 0.0;
   float velocity = 0.0F;
   float amp_level = 0.0F;
   float amp_release_level = 0.0F;
@@ -790,6 +802,7 @@ struct Core {
   bool utility_configured = false;
   // The Good and Best interpolation tables of the sample voices, built when the core is created.
   daw::audio_core::dsp::SincKernels sinc_kernels{};
+  daw::audio_core::dsp::GranularWindows granular_windows{};
   std::array<AssetSlot, kMaximumAssets> assets{};
 #if defined(DAW_AUDIO_CORE_ENABLE_NATIVE_GRAPH_HOOKS)
   // 0 open, 1 awaiting final callback readers, 2 quiescent. Fixed capacity,
@@ -1359,6 +1372,8 @@ bool mark_replaced_node(const Core &core, const GraphRevision &current, GraphRev
 inline bool initialize_core_storage(Core &core) {
   core.staged_processor_state_patches.reset(new (std::nothrow) Core::StagedProcessorStatePatch[2]);
   core.graph_prepare_scratch.reset(new (std::nothrow) GraphRevision[2]);
+  daw::audio_core::dsp::build_granular_windows(core.granular_windows);
+
   return core.staged_processor_state_patches != nullptr && core.graph_prepare_scratch != nullptr
     && daw::audio_core::dsp::build_sinc_kernels(core.sinc_kernels);
 }
@@ -1785,7 +1800,8 @@ void visit_granular(daw_audio_granular_state &to, const daw_audio_granular_state
     &daw_audio_granular_state::spray, &daw_audio_granular_state::pitch_semitones,
     &daw_audio_granular_state::reverse_probability, &daw_audio_granular_state::stereo_spread, &daw_audio_granular_state::volume_db,
     &daw_audio_granular_state::amp_attack_ms, &daw_audio_granular_state::amp_decay_ms, &daw_audio_granular_state::amp_sustain,
-    &daw_audio_granular_state::amp_release_ms, &daw_audio_granular_state::key_follow, &daw_audio_granular_state::velocity_to_volume}, visit);
+    &daw_audio_granular_state::amp_release_ms, &daw_audio_granular_state::key_follow, &daw_audio_granular_state::velocity_to_volume,
+    &daw_audio_granular_state::jitter, &daw_audio_granular_state::scan_speed, &daw_audio_granular_state::scan_distance}, visit);
 }
 
 // A configuration with its continuous values cleared: what two configurations must
@@ -1961,7 +1977,8 @@ inline bool same_granular(const daw_audio_granular_state &left, const daw_audio_
     && left.reverse_probability == right.reverse_probability && left.stereo_spread == right.stereo_spread
     && left.root_note == right.root_note && left.volume_db == right.volume_db && left.amp_attack_ms == right.amp_attack_ms
     && left.amp_decay_ms == right.amp_decay_ms && left.amp_sustain == right.amp_sustain && left.amp_release_ms == right.amp_release_ms
-    && left.key_follow == right.key_follow && left.velocity_to_volume == right.velocity_to_volume;
+    && left.key_follow == right.key_follow && left.velocity_to_volume == right.velocity_to_volume && left.jitter == right.jitter
+    && left.scan == right.scan && left.scan_speed == right.scan_speed && left.scan_distance == right.scan_distance && left.scan_loop == right.scan_loop;
 }
 
 inline bool same_zones(const InstrumentConfiguration &left, const InstrumentConfiguration &right) {

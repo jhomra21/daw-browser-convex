@@ -431,7 +431,7 @@ std::vector<std::uint8_t> EmptyGranularStatePayload() {
   AppendLeU32(payload, 1);
   AppendLeU64(payload, 1);
   AppendLeU32(payload, DAW_AUDIO_INSTRUMENT_KIND_GRANULAR);
-  AppendLeU32(payload, 88);
+  AppendLeU32(payload, 108);
   AppendLeU32(payload, 0);
   AppendLeU32(payload, 0);
   AppendLeU32(payload, 1);
@@ -448,7 +448,10 @@ std::vector<std::uint8_t> EmptyGranularStatePayload() {
   AppendLeFloat(payload, 0.0F);
   AppendLeFloat(payload, 0.0F);
   AppendLeU32(payload, 60);
-  for (const float value : {0.0F, 1.0F, 0.0F, 1.0F, 50.0F, 1.0F, 1.0F}) AppendLeFloat(payload, value);
+  for (const float value : {0.0F, 1.0F, 0.0F, 1.0F, 50.0F, 1.0F, 1.0F, 0.0F}) AppendLeFloat(payload, value);
+  AppendLeU32(payload, 0);
+  AppendLeFloat(payload, 1.0F); AppendLeFloat(payload, 0.25F);
+  AppendLeU32(payload, 1);
   return payload;
 }
 

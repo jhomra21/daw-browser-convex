@@ -34,6 +34,8 @@ export type InstrumentRenderOptions = {
   /** A compiled schedule played as it is (its instrument target must be `track`), instead of `notes` and `expression`. */
   schedule?: readonly PortableFrameScheduleEvent[]
   parameters?: readonly InstrumentParameter[]
+  /** Publishes another graph with this instrument state at `frame` (a multiple of the 128-frame block): the voices and grains play on, the state's values slew. */
+  republish?: { frame: number; state: AudioCoreInstrumentState }
   transportRunning?: boolean
 }
 
@@ -47,9 +49,9 @@ type Host = {
 
 type HostConstructor = new (options: { sampleRate: number; postMessage: (message: HostMessage) => void; close: () => void }) => Host
 
-const graph = (instrument: AudioCoreInstrumentState): AudioCoreGraphSnapshot => ({
+const graph = (instrument: AudioCoreInstrumentState, revision = 1): AudioCoreGraphSnapshot => ({
   version: 1,
-  revision: 1,
+  revision,
   contractHash: processorContractHash,
   masterNodeId: 'master',
   assets: [],
@@ -142,6 +144,13 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
   const parameters = options.parameters ?? []
 
   for (let offset = 0; offset < options.frames; offset += blockFrames) {
+    if (options.republish?.frame === offset) {
+      host.handleMessage({ version: protocolVersion, type: 'prepare-graph', requestId: 7, snapshot: graph(options.republish.state, 2) })
+      expectReply('graph-prepared', 'prepared')
+      host.handleMessage({ version: protocolVersion, type: 'publish-graph', requestId: 8, revision: 2 })
+      expectReply('graph-published', 'published')
+    }
+
     const events: PortableWasmInstrumentEvent[] = [
       ...parameters.filter(({ frame }) => frame >= offset && frame < offset + blockFrames).map(({ frame, target, value }, index): PortableWasmInstrumentEvent => ({
         nodeId, noteId: offset + index + 1, sequence: offset + index + 1, frame, type: 'parameter', channel: 0, note: target, value,

@@ -296,6 +296,14 @@ typedef struct daw_audio_granular_state {
   /* How much of a note's distance from the root moves the grains' pitch, and how much velocity moves the level, 0 to 1. */
   float key_follow;
   float velocity_to_volume;
+  /* Spray is in seconds of the source, 0 to 2. Jitter is how far an onset may stray from the density's period, 0 to 1 of it. */
+  float jitter;
+  /* Scan moves the grains' start at `scan_speed` seconds of the source per second from the note-on, over `scan_distance` of the
+   * source (0 to 1), wrapping when `scan_loop` is set and holding at the end when it is not. */
+  uint32_t scan;
+  float scan_speed;
+  float scan_distance;
+  uint32_t scan_loop;
 } daw_audio_granular_state;
 
 typedef enum daw_audio_granular_window_shape {

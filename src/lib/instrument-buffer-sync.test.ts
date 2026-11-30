@@ -660,7 +660,7 @@ for (const kind of ["sampler", "drum-rack", "granular"]) {
 for (const spec of step5ArpWitnesses) for (const transport of ["playing", "paused"]) {
   test(`STEP5 ${spec.id} ${transport} local arp closed panel`, async () => {
     const initial = { ...createDefaultArpeggiatorParams(), enabled: true };
-      const next = spec.action === "off" ? { ...initial, enabled: false } : { ...initial, octaves: 2 };
+      const next = spec.action === "off" ? { ...initial, enabled: false } : { ...initial, steps: 1 };
     const f = await createB5c2Fixture(true, b5c2Instrument("synth", "step5-arp"), false, initial);
     let native: Awaited<ReturnType<typeof mountStep5Playback>> | undefined;
 
@@ -699,11 +699,11 @@ for (const spec of step5ArpWitnesses) for (const transport of ["playing", "pause
         flush();
         const holder = new ParameterGestureHolder();
         f.device.arp.gestureOwner.open(holder);
-        expect(f.device.arp.gestureOwner.tick(holder, () => f.device.arp.change({ octaves: 2 }))).toBe(true);
+        expect(f.device.arp.gestureOwner.tick(holder, () => f.device.arp.change({ steps: 1 }))).toBe(true);
         await native.frame();
         phases.push({ phase: "held-draft", counts: native.counts(before),
           projectedArpRows: f.effects.snapshotEffectsProjection().upsertDeviceRows.filter(row => row.effect === "arp").length,
-          ownerOctaves: f.device.arp.readForTarget(f.track.id)?.octaves });
+          ownerSteps: f.device.arp.readForTarget(f.track.id)?.steps });
         f.device.arp.gestureOwner.end(holder);
         await f.effects.flushPending();
         f.selectTarget("selected-elsewhere");
@@ -733,9 +733,9 @@ for (const spec of step5ArpWitnesses) for (const transport of ["playing", "pause
       console.log("STEP5 arp witness", JSON.stringify({
         id: spec.id, transport, counts, phases,
         projectedArpRows: f.effects.snapshotEffectsProjection().upsertDeviceRows.filter(row => row.effect === "arp").length,
-        compiledOctaves: native.compilations.at(-1)?.renderState.fx.trackFx?.[f.track.id]?.arp?.octaves ?? null,
-        persistedOctaves: fresh.fx.trackFx?.[f.track.id]?.arp?.octaves ?? null,
-        resolvedOctaves: resolved.trackFx?.[f.track.id]?.arp?.octaves ?? null,
+        compiledSteps: native.compilations.at(-1)?.renderState.fx.trackFx?.[f.track.id]?.arp?.steps ?? null,
+        persistedSteps: fresh.fx.trackFx?.[f.track.id]?.arp?.steps ?? null,
+        resolvedSteps: resolved.trackFx?.[f.track.id]?.arp?.steps ?? null,
       }));
       // UD 7: a paused edit is adopted in place exactly like
       // a playing one, so both transports compile and publish once on the kept session.
@@ -1274,7 +1274,7 @@ for (const local of [true, false]) for (const kind of ["synth", "sampler", "drum
 for (const local of [true, false]) {
   test(`B5c3 history undo redo, arp, local=${local}, closed and unselected`, async () => {
     const from = { ...createDefaultArpeggiatorParams(), enabled: true };
-    const to = { ...from, octaves: 2 };
+    const to = { ...from, steps: 1 };
     const f = await createB5c2Fixture(local, b5c2Instrument("synth", "host"), false, from);
 
     const restore = b5HistoryTransport(async operation => {
@@ -1334,7 +1334,7 @@ for (const local of [true, false]) for (const kind of ["synth", "sampler", "drum
 
 for (const local of [true, false]) for (const scenario of local ? ["another surface"] : ["another surface", "collaborator"]) {
   test(`B5c3 external ${scenario}, arp, local=${local}, closed and unselected`, async () => {
-    const initial = { ...createDefaultArpeggiatorParams(), enabled: true }, next = { ...initial, octaves: 2 };
+    const initial = { ...createDefaultArpeggiatorParams(), enabled: true }, next = { ...initial, steps: 1 };
     const f = await createB5c2Fixture(local, b5c2Instrument("synth", "host"), false, initial, scenario === "collaborator");
 
     try {
@@ -1363,7 +1363,7 @@ for (const local of [true, false]) for (const kind of ["synth", "sampler", "drum
     try {
       await f.start();
       const next = b5c3ChangedInstrument(initial), before = f.calls.length;
-      const params = { ...createDefaultArpeggiatorParams(), enabled: true, octaves: 2 };
+      const params = { ...createDefaultArpeggiatorParams(), enabled: true, steps: 1 };
       await b5AgentCommit(local, f.initialProject, f.db, kind === "arp"
         ? { kind: "arpeggiator.set", target: { kind: "track", track: { source: "persisted", id: f.track.id } }, params }
         : { kind: "instrument.set", target: { kind: "track", track: { source: "persisted", id: f.track.id } }, instrumentKind: next.kind, params: next.params });

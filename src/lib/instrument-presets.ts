@@ -100,7 +100,7 @@ export const BUILTIN_INSTRUMENT_PRESETS: readonly InstrumentPreset[] = [
         enabled: true,
         pattern: "updown",
         rate: "1/16",
-        octaves: 2,
+        steps: 1,
         gate: 0.62,
         hold: false,
       }),

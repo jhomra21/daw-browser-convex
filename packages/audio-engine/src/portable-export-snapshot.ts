@@ -18,6 +18,7 @@ import { nativeAudioCoreProcessorKinds } from './backends/native-audio-core-capa
 import type { AutomationEnvelope } from '@daw-browser/shared'
 import type { ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
 import { compilePortableExportAutomation } from './portable-automation-schedule'
+import { instrumentIdentities } from './instrument-automation'
 import type { InstrumentScheduleEvent, PortableFrameScheduleEvent } from './portable-frame-scheduling'
 import type { ResolvedMixerGraph } from './mixer/types'
 import {
@@ -733,6 +734,7 @@ export const compilePortableExportSnapshot = (
 
     const automation = compilePortableExportAutomation({
       envelopes: input.automationEnvelopes ?? [],
+      instruments: instrumentIdentities(portableFx?.trackFx),
       startSec: range.startSec,
       endSec: range.endSec,
       sampleRateHz: input.sampleRateHz,

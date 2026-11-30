@@ -68,6 +68,15 @@ export type PortableFrameScheduleEvent =
   | {
     frame: number
     sequence: number
+    type: 'instrument-parameter'
+    target: PortableInstrumentTarget
+    /** The core's parameter target id for the instrument's kind, in the core's own unit. */
+    parameterTarget: number
+    value: number
+  }
+  | {
+    frame: number
+    sequence: number
     type: 'parameter-set' | 'parameter-restore'
     target: PortableParameterTarget
     value: number
@@ -110,6 +119,12 @@ export type PortableSchedulePayload =
     pitch: number
   }
   | {
+    type: 'instrument-parameter'
+    target: PortableInstrumentTarget
+    parameterTarget: number
+    value: number
+  }
+  | {
     type: 'parameter-set' | 'parameter-restore'
     target: PortableParameterTarget
     value: number
@@ -135,6 +150,9 @@ export type PortableFrameScheduleBlock = {
 type ScheduleValue = string | number | boolean | null | readonly ScheduleValue[] | ScheduleObject
 
 type ScheduleObject = { [key: string]: ScheduleValue }
+
+// The core's widest instrument registry (Synth) ends at target 24; a larger id can name no parameter.
+const maxInstrumentParameterTarget = 32
 
 const isNumber = <Value>(value: Value): value is Value & number => typeof value === 'number'
 const isString = <Value>(value: Value): value is Value & string => typeof value === 'string'
@@ -162,6 +180,10 @@ const validEvent = <Value>(event: Value): event is Value & PortableFrameSchedule
     ? isRecord(event.target) && event.target.kind === 'instrument' && nonnegativeSafeInteger(event.noteId)
       && isPortableExpressionKind(event.expression)
       && finiteNumber(event.value) && portableExpressionValueValid(event.expression, event.value)
+    : event.type === 'instrument-parameter'
+    ? isRecord(event.target) && event.target.kind === 'instrument'
+      && positiveSafeInteger(event.parameterTarget) && event.parameterTarget <= maxInstrumentParameterTarget
+      && finiteNumber(event.value)
     : event.type === 'note-on'
     ? nonnegativeSafeInteger(event.pitch) && event.pitch <= 127
       && positiveSafeInteger(event.noteId)

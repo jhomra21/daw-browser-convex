@@ -1599,6 +1599,7 @@ export class DawPortableAudioCoreHost {
       if (node.kind === 'instrument') targets.set(`instrument:${node.id}`, {
         kind: 'instrument',
         nodeId: stableId(node.id),
+        parameterTargets: new Set(node.instrument && node.instrument.parameterTargets ? node.instrument.parameterTargets.map((parameter) => parameter.target) : []),
       })
     }
 
@@ -1608,6 +1609,7 @@ export class DawPortableAudioCoreHost {
     for (const event of schedule.events) {
       if (!isRecord(event)) return this.scheduleResult(message, 'rejected')
       const isExpression = event.type === 'instrument-expression'
+      const isInstrumentParameter = event.type === 'instrument-parameter'
       const isNote = event.type === 'note-on' || event.type === 'note-off' || isExpression
       const targetsInstrument = event.target && event.target.kind === 'instrument'
 
@@ -1624,6 +1626,9 @@ export class DawPortableAudioCoreHost {
 
       const malformedParameter = event.type !== 'parameter-ramp' && !isNote && !Number.isFinite(event.value)
 
+      const unknownInstrumentParameter = isInstrumentParameter
+        && (!Number.isInteger(event.parameterTarget) || !targets.has(key) || !targets.get(key).parameterTargets.has(event.parameterTarget))
+
       const malformedNote = isExpression
         ? !Object.hasOwn(instrumentEventKinds, event.expression) || instrumentEventKinds[event.expression] < 6
           || !Number.isInteger(event.noteId) || event.noteId < 0 || !expressionValueValid(event.expression, event.value)
@@ -1634,9 +1639,9 @@ export class DawPortableAudioCoreHost {
 
       if (!Number.isSafeInteger(event.frame) || event.frame < 0 || !Number.isInteger(event.sequence)
         || event.sequence <= previousSequence || event.frame < previousFrame || !targets.has(key)
-        || isNote !== targetsInstrument
-        || !['note-on', 'note-off', 'instrument-expression', 'parameter-set', 'parameter-restore', 'parameter-ramp'].includes(event.type)
-        || malformedRamp || malformedParameter || malformedNote) {
+        || (isNote || isInstrumentParameter) !== targetsInstrument
+        || !['note-on', 'note-off', 'instrument-expression', 'instrument-parameter', 'parameter-set', 'parameter-restore', 'parameter-ramp'].includes(event.type)
+        || malformedRamp || malformedParameter || malformedNote || unknownInstrumentParameter) {
         return this.scheduleResult(message, 'rejected')
       }
 
@@ -1648,11 +1653,11 @@ export class DawPortableAudioCoreHost {
         instrumentEvents.push({
           frame: event.frame,
           nodeId: target.nodeId,
-          noteId: BigInt(event.noteId),
+          noteId: isInstrumentParameter ? 0n : BigInt(event.noteId),
           sequence: BigInt(event.sequence),
-          type: isExpression ? instrumentEventKinds[event.expression] : event.type === 'note-on' ? 1 : 2,
-          pitch: isExpression ? 0 : event.pitch,
-          value: isExpression ? event.value : event.type === 'note-on' ? event.velocity : 0,
+          type: isInstrumentParameter ? instrumentEventKinds.parameter : isExpression ? instrumentEventKinds[event.expression] : event.type === 'note-on' ? 1 : 2,
+          pitch: isInstrumentParameter ? event.parameterTarget : isExpression ? 0 : event.pitch,
+          value: isInstrumentParameter || isExpression ? event.value : event.type === 'note-on' ? event.velocity : 0,
         })
         continue
       }

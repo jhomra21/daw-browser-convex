@@ -17,6 +17,7 @@ import {
   nativeProcessorAutomationEventsWithRampEnds,
   sliceNativeProcessorAutomationEvents,
 } from "~/lib/desktop/native-processor-automation"
+import { instrumentIdentities } from "@daw-browser/audio-engine/instrument-automation"
 import { projectPortableClipEvents } from "@daw-browser/audio-engine/portable-clip-projector"
 import {
   chunkNativeSourceEvents,
@@ -469,6 +470,7 @@ const buildNativeScheduleCoordinator = (input: {
     bpm: input.snapshot.bpm,
     tracks: input.snapshot.tracks,
     automationEnvelopes: input.snapshot.mixer.automationEnvelopes,
+    instruments: instrumentIdentities(input.snapshot.mixer.fx.trackFx),
     arpeggiators,
   })
 

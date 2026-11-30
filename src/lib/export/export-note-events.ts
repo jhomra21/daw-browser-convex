@@ -2,6 +2,7 @@ import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
 import type { InstrumentScheduleEvent } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import type { AutomationEnvelope } from '@daw-browser/shared'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { instrumentIdentities } from '@daw-browser/audio-engine/instrument-automation'
 import { compilePortableFrameSchedule } from '~/lib/portable-frame-schedule'
 
 type ExportScheduleInput = {
@@ -27,6 +28,7 @@ export const compileExportSchedule = (input: ExportScheduleInput) => compilePort
   rangeEndSec: input.endSec,
   tracks: input.tracks,
   automationEnvelopes: input.automationEnvelopes,
+  instruments: instrumentIdentities(input.fx.trackFx),
   arpeggiators: new Map(Object.entries(input.fx.trackFx ?? {}).map(([trackId, entry]) => [trackId, entry.arp])),
   stableNoteIds: true,
   eventRangeStartSec: input.startSec,

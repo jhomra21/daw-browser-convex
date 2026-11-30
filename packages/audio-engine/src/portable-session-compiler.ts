@@ -21,7 +21,6 @@ import {
   normalizeSamplerParams,
   samplerFilterQFromResonance,
   MAX_SAMPLED_INSTRUMENT_VOICES,
-  parseSynthAutomationKey,
   type AutomationEnvelope,
   type DrumRackParams,
   type GranularParams,
@@ -543,11 +542,6 @@ export const compilePortableSessionInput = (input: PortableSessionCompilerInput)
     drumRacks: sampledConfigurations.flatMap((configuration) => configuration.state.kind === 'drum-rack' ? [configuration] : []),
     granulars: sampledConfigurations.flatMap((configuration) => configuration.state.kind === 'granular' ? [configuration] : []),
     unsupportedInstruments,
-    synthAutomation: input.automationEnvelopes.flatMap((envelope) => {
-    const target = parseSynthAutomationKey(envelope.parameterId)
-
-    return target === undefined || !envelope.enabled ? [] : [{ trackId: target.trackId, instanceId: target.instanceId, parameterId: target.parameterId, points: envelope.points }]
-    }),
   }
 }
 
@@ -684,14 +678,7 @@ export const targetReasons = (
 ): readonly string[] => {
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]))
   const target = event.target
-  const noteEvent = event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression'
-
-  if (!noteEvent && target.kind === 'parameter' && (
-    target.parameterId.startsWith('synth-instrument:')
-    || target.parameterId.startsWith('instrument:')
-  )) {
-    return [`${target.trackId}: scheduled instrument parameter "${target.parameterId}" is not portable.`]
-  }
+  const noteEvent = event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression' || event.type === 'instrument-parameter'
 
   if (noteEvent && target.kind !== 'instrument') {
     return ['Portable note events must target an instrument node.']
@@ -704,9 +691,12 @@ export const targetReasons = (
   if (target.kind === 'instrument') {
     const node = nodeById.get(target.trackId)
 
-    return node?.kind === 'instrument' && node.instrument
+    if (node?.kind !== 'instrument' || !node.instrument) return [`${target.trackId}: scheduled note targets no portable instrument.`]
+
+    return event.type !== 'instrument-parameter'
+      || node.instrument.kind !== 'drum-rack' && node.instrument.parameterTargets.some((parameter) => parameter.target === event.parameterTarget)
       ? []
-      : [`${target.trackId}: scheduled note targets no portable instrument.`]
+      : [`${target.trackId}: scheduled instrument parameter ${event.parameterTarget} is not declared by its instrument.`]
   }
 
   const nodeId = target.scope === 'master' ? graph.masterNodeId : target.trackId

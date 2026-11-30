@@ -56,6 +56,7 @@ const input = {
   rangeEndSec: 2,
   tracks: [track],
   automationEnvelopes: [automation],
+  instruments: new Map(),
   arpeggiators: new Map(),
 }
 

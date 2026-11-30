@@ -75,6 +75,7 @@ const playbackNotes = (tracks: RuntimeTrack[], startSec: number, endSec: number)
     rangeEndSec: endSec,
     tracks,
     automationEnvelopes: [],
+    instruments: new Map(),
     arpeggiators: new Map(Object.entries(arpFx.trackFx ?? {}).map(([trackId, entry]) => [trackId, entry.arp])),
   })
 

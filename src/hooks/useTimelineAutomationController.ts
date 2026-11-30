@@ -238,7 +238,29 @@ const readInstrumentParameterValue = (instrument: TrackInstrumentParams, paramet
 
     if (granular.parameterId === "reverseProbability") return instrument.params.reverseProbability;
 
-    return instrument.params.stereoSpread;
+    if (granular.parameterId === "stereoSpread") return instrument.params.stereoSpread;
+
+    if (granular.parameterId === "volume") return instrument.params.volumeDb;
+
+    if (granular.parameterId === "attack") return instrument.params.ampEnvelope.attackSec;
+
+    if (granular.parameterId === "decay") return instrument.params.ampEnvelope.decaySec;
+
+    if (granular.parameterId === "sustain") return instrument.params.ampEnvelope.sustain;
+
+    if (granular.parameterId === "release") return instrument.params.ampEnvelope.releaseSec;
+
+    if (granular.parameterId === "keyFollow") return instrument.params.keyFollow;
+
+    if (granular.parameterId === "velocityToVolume") return instrument.params.velocityToVolume;
+
+    if (granular.parameterId === "jitter") return instrument.params.jitter;
+
+    if (granular.parameterId === "scanSpeed") return instrument.params.scanSpeed;
+
+    if (granular.parameterId === "scanDistance") return instrument.params.scanDistance;
+
+    return instrument.params['shape'];
   }
 
   const synth = parseSynthAutomationKey(parameterId);

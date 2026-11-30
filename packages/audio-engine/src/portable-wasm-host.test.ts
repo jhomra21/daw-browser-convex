@@ -1447,6 +1447,7 @@ const playDragged = async (
   blocksPerState: number,
   liveCutoffs: readonly number[] = [],
   paddingByte?: (configuration: number) => number,
+  liveTarget = 3,
 ) => {
   const { DawPortableAudioCoreHost } = await import(hostV2Url.href)
   const messages: PortableWasmStatusMessage[] = []
@@ -1498,10 +1499,10 @@ const playDragged = async (
     expect(adoptRevision(host, messages, graph(index + 2, state), notes)).toEqual({ installed: 'installed', published: 'published' })
     renderBlocks()
   })
-  // The cutoff is a live target (3): each value is an event at the head of the block, as a knob drag delivers it.
+  // The cutoff is a live target (3) unless the caller names another: each value is an event at the head of the block, as a knob drag delivers it.
   liveCutoffs.forEach((value, index) => {
     host.handleMessage({ version: 2, type: 'instrument-parameters', requestId: 100 + index, revision: 1, sequence: index + 1, epoch: 1,
-      events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: index + 1, frame: 0, channel: 0, note: 3, value }] })
+      events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: index + 1, frame: 0, channel: 0, note: liveTarget, value }] })
     renderBlocks()
   })
 
@@ -1696,6 +1697,82 @@ test('B6f5 phase 6i a cutoff drag through live events does not step beyond the s
   expect([steepest > 0.01, largestStep(drag) < 1.25 * steepest, settledDeviation(drag, arrived, drag.length - 20 * 128) < 1e-3])
     .toEqual([true, true, true])
 })
+
+// A Sampler's or Granular's continuous knob is one live parameter event, as a Synth's is. The built core plays the held notes at the
+// knob's new value with no publication: the output level follows the event, and a published instrument at that value plays the same.
+const rmsOf = (signal: readonly number[]) => Math.sqrt(signal.reduce((sum, sample) => sum + sample * sample, 0) / signal.length)
+const lastBlocks = (signal: readonly number[], blocks: number) => signal.slice(signal.length - blocks * 128)
+
+// A published Sampler at a lower cutoff is the reference the live event must equal (outputGain has no published field, so the filter is the knob).
+const liveSampler = (filterCutoffHz: number): AudioCoreInstrumentState => ({
+  ...heldSamplerBody(1, 8, filterCutoffHz, 'lowpass'), kind: 'sampler', filterEnabled: true, parameterTargets: [{ id: 'sampler.filterCutoffHz', target: 7 }] })
+
+const liveGranular = (volumeDb: number): AudioCoreInstrumentState => ({
+  ...Object.assign(granularCloud(0.5), { volumeDb, parameterTargets: [{ id: 'granular.volumeDb', target: 8 }] }) })
+
+const liveKnobCases = [
+  { name: 'sampler', key: 52, target: 7, instrument: liveSampler, from: 8000, to: 150 },
+  { name: 'granular', key: 60, target: 8, instrument: liveGranular, from: 0, to: -12 },
+]
+
+// A run of the instrument published at `from`, whose knob is set to `to` by one event at the head of a block; `restart` then starts a
+// new transport epoch with the same note, and renders it. The level is the RMS of the last six blocks.
+const playKnob = async (c: (typeof liveKnobCases)[number], event: boolean, restart: boolean) => {
+  const { DawPortableAudioCoreHost } = await import(hostV2Url.href)
+  const messages: PortableWasmStatusMessage[] = []
+  const host = new DawPortableAudioCoreHost({ sampleRate: 48_000, postMessage: (message: PortableWasmStatusMessage) => messages.push(message), close: () => undefined })
+  expect(await host.initialize({ wasmBytes: await Bun.file(wasmUrl).arrayBuffer(), contractHash: 'test-contract', maxFramesPerBlock: 128 })).toBe(true)
+  const sine = new Float32Array(sineFrames).map((_, frame) => Math.sin(0.05 * frame))
+  host.handleMessage({ version: 2, type: 'register-asset', requestId: 900, generation: 0,
+    asset: { version: 1, assetId: 'held-sine', frameCount: sineFrames, sampleRateHz: 48_000, channelCount: 2 }, planes: [sine, sine] })
+  const base = portableTrackGraph(['track'])
+
+  host.handleMessage({ version: 2, type: 'prepare-graph', requestId: 1, snapshot: { ...base, revision: 1,
+    nodes: base.nodes.map((node) => node.id === 'track' ? { ...node, kind: 'instrument', instrument: c.instrument(c.from) } : node) } })
+  host.handleMessage({ version: 2, type: 'publish-graph', requestId: 2, revision: 1 })
+
+  const start = (epoch: number) => {
+    host.handleMessage({ version: 2, type: 'transport', requestId: 10 * epoch, epoch, running: true, frame: 0 })
+    host.handleMessage({ version: 2, type: 'install-schedule', requestId: 10 * epoch + 1, schedule: {
+      revision: 1, transportEpoch: epoch, sampleRateHz: 48_000, bpm: 120, timeOrigin: { timelineSec: 0, frame: 0 }, events: [{
+        frame: 0, sequence: 1, type: 'note-on', target: { kind: 'instrument', trackId: 'track' }, noteId: epoch, pitch: c.key, velocity: 0.8 }] } })
+  }
+
+  start(1)
+
+  for (let block = 0; block < 20; block += 1) renderLeft(host)
+
+  if (event) host.handleMessage({ version: 2, type: 'instrument-parameters', requestId: 100, revision: 1, sequence: 1, epoch: 1,
+    events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frame: 0, channel: 0, note: c.target, value: c.to }] })
+  const rendered: number[] = []
+
+  for (let block = 0; block < 24; block += 1) rendered.push(...renderLeft(host))
+
+  if (restart) {
+    start(2)
+    rendered.length = 0
+
+    for (let block = 0; block < 24; block += 1) rendered.push(...renderLeft(host))
+  }
+
+  return rmsOf(lastBlocks(rendered, 6))
+}
+
+for (const c of liveKnobCases) {
+  test(`a ${c.name} knob reaches the held notes as one live event on the built core, and a restarted transport plays it`, async () => {
+    const unmoved = await playKnob(c, false, false)
+    const live = await playKnob(c, true, false)
+    const restarted = await playKnob(c, true, true)
+    const publishedAtTo = await playKnob({ ...c, from: c.to }, false, false)
+    console.log(`LIVE-KNOB ${c.name} ${JSON.stringify({ unmovedRms: unmoved, liveRms: live, restartedRms: restarted, publishedAtTargetRms: publishedAtTo, liveOverUnmoved: live / unmoved })}`)
+    expect({
+      sounding: unmoved > 0.05,
+      moved: live < 0.7 * unmoved,
+      equalsPublished: Math.abs(live / publishedAtTo - 1) < 0.08,
+      restartKeepsKnob: Math.abs(restarted / live - 1) < 0.08,
+    }).toEqual({ sounding: true, moved: true, equalsPublished: true, restartKeepsKnob: true })
+  })
+}
 
 test('B6f5 phase 6i a pitch drag through repeated publications glides without stepping on the built core', async () => {
   const semitones = [0, 2, 4, 6]

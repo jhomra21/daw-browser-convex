@@ -102,6 +102,10 @@ void daw::audio_core::StopLatencyTransition(const daw_audio_core_handle handle) 
   core->latency_completed_revision.store(core->published_revision, std::memory_order_release);
 }
 
+bool daw::audio_core::InstrumentParameterAccepts(const uint32_t kind, const uint32_t target, const float value) noexcept {
+  return known_instrument_parameter(kind, target) && instrument_parameter_accepts(kind, target, value);
+}
+
 bool daw::audio_core::ValidateInstrumentState(
   const daw_audio_core_handle handle, const uint64_t node_id,
   const daw_audio_synth_state& state) noexcept {

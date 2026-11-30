@@ -3196,6 +3196,101 @@ void TestInstrumentAdmissionAndVoiceStealing() {
   host.Stop();
 }
 
+// A lane's parameter set travels the scheduled window path (note-on at frame 0, one set at frame 4800) into the callback's core.
+// Each kind renders twice, with and without the set: the first sample that differs must be the set's own frame.
+constexpr std::uint32_t kLaneSetFrame = 4800;
+constexpr std::uint32_t kLaneRenderFrames = 12032; // 94 blocks of 128
+
+struct LaneRender {
+  std::vector<float> left;
+  bool accepted = false;
+};
+
+LaneRender RenderInstrumentLane(const std::uint32_t kind, const std::uint32_t target, const float value, const bool with_set) {
+  using namespace daw::audio_host_macos;
+  constexpr std::size_t instrument_offset = 64;
+  auto graph = kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH ? InstrumentGraphSnapshot(1) : SampleInstrumentGraph(1, kind);
+  std::vector<std::uint32_t> declared;
+  const std::uint32_t last_target = kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH ? 24 : kind == DAW_AUDIO_INSTRUMENT_KIND_SAMPLER ? 14 : 18;
+  for (std::uint32_t candidate = 1; candidate <= last_target; ++candidate)
+    if (kind != DAW_AUDIO_INSTRUMENT_KIND_SYNTH || candidate != 9) declared.push_back(candidate); // Synth 9 is retired.
+  WriteLeU32(graph, instrument_offset + 12, static_cast<std::uint32_t>(declared.size()));
+  for (std::size_t slot = 0; slot < declared.size(); ++slot) WriteLeU32(graph, instrument_offset + 16 + slot * 4, declared[slot]);
+  AudioHost host;
+  assert(host.Configure({.device_uid = "diagnostic", .sample_rate_hz = 48000,
+    .max_frames_per_block = 128, .channel_count = 2, .revision = 1}));
+  assert(host.PrepareGraphRevision(1, graph).code == GraphRevisionStatusCode::kPrepared);
+  if (kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
+    assert(host.ConfigureInstrumentStates(PackedSynthStatePayload(0.5F)));
+  } else {
+    UploadInstrument(host, 1, SampleInstrumentPcm());
+    assert(host.ConfigureInstrumentStates(SampleInstrumentPayload(kind, 1, false, 0.5F, 0.F)));
+  }
+  assert(host.PublishGraphRevision(1).code == GraphRevisionStatusCode::kPublished
+    || host.InspectGraphRevision(1).code == GraphRevisionStatusCode::kPublished);
+  assert(host.SetTransport(1, false, 0));
+  auto window = ScheduleInstrumentWindow(1, 1, 1, 0, kLaneRenderFrames, 0, 1, true, with_set ? 2 : 1);
+  // Records of 48 bytes follow the 72-byte window header: the note-on is the first, the set the second.
+  WriteLeU32(window, 72 + 40, 60);
+  const float velocity = 0.8F;
+  std::memcpy(window.data() + 72 + 44, &velocity, sizeof(velocity));
+  if (with_set) {
+    constexpr std::size_t record = 72 + 48;
+    WriteLeU32(window, record + 28, kLaneSetFrame);
+    WriteLeU32(window, record + 32, DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER);
+    WriteLeU32(window, record + 40, target);
+    std::memcpy(window.data() + record + 44, &value, sizeof(value));
+  }
+  LaneRender result;
+  result.accepted = host.QueueScheduleWindow(window);
+  if (!result.accepted) return result;
+  assert(host.StartOffline());
+  assert(host.SetTransport(1, true, 0));
+  std::array<float, 128> silence{}, left{}, right{};
+  const std::array<const float*, 2> input{silence.data(), silence.data()};
+  const std::array<float*, 2> output{left.data(), right.data()};
+  for (std::uint32_t frame = 0; frame < kLaneRenderFrames; frame += 128) {
+    assert(host.ProcessPlanar(input, output, 128));
+    result.left.insert(result.left.end(), left.begin(), left.end());
+  }
+  assert(host.diagnostics().rejected_blocks == 0);
+  host.Stop();
+  return result;
+}
+
+double LaneRms(const std::vector<float>& signal, const std::size_t from, const std::size_t to) {
+  double sum = 0;
+  for (std::size_t frame = from; frame < to; ++frame) sum += static_cast<double>(signal[frame]) * signal[frame];
+  return std::sqrt(sum / static_cast<double>(to - from));
+}
+
+void AssertLaneReachesCore(const char* name, const std::uint32_t kind, const std::uint32_t target, const float value,
+  const double expected_ratio, const double tolerance) {
+  const auto set = RenderInstrumentLane(kind, target, value, true);
+  const auto reference = RenderInstrumentLane(kind, target, value, false);
+  assert(set.accepted && reference.accepted);
+  assert(set.left.size() == kLaneRenderFrames && reference.left.size() == kLaneRenderFrames);
+  std::size_t first = 0;
+  while (first < kLaneRenderFrames && set.left[first] == reference.left[first]) ++first;
+  const auto ratio = LaneRms(set.left, 9000, 11500) / LaneRms(reference.left, 9000, 11500);
+  std::fprintf(stderr, "native lane %s: target %u value %g first changed frame %zu (set at %u) level ratio %.4f (expected %.4f)\n",
+    name, target, static_cast<double>(value), first, kLaneSetFrame, ratio, expected_ratio);
+  assert(first >= kLaneSetFrame && first < kLaneSetFrame + 128);
+  assert(std::abs(ratio - expected_ratio) <= tolerance);
+  assert(LaneRms(set.left, 1000, 4000) == LaneRms(reference.left, 1000, 4000));
+}
+
+void TestInstrumentLaneSetsReachEveryKind() {
+  AssertLaneReachesCore("synth cutoff", DAW_AUDIO_INSTRUMENT_KIND_SYNTH, DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ, 120.F, 0.3347, 0.01);
+  AssertLaneReachesCore("sampler volume", DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 1, 0.5F, 0.5, 0.01);
+  AssertLaneReachesCore("granular volume", DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 8, -12.F, 0.2512, 0.02);
+  // A target the kind does not have, or a value outside its range, is refused with its window.
+  assert(!RenderInstrumentLane(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 15, 0.5F, true).accepted);
+  assert(!RenderInstrumentLane(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 1, 99.F, true).accepted);
+  assert(!RenderInstrumentLane(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 19, 0.5F, true).accepted);
+  assert(!RenderInstrumentLane(DAW_AUDIO_INSTRUMENT_KIND_SYNTH, 25, 0.5F, true).accepted);
+}
+
 void TestLargeFinalScheduleWindowUsesPersistentStaging() {
   daw::audio_host_macos::AudioHost host;
   assert(host.Configure({
@@ -7256,6 +7351,7 @@ int main(const int argc, const char* const argv[]) {
     return 0;
   }
   TestScheduledInstrumentAdmission();
+  TestInstrumentLaneSetsReachEveryKind();
   for (const auto kind : {DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK,
     DAW_AUDIO_INSTRUMENT_KIND_GRANULAR}) TestPagedInstrumentOutput(kind, 0.98F, 1, true);
   TestInstrumentRejectionBurstRendersValidSubset();

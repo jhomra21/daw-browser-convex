@@ -703,7 +703,7 @@ export const serializeNativeInstrumentEvents = (epoch: number, events: readonly 
 
     const expression = isPortableExpressionKind(event.type) ? event.type : undefined
 
-    if (!Number.isSafeInteger(event.noteId) || event.noteId < (expression ? 0 : 1)
+    if (!Number.isSafeInteger(event.noteId) || event.noteId < (expression || event.type === "parameter" ? 0 : 1)
       || (expression && !portableExpressionValueValid(expression, event.value))
       || !Number.isSafeInteger(event.sequence) || event.sequence <= 0
       || !Number.isSafeInteger(event.frameOffset) || event.frameOffset < 0 || event.frameOffset > 0xffff_ffff

@@ -33,6 +33,7 @@ const instanceId = 'harness'
 const seconds = 2
 
 type Kind = 'synth' | 'sampler' | 'granular'
+
 const kinds: Kind[] = ['synth', 'sampler', 'granular']
 
 const trackInstrument = (kind: Kind, id = instanceId): TrackInstrumentParams => (

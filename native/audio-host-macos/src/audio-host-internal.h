@@ -488,25 +488,10 @@ struct AudioHost::Impl {
     if (found == prepared_instrument_targets.end()) return false;
     if (event.type != DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER) return true;
     const auto& descriptor = found->second;
-    if (descriptor.kind != DAW_AUDIO_INSTRUMENT_KIND_SYNTH
-      || std::find(descriptor.parameter_targets, descriptor.parameter_targets + descriptor.parameter_count, event.note)
-        == descriptor.parameter_targets + descriptor.parameter_count) return false;
-    // Feed the authoritative core state validator scalar candidate data only.
-    // Never read mutable live instrument runtime on the control thread.
-    daw_audio_synth_state candidate{.version = 1, .seed = 1, .filter_cutoff_hz = 20.F,
-      .filter_resonance = 1.F, .lfo_rate_hz = 1.F};
-    switch (event.note) {
-      case DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN: candidate.output_gain = event.value; break;
-      case DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_PAN: candidate.output_pan = event.value; break;
-      case DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ: candidate.filter_cutoff_hz = event.value; break;
-      case DAW_AUDIO_SYNTH_PARAMETER_FILTER_RESONANCE: candidate.filter_resonance = event.value; break;
-      case DAW_AUDIO_SYNTH_PARAMETER_AMP_ATTACK_MS: candidate.amp_attack_ms = event.value; break;
-      case DAW_AUDIO_SYNTH_PARAMETER_AMP_DECAY_MS: candidate.amp_decay_ms = event.value; break;
-      case DAW_AUDIO_SYNTH_PARAMETER_AMP_SUSTAIN: candidate.amp_sustain = event.value; break;
-      case DAW_AUDIO_SYNTH_PARAMETER_AMP_RELEASE_MS: candidate.amp_release_ms = event.value; break;
-      default: return false;
-    }
-    return daw::audio_core::ValidateInstrumentState(active_core.load(std::memory_order_acquire), event.node_id, candidate);
+    // The declared targets name what the node accepts; the core's own table decides the value, so the control thread never reads live runtime.
+    return std::find(descriptor.parameter_targets, descriptor.parameter_targets + descriptor.parameter_count, event.note)
+        != descriptor.parameter_targets + descriptor.parameter_count
+      && daw::audio_core::InstrumentParameterAccepts(descriptor.kind, event.note, event.value);
   }
   std::atomic<bool> publication_rebase_required = false;
   // 0 idle, 1 control producer, 2 callback publication until acknowledgement.

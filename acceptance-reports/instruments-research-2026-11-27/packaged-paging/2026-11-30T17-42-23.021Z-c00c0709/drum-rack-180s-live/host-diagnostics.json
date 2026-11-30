@@ -1,0 +1,127 @@
+{
+  "audio": {
+    "baseLatencySec": null,
+    "graphPdcLatencyFrames": null,
+    "inferredApplicationStallCount": 0,
+    "latencyHint": null,
+    "outputLatencySec": null,
+    "requestedSampleRate": null,
+    "runtimeFaults": {
+      "byKind": {
+        "compressor": 0,
+        "owned-processor": 0,
+        "recorder": 0,
+        "track-meter": 0
+      },
+      "eventCount": 0,
+      "last": null,
+      "uniqueSignatureCount": 0
+    },
+    "sampleRate": null,
+    "state": "uninitialized",
+    "totalOutputLatencySec": null,
+    "workletFaultCount": 0
+  },
+  "counts": {
+    "clips": 2,
+    "tracks": 3
+  },
+  "native": {
+    "artifactVerification": {
+      "status": "verified"
+    },
+    "diagnostics": {
+      "activeRevision": 1,
+      "callbacks": 16894,
+      "installedAssets": 2,
+      "lastRejectedCallback": "0",
+      "lastRejectedChannelCount": 0,
+      "lastRejectedCoreResult": 0,
+      "lastRejectedFrameCount": 0,
+      "lastRejectedGraphRevision": 0,
+      "lastRejectedInstrumentEventCount": 0,
+      "lastRejectedProcessorEventCount": 0,
+      "lastRejectedReason": 0,
+      "lastRejectedRenderEpoch": "0",
+      "lastRejectedTransportEpoch": 0,
+      "preparedRevision": 0,
+      "realtimePerformance": {
+        "deadlineMisses": "0",
+        "framesPerCallback": 512,
+        "observationCount": "16890",
+        "processingMaximumNanoseconds": "656708",
+        "processingP50Nanoseconds": "262144",
+        "processingP95Nanoseconds": "524288",
+        "processingP99Nanoseconds": "524288",
+        "sampleRateHz": 48000
+      },
+      "rejectedBlocks": 0,
+      "renderEpoch": "16894",
+      "retiredRevision": 0,
+      "state": "running",
+      "transportEpoch": 2,
+      "transportFrame": "8647680",
+      "vstWorkerPerformance": {
+        "activeWorkers": 0,
+        "deadlineMisses": "0",
+        "faults": "0",
+        "observationCount": "0",
+        "processingMaximumNanoseconds": "0",
+        "processingP50Nanoseconds": "0",
+        "processingP95Nanoseconds": "0",
+        "processingP99Nanoseconds": "0",
+        "restarts": "0",
+        "watchdogMisses": "0"
+      },
+      "workerAutomation": null
+    },
+    "status": "available"
+  },
+  "recording": {
+    "activeChannels": null,
+    "activeFormat": "pcm",
+    "activeSampleRate": null,
+    "capturedFrames": null,
+    "deviceLost": false,
+    "droppedFrames": null,
+    "lastFailurePresent": false,
+    "lastNativeStatus": null,
+    "lifecycleTransitions": [
+      "ready"
+    ],
+    "muted": false,
+    "nativeArrivalGapMaxMs": 0,
+    "nativeHandlerMaxMs": 0,
+    "nativeReceivedBlocks": 0,
+    "overrunFrames": null,
+    "peakQueuedFrames": 0,
+    "peakSabWriterOccupancy": 0,
+    "peakWriterOutstandingBuffers": 0,
+    "queuedFrames": null,
+    "requestedFormat": "pcm",
+    "requestedLayout": "mono",
+    "requestedSampleRate": null,
+    "sabWriterOccupancy": 0,
+    "termination": null,
+    "transport": null,
+    "writerOldestOutstandingMs": 0,
+    "writerOutstandingBuffers": 0,
+    "writerReturnDeliveryMaxMs": 0,
+    "writerReturnDeliveryWorst": null,
+    "writerReturnMaxMs": 0,
+    "writerReturnedBuffers": 0,
+    "writerTiming": null
+  },
+  "scheduler": {
+    "compileCount": 180,
+    "compileMaxMs": 0.20000004768371582,
+    "compileTotalMs": 17.900000154972076,
+    "progressCount": 47391,
+    "submittedVstSegments": 0
+  },
+  "version": "v2",
+  "waveform": {
+    "available": false,
+    "reason": "not-exposed-at-controller-boundary"
+  }
+}

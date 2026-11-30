@@ -1,0 +1,202 @@
+{
+  "version": "v2",
+  "project": {
+    "id": "project:4b439626-e3eb-4b92-9f77-a319cdccb49a",
+    "name": "Untitled",
+    "revision": 2,
+    "tempoBpm": 120,
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "loop": {
+      "enabled": false,
+      "startSec": 0,
+      "endSec": 8
+    },
+    "masterVolume": 1,
+    "updatedAt": 1796060564217
+  },
+  "tracks": [
+    {
+      "id": "track:526519d0-b289-4d70-98a5-8ed517595fd4",
+      "name": "Track 1",
+      "index": 0,
+      "kind": "audio",
+      "channelRole": "track",
+      "volume": 0.8,
+      "muted": false,
+      "soloed": false,
+      "sends": [],
+      "collapsed": false
+    },
+    {
+      "id": "track:68fa2ad5-a5b4-45dc-a77a-f67652b06b38",
+      "name": "Track 2",
+      "index": 1,
+      "kind": "audio",
+      "channelRole": "track",
+      "volume": 0.8,
+      "muted": true,
+      "soloed": false,
+      "sends": [],
+      "collapsed": false
+    },
+    {
+      "id": "track:ce10996b-f99c-4de2-94b4-819f8775687d",
+      "name": "Paging granular",
+      "index": 2,
+      "kind": "instrument",
+      "channelRole": "track",
+      "volume": 0.8,
+      "muted": false,
+      "soloed": false,
+      "sends": [],
+      "collapsed": false
+    }
+  ],
+  "clips": [
+    {
+      "id": "clip:1e21b154-4d52-46ea-9e4d-212bac25607f",
+      "trackId": "track:ce10996b-f99c-4de2-94b4-819f8775687d",
+      "name": "Paging granular MIDI",
+      "startSec": 0,
+      "duration": 180,
+      "leftPadSec": 0,
+      "bufferOffsetSec": 0,
+      "midiOffsetBeats": 0,
+      "midi": {
+        "wave": "sine",
+        "notes": [
+          {
+            "id": "paging-note-begin",
+            "beat": 1,
+            "length": 0.25,
+            "pitch": 60,
+            "velocity": 0.9,
+            "channel": 1
+          },
+          {
+            "id": "paging-note-middle",
+            "beat": 180,
+            "length": 0.25,
+            "pitch": 60,
+            "velocity": 0.9,
+            "channel": 1
+          },
+          {
+            "id": "paging-note-end",
+            "beat": 359,
+            "length": 0.25,
+            "pitch": 60,
+            "velocity": 0.9,
+            "channel": 1
+          }
+        ],
+        "cc": [],
+        "pitchBends": [],
+        "channelPressure": [],
+        "polyPressure": [],
+        "mappings": []
+      }
+    },
+    {
+      "id": "clip:51b84acb-fe1e-4889-8a6e-fd98105cae0d",
+      "trackId": "track:68fa2ad5-a5b4-45dc-a77a-f67652b06b38",
+      "name": "stereo-48k-180s.wav",
+      "startSec": 0,
+      "duration": 180,
+      "leftPadSec": 0,
+      "bufferOffsetSec": 0,
+      "midiOffsetBeats": 0,
+      "color": "clip-audio",
+      "source": {
+        "assetId": "asset:c82d905e-0467-4a33-8710-55e01ef18f38",
+        "sourceKind": "upload",
+        "durationSec": 180,
+        "sampleRate": 48000,
+        "channelCount": 2
+      }
+    }
+  ],
+  "processors": [
+    {
+      "id": "track:ce10996b-f99c-4de2-94b4-819f8775687d:instrument",
+      "target": {
+        "trackId": "track:ce10996b-f99c-4de2-94b4-819f8775687d"
+      },
+      "instanceId": "instrument:dff9d8e6-6f9f-45df-8d3f-6321ed73dda1",
+      "index": 0,
+      "processor": {
+        "kind": "instrument",
+        "params": {
+          "kind": "granular",
+          "instanceId": "instrument:dff9d8e6-6f9f-45df-8d3f-6321ed73dda1",
+          "params": {
+            "version": 1,
+            "zone": {
+              "id": "paging-granular-zone",
+              "sample": {
+                "assetKey": "asset:c82d905e-0467-4a33-8710-55e01ef18f38",
+                "url": "local-asset:asset:c82d905e-0467-4a33-8710-55e01ef18f38",
+                "name": "stereo-48k-180s.wav",
+                "sourceKind": "upload",
+                "source": {
+                  "durationSec": 180,
+                  "sampleRate": 48000,
+                  "channelCount": 2
+                }
+              },
+              "keyLow": 0,
+              "keyHigh": 127,
+              "velocityLow": 1,
+              "velocityHigh": 127,
+              "rootNote": 60,
+              "tuneCents": 0,
+              "gain": 1,
+              "pan": 0,
+              "roundRobinGroup": 0,
+              "roundRobinIndex": 0,
+              "playbackMode": "one-shot",
+              "startSec": 0,
+              "endSec": 180,
+              "crossfadeSec": 0,
+              "chokeGroup": 0,
+              "envelopeMode": "gate"
+            },
+            "grainSizeMs": 80,
+            "densityHz": 12,
+            "position": 0.9,
+            "spray": 0,
+            "pitchSemitones": 0,
+            "reverseProbability": 0,
+            "windowShape": "hann",
+            "stereoSpread": 0.5,
+            "freeze": false,
+            "seed": 1,
+            "maxGrains": 64,
+            "maxDecodedBytes": 268435456
+          }
+        }
+      }
+    }
+  ],
+  "automation": [],
+  "sidechains": [],
+  "assets": [
+    {
+      "id": "asset:c82d905e-0467-4a33-8710-55e01ef18f38",
+      "name": "stereo-48k-180s.wav",
+      "sourceKind": "upload",
+      "mimeType": "audio/wav",
+      "sizeBytes": 34560044,
+      "contentSha256": "25b30c4e9d14cc403cfd3d67e3d777697fa0bcf9a5db108776598d8ae89f15ec",
+      "durationSec": 180,
+      "sampleRate": 48000,
+      "channelCount": 2,
+      "createdAt": 1796060563568,
+      "updatedAt": 1796060563568
+    }
+  ],
+  "assetFolders": []
+}

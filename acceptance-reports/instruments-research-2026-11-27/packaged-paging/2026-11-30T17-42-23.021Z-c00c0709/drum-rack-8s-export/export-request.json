@@ -1,0 +1,29 @@
+{
+  "mode": "mixdown",
+  "format": "wav",
+  "destination": {
+    "kind": "file",
+    "path": "/Users/juan/.t3/worktrees/daw-browser-convex/instruments-browser-sample-budget/acceptance-reports/instruments-research-2026-11-27/packaged-paging/2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-export/mixdown.wav"
+  },
+  "range": {
+    "mode": "custom",
+    "startSec": 0,
+    "endSec": 8
+  },
+  "render": {
+    "sampleRate": 48000,
+    "channels": 2,
+    "normalization": {
+      "mode": "none"
+    },
+    "tail": {
+      "mode": "none"
+    }
+  },
+  "encoding": {
+    "wav": {
+      "codec": "pcm-f32",
+      "dither": "none"
+    }
+  }
+}

@@ -12,14 +12,14 @@ What the code and the capacity numbers do show: the 2 s control timeout was neve
 
 | Length | PCM MiB | Result | Wall ms | Heap before MiB | After dispatch MiB | Peak MiB | After MiB |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 s | 0.37 | registered | 0.8 | 11.99 | 11.99 | 11.99 | 11.99 |
-| 10 s | 3.66 | registered | 2.1 | 11.99 | 11.99 | 11.99 | 11.99 |
-| 60 s | 21.97 | registered | 5.5 | 38.12 | 38.12 | 38.12 | 38.12 |
+| 1 s | 0.37 | registered | 0.8 | 12.24 | 12.24 | 12.24 | 12.24 |
+| 10 s | 3.66 | registered | 2.6 | 12.24 | 12.24 | 12.24 | 12.24 |
+| 60 s | 21.97 | registered | 6.4 | 38.34 | 38.34 | 38.34 | 38.34 |
 
 ## Capacity
 
 - Session with a Sampler graph, then 10 s stereo assets (distinct ids) until the core refuses: **24 assets accepted, 92160000 bytes (87.89 MiB)**, then capacity-exceeded. The fill took 25 ms. The Sampler's own 1 s mono asset is registered first (1 graph asset) and is not in that count.
-- Largest single asset on an empty session (bisected in 1 MiB steps): **91 MiB accepted, 92 MiB rejected**.
+- Largest single asset on an empty session (bisected in 1 MiB steps): **90 MiB accepted, 91 MiB rejected**.
 - Asset-count cap, with 64-frame mono assets: **256 accepted**, then capacity-exceeded. 24 10 s assets stay below it, so bytes bind first for 10 s samples; short samples hit the count cap first.
 - After the refusal a 0.1 s asset registered: registered. The session reported 0 faults.
 
@@ -29,7 +29,7 @@ A note on the already-registered Sampler sample, after the refusal: silent befor
 
 ## Recommended browser sample budget
 
-**47185920 bytes (45 MiB)** of decoded instrument PCM across all instruments in a project, 50% of the largest single asset the core accepted (91 MiB, the usable heap).
+**47185920 bytes (45 MiB)** of decoded instrument PCM across all instruments in a project, 50% of the largest single asset the core accepted (90 MiB, the usable heap).
 
 Headroom is half of the usable heap. What the other half has to hold, none of it measured here:
 

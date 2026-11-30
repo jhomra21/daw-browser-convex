@@ -79,6 +79,23 @@ const run = async () => {
   scenarios['vel-vol-home-writes-0-only'] = velocity.after.velocityToVolume === 0
     && only(velocity.before, velocity.after, { velocityToVolume: 0 }) && velocity.writes === 1
 
+  const jitter = await press('Jitter', 'End')
+  scenarios['jitter-end-writes-100-percent-only'] = jitter.after.jitter === 1 && only(jitter.before, jitter.after, { jitter: 1 }) && jitter.writes === 1
+
+  const speed = await press('Scan speed', 'End')
+  scenarios['scan-speed-end-writes-4-only'] = speed.after.scanSpeed === 4 && only(speed.before, speed.after, { scanSpeed: 4 }) && speed.writes === 1
+
+  const distance = await press('Scan distance', 'End')
+  scenarios['scan-distance-end-writes-100-percent-only'] = distance.after.scanDistance === 1
+    && only(distance.before, distance.after, { scanDistance: 1 }) && distance.writes === 1
+
+  const scanBox = [...host.querySelectorAll<HTMLLabelElement>('label')].find((label) => label.textContent?.trim() === 'Scan')?.querySelector('input')
+  const writesBeforeScan = writes.length
+  scanBox?.click()
+  await settle()
+  scenarios['scan-checkbox-writes-scan-only'] = current.scan === true && writes.length === writesBeforeScan + 1
+    && Object.keys(writes[writes.length - 1] ?? {}).join() === 'scan'
+
   // The knobs show the values the params hold.
   scenarios['knobs-show-the-written-values'] = knob('Volume').getAttribute('aria-valuenow') === '12'
     && knob('Key').getAttribute('aria-valuenow') === '0' && knob('Velocity to volume').getAttribute('aria-valuenow') === '0'

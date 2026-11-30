@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-29T23:56:22.763Z",
+  "recordedAt": "2026-11-30T17:32:47.010Z",
   "note": "Measured on a shared Mac. Wall times are provisional; byte thresholds are properties of the WASM heap and must not change between runs.",
   "sampleRate": 48000,
   "channels": 2,
@@ -15,30 +15,30 @@
       "pcmBytes": 384000,
       "status": "registered",
       "wallMs": 0.800000011920929,
-      "heapBefore": 12568932,
-      "heapAfterDispatch": 12568932,
-      "heapPeak": 12568932,
-      "heapAfter": 12568932
+      "heapBefore": 12836709,
+      "heapAfterDispatch": 12836709,
+      "heapPeak": 12836709,
+      "heapAfter": 12836709
     },
     {
       "seconds": 10,
       "pcmBytes": 3840000,
       "status": "registered",
-      "wallMs": 2.0999999940395355,
-      "heapBefore": 12568932,
-      "heapAfterDispatch": 12568932,
-      "heapPeak": 12568932,
-      "heapAfter": 12568932
+      "wallMs": 2.599999964237213,
+      "heapBefore": 12836709,
+      "heapAfterDispatch": 12836709,
+      "heapPeak": 12836709,
+      "heapAfter": 12836709
     },
     {
       "seconds": 60,
       "pcmBytes": 23040000,
       "status": "registered",
-      "wallMs": 5.5,
-      "heapBefore": 39976304,
-      "heapAfterDispatch": 39976304,
-      "heapPeak": 39976304,
-      "heapAfter": 39976304
+      "wallMs": 6.399999976158142,
+      "heapBefore": 40199309,
+      "heapAfterDispatch": 40199309,
+      "heapPeak": 40199309,
+      "heapAfter": 40199309
     }
   ],
   "threshold": {
@@ -46,9 +46,9 @@
     "accepted": 24,
     "acceptedBytes": 92160000,
     "rejection": "capacity-exceeded",
-    "fillMs": 24.900000005960464,
-    "heapBefore": 39976304,
-    "heapAfter": 45905104,
+    "fillMs": 24.899999976158142,
+    "heapBefore": 40199309,
+    "heapAfter": 46662705,
     "smallAfterRejection": "registered",
     "note": {
       "idleSilent": true,
@@ -58,8 +58,8 @@
     "faults": []
   },
   "largest": {
-    "largestAcceptedMebibytes": 91,
-    "smallestRejectedMebibytes": 92,
+    "largestAcceptedMebibytes": 90,
+    "smallestRejectedMebibytes": 91,
     "probes": [
       {
         "mebibytes": 128,
@@ -91,7 +91,7 @@
       },
       {
         "mebibytes": 91,
-        "status": "registered"
+        "status": "capacity-exceeded"
       }
     ]
   },

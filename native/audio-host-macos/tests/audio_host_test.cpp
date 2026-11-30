@@ -438,7 +438,7 @@ std::vector<std::uint8_t> EmptyGranularStatePayload() {
   AppendLeU64(payload, 0);
   AppendLeU32(payload, 1);
   AppendLeU32(payload, 16);
-  AppendLeU32(payload, DAW_AUDIO_GRANULAR_WINDOW_HANN);
+  AppendLeFloat(payload, 0.5F);
   AppendLeU32(payload, 0);
   AppendLeFloat(payload, 100.0F);
   AppendLeFloat(payload, 10.0F);
@@ -2041,10 +2041,10 @@ void TestInstrumentResidencyReplacementCapacityRollback() {
   // Publish without processing: each changed configuration adds an unfinished blend.
   for (unsigned revision = 2; revision <= 9; ++revision) {
     assert(host.PrepareGraphRevision(revision, graph(revision)).code == GraphRevisionStatusCode::kPrepared);
-    // The window shape is discrete, so each publication replaces the instrument (a
-    // continuous edit such as the position would slew in place and start no blend).
+    // The freeze flag is discrete, so each publication replaces the instrument (a
+    // continuous edit such as the position or shape would slew in place and start no blend).
     auto edited = SampleInstrumentPayload(4, 1, false, revision / 20.0F);
-    WriteLeU32(edited, 28 + 20, revision % 3);
+    WriteLeU32(edited, 28 + 24, (revision + 1) % 2);
     assert(host.ConfigureInstrumentStates(edited));
     assert(host.PublishGraphRevision(revision).code == GraphRevisionStatusCode::kPublished);
     assert(host.RetireGraphRevision(revision - 1).code == GraphRevisionStatusCode::kRetired);
@@ -2158,7 +2158,7 @@ void TestPagedInstrumentOutput(const std::uint32_t kind, const float position = 
     static_cast<std::uint32_t>(graph.size() - 12)) == DAW_AUDIO_CORE_OK);
   if (kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
     const daw_audio_granular_state state{.version = 1, .asset = asset, .seed = 1, .max_grains = 16,
-      .window_shape = DAW_AUDIO_GRANULAR_WINDOW_HANN, .freeze = 0, .grain_size_ms = 100, .density_hz = 10,
+      .shape = 0.5F, .freeze = 0, .grain_size_ms = 100, .density_hz = 10,
       .position = position, .spray = 0.8F, .pitch_semitones = 0, .reverse_probability = reverse, .stereo_spread = 0,
       .root_note = 60, .amp_attack_ms = 1, .amp_sustain = 1, .amp_release_ms = 50, .key_follow = 1, .velocity_to_volume = 1};
     assert(daw_audio_core_configure_granular(reference, 1, &state) == DAW_AUDIO_CORE_OK);

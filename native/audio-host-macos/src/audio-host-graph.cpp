@@ -352,7 +352,7 @@ bool AudioHost::ConfigureInstrumentStates(const std::span<const std::uint8_t> pa
         state.asset = ReadLeU64(state_bytes + 4);
         state.seed = ReadLeU32(state_bytes + 12);
         state.max_grains = ReadLeU32(state_bytes + 16);
-        state.window_shape = ReadLeU32(state_bytes + 20);
+        state.shape = ReadLeFloat(state_bytes + 20);
         state.freeze = ReadLeU32(state_bytes + 24);
         state.grain_size_ms = ReadLeFloat(state_bytes + 28);
         state.density_hz = ReadLeFloat(state_bytes + 32);

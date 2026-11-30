@@ -247,7 +247,7 @@ const sampler = z.object({
 const granular = z.object({
   version: z.literal(3), zone: granularZone.optional(), grainSizeMs: finiteNumber, densityHz: finiteNumber,
   position: finiteNumber, spray: finiteNumber, jitter: finiteNumber, scan: z.boolean(), scanSpeed: finiteNumber, scanDistance: finiteNumber, scanLoop: z.boolean(), hiQuality: z.boolean(), pitchSemitones: finiteNumber, reverseProbability: finiteNumber,
-  'windowShape': z.enum(['hann', 'tukey', 'gaussian']), stereoSpread: finiteNumber, freeze: z.boolean(),
+  'shape': finiteNumber, stereoSpread: finiteNumber, freeze: z.boolean(),
   seed: finiteNumber, maxGrains: finiteNumber, maxDecodedBytes: finiteNumber, volumeDb: finiteNumber,
   ampEnvelope: z.object({ attackSec: finiteNumber, decaySec: finiteNumber, sustain: finiteNumber, releaseSec: finiteNumber }).strict(),
   keyFollow: finiteNumber, velocityToVolume: finiteNumber,

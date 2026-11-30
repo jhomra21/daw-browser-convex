@@ -26,7 +26,7 @@ extern "C" uint32_t daw_audio_core_wasm_harness_struct_layout(uint32_t index) {
     offsetof(daw_audio_sample_zone, envelope_mode), offsetof(daw_audio_sample_zone, attack_ms), offsetof(daw_audio_sample_zone, velocity_floor),
     offsetof(daw_audio_sample_zone, reverse), offsetof(daw_audio_sample_zone, ahd),
     sizeof(daw_audio_granular_state), offsetof(daw_audio_granular_state, asset), offsetof(daw_audio_granular_state, seed),
-    offsetof(daw_audio_granular_state, max_grains), offsetof(daw_audio_granular_state, window_shape),
+    offsetof(daw_audio_granular_state, max_grains), offsetof(daw_audio_granular_state, shape),
     offsetof(daw_audio_granular_state, freeze), offsetof(daw_audio_granular_state, grain_size_ms),
     offsetof(daw_audio_granular_state, stereo_spread),
     offsetof(daw_audio_synth_state, lfo_sync), offsetof(daw_audio_synth_state, velocity_floor), offsetof(daw_audio_synth_state, mod_source),

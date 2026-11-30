@@ -596,6 +596,8 @@ struct GranularGrain {
   uint32_t voice = 0;
   // 1024 / (length - 1): the window table index of one frame of age.
   float window_step = 0.0F;
+  // The window table row of the Shape the grain started with.
+  uint32_t window_row = 0;
   // The pan, fixed when the grain starts.
   float gain_left = 0.0F;
   float gain_right = 0.0F;
@@ -1810,7 +1812,8 @@ void visit_granular(daw_audio_granular_state &to, const daw_audio_granular_state
     &daw_audio_granular_state::reverse_probability, &daw_audio_granular_state::stereo_spread, &daw_audio_granular_state::volume_db,
     &daw_audio_granular_state::amp_attack_ms, &daw_audio_granular_state::amp_decay_ms, &daw_audio_granular_state::amp_sustain,
     &daw_audio_granular_state::amp_release_ms, &daw_audio_granular_state::key_follow, &daw_audio_granular_state::velocity_to_volume,
-    &daw_audio_granular_state::jitter, &daw_audio_granular_state::scan_speed, &daw_audio_granular_state::scan_distance}, visit);
+    &daw_audio_granular_state::jitter, &daw_audio_granular_state::scan_speed, &daw_audio_granular_state::scan_distance,
+    &daw_audio_granular_state::shape}, visit);
 }
 
 // A configuration with its continuous values cleared: what two configurations must
@@ -1980,7 +1983,7 @@ inline bool same_zone(const daw_audio_sample_zone &left, const daw_audio_sample_
 
 inline bool same_granular(const daw_audio_granular_state &left, const daw_audio_granular_state &right) {
   return left.version == right.version && left.asset == right.asset && left.seed == right.seed
-    && left.max_grains == right.max_grains && left.window_shape == right.window_shape && left.freeze == right.freeze
+    && left.max_grains == right.max_grains && left.shape == right.shape && left.freeze == right.freeze
     && left.grain_size_ms == right.grain_size_ms && left.density_hz == right.density_hz && left.position == right.position
     && left.spray == right.spray && left.pitch_semitones == right.pitch_semitones
     && left.reverse_probability == right.reverse_probability && left.stereo_spread == right.stereo_spread

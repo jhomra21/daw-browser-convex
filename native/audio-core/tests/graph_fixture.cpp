@@ -168,7 +168,7 @@ bool decode_instrument_states(const uint8_t *bytes, size_t byte_count) {
         }(),
         .seed = read_u32(state, 12),
         .max_grains = read_u32(state, 16),
-        .window_shape = read_u32(state, 20),
+        .shape = read_f32(state, 20),
         .freeze = read_u32(state, 24),
         .grain_size_ms = read_f32(state, 28),
         .density_hz = read_f32(state, 32),

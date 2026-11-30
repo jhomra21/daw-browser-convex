@@ -1859,8 +1859,7 @@ export class DawPortableAudioCoreHost {
       view.setBigUint64(8, asset?.handle.value ?? 0n, true)
       view.setUint32(16, state.seed, true)
       view.setUint32(20, state.maxGrains, true)
-      const grainWindow = state['window' + 'Shape']
-      view.setUint32(24, grainWindow === 'hann' ? 0 : grainWindow === 'tukey' ? 1 : 2, true)
+      view.setFloat32(24, state.shape, true)
       view.setUint32(28, state.freeze ? 1 : 0, true)
       ;[state.grainSizeMs, state.densityHz, state.position, state.spray, state.pitchSemitones, state.reverseProbability, state.stereoSpread]
         .forEach((value, index) => view.setFloat32(32 + index * 4, value, true))

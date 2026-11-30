@@ -276,7 +276,9 @@ typedef struct daw_audio_granular_state {
   daw_audio_asset_handle asset;
   uint32_t seed;
   uint32_t max_grains;
-  uint32_t window_shape;
+  /* The grain window, 0 to 1: 0 a sharp attack with an exponential decay, 0.5 a symmetric crossfade (Hann), 1 an exponential attack
+   * with an abrupt end. */
+  float shape;
   uint32_t freeze;
   float grain_size_ms;
   float density_hz;
@@ -307,12 +309,6 @@ typedef struct daw_audio_granular_state {
   /* 1 band-limits a grain that reads faster than 7/6 of the source rate (a pitch up) with a windowed sinc; 0 reads it with the Hermite only. */
   uint32_t hi_quality;
 } daw_audio_granular_state;
-
-typedef enum daw_audio_granular_window_shape {
-  DAW_AUDIO_GRANULAR_WINDOW_HANN = 0,
-  DAW_AUDIO_GRANULAR_WINDOW_TUKEY = 1,
-  DAW_AUDIO_GRANULAR_WINDOW_GAUSSIAN = 2
-} daw_audio_granular_window_shape;
 
 typedef enum daw_audio_synth_parameter {
   DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN = 1,

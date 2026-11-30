@@ -82,7 +82,7 @@ bool valid_granular_state(Core &core, const daw_audio_granular_state &state) {
   const AssetSlot *asset = state.asset == 0 ? nullptr : find_asset(&core, state.asset);
   return state.version == 1 && (state.asset == 0 || (asset != nullptr && !asset->paged)) && state.seed != 0
     && state.max_grains > 0 && state.max_grains <= DAW_AUDIO_CORE_MAX_GRANULAR_GRAINS
-    && state.window_shape <= DAW_AUDIO_GRANULAR_WINDOW_GAUSSIAN && state.freeze <= 1
+    && std::isfinite(state.shape) && state.shape >= 0.0F && state.shape <= 1.0F && state.freeze <= 1
     && std::isfinite(state.grain_size_ms) && state.grain_size_ms >= 5.0F && state.grain_size_ms <= 1000.0F
     && std::isfinite(state.density_hz) && state.density_hz >= 0.25F && state.density_hz <= 200.0F
     && std::isfinite(state.position) && state.position >= 0.0F && state.position <= 1.0F

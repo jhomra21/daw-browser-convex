@@ -450,7 +450,8 @@ export type AudioCoreGranularState = {
   assetId: string
   seed: number
   maxGrains: number
-  'windowShape': 'hann' | 'tukey' | 'gaussian'
+  // The grain window, 0 to 1: 0 a sharp attack with an exponential decay, 0.5 a symmetric crossfade (Hann), 1 an exponential attack with an abrupt end.
+  'shape': number
   freeze: boolean
   grainSizeMs: number
   densityHz: number
@@ -716,7 +717,7 @@ export const encodeAudioCoreInstrumentState = (
     view.setBigUint64(4, state.assetId === '' ? 0n : resolveAssetHandle(state.assetId), true)
     view.setUint32(12, state.seed, true)
     view.setUint32(16, state.maxGrains, true)
-    view.setUint32(20, state['windowShape'] === 'hann' ? 0 : state['windowShape'] === 'tukey' ? 1 : 2, true)
+    view.setFloat32(20, state['shape'], true)
     view.setUint32(24, state.freeze ? 1 : 0, true)
     const values = [state.grainSizeMs, state.densityHz, state.position, state.spray, state.pitchSemitones, state.reverseProbability, state.stereoSpread]
     values.forEach((value, index) => view.setFloat32(28 + index * 4, value, true))
@@ -783,7 +784,7 @@ export const encodeAudioCoreInstrumentState = (
 
 export const isAudioCoreGranularState = <Value>(value: Value): value is Value & AudioCoreGranularState =>
   isRecord(value)
-  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'windowShape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'jitter', 'scan', 'scanSpeed', 'scanDistance', 'scanLoop', 'hiQuality', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
+  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'shape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'jitter', 'scan', 'scanSpeed', 'scanDistance', 'scanLoop', 'hiQuality', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
   && value.version === audioCoreContractVersion
   && value.kind === 'granular'
   && isJsonNumber(value.voiceCapacity) && Number.isSafeInteger(value.voiceCapacity) && value.voiceCapacity >= 1 && value.voiceCapacity <= audioCoreMaxInstrumentVoices
@@ -791,7 +792,7 @@ export const isAudioCoreGranularState = <Value>(value: Value): value is Value & 
   && isJsonString(value.assetId)
   && isJsonNumber(value.seed) && Number.isSafeInteger(value.seed) && value.seed > 0 && value.seed <= 0xffffffff
   && isJsonNumber(value.maxGrains) && Number.isSafeInteger(value.maxGrains) && value.maxGrains >= 1 && value.maxGrains <= audioCoreMaxGranularGrains
-  && (value['windowShape'] === 'hann' || value['windowShape'] === 'tukey' || value['windowShape'] === 'gaussian')
+  && isFiniteNumber(value['shape']) && value['shape'] >= 0 && value['shape'] <= 1
   && isJsonBoolean(value.freeze)
   && isFiniteNumber(value.grainSizeMs) && value.grainSizeMs >= 5 && value.grainSizeMs <= 1000
   && isFiniteNumber(value.densityHz) && value.densityHz >= 0.25 && value.densityHz <= 200

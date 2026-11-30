@@ -2,6 +2,7 @@ import { describe, expect, it, spyOn } from 'bun:test'
 import { automationValuesVersionStamp, migrateAutomationPointValues } from './audio-effect-param-versions'
 import { effectRowParamsVersionStamp, migrateEffectRowParams } from './effect-row-param-versions'
 import { createDefaultArpeggiatorParams } from './effects-params'
+import { arpeggiatorSequence } from './midi-arpeggiator'
 import { createDefaultDrumRackParams } from './drum-rack-params'
 import { createDefaultGranularParams } from './granular-params'
 import {
@@ -48,7 +49,7 @@ describe('instrument parameter versions', () => {
     }
 
     expect(effectRowParamsVersionStamp('synth', defaults.synth)).toEqual({ paramsVersion: 7 })
-    expect(effectRowParamsVersionStamp('arpeggiator', defaults.arpeggiator)).toEqual({ paramsVersion: 1 })
+    expect(effectRowParamsVersionStamp('arpeggiator', defaults.arpeggiator)).toEqual({ paramsVersion: 2 })
     expect(effectRowParamsVersionStamp('reverb', {})).toEqual({ paramsVersion: 2 })
     expect(effectRowParamsVersionStamp('external', {})).toEqual({})
     expect(effectRowParamsVersionStamp('instrument', { nothing: true })).toEqual({})
@@ -112,6 +113,28 @@ describe('instrument parameter versions', () => {
       for (let version = 1; version < INSTRUMENT_PARAMS_VERSIONING.current[kind]; version += 1) {
         expect(INSTRUMENT_PARAMS_VERSIONING.migrations[kind]?.[version]).toBeFunction()
       }
+    }
+  })
+
+  it('migrates old octave counts and Random to equivalent current params', () => {
+    for (let octaves = 1; octaves <= 4; octaves += 1) {
+      const migrated = migrateInstrumentParams('arpeggiator', {
+        enabled: true, pattern: 'random', rate: '1/16', octaves, gate: 0.8, hold: false,
+      }, 1)
+
+      expect(migrated).toMatchObject({ pattern: 'random-once', distance: 12, steps: octaves - 1, gate: 0.8, hold: false })
+
+      if (!isJsonObject(migrated) || !isJsonNumber(migrated.distance) || !isJsonNumber(migrated.steps)) {
+        throw new Error('Arpeggiator migration did not produce Distance and Steps.')
+      }
+
+      const notes = [{ pitch: 60, velocity: 1 }, { pitch: 64, velocity: 0.5 }, { pitch: 67, velocity: 0.25 }]
+
+      const pitches = arpeggiatorSequence(notes, {
+        pattern: 'up', distance: migrated.distance, steps: migrated.steps, patternOffset: 0,
+      }).map((note) => note.pitch)
+
+      expect(pitches).toEqual(Array.from({ length: octaves }, (_, octave) => [60, 64, 67].map((pitch) => pitch + octave * 12)).flat())
     }
   })
 })

@@ -170,7 +170,7 @@ export function createLiveMidiArpeggiator<Handle>(
       || !params?.enabled
       || sourceNotes.size === 0
     ) return
-    const stepBeats = arpeggiatorStepBeats(params.rate)
+    const stepBeats = arpeggiatorStepBeats(params.rate, params.rateMode, params.freeMs, config.bpm)
     let due = timeAt(Math.ceil(beatAt(cursorTime) / stepBeats - 1e-9) * stepBeats)
 
     for (const { releaseTime } of emittedNotes.values()) due = Math.min(due, releaseTime)
@@ -189,7 +189,7 @@ export function createLiveMidiArpeggiator<Handle>(
       return
     }
 
-    const { trackId, params } = currentConfig()
+    const { trackId, params, bpm } = currentConfig()
 
     if (!trackId || !params) return
     const time = clock.now()
@@ -203,7 +203,15 @@ export function createLiveMidiArpeggiator<Handle>(
     for (const [emissionId, { releaseTime }] of emittedNotes) if (releaseTime <= horizon) releaseEmission(emissionId, false, true)
     const following = followsSong
 
-    for (const step of arpeggiatorSteps(heldNotes(), params, beatAt(cursorTime), beatAt(horizon))) {
+    const retriggerBeat = params.retrigger === 'beat'
+      ? Math.floor(beatAt(cursorTime) / (params.interval ?? 1)) * (params.interval ?? 1)
+      : params.retrigger === 'note'
+        ? grid.beat
+        : 0
+
+    const repeatStartBeat = params.retrigger === 'off' ? grid.beat : retriggerBeat
+
+    for (const step of arpeggiatorSteps(heldNotes(), params, beatAt(cursorTime), beatAt(horizon), bpm, retriggerBeat, repeatStartBeat)) {
       const when = timeAt(step.beat)
       const songBeat = following ? step.beat : undefined
       const handle = options.start({ trackId, pitch: step.pitch, velocity: step.velocity, at: when, songBeat })
@@ -367,9 +375,26 @@ export function createLiveMidiArpeggiator<Handle>(
       latched = false
       sourceNotes.set(sourceId, { pitch, velocity, when, down: true })
 
-      if (nextStepTimer === undefined) {
-        followSong(clock.now())
-        startStepping(clock.now())
+      const time = clock.now()
+
+      if (config.params.retrigger === 'note' || config.params.retrigger === 'beat') {
+        const songBeat = clock.songBeat()
+
+        if (songBeat !== undefined) {
+          const interval = config.params.retrigger === 'beat' ? config.params.interval ?? 1 : 0
+          const beat = interval > 0 ? Math.ceil(songBeat / interval - 1e-9) * interval : songBeat
+          grid = { time: time + (beat - songBeat) * 60 / Math.max(1, config.bpm), beat, bpm: Math.max(1, config.bpm) }
+          followsSong = true
+        } else {
+          grid = { time, beat: grid.bpm > 0 ? beatAt(time) : 0, bpm: Math.max(1, config.bpm) }
+          followsSong = false
+        }
+
+        clearNextStepTimer()
+        startStepping(time)
+      } else if (nextStepTimer === undefined) {
+        followSong(time)
+        startStepping(time)
       }
 
       return sourceId

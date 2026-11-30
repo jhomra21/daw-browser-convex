@@ -43,21 +43,32 @@ export const getPlayableMidiNotes = (notes: MidiNote[]): MidiNote[] => {
   return notes
 }
 
-function getArpeggiatorCacheKey(params: ArpParams, endBeat: number, gridOffsetBeats: number) {
+function getArpeggiatorCacheKey(params: ArpParams, endBeat: number, gridOffsetBeats: number, bpm: number) {
   return [
     params.enabled ? 1 : 0,
     params.rate,
     params.pattern,
-    params.octaves,
+    params.distance,
+    params.steps,
+    params.patternOffset,
+    params.rateMode,
+    params.freeMs,
     params.gate,
+    params.retrigger,
+    params.interval,
+    params.repeats,
+    params.velocityEnabled,
+    params.velocityDecay,
+    params.velocityTarget,
+    bpm,
     endBeat,
     gridOffsetBeats,
   ].join('|')
 }
 
 // Hold only latches live keys, so it is not part of the key.
-function getArpeggiatedNotes(notes: MidiNote[], params: ArpParams, endBeat: number, gridOffsetBeats: number) {
-  const key = getArpeggiatorCacheKey(params, endBeat, gridOffsetBeats)
+function getArpeggiatedNotes(notes: MidiNote[], params: ArpParams, endBeat: number, gridOffsetBeats: number, bpm: number) {
+  const key = getArpeggiatorCacheKey(params, endBeat, gridOffsetBeats, bpm)
   let cache = arpeggiatedNotesCache.get(notes)
 
   if (!cache) {
@@ -68,7 +79,7 @@ function getArpeggiatedNotes(notes: MidiNote[], params: ArpParams, endBeat: numb
   const cached = cache.get(key)
 
   if (cached) return cached
-  const next = arpeggiateClipNotes(notes, params, endBeat, gridOffsetBeats)
+  const next = arpeggiateClipNotes(notes, params, endBeat, gridOffsetBeats, bpm)
 
   if (cache.size >= MAX_ARPEGGIATOR_CACHE_ENTRIES) {
     for (const oldestKey of cache.keys()) {
@@ -101,7 +112,7 @@ export function getScheduledMidiEvents(input: {
 
   if (input.arp?.enabled) {
     notesToSchedule = getPlayableMidiNotes(
-      getArpeggiatedNotes(notesToSchedule, input.arp, midiOffsetBeats + clipDurationBeats, clipStart / secondsPerBeat - midiOffsetBeats),
+      getArpeggiatedNotes(notesToSchedule, input.arp, midiOffsetBeats + clipDurationBeats, clipStart / secondsPerBeat - midiOffsetBeats, input.bpm),
     )
   }
 

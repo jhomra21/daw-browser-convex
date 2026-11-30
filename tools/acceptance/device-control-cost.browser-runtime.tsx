@@ -1378,7 +1378,9 @@ const buildPlan = (current: Mounted, gesture: string, cadence: Cadence): Plan | 
 
     const toggle = isEffectKind(current.device)
       ? card.querySelector<HTMLElement>('button[title^="Disable "]')
-      : [...card.querySelectorAll<HTMLElement>("button")].find((button) => button.textContent?.trim() === "Down");
+      : current.device === "granular"
+        ? card.querySelector<HTMLElement>('button[aria-label^="Hi-Quality"]')
+        : [...card.querySelectorAll<HTMLElement>("button")].find((button) => button.textContent?.trim() === "Down");
 
     return toggle ? { control: toggle, phases: [[() => toggle.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))]] } : "no toggle or select found";
   }

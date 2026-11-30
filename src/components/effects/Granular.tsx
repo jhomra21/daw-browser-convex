@@ -1,6 +1,8 @@
 import type { Component } from "solid-js";
-import type { GranularParams, SamplerZone } from "@daw-browser/shared";
+import { createDefaultGranularParams, type GranularParams, type SamplerZone } from "@daw-browser/shared";
 import EffectShell from "~/components/effects/EffectShell";
+import Knob from "~/components/ui/knob";
+import { formatDeviceDb, formatDevicePercent } from "~/lib/device-value-format";
 import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE } from "~/lib/sample-drag-data";
 import { takeTypedNumber } from "~/lib/when-number";
 import type { GranularLoadStatus } from "~/lib/sampler-buffer-sync";
@@ -13,6 +15,10 @@ type GranularProps = {
   onRetry: () => void;
   onUpdate: (updates: Partial<GranularParams>) => void;
 };
+
+const formatSeconds = (seconds: number) => seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(2)} s`;
+
+const defaults = createDefaultGranularParams();
 
 const Granular: Component<GranularProps> = (props) => {
   const drop = (event: DragEvent) => {
@@ -71,6 +77,15 @@ const Granular: Component<GranularProps> = (props) => {
  if (seed !== undefined) props.onUpdate({ seed }); }} /></label>
           <label>Window <select value={props.params["windowShape"]} onChange={(event) => props.onUpdate({ ["windowShape"]: event.currentTarget.value === "tukey" ? "tukey" : event.currentTarget.value === "gaussian" ? "gaussian" : "hann" })}><option value="hann">Hann</option><option value="tukey">Tukey</option><option value="gaussian">Gaussian</option></select></label>
           <label class="flex items-center gap-1"><input type="checkbox" checked={props.params.freeze} onChange={(event) => props.onUpdate({ freeze: event.currentTarget.checked })} /> Freeze</label>
+        </div>
+        <div class="flex items-end gap-2">
+          <Knob class="w-14" label="Volume" valueLabel={formatDeviceDb(props.params.volumeDb, 1, true)} value={props.params.volumeDb} resetValue={defaults.volumeDb} min={-60} max={12} step={0.1} size={28} disabled={!props.canWrite} onValueChange={(volumeDb) => props.onUpdate({ volumeDb })} />
+          <Knob class="w-12" label="Attack" visibleLabel="A" valueLabel={formatSeconds(props.params.ampEnvelope.attackSec)} value={props.params.ampEnvelope.attackSec} resetValue={defaults.ampEnvelope.attackSec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={!props.canWrite} onValueChange={(attackSec) => props.onUpdate({ ampEnvelope: { ...props.params.ampEnvelope, attackSec } })} />
+          <Knob class="w-12" label="Decay" visibleLabel="D" valueLabel={formatSeconds(props.params.ampEnvelope.decaySec)} value={props.params.ampEnvelope.decaySec} resetValue={defaults.ampEnvelope.decaySec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={!props.canWrite} onValueChange={(decaySec) => props.onUpdate({ ampEnvelope: { ...props.params.ampEnvelope, decaySec } })} />
+          <Knob class="w-12" label="Sustain" visibleLabel="S" valueLabel={formatDevicePercent(props.params.ampEnvelope.sustain)} value={props.params.ampEnvelope.sustain} resetValue={defaults.ampEnvelope.sustain} min={0} max={1} step={0.01} size={28} disabled={!props.canWrite} onValueChange={(sustain) => props.onUpdate({ ampEnvelope: { ...props.params.ampEnvelope, sustain } })} />
+          <Knob class="w-12" label="Release" visibleLabel="R" valueLabel={formatSeconds(props.params.ampEnvelope.releaseSec)} value={props.params.ampEnvelope.releaseSec} resetValue={defaults.ampEnvelope.releaseSec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={!props.canWrite} onValueChange={(releaseSec) => props.onUpdate({ ampEnvelope: { ...props.params.ampEnvelope, releaseSec } })} />
+          <Knob class="w-12" label="Key" valueLabel={formatDevicePercent(props.params.keyFollow)} value={props.params.keyFollow} resetValue={defaults.keyFollow} min={0} max={1} step={0.01} size={28} disabled={!props.canWrite} onValueChange={(keyFollow) => props.onUpdate({ keyFollow })} />
+          <Knob class="w-12" label="Velocity to volume" visibleLabel="Vel>Vol" valueLabel={formatDevicePercent(props.params.velocityToVolume)} value={props.params.velocityToVolume} resetValue={defaults.velocityToVolume} min={0} max={1} step={0.01} size={28} disabled={!props.canWrite} onValueChange={(velocityToVolume) => props.onUpdate({ velocityToVolume })} />
         </div>
       </div>
     </EffectShell>

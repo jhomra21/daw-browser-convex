@@ -64,7 +64,7 @@ describe('instrument identity', () => {
     expect(first).toEqual(second)
     expect(first?.instanceId).toBe('instrument:granular')
     expect(first?.params).toMatchObject({
-      version: 2,
+      version: 3,
       zone: { id: 'zone', sample: { assetKey: 'asset:granular' }, endSec: 3 },
     })
   })

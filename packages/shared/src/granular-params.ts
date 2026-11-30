@@ -1,7 +1,7 @@
 import type { SamplerZone } from './sampler-params'
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue } from './json-value'
 
-const GRANULAR_STATE_VERSION = 2
+const GRANULAR_STATE_VERSION = 3
 export const GRANULAR_MAX_GRAINS = 128
 
 export type GranularWindowKind = 'hann' | 'tukey' | 'gaussian'
@@ -19,10 +19,19 @@ export type GranularParams = {
   grainSizeMs: number
   densityHz: number
   position: number
+  /** How far from the position a grain may start, in seconds of the source either way. */
   spray: number
+  /** How far each onset may stray from the density's period, 0 to 1 of a period: 0 is a steady pulse. */
+  jitter: number
+  /** The position moves from the start of the note at `scanSpeed` seconds of the source per second, over `scanDistance` of the source, wrapping when `scanLoop`. */
+  scan: boolean
+  scanSpeed: number
+  scanDistance: number
+  scanLoop: boolean
   pitchSemitones: number
   reverseProbability: number
   'windowShape': GranularWindowKind
+  /** How far the left and right grain playback differ in pitch, start and pan. */
   stereoSpread: number
   freeze: boolean
   seed: number
@@ -49,7 +58,12 @@ export function createDefaultGranularParams(): GranularParams {
     grainSizeMs: 80,
     densityHz: 12,
     position: 0.5,
-    spray: 0.1,
+    spray: 0.05,
+    jitter: 0,
+    scan: false,
+    scanSpeed: 1,
+    scanDistance: 0.25,
+    scanLoop: true,
     pitchSemitones: 0,
     reverseProbability: 0,
     'windowShape': 'hann',
@@ -76,12 +90,43 @@ const normalizeEnvelope = (value: JsonValue | undefined, fallback: GranularEnvel
   }
 }
 
+const MAX_SPRAY_SEC = 2
+
+/** The seconds of the stored zone's sample, or undefined without one. */
+export const granularZoneDurationSec = (params: JsonValue | undefined) => {
+  // A lane's owner arrives as stored params, or wrapped as { version, state }.
+  const owner = isJsonObject(params) && isJsonObject(params.state) ? params.state : params
+  const zone = isJsonObject(owner) && isJsonObject(owner.zone) ? owner.zone : undefined
+  const sample = zone && isJsonObject(zone.sample) ? zone.sample : undefined
+  const source = sample && isJsonObject(sample.source) ? sample.source : undefined
+
+  return source && isJsonNumber(source.durationSec) && source.durationSec > 0 ? source.durationSec : undefined
+}
+
+/** Spray was a fraction of the sample's length; it is seconds now, so it keeps its distance on samples up to 2 s per unit of old spray. */
+export const sprayFractionToSeconds = (fraction: number, params?: JsonValue) => {
+  const durationSec = granularZoneDurationSec(params)
+
+  return durationSec === undefined ? fraction : clamp(fraction * durationSec, 0, MAX_SPRAY_SEC)
+}
+
 /** The v1 -> v2 step: the new fields start at their defaults (Key follows the keyboard at 100%). */
 export const migrateGranularParamsV1 = (params: JsonValue): JsonValue => {
   if (!isJsonObject(params)) return params
   const { volumeDb, ampEnvelope, keyFollow, velocityToVolume } = createDefaultGranularParams()
 
   return { volumeDb, ampEnvelope, keyFollow, velocityToVolume, ...params, version: GRANULAR_STATE_VERSION }
+}
+
+/** The v2 -> v3 step: Spray is seconds, and the onset jitter and the scan start at their defaults (off). */
+export const migrateGranularParamsV2 = (params: JsonValue): JsonValue => {
+  if (!isJsonObject(params)) return params
+  const defaults = createDefaultGranularParams()
+  const spray = isJsonNumber(params.spray) ? sprayFractionToSeconds(params.spray, params) : undefined
+
+  const { jitter, scan, scanSpeed, scanDistance, scanLoop } = defaults
+
+  return { jitter, scan, scanSpeed, scanDistance, scanLoop, ...params, spray: spray ?? defaults.spray, version: GRANULAR_STATE_VERSION }
 }
 
 const isZone = (value: JsonValue | undefined): value is SamplerZone => {
@@ -102,7 +147,12 @@ export function normalizeGranularParams(input: GranularParamsInput): GranularPar
     grainSizeMs: clamp(finite(value.grainSizeMs, defaults.grainSizeMs), 5, 1000),
     densityHz: clamp(finite(value.densityHz, defaults.densityHz), 0.25, 200),
     position: clamp(finite(value.position, defaults.position), 0, 1),
-    spray: clamp(finite(value.spray, defaults.spray), 0, 1),
+    spray: clamp(finite(value.spray, defaults.spray), 0, MAX_SPRAY_SEC),
+    jitter: clamp(finite(value.jitter, defaults.jitter), 0, 1),
+    scan: isJsonBoolean(value.scan) ? value.scan : defaults.scan,
+    scanSpeed: clamp(finite(value.scanSpeed, defaults.scanSpeed), 0, 4),
+    scanDistance: clamp(finite(value.scanDistance, defaults.scanDistance), 0, 1),
+    scanLoop: isJsonBoolean(value.scanLoop) ? value.scanLoop : defaults.scanLoop,
     pitchSemitones: clamp(finite(value.pitchSemitones, defaults.pitchSemitones), -48, 48),
     reverseProbability: clamp(finite(value.reverseProbability, defaults.reverseProbability), 0, 1),
     'windowShape': value['windowShape'] === 'tukey' || value['windowShape'] === 'gaussian' ? value['windowShape'] : 'hann',

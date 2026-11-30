@@ -459,6 +459,12 @@ export type AudioCoreGranularState = {
   pitchSemitones: number
   reverseProbability: number
   stereoSpread: number
+  // Spray is seconds of the source. Jitter is 0 to 1 of a period. Scan moves the position at `scanSpeed` seconds per second over `scanDistance` of the source.
+  jitter?: number
+  scan?: boolean
+  scanSpeed?: number
+  scanDistance?: number
+  scanLoop?: boolean
   // A note's pitch is measured from the root note by Key; the level is the volume, the note's envelope and, by Vel > Vol, its velocity.
   rootNote?: number
   volumeDb?: number
@@ -702,7 +708,7 @@ export const encodeAudioCoreInstrumentState = (
   }
 
   if (state.kind === 'granular') {
-    const output = new Uint8Array(88)
+    const output = new Uint8Array(108)
     const view = new DataView(output.buffer)
     view.setUint32(0, state.version, true)
     view.setBigUint64(4, state.assetId === '' ? 0n : resolveAssetHandle(state.assetId), true)
@@ -715,6 +721,11 @@ export const encodeAudioCoreInstrumentState = (
     view.setUint32(56, state.rootNote ?? 60, true)
     const levels = [state.volumeDb ?? 0, state.ampAttackMs ?? 1, state.ampDecayMs ?? 0, state.ampSustain ?? 1, state.ampReleaseMs ?? 50, state.keyFollow ?? 1, state.velocityToVolume ?? 1]
     levels.forEach((value, index) => view.setFloat32(60 + index * 4, value, true))
+    view.setFloat32(88, state.jitter ?? 0, true)
+    view.setUint32(92, state.scan ? 1 : 0, true)
+    view.setFloat32(96, state.scanSpeed ?? 1, true)
+    view.setFloat32(100, state.scanDistance ?? 0.25, true)
+    view.setUint32(104, state.scanLoop === false ? 0 : 1, true)
 
     return { state: output }
   }
@@ -769,7 +780,7 @@ export const encodeAudioCoreInstrumentState = (
 
 export const isAudioCoreGranularState = <Value>(value: Value): value is Value & AudioCoreGranularState =>
   isRecord(value)
-  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'windowShape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
+  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'assetId', 'seed', 'maxGrains', 'windowShape', 'freeze', 'grainSizeMs', 'densityHz', 'position', 'spray', 'pitchSemitones', 'reverseProbability', 'stereoSpread', 'jitter', 'scan', 'scanSpeed', 'scanDistance', 'scanLoop', 'rootNote', 'volumeDb', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'keyFollow', 'velocityToVolume'])
   && value.version === audioCoreContractVersion
   && value.kind === 'granular'
   && isJsonNumber(value.voiceCapacity) && Number.isSafeInteger(value.voiceCapacity) && value.voiceCapacity >= 1 && value.voiceCapacity <= audioCoreMaxInstrumentVoices
@@ -782,10 +793,15 @@ export const isAudioCoreGranularState = <Value>(value: Value): value is Value & 
   && isFiniteNumber(value.grainSizeMs) && value.grainSizeMs >= 5 && value.grainSizeMs <= 1000
   && isFiniteNumber(value.densityHz) && value.densityHz >= 0.25 && value.densityHz <= 200
   && isFiniteNumber(value.position) && value.position >= 0 && value.position <= 1
-  && isFiniteNumber(value.spray) && value.spray >= 0 && value.spray <= 1
+  && isFiniteNumber(value.spray) && value.spray >= 0 && value.spray <= 2
   && isFiniteNumber(value.pitchSemitones) && value.pitchSemitones >= -48 && value.pitchSemitones <= 48
   && isFiniteNumber(value.reverseProbability) && value.reverseProbability >= 0 && value.reverseProbability <= 1
   && isFiniteNumber(value.stereoSpread) && value.stereoSpread >= 0 && value.stereoSpread <= 1
+  && (value.jitter === undefined || isBoundedFloat(value.jitter, 0, 1))
+  && (value.scan === undefined || isJsonBoolean(value.scan))
+  && (value.scanSpeed === undefined || isBoundedFloat(value.scanSpeed, 0, 4))
+  && (value.scanDistance === undefined || isBoundedFloat(value.scanDistance, 0, 1))
+  && (value.scanLoop === undefined || isJsonBoolean(value.scanLoop))
   && (value.rootNote === undefined || (isFiniteNumber(value.rootNote) && Number.isInteger(value.rootNote) && value.rootNote >= 0 && value.rootNote <= 127))
   && (value.volumeDb === undefined || isBoundedFloat(value.volumeDb, -60, 12))
   && (value.ampAttackMs === undefined || isBoundedFloat(value.ampAttackMs, 0, 60_000))

@@ -18,7 +18,7 @@ export const GRANULAR_AUTOMATION_DESCRIPTORS = {
   grainSize: { defaultValue: defaults.grainSizeMs, min: 5, max: 1000, unit: 'milliseconds' },
   density: { defaultValue: defaults.densityHz, min: 0.25, max: 200, unit: 'hz' },
   position: { defaultValue: defaults.position, min: 0, max: 1, unit: 'ratio' },
-  spray: { defaultValue: defaults.spray, min: 0, max: 1, unit: 'ratio' },
+  spray: { defaultValue: defaults.spray, min: 0, max: 2, unit: 'seconds' },
   pitch: { defaultValue: defaults.pitchSemitones, min: -48, max: 48, unit: 'semitones' },
   reverseProbability: { defaultValue: defaults.reverseProbability, min: 0, max: 1, unit: 'ratio' },
   stereoSpread: { defaultValue: defaults.stereoSpread, min: 0, max: 1, unit: 'ratio' },
@@ -26,7 +26,7 @@ export const GRANULAR_AUTOMATION_DESCRIPTORS = {
   defaultValue: number
   min: number
   max: number
-  unit: 'milliseconds' | 'hz' | 'ratio' | 'semitones'
+  unit: 'milliseconds' | 'seconds' | 'hz' | 'ratio' | 'semitones'
 }>>
 
 const isGranularAutomationParameterId = (value: string): value is GranularAutomationParameterId => (

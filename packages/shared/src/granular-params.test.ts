@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { GRANULAR_MAX_GRAINS, createDefaultGranularParams, normalizeGranularParams } from './granular-params'
+import { GRANULAR_MAX_GRAINS, createDefaultGranularParams, migrateGranularParamsV2, normalizeGranularParams } from './granular-params'
 
 describe('granular params', () => {
   test('normalizes controls and enforces resource bounds', () => {
@@ -8,6 +8,9 @@ describe('granular params', () => {
       densityHz: 999,
       position: 2,
       spray: -1,
+      jitter: 2,
+      scanSpeed: 9,
+      scanDistance: -1,
       pitchSemitones: 100,
       reverseProbability: 2,
       stereoSpread: 2,
@@ -19,11 +22,23 @@ describe('granular params', () => {
     expect(params.densityHz).toBe(200)
     expect(params.position).toBe(1)
     expect(params.spray).toBe(0)
+    expect(params.jitter).toBe(1)
+    expect(params.scanSpeed).toBe(4)
+    expect(params.scanDistance).toBe(0)
+    expect(normalizeGranularParams({ spray: 9 }).spray).toBe(2)
     expect(params.pitchSemitones).toBe(48)
     expect(params.reverseProbability).toBe(1)
     expect(params.stereoSpread).toBe(1)
     expect(params.maxGrains).toBe(GRANULAR_MAX_GRAINS)
     expect(params.maxDecodedBytes).toBe(createDefaultGranularParams().maxDecodedBytes)
+  })
+
+  test('v2 spray, a fraction of the zone, becomes seconds of it (clamped to 2 s)', () => {
+    const sample = { assetKey: 'sample', url: 'local-asset:sample', sourceKind: 'upload', source: { durationSec: 20, sampleRate: 48000, channelCount: 2 } }
+    const zone = { id: 'zone', sample }
+    expect(migrateGranularParamsV2({ version: 2, spray: 0.05, zone })).toMatchObject({ spray: expect.closeTo(1, 6), version: 3, jitter: 0, scan: false })
+    expect(migrateGranularParamsV2({ version: 2, spray: 0.5, zone })).toMatchObject({ spray: 2 })
+    expect(migrateGranularParamsV2({ version: 2, spray: 0.25 })).toMatchObject({ spray: 0.25 })
   })
 
   test('preserves minimal and inverted-range granular zones without Sampler filtering', () => {

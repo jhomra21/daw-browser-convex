@@ -388,7 +388,7 @@ describe('instrument automation value versions', () => {
   const lanes = [
     ['synth', synthAutomationKey('t', 'i', 'output.gain'), 7],
     ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 4],
-    ['granular', granularAutomationKey('t', 'i', 'position'), 2],
+    ['granular', granularAutomationKey('t', 'i', 'position'), 3],
   ] as const
 
   it('stamps instrument lanes with the version of their instrument', () => {

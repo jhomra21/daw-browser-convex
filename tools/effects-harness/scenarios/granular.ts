@@ -1,35 +1,47 @@
 // Acceptance tests G1 to G4 (f) from instruments-research-2026-11-27/granular.md, rendered through the production wasm core:
 // level across grain size and density, the note-off cut, key follow and the Gaussian window edge.
 import { peakFrequencyHz, stepRatio } from '../instrument-dsp'
-import { maxStep, rmsDb } from '../dsp'
+import { maxStep, peakAbs, rmsDb } from '../dsp'
 import { instruments, sampleAsset } from '../instruments'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
-import { constant, noise, sine } from '../signals'
+import { constant, linearToDb, noise, sine } from '../signals'
 
 const rates = [48000] as const
 
+// The research asked for "spread across all 9 <= 3 dB", which contradicts its own 1/sqrt(max(1, overlap)) formula: a cloud that
+// does not overlap (density x grain < 1) is silent between grains, so its time-averaged RMS is lower by design. The core never
+// boosts a sparse cloud, so the level is held across the settings whose clouds overlap, and a sparse cloud peaks no higher than its
+// source. The peak is not checked on overlapping clouds: independent grains of noise sum towards a Gaussian, whose peak runs above
+// the uniform source's by crest factor (+3 dB at 64 grains) with the gain well under unity.
 const levelSpread: Scenario = {
   effect: 'granular',
   name: 'g1-level-across-grain-size-and-density',
   rates,
   run: async (h) => {
-    const asset = sampleAsset('noise', h.rate, noise(4 * h.rate, 0.5, 5))
-    const levels: number[] = []
+    const source = noise(4 * h.rate, 0.5, 5)
+    const asset = sampleAsset('noise', h.rate, source)
+    const sourcePeak = peakAbs(source)
+    const overlapping: number[] = []
+    let sparsePeakAboveSource = -Infinity
 
     for (const grainSizeMs of [20, 100, 1000]) {
       for (const densityHz of [2, 20, 200]) {
         const granular = instruments.granular(asset, { grainSizeMs, densityHz })
         const output = await h.renderInstrument(granular, { frames: 3 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }] })
         const level = rmsDb(output[0], h.rate, 3 * h.rate)
-        levels.push(level)
+        if (densityHz * grainSizeMs / 1000 >= 1) overlapping.push(level)
+        const peakAboveSource = linearToDb(peakAbs(output[0]) / sourcePeak)
+        if (densityHz * grainSizeMs / 1000 < 1) sparsePeakAboveSource = Math.max(sparsePeakAboveSource, peakAboveSource)
         h.info(`RMS, grain ${grainSizeMs} ms, density ${densityHz} Hz`, level, 'dBFS')
+        h.info(`Peak above the source, grain ${grainSizeMs} ms, density ${densityHz} Hz`, peakAboveSource, 'dB')
 
         if (grainSizeMs === 20 && densityHz === 2) await h.wav('quietest', output)
       }
     }
 
-    h.atMost('RMS spread across the 9 settings', Math.max(...levels) - Math.min(...levels), 3, 'dB', 'G1; report: 31 dB swing (D1), default 64-grain cap')
+    h.atMost('RMS spread across the settings whose clouds overlap', Math.max(...overlapping) - Math.min(...overlapping), 3, 'dB', 'G1; report: 31 dB swing (D1), default 64-grain cap')
+    h.atMost('output peak above the source peak, worst of the settings whose clouds do not overlap', sparsePeakAboveSource, 0, 'dB', 'G1: no boost')
   },
 }
 

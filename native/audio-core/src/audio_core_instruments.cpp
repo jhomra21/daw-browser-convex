@@ -709,9 +709,11 @@ void render_sample_instrument_frame(
 }
 
 // The grain level that holds the output near the level of the source however grains overlap: the power of the cloud is its
-// overlap (grains sounding at once, up to the cap) times the power of one window, so the sum is scaled by one over its square
-// root, 6 dB under unity. Below this much power the gain stops growing (+15 dB), so a lone grain a minute apart is not boosted.
-constexpr float kGranularMinimumCloudPower = 0.015F;
+// overlap (grains sounding at once, up to the cap) times the power of one window, and the sum is scaled by
+// 1 / sqrt(2 * max(power, kGranularMinimumCloudPower)). A sparse cloud (a lone grain at 2 Hz) is quieter than the source by design,
+// and a grain must never play louder than the source, so the floor of 0.5 keeps that gain at 1 (0 dB) at most: boosting a
+// sparse cloud would clip a loud sample.
+constexpr float kGranularMinimumCloudPower = 0.5F;
 constexpr float kDecibelsToOctaves = 0.16609640474F;
 
 void render_granular_instrument_frame(

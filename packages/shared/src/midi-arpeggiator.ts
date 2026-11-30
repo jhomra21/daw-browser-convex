@@ -41,6 +41,40 @@ export type ArpeggiatorHeldNote = { pitch: number; velocity: number }
 
 export type ArpeggiatorStep = { step: number; beat: number; length: number; pitch: number; velocity: number }
 
+// A seeded Fisher-Yates permutation: the same notes and salt always give the same order, so clips render the same every time.
+const seededShuffle = (input: readonly ArpeggiatorHeldNote[], seedNotes: readonly ArpeggiatorHeldNote[], salt = 0) => {
+  const output = [...input]
+
+  const signature = seedNotes.reduce((acc, note, index) => {
+    const mixed = (acc ^ ((note.pitch + index * 131) >>> 0)) >>> 0
+
+    return ((mixed << 5) - mixed) >>> 0
+  }, 0)
+
+  let state = ((signature ^ Math.imul(salt, 0x9e3779b9)) >>> 0) || 1
+
+  const random = () => {
+    state = (state + 0x6d2b79f5) | 0
+    let value = Math.imul(state ^ (state >>> 15), state | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
+  }
+
+  for (let index = output.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(random() * (index + 1))
+    const current = output[index]
+    const next = output[target]
+
+    if (current && next) {
+      output[index] = next
+      output[target] = current
+    }
+  }
+
+  return output
+}
+
 const noteOrder = (
   held: readonly ArpeggiatorHeldNote[],
   style: ArpeggiatorParams['pattern'],
@@ -66,38 +100,6 @@ const noteOrder = (
   const converge = unique(extremesInward)
   const highest = sorted.at(-1)
 
-  const shuffle = (input: readonly ArpeggiatorHeldNote[]) => {
-    const output = [...input]
-
-    const signature = seedNotes.reduce((acc, note, index) => {
-      const mixed = (acc ^ ((note.pitch + index * 131) >>> 0)) >>> 0
-
-      return ((mixed << 5) - mixed) >>> 0
-    }, 0)
-
-    let state = (signature >>> 0) || 1
-
-    const random = () => {
-      state = (state + 0x6d2b79f5) | 0
-      let value = Math.imul(state ^ (state >>> 15), state | 1)
-      value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-
-      return ((value ^ (value >>> 14)) >>> 0) / 4294967296
-    }
-
-    for (let index = output.length - 1; index > 0; index -= 1) {
-      const target = Math.floor(random() * (index + 1))
-      const current = output[index]
-      const next = output[target]
-
-      if (current && next) {
-        output[index] = next
-        output[target] = current
-      }
-    }
-
-    return output
-  }
 
   switch (style) {
     case 'down': return reversed
@@ -123,8 +125,8 @@ const noteOrder = (
     case 'up':
     default: return sorted
     case 'random':
-    case 'random-once': return shuffle(sorted)
-    case 'random-other': return shuffle(sorted)
+    case 'random-once': return seededShuffle(sorted, seedNotes)
+    case 'random-other': return seededShuffle(sorted, seedNotes)
   }
 }
 
@@ -175,6 +177,7 @@ export const arpeggiatorSteps = (
 
   if (sequence.length === 0 || length <= 0) return []
   const steps: ArpeggiatorStep[] = []
+  const cycles = new Map<number, ArpeggiatorHeldNote[]>()
   const start = Math.ceil((fromBeat - retriggerBeat) / stepBeats - edgeTolerance)
   const end = Math.ceil((toBeat - retriggerBeat) / stepBeats - edgeTolerance)
   const repeatStartIndex = Math.ceil((repeatStartBeat - retriggerBeat) / stepBeats - edgeTolerance)
@@ -189,24 +192,32 @@ export const arpeggiatorSteps = (
 
     if (params.repeats != null && Math.floor(Math.max(0, stepIndex - repeatStartIndex) / sequence.length) >= params.repeats) continue
 
-    let velocity = note.velocity
+    const slope = params.velocityEnabled && (params.velocityDecay ?? 0) > 0
+      ? Math.min(1, Math.max(0, stepIndex) / (params.velocityDecay ?? 1))
+      : 0
 
-    if (params.velocityEnabled && (params.velocityDecay ?? 0) > 0) {
-      const slope = Math.min(1, Math.max(0, stepIndex) / (params.velocityDecay ?? 1))
-      velocity = note.velocity + ((params.velocityTarget ?? 0) - note.velocity) * slope
-    }
+    const push = (played: ArpeggiatorHeldNote) => steps.push({
+      step, beat: stepBeat, length, pitch: played.pitch, velocity: played.velocity + ((params.velocityTarget ?? 0) - played.velocity) * slope,
+    })
 
     const stepBeat = Math.abs(beat) < edgeTolerance ? 0 : beat
 
     if (params.pattern === 'chord-trigger') {
-      for (const chordNote of sequence) steps.push({ step, beat: stepBeat, length, pitch: chordNote.pitch, velocity: chordNote.velocity })
+      for (const chordNote of sequence) push(chordNote)
     } else if (params.pattern === 'random') {
-      const randomPosition = Math.abs(Math.imul(stepIndex + 1, 1_103_515_245) + 12_345) % sequence.length
-      const randomNote = sequence[randomPosition]
+      const randomNote = sequence[Math.abs(Math.imul(stepIndex + 1, 1_103_515_245) + 12_345) % sequence.length]
 
-      if (randomNote) steps.push({ step, beat: stepBeat, length, pitch: randomNote.pitch, velocity: randomNote.velocity })
+      if (randomNote) push(randomNote)
+    } else if (params.pattern === 'random-other') {
+      // Every cycle is a new permutation, so no note repeats until all the others have played.
+      const cycle = Math.floor(stepIndex / sequence.length)
+      const order = cycles.get(cycle) ?? seededShuffle(sequence, sequence, cycle)
+      cycles.set(cycle, order)
+      const otherNote = order[position]
+
+      if (otherNote) push(otherNote)
     } else {
-      steps.push({ step, beat: stepBeat, length, pitch: note.pitch, velocity })
+      push(note)
     }
   }
 

@@ -5,7 +5,8 @@ import { createApplyPortableProcessor, createInstrumentPlaybackChange } from '~/
 import { createProcessorEditRegistry } from '~/components/timeline/create-processor-edit-registry'
 import type { AudioEffectRuntimeInstance, EngineDisposition } from '@daw-browser/audio-engine/audio-engine'
 import type { AudioCoreGraphSnapshot } from '@daw-browser/audio-core-contract'
-import { nativeSynthStructureKey, type LiveProcessorEditIdentity } from '~/lib/live-processor-control'
+import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
+import { instrumentLiveValues, instrumentStructureKey } from '@daw-browser/audio-engine/instrument-live-state'
 import {
   createDefaultCompressorParams,
   createDefaultDelayParams,
@@ -1711,7 +1712,7 @@ const p1Synth = (from: TrackInstrumentParams, update: SynthParamsUpdate): TrackI
 
 const p1Fixture = async (options: { failBatches?: boolean; failPrepare?: number; failCompile?: number; initial?: TrackInstrumentParams; assetKeys?: readonly string[]; holdAdoptionCompile?: Promise<void>; holdPrepare?: Promise<void> } = {}) => {
   let projected: TrackInstrumentParams = options.initial ?? p1Initial, revision = 1, rebuilds = 0
-  const calls: string[] = [], batches: Array<readonly unknown[]> = [], faults: string[] = []
+  const calls: string[] = [], batches: Array<readonly { note: number; value: number }[]> = [], faults: string[] = []
   const graphs: Parameters<PortableWasmPlaybackSession["prepareGraph"]>[0][] = []
 
   const snapshot = () => {
@@ -1756,7 +1757,7 @@ const p1Fixture = async (options: { failBatches?: boolean; failPrepare?: number;
           if (graphs.length > 0) await options.holdPrepare
           graphs.push(graph)
         },
-        queueInstrumentEvents: async (_epoch: number, events: readonly unknown[]) => {
+        queueInstrumentEvents: async (_epoch: number, events: readonly { note: number; value: number }[]) => {
           if (options.failBatches) throw new Error('P1 portable bridge down')
           batches.push(events)
         },
@@ -1821,11 +1822,11 @@ const p1Fixture = async (options: { failBatches?: boolean; failPrepare?: number;
   const sessionStructure = () => {
     const instrument = graphs.at(-1)?.nodes.find(node => node.id === 'synth')?.instrument
 
-    return instrument?.kind === 'synth' ? nativeSynthStructureKey(instrument) : undefined
+    return instrument?.kind === 'synth' ? instrumentStructureKey(instrument) : undefined
   }
 
   const structureOf = (instrument: TrackInstrumentParams) =>
-    instrument.kind === 'synth' ? nativeSynthStructureKey(compilePortableSynthState(instrument.params)) : undefined
+    instrument.kind === 'synth' ? instrumentStructureKey(compilePortableSynthState(instrument.params)) : undefined
 
   return { controller, apply, announce, edit, allocate, flush, setProjected: (instrument: TrackInstrumentParams) => { projected = instrument }, batches, graphs, faults, rebuilds: () => rebuilds, sessionStructure, structureOf,
     report, refused: () => refused, settled: () => settled, registered: () => registered }
@@ -1842,7 +1843,7 @@ test('P1 a live Synth edit is accepted and the prepared portable snapshot follow
 })
 
 test.each<[string, SynthParamsUpdate]>([
-  ['oscillator level', { oscillators: [{ level: 0.3 }] }],
+  ['oscillator octave', { oscillators: [{ octave: 1 }] }],
   ['polyphony', { polyphony: 4 }],
   ['retrigger', { retrigger: !createDefaultSynthParams().retrigger }],
   ['oscillator waveform', { oscillators: [{ wave: 'square' }] }],
@@ -1888,7 +1889,7 @@ test('P1 live then non-live Synth edits in one gesture keep the last live state 
 
   try {
     const live = p1Synth(p1Synth(p1Initial, { filter: { frequencyHz: 1500 } }), { filter: { frequencyHz: 1600 } })
-    const structural = p1Synth(live, { oscillators: [{ level: 0.3 }] })
+    const structural = p1Synth(live, { polyphony: 4 })
     const after = p1Synth(structural, { filter: { frequencyHz: 1700 } })
     const results: Array<EngineDisposition | undefined> = []
 
@@ -1903,6 +1904,154 @@ test('P1 live then non-live Synth edits in one gesture keep the last live state 
     expect(f.controller.preparedInstrument('synth')).toEqual(after)
   } finally { f.controller.dispose() }
 })
+
+// A Sampler or Granular knob goes to the prepared session as a live parameter event, as a Synth's does. Each case names a
+// continuous knob the core has a setter for, a discrete control that still travels as a published configuration, and an
+// instrument that replaces it.
+type P1Sampled = {
+  name: string
+  initial: TrackInstrumentParams
+  parameterId: string
+  target: number
+  value: number
+  knob: (from: TrackInstrumentParams, value: number) => TrackInstrumentParams
+  discrete: (from: TrackInstrumentParams) => TrackInstrumentParams
+  replacement: TrackInstrumentParams
+}
+
+const p1Sampled: P1Sampled[] = [{
+  name: 'Sampler', initial: { kind: 'sampler', instanceId: 'sampler:1', params: createDefaultSamplerParams() },
+  parameterId: 'sampler.filterCutoffHz', target: 7, value: 1234,
+  knob: (from, value) => from.kind === 'sampler' ? { ...from, params: { ...from.params, filterFrequencyHz: value } } : from,
+  discrete: from => from.kind === 'sampler' ? { ...from, params: { ...from.params, polyphony: 4 } } : from,
+  replacement: { kind: 'granular', instanceId: 'granular:1', params: createDefaultGranularParams() },
+}, {
+  name: 'Granular', initial: { kind: 'granular', instanceId: 'granular:1', params: createDefaultGranularParams() },
+  parameterId: 'granular.position', target: 3, value: 0.8,
+  knob: (from, value) => from.kind === 'granular' ? { ...from, params: { ...from.params, position: value } } : from,
+  discrete: from => from.kind === 'granular' ? { ...from, params: { ...from.params, freeze: !from.params.freeze } } : from,
+  replacement: { kind: 'sampler', instanceId: 'sampler:1', params: createDefaultSamplerParams() },
+}]
+
+// What a batch of live events sets one knob to: a frame carries every continuous value, so the knob is found by its core target.
+const p1Sent = (batch: readonly { note: number; value: number }[] | undefined, target: number) => batch?.find(event => event.note === target)?.value
+
+const p1Published = (f: Awaited<ReturnType<typeof p1Fixture>>, parameterId: string) => {
+  const instrument = f.graphs.at(-1)?.nodes.find(node => node.id === 'synth')?.instrument
+
+  return instrument ? instrumentLiveValues(instrument)[parameterId] : undefined
+}
+
+for (const k of p1Sampled) {
+  test(`P1 a live ${k.name} knob is one parameter event, with no rebuild or republish, and the prepared snapshot follows`, async () => {
+    const f = await p1Fixture({ initial: k.initial })
+
+    try {
+      const next = k.knob(k.initial, k.value)
+      expect(await f.apply(f.edit(next))).toBe('applied')
+      expect({ batches: f.batches.length, rebuilds: f.rebuilds(), graphs: f.graphs.length, prepared: f.controller.preparedInstrument('synth') })
+        .toEqual({ batches: 1, rebuilds: 0, graphs: 1, prepared: next })
+      expect(f.batches[0]).toContainEqual(expect.objectContaining({ type: 'parameter', nodeId: 'synth', note: k.target, value: k.value }))
+    } finally { f.controller.dispose() }
+  })
+
+  test(`P1 a ${k.name} drag is heard once per frame, its release neither rebuilds nor republishes`, async () => {
+    const f = await p1Fixture({ initial: k.initial })
+
+    try {
+      let current = k.initial
+      const frames: number[] = []
+
+      for (let frame = 0; frame < 20; frame++) {
+        current = k.knob(current, k.value * (0.5 + frame / 40))
+        const before = f.batches.length
+        expect(await f.apply(f.edit(current))).toBe('applied')
+        frames.push(f.batches.length - before)
+      }
+
+      expect(await f.apply(f.edit(current))).toBe('applied')
+      await f.announce('synth', current)
+      expect({ frames: frames.every(count => count === 1), batches: f.batches.length, rebuilds: f.rebuilds(), graphs: f.graphs.length })
+        .toEqual({ frames: true, batches: 21, rebuilds: 0, graphs: 1 })
+      expect(f.controller.preparedInstrument('synth')).toEqual(current)
+    } finally { f.controller.dispose() }
+  })
+
+  test(`P1 a ${k.name} drag followed by a published configuration does not snap back to the older value`, async () => {
+    const f = await p1Fixture({ initial: k.initial })
+
+    try {
+      const dragged = k.knob(k.initial, k.value)
+      expect(await f.apply(f.edit(dragged))).toBe('applied')
+      const discrete = k.discrete(dragged)
+      expect(await f.apply(f.edit(discrete))).toBe('applied')
+      await f.announce('synth', discrete)
+      expect(await f.controller.adoptSchedule(noLoop)).toBe('adopted')
+      expect({ rebuilds: f.rebuilds(), graphs: f.graphs.length, published: p1Published(f, k.parameterId) }).toEqual({ rebuilds: 0, graphs: 2, published: k.value })
+      expect(f.controller.preparedInstrument('synth')).toEqual(discrete)
+    } finally { f.controller.dispose() }
+  })
+
+  test(`P1 a ${k.name} knob is taken while paused, and refused with no session`, async () => {
+    const f = await p1Fixture({ initial: k.initial })
+
+    try {
+      await f.controller.pause(0)
+      expect(await f.apply(f.edit(k.knob(k.initial, k.value)))).toBe('applied')
+      expect(f.batches.length).toBe(1)
+      f.controller.dispose()
+      const refused = await f.flush(f.edit(k.knob(k.initial, k.value * 0.9)))
+      expect({ accepted: refused.accepted, batches: f.batches.length }).toEqual({ accepted: false, batches: 1 })
+    } finally { f.controller.dispose() }
+  })
+
+  test(`P1 a ${k.name} knob for another instance of the kind never reaches this one`, async () => {
+    const f = await p1Fixture({ initial: k.initial })
+
+    try {
+      const result = await f.controller.liveProcessorControl.flush({ instanceId: 'other-instance', values: [{ parameterId: k.parameterId, value: k.value }] })
+      expect({ accepted: result.accepted, batches: f.batches.length, prepared: f.controller.preparedInstrument('synth') }).toEqual({ accepted: false, batches: 0, prepared: k.initial })
+    } finally { f.controller.dispose() }
+  })
+
+  test(`P1 a ${k.name} knob on a track whose instrument was just replaced sends nothing`, async () => {
+    const f = await p1Fixture({ initial: k.initial })
+
+    try {
+      const stale = f.allocate(k.knob(k.initial, k.value))
+      f.setProjected(k.replacement)
+      const result = await f.flush({ ...stale, target: { ...stale.target, instanceId: k.replacement.instanceId } })
+      expect({ accepted: result.accepted, batches: f.batches.length }).toEqual({ accepted: false, batches: 0 })
+    } finally { f.controller.dispose() }
+  })
+
+  test(`P1 undo and redo of a ${k.name} drag are live events that land on the right values`, async () => {
+    const f = await p1Fixture({ initial: k.initial })
+
+    try {
+      const dragged = k.knob(k.initial, k.value)
+
+      for (const instrument of [dragged, k.initial, dragged]) expect(await f.apply(f.edit(instrument))).toBe('applied')
+      const sent = f.batches.map(batch => p1Sent(batch, k.target))
+      expect({ rebuilds: f.rebuilds(), graphs: f.graphs.length, count: sent.length, redone: sent[2], undone: sent[1] !== k.value }).toEqual({ rebuilds: 0, graphs: 1, count: 3, redone: k.value, undone: true })
+      expect(f.controller.preparedInstrument('synth')).toEqual(dragged)
+    } finally { f.controller.dispose() }
+  })
+
+  test(`P1 a collaborator's ${k.name} edit between two local drag frames is applied in order and the last value is the prepared one`, async () => {
+    const f = await p1Fixture({ initial: k.initial })
+
+    try {
+      const local = k.knob(k.initial, k.value)
+      const collaborator = k.knob(local, k.value * 0.6)
+      const resumed = k.knob(collaborator, k.value * 0.9)
+
+      for (const instrument of [local, collaborator, resumed]) expect(await f.apply(f.edit(instrument))).toBe('applied')
+      expect(f.batches.map(batch => p1Sent(batch, k.target))).toEqual([k.value, k.value * 0.6, k.value * 0.9])
+      expect(f.controller.preparedInstrument('synth')).toEqual(resumed)
+    } finally { f.controller.dispose() }
+  })
+}
 
 test.each<[string, TrackInstrumentParams, TrackInstrumentParams]>([
   ['Sampler', { kind: 'sampler', instanceId: 'sampler:1', params: createDefaultSamplerParams() },

@@ -15,6 +15,7 @@
     "./portable-frame-scheduling": "./src/portable-frame-scheduling.ts",
     "./portable-automation-schedule": "./src/portable-automation-schedule.ts",
     "./instrument-automation": "./src/instrument-automation.ts",
+    "./instrument-live-state": "./src/instrument-live-state.ts",
     "./loop-frame-schedule": "./src/loop-frame-schedule.ts",
     "./export-audio-support": "./src/export-audio-support.ts",
     "./export-fidelity": "./src/export-fidelity.ts",

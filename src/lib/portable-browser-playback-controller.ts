@@ -37,7 +37,8 @@ import {
 } from "@daw-browser/audio-engine/prepared-stretch-store"
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver"
 /* oxlint-disable eslint/no-restricted-imports -- the live-parameter rules stay in the desktop mapper until the batch that owns the certification-pinned playback files moves it */
-import { isLiveEventOnlyInstrumentChange, isLiveParameterChange, nativeBuiltInLiveStateCovered } from "~/lib/desktop/native-built-in-parameter-mapper"
+import { isLiveParameterChange, nativeBuiltInLiveStateCovered } from "~/lib/desktop/native-built-in-parameter-mapper"
+import { isLiveEventOnlyInstrumentChange } from "@daw-browser/audio-engine/instrument-live-state"
 /* oxlint-enable eslint/no-restricted-imports */
 import {
   normalizeTrackInstrumentParams, parseJsonValue,
@@ -45,7 +46,7 @@ import {
 } from "@daw-browser/shared"
 import { isPagedStretchAsset, resolveOrdinaryDescriptors, preparedSession } from "~/lib/portable-playback-assets"
 import type { PortablePreparedStretch, PortableOrdinaryDescriptor } from "~/lib/portable-playback-assets"
-import { withAcceptedLiveSynthValues, withLiveContentOf, hasStretchClips, withSeamContentOf, onSharedTracks, onKeptEffects, inSessionOrder, keepsInstrumentVoices, reconcileAtSeam } from "~/lib/portable-snapshot-reconcile"
+import { withAcceptedLiveInstrumentValues, withLiveContentOf, hasStretchClips, withSeamContentOf, onSharedTracks, onKeptEffects, inSessionOrder, keepsInstrumentVoices, reconcileAtSeam } from "~/lib/portable-snapshot-reconcile"
 import { requiredPagedPagePlan, pagedCapacityError, fitPortableStartupHorizon, registerGraphAsset, releasePreparations, preparePagedSources, withPreparations, ordinarySourcesOf, fitPagedWindow, replaceSourcesAtomically } from "~/lib/portable-paged-sources"
 import type { PortableSession, PortablePagedPreparation, PortablePreparedSource } from "~/lib/portable-paged-sources"
 
@@ -1212,7 +1213,7 @@ export const createPortableBrowserPlaybackController = (input: {
       await Promise.all(liveInstrumentSends)
 
       if (!current()) return "unavailable"
-      const folded = withAcceptedLiveSynthValues(next, previous, activeSnapshot ?? previous)
+      const folded = withAcceptedLiveInstrumentValues(next, previous, activeSnapshot ?? previous)
 
       // The schedule plays the arrangement from `arrangementAt` at raw frame `rawFrame`, with the loop as given.
       const compileFrom = (rawFrame: number, arrangementAt: number, scheduleLoop: AdoptionLoop, horizonFrames: number) => preparedSession(
@@ -2064,8 +2065,8 @@ export const createPortableBrowserPlaybackController = (input: {
       const session = active
       const node = activeGraph.nodes.find((entry) => entry.id === instrumentEntry[0])
 
-      if (node?.instrument?.kind !== "synth" || !session.queueInstrumentEvents) return { accepted: false, reason: "unsupported" }
-      // The live events carry the eight live parameters; every other change to the instrument reaches the session
+      if (!node?.instrument || node.instrument.kind === "drum-rack" || !session.queueInstrumentEvents) return { accepted: false, reason: "unsupported" }
+      // The live events carry every parameter the core has a setter for; every other change to the instrument reaches the session
       // through the published configuration of the next adoption, so it stays out of the prepared snapshot until then.
       const prepared = instrumentEntry[1].instrument
       const edited = request.edit && normalizeTrackInstrumentParams(parseJsonValue(request.edit.content.params) ?? null)

@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-30T17:32:47.010Z",
+  "recordedAt": "2026-11-30T22:21:11.225Z",
   "note": "Measured on a shared Mac. Wall times are provisional; byte thresholds are properties of the WASM heap and must not change between runs.",
   "sampleRate": 48000,
   "channels": 2,
@@ -14,31 +14,31 @@
       "seconds": 1,
       "pcmBytes": 384000,
       "status": "registered",
-      "wallMs": 0.800000011920929,
-      "heapBefore": 12836709,
-      "heapAfterDispatch": 12836709,
-      "heapPeak": 12836709,
-      "heapAfter": 12836709
+      "wallMs": 1.0999999642372131,
+      "heapBefore": 12589838,
+      "heapAfterDispatch": 12589838,
+      "heapPeak": 12589838,
+      "heapAfter": 12589838
     },
     {
       "seconds": 10,
       "pcmBytes": 3840000,
       "status": "registered",
-      "wallMs": 2.599999964237213,
-      "heapBefore": 12836709,
-      "heapAfterDispatch": 12836709,
-      "heapPeak": 12836709,
-      "heapAfter": 12836709
+      "wallMs": 2.5,
+      "heapBefore": 12589838,
+      "heapAfterDispatch": 12589838,
+      "heapPeak": 12589838,
+      "heapAfter": 12589838
     },
     {
       "seconds": 60,
       "pcmBytes": 23040000,
       "status": "registered",
-      "wallMs": 6.399999976158142,
-      "heapBefore": 40199309,
-      "heapAfterDispatch": 40199309,
-      "heapPeak": 40199309,
-      "heapAfter": 40199309
+      "wallMs": 7.900000035762787,
+      "heapBefore": 40020786,
+      "heapAfterDispatch": 40020786,
+      "heapPeak": 40020786,
+      "heapAfter": 40020786
     }
   ],
   "threshold": {
@@ -46,9 +46,9 @@
     "accepted": 24,
     "acceptedBytes": 92160000,
     "rejection": "capacity-exceeded",
-    "fillMs": 24.899999976158142,
-    "heapBefore": 40199309,
-    "heapAfter": 46662705,
+    "fillMs": 27.80000001192093,
+    "heapBefore": 40020786,
+    "heapAfter": 45924574,
     "smallAfterRejection": "registered",
     "note": {
       "idleSilent": true,
@@ -58,8 +58,8 @@
     "faults": []
   },
   "largest": {
-    "largestAcceptedMebibytes": 90,
-    "smallestRejectedMebibytes": 91,
+    "largestAcceptedMebibytes": 89,
+    "smallestRejectedMebibytes": 90,
     "probes": [
       {
         "mebibytes": 128,
@@ -87,11 +87,11 @@
       },
       {
         "mebibytes": 90,
-        "status": "registered"
+        "status": "capacity-exceeded"
       },
       {
-        "mebibytes": 91,
-        "status": "capacity-exceeded"
+        "mebibytes": 89,
+        "status": "registered"
       }
     ]
   },
@@ -100,8 +100,8 @@
     "rejection": "capacity-exceeded"
   },
   "recommendedBudget": {
-    "bytes": 47185920,
-    "mebibytes": 45,
+    "bytes": 46137344,
+    "mebibytes": 44,
     "fractionOfLargestSingleAsset": 0.5
   },
   "results": {

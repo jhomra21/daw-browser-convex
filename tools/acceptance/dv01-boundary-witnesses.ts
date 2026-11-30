@@ -174,7 +174,7 @@ const witnesses: Witness[] = [
     name: "r2 older-publication-keeps-newer-synth", milestone: 2, mutation: "older-publication-supersedes",
     check: () => {
       const ledger = createNativeProcessorStateOwner()
-      const state = { version: 1, kind: "synth", voiceCapacity: 8, outputLayout: "stereo" } satisfies AudioCoreSynthState
+      const state = { version: 1, kind: "synth", voiceCapacity: 8, outputLayout: "stereo", parameterTargets: [] } satisfies AudioCoreSynthState
 
       const delivery = ledger.deliver({ key: "synth", editId: "newer", order: 11, kindId: 18, incarnation: 1,
         epoch: 1, instrument: state, values: {} })

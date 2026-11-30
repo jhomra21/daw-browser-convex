@@ -36,7 +36,7 @@ import {
   nativeAudioHostMaximumScheduleChunks,
   nativeAudioHostMaximumSourceEvents,
 } from "@daw-browser/desktop-protocol/native-audio-host"
-import { SYNTH_LIVE_FIELDS } from "~/lib/processor-edit-semantics"
+import { driftedInstrumentParameters } from "@daw-browser/audio-engine/instrument-live-state"
 import type { PlaybackAcceptanceObserver } from "./acceptance-observer"
 import type { NativeTimelinePageManager } from "./native-timeline-page-manager"
 import { NativePlaybackAbortError } from "./native-playback-abort"
@@ -124,27 +124,13 @@ const assertReply = (reply: NativeSessionReply) => {
 
 const clampNormalized = (value: number) => Math.min(1, Math.max(0, value))
 
-const synthStateEvents = (snapshot: LivePlaybackSnapshot, frame: number): NativeInstrumentEvent[] => (
-  snapshot.tracks
-    .filter((track) => snapshot.mixer.fx.trackFx?.[track.id]?.instrument?.kind === "synth")
-    .flatMap((track, synthIndex) => {
-      const instrument = snapshot.mixer.fx.trackFx?.[track.id]?.instrument
-
-      if (!instrument || instrument.kind !== "synth") return []
-      const params = instrument.params
-      const values = SYNTH_LIVE_FIELDS.map((field) => field.read(params) * field.nativeScale)
-
-      return values.map((value, target) => ({
-        nodeId: track.id,
-        noteId: 1,
-        sequence: synthIndex * values.length + target + 1,
-        frameOffset: frame,
-        type: "parameter" as const,
-        channel: 0,
-        note: target + 1,
-        value,
-      }))
-    })
+// The knob values a new epoch starts from: the core returns every parameter to its published configuration then, so
+// each parameter the held graph carries at another value than the published one is set again. A live edit that no
+// publication has carried yet is such a value.
+const instrumentStateEvents = (held: AudioCoreGraphSnapshot | undefined, frame: number, graph: AudioCoreGraphSnapshot | undefined): NativeInstrumentEvent[] => (
+  driftedInstrumentParameters(held, graph).map(({ nodeId, target, value }, index) => ({
+    nodeId, noteId: 1, sequence: index + 1, frameOffset: frame, type: "parameter" as const, channel: 0, note: target, value,
+  }))
 )
 
 export const nativeVstAutomationSegmentsForSnapshot = (
@@ -373,6 +359,8 @@ const buildNativeScheduleCoordinator = (input: {
   bridge: NativeScheduleCoordinatorBridge
   snapshot: LivePlaybackSnapshot
   graph?: AudioCoreGraphSnapshot
+  // The instruments as the knobs hold them now, when live edits have moved them from `graph`.
+  liveGraph?: AudioCoreGraphSnapshot
   acceptsLiveMidi?: boolean
   epoch: number
   sampleRateHz: number
@@ -937,7 +925,7 @@ const buildNativeScheduleCoordinator = (input: {
     for (const start of preflightCallbackStarts(blockSize, preflightEnd)) {
         const end = Math.min(preflightEnd, start + blockSize)
         const window = compileWindow(start, end, preflightLedgers)
-        const initial = start === input.startFrame ? synthStateEvents(input.snapshot, start) : []
+        const initial = start === input.startFrame ? instrumentStateEvents(input.liveGraph, start, scheduleGraph) : []
         const instrumentCount = window.instrumentEvents.length + initial.length
 
         if (instrumentCount > nativeAudioHostMaximumInstrumentEvents) {
@@ -1518,7 +1506,7 @@ const buildNativeScheduleCoordinator = (input: {
     abortPreparation: () => hydrationAbortController.abort(new NativePlaybackAbortError("coordinator-disposed")),
     preflight,
     async queueInitialSynthState(frame, transactionToken) {
-      const events = synthStateEvents(input.snapshot, frame)
+      const events = instrumentStateEvents(input.liveGraph, frame, scheduleGraph)
 
       if (events.length === 0) return
       assertReply(await input.bridge.queueInstrumentEvents(
@@ -1540,7 +1528,7 @@ const buildNativeScheduleCoordinator = (input: {
     },
     async prepareCandidatePages(snapshot, graph, fromFrame, seamFrame, resources, signal, mark) {
       const candidate = buildNativeScheduleCoordinator({
-        ...input, ...resources, snapshot, graph, startFrame: fromFrame, preparedPublicationFrame: fromFrame,
+        ...input, ...resources, snapshot, graph, liveGraph: undefined, startFrame: fromFrame, preparedPublicationFrame: fromFrame,
         initialOwnership: { activeNoteIds: new Map(), emittedSources: new Map(), sourceOrigins: new Map() },
         initialSequence: nextSequence,
       })

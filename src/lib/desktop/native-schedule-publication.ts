@@ -31,7 +31,7 @@ import {
   type PublicationStrategy,
   type PublicationTransaction,
 } from "./native-publication-transaction"
-import { sampledInstrumentTrackIds, scheduledRetention, synthNodes, targetKinds } from "./native-graph-targets"
+import { liveInstrumentNodes, sampledInstrumentTrackIds, scheduledRetention, targetKinds } from "./native-graph-targets"
 import type { NativeScheduleCoordinator } from "./native-schedule-coordinator"
 import { attachmentsChanged, nativeTransportFor, planarBytes, sameBytes, validateInstrumentAssetBudget } from "./native-snapshot-support"
 import { nativeTimelinePageStagingBytes, type NativeTimelinePageManager, type NativeTimelineSource } from "./native-timeline-page-manager"
@@ -669,7 +669,7 @@ export const createSchedulePublication = (tx: PublicationTransaction, facts: Sch
         host.structuralGraphGeneration++
         host.processorState.published(tx.binding.revision)
         host.scheduleCandidates.delete(candidate)
-        const synthInstances = new Map([...synthNodes(snapshot)].map(([instanceId, nodeId]) => [nodeId, instanceId]))
+        const synthInstances = new Map([...liveInstrumentNodes(snapshot)].map(([instanceId, nodeId]) => [nodeId, instanceId]))
         // A configured-again instrument starts its synth from the graph's values. Its processors keep their
         // history slot, and so their applied overrides, unless their own structure changed (compatible_processor_history).
         const configuredNodes = new Set(addedInstruments.map(({ nodeId }) => nodeId))

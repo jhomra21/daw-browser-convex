@@ -3618,7 +3618,7 @@ describe("DV01 instrument truth", () => {
       expect(joinsAtSave).toBe(1)
       expect(joins).toBe(1)
       expect(answer?.value).toBeUndefined()
-      expect(f.fixture.calls.includes("registry:sampled")).toBe(false)
+      expect(f.fixture.calls.includes("registry:sampled")).toBe(kind !== "drum-rack")
       expect(f.fixture.instrumentPayloads).toHaveLength(0)
       await f.publish()
       await turns()
@@ -3712,6 +3712,211 @@ describe("DV01 instrument truth", () => {
     })}`)
     dispose(); await f.controller.dispose()
   })
+
+  // A Sampler's or Granular's continuous knob is delivered like a Synth's: one urgent parameter event per frame, no republish.
+  type KnobCase = { kind: "sampler" | "granular"; target: number; value: number; other: number }
+
+  const knobCases: KnobCase[] = [
+    { kind: "sampler", target: 7, value: 1234, other: 4321 },
+    { kind: "granular", target: 3, value: 0.8, other: 0.3 },
+  ]
+
+  const sampledInstrument = (kind: "sampler" | "granular", instanceId = "sampled:1"): TrackInstrumentParams =>
+    kind === "sampler" ? { kind, instanceId, params: createDefaultSamplerParams() } : { kind, instanceId, params: createDefaultGranularParams() }
+
+  const withKnob = (from: TrackInstrumentParams, value: number): TrackInstrumentParams =>
+    from.kind === "sampler" ? { ...from, params: { ...from.params, filterFrequencyHz: value } }
+      : from.kind === "granular" ? { ...from, params: { ...from.params, position: value } } : from
+
+  const parameterEvents = (payloads: readonly Uint8Array[]) => payloads.flatMap((payload) => {
+    const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength)
+
+    return Array.from({ length: view.getUint32(0, true) }, (_, index) => ({
+      type: view.getUint32(36 + index * 48, true), note: view.getUint32(44 + index * 48, true), value: view.getFloat32(48 + index * 48, true),
+    })).filter(event => event.type === 5)
+  })
+
+  const knobSetup = async (kind: "sampler" | "granular", paused = false) => {
+    const initial = sampledInstrument(kind)
+    const registry = createProcessorEditRegistry(() => 120)
+    registry.observe({ ...nativeInstrumentInput().renderState.fx, trackFx: { instrument: { instances: [], instrument: initial } } })
+    const f = setup(initial, false, registry)
+
+    if (paused) expect(await f.controller.ensureLivePreview(0)).toBe("started")
+    else await f.controller.start(f.base.transport)
+
+    const drag = (from: TrackInstrumentParams, to: TrackInstrumentParams) => {
+      f.set(to)
+      const edit = registry.allocate({ effect: "instrument", targetId: "instrument", from, to })
+
+      if (!edit) throw new Error("Missing sampled knob edit")
+
+      return edit
+    }
+
+    return { initial, registry, f, drag }
+  }
+
+  test("a Synth knob drag then a transport restart starts the new epoch at the knob", async () => {
+    const initial = synth()
+    const registry = createProcessorEditRegistry(() => 120)
+    registry.observe(nativeInstrumentInput().renderState.fx)
+    const f = setup(initial, false, registry)
+    await f.controller.start(f.base.transport)
+    const to = synth({ ...initial.params, gain: 0.4 })
+    f.set(to)
+    const edit = registry.allocate({ effect: "instrument", targetId: "instrument", from: initial, to })
+
+    if (!edit) throw new Error("Missing Synth knob edit")
+    const answer = watch(f.controller.deliverProcessor(edit).settled)
+    await turns()
+    const before = f.fixture.instrumentPayloads.length
+    expect(await f.controller.seekPrepared(0)).toBe("started")
+    await turns()
+    const after = parameterEvents(f.fixture.instrumentPayloads.slice(before)).filter(event => event.note === 1)
+    console.log(`NATIVE-KNOB-EPOCH synth ${JSON.stringify({ answer: answer.value, after })}`)
+    expect(after.at(-1)?.value).toBe(Math.fround(0.4))
+    await f.controller.dispose()
+  })
+
+  for (const c of knobCases) for (const paused of [false, true]) {
+    test(`${c.kind} knob drag ${paused ? "while stopped" : "while playing"} is one parameter event per frame, no republish, and the receipt is applied`, async () => {
+      const { initial, f, drag } = await knobSetup(c.kind, paused)
+      const graphs = f.fixture.graphPayloads.length
+      const prepares = f.fixture.calls.filter(call => call === "revision-prepare").length
+      const before = f.fixture.instrumentPayloads.length
+      let from = initial
+      const answers: Answer[] = []
+
+      for (let frame = 0; frame < 5; frame++) {
+        const to = withKnob(from, c.value + frame * 0.01)
+        answers.push(watch(f.controller.deliverProcessor(drag(from, to)).settled))
+        from = to
+        await turns()
+      }
+
+      const sent = parameterEvents(f.fixture.instrumentPayloads.slice(before)).filter(event => event.note === c.target).map(event => event.value)
+      console.log(`NATIVE-KNOB ${c.kind} ${paused ? "stopped" : "playing"} ${JSON.stringify({ sent, answers: answers.map(answer => answer.value) })}`)
+      expect(sent).toEqual(Array.from({ length: 5 }, (_, frame) => Math.fround(c.value + frame * 0.01)))
+      expect(answers.map(answer => answer.value)).toEqual(Array(5).fill({ state: "applied" }))
+      expect(f.fixture.graphPayloads).toHaveLength(graphs)
+      expect(f.fixture.calls.filter(call => call === "revision-prepare")).toHaveLength(prepares)
+      await f.controller.dispose()
+    })
+  }
+
+  for (const c of knobCases) {
+    test(`${c.kind} knob drag then a republish keeps the dragged value, and a later drag still applies`, async () => {
+      const { initial, f, drag } = await knobSetup(c.kind)
+      const dragged = withKnob(initial, c.value)
+      const first = watch(f.controller.deliverProcessor(drag(initial, dragged)).settled)
+      await turns()
+      expect(first.value).toEqual({ state: "applied" })
+      const states: Uint8Array[] = []
+      const configure = f.fixture.bridge.session.configureInstrumentStates
+
+      f.fixture.bridge.session.configureInstrumentStates = async bytes => {
+        states.push(bytes.slice())
+
+        return configure(bytes)
+      }
+
+      const events = f.fixture.instrumentPayloads.length
+      await f.publish()
+      await turns()
+      const resent = parameterEvents(f.fixture.instrumentPayloads.slice(events)).filter(event => event.note === c.target)
+      const live = new Uint8Array(Float32Array.of(c.value).buffer)
+      const carries = (bytes: Uint8Array) => bytes.some((_, index) => live.every((byte, offset) => bytes[index + offset] === byte))
+      console.log(`NATIVE-KNOB-REPUBLISH ${c.kind} ${JSON.stringify({ statesSent: states.length, statesCarryLiveValue: states.map(carries), resent })}`)
+      // What the publication carries is the dragged value; a state that carries the old one would have been followed by a resend.
+      expect(states.every(carries)).toBeTrue()
+      expect(resent.every(event => event.value === Math.fround(c.value))).toBeTrue()
+      const next = withKnob(dragged, c.other)
+      const later = watch(f.controller.deliverProcessor(drag(dragged, next)).settled)
+      await turns()
+      expect(later.value).toEqual({ state: "applied" })
+      expect(parameterEvents(f.fixture.instrumentPayloads).at(-1)).toEqual({ type: 5, note: c.target, value: Math.fround(c.other) })
+      await f.controller.dispose()
+    })
+
+    test(`${c.kind} knob drag then a transport restart starts the new epoch at the knob`, async () => {
+      const { initial, f, drag } = await knobSetup(c.kind)
+      const dragged = withKnob(initial, c.value)
+      const first = watch(f.controller.deliverProcessor(drag(initial, dragged)).settled)
+      await turns()
+      expect(first.value).toEqual({ state: "applied" })
+      const before = f.fixture.instrumentPayloads.length
+      expect(await f.controller.seekPrepared(0)).toBe("started")
+      await turns()
+      const after = parameterEvents(f.fixture.instrumentPayloads.slice(before)).filter(event => event.note === c.target)
+      console.log(`NATIVE-KNOB-EPOCH ${c.kind} ${JSON.stringify(after)}`)
+      expect(after.at(-1)?.value).toBe(Math.fround(c.value))
+      await f.controller.dispose()
+    })
+
+    test(`${c.kind} knob edit for another instance, or for an instrument that was replaced, sends nothing`, async () => {
+      const { initial, registry, f, drag } = await knobSetup(c.kind)
+      const before = f.fixture.instrumentPayloads.length
+      const other = sampledInstrument(c.kind, "sampled:2")
+      const otherEdit = registry.allocate({ effect: "instrument", targetId: "elsewhere", from: other, to: withKnob(other, c.value) })
+      const stale = drag(initial, withKnob(initial, c.value))
+      const replacement = c.kind === "sampler" ? sampledInstrument("granular", "replacement:1") : sampledInstrument("sampler", "replacement:1")
+      f.set(replacement)
+      registry.observe({ ...nativeInstrumentInput().renderState.fx, trackFx: { instrument: { instances: [], instrument: replacement } } })
+      const answers = [otherEdit && watch(f.controller.deliverProcessor(otherEdit).settled), watch(f.controller.deliverProcessor(stale).settled)]
+      await turns()
+      console.log(`NATIVE-KNOB-REFUSED ${c.kind} ${JSON.stringify({ answers: answers.map(answer => answer?.value), events: parameterEvents(f.fixture.instrumentPayloads.slice(before)) })}`)
+      expect(parameterEvents(f.fixture.instrumentPayloads.slice(before)).filter(event => event.note === c.target)).toEqual([])
+      expect(answers.map(answer => answer?.value)).not.toContainEqual({ state: "applied" })
+      await f.controller.dispose()
+    })
+
+    test(`undo and redo of a ${c.kind} knob drag are parameter events at the right values`, async () => {
+      const { initial, f, drag } = await knobSetup(c.kind)
+      const dragged = withKnob(initial, c.value)
+      const before = f.fixture.instrumentPayloads.length
+      const answers: Answer[] = []
+      let from = initial
+
+      for (const to of [dragged, initial, dragged]) {
+        answers.push(watch(f.controller.deliverProcessor(drag(from, to)).settled))
+        from = to
+        await turns()
+      }
+
+      const sent = parameterEvents(f.fixture.instrumentPayloads.slice(before)).filter(event => event.note === c.target).map(event => event.value)
+      console.log(`NATIVE-KNOB-UNDO ${c.kind} ${JSON.stringify({ sent, answers: answers.map(answer => answer.value) })}`)
+      expect(sent.at(-1)).toBe(Math.fround(c.value))
+      expect(sent[1]).not.toBe(Math.fround(c.value))
+      expect(answers.at(-1)?.value).toEqual({ state: "applied" })
+      await f.controller.dispose()
+    })
+
+    test(`a collaborator's ${c.kind} edit between two local drag frames wins in order and the last value is what native plays`, async () => {
+      const { initial, registry, f, drag } = await knobSetup(c.kind)
+      const local = withKnob(initial, c.value)
+      const first = watch(f.controller.deliverProcessor(drag(initial, local)).settled)
+      await turns()
+      const collaborator = withKnob(initial, c.other)
+      f.set(collaborator)
+      registry.observe({ ...nativeInstrumentInput().renderState.fx, trackFx: { instrument: { instances: [], instrument: collaborator } } })
+      const identity = registry.target("instrument", initial.instanceId)
+      const collaboratorEdit = identity?.latest
+
+      if (!collaboratorEdit) throw new Error("The collaborator's value got no edit")
+      const foreign = watch(f.controller.deliverProcessor(collaboratorEdit).settled)
+      await turns()
+      const resumed = withKnob(collaborator, c.value * 0.9)
+      const last = watch(f.controller.deliverProcessor(drag(collaborator, resumed)).settled)
+      await turns()
+      const sent = parameterEvents(f.fixture.instrumentPayloads).filter(event => event.note === c.target).map(event => event.value)
+      console.log(`NATIVE-KNOB-COLLAB ${c.kind} ${JSON.stringify({ sent, answers: [first.value, foreign.value, last.value] })}`)
+      expect(sent.at(-1)).toBe(Math.fround(c.value * 0.9))
+      expect(sent.includes(Math.fround(c.other))).toBeTrue()
+      expect([foreign.value, last.value]).toEqual([{ state: "applied" }, { state: "applied" }])
+      await f.controller.dispose()
+    })
+  }
 
   test("3B1 reconfigured synth panel proof follows sent state, not the newer held state", async () => {
     const initial = synth()
@@ -3963,7 +4168,8 @@ describe("DV01 instrument truth", () => {
     expect(await f.controller.start(f.base.transport)).toBe("started")
     await turns()
     expect(f.fixture.calls.slice(f.fixture.calls.indexOf("start")).filter((call) => call === "instrument-desired")).toHaveLength(1)
-    expect(f.fixture.instrumentPayloads).toHaveLength(2)
+    // The gain the knob moved after the capture reaches the session as one live event, the only parameter send.
+    expect(f.fixture.instrumentPayloads).toHaveLength(1)
     const last = f.fixture.instrumentPayloads.at(-1)
     expect(last && new DataView(last.buffer).getFloat32(48, true)).toBe(0.25)
     await f.controller.dispose()
@@ -4048,7 +4254,7 @@ describe("DV01 instrument truth", () => {
       await turns()
       expect(answer.value).toEqual({ state: "applied" })
       expect(f.fixture.builtInParameterPayloads).toHaveLength(0)
-      expect(f.fixture.calls.includes("registry:sampled")).toBeFalse()
+      expect(f.fixture.calls.includes("registry:sampled")).toBe(kind !== "drum-rack")
       await f.controller.dispose()
     })
   }
@@ -6639,9 +6845,6 @@ const decodeNativeInstrumentEvents = (payloads: readonly Uint8Array[]) => payloa
     type: view.getUint32(36 + index * 48, true),
   }))
 })
-
-const nativeInstrumentEventTypes = (payload: Uint8Array) =>
-  decodeNativeInstrumentEvents([payload]).map(({ type }) => type)
 
 const nativeLiveInstrumentEvents = (payloads: readonly Uint8Array[]) =>
   decodeNativeInstrumentEvents(payloads).filter(({ type }) => type === 101 || type === 102)
@@ -14987,11 +15190,9 @@ test("queues native MIDI events for a projected synth track", async () => {
   })
 
   expect(await controller.start(input().transport)).toBe("started")
-  expect(fixture.calls).toContain("instrument")
-  expect(fixture.instrumentPayloads).toHaveLength(1)
+  // The graph already publishes every knob value the snapshot holds, so no parameter event is sent at the start.
+  expect(fixture.instrumentPayloads).toHaveLength(0)
   expect(fixture.calls).toContain("schedule")
-  const eventTypes = nativeInstrumentEventTypes(fixture.instrumentPayloads[0]!)
-  expect(eventTypes).toEqual([5, 5, 5, 5, 5, 5, 5, 5])
   await controller.dispose()
 })
 
@@ -15057,8 +15258,7 @@ test("omits arranged MIDI from paused native preview initialization", async () =
   const controller = createController(fixture)
 
   expect(await controller.ensureLivePreview(0.5)).toBe("started")
-  expect(fixture.instrumentPayloads).toHaveLength(1)
-  expect(nativeInstrumentEventTypes(fixture.instrumentPayloads[0]!)).toEqual([5, 5, 5, 5, 5, 5, 5, 5])
+  expect(fixture.instrumentPayloads).toHaveLength(0)
   await controller.dispose()
 })
 
@@ -15591,10 +15791,10 @@ test("queues live MIDI notes through the prepared native host while paused", asy
   controller.releaseLiveMidiNote(handle)
   await Bun.sleep(0)
 
-  expect(fixture.instrumentPayloads).toHaveLength(4)
+  expect(fixture.instrumentPayloads).toHaveLength(3)
   expect(fixture.calls.filter((call) => call === "stop")).toHaveLength(0)
-  const noteOn = new DataView(fixture.instrumentPayloads[2]!.buffer)
-  const noteOff = new DataView(fixture.instrumentPayloads[3]!.buffer)
+  const noteOn = new DataView(fixture.instrumentPayloads[1]!.buffer)
+  const noteOff = new DataView(fixture.instrumentPayloads[2]!.buffer)
   expect(noteOn.getUint32(32, true)).toBe(0)
   expect(noteOff.getUint32(32, true)).toBe(0)
   expect(noteOn.getUint32(32, true)).toBe(noteOff.getUint32(32, true))

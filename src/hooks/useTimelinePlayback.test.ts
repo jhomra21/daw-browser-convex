@@ -8019,7 +8019,7 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
 
     if (kind === 'sampled') {
       const current = sampler()
-      const to: TrackInstrumentParams = current.kind === 'sampler' ? { ...current, params: { ...current.params, filterFrequencyHz: 5000 } } : current
+      const to: TrackInstrumentParams = current.kind === 'sampler' ? { ...current, params: { ...current.params, polyphony: current.params.polyphony - 1 } } : current
       setSampler(to)
       work.push(announce(b6f5TrackS.id, to).catch((cause: unknown) => faults.push(`sampled: ${String(cause)}`)))
     }

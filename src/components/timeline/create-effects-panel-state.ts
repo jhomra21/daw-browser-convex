@@ -16,6 +16,7 @@ import type { NativeBuiltInParameterPayload } from "~/lib/processor-edit-semanti
 import { nativeInstrumentContentKey, type DeliveryRegistration, type LiveProcessorEditIdentity, type ProcessorDelivery, type PublicationJoin } from "~/lib/live-processor-control";
 import { compileLiveNativeInstrumentConfigurations } from "@daw-browser/audio-engine/live-native-projection";
 import { localizeInstrumentFx } from "@daw-browser/audio-engine/portable-export-snapshot";
+import { isLiveEventOnlyInstrumentChange } from "@daw-browser/audio-engine/instrument-live-state";
 import { validateInstrumentBuffers } from "~/lib/live-playback-snapshot";
 import type { createSamplerBufferSync, GranularLoadStatus, NativeInstrumentRetryIdentity, SamplerLoadStatus } from "~/lib/sampler-buffer-sync";
 import { assignSampleToDrumRackPad, buildClipCreatePayload, type ClipCreateSnapshot, isLocalId,
@@ -422,7 +423,10 @@ export function createEffectsPanelInstrumentDevice(
 
       context.trackSampledInstrumentWork?.(work);
 
-      return work;
+      // A prepared portable session takes the knobs of a Sampler or Granular live, as it does a Synth's.
+      return !(context.usesLegacyAudioEngine?.() ?? true) && edit?.content.liveOnly && context.applyPortableProcessor
+        ? work.then((applied) => context.applyPortableProcessor?.(edit).then(() => applied) ?? applied)
+        : work;
     },
     clearFromEngine: (targetId) => {
       drumRackBufferSync.clearTrack(targetId);
@@ -441,11 +445,17 @@ export function createEffectsPanelInstrumentDevice(
     },
     canWrite: context.canWrite,
     isMissingRowLoaded: () => !isLocalProject() && context.roomEffects?.() !== undefined,
-    allocateEdit: (targetId, _from, to) => to.kind === "synth" ? context.allocateProcessorEdit?.(instrumentPayload(targetId, to, to)) : undefined,
+    // A Sampler or Granular change the live events do not carry is published, not allocated: only a knob move is an edit.
+    allocateEdit: (targetId, from, to) => to.kind === "drum-rack" || (to.kind !== "synth" && from && !isLiveEventOnlyInstrumentChange(from, to))
+      ? undefined
+      : context.allocateProcessorEdit?.(instrumentPayload(targetId, to, to)),
     registerDelivery: (targetId, params, edit, gesture, lifetime) => {
       if (context.usesLegacyAudioEngine?.() ?? true) return undefined;
 
       if (params.kind === "synth") return edit ? context.deliverProcessor?.(edit, gesture) : undefined;
+
+      // What a knob moved is a live event; anything else about a Sampler or Granular waits for the publication that carries it.
+      if (edit?.content.liveOnly) return context.deliverProcessor?.(edit, gesture);
 
       const buffers = params.kind === "sampler"
         ? { samplerBuffers: samplerBufferSync.snapshotSamplerBuffers(targetId, params), unavailableSampleAssetKeys: samplerBufferSync.snapshotUnavailableAssetKeys(targetId, params) }

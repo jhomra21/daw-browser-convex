@@ -51,6 +51,7 @@ struct Rig {
   std::vector<float> pcm;
   std::array<const float *, 2> planes{};
   uint32_t sequence = 0;
+  uint32_t epoch = 1;
 
   Rig(uint32_t kind, uint32_t node_count, std::vector<uint32_t> targets, std::vector<float> sample = {}) : pcm(std::move(sample)) {
     const daw_audio_core_config config{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .max_frames_per_block = kBlock, .max_channels = 2,
@@ -90,6 +91,14 @@ struct Rig {
 
   daw_audio_core_result prepare_result = DAW_AUDIO_CORE_OK;
 
+  // Stop, seek or loop restart: a new transport epoch whose events count from one again.
+  void restart(uint32_t next_epoch) {
+    epoch = next_epoch;
+    sequence = 0;
+    const daw_audio_transport_state transport{.epoch = epoch, .running = 1};
+    expect_ok(daw_audio_core_set_transport(core, &transport), "restart");
+  }
+
   void configure(uint32_t kind, uint64_t node) {
     if (kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
       const daw_audio_synth_state synth{.version = 1, .seed = 5,
@@ -118,13 +127,13 @@ struct Rig {
       std::vector<daw_audio_instrument_event> block_events;
       for (const Event &event : events) {
         if (event.frame < position || event.frame >= position + kBlock) continue;
-        block_events.push_back({.node_id = event.node, .note_id = event.note_id, .sequence = ++sequence, .epoch = 1,
+        block_events.push_back({.node_id = event.node, .note_id = event.note_id, .sequence = ++sequence, .epoch = epoch,
           .frame_offset = event.frame - position, .type = event.type, .note = event.note, .value = event.value});
       }
       std::array<float, kBlock> left{}, right{};
       float *outputs[]{left.data(), right.data()};
       const daw_audio_core_process_block block{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .frame_count = kBlock, .channel_count = 2,
-        .outputs = outputs, .graph_revision = 1, .transport_epoch = 1, .instrument_event_count = static_cast<uint32_t>(block_events.size()),
+        .outputs = outputs, .graph_revision = 1, .transport_epoch = epoch, .instrument_event_count = static_cast<uint32_t>(block_events.size()),
         .instrument_events = block_events.empty() ? nullptr : block_events.data()};
       expect_ok(daw_audio_core_process(core, &block), "process");
       out.left.insert(out.left.end(), left.begin(), left.end());
@@ -258,6 +267,75 @@ void instances_are_independent() {
   check(std::fabs(gain.ratio - 0.5) < 0.01, "the second still sounds: the mix halves", gain.ratio, 0.5);
 }
 
+// After a transport restart every parameter a lane moved is back at its state value: the same note, played once the slew has settled,
+// renders as it does on an instrument no lane ever touched. Run for every target of every kind.
+uint32_t last_target(uint32_t kind) { return kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH ? 24 : kind == DAW_AUDIO_INSTRUMENT_KIND_SAMPLER ? 14 : 18; }
+
+void restart_returns_to_the_state(uint32_t kind, const char *name) {
+  std::vector<uint32_t> targets;
+  for (uint32_t id = 1; id <= last_target(kind); ++id) if (kind != DAW_AUDIO_INSTRUMENT_KIND_SYNTH || id != 9) targets.push_back(id);
+  const std::vector<float> sample = partials(48000);
+  const std::array<float, 6> candidates{0.3F, 3.0F, 300.0F, -6.0F, 0.01F, 1.0F};
+  uint32_t audible = 0, checked = 0;
+  for (const uint32_t target : targets) {
+    Rig probe(kind, 1, targets, sample);
+    float value = 0.0F;
+    bool found = false;
+    for (const float candidate : candidates) {
+      const daw_audio_instrument_event event{.node_id = 1, .sequence = 1, .epoch = 1, .type = DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER, .note = target, .value = candidate};
+      if (daw_audio_core_validate_instrument_target(probe.core, &event) == DAW_AUDIO_CORE_OK) { value = candidate; found = true; break; }
+    }
+    check(found, "a value in range exists for the target", target, 0);
+    if (!found) continue;
+    Rig moved(kind, 1, targets, sample);
+    Rig reference(kind, 1, targets, sample);
+    const Output before = moved.render(4800, {note_on(1, 0), set(1, 0, target, value)});
+    const Output plain = reference.render(4800, {note_on(1, 0)});
+    moved.restart(2);
+    reference.restart(2);
+    const std::vector<Event> notes{note_on(1, 9600)};
+    const Output after = moved.render(24000, notes);
+    const Output expected = reference.render(24000, notes);
+    double difference = 0.0;
+    for (uint32_t index = 9600; index < 24000; ++index) difference += std::fabs(static_cast<double>(after.left[index]) - expected.left[index]) + std::fabs(static_cast<double>(after.right[index]) - expected.right[index]);
+    const double level = rms(expected.left, 9600, 24000) + rms(expected.right, 9600, 24000);
+    const double lane_effect = std::fabs(rms(before.left, 2400, 4800) - rms(plain.left, 2400, 4800)) + std::fabs(rms(before.right, 2400, 4800) - rms(plain.right, 2400, 4800));
+    audible += lane_effect > 1e-4 * level ? 1 : 0;
+    ++checked;
+    check(difference / (14400.0 * 2.0) <= 1e-6 * (level > 0 ? level : 1.0), "after a restart the target renders as its state value", target, difference);
+  }
+  std::printf("%s: %u targets restored, %u of them audible before the restart\n", name, checked, audible);
+  // The rest are inert in this configuration (LFO, modulation matrix and second oscillator are off); they still must come back.
+  check(audible >= 4, "the targets that act on this configuration change the render before the restart", audible, 4);
+}
+
+void restart_synth() { restart_returns_to_the_state(DAW_AUDIO_INSTRUMENT_KIND_SYNTH, "synth"); }
+void restart_sampler() { restart_returns_to_the_state(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, "sampler"); }
+void restart_granular() { restart_returns_to_the_state(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, "granular"); }
+
+// Envelope times and the other values a note might be thought to capture at its start are read from the running instrument every frame: a lane
+// that moved after a note began, and before it was released, sets how that note releases. The state's release is a few milliseconds; the lane
+// sets 1000 ms at frame 4800, the note is released at 9600, and the render after the release is as long as the lane says.
+void release_follows_the_lane(uint32_t kind, uint32_t target, const char *name) {
+  const std::vector<float> sample = partials(48000);
+  const std::vector<uint32_t> targets{target};
+  const Event off{1, 9600, DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF, 1, 60, 0.0F};
+  Rig with_lane(kind, 1, targets, sample);
+  Rig without(kind, 1, targets, sample);
+  const Output moved = with_lane.render(24000, {note_on(1, 0), set(1, 4800, target, 1000.0F), off});
+  const Output plain = without.render(24000, {note_on(1, 0), off});
+  const double held = rms(moved.left, 7200, 9600) / rms(plain.left, 7200, 9600);
+  const double tail_with = rms(moved.left, 12000, 14400);
+  const double tail_without = rms(plain.left, 12000, 14400);
+  std::printf("%s release: held level ratio %.4f, level 2400 frames after 12000 with lane %.4f, without %.6f\n", name, held, tail_with, tail_without);
+  check(held > 0.99 && held < 1.01, "the held note is untouched by a release time", held, 1.0);
+  check(tail_with > 0.05 && tail_without < 0.001, "the note released after the lane moved rings out for the lane's time", tail_with, tail_without);
+}
+
+void release_synth() { release_follows_the_lane(DAW_AUDIO_INSTRUMENT_KIND_SYNTH, DAW_AUDIO_SYNTH_PARAMETER_AMP_RELEASE_MS, "synth amp"); }
+void release_sampler() { release_follows_the_lane(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, DAW_AUDIO_SAMPLER_PARAMETER_AMP_RELEASE_MS, "sampler amp"); }
+void release_granular() { release_follows_the_lane(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, DAW_AUDIO_GRANULAR_PARAMETER_AMP_RELEASE_MS, "granular amp"); }
+
 // A value outside the state's range, an id the kind does not declare, and a descriptor naming an id the kind does not have are refused.
 void validation() {
   const auto accepts = [](Rig &rig, uint32_t target, float value) {
@@ -308,6 +386,12 @@ int main(int argc, char **argv) {
   else if (is("granular")) granular_lanes();
   else if (is("instances")) instances_are_independent();
   else if (is("validation")) validation();
+  else if (is("release-synth")) release_synth();
+  else if (is("release-sampler")) release_sampler();
+  else if (is("release-granular")) release_granular();
+  else if (is("restart-synth")) restart_synth();
+  else if (is("restart-sampler")) restart_sampler();
+  else if (is("restart-granular")) restart_granular();
   else {
     std::fprintf(stderr, "no test group named '%s'\n", group);
     return 2;

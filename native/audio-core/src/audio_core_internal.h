@@ -1848,6 +1848,18 @@ inline void set_instrument_targets(InstrumentNodeState &runtime, const Instrumen
   runtime.granular = configuration.granular;
 }
 
+// A new transport epoch drops what lanes set: every instrument's parameter targets return to its published configuration
+// (the knob values) and the Sampler's output lanes to unity and centre. Applied values slew back; a lane sets them again.
+inline void restore_instrument_targets(Core &core) {
+  const GraphRevision &graph = *core.published_graph;
+  for (uint32_t index = 0; index < graph.node_count; ++index) {
+    if (graph.nodes[index].kind != DAW_AUDIO_GRAPH_NODE_INSTRUMENT) continue;
+    InstrumentNodeState &runtime = published_instrument(core, index);
+    set_instrument_targets(runtime, (*core.published_instrument_configs)[index]);
+    runtime.output = {};
+  }
+}
+
 // An instrument that is set up (not edited) applies what it is set to from its first
 // frame, so nothing slews in from zero.
 inline void set_up_instrument(InstrumentNodeState &runtime, const InstrumentConfiguration &configuration) {

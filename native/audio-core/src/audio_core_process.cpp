@@ -489,6 +489,7 @@ extern "C" daw_audio_core_result daw_audio_core_set_transport(
 #endif
     clear_sample_sources(*core);
     release_instrument_voices(*core);
+    restore_instrument_targets(*core);
     core->last_event_sequence = 0;
     for (Core::MixerLatch &latch : core->mixer_latches) latch.mask = 0;
   }

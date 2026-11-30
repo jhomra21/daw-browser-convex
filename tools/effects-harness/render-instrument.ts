@@ -37,6 +37,8 @@ export type InstrumentRenderOptions = {
   /** Publishes another graph with this instrument state at `frame` (a multiple of the 128-frame block): the voices and grains play on, the state's values slew. */
   republish?: { frame: number; state: AudioCoreInstrumentState }
   transportRunning?: boolean
+  /** Stops and restarts the transport at `frame` (a multiple of the 128-frame block): a new epoch, and `schedule` played from its frame 0. */
+  restart?: { frame: number; schedule: readonly PortableFrameScheduleEvent[] }
 }
 
 type HostMessage = { type: string; result?: string; code?: string }
@@ -144,6 +146,15 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
   const parameters = options.parameters ?? []
 
   for (let offset = 0; offset < options.frames; offset += blockFrames) {
+    if (options.restart?.frame === offset) {
+      host.handleMessage({ version: protocolVersion, type: 'transport', requestId: 20, epoch: 2, running: true, frame: 0 })
+      host.handleMessage({
+        version: protocolVersion, type: 'install-schedule', requestId: 21,
+        schedule: { revision: 1, transportEpoch: 2, sampleRateHz: rate, bpm: 120, timeOrigin: { timelineSec: 0, frame: 0 }, events: options.restart.schedule.map((event, index) => ({ ...event, sequence: index + 1 })) },
+      })
+      expectReply('schedule-installed', 'installed')
+    }
+
     if (options.republish?.frame === offset) {
       host.handleMessage({ version: protocolVersion, type: 'prepare-graph', requestId: 7, snapshot: graph(options.republish.state, 2) })
       expectReply('graph-prepared', 'prepared')

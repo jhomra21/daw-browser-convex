@@ -120,7 +120,7 @@ if(BUILD_TESTING)
   add_executable(daw-instrument-parameter-test tests/instrument_parameter_test.cpp)
   target_compile_features(daw-instrument-parameter-test PRIVATE cxx_std_20)
   target_link_libraries(daw-instrument-parameter-test PRIVATE daw-audio-core)
-  foreach(group synth sampler granular instances validation)
+  foreach(group synth sampler granular instances validation restart-synth restart-sampler restart-granular release-synth release-sampler release-granular)
     add_test(NAME daw-instrument-parameter-${group} COMMAND daw-instrument-parameter-test ${group})
   endforeach()
   # Synth expression (S8): one ctest per group, through the public C API.

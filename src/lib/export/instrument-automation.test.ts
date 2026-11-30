@@ -48,9 +48,9 @@ const fxOf = (entries: Record<string, TrackInstrumentParams>): ExportFx => ({
   trackFx: Object.fromEntries(Object.entries(entries).map(([trackId, instrument]) => [trackId, { instances: [], instrument }])),
 })
 
-const trackOf = (id = 'track'): RuntimeTrack => ({
+const trackOf = (id = 'track', lengthBeats = 4): RuntimeTrack => ({
   id, name: id, kind: 'instrument', volume: 1,
-  clips: [{ id: `clip-${id}`, name: id, color: '#fff', startSec: 0, duration: seconds, midiOffsetBeats: 0, midi: { wave: 'sine', notes: [{ id: 'n', beat: 0, length: 4, pitch: 60, velocity: 1 }] } }],
+  clips: [{ id: `clip-${id}`, name: id, color: '#fff', startSec: 0, duration: seconds, midiOffsetBeats: 0, midi: { wave: 'sine', notes: [{ id: 'n', beat: 0, length: lengthBeats, pitch: 60, velocity: 1 }] } }],
 })
 
 // The lane keys the timeline writes: Synth lanes encode their track and instance, Sampler and Granular lanes do not.
@@ -261,4 +261,65 @@ test('a project with an enabled Synth lane is a supported portable export, with 
 
   if (!result.supported) throw new Error(result.reasons.join('\n'))
   expect(parameterEvents(result.automation).map((event) => [event.frame, event.parameterTarget, event.value])).toEqual([[0, 3, 8_000], [48_000, 3, 300]])
+})
+
+// A stop, seek or loop restart opens a new transport epoch. What the lanes set is gone with it: the parameter is back at its knob value
+// unless a lane of the new position sets it again. Rendered in the wasm core: a 1 s lane on the first segment, then a restart.
+const restartRenders = async (kind: Kind, parameter: string, before: number, after: number) => {
+  const fx = fxOf({ track: trackInstrument(kind) })
+  const lanes = [lane(laneKey(kind, parameter), [[0, before], [0.5, after]])]
+  const restartFrame = 24_000 * 2
+  const frames = restartFrame + 24_000 * 2
+  const laneRun = playback([trackOf()], fx, lanes).filter((event) => event.frame < restartFrame)
+  const plainRun = playback([trackOf()], fx, [])
+  const knobRestart = playback([trackOf()], fx, [])
+  const laneRestart = playback([trackOf()], fx, lanes)
+
+  const render = async (first: readonly PortableFrameScheduleEvent[], second: readonly PortableFrameScheduleEvent[]) =>
+    (await renderInstrument(renders[kind](), sampleRateHz, { frames, notes: [], schedule: first, restart: { frame: restartFrame, schedule: second } }))[0]
+
+  return {
+    automated: await render(laneRun, knobRestart),
+    reference: await render(plainRun, knobRestart),
+    heldByLane: await render(laneRun, laneRestart),
+    restartFrame,
+  }
+}
+
+const restartCases: readonly (readonly [Kind, string, number, number])[] = [
+  ['synth', 'output.gain', 1, 0.25],
+  ['synth', 'filter.frequency', 8_000, 300],
+  ['sampler', 'output.gain', 1, 0.25],
+  ['sampler', 'output.pan', 0, 1],
+  ['granular', 'volume', 0, -12],
+  ['granular', 'position', 0.25, 0.75],
+]
+
+test.each(restartCases)('after a restart with no lane left, a %s %s lane is back at its knob value in the wasm core', async (kind, parameter, before, after) => {
+  const { automated, reference, heldByLane, restartFrame } = await restartRenders(kind, parameter, before, after)
+  const settled = restartFrame + 9_600
+  const firstSegment = (signal: Float32Array) => level(signal, 0.9, 0.99)
+  const secondSegment = (signal: Float32Array) => rms(signal, settled, signal.length)
+
+  console.log('RESTART', kind, parameter, 'lane effect before the restart', (firstSegment(automated) / firstSegment(reference)).toFixed(4), 'after the restart', (secondSegment(automated) / secondSegment(reference)).toFixed(6), 'lane held through a restart that still has it', (secondSegment(heldByLane) / secondSegment(reference)).toFixed(4))
+  expect(Math.abs(firstSegment(automated) / firstSegment(reference) - 1)).toBeGreaterThan(0.01)
+  expect(secondSegment(automated) / secondSegment(reference)).toBeCloseTo(1, 4)
+  // findIndex finds no differing sample: the settled render equals the one of an instrument no lane ever touched, bit for bit.
+  expect(firstDifference(automated.subarray(settled), reference.subarray(settled))).toBe(-1)
+})
+
+// Envelope times are not captured when a note starts: the core reads them from the running instrument every frame. A lane that moved after
+// the note began and before it was released sets how that note releases (the state's release is 50 ms; the lane moves it to 2 s at 0.25 s).
+test('an envelope-time lane that moved before the release sets the release of a held note', async () => {
+  const fx = fxOf({ track: trackInstrument('synth') })
+  const note = [trackOf('track', 1)]
+  const envelope = lane(laneKey('synth', 'amp.release'), [[0, 0.05], [0.25, 2]])
+  const withLane = (await renderInstrument(renders.synth(), sampleRateHz, { frames: seconds * sampleRateHz, notes: [], schedule: playback(note, fx, [envelope]) }))[0]
+  const without = (await renderInstrument(renders.synth(), sampleRateHz, { frames: seconds * sampleRateHz, notes: [], schedule: playback(note, fx, []) }))[0]
+
+  // The note is held for 0.5 s and released there.
+  console.log('RELEASE held ratio', (level(withLane, 0.3, 0.45) / level(without, 0.3, 0.45)).toFixed(4), 'tail with lane', level(withLane, 0.6, 0.8).toFixed(4), 'without', level(without, 0.6, 0.8).toFixed(6))
+  expect(level(withLane, 0.3, 0.45) / level(without, 0.3, 0.45)).toBeCloseTo(1, 3)
+  expect(level(without, 0.6, 0.8)).toBeLessThan(0.001)
+  expect(level(withLane, 0.6, 0.8)).toBeGreaterThan(0.1)
 })

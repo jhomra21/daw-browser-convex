@@ -3206,7 +3206,8 @@ struct LaneRender {
   bool accepted = false;
 };
 
-LaneRender RenderInstrumentLane(const std::uint32_t kind, const std::uint32_t target, const float value, const bool with_set) {
+// `restart` stops the transport after the render and plays the same note again in a new epoch with no set: what the lane moved must be back.
+LaneRender RenderInstrumentLane(const std::uint32_t kind, const std::uint32_t target, const float value, const bool with_set, const bool restart = false) {
   using namespace daw::audio_host_macos;
   constexpr std::size_t instrument_offset = 64;
   auto graph = kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH ? InstrumentGraphSnapshot(1) : SampleInstrumentGraph(1, kind);
@@ -3253,6 +3254,20 @@ LaneRender RenderInstrumentLane(const std::uint32_t kind, const std::uint32_t ta
     assert(host.ProcessPlanar(input, output, 128));
     result.left.insert(result.left.end(), left.begin(), left.end());
   }
+  if (restart) {
+    assert(host.SetTransport(2, false, 0));
+    assert(host.SetTransport(2, true, 0));
+    auto again = UrgentTransportRelease(2);
+    WriteLeU32(again, 36, static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn));
+    WriteLeU32(again, 44, 60);
+    std::memcpy(again.data() + 48, &velocity, sizeof(velocity));
+    assert(host.QueueInstrumentEvents(again));
+    result.left.clear();
+    for (std::uint32_t frame = 0; frame < kLaneRenderFrames; frame += 128) {
+      assert(host.ProcessPlanar(input, output, 128));
+      result.left.insert(result.left.end(), left.begin(), left.end());
+    }
+  }
   assert(host.diagnostics().rejected_blocks == 0);
   host.Stop();
   return result;
@@ -3278,6 +3293,28 @@ void AssertLaneReachesCore(const char* name, const std::uint32_t kind, const std
   assert(first >= kLaneSetFrame && first < kLaneSetFrame + 128);
   assert(std::abs(ratio - expected_ratio) <= tolerance);
   assert(LaneRms(set.left, 1000, 4000) == LaneRms(reference.left, 1000, 4000));
+}
+
+// The lane's value is gone with the epoch it was set in: the note played after a restart renders as on an instrument no lane touched.
+void AssertRestartReturnsToTheKnob(const char* name, const std::uint32_t kind, const std::uint32_t target, const float value) {
+  const auto moved = RenderInstrumentLane(kind, target, value, true, true);
+  const auto reference = RenderInstrumentLane(kind, target, value, false, true);
+  assert(moved.accepted && reference.accepted);
+  std::size_t first = 0;
+  while (first < kLaneRenderFrames && moved.left[first] == reference.left[first]) ++first;
+  const auto ratio = LaneRms(moved.left, 4000, 11000) / LaneRms(reference.left, 4000, 11000);
+  std::fprintf(stderr, "native restart %s: target %u value %g, level after the restart over a never-automated render %.6f, first differing frame %zu of %u\n",
+    name, target, static_cast<double>(value), ratio, first, kLaneRenderFrames);
+  assert(std::abs(ratio - 1.0) < 1e-4);
+}
+
+void TestInstrumentLaneRestartReturnsToTheKnob() {
+  AssertRestartReturnsToTheKnob("synth cutoff", DAW_AUDIO_INSTRUMENT_KIND_SYNTH, DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ, 120.F);
+  AssertRestartReturnsToTheKnob("synth gain", DAW_AUDIO_INSTRUMENT_KIND_SYNTH, DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN, 0.25F);
+  AssertRestartReturnsToTheKnob("sampler volume", DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 1, 0.25F);
+  AssertRestartReturnsToTheKnob("sampler pan", DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 2, 1.F);
+  AssertRestartReturnsToTheKnob("granular volume", DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 8, -12.F);
+  AssertRestartReturnsToTheKnob("granular position", DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 3, 0.1F);
 }
 
 void TestInstrumentLaneSetsReachEveryKind() {
@@ -7352,6 +7389,7 @@ int main(const int argc, const char* const argv[]) {
   }
   TestScheduledInstrumentAdmission();
   TestInstrumentLaneSetsReachEveryKind();
+  TestInstrumentLaneRestartReturnsToTheKnob();
   for (const auto kind : {DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK,
     DAW_AUDIO_INSTRUMENT_KIND_GRANULAR}) TestPagedInstrumentOutput(kind, 0.98F, 1, true);
   TestInstrumentRejectionBurstRendersValidSubset();

@@ -38,7 +38,7 @@ import {
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver"
 /* oxlint-disable eslint/no-restricted-imports -- the live-parameter rules stay in the desktop mapper until the batch that owns the certification-pinned playback files moves it */
 import { isLiveParameterChange, nativeBuiltInLiveStateCovered } from "~/lib/desktop/native-built-in-parameter-mapper"
-import { isLiveEventOnlyInstrumentChange, movedInstrumentParameters } from "@daw-browser/audio-engine/instrument-live-state"
+import { instrumentLiveParameters, isLiveEventOnlyInstrumentChange, movedInstrumentParameters } from "@daw-browser/audio-engine/instrument-live-state"
 /* oxlint-enable eslint/no-restricted-imports */
 import {
   normalizeTrackInstrumentParams, parseJsonValue,
@@ -1258,6 +1258,12 @@ export const createPortableBrowserPlaybackController = (input: {
       const keepsVoices = (trackId: string) =>
         keepsInstrumentVoices(previous.mixer.fx.trackFx?.[trackId]?.instrument, folded.mixer.fx.trackFx?.[trackId]?.instrument)
 
+      const knobsOf = (graph: AudioCoreGraphSnapshot, trackId: string) => {
+        const instrument = graph.nodes.find((node) => node.id === trackId)?.instrument
+
+        return instrument ? instrumentLiveParameters(instrument) : []
+      }
+
       const candidateTrackIds = new Set(folded.tracks.map((track) => track.id))
       const hasTrack = (trackId: string) => candidateTrackIds.has(trackId)
       // Raw frames run on through a loop, so the seam's arrangement position is rarely its raw frame. The schedule is
@@ -1296,7 +1302,7 @@ export const createPortableBrowserPlaybackController = (input: {
           }
 
           if (JSON.stringify(compiled.graph) !== JSON.stringify(provisional.graph)) return undefined
-          const reconciled = reconcileAtSeam({ previous: schedule, next: compiled.schedule, seamFrame, keepsVoices, hasTrack })
+          const reconciled = reconcileAtSeam({ previous: schedule, next: compiled.schedule, seamFrame, keepsVoices, hasTrack, knobs: (trackId) => knobsOf(compiled.graph, trackId) })
 
           if (reconciled.events.length > maxScheduleEvents) continue
 

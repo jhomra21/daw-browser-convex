@@ -2795,8 +2795,8 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; clipSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
-  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0 }
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [] }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
   const publishes: B6f5Publish[] = []
@@ -2821,7 +2821,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
     const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer() }] : []
 
     return { ...base, snapshot: { ...base.snapshot, bpm: state.bpm, transport, tracks, assets,
-      mixer: { ...base.snapshot.mixer, graph: resolveLiveMixerGraph(tracks, base.snapshot.mixer.fx.trackFx) } } }
+      mixer: { ...base.snapshot.mixer, graph: resolveLiveMixerGraph(tracks, base.snapshot.mixer.fx.trackFx), automationEnvelopes: state.automation } } }
   }
 
   const controller = createPortableBrowserPlaybackController({
@@ -5289,5 +5289,38 @@ test('a live Synth knob gesture leaves the held automation of every other knob a
 
     // The LFO is off, so its rate moves nothing audible; a Volume knob sent back to 1 would make the note ten times louder.
     expect(rms(withGesture, 30_000, 47_000) / rms(laneOnly, 30_000, 47_000)).toBeCloseTo(1, 1)
+  } finally { f.controller.dispose() }
+})
+
+// A lane sets its target at every window; once the lane is gone nothing sets it again, and the core keeps the last value a
+// lane gave it. The adoption that drops the lane puts the target back at the knob's value, at the seam.
+test('removing an instrument lane returns its parameter to the knob value at the adoption seam, in the worklet', async () => {
+  const rate = 48_000
+  const key = synthAutomationKey('synth', 'synth:1', 'output.gain')
+
+  const lane: AutomationEnvelope = {
+    id: 'lane', projectId: 'project', target: { kind: 'track', trackId: 'synth' }, updatedAt: 0, enabled: true, parameterId: key,
+    targetKey: automationTargetKey({ kind: 'track', trackId: 'synth' }, key), points: [{ id: 'a', timeSec: 0, value: 0.1, interpolation: 'hold' }],
+  }
+
+  const f = await w8Fixture({ clipSec: 4, notes: [w8Note('held', 0, 8)], automation: [lane] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(24_000, 1, 1)
+    f.state.automation = []
+    expect(await f.adopt(f.noLoop)).toBe('adopted')
+    const [started, adopted] = [f.installs[0], f.installs.at(-1)]
+    const state = f.graphs[0]?.nodes.find((node) => node.id === 'synth')?.instrument ?? expect.unreachable('the graph holds the Synth')
+    const seam = adopted?.timeOrigin.frame ?? expect.unreachable('the adoption installs a schedule')
+    const toHarness = (schedule: PortableFrameSchedule | undefined): PortableFrameSchedule => schedule ? { ...schedule, events: schedule.events.map((event) => ({ ...event, target: { ...event.target, trackId: 'track' } })) } : expect.unreachable('a schedule was installed')
+    const withLane = toHarness(started)
+    const unautomated = { ...withLane, events: withLane.events.filter((event) => event.type !== 'instrument-parameter') }
+    const render = (first: PortableFrameSchedule) => renderInstrument({ state, assets: [] }, rate, { frames: 2 * rate, notes: [], schedule: first.events, refills: [toHarness(adopted)] }).then((planar) => planar[0])
+
+    const after = (signal: Float32Array) => rms(signal, seam + 12_000, 2 * rate)
+    const ratio = after(await render(withLane)) / after(await render(unautomated))
+
+    expect(ratio).toBeCloseTo(1, 1)
   } finally { f.controller.dispose() }
 })

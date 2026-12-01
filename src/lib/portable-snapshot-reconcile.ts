@@ -224,6 +224,8 @@ export const inSessionOrder = (next: LivePlaybackSnapshot, previous: LivePlaybac
 // An adopted schedule starts at `seamFrame` while the session keeps sounding what the old schedule started before it.
 // A note that sounds at the seam and is not the same note in `next` gets a note-off at the seam; one that survives keeps
 // its voice, because a repeated note-on would stick a Synth (it then needs two note-offs) and double a Sampler.
+// An instrument parameter a lane set before the seam and `next` no longer sets keeps the lane's last value in the core, so
+// it is set back to the knob's value at the seam.
 // Whether an edit leaves an instrument its voices, as native's retained-instruments rule (`retainedInstruments` in native-schedule-coordinator.ts) and the core's
 // `same_instrument_configuration` do: the same instance with the same configuration and the same samples.
 // A Synth moves the eight fields its live events carry without replacing its slot.
@@ -239,6 +241,8 @@ export const reconcileAtSeam = (input: {
   // A deleted track's node is not in the candidate, so a note-off for it would reject the staged schedule; the core's
   // 5 ms deletion fade ends its voices.
   hasTrack: (trackId: string) => boolean
+  // The knob values of the instrument `next` publishes on a track, by core target.
+  knobs: (trackId: string) => readonly { target: number; value: number }[]
 }): PortableSchedule => {
   const { previous, next, seamFrame } = input
   const noteKey = (event: { target: { trackId: string }; noteId: number }) => `${event.target.trackId}\0${event.noteId}`
@@ -267,10 +271,23 @@ export const reconcileAtSeam = (input: {
     type: "note-off", target: held.target, noteId: held.noteId, pitch: held.pitch, frame: seamFrame, sequence: 0,
   }] : [])
 
+  const laneKey = (event: { target: { trackId: string }; parameterTarget: number }) => `${event.target.trackId}\0${event.parameterTarget}`
+  const kept = new Set(next.events.flatMap((event) => event.type === 'instrument-parameter' ? [laneKey(event)] : []))
+  const lost = new Map<string, Extract<PortableSchedule["events"][number], { type: "instrument-parameter" }>>()
+
+  for (const event of previous.events) {
+    if (event.frame < seamFrame && event.type === 'instrument-parameter' && !kept.has(laneKey(event))) lost.set(laneKey(event), event)
+  }
+
+  const restores = [...lost.values()].flatMap((event): PortableSchedule["events"][number][] => input.hasTrack(event.target.trackId)
+    ? input.knobs(event.target.trackId).filter((knob) => knob.target === event.parameterTarget)
+      .map((knob) => ({ ...event, value: knob.value, frame: seamFrame, sequence: 0 }))
+    : [])
+
   // `next` starts at the seam, so the releases go first: a release precedes a note-on at the same frame.
   return {
     ...next,
-    events: [...releases, ...next.events.filter((event) => !continued.has(event))]
+    events: [...releases, ...restores, ...next.events.filter((event) => !continued.has(event))]
       .map((event, index) => ({ ...event, sequence: index + 1 })),
   }
 }

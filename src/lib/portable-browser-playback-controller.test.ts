@@ -5201,6 +5201,15 @@ test('thirty seconds of sixteenth notes start browser playback inside the workle
   } finally { f.controller.dispose() }
 })
 
+// The render harness plays one instrument node, named 'track'; these schedules carry only that instrument's events.
+const isInstrumentEvent = (event: PortableFrameScheduleEvent): event is Extract<PortableFrameScheduleEvent, { target: { kind: 'instrument' } }> =>
+  event.target.kind === 'instrument'
+
+const onHarnessTrack = (schedule: PortableFrameSchedule): PortableFrameSchedule => ({
+  ...schedule,
+  events: schedule.events.filter(isInstrumentEvent).map((event) => ({ ...event, target: { ...event.target, trackId: 'track' } })),
+})
+
 // Plays the controller through `seconds` of position reports, refilling as the transport would; returns how many refills it installed.
 const playThrough = async (f: ReturnType<typeof budgetFixture>, seconds: number) => {
   let refills = 0
@@ -5236,14 +5245,13 @@ test('the refilled windows play the cutoff ramp in the worklet as one schedule w
     expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
     await playThrough(f, 5)
     const windows = f.installed
-    const toHarness = (schedule: PortableFrameSchedule): PortableFrameSchedule => ({ ...schedule, events: schedule.events.map((event) => ({ ...event, target: { ...event.target, trackId: 'track' } })) })
     const synth = instruments.synth({ filter: { enabled: true, frequencyHz: 8_000, resonance: 0 }, oscillators: [{ wave: 'sawtooth', level: 1, detuneCents: 0 }, { enabled: false }], ampEnvelope: { attackSec: 0, decaySec: 0, sustain: 1, releaseSec: 0.05 } })
     const frames = 5 * rate
-    const refilled = (await renderInstrument(synth, rate, { frames, notes: [], schedule: toHarness(windows[0] ?? expect.unreachable()).events, refills: windows.slice(1).map(toHarness) }))[0]
+    const refilled = (await renderInstrument(synth, rate, { frames, notes: [], schedule: onHarnessTrack(windows[0] ?? expect.unreachable()).events, refills: windows.slice(1).map(onHarnessTrack) }))[0]
 
     // The same project with no lane, rendered from the windows' own notes, is the reference the ramp must leave.
     const flat = windows.map((schedule) => ({ ...schedule, events: schedule.events.filter((event) => event.type !== 'instrument-parameter') }))
-    const unautomated = (await renderInstrument(synth, rate, { frames, notes: [], schedule: toHarness(flat[0] ?? expect.unreachable()).events, refills: flat.slice(1).map(toHarness) }))[0]
+    const unautomated = (await renderInstrument(synth, rate, { frames, notes: [], schedule: onHarnessTrack(flat[0] ?? expect.unreachable()).events, refills: flat.slice(1).map(onHarnessTrack) }))[0]
     const level = (signal: Float32Array, fromSec: number, toSec: number) => rms(signal, Math.round(fromSec * rate), Math.round(toSec * rate))
 
     expect(level(unautomated, 4.5, 4.9)).toBeGreaterThan(0.01)
@@ -5313,7 +5321,7 @@ test('removing an instrument lane returns its parameter to the knob value at the
     const [started, adopted] = [f.installs[0], f.installs.at(-1)]
     const state = f.graphs[0]?.nodes.find((node) => node.id === 'synth')?.instrument ?? expect.unreachable('the graph holds the Synth')
     const seam = adopted?.timeOrigin.frame ?? expect.unreachable('the adoption installs a schedule')
-    const toHarness = (schedule: PortableFrameSchedule | undefined): PortableFrameSchedule => schedule ? { ...schedule, events: schedule.events.map((event) => ({ ...event, target: { ...event.target, trackId: 'track' } })) } : expect.unreachable('a schedule was installed')
+    const toHarness = (schedule: PortableFrameSchedule | undefined) => onHarnessTrack(schedule ?? expect.unreachable('a schedule was installed'))
     const withLane = toHarness(started)
     const unautomated = { ...withLane, events: withLane.events.filter((event) => event.type !== 'instrument-parameter') }
     const render = (first: PortableFrameSchedule) => renderInstrument({ state, assets: [] }, rate, { frames: 2 * rate, notes: [], schedule: first.events, refills: [toHarness(adopted)] }).then((planar) => planar[0])

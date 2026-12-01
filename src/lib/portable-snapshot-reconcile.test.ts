@@ -19,10 +19,11 @@ const synthSnapshot = (params: SynthParams): LivePlaybackSnapshot => ({
   },
 })
 
-const withOscillator = (params: SynthParams, index: number, change: Partial<SynthParams['oscillators'][number]>): SynthParams => ({
-  ...params,
-  oscillators: params.oscillators.map((oscillator, at) => at === index ? { ...oscillator, ...change } : oscillator),
-})
+const withOscillator = (params: SynthParams, index: number, change: Partial<SynthParams['oscillators'][number]>): SynthParams => {
+  const [first, second] = params.oscillators
+
+  return { ...params, oscillators: index === 0 ? [{ ...first, ...change }, second] : [first, { ...second, ...change }] }
+}
 
 const oscillatorsOf = (snapshot: LivePlaybackSnapshot) => {
   const instrument = snapshot.mixer.fx.trackFx?.synth?.instrument

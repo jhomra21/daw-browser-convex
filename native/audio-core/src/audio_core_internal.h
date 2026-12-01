@@ -1992,6 +1992,10 @@ struct PrepareScope {
 };
 #endif
 
+// Every field of a zone. Only tune_cents, gain and pan are continuous (visit_zone) and update a kept instrument in place; the
+// rest is discrete, so a change to it replaces the slot, which takes the voices over. A new field must be added here.
+static_assert(sizeof(daw_audio_sample_zone) == 104);
+
 inline bool same_zone(const daw_audio_sample_zone &left, const daw_audio_sample_zone &right) {
   return left.asset == right.asset && left.key_low == right.key_low && left.key_high == right.key_high
     && left.velocity_low == right.velocity_low && left.velocity_high == right.velocity_high
@@ -2001,7 +2005,8 @@ inline bool same_zone(const daw_audio_sample_zone &left, const daw_audio_sample_
     && left.start_frame == right.start_frame && left.end_frame == right.end_frame
     && left.loop_start_frame == right.loop_start_frame && left.loop_end_frame == right.loop_end_frame
     && left.crossfade_frame_count == right.crossfade_frame_count && left.choke_group == right.choke_group
-    && left.envelope_mode == right.envelope_mode;
+    && left.envelope_mode == right.envelope_mode && left.attack_ms == right.attack_ms && left.hold_ms == right.hold_ms
+    && left.decay_ms == right.decay_ms && left.velocity_floor == right.velocity_floor && left.reverse == right.reverse && left.ahd == right.ahd;
 }
 
 inline bool same_granular(const daw_audio_granular_state &left, const daw_audio_granular_state &right) {

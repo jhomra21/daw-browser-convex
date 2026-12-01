@@ -63,20 +63,14 @@ struct Rack {
   std::vector<daw_audio_asset_handle> assets;
   std::vector<daw_audio_sample_zone> zones;
   uint32_t sequence = 0;
+  uint32_t instrument_kind = DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK;
 
   explicit Rack(uint32_t first_pad = 0, uint32_t pad_count = kPads, uint32_t max_assets = kAssets, uint32_t kind = DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK) {
     const daw_audio_core_config config{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .max_frames_per_block = 128, .max_channels = 2,
       .max_assets = max_assets, .sample_rate_hz = kRate};
     expect_ok(daw_audio_core_create(&config, &core), "create");
-    const std::array<daw_audio_graph_node_descriptor, 2> nodes{{
-      {.id = 1, .kind = DAW_AUDIO_GRAPH_NODE_INSTRUMENT, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
-        .instrument = {.kind = kind, .version = 1, .voice_capacity = 32}},
-      {.id = 2, .kind = DAW_AUDIO_GRAPH_NODE_MASTER, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO},
-    }};
-    const daw_audio_graph_edge_descriptor edge{.id = 1, .from_node_id = 1, .to_node_id = 2, .gain = 1.0F, .tap = DAW_AUDIO_GRAPH_EDGE_POST_FADER};
-    const daw_audio_graph_prepare_request request{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .graph_revision = 1,
-      .node_count = 2, .edge_count = 1, .nodes = nodes.data(), .edges = &edge};
-    expect_ok(daw_audio_core_prepare_graph(core, &request), "prepare");
+    instrument_kind = kind;
+    prepare(1);
     samples.reserve(pad_count + kAssets);
     for (uint32_t pad = first_pad; pad < first_pad + pad_count; ++pad) {
       samples.emplace_back(kSampleFrames, pad_value(pad));
@@ -86,6 +80,18 @@ struct Rack {
     }
   }
   ~Rack() { daw_audio_core_destroy(core); }
+
+  void prepare(uint32_t revision) {
+    const std::array<daw_audio_graph_node_descriptor, 2> nodes{{
+      {.id = 1, .kind = DAW_AUDIO_GRAPH_NODE_INSTRUMENT, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
+        .instrument = {.kind = instrument_kind, .version = 1, .voice_capacity = 32}},
+      {.id = 2, .kind = DAW_AUDIO_GRAPH_NODE_MASTER, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO},
+    }};
+    const daw_audio_graph_edge_descriptor edge{.id = 1, .from_node_id = 1, .to_node_id = 2, .gain = 1.0F, .tap = DAW_AUDIO_GRAPH_EDGE_POST_FADER};
+    const daw_audio_graph_prepare_request request{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .graph_revision = revision,
+      .node_count = 2, .edge_count = 1, .nodes = nodes.data(), .edges = &edge};
+    expect_ok(daw_audio_core_prepare_graph(core, &request), "prepare");
+  }
   Rack(const Rack &) = delete;
   Rack &operator=(const Rack &) = delete;
 
@@ -219,6 +225,75 @@ void realtime() {
   check(g_allocations == 0, "rendering 128 pads allocates nothing", static_cast<double>(g_allocations), 0.0);
 }
 
+// Renders blocks of the rack at `revision`; a note-on at the first block when `note` is set.
+std::vector<float> render(Rack &rack, uint32_t revision, uint32_t blocks, int32_t note, float velocity) {
+  std::vector<float> out;
+  for (uint32_t block = 0; block < blocks; ++block) {
+    daw_audio_instrument_event event{.node_id = 1, .note_id = 1, .sequence = ++rack.sequence, .epoch = 1, .frame_offset = 0,
+      .type = DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON, .note = static_cast<uint32_t>(note), .value = velocity};
+    const bool trigger = block == 0 && note >= 0;
+    std::array<float, 128> left{}, right{};
+    float *outputs[]{left.data(), right.data()};
+    const daw_audio_core_process_block request{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .frame_count = 128, .channel_count = 2, .outputs = outputs,
+      .graph_revision = revision, .transport_epoch = 1, .instrument_event_count = trigger ? 1u : 0u, .instrument_events = trigger ? &event : nullptr};
+    expect_ok(daw_audio_core_process(rack.core, &request), "process");
+    out.insert(out.end(), left.begin(), left.end());
+  }
+  return out;
+}
+
+// A one-pad rack over a rising ramp, its zone shaped by `shape`, played at velocity 0.5 for 100 ms.
+void configure_pad(Rack &rack, void (*shape)(daw_audio_sample_zone &)) {
+  constexpr uint32_t frames = 4800;
+  rack.samples.emplace_back(frames);
+  for (uint32_t frame = 0; frame < frames; ++frame) rack.samples.back()[frame] = 0.1F + 0.8F * static_cast<float>(frame) / frames;
+  daw_audio_sample_zone &zone = rack.zones[0];
+  zone.asset = rack.create_asset(rack.samples.back());
+  zone.end_frame = frames;
+  zone.ahd = 1;
+  zone.attack_ms = 1.0F;
+  zone.hold_ms = 10.0F;
+  zone.decay_ms = 40.0F;
+  shape(zone);
+}
+
+// A kept Drum Rack whose pad is edited in one field and republished must render what a rack built with that pad renders, and
+// something other than the pad before the edit; every field of a zone has to reach the renderer.
+void pad_edit(const char *what, void (*edit)(daw_audio_sample_zone &)) {
+  const auto base = [](daw_audio_sample_zone &) {};
+  Rack kept(0, 1, 4);
+  configure_pad(kept, base);
+  kept.start();
+  const std::vector<float> before = render(kept, 1, 64, 0, 0.5F);
+  edit(kept.zones[0]);
+  kept.prepare(2);
+  expect_ok(kept.configure(), "reconfigure the edited pad");
+  expect_ok(daw_audio_core_publish(kept.core, 2), "republish");
+  render(kept, 2, 64, -1, 0.0F);
+  const std::vector<float> after = render(kept, 2, 64, 0, 0.5F);
+  Rack fresh(0, 1, 4);
+  configure_pad(fresh, edit);
+  fresh.start();
+  const std::vector<float> expected = render(fresh, 1, 64, 0, 0.5F);
+  double edited = 0.0, wrong = 0.0;
+  for (size_t index = 0; index < after.size(); ++index) {
+    edited = std::max(edited, static_cast<double>(std::fabs(expected[index] - before[index])));
+    wrong = std::max(wrong, static_cast<double>(std::fabs(after[index] - expected[index])));
+  }
+  check(edited > 0.01, what, edited, 0.01);
+  check(wrong < 1e-4, what, wrong, 0.0);
+}
+
+void pad_fields_republish() {
+  pad_edit("attack_ms reaches the renderer", [](daw_audio_sample_zone &zone) { zone.attack_ms = 30.0F; });
+  pad_edit("hold_ms reaches the renderer", [](daw_audio_sample_zone &zone) { zone.hold_ms = 25.0F; });
+  pad_edit("decay_ms reaches the renderer", [](daw_audio_sample_zone &zone) { zone.decay_ms = 15.0F; });
+  pad_edit("velocity_floor reaches the renderer", [](daw_audio_sample_zone &zone) { zone.velocity_floor = 1.0F; });
+  pad_edit("reverse reaches the renderer", [](daw_audio_sample_zone &zone) { zone.reverse = 1; });
+  pad_edit("ahd reaches the renderer", [](daw_audio_sample_zone &zone) { zone.ahd = 0; });
+  pad_edit("gain still edits in place", [](daw_audio_sample_zone &zone) { zone.gain = 0.5F; });
+}
+
 void print_levels() {
   Rack rack;
   rack.start();
@@ -235,6 +310,7 @@ int main(int argc, char **argv) {
   else if (is("empty-pads")) empty_pads_cost_nothing();
   else if (is("limits")) limits();
   else if (is("realtime")) realtime();
+  else if (is("pad-fields-republish")) pad_fields_republish();
   else if (is("levels")) {
     print_levels();
     return 0;

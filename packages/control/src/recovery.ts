@@ -6,12 +6,9 @@ import {
   normalizeLegacyMidiClip,
   normalizeMidiClip,
   persistedProcessorSnapshotSchema,
-  INSTRUMENT_PARAMS_VERSION,
-  isInstrumentKind,
-  isJsonNumber,
   isJsonObject,
   isJsonString,
-  migrateInstrumentParams,
+  migrateCapturedInstrumentParams,
   type JsonValue,
   type NormalizedLegacyMidiClip,
   type NormalizedMidiClip,
@@ -776,21 +773,15 @@ export const normalizeCapturedRecoveryPayloadV2 = (
 
 export const recoveryPayloadBytesV1 = (payload: string) => new TextEncoder().encode(payload).byteLength
 
-const migrateRecoveryInstrumentParams = (kind: string, params: JsonValue): JsonValue => (
-  isInstrumentKind(kind) && isJsonObject(params) && isJsonNumber(params.version) && params.version < INSTRUMENT_PARAMS_VERSION[kind]
-    ? migrateInstrumentParams(kind, params, params.version)
-    : params
-)
-
 const migrateRecoveryProcessor = (processor: JsonValue): JsonValue => {
   if (!isJsonObject(processor) || !isJsonString(processor.kind) || !isJsonObject(processor.params)) return processor
   const { kind, params } = processor
 
   if (kind === 'instrument' && isJsonString(params.kind)) {
-    return { ...processor, params: { ...params, params: migrateRecoveryInstrumentParams(params.kind, params.params) } }
+    return { ...processor, params: { ...params, params: migrateCapturedInstrumentParams(params.kind, params.params) } }
   }
 
-  return { ...processor, params: migrateRecoveryInstrumentParams(kind, params) }
+  return { ...processor, params: migrateCapturedInstrumentParams(kind, params) }
 }
 
 /**

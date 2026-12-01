@@ -12,9 +12,11 @@ import {
   isJsonString,
   type AutomationEnvelope,
   type ClipCreateSnapshot,
+  type TrackInstrumentParams,
   granularAutomationKey,
   instrumentAutomationKey,
   isLocalId,
+  migrateCapturedInstrumentParams,
   normalizeAudioEffectRow,
   normalizeAudioWarp,
   normalizeReverbParams,
@@ -329,6 +331,9 @@ const snapshotAudioEffects = (effects: TrackEffectSnapshot): TrackAudioEffectSna
   return audioEffects
 }
 
+// A history entry keeps the instrument as the build that captured it shaped it; the rows written on restore are stamped current, so the params must be too.
+const restoredInstrument = (instrument: TrackInstrumentParams) => ({ ...instrument, params: migrateCapturedInstrumentParams(instrument.kind, instrument.params) })
+
 const localRestoreEffectRows = (trackId: Track["id"], effects: TrackEffectSnapshot | undefined) => {
   if (!effects) return []
   const timestamp = Date.now()
@@ -344,8 +349,8 @@ const localRestoreEffectRows = (trackId: Track["id"], effects: TrackEffectSnapsh
       index: effect.index,
       updatedAt: timestamp,
     })),
-    ...(effects.instrument ? [{ id: localEffectRowId(trackId, "instrument"), targetId: trackId, effect: "instrument", params: effects.instrument, updatedAt: timestamp }] : []),
-    ...(!effects.instrument && effects.synth ? [{ id: localEffectRowId(trackId, "synth"), targetId: trackId, effect: "synth", params: effects.synth, updatedAt: timestamp }] : []),
+    ...(effects.instrument ? [{ id: localEffectRowId(trackId, "instrument"), targetId: trackId, effect: "instrument", params: restoredInstrument(effects.instrument), updatedAt: timestamp }] : []),
+    ...(!effects.instrument && effects.synth ? [{ id: localEffectRowId(trackId, "synth"), targetId: trackId, effect: "synth", params: migrateCapturedInstrumentParams("synth", effects.synth), updatedAt: timestamp }] : []),
     ...(effects.arp ? [{ id: localEffectRowId(trackId, "arp"), targetId: trackId, effect: "arp", params: effects.arp, updatedAt: timestamp }] : []),
   ]
 }
@@ -361,16 +366,16 @@ const sharedRestoreEffects = (effects: TrackEffectSnapshot | undefined): SharedR
     restored.push({ type: effect.effect, instanceId: effect.instanceId, index: effect.index, params: effect.params, paramsVersion: AUDIO_EFFECT_PARAMS_VERSION[effect.effect] })
   }
 
-  if (effects.instrument) restored.push({ type: 'instrument', params: effects.instrument })
+  if (effects.instrument) restored.push({ type: 'instrument', params: restoredInstrument(effects.instrument) })
 
-  if (!effects.instrument && effects.synth) restored.push({ type: 'synth', params: effects.synth })
+  if (!effects.instrument && effects.synth) restored.push({ type: 'synth', params: migrateCapturedInstrumentParams('synth', effects.synth) })
 
   if (effects.arp) restored.push({ type: 'arpeggiator', params: effects.arp })
 
   return restored
 }
 
-export const persistHistoryRestoreUngroup = async (deps: Deps, input: RestoreUngroupInput): Promise<Track["id"]> => {
+export const persistHistoryRestoreUngroup = async (deps: Pick<Deps, "projectId">, input: RestoreUngroupInput): Promise<Track["id"]> => {
   const groupId = input.groupId
 
   if (isLocalHistoryProject(deps)) {

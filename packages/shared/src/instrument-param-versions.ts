@@ -1,5 +1,5 @@
-import type { InstrumentKind } from './instrument-params'
-import type { JsonValue } from './json-value'
+import { isInstrumentKind, type InstrumentKind } from './instrument-params'
+import { isJsonNumber, isJsonObject, type JsonValue } from './json-value'
 import { migrateParamsStepwise, type ParamsVersioning } from './params-versioning'
 import { migrateDrumRackParamsV1, migrateDrumRackParamsV2, migrateDrumRackParamsV3, migrateDrumRackParamsV4 } from './drum-rack-params'
 import { migrateGranularParamsV1, migrateGranularParamsV2, sprayFractionToSeconds } from './granular-params'
@@ -39,6 +39,16 @@ export const INSTRUMENT_PARAMS_VERSIONING: InstrumentParamsVersioning = {
     granular: { 2: { spray: sprayFractionToSeconds } },
   },
 }
+
+/**
+ * Upgrades instrument params that were captured outside a stored row, so no row version came with them. A synth, sampler or granular
+ * params object carries its own `version`; params without one (a drum rack, an arpeggiator, the legacy synth) are taken as current.
+ */
+export const migrateCapturedInstrumentParams = (kind: string, params: JsonValue): JsonValue => (
+  isInstrumentKind(kind) && isJsonObject(params) && isJsonNumber(params.version) && params.version < INSTRUMENT_PARAMS_VERSION[kind]
+    ? migrateInstrumentParams(kind, params, params.version)
+    : params
+)
 
 /** Upgrades stored instrument or arpeggiator params to the current version; see migrateParamsStepwise. */
 export const migrateInstrumentParams = (

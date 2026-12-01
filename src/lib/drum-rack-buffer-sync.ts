@@ -333,6 +333,7 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     versions.set(trackId, version)
     enginesByTrack.set(trackId, engine)
     paramsByTrack.set(trackId, params)
+    holdReferencedRegions(trackId)
 
     const jobs = params.pads.flatMap((pad) => {
       if (!pad.sample) return []
@@ -359,7 +360,6 @@ export function createDrumRackBufferSync(options: DrumRackBufferSyncOptions = {}
     const requestedRegionKeys = new Set(unique.keys())
     releaseTrackCache(trackId, requestedRegionKeys)
     const regionCache = getRegionCache(trackId)
-    holdReferencedRegions(trackId)
     const cachedRegionKeys = new Set(regionCache.keys())
 
     if ([...unique.values()].some((job) => !cachedRegionKeys.has(job.regional.key))) cache.delete(trackId)

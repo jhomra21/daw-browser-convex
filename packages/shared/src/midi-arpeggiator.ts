@@ -18,12 +18,6 @@ export const arpeggiatorStepSeconds = (params: Pick<ArpeggiatorParams, 'rate'> &
   params.rateMode === 'free' ? (params.freeMs ?? 125) / 1000 : arpeggiatorStepBeats(params.rate) * 60 / bpm
 )
 
-export const arpeggiatorRetriggerBeat = (
-  beat: number,
-  retrigger: ArpeggiatorParams['retrigger'],
-  interval: number,
-) => retrigger === 'beat' ? Math.ceil(beat / interval - 1e-9) * interval : beat
-
 export const arpeggiatorParamsEqual = (
   left: ArpeggiatorParams | undefined,
   right: ArpeggiatorParams | undefined,
@@ -95,6 +89,7 @@ const noteOrder = (
 
   const reversed = sorted.toReversed()
   const highest = sorted.at(-1)
+
   const converge = () => {
     const ordered = sorted.flatMap((note, index) => [note, reversed[index]])
     const seen = new Set<number>()
@@ -120,6 +115,7 @@ const noteOrder = (
 
       return [...ordered, ...ordered.toReversed().slice(1, -1)]
     }
+
     case 'pinky-up': return sorted.slice(0, -1).flatMap((note) => highest === undefined ? [note] : [note, highest])
     case 'pinky-updown': return [
       ...sorted.slice(0, -1).flatMap((note) => highest === undefined ? [note] : [note, highest]),
@@ -194,16 +190,22 @@ export const arpeggiatorSteps = (
 
   for (let stepIndex = start; stepIndex < end; stepIndex += 1) {
     const beat = retriggerBeat + stepIndex * stepBeats
-    const step = stepIndex === 0 ? 0 : stepIndex
+
+    const step = params.retrigger === 'beat'
+      ? Math.floor((beat - Math.floor(beat / (params.interval ?? 1) + 1e-9) * (params.interval ?? 1)) / stepBeats + edgeTolerance)
+      : stepIndex === 0 ? 0 : stepIndex
+
     const position = ((step % sequence.length) + sequence.length) % sequence.length
     const note = sequence[position]
 
     if (!note) continue
 
-    if (params.repeats != null && Math.floor(Math.max(0, stepIndex - repeatStartIndex) / sequence.length) >= params.repeats) continue
+    const repeatIndex = params.retrigger === 'beat' ? step : Math.max(0, stepIndex - repeatStartIndex)
+
+    if (params.repeats != null && Math.floor(repeatIndex / sequence.length) >= params.repeats) continue
 
     const slope = params.velocityEnabled && (params.velocityDecay ?? 0) > 0
-      ? Math.min(1, Math.max(0, stepIndex) / (params.velocityDecay ?? 1))
+      ? Math.min(1, Math.max(0, step) / (params.velocityDecay ?? 1))
       : 0
 
     const push = (played: ArpeggiatorHeldNote) => steps.push({
@@ -215,12 +217,12 @@ export const arpeggiatorSteps = (
     if (params.pattern === 'chord-trigger') {
       for (const chordNote of sequence) push(chordNote)
     } else if (params.pattern === 'random') {
-      const randomNote = sequence[Math.abs(Math.imul(stepIndex + 1, 1_103_515_245) + 12_345) % sequence.length]
+      const randomNote = sequence[Math.abs(Math.imul(step + 1, 1_103_515_245) + 12_345) % sequence.length]
 
       if (randomNote) push(randomNote)
     } else if (params.pattern === 'random-other') {
       // Every cycle is a new permutation, so no note repeats until all the others have played.
-      const cycle = Math.floor(stepIndex / sequence.length)
+      const cycle = Math.floor(step / sequence.length)
       const order = cycles.get(cycle) ?? seededShuffle(sequence, sequence, cycle)
       cycles.set(cycle, order)
       const otherNote = order[position]
@@ -268,17 +270,15 @@ export const arpeggiateClipNotes = (
 
     const sounding = [...active].sort((a, b) => a.beat - b.beat).map((note) => ({ pitch: note.pitch, velocity: note.velocity ?? 0.9 }))
 
-    const retriggerBeat = params.retrigger === 'note'
-      ? from + offset
-      : params.retrigger === 'beat'
-        ? arpeggiatorRetriggerBeat(from + offset, 'beat', params.interval ?? 1)
-        : 0
+    const retriggerBeat = params.retrigger === 'note' ? from + offset : 0
 
     const repeatStartBeat = params.retrigger === 'note'
       ? retriggerBeat
       : Math.min(...[...active].map((note) => note.beat + offset))
 
-    for (const [stepIndex, step] of arpeggiatorSteps(sounding, params, from + offset, to + offset, bpm, retriggerBeat, repeatStartBeat).entries()) {
+    const stepStart = from + offset
+
+    for (const [stepIndex, step] of arpeggiatorSteps(sounding, params, stepStart, to + offset, bpm, retriggerBeat, repeatStartBeat).entries()) {
       const beat = step.beat - offset
       const outputBeat = Math.abs(beat) < edgeTolerance ? 0 : beat
       output.push({ id: `arp:${outputBeat}:${stepIndex}`, beat: outputBeat, length: step.length, pitch: step.pitch, velocity: step.velocity })

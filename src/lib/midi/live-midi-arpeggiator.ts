@@ -171,7 +171,15 @@ export function createLiveMidiArpeggiator<Handle>(
       || sourceNotes.size === 0
     ) return
     const stepBeats = arpeggiatorStepBeats(params.rate, params.rateMode, params.freeMs, config.bpm)
-    let due = timeAt(Math.ceil(beatAt(cursorTime) / stepBeats - 1e-9) * stepBeats)
+
+    const retriggerBeat = params.retrigger === 'note' ? grid.beat : 0
+
+    const nextBeat = Math.max(
+      retriggerBeat,
+      Math.ceil((beatAt(cursorTime) - retriggerBeat) / stepBeats - 1e-9) * stepBeats + retriggerBeat,
+    )
+
+    let due = timeAt(nextBeat)
 
     for (const { releaseTime } of emittedNotes.values()) due = Math.min(due, releaseTime)
     nextStepTimer = scheduler.schedule(() => wake(token), Math.max(0, (due - clock.leadSec() - clock.now()) * 1000))
@@ -203,11 +211,7 @@ export function createLiveMidiArpeggiator<Handle>(
     for (const [emissionId, { releaseTime }] of emittedNotes) if (releaseTime <= horizon) releaseEmission(emissionId, false, true)
     const following = followsSong
 
-    const retriggerBeat = params.retrigger === 'beat'
-      ? Math.floor(beatAt(cursorTime) / (params.interval ?? 1)) * (params.interval ?? 1)
-      : params.retrigger === 'note'
-        ? grid.beat
-        : 0
+    const retriggerBeat = params.retrigger === 'note' ? grid.beat : 0
 
     const repeatStartBeat = params.retrigger === 'off' ? grid.beat : retriggerBeat
 
@@ -377,13 +381,11 @@ export function createLiveMidiArpeggiator<Handle>(
 
       const time = clock.now()
 
-      if (config.params.retrigger === 'note' || config.params.retrigger === 'beat') {
+      if (config.params.retrigger === 'note') {
         const songBeat = clock.songBeat()
 
         if (songBeat !== undefined) {
-          const interval = config.params.retrigger === 'beat' ? config.params.interval ?? 1 : 0
-          const beat = interval > 0 ? Math.ceil(songBeat / interval - 1e-9) * interval : songBeat
-          grid = { time: time + (beat - songBeat) * 60 / Math.max(1, config.bpm), beat, bpm: Math.max(1, config.bpm) }
+          grid = { time, beat: songBeat, bpm: Math.max(1, config.bpm) }
           followsSong = true
         } else {
           grid = { time, beat: grid.bpm > 0 ? beatAt(time) : 0, bpm: Math.max(1, config.bpm) }

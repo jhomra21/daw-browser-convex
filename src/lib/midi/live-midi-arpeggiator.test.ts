@@ -4,7 +4,7 @@ import {
   type LiveMidiArpeggiatorRelease,
   type LiveMidiArpeggiatorScheduler,
 } from './live-midi-arpeggiator'
-import { normalizeArpeggiatorParams, type ArpeggiatorParams } from '@daw-browser/shared'
+import { arpeggiateClipNotes, normalizeArpeggiatorParams, type ArpeggiatorParams } from '@daw-browser/shared'
 
 const params = (overrides: Partial<{
   enabled: boolean
@@ -13,6 +13,8 @@ const params = (overrides: Partial<{
   steps: number
   gate: number
   hold: boolean
+  retrigger: NonNullable<ArpeggiatorParams['retrigger']>
+  interval: number
 }> = {}) => ({
   ...normalizeArpeggiatorParams({
   enabled: true,
@@ -338,6 +340,33 @@ describe('live MIDI arpeggiator', () => {
     harness.advance(1_000)
     expect(harness.started.map((note) => note.pitch)).toEqual([60, 64, 67, 67, 64])
     expect(harness.startedAtMs()).toEqual([0, 1_000, 2_000, 3_000, 4_000])
+  })
+
+  test('clip and live playback share Off, Note, and Beat restart points', () => {
+    for (const retrigger of ['off', 'note', 'beat'] as const) {
+      const settings = params({ rate: '1/8', steps: 0, retrigger, interval: 2 })
+      const harness = createHarness(settings)
+      harness.setPlaying(true)
+      harness.arp.noteOn(60, 1)
+      harness.advance(1200)
+      harness.arp.noteOn(64, 1)
+      harness.advance(0)
+      harness.advance(2790)
+
+      const clip = arpeggiateClipNotes([
+        { beat: 0, length: 4, pitch: 60, velocity: 1 },
+        { beat: 1.2, length: 2.8, pitch: 64, velocity: 1 },
+      ], settings, 4)
+
+      const live = harness.started.flatMap((event, index) => {
+        const beat = harness.startBeats[index]
+
+        return beat === undefined ? [] : [[beat, event.pitch]]
+      })
+
+      expect(clip.map(({ beat, pitch }) => [beat, pitch]), retrigger)
+        .toEqual(live)
+    }
   })
 
   test('hold extends while keys are down and the next chord after every key is up replaces it', () => {

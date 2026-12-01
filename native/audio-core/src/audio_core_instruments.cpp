@@ -956,7 +956,7 @@ void render_sample_instrument_frame(
     }
     // A one-shot ends in a short fade, so a region that stops off zero does not click.
     const double to_region_end = voice.reverse ? voice.position - static_cast<double>(zone.start_frame) : static_cast<double>(zone.end_frame) - voice.position;
-    const float end_fade = one_shot ? static_cast<float>(std::fmin(1.0, to_region_end / (kSampleEndFadeFrames * voice.increment))) : 1.0F;
+    const float end_fade = one_shot ? static_cast<float>(std::fmin(1.0, to_region_end / (kSampleEndFadeFrames * increment))) : 1.0F;
     const float gain = zone.gain * instrument.applied_output.gain * (zone.velocity_floor + (1.0F - zone.velocity_floor) * voice.velocity) * voice.amp_level * voice.pad_level
       * voice.fade_gain * end_fade * std::fmax(0.0F, 1.0F - lfo * state.lfo_amplitude);
     const PanGains &pan = equal_power_pan(

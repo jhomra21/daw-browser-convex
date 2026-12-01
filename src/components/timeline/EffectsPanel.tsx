@@ -283,6 +283,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
               onRetryZone={props.instrument.state.sampler.retryZone}
               onUpdate={props.instrument.state.sampler.update}
               onUpdateZone={props.instrument.state.sampler.updateZone}
+              onUpdateMode={props.instrument.state.sampler.updateMode}
             />
           </ParameterGestureProvider>
         </EffectsPanelDeviceBoundary>

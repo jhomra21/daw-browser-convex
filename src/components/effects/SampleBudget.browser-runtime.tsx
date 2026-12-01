@@ -170,6 +170,7 @@ render(() => (
         onRetryZone={() => undefined}
         onUpdate={() => undefined}
         onUpdateZone={() => undefined}
+        onUpdateMode={() => undefined}
       />
     </AppPreferencesProvider>
   </ColorModeProvider>

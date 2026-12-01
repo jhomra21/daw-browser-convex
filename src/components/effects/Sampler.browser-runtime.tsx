@@ -122,6 +122,9 @@ const mountSampler = async (id: string, initial: SamplerParams, canWrite = true)
           onUpdateZone={(zoneId, updates) => commit(INSTRUMENT_CONTRACTS.sampler.normalizeParams({
             ...current, zones: current.zones.map((zone) => zone.id === zoneId ? applySamplerZoneEdit(zone, updates) : zone),
           }), zoneId)}
+          onUpdateMode={(playback, zoneId, updates) => commit(INSTRUMENT_CONTRACTS.sampler.normalizeParams({
+            ...current, playback, zones: current.zones.map((zone) => zone.id === zoneId ? applySamplerZoneEdit(zone, updates) : zone),
+          }), 'mode')}
         />
       </AppPreferencesProvider>
     </ColorModeProvider>
@@ -251,7 +254,9 @@ const run = async () => {
   scenarios['the-dropped-zone-is-a-contract-valid-trigger-one-shot'] = coreZone()?.envelopeMode === 'trigger' && coreZone()?.playbackMode === 'one-shot'
 
   // Mode: Classic releases at note-off (Gate), 1-Shot plays out (Trigger). Gate beside Trigger is still 1-Shot; it plays like Classic with Loop off.
+  const modeWritesBefore = panel.writes.length
   await press('1-Shot mode')
+  scenarios['switching-simpler-mode-is-one-project-edit'] = panel.writes.length - modeWritesBefore === 1
   scenarios['gate-writes-only-the-envelope-mode-and-stays-in-the-1-shot-view'] = sameSet(await press('Envelope mode: trigger'), ['zones.0.envelopeMode'])
     && zone().envelopeMode === 'gate' && zone().playbackMode === 'one-shot' && coreZone()?.envelopeMode === 'gate' && panel.pressed('1-Shot mode') === 'true' && find('Envelope mode: gate') !== null
 

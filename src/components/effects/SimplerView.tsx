@@ -43,6 +43,7 @@ type SimplerViewProps = {
   canWrite: boolean;
   onUpdate: (updates: Partial<SamplerParams>) => void;
   onUpdateZone: (updates: Partial<SamplerZone>) => void;
+  onUpdateMode: (playback: SamplerParams["playback"], updates: Partial<SamplerZone>) => void;
 };
 
 const FILTER_MODES = [
@@ -210,8 +211,8 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
   return (
     <div class="flex min-h-0 flex-1 gap-2 p-1.5 text-xs text-muted-foreground">
       <div class="flex w-12 shrink-0 flex-col gap-1">
-        <DeviceToggleButton label="Classic" ariaLabel="Classic mode" active={!oneShot()} disabled={disabled()} class="py-2" onClick={() => { props.onUpdate({ playback: "classic" }); props.onUpdateZone(setOneShotMode(props.zone, false)); }} />
-        <DeviceToggleButton label="1-Shot" ariaLabel="1-Shot mode" active={oneShot()} disabled={disabled()} class="py-2" onClick={() => { props.onUpdate({ playback: "one-shot" }); props.onUpdateZone(setOneShotMode(props.zone, true)); }} />
+        <DeviceToggleButton label="Classic" ariaLabel="Classic mode" active={!oneShot()} disabled={disabled()} class="py-2" onClick={() => props.onUpdateMode("classic", setOneShotMode(props.zone, false))} />
+        <DeviceToggleButton label="1-Shot" ariaLabel="1-Shot mode" active={oneShot()} disabled={disabled()} class="py-2" onClick={() => props.onUpdateMode("one-shot", setOneShotMode(props.zone, true))} />
       </div>
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
         <div class="relative h-16 bg-background/80" ref={(element) => { track = element; }}>

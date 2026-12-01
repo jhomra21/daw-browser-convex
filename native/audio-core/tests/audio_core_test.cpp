@@ -17,6 +17,7 @@
 #include "../src/audio_core_graph_prepare.cpp"
 #include "../src/audio_core_graph_render.cpp"
 #include "../src/audio_core_instruments.cpp"
+#include "../src/audio_core_sampled_instruments.cpp"
 #include "../src/audio_core_mixer.cpp"
 #include "../src/audio_core_native_hooks.cpp"
 #include "../src/audio_core_parameters.cpp"

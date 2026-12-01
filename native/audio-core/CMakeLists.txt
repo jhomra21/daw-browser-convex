@@ -11,6 +11,7 @@ set(DAW_AUDIO_CORE_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/src/audio_core_graph_prepare.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/audio_core_graph_render.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/audio_core_instruments.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/audio_core_sampled_instruments.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/audio_core_mixer.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/audio_core_native_hooks.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/audio_core_parameters.cpp

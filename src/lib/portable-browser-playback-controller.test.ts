@@ -4931,13 +4931,14 @@ test('W-C9-track-R a track added and deleted during a take is adopted and the ta
 
 // Live notes: the portable session plays notes sent as instrument events, whether or not the transport runs.
 const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: number } = {}) => {
+  const clock = { time: options.currentTime }
   const sent: Array<{ epoch: number; events: readonly { nodeId: string; noteId: number; sequence: number; frame: number; type: string; note: number; value: number }[] }> = []
   const transportEpochs: number[] = []
   const calls: string[] = []
 
   const controller = createPortableBrowserPlaybackController({
     compileSnapshot: async () => compilation(),
-    getAudioContext: () => (options.currentTime === undefined ? context : Object.assign(Object.create(context), { currentTime: options.currentTime })),
+    getAudioContext: () => (clock.time === undefined ? context : Object.assign(Object.create(context), { currentTime: clock.time })),
     select: async () => selected,
     backend: { createPlaybackSession: async () => {
       const session = createSession(calls, async () => {})
@@ -4959,7 +4960,7 @@ const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: n
 
   const epoch = () => transportEpochs.at(-1) ?? 0
 
-  return { controller, transport, sent, epoch, calls, flat }
+  return { controller, transport, sent, epoch, calls, flat, clock }
 }
 
 test('live note on and off reach the paused prepared session in order, in its epoch, for its node', async () => {
@@ -5134,6 +5135,41 @@ test('a forced release drops a live note whose note-on has not been sent yet', a
     await Bun.sleep(0)
     await Bun.sleep(0)
     expect(f.flat()).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+test('a live note released while the session prepares keeps its played length after the note-on', async () => {
+  const hold = Promise.withResolvers<void>()
+  const f = liveNoteFixture({ holdPrepare: hold.promise, currentTime: 10 })
+
+  try {
+    const handle = f.controller.startLiveNote({ trackId: 'synth', pitch: 60, velocity: 1, transport: f.transport })
+    f.clock.time = 10.1
+    f.controller.releaseLiveNote(handle ?? expect.unreachable('a cold start with a transport plays the note'))
+    f.clock.time = 10.5
+    hold.resolve()
+    await Bun.sleep(0)
+    await Bun.sleep(0)
+    const [on, off] = f.flat()
+    expect(on?.type).toBe('note-on')
+    expect(off?.type).toBe('note-off')
+    // 0.1 s played at 48 kHz.
+    expect((off?.frame ?? 0) - (on?.frame ?? 0)).toBe(4800)
+  } finally { f.controller.dispose() }
+})
+
+test('a live note too short to cross to the audio thread in time is held for the shortest audible length', async () => {
+  const hold = Promise.withResolvers<void>()
+  const f = liveNoteFixture({ holdPrepare: hold.promise, currentTime: 10 })
+
+  try {
+    f.controller.releaseLiveNote(f.controller.startLiveNote({ trackId: 'synth', pitch: 60, velocity: 1, transport: f.transport }) ?? expect.unreachable('a cold start with a transport plays the note'))
+    hold.resolve()
+    await Bun.sleep(0)
+    await Bun.sleep(0)
+    const [on, off] = f.flat()
+    // 0.05 s at 48 kHz.
+    expect((off?.frame ?? 0) - (on?.frame ?? 0)).toBe(2400)
   } finally { f.controller.dispose() }
 })
 

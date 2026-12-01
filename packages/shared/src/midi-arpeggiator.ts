@@ -268,9 +268,10 @@ export const arpeggiateClipNotes = (
       ? retriggerBeat
       : Math.min(...[...active].map((note) => note.beat + offset))
 
-    for (const step of arpeggiatorSteps(sounding, params, from + offset, to + offset, bpm, retriggerBeat, repeatStartBeat)) {
+    for (const [stepIndex, step] of arpeggiatorSteps(sounding, params, from + offset, to + offset, bpm, retriggerBeat, repeatStartBeat).entries()) {
       const beat = step.beat - offset
-      output.push({ id: `arp:${step.step}`, beat: Math.abs(beat) < edgeTolerance ? 0 : beat, length: step.length, pitch: step.pitch, velocity: step.velocity })
+      const outputBeat = Math.abs(beat) < edgeTolerance ? 0 : beat
+      output.push({ id: `arp:${outputBeat}:${stepIndex}`, beat: outputBeat, length: step.length, pitch: step.pitch, velocity: step.velocity })
     }
   }
 

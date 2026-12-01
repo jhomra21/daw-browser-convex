@@ -167,6 +167,23 @@ describe('arpeggiateClipNotes', () => {
     expect(summary(arpeggiateClipNotes(notes, quarter, 8))).toEqual([[0, 0.5, 60, 0.5], [1, 0.5, 64, 1], [2, 0.5, 67, 0.2]])
   })
 
+  test('gives every pitch in each chord-trigger step a unique id, including across held-note changes', () => {
+    const notes = [
+      note(0, 2, 60, 0.5), note(0, 2, 64, 1), note(0, 2, 67, 0.2),
+      note(2, 2, 62, 0.7), note(2, 2, 65, 0.8), note(2, 2, 69, 0.9),
+    ]
+
+    const chordTrigger = { ...quarter, pattern: 'chord-trigger', retrigger: 'note' } satisfies Parameters<typeof arpeggiatorSteps>[1]
+    const played = arpeggiateClipNotes(notes, chordTrigger, 4)
+
+    expect(played.map(({ beat, pitch }) => [beat, pitch])).toEqual([
+      [0, 60], [0, 64], [0, 67], [1, 60], [1, 64], [1, 67],
+      [2, 62], [2, 65], [2, 69], [3, 62], [3, 65], [3, 69],
+    ])
+    expect(new Set(played.map((entry) => entry.id)).size).toBe(played.length)
+    expect(played.map((entry) => entry.id)).toEqual(arpeggiateClipNotes(notes, chordTrigger, 4).map((entry) => entry.id))
+  })
+
   test('golden: consecutive chords never stack, even with Hold on', () => {
     const notes = [note(0, 2, 60, 1), note(0, 2, 64, 1), note(2, 2, 67, 1)]
     const played = arpeggiateClipNotes(notes, quarter, 4)

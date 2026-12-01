@@ -28,18 +28,19 @@ list(APPEND DAW_AUDIO_CORE_SOURCE_HASH_INPUTS
   "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt"
 )
 
-function(add_portable_wasm_source_hash_stamp target artifact_filename)
-  set(stamp "${CMAKE_CURRENT_BINARY_DIR}/${artifact_filename}.source-hash.txt")
-  add_custom_command(
-    OUTPUT "${stamp}"
-    COMMAND bun "${CMAKE_SOURCE_DIR}/audio-core/scripts/portable-wasm-source-hash.ts"
-      "${stamp}"
-    DEPENDS ${DAW_AUDIO_CORE_SOURCE_HASH_INPUTS}
+# Writes <runner>.source-hash.txt only after the runner links, naming the sources and the binary it was built from.
+# Inputs that are not compiled into the runner (CMake files, the hash script) still relink it, so the stamp follows them.
+function(add_fixture_runner_source_hash_stamp target runner)
+  set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS
+    ${DAW_AUDIO_CORE_SOURCE_HASH_INPUTS}
+    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/portable-wasm-source-hash.ts"
+  )
+  add_custom_command(TARGET ${target} POST_BUILD
+    COMMAND bun "${CMAKE_CURRENT_SOURCE_DIR}/scripts/portable-wasm-source-hash.ts"
+      --runner ${runner} --binary "$<TARGET_FILE:${target}>" "$<TARGET_FILE:${target}>.source-hash.txt"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/.."
     VERBATIM
   )
-  add_custom_target(${target}-source-hash DEPENDS "${stamp}")
-  add_dependencies(${target} ${target}-source-hash)
 endfunction()
 
 option(DAW_AUDIO_CORE_BUILD_WASM "Build the optimized production Emscripten audio core." OFF)
@@ -277,7 +278,7 @@ if(BUILD_TESTING)
   add_executable(daw-audio-core-graph-fixture tests/graph_fixture_cli.cpp tests/graph_fixture.cpp)
   target_compile_features(daw-audio-core-graph-fixture PRIVATE cxx_std_20)
   target_link_libraries(daw-audio-core-graph-fixture PRIVATE daw-audio-core)
-  add_portable_wasm_source_hash_stamp(daw-audio-core-graph-fixture daw-audio-core-graph-fixture)
+  add_fixture_runner_source_hash_stamp(daw-audio-core-graph-fixture native)
   # Reverb kernel (src/reverb_kernel.h). One ctest per measurement group; the executable prints each value.
   add_executable(daw-reverb-test tests/reverb_test.cpp)
   target_compile_features(daw-reverb-test PRIVATE cxx_std_20)
@@ -440,5 +441,5 @@ if(DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
     _daw_audio_core_run_graph_fixture
   )
   configure_audio_core_wasm_target(daw-audio-core-wasm-harness "${DAW_AUDIO_CORE_WASM_HARNESS_EXPORTS}")
-  add_portable_wasm_source_hash_stamp(daw-audio-core-wasm-harness daw-audio-core-wasm-harness.wasm)
+  add_fixture_runner_source_hash_stamp(daw-audio-core-wasm-harness wasm)
 endif()

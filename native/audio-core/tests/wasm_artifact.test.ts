@@ -15,6 +15,7 @@ import {
   type PortableDynamicsKind,
   type PortableModulationKind,
 } from './graph-parity-fixtures'
+import { assertFixtureRunnerStamp } from './fixture-stamp'
 import type { ReverbProcessorState } from '../../../packages/audio-core-contract/src/index'
 import { portableWasmCapabilityMatrix } from '../../../packages/audio-engine/src/backends/portable-wasm-capabilities'
 import type { JsonValue } from '../../../packages/shared/src/json-value'
@@ -55,26 +56,6 @@ test('the Wasm source hash and CMake stamp scan the same source inputs', async (
   expect(sourcePaths).toContain('native/audio-core/generated/processor_kind_generated.h')
   expect(sourcePaths).toContain('native/audio-core/include/daw/audio_core_native.h')
 })
-
-const assertFixtureSourceHash = async (artifactUrl: URL, sourceHash: string, rebuildCommand: string) => {
-  const stampUrl = new URL(`${artifactUrl.href}.source-hash.txt`)
-  const artifactName = path.basename(artifactUrl.pathname)
-  const stamp = Bun.file(stampUrl)
-
-  if (!(await stamp.exists())) {
-    throw new Error(
-      `${artifactName} has no source hash stamp. Rebuild it with: ${rebuildCommand}`,
-    )
-  }
-
-  const artifactSourceHash = (await stamp.text()).trim()
-
-  if (artifactSourceHash !== sourceHash) {
-    throw new Error(
-      `${artifactName} was built from different audio-core sources. Rebuild it with: ${rebuildCommand}`,
-    )
-  }
-}
 
 const legacyDynamicsWorkletUrls = {
   gate: new URL('../../../public/audio-worklets/daw-gate-processor-v1.js', import.meta.url),
@@ -1365,17 +1346,8 @@ test('the Wasm graph bridge exports the fixed granular configuration ABI', async
 })
 
 test('the shared graph fixtures execute through the bounded Wasm runner', async () => {
-  const sourceHash = await computePortableWasmSourceHash(repositoryRoot)
-  await assertFixtureSourceHash(
-    wasmFixtureRunnerUrl,
-    sourceHash,
-    'PATH=/opt/homebrew/bin:$PATH sh native/audio-core/scripts/build-wasm.sh',
-  )
-  await assertFixtureSourceHash(
-    nativeFixtureRunnerUrl,
-    sourceHash,
-    'cd native && export VST3_SDK_PATH=/Users/juan/Documents/vst3sdk-3.8.0 && cmake --preset audio-core-debug && cmake --build --preset audio-core-debug -j 8',
-  )
+  await assertFixtureRunnerStamp(wasmFixtureRunnerUrl.pathname, 'wasm')
+  await assertFixtureRunnerStamp(nativeFixtureRunnerUrl.pathname, 'native')
 
   const bytes = await Bun.file(fixtureArtifactUrl).arrayBuffer()
   const instance = await WebAssembly.instantiate(bytes)

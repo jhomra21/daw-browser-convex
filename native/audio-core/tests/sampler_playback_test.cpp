@@ -688,6 +688,12 @@ void default_filter_is_flat() {
   }
 }
 
+// A resonant low-pass at the top of the range is not skipped: Q 30 at 20 kHz peaks about +29.5 dB there.
+void resonant_top_cutoff_is_not_skipped() {
+  const double peak_db = filtered_gain_db(filtered_state(DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, 20000.0F, 30.0F), 20000.0);
+  check(peak_db > 20.0, "Q 30 at 20 kHz: gain at the cutoff (dB)", peak_db, 29.5);
+}
+
 // The SVF answers like the analytic response of the same design (the Synth's s4 rows do the same for its filter), in every mode.
 void filter_matches_the_analytic_response() {
   struct Case { uint32_t mode; double cutoff; double q; };
@@ -916,6 +922,7 @@ int main(int argc, char **argv) {
   else if (is("interpolation-realtime")) render_is_allocation_free_and_denormal_free();
   else if (is("interpolation-validation")) unknown_interpolation_is_refused();
   else if (is("smp6-flat")) default_filter_is_flat();
+  else if (is("smp6-resonant")) resonant_top_cutoff_is_not_skipped();
   else if (is("smp6-response")) filter_matches_the_analytic_response();
   else if (is("smp6-moving")) moving_cutoff_is_not_skipped();
   else if (is("smp6-switch")) switching_the_filter_on_does_not_click();

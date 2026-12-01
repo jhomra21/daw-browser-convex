@@ -97,7 +97,7 @@ if(BUILD_TESTING)
   foreach(group loop-end loop-interpolation crossfade velocity round-robin pad trigger-gate choke validation
     interpolation-sweep interpolation-alias interpolation-level interpolation-onset interpolation-loop interpolation-region
     interpolation-channels interpolation-realtime interpolation-validation
-    smp6-flat smp6-response smp6-moving smp6-switch drm1-attack drm1-hold-decay drm1-reverse drm1-velocity drm1-validation)
+    smp6-flat smp6-resonant smp6-response smp6-moving smp6-switch drm1-attack drm1-hold-decay drm1-reverse drm1-velocity drm1-validation)
     # (the harness runs the "energy" group itself and reads its output)
     add_test(NAME daw-sampler-playback-${group} COMMAND daw-sampler-playback-test ${group})
   endforeach()

@@ -147,8 +147,10 @@ const PanGains &equal_power_pan(PanGains &cached, float pan) {
 
 // The filter reads its modulation sources and redesigns this often: 16 samples is 0.33 ms at 48 kHz, well inside the 5 ms parameter slew.
 constexpr uint32_t kFilterControlInterval = 16;
-// A sampler voice's low-pass at or above this, with nothing moving its cutoff, passes the audible band untouched, so the voice skips it.
+// A sampler voice's low-pass at or above this with a Q at or under the flat one (Butterworth, a little over), and nothing moving its cutoff,
+// passes the audible band untouched, so the voice skips it. A higher Q peaks at the cutoff and is heard.
 constexpr float kFlatFilterCutoffHz = 18000.0F;
+constexpr float kFlatFilterMaxQ = 0.71F;
 
 dsp::SvfMode synth_filter_mode(uint32_t mode) {
   return mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS ? dsp::SvfMode::HighPass
@@ -838,9 +840,9 @@ void render_sample_instrument_frame(
   const bool pitch_modulated = state.lfo_enabled != 0 && state.lfo_pitch_cents != 0.0F;
   const dsp::SincKernel *kernel = state.interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD ? &core.sinc_kernels.good
     : state.interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_BEST ? &core.sinc_kernels.best : nullptr;
-  // A flat filter is skipped: a low-pass at or above the audible band with no envelope or LFO moving its cutoff.
+  // A flat filter is skipped: a low-pass at or above the audible band with no resonant peak, no envelope or LFO moving its cutoff.
   const bool filter_flat = state.filter_enabled == 0
-    || (state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS && state.filter_cutoff_hz >= kFlatFilterCutoffHz && state.filter_envelope_amount == 0.0F
+    || (state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS && state.filter_cutoff_hz >= kFlatFilterCutoffHz && state.filter_resonance <= kFlatFilterMaxQ && state.filter_envelope_amount == 0.0F
       && (state.lfo_enabled == 0 || state.lfo_filter_hz == 0.0F));
   const dsp::SvfMode filter_mode = synth_filter_mode(state.filter_mode);
   const float highest_cutoff_hz = static_cast<float>(sample_rate_hz) * 0.45F;

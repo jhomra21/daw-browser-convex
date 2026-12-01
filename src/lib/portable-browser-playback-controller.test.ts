@@ -854,6 +854,41 @@ test('rejects unsupported prepared sources before creating or activating a workl
   expect(controller.isActive()).toBeFalse()
 })
 
+test('reports an explicit Play that joins a failing preview, even when the preview repeats an earlier fault', async () => {
+  const faults: string[] = []
+  const sourceCompilation = compilation()
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async () => ({
+      ...sourceCompilation,
+      snapshot: {
+        ...sourceCompilation.snapshot,
+        tracks: [{
+          id: 'audio',
+          kind: 'audio',
+          name: 'Audio',
+          volume: 1,
+          clips: [{ id: 'missing-source', name: 'Missing source', color: '#fff', startSec: 0, duration: 1, sourceAssetKey: 'missing' }],
+        }],
+      },
+    }),
+    getAudioContext: () => context,
+    backend: { createPlaybackSession: async () => createSession([], async () => undefined) },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  expect(await controller.ensurePrepared(sourceCompilation.snapshot.transport)).toBe('unavailable')
+  expect(faults).toHaveLength(1)
+
+  const preview = controller.ensurePrepared(sourceCompilation.snapshot.transport)
+  const play = controller.start(sourceCompilation.snapshot.transport)
+
+  expect(await preview).toBe('unavailable')
+  expect(await play).toBe('unavailable')
+  expect(faults).toHaveLength(2)
+})
+
 test('shares one in-flight portable playback startup across concurrent callers', async () => {
   const calls: string[] = []
   const compile = Promise.withResolvers<ReturnType<typeof compilation>>()

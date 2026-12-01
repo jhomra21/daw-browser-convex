@@ -1660,9 +1660,8 @@ export const createPortableBrowserPlaybackController = (input: {
       const generation = lifecycleGeneration
       const projectGeneration = input.getProjectGeneration?.() ?? 0
 
-      const request = previewRequest.then((result) => result === "started"
-        ? startAttempt(transport, generation, projectGeneration, true, compileContext)
-        : result)
+      // A preview that failed may have kept quiet about a reason it already gave; Play tries again and says why it cannot start.
+      const request = previewRequest.then(() => startAttempt(transport, generation, projectGeneration, true, compileContext))
 
       pendingStart = request
       pendingStartMode = "play"

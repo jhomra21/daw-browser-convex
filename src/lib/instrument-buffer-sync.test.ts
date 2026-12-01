@@ -1796,6 +1796,33 @@ test.each([NaN, Infinity, -Infinity])("3B1 r5 sampler loader rejects non-finite 
   } finally { sync.dispose(); }
 });
 
+test("sampler admission refuses more assets than the portable core has slots", async () => {
+  const sync = createSamplerBufferSync({
+    decodePages: decodeTestPages,
+    createBuffer: () => new TestAudioBuffer(),
+    aggregateMaxDecodedBytes: 512 * 1024 * 1024,
+  });
+  const instrument: Extract<TrackInstrumentParams, { kind: "sampler" }> = {
+    kind: "sampler",
+    instanceId: "too-many-assets",
+    params: {
+      ...createDefaultSamplerParams(),
+      maxDecodedBytes: 512 * 1024 * 1024,
+      zones: Array.from({ length: 257 }, (_, index) => ({
+        ...zone,
+        id: `zone-${index}`,
+        sample: { ...sample, assetKey: `asset-${index}` },
+      })),
+    },
+  };
+
+  try {
+    await expect(sync.loadBuffers("track", instrument)).rejects.toThrow("asset slots");
+  } finally {
+    sync.dispose();
+  }
+});
+
 
 // The start of the Timeline's live playback compile, on the effects snapshot the panel published.
 const compileProjection = async (snapshot: () => EffectsPanelExportSnapshot) => {

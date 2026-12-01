@@ -14,7 +14,7 @@ import { useEffectsPanelTarget } from "~/hooks/useEffectsPanelTarget";
 import type { createSamplerBufferSync, NativeInstrumentRetryIdentity } from "~/lib/sampler-buffer-sync";
 import type { createDrumRackBufferSync } from "~/lib/drum-rack-buffer-sync";
 import { convexApi, useConvexQuery } from "~/lib/convex";
-import { SampledInstrumentBudgetExceededError } from "~/lib/sampled-instrument-region-budget";
+import { SampledInstrumentAssetSlotsExceededError, SampledInstrumentBudgetExceededError } from "~/lib/sampled-instrument-region-budget";
 import type { OptimisticGrantWrite } from "~/lib/optimistic-grant-scope";
 import type { EffectParamsByEffect, EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from "~/lib/undo/types";
 import type { AudioEffectChainPreset } from "~/lib/audio-effect-chain-presets";
@@ -363,7 +363,7 @@ export function createEffectsPanelController(options: EffectsPanelControllerOpti
               ? drumRackBufferSync.loadBuffers(row.targetId, params)
               : samplerBufferSync.loadBuffers(row.targetId, params)
             ).then(undefined, (cause: unknown) => {
-              if (cause instanceof SampledInstrumentBudgetExceededError) return undefined;
+              if (cause instanceof SampledInstrumentBudgetExceededError || cause instanceof SampledInstrumentAssetSlotsExceededError) return undefined;
               throw cause;
             });
 

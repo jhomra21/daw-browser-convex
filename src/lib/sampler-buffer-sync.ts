@@ -23,6 +23,8 @@ import {
   untilNotSuperseded,
 } from '~/lib/sampled-instrument-sync-error'
 import { nativeInstrumentDeviceDecodedBytes } from '@daw-browser/desktop-protocol/native-instrument-budget-policy'
+import { portableWasmMaxAssets } from '@daw-browser/audio-engine/portable-wasm-protocol'
+import { SampledInstrumentAssetSlotsExceededError } from '~/lib/sampled-instrument-region-budget'
 /* oxlint-disable eslint/no-restricted-imports -- NativeInstrumentPreparation stays next to the desktop budget policy until the batch that owns the certification-pinned playback files moves it */
 import type { NativeInstrumentPreparation } from '~/lib/desktop/native-instrument-budget-policy'
 /* oxlint-enable eslint/no-restricted-imports */
@@ -488,6 +490,10 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     const cache = getCache(trackId, maxBytes, kind)
     const unique = new Map(regions.map((region) => [region.key, region]))
     const requestedKeys = new Set(unique.keys())
+
+    if (unique.size > portableWasmMaxAssets) {
+      throw new SampledInstrumentAssetSlotsExceededError(unique.size, portableWasmMaxAssets)
+    }
 
     const requestedBytes = [...unique.values()].reduce(
       (total, region) => total + (

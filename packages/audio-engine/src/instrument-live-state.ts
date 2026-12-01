@@ -16,18 +16,91 @@ const registries = {
   granular: granularParameterRegistry,
 }
 
-// A registry id names its state field after the kind prefix; only the Synth's oscillator levels and detunes sit one level deeper.
+type SynthParameterId = typeof synthParameterRegistry[number]['id']
+
+type SamplerParameterId = typeof samplerParameterRegistry[number]['id']
+
+type GranularParameterId = typeof granularParameterRegistry[number]['id']
+
+type LiveInstrumentState = Extract<AudioCoreLiveInstrumentState, { kind: 'synth' }>
+
+const synthSetters = {
+  'synth.outputGain': (state: LiveInstrumentState, value: number) => { state.outputGain = value },
+  'synth.outputPan': (state: LiveInstrumentState, value: number) => { state.outputPan = value },
+  'synth.filterCutoffHz': (state: LiveInstrumentState, value: number) => { state.filterCutoffHz = value },
+  'synth.filterResonance': (state: LiveInstrumentState, value: number) => { state.filterResonance = value },
+  'synth.ampAttackMs': (state: LiveInstrumentState, value: number) => { state.ampAttackMs = value },
+  'synth.ampDecayMs': (state: LiveInstrumentState, value: number) => { state.ampDecayMs = value },
+  'synth.ampSustain': (state: LiveInstrumentState, value: number) => { state.ampSustain = value },
+  'synth.ampReleaseMs': (state: LiveInstrumentState, value: number) => { state.ampReleaseMs = value },
+  'synth.reserved': () => {},
+  'synth.osc1Level': (state: LiveInstrumentState, value: number) => { if (state.oscillators?.[0]) state.oscillators[0].level = value },
+  'synth.osc1DetuneCents': (state: LiveInstrumentState, value: number) => { if (state.oscillators?.[0]) state.oscillators[0].detuneCents = value },
+  'synth.osc2Level': (state: LiveInstrumentState, value: number) => { if (state.oscillators?.[1]) state.oscillators[1].level = value },
+  'synth.osc2DetuneCents': (state: LiveInstrumentState, value: number) => { if (state.oscillators?.[1]) state.oscillators[1].detuneCents = value },
+  'synth.noiseLevel': (state: LiveInstrumentState, value: number) => { state.noiseLevel = value },
+  'synth.filterEnvelopeAmountOctaves': (state: LiveInstrumentState, value: number) => { state.filterEnvelopeAmountOctaves = value },
+  'synth.filterAttackMs': (state: LiveInstrumentState, value: number) => { state.filterAttackMs = value },
+  'synth.filterDecayMs': (state: LiveInstrumentState, value: number) => { state.filterDecayMs = value },
+  'synth.filterSustain': (state: LiveInstrumentState, value: number) => { state.filterSustain = value },
+  'synth.filterReleaseMs': (state: LiveInstrumentState, value: number) => { state.filterReleaseMs = value },
+  'synth.lfoRateHz': (state: LiveInstrumentState, value: number) => { state.lfoRateHz = value },
+  'synth.lfoPitchCents': (state: LiveInstrumentState, value: number) => { state.lfoPitchCents = value },
+  'synth.lfoFilterOctaves': (state: LiveInstrumentState, value: number) => { state.lfoFilterOctaves = value },
+  'synth.lfoAmplitude': (state: LiveInstrumentState, value: number) => { state.lfoAmplitude = value },
+  'synth.lfoPan': (state: LiveInstrumentState, value: number) => { state.lfoPan = value },
+} satisfies Record<SynthParameterId, (state: LiveInstrumentState, value: number) => void>
+
+const samplerSetters = {
+  'sampler.outputGain': () => {},
+  'sampler.outputPan': () => {},
+  'sampler.ampAttackMs': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.ampAttackMs = value },
+  'sampler.ampDecayMs': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.ampDecayMs = value },
+  'sampler.ampSustain': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.ampSustain = value },
+  'sampler.ampReleaseMs': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.ampReleaseMs = value },
+  'sampler.filterCutoffHz': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.filterCutoffHz = value },
+  'sampler.filterResonance': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.filterResonance = value },
+  'sampler.filterEnvelopeAmount': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.filterEnvelopeAmount = value },
+  'sampler.lfoRateHz': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.lfoRateHz = value },
+  'sampler.lfoPitchCents': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.lfoPitchCents = value },
+  'sampler.lfoFilterHz': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.lfoFilterHz = value },
+  'sampler.lfoAmplitude': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.lfoAmplitude = value },
+  'sampler.lfoPan': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => { state.lfoPan = value },
+} satisfies Record<SamplerParameterId, (state: Extract<AudioCoreLiveInstrumentState, { kind: 'sampler' }>, value: number) => void>
+
+const granularSetters = {
+  'granular.grainSizeMs': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.grainSizeMs = value },
+  'granular.densityHz': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.densityHz = value },
+  'granular.position': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.position = value },
+  'granular.spray': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.spray = value },
+  'granular.pitchSemitones': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.pitchSemitones = value },
+  'granular.reverseProbability': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.reverseProbability = value },
+  'granular.stereoSpread': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.stereoSpread = value },
+  'granular.volumeDb': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.volumeDb = value },
+  'granular.ampAttackMs': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.ampAttackMs = value },
+  'granular.ampDecayMs': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.ampDecayMs = value },
+  'granular.ampSustain': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.ampSustain = value },
+  'granular.ampReleaseMs': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.ampReleaseMs = value },
+  'granular.keyFollow': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.keyFollow = value },
+  'granular.velocityToVolume': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.velocityToVolume = value },
+  'granular.jitter': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.jitter = value },
+  'granular.scanSpeed': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.scanSpeed = value },
+  'granular.scanDistance': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.scanDistance = value },
+  'granular.shape': (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => { state.shape = value },
+} satisfies Record<GranularParameterId, (state: Extract<AudioCoreLiveInstrumentState, { kind: 'granular' }>, value: number) => void>
+
 const stateField = (id: string) => id.slice(id.indexOf('.') + 1)
 const oscillatorField = /^osc([12])(Level|DetuneCents)$/
 
-const readField = (state: AudioCoreLiveInstrumentState, id: string): number | undefined => {
+const liveStateValue = (state: AudioCoreLiveInstrumentState, id: string) => {
   const field = stateField(id)
   const oscillator = oscillatorField.exec(field)
 
   if (oscillator) {
     const entry = state.kind === 'synth' ? state.oscillators?.[Number(oscillator[1]) - 1] : undefined
+    const value = oscillator[2] === 'Level' ? entry?.level : entry?.detuneCents
 
-    return oscillator[2] === 'Level' ? entry?.level : entry?.detuneCents
+    return Number.isFinite(value) ? Number(value) : undefined
   }
 
   const value = Object.entries(state).find(([key]) => key === field)?.[1]
@@ -40,7 +113,7 @@ export const instrumentLiveParameters = (state: AudioCoreInstrumentState): { id:
   if (state.kind === 'drum-rack') return []
 
   return registries[state.kind].flatMap(({ id, target, tombstone }) => {
-    const value = tombstone ? undefined : readField(state, id)
+    const value = tombstone ? undefined : liveStateValue(state, id)
 
     return value === undefined ? [] : [{ id, target, value }]
   })
@@ -105,15 +178,24 @@ const sampleContent = (instrument: TrackInstrumentParams) => {
 export const withInstrumentLiveValues = (state: AudioCoreLiveInstrumentState, values: Readonly<Record<string, number>>): AudioCoreLiveInstrumentState => {
   const next = structuredClone(state)
 
-  for (const { id } of registries[state.kind]) {
-    const value = values[id]
-    const field = stateField(id)
-    const oscillator = oscillatorField.exec(field)
+  if (next.kind === 'synth') {
+    for (const { id } of synthParameterRegistry) {
+      const value = values[id]
 
-    if (value === undefined) continue
+      if (value !== undefined) synthSetters[id](next, value)
+    }
+  } else if (next.kind === 'sampler') {
+    for (const { id } of samplerParameterRegistry) {
+      const value = values[id]
 
-    if (oscillator && next.kind === 'synth') Reflect.set(next.oscillators?.[Number(oscillator[1]) - 1] ?? {}, oscillator[2] === 'Level' ? 'level' : 'detuneCents', value)
-    else if (!oscillator) Reflect.set(next, field, value)
+      if (value !== undefined) samplerSetters[id](next, value)
+    }
+  } else {
+    for (const { id } of granularParameterRegistry) {
+      const value = values[id]
+
+      if (value !== undefined) granularSetters[id](next, value)
+    }
   }
 
   return next

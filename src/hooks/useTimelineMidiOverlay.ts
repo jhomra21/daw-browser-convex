@@ -228,6 +228,12 @@ export function useTimelineMidiOverlay(
       : LIVE_LEAD_SEC,
   }
 
+  // An arp time follows the native clock while the native host is in use, even for a note the portable session plays
+  // when the host declines its track; the portable session takes the audio context's time.
+  const contextTimeOfArpTime = (time: number | undefined) => time !== undefined && usesNativeLiveMidi(options.nativeLiveMidi)
+    ? time - performance.now() / 1000 + options.audioEngine.currentTime
+    : time
+
   const songSecOfBeat = (songBeat: number | undefined) => songBeat === undefined ? undefined : songBeat * 60 / options.bpm()
 
   // Every note, played or arpeggiated, goes to the native host or to the portable session. An arp step carries its audio
@@ -245,13 +251,13 @@ export function useTimelineMidiOverlay(
       options.audioEngine.ensureAudio()
       bestEffort(options.audioEngine.resume(), 'the note starts without waiting for the context to resume')
 
-      return options.portableLiveMidi?.start({ trackId: note.trackId, pitch: note.pitch, velocity: note.velocity, when: note.at ?? note.when })
+      return options.portableLiveMidi?.start({ trackId: note.trackId, pitch: note.pitch, velocity: note.velocity, when: note.at === undefined ? note.when : contextTimeOfArpTime(note.at) })
     },
     stop: (handle: LiveBackendHandle, release: LiveMidiArpeggiatorRelease = {}) => {
       const force = release.force === true
 
       if (handle.backend === 'native') options.nativeLiveMidi?.stop(handle, force, songSecOfBeat(release.songBeat))
-      else options.portableLiveMidi?.stop(handle, force, release.when)
+      else options.portableLiveMidi?.stop(handle, force, release.at === undefined ? release.when : contextTimeOfArpTime(release.at))
     },
   }
 

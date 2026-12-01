@@ -445,7 +445,7 @@ describe('live MIDI arpeggiator', () => {
       expect(harness.started.slice(0, steps).map((note) => note.pitch)).toEqual(Array.from({ length: steps }, (_, index) => [60, 64, 67][index % 3]))
       expect(harness.startTimes.slice(0, steps).map(frames)).toEqual(Array.from({ length: steps }, (_, index) => index * stepFrames))
       expect(harness.startBeats.slice(0, steps)).toEqual(Array.from({ length: steps }, (_, index) => index / 4))
-      const releases = harness.stopped.slice(0, steps).map((stop) => frames(stop.force?.when))
+      const releases = harness.stopped.slice(0, steps).map((stop) => frames(stop.force?.at))
       expect(releases).toEqual(Array.from({ length: steps }, (_, index) => index * stepFrames + 4_800))
     })
 

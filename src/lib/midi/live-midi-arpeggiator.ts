@@ -8,8 +8,10 @@ export type LiveMidiArpeggiatorScheduler = {
 export type LiveMidiArpeggiatorRelease = {
   force?: boolean
   reason?: 'manual' | 'gate'
-  // Seconds on the clock's audio time: a hardware note-off's timestamp, or the exact time of an arp release.
+  // Seconds on the audio context: a hardware note-off's timestamp.
   when?: number
+  // Seconds on the clock's audio time: the exact time of an arp release.
+  at?: number
   // The song beat of an arp release that follows the song grid.
   songBeat?: number
 }
@@ -132,8 +134,8 @@ export function createLiveMidiArpeggiator<Handle>(
     // A note the backend holds for a future time must not be released before it starts.
 
     const release = scheduled
-      ? { when: emitted.releaseTime, songBeat: emitted.releaseBeat }
-      : emitted.onTime > clock.now() ? { when: emitted.onTime, songBeat: emitted.onBeat } : {}
+      ? { at: emitted.releaseTime, songBeat: emitted.releaseBeat }
+      : emitted.onTime > clock.now() ? { at: emitted.onTime, songBeat: emitted.onBeat } : {}
 
     options.stop(emitted.handle, { force, reason: force ? 'manual' : 'gate', ...release })
   }

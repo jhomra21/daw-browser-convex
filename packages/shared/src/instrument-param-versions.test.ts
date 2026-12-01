@@ -1,7 +1,7 @@
 import { describe, expect, it, spyOn } from 'bun:test'
 import { automationValuesVersionStamp, migrateAutomationPointValues } from './audio-effect-param-versions'
 import { effectRowParamsVersionStamp, migrateEffectRowParams } from './effect-row-param-versions'
-import { createDefaultArpeggiatorParams } from './effects-params'
+import { createDefaultArpeggiatorParams, normalizeArpeggiatorParams } from './effects-params'
 import { arpeggiatorSequence } from './midi-arpeggiator'
 import { createDefaultDrumRackParams } from './drum-rack-params'
 import { createDefaultGranularParams } from './granular-params'
@@ -34,6 +34,14 @@ const defaults: Readonly<Record<VersionedInstrumentKind, JsonValue>> = {
 const legacySynth = { wave1: 'square', wave2: 'sine', gain: 0.5, attackMs: 40, releaseMs: 300 }
 
 describe('instrument parameter versions', () => {
+  it('preserves Random in current params while migrating legacy v1 Random to Random Once', () => {
+    expect(normalizeArpeggiatorParams({ pattern: 'random' }).pattern).toBe('random')
+    expect(migrateInstrumentParams('arpeggiator', { ...createDefaultArpeggiatorParams(), pattern: 'random' }, 1))
+      .toMatchObject({ pattern: 'random-once' })
+    expect(migrateInstrumentParams('arpeggiator', { ...createDefaultArpeggiatorParams(), pattern: 'random' }, 2))
+      .toMatchObject({ pattern: 'random' })
+  })
+
   it('loads an unversioned saved params object of every kind as the same value', () => {
     // (An unversioned rack holds the 16-pad v1 shape, which the v4 step moves; its own tests are below.)
     for (const kind of kinds.filter((kind) => kind !== 'drum-rack')) {

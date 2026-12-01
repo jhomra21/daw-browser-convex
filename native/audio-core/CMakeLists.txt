@@ -145,6 +145,7 @@ if(BUILD_TESTING)
   add_executable(daw-synth-filter-test tests/synth_filter_test.cpp)
   target_compile_features(daw-synth-filter-test PRIVATE cxx_std_20)
   add_test(NAME daw-synth-filter-bandpass COMMAND daw-synth-filter-test bandpass)
+  add_test(NAME daw-synth-filter-order COMMAND daw-synth-filter-test order)
   # Granular HQ reads at the folds of the source, through the public C API.
   add_executable(daw-granular-fold-test tests/granular_fold_test.cpp)
   target_compile_features(daw-granular-fold-test PRIVATE cxx_std_20)

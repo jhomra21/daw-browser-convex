@@ -7,8 +7,8 @@
 
 namespace daw::audio_core::dsp {
 
-// The Synth's filter: a zero-delay-feedback state-variable filter (svf.h) with damping k = 1 / Q, in series with a 12 dB
-// Butterworth high-pass.
+// The Synth's filter: a 12 dB Butterworth high-pass, then a zero-delay-feedback state-variable filter (svf.h) with damping k = 1 / Q.
+// The high-pass comes first so a resonant main filter never builds, and limits, low end the high-pass removes.
 //
 // Resonance 0 to 1 sets k = sqrt(2) (1 - r)^2: Butterworth at 0, a peak of Q = 1 / k at the cutoff, no damping at 1, where the
 // filter rings on its own (the limit on its memory keeps that bounded). The 24 dB type of a low-pass or high-pass is the two stages
@@ -61,13 +61,13 @@ class SynthFilter {
 
   float process(float input) {
     double value = input;
-    for (int stage = 0; stage < count_; ++stage) {
-      value = main_[stage].process(value, designs_[stage]);
-      main_[stage].limit(kKnee, kCeiling);
-    }
     if (highpassOn_) {
       value = highpass_.process(value, highpass_design_);
       highpass_.limit(kKnee, kCeiling);
+    }
+    for (int stage = 0; stage < count_; ++stage) {
+      value = main_[stage].process(value, designs_[stage]);
+      main_[stage].limit(kKnee, kCeiling);
     }
     return static_cast<float>(value);
   }

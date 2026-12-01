@@ -112,20 +112,11 @@ const orderedRowsForTarget = <Row extends EntityRow>(rows: readonly Row[], targe
   return candidates
 }
 
-const withoutLegacyOrderFields = (value: EffectValue, instanceId: string, index: number): EffectValue => {
-  const normalized: EffectValue = {
-    id: value.id ? value.id : undefined,
-    targetId: value.targetId,
-    effect: value.effect,
-    params: value.params,
-    instanceId,
-    index,
-  }
-
-  if (value.paramsVersion !== undefined) normalized.paramsVersion = value.paramsVersion
-
-  return normalized
-}
+const withOrder = (value: EffectValue, instanceId: string, index: number): EffectValue => ({
+  ...value,
+  instanceId,
+  index,
+})
 
 export const normalizeMixedEffectEntityRows = <Row extends EntityRow>(rows: readonly Row[]): Row[] => {
   const targets = new Set<string>()
@@ -151,7 +142,7 @@ export const normalizeMixedEffectEntityRows = <Row extends EntityRow>(rows: read
       const row = entry.row
 
       if (entry.kind === 'builtin' && isBuiltinEffect(row)) {
-        row.value = withoutLegacyOrderFields(row.value, entry.instanceId, index)
+        row.value = withOrder(row.value, entry.instanceId, index)
 
         return
       }

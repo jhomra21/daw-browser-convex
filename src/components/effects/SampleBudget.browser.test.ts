@@ -3,13 +3,14 @@ import { expect, test } from 'bun:test'
 import { z } from 'zod'
 
 import { runServedBrowserFixture } from '~/test-support/browser-fixture-test-support'
+import { browserEvidencePath } from '~/test-support/browser-evidence-path'
 
 const data = z.object({
   budgetBytes: z.number(), trackABytes: z.number(), trackBBytes: z.number(), soundThreshold: z.number(),
   bError: z.string().nullable(), padError: z.string().nullable(), peakBefore: z.number(), peakAfterB: z.number(), faults: z.array(z.string()),
 })
 
-const outputDirectory = new URL('../../../acceptance-reports/instruments-research-2026-11-27/sample-budget-e2e/', import.meta.url).pathname
+const outputDirectory = `${browserEvidencePath('acceptance-reports/instruments-research-2026-11-27/sample-budget-e2e')}/`
 
 test('a sample that does not fit the browser budget fails on its own device and never takes memory from a sample in use', async () => {
   const { results, data: published } = await runServedBrowserFixture(new URL('./SampleBudget.browser-runtime.tsx', import.meta.url), {

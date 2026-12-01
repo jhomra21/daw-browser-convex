@@ -6,8 +6,9 @@ import { compilePortableSynthState } from '@daw-browser/audio-engine/mixer/graph
 import { normalizeTrackInstrumentParams, parseStrictSynthParams, serializeSynthParams, type JsonValue } from '@daw-browser/shared'
 import { renderInstrument } from '../../../tools/effects-harness/render-instrument'
 import { runServedBrowserFixture } from '~/test-support/browser-fixture-test-support'
+import { browserEvidencePath } from '~/test-support/browser-evidence-path'
 
-const outputDirectory = new URL('../../../acceptance-reports/instruments-research-2026-11-27/synth-panel/', import.meta.url).pathname
+const outputDirectory = `${browserEvidencePath('acceptance-reports/instruments-research-2026-11-27/synth-panel')}/`
 
 const data = z.object({
   details: z.record(z.string(), z.string()),

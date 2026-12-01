@@ -2,8 +2,9 @@ import { mkdir } from 'node:fs/promises'
 import { expect, test } from 'bun:test'
 
 import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
+import { browserEvidencePath } from '~/test-support/browser-evidence-path'
 
-const artifacts = new URL('../../../acceptance-reports/instruments-research-2026-11-27/simpler-panel/', import.meta.url).pathname
+const artifacts = `${browserEvidencePath('acceptance-reports/instruments-research-2026-11-27/simpler-panel')}/`
 
 // Ways the Simpler panel could fail, each answered by a scenario in the fixture:
 // - a marker drag writes the wrong field, writes on every move instead of once, or lands outside the sample or the core's range;

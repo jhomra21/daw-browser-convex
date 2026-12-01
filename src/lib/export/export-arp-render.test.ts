@@ -7,11 +7,12 @@ import { createDefaultArpeggiatorParams, createDefaultSynthParams } from '@daw-b
 import { compileExportNoteEvents } from '~/lib/export/export-note-events'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { installPortableExportBrowserEnvironment } from '~/test-support/portable-export-browser-environment'
+import { browserEvidenceUrl } from '~/test-support/browser-evidence-path'
 
 const sampleRateHz = 48_000
 const bpm = 120
 const blockFrames = 1024
-const artifactUrl = new URL('../../../acceptance-reports/instruments-research-2026-11-27/arp-export/arp-export.json', import.meta.url)
+const artifactUrl = browserEvidenceUrl('acceptance-reports/instruments-research-2026-11-27/arp-export/arp-export.json')
 
 const synth = createDefaultSynthParams()
 

@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { z } from 'zod'
 
 import { runServedBrowserFixture } from '~/test-support/browser-fixture-test-support'
+import { browserEvidencePath } from '~/test-support/browser-evidence-path'
 
 const nullableBytes = z.number().nullable()
 
@@ -26,7 +27,7 @@ const data = z.object({
   countCap: z.object({ accepted: z.number(), rejection: z.string() }),
 })
 
-const outputDirectory = new URL('../../acceptance-reports/instruments-research-2026-11-27/sample-memory-e2e/', import.meta.url).pathname
+const outputDirectory = `${browserEvidencePath('acceptance-reports/instruments-research-2026-11-27/sample-memory-e2e')}/`
 const mebibyte = 1024 * 1024
 const mib = (bytes: number | null) => bytes === null ? 'n/a' : (bytes / mebibyte).toFixed(2)
 

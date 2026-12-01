@@ -2,8 +2,9 @@ import { mkdir } from 'node:fs/promises'
 import { expect, test } from 'bun:test'
 
 import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
+import { browserEvidencePath } from '~/test-support/browser-evidence-path'
 
-const artifacts = new URL('../../../acceptance-reports/instruments-research-2026-11-27/granular-panel/', import.meta.url).pathname
+const artifacts = `${browserEvidencePath('acceptance-reports/instruments-research-2026-11-27/granular-panel')}/`
 
 // Ways the Granular panel's new knobs could fail, each answered by a scenario in the fixture:
 // - a knob writes another knob's param, or the envelope's other stages (Attack and Release share one object);

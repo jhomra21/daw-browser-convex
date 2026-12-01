@@ -21,6 +21,11 @@ const withMovedLeaves = (compiled: JsonValue | undefined, before: JsonValue | un
     }))
   }
 
+  // An array is addressed by index (a Synth's oscillators), so one element's edit leaves the others as compiled.
+  if (Array.isArray(compiled) && Array.isArray(before) && Array.isArray(now)) {
+    return compiled.map((value, index) => withMovedLeaves(value, before[index], now[index]) ?? value)
+  }
+
   return JSON.stringify(before) === JSON.stringify(now) ? compiled : now
 }
 

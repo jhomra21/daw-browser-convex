@@ -4997,6 +4997,23 @@ test('a live note carries its audio time as the audio context frame, and an imme
   } finally { f.controller.dispose() }
 })
 
+test('cancelling a live note sends a cancel for its id at once, where releasing it sends a note-off at its audio time', async () => {
+  const f = liveNoteFixture({ currentTime: 10 })
+
+  try {
+    expect(await f.controller.ensurePrepared(f.transport)).toBe('started')
+    const handle = f.controller.startLiveNote({ trackId: 'synth', pitch: 60, velocity: 0.5, when: 10.05 }) ?? expect.unreachable('a prepared session plays the note')
+    await Bun.sleep(0)
+    f.controller.cancelLiveNote(handle)
+    // A note whose note-on was never sent needs no cancel: it is dropped.
+    f.controller.cancelLiveNote(f.controller.startLiveNote({ trackId: 'synth', pitch: 62, velocity: 0.5, when: 10.05 }) ?? expect.unreachable('a prepared session plays the note'))
+    await Bun.sleep(0)
+    const events = f.flat()
+    expect(events.map(event => [event.type, event.note, event.frame])).toEqual([['note-on', 60, 482_400], ['note-cancel', 60, 0]])
+    expect(events[1]?.noteId).toBe(handle.noteId)
+  } finally { f.controller.dispose() }
+})
+
 test('live wheel and bend reach the prepared session as expression events, for the instrument or for one note, at their frame', async () => {
   const f = liveNoteFixture({ currentTime: 10 })
 

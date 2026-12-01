@@ -3650,6 +3650,7 @@ export const createNativePlaybackController = (input: {
     },
     startLiveMidiNote: liveMidi.startNote,
     releaseLiveMidiNote: liveMidi.releaseNote,
+    cancelLiveMidiNote: liveMidi.cancelNote,
     sendLiveMidiExpression: liveMidi.sendExpression,
     subscribeNativeLiveMidiReset: liveMidi.subscribeReset,
     subscribeTrackMeters: observation.subscribeTrackMeters,

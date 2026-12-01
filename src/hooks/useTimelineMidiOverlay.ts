@@ -38,6 +38,8 @@ type UseTimelineMidiOverlayOptions = {
     isAvailable: () => boolean
     start: (note: { trackId: string; pitch: number; velocity: number; songSec?: number }) => NativeLiveMidiNoteHandle | undefined
     stop: (handle: NativeLiveMidiNoteHandle, force?: boolean, songSec?: number) => void
+    // Ends a note whose host may still hold its note-on for a future frame, which then never sounds.
+    cancel: (handle: NativeLiveMidiNoteHandle) => void
     expression: ReturnType<typeof createNativeLiveMidi>['sendExpression']
     // Whether the host holds an event for a future transport frame: while the transport runs without a loop.
     canHoldFrames?: () => boolean
@@ -48,6 +50,7 @@ type UseTimelineMidiOverlayOptions = {
     prepare: () => void
     start: (note: { trackId: string; pitch: number; velocity: number; when?: number }) => PortableLiveNoteHandle | undefined
     stop: (handle: PortableLiveNoteHandle, force?: boolean, when?: number) => void
+    cancel: (handle: PortableLiveNoteHandle) => void
     expression: (expression: { trackId: string; kind: PortableExpressionKind; value: number; note?: PortableLiveNoteHandle; when?: number }) => void
   }
 }
@@ -255,6 +258,13 @@ export function useTimelineMidiOverlay(
     },
     stop: (handle: LiveBackendHandle, release: LiveMidiArpeggiatorRelease = {}) => {
       const force = release.force === true
+
+      if (release.cancel) {
+        if (handle.backend === 'native') options.nativeLiveMidi?.cancel(handle)
+        else options.portableLiveMidi?.cancel(handle)
+
+        return
+      }
 
       if (handle.backend === 'native') options.nativeLiveMidi?.stop(handle, force, songSecOfBeat(release.songBeat))
       else options.portableLiveMidi?.stop(handle, force, release.at === undefined ? release.when : contextTimeOfArpTime(release.at))

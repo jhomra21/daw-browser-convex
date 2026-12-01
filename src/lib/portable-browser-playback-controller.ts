@@ -2276,7 +2276,7 @@ export const createPortableBrowserPlaybackController = (input: {
     return when === undefined || !context ? 0 : Math.max(Math.round(when * context.sampleRate), 0)
   }
 
-  const postLiveNoteEvent = (session: PortableSession, handle: PortableLiveNoteHandle, type: "note-on" | "note-off", value: number, when: number | undefined) =>
+  const postLiveNoteEvent = (session: PortableSession, handle: PortableLiveNoteHandle, type: "note-on" | "note-off" | "note-cancel", value: number, when: number | undefined) =>
     session.queueInstrumentEvents?.(epoch, [{
       nodeId: handle.trackId, noteId: handle.noteId, sequence: nextLiveNoteSequence++,
       frame: liveFrame(when), type, channel: 0, note: handle.pitch, value,
@@ -2348,8 +2348,9 @@ export const createPortableBrowserPlaybackController = (input: {
     return handle
   }
 
-  // `force` drops a note whose note-on has not been sent yet instead of sending it and releasing it at once.
-  const releaseLiveNote = (handle: PortableLiveNoteHandle, force = false, when?: number) => {
+  // `force` drops a note whose note-on has not been sent yet instead of sending it and releasing it at once. A "note-cancel" also
+  // drops one the host holds for its frame, and is the note-off of one the host already rendered.
+  const endLiveNote = (handle: PortableLiveNoteHandle, type: "note-off" | "note-cancel", force: boolean, when?: number) => {
     const state = liveNotes.get(handle)
 
     if (!state || state.released) return
@@ -2368,10 +2369,13 @@ export const createPortableBrowserPlaybackController = (input: {
       if (sent && active === sent.session && epoch === sent.epoch) {
         const offAt = state.startedAt !== undefined && state.playedSec !== undefined ? state.startedAt + state.playedSec : when
 
-        await postLiveNoteEvent(sent.session, handle, "note-off", 0, offAt)
+        await postLiveNoteEvent(sent.session, handle, type, 0, type === "note-cancel" ? undefined : offAt)
       }
     })
   }
+
+  const releaseLiveNote = (handle: PortableLiveNoteHandle, force = false, when?: number) => endLiveNote(handle, "note-off", force, when)
+  const cancelLiveNote = (handle: PortableLiveNoteHandle) => endLiveNote(handle, "note-cancel", true)
 
   return {
     start,
@@ -2379,6 +2383,7 @@ export const createPortableBrowserPlaybackController = (input: {
     prepareLiveNotes,
     startLiveNote,
     releaseLiveNote,
+    cancelLiveNote,
     sendLiveExpression,
     dispose,
     startRecording,

@@ -291,6 +291,25 @@ describe('live MIDI arpeggiator', () => {
     ])
   })
 
+  test('a key released before its queued step starts cancels that step, and the backend decides whether it had started', () => {
+    const harness = createHarness(params({ rate: '1/4', gate: 0.5, hold: false }))
+    const source = harness.arp.noteOn(60, 1) ?? 0
+    harness.advance(0)
+    // The second step is handed over a lead ahead of its frame at 1 s.
+    harness.advance(994)
+    expect(harness.startTimes).toEqual([0, 1])
+    harness.arp.noteOff(source)
+    expect(harness.stopped.at(-1)).toEqual({ id: 2, force: { force: false, reason: 'gate', cancel: true } })
+
+    const late = createHarness(params({ rate: '1/4', gate: 0.5, hold: false }))
+    const lateSource = late.arp.noteOn(60, 1) ?? 0
+    late.advance(0)
+    late.advance(994)
+    late.advance(10)
+    late.arp.noteOff(lateSource)
+    expect(late.stopped.at(-1)).toEqual({ id: 2, force: { force: false, reason: 'gate', cancel: true } })
+  })
+
   test('steps land on the beat grid however late the timers run', () => {
     const harness = createHarness(params({ rate: '1/8' }))
     harness.arp.noteOn(60, 1)

@@ -19,7 +19,7 @@ const track: RuntimeTrack = { id: trackId, name: 'Arp', kind: 'instrument', volu
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-type PortableStart = { when: number | undefined; contextTime: number }
+type PortableStart = { noteId: number; when: number | undefined; contextTime: number }
 
 const mount = () => {
   const engine = new AudioEngine()
@@ -27,6 +27,8 @@ const mount = () => {
   engine.setTrackArpeggiator(trackId, { ...createDefaultArpeggiatorParams(), rate: '1/16' })
   const projectId = `project:${crypto.randomUUID()}`
   const starts: PortableStart[] = []
+  const stops: Array<{ noteId: number; when: number | undefined }> = []
+  const cancels: number[] = []
   let nextNoteId = 1
   const host = document.createElement('div')
   document.body.append(host)
@@ -42,15 +44,17 @@ const mount = () => {
             overlay = useTimelineMidiOverlay({
               audioEngine: engine, tracks: () => [track], projectId: () => projectId, bpm: () => 120, isPlaying: () => false,
               playheadSec: () => 0, selection, dockedMidiClipId: () => null, effectsPanelOpen: () => false,
-              nativeLiveMidi: { isActive: () => true, isAvailable: () => true, start: () => undefined, stop: () => undefined, expression: () => undefined },
+              nativeLiveMidi: { isActive: () => true, isAvailable: () => true, start: () => undefined, stop: () => undefined, cancel: () => undefined, expression: () => undefined },
               portableLiveMidi: {
                 prepare: () => undefined,
                 start: (note): PortableLiveNoteHandle => {
-                  starts.push({ when: note.when, contextTime: engine.currentTime })
+                  const noteId = nextNoteId++
+                  starts.push({ noteId, when: note.when, contextTime: engine.currentTime })
 
-                  return { backend: 'portable', trackId: note.trackId, pitch: note.pitch, noteId: nextNoteId++ }
+                  return { backend: 'portable', trackId: note.trackId, pitch: note.pitch, noteId }
                 },
-                stop: () => undefined,
+                stop: (handle, _force, when) => { stops.push({ noteId: handle.noteId, when }) },
+                cancel: (handle) => { cancels.push(handle.noteId) },
                 expression: () => undefined,
               },
             })
@@ -64,7 +68,7 @@ const mount = () => {
 
   flush()
 
-  return { overlay: overlay ?? (() => { throw new Error('The overlay did not mount.') })(), starts, unmount: () => { dispose(); host.remove() } }
+  return { stops, cancels, overlay: overlay ?? (() => { throw new Error('The overlay did not mount.') })(), starts, unmount: () => { dispose(); host.remove() } }
 }
 
 const run = async () => {
@@ -78,6 +82,10 @@ const run = async () => {
     // The portable fallback takes an AudioContext time: an arp step is placed within a lead of the context's present.
     results['arp-fallback-steps-carry-audio-context-time'] = fallback.starts.length > 0
       && fallback.starts.every(({ when, contextTime }) => when !== undefined && when >= contextTime - 0.1 && when <= contextTime + 0.5)
+    // The key goes up while steps are queued a lead ahead: they are cancelled, never released at their own frame, where a
+    // one-shot pad would still play the whole sample.
+    results['arp-key-up-cancels-queued-steps'] = fallback.cancels.length > 0
+      && fallback.stops.every((stop) => fallback.starts.find((start) => start.noteId === stop.noteId)?.when !== stop.when)
     fallback.unmount()
 
     Object.defineProperty(window, '__browserFixtureData', { value: {} })

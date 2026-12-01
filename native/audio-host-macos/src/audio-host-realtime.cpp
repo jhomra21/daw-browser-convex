@@ -295,6 +295,31 @@ bool AudioHost::ProcessPlanar(
     const auto drain_instrument_lane = [&]<std::size_t Capacity>(
       Impl::ControlLane<Capacity>& lane, std::uint32_t& read, const bool urgent) {
       const std::uint32_t write = lane.write.load(std::memory_order_acquire);
+      constexpr auto kCancel = static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteCancel);
+      constexpr auto kNoteOn = static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn);
+      constexpr auto kNoteOff = static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOff);
+      // A cancel drops the note-on and note-off of its note that no block has taken yet, so a step still held for its
+      // frame never sounds, whatever the instrument does with a note-off. A cancel that found no note-on is the note
+      // already rendered and goes to the core as a note-off.
+      if (urgent) {
+        for (std::uint32_t cancel_cursor = read; cancel_cursor != write; ++cancel_cursor) {
+          auto& cancel = lane.events[cancel_cursor % Capacity];
+          if (cancel.cancelled || cancel.taken || cancel.instrument.type != kCancel
+            || cancel.instrument.epoch != applied_epoch) continue;
+          bool dropped_note_on = false;
+          for (std::uint32_t cursor = read; cursor != cancel_cursor; ++cursor) {
+            auto& pending = lane.events[cursor % Capacity];
+            if (pending.cancelled || pending.taken || pending.instrument.epoch != applied_epoch
+              || pending.instrument.node_id != cancel.instrument.node_id
+              || pending.instrument.note_id != cancel.instrument.note_id
+              || (pending.instrument.type != kNoteOn && pending.instrument.type != kNoteOff)) continue;
+            dropped_note_on = dropped_note_on || pending.instrument.type == kNoteOn;
+            pending.cancelled = true;
+          }
+          // Taken, not cancelled: the drain acknowledges its sequence as it passes a consumed event.
+          cancel.taken = dropped_note_on;
+        }
+      }
       bool held = false;
       for (std::uint32_t cursor = read; cursor != write; ++cursor) {
         auto& event = lane.events[cursor % Capacity];
@@ -318,6 +343,7 @@ bool AudioHost::ProcessPlanar(
         if (instrument_event_count >= instrument_events.size()) break;
         instrument_order[instrument_event_count] = static_cast<std::uint16_t>(instrument_event_count);
         instrument_events[instrument_event_count] = event.instrument;
+        if (event.instrument.type == kCancel) instrument_events[instrument_event_count].type = kNoteOff;
         if (urgent && !held) urgent_sequence_applied = std::max(urgent_sequence_applied, event.instrument.sequence);
         instrument_events[instrument_event_count].frame_offset = event_frame <= static_cast<std::uint64_t>(block_start_frame)
           ? 0

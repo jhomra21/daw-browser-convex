@@ -812,6 +812,11 @@ test('accepts bounded epoch-scoped synth state and ordered MIDI events', () => {
   expect(parsePortableWasmControlMessage({
     version: portableWasmProtocolVersion, type: 'instrument-events', epoch: 2, events,
   })).toMatchObject({ type: 'instrument-events', events })
+  const cancel = [{ nodeId: 'synth-1', noteId: 2, sequence: 3, frame: 0, type: 'note-cancel', channel: 0, note: 60, value: 0 }] as const
+
+  expect(parsePortableWasmControlMessage({
+    version: portableWasmProtocolVersion, type: 'instrument-events', epoch: 2, events: cancel,
+  })).toMatchObject({ type: 'instrument-events', events: cancel })
   expect(parsePortableWasmControlMessage({
     version: portableWasmProtocolVersion, type: 'instrument-events', epoch: 2, events: [...events].reverse(),
   })).toBeNull()

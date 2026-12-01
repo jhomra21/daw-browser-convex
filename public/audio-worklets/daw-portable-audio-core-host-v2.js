@@ -774,7 +774,7 @@ export class DawPortableAudioCoreHost {
       if (!event || !isString(event.nodeId) || !Number.isSafeInteger(event.sequence) || event.sequence < 1
         || !Number.isSafeInteger(event.noteId) || event.noteId < (event.type in instrumentEventKinds && instrumentEventKinds[event.type] >= 6 ? 0 : 1)
         || !Number.isSafeInteger(event.frame) || event.frame < 0
-        || !Object.hasOwn(instrumentEventKinds, event.type)
+        || !(Object.hasOwn(instrumentEventKinds, event.type) || event.type === 'note-cancel')
         || !Number.isInteger(event.channel) || event.channel < 0 || event.channel > 15
         || !Number.isInteger(event.note) || event.note < 0 || event.note > 127 || !Number.isFinite(event.value)
         || (instrumentEventKinds[event.type] >= 6 ? !expressionValueValid(event.type, event.value) : event.type !== 'parameter' && (event.value < 0 || event.value > 1))
@@ -790,11 +790,31 @@ export class DawPortableAudioCoreHost {
 
     if (values.size > 256) return false
     this.instrumentParameterValues = values
-    this.liveInstrumentEvents.push(...message.events.map(event => ({ ...event, epoch: message.epoch })))
+
+    for (const event of message.events) {
+      if (event.type === 'note-cancel') this.cancelLiveNote(event, message.epoch)
+      else this.liveInstrumentEvents.push({ ...event, epoch: message.epoch })
+    }
+
     this.liveInstrumentEvents.sort((a, b) => a.frame - b.frame || a.sequence - b.sequence)
     this.replaceRenderEnvelope('instrumentEvent', instrumentEventEnvelope(this.liveInstrumentEvents))
 
     return true
+  }
+
+  // A cancel drops the note-on and note-off of its note that no block has rendered, so a step held for its frame never sounds,
+  // whatever the instrument does with a note-off. With no note-on held the note is sounding, and the cancel releases it.
+  cancelLiveNote(cancel, epoch) {
+    let heldNoteOn = false
+
+    this.liveInstrumentEvents = this.liveInstrumentEvents.filter((event) => {
+      const same = event.nodeId === cancel.nodeId && event.noteId === cancel.noteId && (event.type === 'note-on' || event.type === 'note-off')
+      heldNoteOn ||= same && event.type === 'note-on'
+
+      return !same
+    })
+
+    if (!heldNoteOn) this.liveInstrumentEvents.push({ ...cancel, type: 'note-off', epoch })
   }
 
   // Live events are sorted by (frame, sequence), so the ones this block renders are a prefix of the list. The later ones stay

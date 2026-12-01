@@ -4,18 +4,21 @@ namespace daw::audio_host_macos {
 
 namespace {
 
-bool ValidNativeInstrumentEvent(const daw_audio_instrument_event& event) {
+// A cancel only means something in the live queue, which resolves it before the core sees an event.
+bool ValidNativeInstrumentEvent(const daw_audio_instrument_event& event, const bool live_queue = false) {
   const bool portable = event.type >= DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON
     && event.type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE;
-  const bool native = event.type >= static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn)
-    && event.type <= static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kAllSoundOff);
+  const bool cancel = event.type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteCancel);
+  const bool native = (event.type >= static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn)
+    && event.type <= static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kAllSoundOff))
+    || (live_queue && cancel);
   if (event.node_id == 0 || event.epoch == 0 || event.sequence == 0 || event.channel > 15
     || event.note > 127 || !std::isfinite(event.value) || (!portable && !native)) return false;
   if ((event.type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON
       || event.type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn))
     && (event.note_id == 0 || event.value < 0.0F || event.value > 1.0F)) return false;
   if ((event.type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF
-      || event.type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOff))
+      || event.type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOff) || cancel)
     && event.note_id == 0) return false;
   if (event.type == DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND) return event.value >= -1.0F && event.value <= 1.0F;
   if (event.type >= DAW_AUDIO_INSTRUMENT_EVENT_MOD_WHEEL && event.type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE) return event.value >= 0.0F && event.value <= 1.0F;
@@ -207,6 +210,7 @@ bool AudioHost::QueueInstrumentEvents(const std::span<const std::uint8_t> payloa
       || (type >= DAW_AUDIO_INSTRUMENT_EVENT_PITCH_BEND && type <= DAW_AUDIO_INSTRUMENT_EVENT_SLIDE)
       || type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn)
       || type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOff)
+      || type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteCancel)
       || type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kTransportRelease)
       || type == static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kAllSoundOff);
   };
@@ -222,7 +226,7 @@ bool AudioHost::QueueInstrumentEvents(const std::span<const std::uint8_t> payloa
     event.instrument = {.node_id = ReadLeU64(bytes), .note_id = ReadLeU64(bytes + 8), .sequence = ReadLeU64(bytes + 16),
       .epoch = ReadLeU32(bytes + 24), .frame_offset = ReadLeU32(bytes + 28), .type = ReadLeU32(bytes + 32),
       .channel = ReadLeU32(bytes + 36), .note = ReadLeU32(bytes + 40), .value = ReadLeFloat(bytes + 44)};
-    if (!ValidNativeInstrumentEvent(event.instrument)
+    if (!ValidNativeInstrumentEvent(event.instrument, true)
       || daw_audio_core_validate_instrument_target(
         impl_->active_core.load(std::memory_order_acquire), &event.instrument) != DAW_AUDIO_CORE_OK) {
       impl_->Evidence("instrument-admission-rejected", "invalid-graph-target-or-parameter-range");

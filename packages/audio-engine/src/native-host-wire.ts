@@ -320,7 +320,7 @@ const tap = (value: AudioCoreGraphSnapshot["edges"][number]["tap"]) => (
 
 export type NativeInstrumentEvent = Omit<PortableWasmInstrumentEvent, "type" | "frame"> & {
   frameOffset: number
-  type: PortableWasmInstrumentEvent["type"] | "live-note-on" | "live-note-off" | "transport-release" | "all-sound-off"
+  type: Exclude<PortableWasmInstrumentEvent["type"], "note-cancel"> | "live-note-on" | "live-note-off" | "live-note-cancel" | "transport-release" | "all-sound-off"
 }
 
 const eventKind = (value: NativeInstrumentEvent["type"]) => {
@@ -336,6 +336,7 @@ const eventKind = (value: NativeInstrumentEvent["type"]) => {
     case "slide": return 9
     case "live-note-on": return 101
     case "live-note-off": return 102
+    case "live-note-cancel": return 105
     case "transport-release": return 103
     case "all-sound-off": return 104
     default: {
@@ -699,7 +700,7 @@ export const serializeNativeInstrumentEvents = (epoch: number, events: readonly 
 
   for (const event of events) {
     const noteEvent = event.type === "note-on" || event.type === "note-off"
-      || event.type === "live-note-on" || event.type === "live-note-off"
+      || event.type === "live-note-on" || event.type === "live-note-off" || event.type === "live-note-cancel"
 
     const expression = isPortableExpressionKind(event.type) ? event.type : undefined
 

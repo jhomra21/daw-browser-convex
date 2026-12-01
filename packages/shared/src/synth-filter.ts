@@ -33,6 +33,7 @@ const stageMagnitude = (mode: SynthFilterMode, x: number, k: number) => {
 // The 24 dB type is the 4th-order Butterworth poles as two stages; Resonance damps the sharper one (Q 1.31 at 0).
 const FIRST_STAGE_DAMPING = 2 * Math.sin(3 * Math.PI / 8)
 const SECOND_STAGE_DAMPING = 2 * Math.sin(Math.PI / 8)
+
 // The band-pass has unity gain at the cutoff through k, so the core stops its k at Q 100 (synth_filter.h) instead of at silence.
 const BANDPASS_MIN_DAMPING = 0.01
 

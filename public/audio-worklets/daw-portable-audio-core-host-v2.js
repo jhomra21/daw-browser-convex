@@ -2,7 +2,7 @@ const PROTOCOL_VERSION = 2
 
 import { graphEnvelope, stableId, writeId } from './daw-portable-graph-envelope-v3.js'
 
-const ABI_VERSION = 4
+const ABI_VERSION = 5
 const GRAPH_ENVELOPE_VERSION = 3
 const GRAPH_ENVELOPE_VERSION_EXTERNAL_LATENCY = 4
 

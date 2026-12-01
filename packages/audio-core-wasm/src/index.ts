@@ -1,7 +1,7 @@
 import { audioCoreContractVersion } from '../../audio-core-contract/src/index'
 import { processorContractHash } from '../../audio-core-contract/src/generated/processor-contract-metadata'
 
-export const audioCoreWasmAbiVersion = 4
+export const audioCoreWasmAbiVersion = 5
 export const audioCoreWasmArtifactVersion = 4
 export const audioCoreWasmPagedAbiVersion = 1
 

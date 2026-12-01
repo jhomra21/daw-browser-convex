@@ -687,7 +687,7 @@ test('the fixed-memory Wasm artifact matches the Utility fixture vector', async 
   expect(manifest).toMatchObject({
     version: 4,
     artifactKind: 'production',
-    abiVersion: 4,
+    abiVersion: 5,
     pagedAbi: 1,
     buildType: 'Release',
     lto: true,
@@ -814,7 +814,7 @@ test('the Wasm recording capture bridge keeps bounded block output and diagnosti
     const block = input + 3 * Float32Array.BYTES_PER_ELEMENT
     const diagnostics = block + 56
     const view = new DataView(exports.memory.buffer)
-    view.setUint32(config, 4, true)
+    view.setUint32(config, 5, true)
     view.setUint32(config + 4, 3, true)
     view.setBigUint64(config + 8, 11n, true)
     view.setUint32(config + 16, 1, true)

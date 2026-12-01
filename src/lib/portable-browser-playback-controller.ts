@@ -49,6 +49,7 @@ import type { PortablePreparedStretch, PortableOrdinaryDescriptor } from "~/lib/
 import { withAcceptedLiveInstrumentValues, withLiveContentOf, hasStretchClips, withSeamContentOf, onSharedTracks, onKeptEffects, inSessionOrder, keepsInstrumentVoices, reconcileAtSeam } from "~/lib/portable-snapshot-reconcile"
 import { requiredPagedPagePlan, pagedCapacityError, fitPortableStartupHorizon, registerGraphAsset, releasePreparations, preparePagedSources, withPreparations, ordinarySourcesOf, fitPagedWindow, replaceSourcesAtomically } from "~/lib/portable-paged-sources"
 import type { PortableSession, PortablePagedPreparation, PortablePreparedSource } from "~/lib/portable-paged-sources"
+import { liveNoteId } from "~/lib/live-note-id"
 
 type PortableStartResult = "started" | "unavailable"
 
@@ -2319,7 +2320,7 @@ export const createPortableBrowserPlaybackController = (input: {
     if (!active && !pendingStart && !note.transport) return undefined
 
     if (activeGraph && !isInstrument(note.trackId)) return undefined
-    const handle: PortableLiveNoteHandle = { backend: "portable", trackId: note.trackId, pitch: note.pitch, noteId: nextLiveNoteId++ }
+    const handle: PortableLiveNoteHandle = { backend: "portable", trackId: note.trackId, pitch: note.pitch, noteId: liveNoteId(nextLiveNoteId++) }
     const state: PortableLiveNoteState = { cancelled: false, released: false, requestedAt: note.when ?? input.getAudioContext()?.currentTime }
     liveNotes.set(handle, state)
 

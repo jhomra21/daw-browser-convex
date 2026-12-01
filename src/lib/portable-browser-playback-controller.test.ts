@@ -5158,6 +5158,18 @@ test('a live note released while the session prepares keeps its played length af
   } finally { f.controller.dispose() }
 })
 
+test('a live note id lies above every arrangement note id', async () => {
+  const f = liveNoteFixture()
+
+  try {
+    expect(await f.controller.ensurePrepared(f.transport)).toBe('started')
+    f.controller.startLiveNote({ trackId: 'synth', pitch: 60, velocity: 1 })
+    await Bun.sleep(0)
+    // An arrangement note id is a 32-bit hash.
+    expect(f.flat()[0]?.noteId).toBeGreaterThan(0xffff_ffff)
+  } finally { f.controller.dispose() }
+})
+
 test('a live note too short to cross to the audio thread in time is held for the shortest audible length', async () => {
   const hold = Promise.withResolvers<void>()
   const f = liveNoteFixture({ holdPrepare: hold.promise, currentTime: 10 })

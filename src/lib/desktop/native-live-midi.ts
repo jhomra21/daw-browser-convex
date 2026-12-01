@@ -2,6 +2,7 @@ import { serializeNativeInstrumentEvents } from "@daw-browser/audio-engine/nativ
 import type { NativeInstrumentEvent } from "@daw-browser/audio-engine/native-host-wire"
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import { portableExpressionValueValid, type PortableExpressionKind } from "@daw-browser/audio-engine/portable-frame-scheduling"
+import { liveNoteId } from "~/lib/live-note-id"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 import type { DesktopBridge } from "~/types/desktop-bridge"
 
@@ -141,7 +142,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
         return undefined
       }
 
-      const noteId = nextLiveNoteId++
+      const noteId = liveNoteId(nextLiveNoteId++)
       const wasReady = host.state().livePreviewActive
 
       const queueNoteOn = () => queueLiveInstrumentEvent({

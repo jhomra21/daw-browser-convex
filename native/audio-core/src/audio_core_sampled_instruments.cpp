@@ -63,7 +63,7 @@ constexpr double kBandLimitedStep = 7.0 / 6.0;
 // no float is converted to an integer per tap.
 constexpr uint32_t kIndexBits = 16;
 
-GranularBandLimit band_limit_of(const dsp::SincKernel &kernel, double step) {
+GranularBandLimit band_limit_of(const dsp::GranularBandLimitKernel &kernel, double step) {
   const double speed = std::fabs(step);
   if (speed <= kBandLimitedStep) return {};
   const float stretch = static_cast<float>(std::min(speed, static_cast<double>(dsp::kSincMaxStretch)));
@@ -137,7 +137,7 @@ struct GrainSource {
   std::array<const float *, 2> planes;  // a mono source reads its one plane for both channels
   uint32_t channels;
   int64_t last;
-  const dsp::SincKernel *kernel;
+  const dsp::GranularBandLimitKernel *kernel;
 };
 
 // 4-point, 3rd-order Hermite (Niemitalo, "Polynomial Interpolators for High-Quality Resampling", the x-form of the Catmull-Rom spline)
@@ -216,7 +216,7 @@ struct Taps {
 // The head at `cursor` of two planes (one plane twice for a mono read), through the kernel stretched to its band limit. Every weight
 // counts toward the level, and a tap off the source reads its folded frame, so a head near an end keeps its level.
 void read_band_limited(
-  const dsp::SincKernel &kernel, const float *left_plane, const float *right_plane, double cursor, const GranularBandLimit &band, int64_t last,
+  const dsp::GranularBandLimitKernel &kernel, const float *left_plane, const float *right_plane, double cursor, const GranularBandLimit &band, int64_t last,
   float *pair) {
   const int64_t centre = static_cast<int64_t>(cursor);
   const float fraction = static_cast<float>(cursor - static_cast<double>(centre));
@@ -227,8 +227,8 @@ void read_band_limited(
   const auto sum = [&](const auto &taps) { return taps.sum(centre, band, before_index, after_index); };
   const bool stereo = left_plane != right_plane;
   const TapSums sums = inside
-    ? (stereo ? sum(Taps<false, true>{kernel.table, left_plane, right_plane, last}) : sum(Taps<false, false>{kernel.table, left_plane, right_plane, last}))
-    : (stereo ? sum(Taps<true, true>{kernel.table, left_plane, right_plane, last}) : sum(Taps<true, false>{kernel.table, left_plane, right_plane, last}));
+    ? (stereo ? sum(Taps<false, true>{kernel.pairs, left_plane, right_plane, last}) : sum(Taps<false, false>{kernel.pairs, left_plane, right_plane, last}))
+    : (stereo ? sum(Taps<true, true>{kernel.pairs, left_plane, right_plane, last}) : sum(Taps<true, false>{kernel.pairs, left_plane, right_plane, last}));
   const float scale_back = sums.weights > 1e-6F ? 1.0F / sums.weights : 0.0F;
   pair[0] = sums.left * scale_back;
   pair[1] = stereo ? sums.right * scale_back : pair[0];

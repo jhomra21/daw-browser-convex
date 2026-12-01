@@ -31,15 +31,21 @@ struct SincKernel {
   const float *table = nullptr;
 };
 
+// Granular HQ stores each sample as an entry and a fixed-point interpolation delta, unlike the sampler's float table.
+struct GranularBandLimitKernel {
+  uint32_t half_width = 0;
+  const float *pairs = nullptr;
+};
+
 struct SincKernels {
   std::unique_ptr<float[]> storage;
-  // The granular kernel's table is pairs: an entry, and what the weight rises by over 1/65536 of an entry to the next, so a weight
+  // Each granular pair holds an entry and its weight delta per 1/65536 of an entry, so a weight
   // between two entries is one multiply and add. Its Kaiser beta of 6.6 clears the harness's alias row (15 kHz, 12 semitones up) and
   // its 2 kHz interpolation row at +7 semitones; the Good beta of 6.2 misses the second.
   std::unique_ptr<float[]> granular_pairs;
   SincKernel good;
   SincKernel best;
-  SincKernel granular;
+  GranularBandLimitKernel granular;
 };
 
 inline double bessel_i0(double x) {

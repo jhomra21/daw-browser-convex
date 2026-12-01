@@ -100,18 +100,22 @@ export const compileClipInstrumentExpression = (input: {
     }
 
     if (stream.pitch === undefined && !memberChannel(stream.channel)) {
-      if (clipEnd <= input.rangeStartSec || clipStart >= input.rangeEndSec) continue
-      const seed = valueAt(input.rangeStartSec)
+      if (clipEnd < input.rangeStartSec || clipStart >= input.rangeEndSec) continue
 
-      if (seed !== undefined) events.push({ timeSec: input.rangeStartSec, expression: stream.expression, noteId: 0, value: seed })
+      // A window that starts at the clip's end holds only its rest: nothing of the clip sounds there.
+      if (clipEnd > input.rangeStartSec) {
+        const seed = valueAt(input.rangeStartSec)
 
-      for (const sample of samples) {
-        if (inWindow(sample.timeSec)) events.push({ timeSec: sample.timeSec, expression: stream.expression, noteId: 0, value: sample.value })
+        if (seed !== undefined) events.push({ timeSec: input.rangeStartSec, expression: stream.expression, noteId: 0, value: seed })
+
+        for (const sample of samples) {
+          if (inWindow(sample.timeSec)) events.push({ timeSec: sample.timeSec, expression: stream.expression, noteId: 0, value: sample.value })
+        }
       }
 
-      if (clipEnd > input.rangeStartSec && clipEnd <= input.rangeEndSec) {
-        events.push({ timeSec: clipEnd, expression: stream.expression, noteId: 0, value: 0, rest: true })
-      }
+      // The rest belongs to the window that holds its time, [start, end) like every scheduled event, so a clip that ends on a
+      // boundary rests once, at the start of the next window.
+      if (clipEnd < input.rangeEndSec) events.push({ timeSec: clipEnd, expression: stream.expression, noteId: 0, value: 0, rest: true })
 
       continue
     }

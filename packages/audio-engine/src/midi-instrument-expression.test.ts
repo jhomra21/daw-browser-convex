@@ -28,9 +28,10 @@ test('a channel 1 bend moves the whole instrument and rests when the clip ends',
 test('clip-end rests are emitted once when the end is a schedule-window boundary', () => {
   const clip = clipWith({ pitchBends: [{ beat: 1, value: 0.5 }] })
 
+  // The schedule keeps a window's events in [start, end), so an event at a window's end would be dropped.
   const compileWindows = (windows: readonly (readonly [number, number])[]) => windows.flatMap(([rangeStartSec, rangeEndSec]) => (
     compileClipInstrumentExpression({ clip, bpm: 60, notes: [], rangeStartSec, rangeEndSec })
-      .filter((event) => event.rest)
+      .filter((event) => event.rest && event.timeSec >= rangeStartSec && event.timeSec < rangeEndSec)
   ))
 
   const expected = [{ timeSec: 6, expression: 'pitch-bend', noteId: 0, value: 0, rest: true }] satisfies InstrumentExpressionEvent[]

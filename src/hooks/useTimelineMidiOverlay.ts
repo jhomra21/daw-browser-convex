@@ -333,9 +333,12 @@ export function useTimelineMidiOverlay(
 
       if (sourceId === undefined) return
       activeLiveNotes.set(pitch, { handle: sourceId, arpeggiator: auditionArpeggiator })
-      // UI audition notes have no sustained pointer lifecycle; this bounded
-      // one-shot note-off prevents a successful preview from hanging.
-      auditionReleaseTimers.schedule(pitch, Math.max(0, durSec * 1000), () => stopLiveNote(pitch, true))
+      // UI audition notes have no sustained pointer lifecycle; this bounded one-shot note-off prevents a successful
+      // preview from hanging. A plain note is released without force: one still waiting for the session then plays
+      // for its length from when it starts instead of being dropped. An arpeggiated one is forced to stop its pattern.
+      const forced = options.audioEngine.instruments.getTrackArpeggiator(trackId)?.enabled === true
+
+      auditionReleaseTimers.schedule(pitch, Math.max(0, durSec * 1000), () => stopLiveNote(pitch, forced))
     } catch {}
   }
 

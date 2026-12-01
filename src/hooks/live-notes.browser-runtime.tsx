@@ -24,6 +24,7 @@ import { useTimelineSelectionState } from './useTimelineSelectionState'
 
 const trackId = 'live'
 const auditionSec = 0.6
+const shortAuditionSec = 0.01
 const soundThreshold = 1e-4
 const silenceThreshold = 1e-6
 const tailStartSec = 1.2
@@ -216,12 +217,12 @@ type NoteResult = {
 }
 
 // Waits for the output to be quiet before the note unless `immediately`: a cold first note must follow the mount at once.
-const playNote = async (rig: Rig, mounted: ReturnType<typeof mount>, pitch: number, sustains: boolean, immediately: boolean): Promise<NoteResult> => {
+const playNote = async (rig: Rig, mounted: ReturnType<typeof mount>, pitch: number, sustains: boolean, immediately: boolean, durSec = auditionSec): Promise<NoteResult> => {
   if (!immediately) await rig.untilFrame(Math.round(rig.context.currentTime * rig.rate) + Math.round(0.2 * rig.rate))
   const noteFrame = Math.round(rig.context.currentTime * rig.rate)
   const idleBlocks = rig.blocks.filter((block) => block.frame >= noteFrame - Math.round(0.1 * rig.rate) && block.frame < noteFrame)
   const started = performance.now()
-  mounted.overlay.auditionNote(trackId, pitch, 1, auditionSec)
+  mounted.overlay.auditionNote(trackId, pitch, 1, durSec)
   // How long the paused session took to exist after the call (null when it already did).
   let preparedAfterMs: number | null = null
 
@@ -230,18 +231,18 @@ const playNote = async (rig: Rig, mounted: ReturnType<typeof mount>, pitch: numb
     preparedAfterMs = performance.now() - started
   }
 
-  await rig.untilFrame(noteFrame + Math.round((auditionSec + tailStartSec + 0.4) * rig.rate) + Math.round(((preparedAfterMs ?? 0) / 1000) * rig.rate))
+  await rig.untilFrame(noteFrame + Math.round((durSec + tailStartSec + 0.4) * rig.rate) + Math.round(((preparedAfterMs ?? 0) / 1000) * rig.rate))
   const played = rig.blocks.filter((block) => block.frame >= noteFrame)
   const first = played.find((block) => block.peak > soundThreshold)
-  const holdEnd = noteFrame + Math.round(auditionSec * 0.9 * rig.rate)
-  const tail = played.filter((block) => block.frame >= noteFrame + Math.round((auditionSec + tailStartSec) * rig.rate))
+  const holdEnd = noteFrame + Math.round(durSec * 0.9 * rig.rate)
+  const tail = played.filter((block) => block.frame >= noteFrame + Math.round((durSec + tailStartSec) * rig.rate))
   const lastSound = played.findLast((block) => block.peak > silenceThreshold)
 
   return {
     idleSilent: idleBlocks.length > 0 && idleBlocks.every((block) => block.peak <= silenceThreshold),
     heard: first !== undefined,
     holds: sustains && first !== undefined && played.some((block) => block.frame >= first.frame + Math.round(0.2 * rig.rate) && block.frame < holdEnd && block.peak > soundThreshold),
-    endsOnItsOwn: !sustains && first !== undefined && lastSound !== undefined && lastSound.frame < noteFrame + Math.round(auditionSec * rig.rate),
+    endsOnItsOwn: !sustains && first !== undefined && lastSound !== undefined && lastSound.frame < noteFrame + Math.round(durSec * rig.rate),
     silentAfterRelease: tail.length > 50 && tail.every((block) => block.peak <= silenceThreshold),
     renderMs: first ? (first.frame - noteFrame) / rig.rate * 1000 : null,
     wallMs: first ? first.arrival - started : null,
@@ -256,7 +257,7 @@ type Mode = 'cold' | 'prepared'
 // Each case gets a fresh engine without a context, so its first audio builds one as the app's first gesture does. 'cold' plays the first
 // note straight after mounting, with no session; 'prepared' opens the instrument panel first, waits for the paused session and then
 // plays. Both then play a second note on the session the first one used.
-const measureCase = async (name: string, mode: Mode) => {
+const measureCase = async (name: string, mode: Mode, firstNoteSec = auditionSec) => {
   const rig = await createRig()
   const restore = rig.lend()
   const engine = new AudioEngine()
@@ -276,7 +277,7 @@ const measureCase = async (name: string, mode: Mode) => {
 
     const contextBuiltBeforeNote = Boolean(engine.getAudioContext())
     const preparedBeforeFirstNote = mounted.playback.isPortableBrowserPlaybackPrepared()
-    const first = await playNote(rig, mounted, instrumentCase.pitches[0], instrumentCase.sustains, true)
+    const first = await playNote(rig, mounted, instrumentCase.pitches[0], instrumentCase.sustains, true, firstNoteSec)
     const second = await playNote(rig, mounted, instrumentCase.pitches[1], instrumentCase.sustains, false)
 
     return { instrument: name, mode, contextBuiltBeforeNote, preparedBeforeFirstNote, first, second, faults: mounted.faults }
@@ -296,7 +297,10 @@ const run = async () => {
       measurements.push(await measureCase(name, 'prepared'))
     }
 
+    // A cold audition shorter than the session takes to prepare still sounds: its length counts from when the note starts.
+    const shortCold = await measureCase('synth', 'cold', shortAuditionSec)
     const results: Record<string, boolean> = {}
+    results['synth-cold-short-audition-sounds-and-releases'] = shortCold.first.heard && shortCold.first.silentAfterRelease && shortCold.faults.length === 0
 
     for (const { instrument, mode, contextBuiltBeforeNote, preparedBeforeFirstNote, first, second, faults } of measurements) {
       const key = `${instrument}-${mode}`

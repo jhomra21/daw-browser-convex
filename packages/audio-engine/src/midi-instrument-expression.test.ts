@@ -68,6 +68,13 @@ test('poly pressure moves the notes of its pitch, whatever their channel', () =>
   ])
 })
 
+test('poly pressure targets the matching pitch and channel', () => {
+  expect(compile(
+    clipWith({ polyPressure: [{ beat: 1, pitch: 64, value: 0.9, channel: 2 }] }),
+    [note(1, 2, 2, 5, 64), note(2, 3, 2, 5, 64)],
+  )).toEqual([{ timeSec: 3, expression: 'pressure', noteId: 1, value: 0.9 }])
+})
+
 test('trimmed events hold: the clip starts with the latest value the trim cut off', () => {
   expect(compile(clipWith({ channelPressure: [{ beat: 0, value: 0.3 }, { beat: 1, value: 0.6 }, { beat: 3, value: 0.9 }] }, 2)).slice(0, 2)).toEqual([
     { timeSec: 2, expression: 'pressure', noteId: 0, value: 0.6 },

@@ -32,7 +32,7 @@ const memberChannel = (channel: number | undefined) => channel !== undefined && 
 /**
  * A clip's bend, mod wheel (CC 1), channel pressure, slide (CC 74) and poly pressure as instrument events. Channel 1 moves
  * the whole instrument and rests at 0 when the clip ends. A bend, pressure or slide on a member channel moves the notes of
- * that channel, and poly pressure the notes of its pitch. A note starts at the latest value its stream held, and a
+ * that channel, and poly pressure the notes of its pitch and channel. A note starts at the latest value its stream held, and a
  * range that starts inside the clip is seeded with the value the stream holds there.
  */
 export const compileClipInstrumentExpression = (input: {
@@ -74,7 +74,7 @@ export const compileClipInstrumentExpression = (input: {
 
   for (const event of midi.channelPressure) add('pressure', event.beat, event.value, { channel: event.channel })
 
-  for (const event of midi.polyPressure) add('pressure', event.beat, event.value, { pitch: event.pitch })
+  for (const event of midi.polyPressure) add('pressure', event.beat, event.value, { channel: event.channel, pitch: event.pitch })
 
   for (const event of midi.cc) {
     if (event.controller === MOD_WHEEL_CC) add('mod-wheel', event.beat, event.value, {})
@@ -116,7 +116,9 @@ export const compileClipInstrumentExpression = (input: {
     }
 
     for (const note of input.notes) {
-      if (stream.pitch === undefined ? note.channel !== stream.channel : note.pitch !== stream.pitch) continue
+      if (stream.pitch === undefined
+        ? note.channel !== stream.channel
+        : note.pitch !== stream.pitch || note.channel !== stream.channel) continue
       const from = Math.max(note.startSec, input.rangeStartSec)
       const seed = valueAt(from)
 

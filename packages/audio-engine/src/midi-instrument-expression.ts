@@ -112,6 +112,7 @@ export const compileClipInstrumentExpression = (input: {
       if (clipEnd > input.rangeStartSec && clipEnd <= input.rangeEndSec) {
         events.push({ timeSec: clipEnd, expression: stream.expression, noteId: 0, value: 0, rest: true })
       }
+
       continue
     }
 

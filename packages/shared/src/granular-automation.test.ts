@@ -5,6 +5,7 @@ import {
   granularAutomationKey,
   parseGranularAutomationKey,
 } from './granular-automation'
+import { getAutomationParameterDescriptor } from './automation-parameters'
 import { createDefaultGranularParams } from './granular-params'
 
 describe('granular automation', () => {
@@ -39,5 +40,11 @@ describe('granular automation', () => {
 
     expect(GRANULAR_AUTOMATION_DESCRIPTORS['shape'].defaultValue).toBe(defaults['shape'])
     expect(GRANULAR_AUTOMATION_DESCRIPTORS.volume.defaultValue).toBe(defaults.volumeDb)
+  })
+
+  test('scan-speed automation uses the knob range and seconds-per-second unit', () => {
+    const descriptor = getAutomationParameterDescriptor(granularAutomationKey('track', 'instrument', 'scanSpeed'))
+
+    expect(descriptor).toMatchObject({ min: 0, max: 4, unit: 'seconds-per-second' })
   })
 })

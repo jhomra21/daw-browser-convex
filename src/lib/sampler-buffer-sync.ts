@@ -14,6 +14,7 @@ import { loadSampledInstrumentRegion, type SampledInstrumentRegionLoaderOptions 
 import {
   BROWSER_PORTABLE_CORE_SAMPLE_BUDGET_BYTES,
   createSampledInstrumentRegionBudget,
+  SampledInstrumentAssetSlotsExceededError,
   toBrowserSampleMemoryError,
   type SampledInstrumentRegionBudget,
 } from '~/lib/sampled-instrument-region-budget'
@@ -24,7 +25,6 @@ import {
 } from '~/lib/sampled-instrument-sync-error'
 import { nativeInstrumentDeviceDecodedBytes } from '@daw-browser/desktop-protocol/native-instrument-budget-policy'
 import { portableWasmMaxAssets } from '@daw-browser/audio-engine/portable-wasm-protocol'
-import { SampledInstrumentAssetSlotsExceededError } from '~/lib/sampled-instrument-region-budget'
 /* oxlint-disable eslint/no-restricted-imports -- NativeInstrumentPreparation stays next to the desktop budget policy until the batch that owns the certification-pinned playback files moves it */
 import type { NativeInstrumentPreparation } from '~/lib/desktop/native-instrument-budget-policy'
 /* oxlint-enable eslint/no-restricted-imports */

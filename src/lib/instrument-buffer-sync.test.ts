@@ -1802,6 +1802,7 @@ test("sampler admission refuses more assets than the portable core has slots", a
     createBuffer: () => new TestAudioBuffer(),
     aggregateMaxDecodedBytes: 512 * 1024 * 1024,
   });
+
   const instrument: Extract<TrackInstrumentParams, { kind: "sampler" }> = {
     kind: "sampler",
     instanceId: "too-many-assets",

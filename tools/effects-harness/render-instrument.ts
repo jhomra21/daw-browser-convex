@@ -41,9 +41,10 @@ export type InstrumentRenderOptions = {
   restart?: { frame: number; schedule: readonly PortableFrameScheduleEvent[] }
   /** Installs each schedule at the first block boundary at or after its time origin, as a refresh does while the transport runs. */
   refills?: readonly PortableFrameSchedule[]
+  staleNoteRejected?: (rejected: boolean) => void
 }
 
-type HostMessage = { type: string; result?: string; code?: string }
+type HostMessage = { type: string; result?: string; code?: string; requestId?: number; epoch?: number }
 
 type Host = {
   initialize: (options: { wasmBytes: ArrayBuffer; contractHash: string; maxFramesPerBlock: number }) => Promise<boolean>
@@ -138,8 +139,17 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
       version: protocolVersion, type: 'instrument-parameters', epoch: 1, revision: 1, sequence: 1, requestId: 6,
       events: [{ nodeId, noteId: 1, sequence: 1, frame: 0, type: 'note-off', channel: 0, note: options.notes[0]?.pitch ?? 60, value: 0 }],
     })
-    const staleEventResult = messages.findLast((message) => message.type === 'instrument-events-applied' && message.result === 'rejected')
+
+    const staleEventResult = messages.findLast((message) => (
+      message.type === 'instrument-events-applied'
+      && message.requestId === 6
+      && message.epoch === 1
+      && message.result === 'rejected'
+    ))
+
     const fault = messages.find((message) => message.type === 'fault')
+
+    options.staleNoteRejected?.(fault === undefined && staleEventResult !== undefined)
 
     if (fault !== undefined || staleEventResult === undefined) throw new Error(`stale instrument event was not rejected cleanly: ${fault?.code ?? 'missing rejection'}`)
   }
@@ -196,7 +206,8 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
       ...(options.transportRunning === false ? (options.expression ?? []).filter(({ frame }) => frame >= offset && frame < offset + blockFrames).map(({ frame, kind, value, note }, index): PortableWasmInstrumentEvent => ({
         nodeId, noteId: note === undefined ? 0 : note + 10, sequence: 1_000 + offset + index, frame, type: kind, channel: 0, note: 0, value,
       })) : []),
-    ]
+    ].toSorted((left, right) => left.frame - right.frame || left.sequence - right.sequence)
+      .map((event, index) => ({ ...event, sequence: index + 1 }))
 
     if (events.length > 0) host.handleMessage({ version: protocolVersion, type: 'instrument-events', epoch, events })
     const block: Planar = [new Float32Array(blockFrames), new Float32Array(blockFrames)]

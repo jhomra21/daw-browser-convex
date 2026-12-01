@@ -116,8 +116,8 @@ constexpr uint32_t kSpectralInputFrames = 16384;
 constexpr float kSampleTerminationFadeMilliseconds = 6.0F;
 // A voice that gives way to a new note keeps sounding in one of these slots while it fades.
 constexpr float kVoiceStealFadeMilliseconds = 5.0F;
-// Two stolen notes of four voices each (Unison) fade side by side.
-constexpr uint32_t kMaximumDyingVoices = 8;
+// Every voice of a full instrument can be taken by a burst of notes in one frame, and each fades side by side with the rest.
+constexpr uint32_t kMaximumDyingVoices = DAW_AUDIO_CORE_MAX_INSTRUMENT_VOICES;
 static_assert(sizeof(uintptr_t) <= sizeof(daw_audio_core_handle));
 static_assert(DAW_AUDIO_CORE_PROCESSOR_CONTRACT_VERSION == 1u);
 

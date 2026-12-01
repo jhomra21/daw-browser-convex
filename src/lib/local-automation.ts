@@ -9,6 +9,7 @@ import {
   isJsonNumber,
   isJsonObject,
   isJsonString,
+  automationOwnerInstanceId,
   automationValuesVersionStamp,
   effectParamsByInstanceId,
   migrateAutomationPointValues,
@@ -76,6 +77,7 @@ const normalizeLocalAutomationEnvelope = (value: JsonValueInput, owners: EffectO
   const descriptor = getAutomationParameterDescriptor(parsed.parameterId)
 
   if (!target || !descriptor || !isAutomationParameterSupportedForTarget(parsed.parameterId, target.kind)) return null
+  const ownerId = automationOwnerInstanceId(parsed.parameterId, target.effectInstanceId)
   const points: AutomationPoint[] = []
 
   for (const point of parsed.points) {
@@ -99,7 +101,7 @@ const normalizeLocalAutomationEnvelope = (value: JsonValueInput, owners: EffectO
         points,
         isJsonNumber(parsed.valuesVersion) ? parsed.valuesVersion : undefined,
         undefined,
-        target.effectInstanceId === undefined ? undefined : owners?.get(target.effectInstanceId),
+        ownerId === undefined ? undefined : owners?.get(ownerId),
       ),
       descriptor,
     ),

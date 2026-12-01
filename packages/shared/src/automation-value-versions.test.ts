@@ -2,10 +2,12 @@ import { describe, expect, it, spyOn } from 'bun:test'
 import {
   AUDIO_EFFECT_PARAMS_VERSION,
   AUDIO_EFFECT_PARAMS_VERSIONING,
+  automationOwnerInstanceId,
   automationValuesVersionStamp,
   migrateAutomationPointValues,
   type AudioEffectParamsVersioning,
 } from './audio-effect-param-versions'
+import { granularAutomationKey } from './granular-automation'
 import { AUTO_FILTER_MAX_Q, AUTO_FILTER_MIN_Q } from './effects-params'
 
 const points = (...values: number[]) => values.map((value, index) => ({ id: `p${index}`, timeSec: index, value, interpolation: 'linear' as const }))
@@ -54,6 +56,16 @@ describe('automation value versions', () => {
     expect(migrateAutomationPointValues('instrument:sampler-1:gain', lane, 1)).toBe(lane)
     expect(automationValuesVersionStamp('volume')).toEqual({})
     expect(automationValuesVersionStamp('instrument:sampler-1:gain')).toEqual({})
+  })
+
+  it('rescales a stored Granular Spray lane by the trimmed region of the instrument its key names', () => {
+    const sample = { assetKey: 'sample', url: 'local-asset:sample', sourceKind: 'upload', source: { durationSec: 20, sampleRate: 48000, channelCount: 2 } }
+    const owner = { version: 2, spray: 0.1, zone: { id: 'zone', sample, startSec: 3, endSec: 5 } }
+    const lane = granularAutomationKey('track-1', 'granular-1', 'spray')
+
+    expect(migrateAutomationPointValues(lane, points(0.1, 0.5), 2, undefined, owner).map((point) => point.value)).toEqual([0.2, 1])
+    expect(automationOwnerInstanceId(lane, undefined)).toBe('granular-1')
+    expect(automationOwnerInstanceId('autofilter.mix', 'effect-1')).toBe('effect-1')
   })
 
   it('applies each step from the stored version up to current', () => {

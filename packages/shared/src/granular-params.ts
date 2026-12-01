@@ -94,22 +94,25 @@ const normalizeEnvelope = (value: JsonValue | undefined, fallback: GranularEnvel
 
 const MAX_SPRAY_SEC = 2
 
-/** The seconds of the stored zone's sample, or undefined without one. */
-export const granularZoneDurationSec = (params: JsonValue | undefined) => {
+/** The seconds of the stored zone's trimmed region (its end, or the sample's end, minus its start), or undefined without either. */
+export const granularZoneRegionSec = (params: JsonValue | undefined) => {
   // A lane's owner arrives as stored params, or wrapped as { version, state }.
   const owner = isJsonObject(params) && isJsonObject(params.state) ? params.state : params
   const zone = isJsonObject(owner) && isJsonObject(owner.zone) ? owner.zone : undefined
   const sample = zone && isJsonObject(zone.sample) ? zone.sample : undefined
   const source = sample && isJsonObject(sample.source) ? sample.source : undefined
 
-  return source && isJsonNumber(source.durationSec) && source.durationSec > 0 ? source.durationSec : undefined
+  const startSec = zone && isJsonNumber(zone.startSec) ? zone.startSec : 0
+  const endSec = zone && isJsonNumber(zone.endSec) ? zone.endSec : source && isJsonNumber(source.durationSec) ? source.durationSec : undefined
+
+  return endSec !== undefined && endSec > startSec ? endSec - startSec : undefined
 }
 
-/** Spray was a fraction of the sample's length; it is seconds now, so it keeps its distance on samples up to 2 s per unit of old spray. */
+/** Spray was a fraction of the zone's region; it is seconds now, so it keeps its distance on regions up to 2 s per unit of old spray. */
 export const sprayFractionToSeconds = (fraction: number, params?: JsonValue) => {
-  const durationSec = granularZoneDurationSec(params)
+  const regionSec = granularZoneRegionSec(params)
 
-  return durationSec === undefined ? fraction : clamp(fraction * durationSec, 0, MAX_SPRAY_SEC)
+  return regionSec === undefined ? fraction : clamp(fraction * regionSec, 0, MAX_SPRAY_SEC)
 }
 
 /** The window kind (hann, tukey, gaussian) the single Shape knob replaced: every kind was a symmetric crossfade, so Shape starts at its middle, the Hann. */

@@ -14,6 +14,7 @@ import { parseInstrumentAutomationKey } from './sampler-automation'
 import { isAudioEffectKind, type AudioEffectKind } from './audio-effect-registry'
 import { INSTRUMENT_PARAMS_VERSION, INSTRUMENT_PARAMS_VERSIONING } from './instrument-param-versions'
 import { isInstrumentKind } from './instrument-params'
+import { parseGranularAutomationKey } from './granular-automation'
 import { parseSynthAutomationKey } from './synth-automation'
 import { migrateAutomationValuesStepwise, migrateParamsStepwise, type ParamsVersioning } from './params-versioning'
 import { isJsonObject, type JsonValue } from './json-value'
@@ -133,6 +134,16 @@ export const audioEffectParamsVersionStamp = (kind: string): { paramsVersion?: n
 // version of the effect or instrument kind whose parameter units the point values were written in. Mixer lanes have no kind.
 const automationParameterOwner = (parameterId: string) => getAutomationParameterDescriptor(parameterId)?.owner ?? null
 
+// An instrument lane carries its instance in its key, not in the row's effectInstanceId.
+const parseInstrumentLaneKey = (parameterId: string) => (
+  parseSynthAutomationKey(parameterId) ?? parseInstrumentAutomationKey(parameterId) ?? parseGranularAutomationKey(parameterId)
+)
+
+/** The instance whose stored params a lane's migration reads: an effect lane's effectInstanceId, or the instance an instrument lane's key names. */
+export const automationOwnerInstanceId = (parameterId: string, effectInstanceId: string | undefined) => (
+  effectInstanceId ?? parseInstrumentLaneKey(parameterId)?.instanceId
+)
+
 /** Stored params of each effect instance by id: the owners a lane's migration reads. */
 export const effectParamsByInstanceId = (effects: Iterable<{ instanceId?: string; params: JsonValue }>): ReadonlyMap<string, JsonValue> => {
   const owners = new Map<string, JsonValue>()
@@ -159,9 +170,7 @@ export const migrateAutomationPointValues = <Point extends { value: number }>(
 
   // A synth lane's id carries its track and instance; its parameter table is keyed by the bare parameter.
   if (isInstrumentKind(owner)) {
-    const bareParameterId = parseSynthAutomationKey(parameterId)?.parameterId
-      ?? parseInstrumentAutomationKey(parameterId)?.parameterId
-      ?? parameterId
+    const bareParameterId = parseInstrumentLaneKey(parameterId)?.parameterId ?? parameterId
 
     return migrateAutomationValuesStepwise(INSTRUMENT_PARAMS_VERSIONING, owner, bareParameterId, points, storedVersion, ownerParams)
   }

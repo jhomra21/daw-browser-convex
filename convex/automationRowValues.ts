@@ -1,5 +1,6 @@
 import {
   AUDIO_EFFECT_PARAMS_VERSIONING,
+  automationOwnerInstanceId,
   effectParamsByInstanceId,
   migrateAutomationPointValues,
   type AudioEffectParamsVersioning,
@@ -22,7 +23,8 @@ export const currentAutomationRow = <Row extends AutomationValuesRow>(
   versioning: AudioEffectParamsVersioning = AUDIO_EFFECT_PARAMS_VERSIONING,
 ): Omit<Row, 'valuesVersion'> => {
   const { valuesVersion, ...stored } = row
-  const ownerParams = row.effectInstanceId === undefined ? undefined : owners?.get(row.effectInstanceId)
+  const ownerId = automationOwnerInstanceId(row.parameterId, row.effectInstanceId)
+  const ownerParams = ownerId === undefined ? undefined : owners?.get(ownerId)
 
   return { ...stored, points: migrateAutomationPointValues(row.parameterId, row.points, valuesVersion, versioning, ownerParams) }
 }

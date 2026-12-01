@@ -628,7 +628,7 @@ void fold_head(double &cursor, double &step, double last) {
 // A head that reads faster than the source (a pitch up, or a source above the core's rate) folds the source content above half the
 // output rate / step back below it. Up to a step of 7/6 the fold lands above 20 kHz, out of the audible band, and the Hermite reads on.
 // Past it the head is band-limited first: a windowed sinc stretched by the step so its cutoff sits at half the output rate and nothing
-// above it folds (it stretches up to four times, two octaves; past that the cutoff stays there). Taps off the source read zero.
+// above it folds (it stretches up to four times, two octaves; past that the cutoff stays there). Taps off the source read the folded frame.
 constexpr double kBandLimitedStep = 7.0 / 6.0;
 // A kernel index is kept in 1/65536 of a table entry: a tap's entry and the weight between two entries come from integer shifts, and
 // no float is converted to an integer per tap.
@@ -738,6 +738,13 @@ float read_hermite(const float *plane, double cursor, int64_t last) {
   return ((cubic * fraction + curve) * fraction + slope) * fraction + now;
 }
 
+// The frame a tap off the source reads: the source reflected about its first and last frames, as fold_head folds a head.
+int64_t folded_frame(int64_t frame, int64_t last) {
+  if (last <= 0) return 0;
+  const int64_t within = ((frame % (2 * last)) + 2 * last) % (2 * last);
+  return within <= last ? within : 2 * last - within;
+}
+
 // What the taps of a head have summed: the weights, and the weighted frames of each plane.
 struct TapSums {
   float weights = 0.0F;
@@ -747,8 +754,8 @@ struct TapSums {
 
 // The taps run outward from the position on both sides: the ones at and before `centre` (a frame each tap further back) and the ones
 // after it. The kernel index of a tap starts at `index` and grows by the band limit's step per tap. Both sides run `reach` taps and
-// advance together, so their sums do not wait on one another. A tap off the source (a frame before 0 or past `last`) carries its weight
-// into the level and reads silence.
+// advance together, so their sums do not wait on one another. A tap off the source (a frame before 0 or past `last`) reads the frame the
+// head's own fold would (fold_head), so a head that turns round at an end keeps its level.
 template <bool Checked, bool Stereo>
 struct Taps {
   const float *table;
@@ -761,10 +768,9 @@ struct Taps {
     const float *const pair = table + 2 * entry;
     const float weight = pair[0] + pair[1] * static_cast<float>(index & ((1U << kIndexBits) - 1));
     sums.weights += weight;
-    if (!Checked || (frame >= 0 && frame <= last)) {
-      sums.left += weight * left_plane[frame];
-      if (Stereo) sums.right += weight * right_plane[frame];
-    }
+    if (Checked) frame = folded_frame(frame, last);
+    sums.left += weight * left_plane[frame];
+    if (Stereo) sums.right += weight * right_plane[frame];
   }
 
   TapSums sum(int64_t centre, const GranularBandLimit &band, uint32_t before_index, uint32_t after_index) const {
@@ -779,7 +785,7 @@ struct Taps {
 };
 
 // The head at `cursor` of two planes (one plane twice for a mono read), through the kernel stretched to its band limit. Every weight
-// counts toward the level, so a head near an end of the source fades as its taps run off it.
+// counts toward the level, and a tap off the source reads its folded frame, so a head near an end keeps its level.
 void read_band_limited(
   const dsp::SincKernel &kernel, const float *left_plane, const float *right_plane, double cursor, const GranularBandLimit &band, int64_t last,
   float *pair) {

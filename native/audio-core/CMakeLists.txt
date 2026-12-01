@@ -145,6 +145,11 @@ if(BUILD_TESTING)
   add_executable(daw-synth-filter-test tests/synth_filter_test.cpp)
   target_compile_features(daw-synth-filter-test PRIVATE cxx_std_20)
   add_test(NAME daw-synth-filter-bandpass COMMAND daw-synth-filter-test bandpass)
+  # Granular HQ reads at the folds of the source, through the public C API.
+  add_executable(daw-granular-fold-test tests/granular_fold_test.cpp)
+  target_compile_features(daw-granular-fold-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-granular-fold-test PRIVATE daw-audio-core)
+  add_test(NAME daw-granular-fold-hq COMMAND daw-granular-fold-test hq-fold)
   # Auto Filter kernel (src/autofilter_kernel.h). One ctest per measurement group; the executable prints each value.
   add_executable(daw-autofilter-test tests/autofilter_test.cpp)
   target_compile_features(daw-autofilter-test PRIVATE cxx_std_20)

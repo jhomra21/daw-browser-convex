@@ -49,6 +49,15 @@ export const instrumentLiveParameters = (state: AudioCoreInstrumentState): { id:
 export const instrumentLiveValues = (state: AudioCoreInstrumentState): Record<string, number> => Object.fromEntries(
   instrumentLiveParameters(state).map(({ id, value }) => [id, value]))
 
+/** The ids of the live parameters whose value in the core's units differs between two instruments of one kind. */
+export const movedInstrumentParameters = (from: TrackInstrumentParams, to: TrackInstrumentParams): ReadonlySet<string> => {
+  const before = instrumentLiveState(from)
+  const after = instrumentLiveState(to)
+  const held = before ? instrumentLiveValues(before) : {}
+
+  return new Set(Object.entries(after ? instrumentLiveValues(after) : {}).flatMap(([id, value]) => held[id] === value ? [] : [id]))
+}
+
 /** The state with every live parameter zeroed and the samples left out: two states with one key differ in more than a knob. */
 export const instrumentStructureKey = (state: AudioCoreLiveInstrumentState): string => {
   const live = new Set(registries[state.kind].map(({ id }) => stateField(id)))

@@ -38,7 +38,7 @@ import {
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver"
 /* oxlint-disable eslint/no-restricted-imports -- the live-parameter rules stay in the desktop mapper until the batch that owns the certification-pinned playback files moves it */
 import { isLiveParameterChange, nativeBuiltInLiveStateCovered } from "~/lib/desktop/native-built-in-parameter-mapper"
-import { isLiveEventOnlyInstrumentChange } from "@daw-browser/audio-engine/instrument-live-state"
+import { isLiveEventOnlyInstrumentChange, movedInstrumentParameters } from "@daw-browser/audio-engine/instrument-live-state"
 /* oxlint-enable eslint/no-restricted-imports */
 import {
   normalizeTrackInstrumentParams, parseJsonValue,
@@ -2083,7 +2083,12 @@ export const createPortableBrowserPlaybackController = (input: {
         return { accepted: false, reason: "unsupported" }
       }
 
-      if (request.values.length === 0) {
+      // The request carries the instrument's whole state; only what the edit moved is sent, so a knob left alone keeps the
+      // value an automation lane holds for it and the worklet's live replay cache holds one entry per move.
+      const moved = prepared && edited ? movedInstrumentParameters(prepared, edited) : undefined
+      const values = moved ? request.values.filter((value) => moved.has(value.parameterId)) : request.values
+
+      if (values.length === 0) {
         const sequence = ++nextLiveProcessorSequence
 
         return { accepted: true, sequence, appliedSequence: sequence }
@@ -2091,7 +2096,7 @@ export const createPortableBrowserPlaybackController = (input: {
 
       const targets = new Map(node.instrument.parameterTargets.map((entry) => [entry.id, entry.target]))
 
-      const events = request.values.map((value) => {
+      const events = values.map((value) => {
         const target = targets.get(value.parameterId)
 
         return target === undefined || !Number.isFinite(value.value) ? undefined : {

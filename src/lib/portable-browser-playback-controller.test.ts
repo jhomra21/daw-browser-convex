@@ -29,7 +29,7 @@ import {
 } from '@daw-browser/shared'
 import { resolveLiveMixerGraph } from '@daw-browser/audio-engine/live-mixer-runtime'
 import { compilePortableSynthState } from '@daw-browser/audio-engine/mixer/graph-contract'
-import type { PortableFrameSchedule } from '@daw-browser/audio-engine/portable-frame-scheduling'
+import type { PortableFrameSchedule, PortableFrameScheduleEvent } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import {
   portableWasmPagedMaxChannels,
   portableWasmPagedPageFrames,
@@ -37,7 +37,7 @@ import {
   type PortableWasmControlMessage,
   type PortableWasmStatusMessage,
 } from '@daw-browser/audio-engine/portable-wasm-protocol'
-import { audioCoreContractVersion } from '@daw-browser/audio-core-contract'
+import { audioCoreContractVersion, synthParameterRegistry } from '@daw-browser/audio-core-contract'
 import {
   audioCoreWasmAbiVersion,
   audioCoreWasmArtifactVersion,
@@ -1885,7 +1885,7 @@ test('P1 a live Synth drag is heard once per frame and its release does not rebu
     expect(await f.apply(f.edit(current))).toBe('applied')
     await f.announce('synth', current)
     expect({ batches: f.batches.length, rebuilds: f.rebuilds(), graphs: f.graphs.length })
-      .toEqual({ batches: 21, rebuilds: 0, graphs: 1 })
+      .toEqual({ batches: 20, rebuilds: 0, graphs: 1 })
     expect(f.controller.preparedInstrument('synth')).toEqual(current)
   } finally { f.controller.dispose() }
 })
@@ -1901,7 +1901,7 @@ test('P1 live then non-live Synth edits in one gesture keep the last live state 
 
     for (const instrument of [p1Synth(p1Initial, { filter: { frequencyHz: 1500 } }), live, structural, after]) results.push(await f.apply(f.edit(instrument)))
     expect({ results, batches: f.batches.length, rebuilds: f.rebuilds(), prepared: f.controller.preparedInstrument('synth') })
-      .toEqual({ results: ['applied', 'applied', 'applied', 'applied'], batches: 4, rebuilds: 0, prepared: live })
+      .toEqual({ results: ['applied', 'applied', 'applied', 'applied'], batches: 3, rebuilds: 0, prepared: live })
     expect(await f.apply(f.edit(after))).toBe('applied')
     await f.announce('synth', after)
     expect(await f.controller.adoptSchedule(noLoop)).toBe('adopted')
@@ -1939,7 +1939,7 @@ const p1Sampled: P1Sampled[] = [{
   replacement: { kind: 'sampler', instanceId: 'sampler:1', params: createDefaultSamplerParams() },
 }]
 
-// What a batch of live events sets one knob to: a frame carries every continuous value, so the knob is found by its core target.
+// What a batch of live events sets one knob to, found by its core target. A frame carries the knobs it moved; a release that moves none sends nothing.
 const p1Sent = (batch: readonly { note: number; value: number }[] | undefined, target: number) => batch?.find(event => event.note === target)?.value
 
 const p1Published = (f: Awaited<ReturnType<typeof p1Fixture>>, parameterId: string) => {
@@ -1978,7 +1978,7 @@ for (const k of p1Sampled) {
       expect(await f.apply(f.edit(current))).toBe('applied')
       await f.announce('synth', current)
       expect({ frames: frames.every(count => count === 1), batches: f.batches.length, rebuilds: f.rebuilds(), graphs: f.graphs.length })
-        .toEqual({ frames: true, batches: 21, rebuilds: 0, graphs: 1 })
+        .toEqual({ frames: true, batches: 20, rebuilds: 0, graphs: 1 })
       expect(f.controller.preparedInstrument('synth')).toEqual(current)
     } finally { f.controller.dispose() }
   })
@@ -5252,5 +5252,42 @@ test('the refilled windows play the cutoff ramp in the worklet as one schedule w
     expect(kept(0.1, 0.4)).toBeGreaterThan(0.9)
     expect(kept(2.4, 2.8)).toBeLessThan(kept(0.1, 0.4))
     expect(kept(4.5, 4.9)).toBeLessThan(0.5 * kept(2.4, 2.8))
+  } finally { f.controller.dispose() }
+})
+
+const synthTarget = (id: string) => synthParameterRegistry.find((entry) => entry.id === id)?.target ?? expect.unreachable(`the Synth registry has no ${id}`)
+
+test('a live Synth knob gesture sends only the knob it moved', async () => {
+  const f = await p1Fixture()
+
+  try {
+    expect(await f.flush(f.edit(p1Synth(p1Initial, { filter: { frequencyHz: 1500 } })))).toMatchObject({ accepted: true })
+    expect(f.batches.map((batch) => batch.map((event) => event.note))).toEqual([[synthTarget('synth.filterCutoffHz')]])
+  } finally { f.controller.dispose() }
+})
+
+test('a live Synth knob gesture leaves the held automation of every other knob alone in the worklet', async () => {
+  const rate = 48_000
+  const f = await p1Fixture()
+
+  try {
+    expect(await f.flush(f.edit(p1Synth(p1Initial, { lfo: { frequencyHz: 7 } })))).toMatchObject({ accepted: true })
+    const state = f.graphs[0]?.nodes.find((node) => node.id === 'synth')?.instrument ?? expect.unreachable('the graph holds the Synth')
+    const target = { kind: 'instrument' as const, trackId: 'track' }
+
+    // A Volume lane holds the output at a tenth from the first frame, as a lane does, while one note plays.
+    const schedule: PortableFrameScheduleEvent[] = [
+      { frame: 0, sequence: 1, type: 'instrument-parameter', target, parameterTarget: synthTarget('synth.outputGain'), value: 0.1 },
+      { frame: 0, sequence: 2, type: 'note-on', target, noteId: 1, pitch: 60, velocity: 1 },
+    ]
+
+    const render = (parameters: readonly { frame: number; target: number; value: number }[]) =>
+      renderInstrument({ state, assets: [] }, rate, { frames: rate, notes: [], schedule, parameters }).then((planar) => planar[0])
+
+    const laneOnly = await render([])
+    const withGesture = await render((f.batches[0] ?? []).map((event) => ({ frame: 24_000, target: event.note, value: event.value })))
+
+    // The LFO is off, so its rate moves nothing audible; a Volume knob sent back to 1 would make the note ten times louder.
+    expect(rms(withGesture, 30_000, 47_000) / rms(laneOnly, 30_000, 47_000)).toBeCloseTo(1, 1)
   } finally { f.controller.dispose() }
 })

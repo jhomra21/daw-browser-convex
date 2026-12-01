@@ -3,9 +3,10 @@
 // controller, WASM core and an AudioContext with a tap on its destination. The stand-ins are the decoder (it generates tone pages of the
 // declared length instead of reading a file) and the project snapshot (track A's instrument).
 import '~/index.css'
-import { createSignal, flush } from 'solid-js'
+import { createComponent, createSignal, flush, untrack } from 'solid-js'
 import { render } from '@solidjs/web'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 
 import { AudioEngine, type EngineDisposition } from '@daw-browser/audio-engine/audio-engine'
 import {
@@ -17,10 +18,14 @@ import Sampler from '~/components/effects/Sampler'
 import { DeviceCollapseProvider } from '~/components/timeline/create-effects-panel-device-collapse'
 import { AppPreferencesProvider } from '~/context/app-preferences'
 import { MidiAccessProvider } from '~/context/midi-access'
-import { compileLivePlaybackSnapshot } from '~/lib/live-playback-snapshot'
+import { createEffectsPanelController, type EffectsPanelExportSnapshot } from '~/components/timeline/create-effects-panel-controller'
+import { createExportRenderStateSnapshot } from '~/lib/export/export-render-state'
+import { compileLivePlaybackSnapshot, type LivePlaybackSnapshotCompilation, type LivePlaybackTransport } from '~/lib/live-playback-snapshot'
+import { setLocalEffect } from '~/lib/local-effects'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
 import { createSampledInstrumentSession } from '~/lib/sampled-instrument-session'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { createFlushedRoot, mountElement } from '~/test-support/create-flushed-root'
 import { settle } from '~/test-support/modulation-panel-fixture'
 import { useTimelinePlayback } from '~/hooks/useTimelinePlayback'
 import { useTimelineMidiOverlay } from '~/hooks/useTimelineMidiOverlay'
@@ -122,6 +127,7 @@ const syncEngine = new AudioEngine()
 const faults: string[] = []
 
 const trackA: RuntimeTrack = { id: 'a', name: 'A', kind: 'instrument', volume: 1, clips: [] }
+const trackB: RuntimeTrack = { id: 'b', name: 'B', kind: 'instrument', volume: 1, clips: [] }
 const instanceIds = { a: 'instance-a', b: 'instance-b', c: 'instance-c' }
 
 // ---- the two panes, driven by the same syncTrack calls the effects panel makes ----
@@ -232,7 +238,11 @@ const setC = (padSample: DrumRackPadSample | undefined) => {
 const alertText = (host: HTMLElement) => host.querySelector('[role="alert"]')?.textContent ?? undefined
 
 // ---- the live hooks, mounted on a fresh engine so the compile reads the sync's regions as they are now ----
-const mountPlayback = (engine: AudioEngine) => {
+const mountPlayback = (
+  engine: AudioEngine,
+  tracks: RuntimeTrack[] = [trackA],
+  compile?: (transport: LivePlaybackTransport) => Promise<LivePlaybackSnapshotCompilation>,
+) => {
   const [panelOpen] = createSignal(false)
   const host = document.createElement('div')
   document.body.append(host)
@@ -243,11 +253,11 @@ const mountPlayback = (engine: AudioEngine) => {
       <AppPreferencesProvider initialPreferences={defaultAppPreferences}>
         <MidiAccessProvider>
           {(() => {
-            const selection = useTimelineSelectionState({ projectId: () => projectId, tracks: () => [trackA] })
+            const selection = useTimelineSelectionState({ projectId: () => projectId, tracks: () => tracks })
 
             const playback = useTimelinePlayback(engine, undefined, undefined, {
               reportFault: (message) => faults.push(message),
-              compileSnapshot: async (transport) => {
+              compileSnapshot: compile ?? (async (transport) => {
                 const instrument: Extract<TrackInstrumentParams, { kind: 'sampler' }> = { kind: 'sampler', instanceId: instanceIds.a, params: paramsA() }
                 const samplerBuffers = session.samplerBufferSync.snapshotSamplerBuffers('a', instrument)
 
@@ -259,11 +269,11 @@ const mountPlayback = (engine: AudioEngine) => {
                 if (!compilation.supported) faults.push(`compile unsupported: ${compilation.reasons.join('; ')}`)
 
                 return compilation
-              },
+              }),
             })
 
             const overlay = useTimelineMidiOverlay({
-              audioEngine: engine, tracks: () => [trackA], projectId: () => projectId, bpm: () => 120, isPlaying: playback.isPlaying,
+              audioEngine: engine, tracks: () => tracks, projectId: () => projectId, bpm: () => 120, isPlaying: playback.isPlaying,
               playheadSec: playback.playheadSec, selection, dockedMidiClipId: () => null, effectsPanelOpen: panelOpen,
               portableLiveMidi: playback.portableLiveMidi,
             })
@@ -304,6 +314,104 @@ const playA = async () => {
     return Math.max(0, ...rig.blocks.filter((block) => block.frame >= noteFrame).map((block) => block.peak))
   } finally {
     await mounted.unmount()
+    restore()
+    await rig.context.close()
+  }
+}
+
+// The effects panel controller the product mounts, over this session's syncs. Playback compiles through its readiness, as the
+// product's compiler does, so a device the budget refuses reaches the same code that loads every device before a start.
+const mountController = async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const client = new QueryClient()
+  let exportSnapshot: EffectsPanelExportSnapshot | undefined
+
+  await setLocalEffect(projectId, 'a', 'instrument', { kind: 'sampler', instanceId: instanceIds.a, params: untrack(paramsA) })
+  await setLocalEffect(projectId, 'b', 'instrument', { kind: 'sampler', instanceId: instanceIds.b, params: untrack(paramsB) })
+
+  // The controller creates its owned-scope signals the way the product's panel mounts it: under a root, behind a provider.
+  let dispose: () => void = () => undefined
+
+  createFlushedRoot((end) => {
+    dispose = end
+
+    mountElement(() => createComponent(QueryClientProvider, { client, get children() {
+      createEffectsPanelController({
+        isOpen: () => true, spectrumProvider: () => () => () => undefined, selectedFXTarget: () => 'a', tracks: () => [trackA, trackB], sidechainRoutes: () => [],
+        audioEngine: () => syncEngine, projectId: () => projectId, userId: () => undefined, playheadSec: () => 0,
+        onClose: () => undefined, usesLegacyAudioEngine: () => false,
+        samplerBufferSync: session.samplerBufferSync, drumRackBufferSync: session.drumRackBufferSync,
+        onExportSnapshotChange: (next) => { exportSnapshot = next },
+      })
+
+      return null
+    } }))
+  })
+
+  await settle()
+
+  if (!exportSnapshot) throw new Error('The effects panel controller did not publish its snapshot.')
+  const effects = exportSnapshot
+
+  const compile = async (transport: LivePlaybackTransport): Promise<LivePlaybackSnapshotCompilation> => {
+    const readiness = await effects.awaitInstrumentReadiness()
+
+    if (!readiness) throw new Error('The controller returned no readiness lease.')
+
+    try {
+      const renderState = await createExportRenderStateSnapshot({
+        projectId, userId: undefined, masterVolume: 1, cloudRows: undefined, effectsProjection: readiness.projection, externalPluginPolicy: 'native-playback',
+      })
+
+      const compilation = compileLivePlaybackSnapshot({
+        revision: 1, bpm: 120, transport, tracks: [trackA, trackB], sidechainRoutes: [], renderState: readiness.hydrateInstrumentBuffers(renderState),
+      })
+
+      if (!compilation.supported) faults.push(`compile unsupported: ${compilation.reasons.join('; ')}`)
+
+      return compilation
+    } finally {
+      readiness.release()
+    }
+  }
+
+  return { compile, unmount: () => { dispose(); client.clear(); host.remove() } }
+}
+
+// A real transport start, stop and restart of a project whose Sampler B the budget refuses, with healthy track A beside it. A note
+// on A while the transport runs is the sound; the loudest output block after each start is what the peaks hold.
+const playProjectWithRefusedDevice = async () => {
+  const rig: Rig = await createRig()
+  const restore = rig.lend()
+  const controller = await mountController()
+  const mounted = mountPlayback(new AudioEngine(), [trackA, trackB], controller.compile)
+  const starts: { prepared: boolean; playing: boolean; peak: number }[] = []
+
+  try {
+    for (let round = 0; round < 2; round += 1) {
+      await mounted.playback.handlePlay([trackA, trackB])
+      const started = performance.now()
+
+      while (!mounted.playback.isPortableBrowserPlaybackPrepared() && performance.now() - started < 5_000) await sleep(0)
+      const noteFrame = Math.round(rig.context.currentTime * rate)
+      mounted.overlay.auditionNote('a', 60, 1, auditionSec)
+      await rig.untilFrame(noteFrame + Math.round((auditionSec + 0.4) * rate))
+
+      starts.push({
+        prepared: mounted.playback.isPortableBrowserPlaybackPrepared(),
+        playing: mounted.playback.isPlaying(),
+        peak: Math.max(0, ...rig.blocks.filter((block) => block.frame >= noteFrame).map((block) => block.peak)),
+      })
+
+      mounted.playback.handleStop()
+      await settle()
+    }
+
+    return starts
+  } finally {
+    await mounted.unmount()
+    controller.unmount()
     restore()
     await rig.context.close()
   }
@@ -364,6 +472,13 @@ const run = async () => {
     // Leave the over-budget Sampler on screen for the screenshot.
     const finalError = await setB([zone('zone-b', bLong)])
     results['b-error-shown-again'] = finalError !== undefined && alertText(hostB) === finalError
+
+    // The refused Sampler stays in the project: the transport starts, stops and restarts, and track A sounds each time.
+    const starts = await playProjectWithRefusedDevice()
+    results['transport-starts-with-refused-device'] = starts.length === 2 && starts.every((start) => start.prepared && start.playing)
+    results['healthy-track-sounds-after-each-start'] = starts.length === 2 && starts.every((start) => start.peak > soundThreshold)
+    results['refused-device-error-stays-visible'] = finalError !== undefined && alertText(hostB) === finalError
+    results['a-stays-ready-after-restarts'] = statusA() === 'ready' && totalBytes() === aBytes
     results['no-faults'] = faults.length === 0
 
     Object.defineProperty(window, '__showFixtureSection', { value: (name: string) => { Object.assign(window, { __browserFixtureShown: name }) } })

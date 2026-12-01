@@ -73,6 +73,29 @@ int AudioHostTestAccess::WorkerProcessGroup(AudioHost& host, const std::string_v
   const auto attachment = host.impl_->native_vst_attachments.find(std::string(instance_id));
   return attachment == host.impl_->native_vst_attachments.end() ? -1 : attachment->second->worker.workerProcessGroupId();
 }
+
+void AudioHostTestAccess::ProcessWorkerBlock(
+  AudioHost& host,
+  const std::string_view instance_id,
+  const daw::audio_core::NativeGraphNodeRender& render
+) {
+  host.impl_->native_vst_attachments.at(std::string(instance_id))->Process(render);
+}
+
+std::uint64_t AudioHostTestAccess::WatchdogMisses(AudioHost& host, const std::string_view instance_id) {
+  return host.impl_->native_vst_attachments.at(std::string(instance_id))->watchdog_misses.load(std::memory_order_relaxed);
+}
+
+bool AudioHostTestAccess::AllSubmittedBlocksCompleted(AudioHost& host, const std::string_view instance_id) {
+  auto& attachment = *host.impl_->native_vst_attachments.at(std::string(instance_id));
+  const auto port = attachment.worker.callbackPort();
+
+  for (std::size_t slot = 0; slot < attachment.pending_sequences.size(); ++slot) {
+    if (attachment.pending_sequences[slot] != 0 && !port.ReadCompleted(slot, attachment.pending_sequences[slot])) return false;
+  }
+
+  return true;
+}
 #endif
 
 }  // namespace daw::audio_host_macos

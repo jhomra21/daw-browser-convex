@@ -6501,6 +6501,74 @@ void TestComponentRestartIsWorkerLocal() {
   host.Stop();
 }
 
+// Ways a late VST block can fail, each covered below:
+//  - a block that completes after its playback window is queued and plays late (the slow-worker case);
+//  - a late block is not released, so its slot stays busy and the watchdog later kills a worker that did answer;
+//  - an on-time block is dropped by mistake.
+struct LateBlockRig {
+  const NoPluginWorkers no_plugin;
+  daw::audio_host_macos::AudioHost host;
+  std::array<float, 4> left{}, right{};
+
+  LateBlockRig() {
+    ConfigureDiagnosticHost(host);
+    assert(host.AttachNativeVst(PlaybackVstAttachment(kFirstVstInstance, 17)));
+    assert(host.StartDiagnosticMode());
+    assert(WaitForVstHealth(host, kFirstVstInstance, NativeVstWorkerHealth::kReady));
+  }
+
+  // One callback block whose input is a constant; returns the constant-filled output's left channel.
+  std::array<float, 4> Process(const float input) {
+    left.fill(input);
+    right.fill(input);
+    AudioHostTestAccess::ProcessWorkerBlock(host, kFirstVstInstance, {
+      .node_id = 17,
+      .frame_count = 4,
+      .channel_count = 2,
+      .sample_rate_hz = 48000,
+      .transport_epoch = 1,
+      .transport_running = true,
+      .tempo_bpm = 120.0,
+      .time_signature_numerator = 4,
+      .time_signature_denominator = 4,
+      .planes = {left.data(), right.data()},
+    });
+    return left;
+  }
+
+  void WaitForWorker() {
+    for (int attempt = 0; attempt < 1000
+      && !AudioHostTestAccess::AllSubmittedBlocksCompleted(host, kFirstVstInstance); ++attempt) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    assert(AudioHostTestAccess::AllSubmittedBlocksCompleted(host, kFirstVstInstance));
+  }
+};
+
+void TestVstBlockCompletedInTimePlays() {
+  LateBlockRig rig;
+  rig.Process(1.F);
+  rig.WaitForWorker();
+  assert((rig.Process(2.F) == std::array<float, 4>{1.F, 1.F, 1.F, 1.F}));
+  rig.host.Stop();
+}
+
+void TestVstBlockCompletedAfterItsWindowIsDroppedButCountsAsProgress() {
+  LateBlockRig rig;
+  const auto group = AudioHostTestAccess::WorkerProcessGroup(rig.host, kFirstVstInstance);
+  assert(kill(group, SIGSTOP) == 0);
+  for (int block = 0; block < 4; ++block) rig.Process(1.F);
+  assert(kill(group, SIGCONT) == 0);
+  rig.WaitForWorker();
+  assert((rig.Process(5.F) == std::array<float, 4>{}));
+  assert(AudioHostTestAccess::WatchdogMisses(rig.host, kFirstVstInstance) == 0);
+  // The late blocks freed their slots: the block submitted just now completes and plays.
+  rig.WaitForWorker();
+  assert((rig.Process(6.F) == std::array<float, 4>{5.F, 5.F, 5.F, 5.F}));
+  assert(rig.host.NativeVstHealth(kFirstVstInstance) == NativeVstWorkerHealth::kReady);
+  rig.host.Stop();
+}
+
 void TestWorkerFaultIsolatesOnlyThatAttachment() {
   const NoPluginWorkers no_plugin;
   daw::audio_host_macos::AudioHost host;
@@ -7670,6 +7738,8 @@ int main(const int argc, const char* const argv[]) {
   TestMappedAssetWrittenRangeLedgerIsBounded();
   TestNativeVstRuntimeControlBounds();
   TestNativeVstWatchdogStartupGrace();
+  TestVstBlockCompletedInTimePlays();
+  TestVstBlockCompletedAfterItsWindowIsDroppedButCountsAsProgress();
   TestRealtimeDurationHistogramBucketsAreBounded();
   TestCpuLoadAccumulatorAveragesAndResets();
   TestHostCpuLoadCountsCallbacksWhileStopped();

@@ -474,16 +474,24 @@ struct NativeVstWorkerAttachment {
         std::memcpy(input.data() + channel * render.frame_count, render.planes[channel], render.frame_count * sizeof(float));
       }
     }
+    // Any completion restarts every slot's watchdog count, but each block's lateness is as of this callback.
+    const auto lateness_frames = missed_frames;
     for (std::uint32_t slot = 0; slot < metadata.transport.slot_count; ++slot) {
       const std::uint64_t sequence = pending_sequences[slot];
       if (sequence == 0) continue;
       if (port.ReadCompleted(slot, sequence)) {
         const std::size_t completed_frames = pending_frames[slot];
+        // Copying releases the slot. A block past its playback window is released but not queued.
+        const bool in_window = daw::audio_host_macos::detail::NativeVstBlockIsPlayable(
+          lateness_frames[slot],
+          completed_frames
+        );
         if (port.CopyCompletedOutput(
           slot,
           sequence,
           std::span<float>(output.data(), output.size())
         )
+          && in_window
           && completed_frames <= kCompletedOutputFrames
           && completed_output_write - completed_output_read + completed_frames <= kCompletedOutputFrames) {
           const std::size_t write_offset = completed_output_write % kCompletedOutputFrames;

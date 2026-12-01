@@ -94,12 +94,18 @@ const noteOrder = (
   if (sorted.length < 2) return sorted
 
   const reversed = sorted.toReversed()
-  const unique = (sequence: readonly ArpeggiatorHeldNote[]) => sequence.filter((note, index) => sequence.findIndex((candidate) => candidate.pitch === note.pitch) === index)
-  const interleave = (low: readonly ArpeggiatorHeldNote[], high: readonly ArpeggiatorHeldNote[]) => low.flatMap((note, index) => [note, high[index]]).filter((note): note is ArpeggiatorHeldNote => note !== undefined)
-  const extremesInward = interleave(sorted, reversed)
-  const converge = unique(extremesInward)
   const highest = sorted.at(-1)
+  const converge = () => {
+    const ordered = sorted.flatMap((note, index) => [note, reversed[index]])
+    const seen = new Set<number>()
 
+    return ordered.filter((note): note is ArpeggiatorHeldNote => {
+      if (!note || seen.has(note.pitch)) return false
+      seen.add(note.pitch)
+
+      return true
+    })
+  }
 
   switch (style) {
     case 'down': return reversed
@@ -107,9 +113,13 @@ const noteOrder = (
     case 'downup': return [...reversed, ...sorted.slice(1)]
     case 'up-and-down': return [...sorted, ...reversed]
     case 'down-and-up': return [...reversed, ...sorted]
-    case 'converge': return converge
-    case 'diverge': return converge.toReversed()
-    case 'con-and-diverge': return [...converge, ...converge.toReversed().slice(1, -1)]
+    case 'converge': return converge()
+    case 'diverge': return converge().toReversed()
+    case 'con-and-diverge': {
+      const ordered = converge()
+
+      return [...ordered, ...ordered.toReversed().slice(1, -1)]
+    }
     case 'pinky-up': return sorted.slice(0, -1).flatMap((note) => highest === undefined ? [note] : [note, highest])
     case 'pinky-updown': return [
       ...sorted.slice(0, -1).flatMap((note) => highest === undefined ? [note] : [note, highest]),

@@ -1,12 +1,12 @@
 import type { ArpParams, SynthParamsInput, TrackInstrumentParams } from '@daw-browser/shared'
 import type { EngineDisposition } from './engine-disposition'
-import type { DrumRackResolvedBuffers, GranularInstalledBuffer, SamplerResolvedBuffers } from './sampled-instrument-region'
+import type { DrumRackResolvedBuffers, SamplerResolvedBuffers } from './sampled-instrument-region'
 
 export type SetTrackInstrumentInput =
   | { instrument: Pick<Extract<TrackInstrumentParams, { kind: 'synth' }>, 'kind' | 'params'> & { instanceId?: string } }
   | { instrument: { kind: 'drum-rack'; params: Extract<TrackInstrumentParams, { kind: 'drum-rack' }>['params'] }; buffers?: DrumRackResolvedBuffers }
   | { instrument: Extract<TrackInstrumentParams, { kind: 'sampler' }>; buffers?: SamplerResolvedBuffers }
-  | { instrument: Extract<TrackInstrumentParams, { kind: 'granular' }>; installedBuffer?: GranularInstalledBuffer }
+  | { instrument: Pick<Extract<TrackInstrumentParams, { kind: 'granular' }>, 'kind' | 'params'> & { instanceId?: string } }
 
 // The browser engine plays no instrument voices: the portable session renders them. This registry only records each
 // track's declared instrument kind and arpeggiator so the editor and the portable compiler read one source.
@@ -33,9 +33,6 @@ export function createInstrumentRuntime() {
     setTrackSampler: (trackId: string, _params: Extract<TrackInstrumentParams, { kind: 'sampler' }>['params'], _buffers?: SamplerResolvedBuffers, _instanceId?: string) => {
       declare(trackId, 'sampler')
     },
-    setTrackGranular: (trackId: string, _params: Extract<TrackInstrumentParams, { kind: 'granular' }>['params'], _installedBuffer?: GranularInstalledBuffer, _instanceId?: string): Promise<EngineDisposition> => (
-      Promise.resolve(declare(trackId, 'granular'))
-    ),
     setTrackArpeggiator: (trackId: string, params: ArpParams) => {
       arpeggiators.set(trackId, params)
     },

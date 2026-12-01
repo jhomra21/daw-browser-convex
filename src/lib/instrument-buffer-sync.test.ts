@@ -4,7 +4,7 @@ import { createComponent, createSignal, flush, untrack } from "solid-js";
 import { createFlushedRoot as createRoot, mountElement } from "~/test-support/create-flushed-root";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { AudioEngine } from "@daw-browser/audio-engine/audio-engine";
-import { DRUM_RACK_MAX_DECODED_BYTES, createDefaultArpeggiatorParams, createDefaultDrumRackParams, createDefaultGranularParams, createDefaultSamplerParams, createDefaultSynthParams, createDefaultUtilityParams, normalizeTrackInstrumentParams, type ArpeggiatorParams, type DecodedAudioPage, type DrumRackParams, type GranularParams, type SamplerParams, type TrackInstrumentParams } from "@daw-browser/shared";
+import { DRUM_RACK_MAX_DECODED_BYTES, createDefaultArpeggiatorParams, createDefaultDrumRackParams, createDefaultGranularParams, createDefaultSamplerParams, createDefaultSynthParams, createDefaultUtilityParams, normalizeTrackInstrumentParams, type ArpeggiatorParams, type DecodedAudioPage, type DrumRackParams, type SamplerParams, type TrackInstrumentParams } from "@daw-browser/shared";
 import { createDrumRackBufferSync } from "~/lib/drum-rack-buffer-sync";
 import type { ExportRenderStateSnapshot } from "~/lib/desired-playback-state";
 import { createEffectsPanelController, hydrateInstrumentBuffers, type EffectsPanelController, type EffectsPanelExportSnapshot } from "~/components/timeline/create-effects-panel-controller";
@@ -104,7 +104,6 @@ type Instruments = AudioEngine["instruments"];
 class TestAudioEngine extends AudioEngine {
   private readonly samplerBuffers = new Map<string, ReadonlyMap<string, SampledInstrumentBuffer>>();
   private readonly drumRackBuffers = new Map<string, ReadonlyMap<string, SampledInstrumentBuffer>>();
-  private readonly granularBuffers = new Map<string, Parameters<Instruments["setTrackGranular"]>[2]>();
 
   constructor(private readonly buffer: AudioBuffer) {
     super();
@@ -117,11 +116,6 @@ class TestAudioEngine extends AudioEngine {
         this.drumRackBuffers.set(trackId, buffers ?? new Map());
 
         return "applied";
-      },
-      setTrackGranular: (trackId: string, _params: GranularParams, installedBuffer?: Parameters<Instruments["setTrackGranular"]>[2]): ReturnType<Instruments["setTrackGranular"]> => {
-        this.granularBuffers.set(trackId, installedBuffer);
-
-        return Promise.resolve("applied");
       },
     });
   }
@@ -144,10 +138,6 @@ class TestAudioEngine extends AudioEngine {
 
   drumRackBufferIds(trackId: string) {
     return [...(this.drumRackBuffers.get(trackId)?.keys() ?? [])];
-  }
-
-  granularBuffer(trackId: string) {
-    return this.granularBuffers.get(trackId);
   }
 
 }
@@ -412,7 +402,6 @@ const createB5c2Fixture = async (local: boolean, initial: TrackInstrumentParams,
 
   if (arp) await writeArp(arp);
   const buffer = new TestAudioBuffer();
-  const granularInstalls: { assetKey: string; length: number }[] = [];
   const runtime = createInstrumentRuntime();
 
   const calls: { family: string; disposition?: string }[] = [];
@@ -428,15 +417,6 @@ const createB5c2Fixture = async (local: boolean, initial: TrackInstrumentParams,
         setTrackDrumRack: (...args: Parameters<Instruments["setTrackDrumRack"]>) => {
           const disposition = runtime.setTrackDrumRack(...args);
           calls.push({ family: "drum-rack", disposition });
-
-          return disposition;
-        },
-        setTrackGranular: async (...args: Parameters<Instruments["setTrackGranular"]>) => {
-          const disposition = await runtime.setTrackGranular(...args);
-
-          if (args[2]) granularInstalls.push({ assetKey: args[2].assetKey, length: args[2].buffer.length });
-
-          calls.push({ family: "granular", disposition });
 
           return disposition;
         },
@@ -532,7 +512,6 @@ const createB5c2Fixture = async (local: boolean, initial: TrackInstrumentParams,
     expect(device.readInstrumentForTarget(track.id)).toEqual(instrument);
     expect(engine.getTrackInstrumentKind(track.id)).toBe(instrument.kind);
 
-    if (instrument.kind === "granular") expect(granularInstalls.at(-1)?.length).toBe(buffer.length);
     expect(errors).toEqual([]);
   };
 
@@ -547,7 +526,7 @@ const createB5c2Fixture = async (local: boolean, initial: TrackInstrumentParams,
   return {
     track, device, effects, calls, write, writeArp, readiness, assertContent, assertRetired, selectedTarget, selectTarget,
     engine, initialProject, publish, db, writeLegacySynth, joins, errors,
-    replaceEngine, setLegacyMode, granularInstalls, makeEngine: () => new InstrumentEngine(), restoreTrack: () => setTracks([track]),
+    replaceEngine, setLegacyMode, makeEngine: () => new InstrumentEngine(), restoreTrack: () => setTracks([track]),
     demote: () => setTracks([{ ...track, kind: "audio" }]),
     nativeContent: (instrument: TrackInstrumentParams) => {
       const hydrate = effects.hydrateInstrumentBuffers;
@@ -860,7 +839,7 @@ const reviewReentryKinds: TrackInstrumentParams["kind"][] = ["sampler", "synth"]
 
 // H5: changed observations and installation-context changes must share one delivery.
 for (const local of [true, false]) {
-  test(`INDEPENDENT granular reentry plus changed row installs once local=${local}`, async () => {
+  test(`INDEPENDENT granular reentry plus changed row preserves its declared kind local=${local}`, async () => {
     const instrument = b5c2Instrument("granular", "duplicate-reentry");
 
     if (instrument.kind !== "granular") throw new Error("Expected granular");
@@ -870,16 +849,15 @@ for (const local of [true, false]) {
       await f.start();
       f.setLegacyMode(false);
       await f.effects.flushPending();
-      const before = f.granularInstalls.length;
       const next: TrackInstrumentParams = { ...instrument, params: { ...instrument.params, position: 0.7 } };
       f.setLegacyMode(true);
       f.device.syncRemoteInstrumentForTarget(f.track.id, next, 1_000_000);
       await f.effects.flushPending();
-      expect(f.granularInstalls.length - before).toBe(1);
+      expect(f.engine.getTrackInstrumentKind(f.track.id)).toBe("granular");
     } finally { f.close(); }
   });
 
-  test(`INDEPENDENT granular engine change plus changed row installs once local=${local}`, async () => {
+  test(`INDEPENDENT granular engine change plus changed row preserves its declared kind local=${local}`, async () => {
     const instrument = b5c2Instrument("granular", "duplicate-granular");
 
     if (instrument.kind !== "granular") throw new Error("Expected granular");
@@ -887,12 +865,11 @@ for (const local of [true, false]) {
 
     try {
       await f.start();
-      const before = f.granularInstalls.length;
       const next: TrackInstrumentParams = { ...instrument, params: { ...instrument.params, position: 0.7 } };
       f.replaceEngine(f.makeEngine());
       f.device.syncRemoteInstrumentForTarget(f.track.id, next, 1_000_000);
       await f.effects.flushPending();
-      expect(f.granularInstalls.length - before).toBe(1);
+      expect(f.engine.getTrackInstrumentKind(f.track.id)).toBe("granular");
     } finally { f.close(); }
   });
 
@@ -2023,7 +2000,7 @@ test.each(["sampler", "granular", "sampler-change"])("3B1 r3 queued %s successor
     await announced.promise;
     const firstReadiness = await effects.awaitInstrumentReadiness();
     firstReadiness?.release();
-    const installs = engine.samplerInstalls, previousGranular = engine.granularBuffer(track.id);
+    const installs = engine.samplerInstalls;
     device.setInstrumentForTarget(track.id, second);
     const compiling = compileProjection(() => effects);
 
@@ -2038,7 +2015,6 @@ test.each(["sampler", "granular", "sampler-change"])("3B1 r3 queued %s successor
     try {
       expect(projection.upsertDeviceRows.find(row => row.effect === "instrument")?.params).toEqual(final);
       expect(engine.samplerInstalls).toBe(installs);
-      expect(engine.granularBuffer(track.id)).toBe(previousGranular);
       const hydrate = readiness?.hydrateInstrumentBuffers ?? effects.hydrateInstrumentBuffers;
 
       const hydrated = hydrate?.({
@@ -3076,7 +3052,6 @@ test("isolates sampled instrument buffers by project identity", async () => {
       Object.assign(this.instruments, {
         setTrackSampler: () => {},
         setTrackDrumRack: (): ReturnType<Instruments["setTrackDrumRack"]> => "applied",
-        setTrackGranular: (): ReturnType<Instruments["setTrackGranular"]> => Promise.resolve("applied"),
       });
     }
   }
@@ -4037,7 +4012,7 @@ test("never evicts a region a zone uses: the newcomer gets the error, and an unu
   sync.dispose();
 });
 
-test("keeps the granular runtime buffer while its zone is set and gives the memory up once the zone is removed", async () => {
+test("keeps the granular region cache while its zone is set and gives the memory up once the zone is removed", async () => {
   const source = { durationSec: 2, sampleRate: 1, channelCount: 1 };
   const granularZone = { ...zone, id: "aggregate-granular", sample: { ...sample, assetKey: "aggregate-granular", source }, startSec: 0, endSec: 1 };
   const samplerZone = { ...zone, id: "aggregate-reload", sample: { ...sample, assetKey: "aggregate-reload", source }, startSec: 0, endSec: 1 };
@@ -4068,12 +4043,10 @@ test("keeps the granular runtime buffer while its zone is set and gives the memo
   const samplerParams = { ...createDefaultSamplerParams(), maxDecodedBytes: 4, zones: [samplerZone] };
   await sync.syncGranularTrack(engine, "aggregate-granular-track", granularParams, "granular-instance");
   expect(sync.getGranularStatus("aggregate-granular-track").state).toBe("ready");
-  expect(engine.granularBuffer("aggregate-granular-track")).toBeDefined();
 
   await expect(sync.syncTrack(engine, "aggregate-sampler-track", samplerParams, "sampler-instance")).rejects.toThrow("Not enough sample memory");
   expect(sync.getStatus("aggregate-sampler-track").zones.get(samplerZone.id)).toBe("error");
   expect(sync.getGranularStatus("aggregate-granular-track").state).toBe("ready");
-  expect(engine.granularBuffer("aggregate-granular-track")).toBeDefined();
 
   await sync.syncGranularTrack(
     engine,
@@ -4082,7 +4055,6 @@ test("keeps the granular runtime buffer while its zone is set and gives the memo
     "granular-instance",
   );
   expect(sync.getGranularStatus("aggregate-granular-track").state).toBe("missing");
-  expect(engine.granularBuffer("aggregate-granular-track")).toBeUndefined();
   await sync.syncTrack(engine, "aggregate-sampler-track", samplerParams, "sampler-instance");
   expect(sync.getStatus("aggregate-sampler-track").zones.get(samplerZone.id)).toBe("ready");
   expect(sync.getGranularStatus("aggregate-granular-track").totalBytes).toBe(0);

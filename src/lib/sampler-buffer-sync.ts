@@ -183,7 +183,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     const engine = granularEnginesByTrack.get(trackId)
     const config = granularConfigs.get(trackId)
 
-    if (engine && config) void engine.instruments.setTrackGranular(trackId, config.params, undefined, config.instanceId).catch(() => undefined)
+    if (engine && config) engine.setTrackInstrument(trackId, { instrument: { kind: 'granular', params: config.params } })
   }
 
   const handleCacheEviction = (
@@ -770,7 +770,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
       granularStates.set(trackId, 'missing')
       notify()
 
-      return engine.instruments.setTrackGranular(trackId, params, undefined, instanceId)
+      return engine.setTrackInstrument(trackId, { instrument: { kind: 'granular', params } })
     }
 
     const region = regionForZone(zone)
@@ -803,12 +803,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
       // granular worklet sample under the portable limit on this explicit path.
       const disposition = options.nativeAudio?.()
         ? 'dropped'
-        : await engine.instruments.setTrackGranular(
-          trackId,
-          params,
-          value ? withSampledInstrumentIdentity(value, sampledInstrumentRegionIdentity(zone.sample, region)) : undefined,
-          instanceId,
-        )
+        : engine.setTrackInstrument(trackId, { instrument: { kind: 'granular', params, instanceId } })
 
       if (abortController.signal.reason instanceof SampledInstrumentSyncSupersededError) {
         throw abortController.signal.reason

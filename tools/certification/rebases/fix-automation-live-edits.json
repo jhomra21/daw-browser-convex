@@ -1,0 +1,515 @@
+{
+ "name": "fix-automation-live-edits",
+ "sequence": 161,
+ "createdAt": "2026-12-01T19:52:11.719Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/hooks/useTimelinePlayback.test.ts",
+   "from": "c559bff746cb73dc9e2e4ad6266d08f8a638cc471da3c8a41de5a65fca76fb36",
+   "to": "ad1e2725074d6debe590f0f666b30bb27e735c241b390e7108caf77a9813c9f4"
+  },
+  {
+   "file": "src/lib/portable-browser-playback-controller.test.ts",
+   "from": "6350dce9b7bbc4eda7d5900f629aa62dbef738d6f25dbd2ffeb2281c1ddd9daf",
+   "to": "61c2b29089ed0f7d434093821d4c30210d2e20589ab4ad7d5c6ccc3027d1e109"
+  },
+  {
+   "file": "src/lib/portable-browser-playback-controller.ts",
+   "from": "34917a0c56fb75c3afd6b708947f7809a2fd2fe176456a671ca430e4c4ddff33",
+   "to": "f4ba87ecc449490a14f41ee11ecaeddb6945934cd21043d0f59edb2a552a18da"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 466,
+   "new": 473
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-portable",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 141,
+   "new": 147
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:portable",
+    "expect",
+    "counts",
+    "fail"
+   ],
+   "old": 44,
+   "new": 45
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:portable",
+    "expect",
+    "fails"
+   ],
+   "old": [
+    "B6f5 D6 an adoption during portable recording keeps the take and its capture blocks continuous",
+    "B6f5 R2 a live send crossing an adoption publish never faults the session",
+    "B6f5 R6 a schedule refresh after an adoption continues the adopted revision",
+    "B6f5 a playing portable session adopts a mixer edit on the same session and follows it",
+    "B6f5 a refused adoption answers failed and keeps the session revision; a MIDI clip edit is adopted at a seam",
+    "B6f5 adoptions coalesce to one in flight and one queued that carries the newest edit",
+    "B6f5 the adoption seam adapts to the round trips of recent adoptions, clamps, and a late publish moves the next seam later",
+    "C9a-1 an adoption ships the sources compiled at its seam with the publish; a clip after the seam is the source the start scheduled",
+    "C9a-2 the preparations of the old sources are released once the position reaches the seam, the candidate's stay, and teardown releases all",
+    "C9a-3 a refused publish keeps the old sources and their preparations, and a resubmit reuses the candidate preparations it still matches",
+    "C9a-4 the candidate preparations a failed attempt kept are released when the desired state changes",
+    "C9a-5 the candidate preparations are released when the resubmits run out, and when the session is torn down",
+    "W-C9-asset-6 a Drum Rack pad sample swapped while a note is held registers the asset before the publish and is adopted without a rebuild",
+    "W-C9-asset-7 a Granular sample changed, and a Granular track added and deleted, while playing are adopted with the asset registered before the publish",
+    "W-C9-fx-1 an effect inserted beside a delaying effect it keeps while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1 an effect inserted while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1 an effect moved while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1 an effect removed while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1 an effect replaced while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1p an effect inserted beside a delaying effect it keeps on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-1p an effect inserted on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-1p an effect moved on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-1p an effect removed on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-1p an effect replaced on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-4 an effect that delays the signal inserted, removed, replaced or moved is adopted with one publish",
+    "W-C9-fx-6 a removal refused by ghost capacity is retried after one position report and adopted",
+    "W-C9-inst-1 a instance replacement of the instrument while a note is held is adopted: released on the old voice at the seam, started on the new instrument",
+    "W-C9-inst-1 a kind replacement of the instrument while a note is held is adopted: released on the old voice at the seam, started on the new instrument",
+    "W-C9-inst-1p a instance replacement of the instrument on a paused session is adopted in place with the seam at the position",
+    "W-C9-inst-1p a kind replacement of the instrument on a paused session is adopted in place with the seam at the position",
+    "W-C9-inst-6 a replacement refused by blend capacity is retried after one position report and adopted",
+    "W-C9-keeps-1 a held note of an instrument whose sample changed is released at the seam and started again there",
+    "W-C9-keeps-2 a held note of an instrument that did not change keeps its voice through an edit elsewhere",
+    "W-C9-proc-1 a processor parameter the live path does not take is adopted in place, playing and paused, with the new state in the published graph",
+    "W-C9-proc-2 a Spectral fftSize change is adopted in place with one publish and the new size in the published graph",
+    "W-C9-track-1 an audio track added while playing is adopted: its node is published, its asset registered first, its clip starts at the seam",
+    "W-C9-track-2 a MIDI track added while playing is adopted: its note that spans the seam starts there and the held note elsewhere keeps its voice",
+    "W-C9-track-3 an audio track deleted while playing leaves no source or node, and its asset is released once the position reaches the seam",
+    "W-C9-track-4 the held note of a deleted MIDI track gets no note-off: its node is not in the candidate and the core ghost ends the voice",
+    "W-C9-track-5 a reorder is the session's own graph again: unchanged, nothing published, and the next edit keeps the node order",
+    "W-C9-track-6 a track added and then deleted on a paused session is adopted in place with the seam at the position",
+    "W-C9-track-7 a track added or deleted where a latency-bearing effect gives routes a delay is adopted with one publish",
+    "W-C9-track-R a track added and deleted during a take is adopted and the take goes on",
+    "W-FB-1 a refused publish and uncarried content answer failed, a missing fingerprint answers unavailable, never a rebuild"
+   ],
+   "new": [
+    "B6f5 D6 an adoption during portable recording keeps the take and its capture blocks continuous",
+    "B6f5 R2 a live send crossing an adoption publish never faults the session",
+    "B6f5 R6 a schedule refresh after an adoption continues the adopted revision",
+    "B6f5 a playing portable session adopts a mixer edit on the same session and follows it",
+    "B6f5 a refused adoption answers failed and keeps the session revision; a MIDI clip edit is adopted at a seam",
+    "B6f5 adoptions coalesce to one in flight and one queued that carries the newest edit",
+    "B6f5 the adoption seam adapts to the round trips of recent adoptions, clamps, and a late publish moves the next seam later",
+    "C9a-1 an adoption ships the sources compiled at its seam with the publish; a clip after the seam is the source the start scheduled",
+    "C9a-2 the preparations of the old sources are released once the position reaches the seam, the candidate's stay, and teardown releases all",
+    "C9a-3 a refused publish keeps the old sources and their preparations, and a resubmit reuses the candidate preparations it still matches",
+    "C9a-4 the candidate preparations a failed attempt kept are released when the desired state changes",
+    "C9a-5 the candidate preparations are released when the resubmits run out, and when the session is torn down",
+    "W-C9-asset-6 a Drum Rack pad sample swapped while a note is held registers the asset before the publish and is adopted without a rebuild",
+    "W-C9-asset-7 a Granular sample changed, and a Granular track added and deleted, while playing are adopted with the asset registered before the publish",
+    "W-C9-fx-1 an effect inserted beside a delaying effect it keeps while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1 an effect inserted while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1 an effect moved while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1 an effect removed while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1 an effect replaced while playing is adopted in place: one publish, nothing disposed, the new chain",
+    "W-C9-fx-1p an effect inserted beside a delaying effect it keeps on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-1p an effect inserted on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-1p an effect moved on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-1p an effect removed on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-1p an effect replaced on a paused session is adopted in place with the seam at the position",
+    "W-C9-fx-4 an effect that delays the signal inserted, removed, replaced or moved is adopted with one publish",
+    "W-C9-fx-6 a removal refused by ghost capacity is retried after one position report and adopted",
+    "W-C9-inst-1 a instance replacement of the instrument while a note is held is adopted: released on the old voice at the seam, started on the new instrument",
+    "W-C9-inst-1 a kind replacement of the instrument while a note is held is adopted: released on the old voice at the seam, started on the new instrument",
+    "W-C9-inst-1p a instance replacement of the instrument on a paused session is adopted in place with the seam at the position",
+    "W-C9-inst-1p a kind replacement of the instrument on a paused session is adopted in place with the seam at the position",
+    "W-C9-inst-6 a replacement refused by blend capacity is retried after one position report and adopted",
+    "W-C9-keeps-1 a held note of an instrument whose sample changed is released at the seam and started again there",
+    "W-C9-keeps-2 a held note of an instrument that did not change keeps its voice through an edit elsewhere",
+    "W-C9-proc-1 a processor parameter the live path does not take is adopted in place, playing and paused, with the new state in the published graph",
+    "W-C9-proc-2 a Spectral fftSize change is adopted in place with one publish and the new size in the published graph",
+    "W-C9-track-1 an audio track added while playing is adopted: its node is published, its asset registered first, its clip starts at the seam",
+    "W-C9-track-2 a MIDI track added while playing is adopted: its note that spans the seam starts there and the held note elsewhere keeps its voice",
+    "W-C9-track-3 an audio track deleted while playing leaves no source or node, and its asset is released once the position reaches the seam",
+    "W-C9-track-4 the held note of a deleted MIDI track gets no note-off: its node is not in the candidate and the core ghost ends the voice",
+    "W-C9-track-5 a reorder is the session's own graph again: unchanged, nothing published, and the next edit keeps the node order",
+    "W-C9-track-6 a track added and then deleted on a paused session is adopted in place with the seam at the position",
+    "W-C9-track-7 a track added or deleted where a latency-bearing effect gives routes a delay is adopted with one publish",
+    "W-C9-track-R a track added and deleted during a take is adopted and the take goes on",
+    "W-FB-1 a refused publish and uncarried content answer failed, a missing fingerprint answers unavailable, never a rebuild",
+    "removing an instrument lane returns its parameter to the knob value at the adoption seam, in the worklet"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 168,
+   "new": 174
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "expect",
+    "counts",
+    "fail"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "expect",
+    "fails"
+   ],
+   "old": [
+    "B6f5 D6 an adoption during portable recording keeps the take and its capture blocks continuous",
+    "B6f5 step5b R6 a recording refresh after a structural edit skips without a fault and the follow adopts it during the take",
+    "C9a-2 the preparations of the old sources are released once the position reaches the seam, the candidate's stay, and teardown releases all",
+    "C9a-3 a refused publish keeps the old sources and their preparations, and a resubmit reuses the candidate preparations it still matches",
+    "W-C9-asset-1 a clip asset swapped while playing is registered and paged before the publish; the old one is released once the position reaches the seam",
+    "W-C9-asset-2 a release answered asset-in-use is asked again at the next position report until the core lets go",
+    "W-C9-asset-2 a thrown asset release remains due for the next position report",
+    "W-C9-asset-3 a refused publish keeps the registered asset for the resubmit, which registers nothing again",
+    "W-C9-asset-6 a Drum Rack pad sample swapped while a note is held registers the asset before the publish and is adopted without a rebuild",
+    "W-C9-asset-7 a Granular sample changed, and a Granular track added and deleted, while playing are adopted with the asset registered before the publish",
+    "W-C9-clip-R an audio clip move during a take is adopted and the take refresh schedules the moved clip once",
+    "W-C9-track-3 an audio track deleted while playing leaves no source or node, and its asset is released once the position reaches the seam",
+    "W-C9-warp-1 a tempo edit with a Stretch clip prepares its artifact at the new tempo before the publish and releases the old leases after the seam",
+    "W-C9-warp-2 a publish that answers late is retried on the Stretch artifact the first attempt prepared, which nothing prepares again",
+    "W-C9-warp-4 warp turned on or off while playing swaps the ordinary asset and the Stretch artifact at the seam",
+    "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
+    "W-F20e toggling the loop while playing keeps the session, continues linearly and keeps a passed loop off"
+   ],
+   "new": [
+    "B6f5 D6 an adoption during portable recording keeps the take and its capture blocks continuous",
+    "B6f5 step5b R6 a recording refresh after a structural edit skips without a fault and the follow adopts it during the take",
+    "C9a-2 the preparations of the old sources are released once the position reaches the seam, the candidate's stay, and teardown releases all",
+    "C9a-3 a refused publish keeps the old sources and their preparations, and a resubmit reuses the candidate preparations it still matches",
+    "W-C9-asset-1 a clip asset swapped while playing is registered and paged before the publish; the old one is released once the position reaches the seam",
+    "W-C9-asset-2 a release answered asset-in-use is asked again at the next position report until the core lets go",
+    "W-C9-asset-2 a thrown asset release remains due for the next position report",
+    "W-C9-asset-3 a refused publish keeps the registered asset for the resubmit, which registers nothing again",
+    "W-C9-asset-6 a Drum Rack pad sample swapped while a note is held registers the asset before the publish and is adopted without a rebuild",
+    "W-C9-asset-7 a Granular sample changed, and a Granular track added and deleted, while playing are adopted with the asset registered before the publish",
+    "W-C9-clip-R an audio clip move during a take is adopted and the take refresh schedules the moved clip once",
+    "W-C9-track-3 an audio track deleted while playing leaves no source or node, and its asset is released once the position reaches the seam",
+    "W-C9-warp-1 a tempo edit with a Stretch clip prepares its artifact at the new tempo before the publish and releases the old leases after the seam",
+    "W-C9-warp-2 a publish that answers late is retried on the Stretch artifact the first attempt prepared, which nothing prepares again",
+    "W-C9-warp-4 warp turned on or off while playing swaps the ordinary asset and the Stretch artifact at the seam",
+    "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
+    "W-F20e toggling the loop while playing keeps the session, continues linearly and keeps a passed loop off",
+    "W-R7 an adoption that shortens the window while recording does not make the refresh schedule a source twice"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 178,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 183,
+   "new": 190
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 184,
+   "new": 191
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 183,
+   "new": 190
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 180,
+   "new": 187
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 179,
+   "new": 186
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 182,
+   "new": 189
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 165,
+   "new": 172
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 185,
+   "new": 192
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 170,
+   "new": 177
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "8a0744248829dccade409e9b7e8cd6691e9835a0",
+   "gitStatusSha256": "924d6c5fe5e9030997a8e36f0f19b8305897b31bc2844060e9d0b2b1ceee8cce",
+   "expectationsSha256": "b38b18b00e45a4522dc03f3ec88b1e2b817ed270ef8509f90a70cceabbe3c219",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "b38b18b00e45a4522dc03f3ec88b1e2b817ed270ef8509f90a70cceabbe3c219",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/fal2-bless/live",
+   "resultSha256": "292f19194f22f3ca471d0dc342b1710edf0e083be640400f8cfe3f8fdd5e34b4",
+   "seconds": 1600.0459841670001,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

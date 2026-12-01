@@ -2,7 +2,7 @@
 // the product uses, with the PCM assets the state refers to.
 import { synthParameterRegistry } from '../../packages/audio-core-contract/src'
 import { compilePortableDrumRackConfiguration, compilePortableGranularConfiguration, compilePortableSamplerConfiguration, compilePortableSynthConfiguration } from '../../packages/audio-engine/src/portable-session-compiler'
-import type { PortableAssetRegistryInput } from '../../packages/audio-engine/src/portable-session-compiler'
+import type { PortableAssetRegistryInput } from '../../packages/audio-engine/src/portable-session-types'
 import { assignSampleToDrumRackPad, createDefaultDrumRackParams } from '../../packages/shared/src/drum-rack-params'
 import type { DrumRackPadParams, DrumRackPadSample } from '../../packages/shared/src/drum-rack-params'
 import { createDefaultGranularParams } from '../../packages/shared/src/granular-params'

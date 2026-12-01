@@ -1,5 +1,6 @@
 import type { AudioAssetRef, PlanarPcm } from "@daw-browser/audio-core-contract"
-import type { PreparedPortableSession, PortableAssetRegistryInput } from "@daw-browser/audio-engine/portable-session-compiler"
+import type { PreparedPortableSession } from "@daw-browser/audio-engine/portable-session-compiler"
+import type { PortableAssetRegistryInput } from "@daw-browser/audio-engine/portable-session-types"
 import { portableWasmPagedMaxChannels } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { compilePreparedPortableLiveSession } from "~/lib/portable-live-session"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"

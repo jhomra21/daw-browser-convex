@@ -43,6 +43,7 @@
     "./portable-clip-projector": "./src/portable-clip-projector.ts",
     "./portable-export-snapshot": "./src/portable-export-snapshot.ts",
     "./portable-session-compiler": "./src/portable-session-compiler.ts",
+    "./portable-session-types": "./src/portable-session-types.ts",
     "./portable-stretch-preparation": "./src/portable-stretch-preparation.ts",
     "./portable-stretch-paging": "./src/portable-stretch-paging.ts",
     "./native-stretch-preparation": "./src/native-stretch-preparation.ts",

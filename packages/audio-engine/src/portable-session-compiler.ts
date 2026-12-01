@@ -7,12 +7,8 @@ import {
   samplerParameterRegistry,
   type AudioAssetRef,
   type AudioCoreGraphSnapshot,
-  type AudioCoreDrumRackState,
-  type AudioCoreGranularState,
   type AudioCoreMixerState,
   type AudioCoreSampleZone,
-  type AudioCoreSamplerState,
-  type AudioCoreSynthState,
 } from '../../audio-core-contract/src/index'
 import {
   drumRackGainFromDb,
@@ -21,14 +17,12 @@ import {
   normalizeSamplerParams,
   samplerFilterQFromResonance,
   MAX_SAMPLED_INSTRUMENT_VOICES,
-  type AutomationEnvelope,
   type DrumRackParams,
   type GranularParams,
   type SamplerParams,
   type SynthParamsInput,
   type TrackInstrumentParams,
 } from '@daw-browser/shared'
-import type { AudioAssetHandle } from './audio-asset-types'
 import {
   portableWasmMaxAssets,
   portableWasmMaxGraphEdges,
@@ -40,7 +34,6 @@ import {
 import { portableWasmCapabilityMatrix } from './backends/portable-wasm-capabilities'
 import type { ExportFx } from './export-types'
 import { compilePortableSynthState, createPortableGraphSnapshot } from './mixer/graph-contract'
-import type { ResolvedMixerGraph } from './mixer/types'
 import type { ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
 import {
   assertPortableFrameSchedule,
@@ -55,67 +48,20 @@ import type { PortablePreparedStretchAsset } from './portable-stretch-preparatio
 import type { PortablePagedStretchAsset } from './portable-stretch-paging'
 import { resolveGraphProcessor } from './mixer/resolve-graph-processor'
 import type { LoopTransport } from './loop-frame-schedule'
-
-export type PortableSynthConfiguration = {
-  nodeId: string
-  instanceId: string
-  state: AudioCoreSynthState
-  /** @deprecated Use state; retained as an identity alias for existing callers. */
-  values: AudioCoreSynthState
-}
-
-export type PortableSessionCompilerInput = {
-  mixer: ResolvedMixerGraph
-  fx: ExportFx
-  automationEnvelopes: readonly AutomationEnvelope[]
-  assetRegistry?: PortableAssetRegistryInput
-}
-
-/**
- * Engine-owned registration facts. Browser state identifies an asset by its
- * project asset key; only an already-registered portable identity may enter
- * the portable instrument ABI.
- */
-export type PortableAssetRegistryEntry = {
-  projectAssetId: string
-  portableAssetId: string
-  projectGeneration: number
-  handle: AudioAssetHandle
-  decoded: {
-    sampleRateHz: number
-    channelCount: number
-    frameCount: number
-  }
-}
-
-export type PortableAssetRegistryInput = {
-  projectGeneration: number
-  assets: readonly PortableAssetRegistryEntry[]
-  unavailableProjectAssetIds?: readonly string[]
-}
+import type {
+  PortableAssetRegistryEntry,
+  PortableAssetRegistryInput,
+  PortableDrumRackConfiguration,
+  PortableGranularConfiguration,
+  PortableSamplerConfiguration,
+  PortableSessionCompilerInput,
+  PortableSynthConfiguration,
+} from './portable-session-types'
 
 type PortableAssetRegistry = {
   assets: ReadonlyMap<string, PortableAssetRegistryEntry>
   unavailableProjectAssetIds: ReadonlySet<string>
   errors: readonly string[]
-}
-
-export type PortableSamplerConfiguration = {
-  nodeId: string
-  instanceId: string
-  state: AudioCoreSamplerState
-}
-
-export type PortableDrumRackConfiguration = {
-  nodeId: string
-  instanceId: string
-  state: AudioCoreDrumRackState
-}
-
-export type PortableGranularConfiguration = {
-  nodeId: string
-  instanceId: string
-  state: AudioCoreGranularState
 }
 
 const positiveSafeInteger = (value: number) => Number.isSafeInteger(value) && value > 0

@@ -2,7 +2,8 @@ import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
 import { isAudioCoreSamplerInstrumentState } from '@daw-browser/audio-core-contract'
-import { compilePortableSamplerConfiguration, type PortableAssetRegistryInput } from '@daw-browser/audio-engine/portable-session-compiler'
+import { compilePortableSamplerConfiguration } from '@daw-browser/audio-engine/portable-session-compiler'
+import type { PortableAssetRegistryInput } from '@daw-browser/audio-engine/portable-session-types'
 import type { SampledInstrumentBuffer } from '@daw-browser/audio-engine/sampled-instrument-region'
 import {
   applySamplerZoneEdit, createDefaultSamplerParams, INSTRUMENT_CONTRACTS, INSTRUMENT_PARAMS_VERSION, migrateEffectRowParams,

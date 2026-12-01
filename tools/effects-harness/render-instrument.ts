@@ -2,7 +2,7 @@
 // graph with the instrument node, receives registered PCM assets, a note schedule and live parameter events, and renders 128-frame blocks.
 import { mixerParameterRegistry } from '../../packages/audio-core-contract/src'
 import type { AudioCoreGraphSnapshot, AudioCoreInstrumentState } from '../../packages/audio-core-contract/src'
-import type { PortableExpressionKind, PortableFrameScheduleEvent, PortableInstrumentTarget } from '../../packages/audio-engine/src/portable-frame-scheduling'
+import type { PortableExpressionKind, PortableFrameSchedule, PortableFrameScheduleEvent, PortableInstrumentTarget } from '../../packages/audio-engine/src/portable-frame-scheduling'
 import type { PortableWasmControlMessage, PortableWasmInstrumentEvent } from '../../packages/audio-engine/src/portable-wasm-protocol'
 import { processorContractHash } from '../../packages/audio-core-contract/src/generated/processor-contract-metadata'
 import { wasmPath } from './render-wasm'
@@ -39,6 +39,8 @@ export type InstrumentRenderOptions = {
   transportRunning?: boolean
   /** Stops and restarts the transport at `frame` (a multiple of the 128-frame block): a new epoch, and `schedule` played from its frame 0. */
   restart?: { frame: number; schedule: readonly PortableFrameScheduleEvent[] }
+  /** Installs each schedule at the first block boundary at or after its time origin, as a refresh does while the transport runs. */
+  refills?: readonly PortableFrameSchedule[]
 }
 
 type HostMessage = { type: string; result?: string; code?: string }
@@ -152,6 +154,12 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
         version: protocolVersion, type: 'install-schedule', requestId: 21,
         schedule: { revision: 1, transportEpoch: 2, sampleRateHz: rate, bpm: 120, timeOrigin: { timelineSec: 0, frame: 0 }, events: options.restart.schedule.map((event, index) => ({ ...event, sequence: index + 1 })) },
       })
+      expectReply('schedule-installed', 'installed')
+    }
+
+    for (const refill of options.refills ?? []) {
+      if (refill.timeOrigin.frame < offset || refill.timeOrigin.frame >= offset + blockFrames) continue
+      host.handleMessage({ version: protocolVersion, type: 'install-schedule', requestId: 30 + offset, schedule: { ...refill, transportEpoch: epoch, revision: 1 } })
       expectReply('schedule-installed', 'installed')
     }
 

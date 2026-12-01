@@ -18,6 +18,9 @@ import {
   createDefaultSynthParams,
   createDefaultUtilityParams,
   mergeSynthParams,
+  automationTargetKey,
+  synthAutomationKey,
+  type AutomationEnvelope,
   type DrumRackPadSample,
   type SamplerZone,
   type SynthParamsUpdate,
@@ -43,6 +46,9 @@ import {
 import type { PortableWasmBackendSelection, PortableWasmPlaybackSession } from '@daw-browser/audio-engine/wasm-audio-worklet-backend'
 import { portableWasmPagedPreparationCount } from '@daw-browser/audio-engine/wasm-audio-worklet-backend'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { rms } from '../../tools/effects-harness/dsp'
+import { instruments } from '../../tools/effects-harness/instruments'
+import { renderInstrument } from '../../tools/effects-harness/render-instrument'
 import type { LivePlaybackSnapshot, LivePlaybackTransport } from '~/lib/live-playback-snapshot'
 import { createPortableBrowserPlaybackController, type PortableAdoptionResult } from '~/lib/portable-browser-playback-controller'
 
@@ -3050,11 +3056,11 @@ test('W-E5-11 a tempo edit that makes the window exceed the install limit shrink
 
   try {
     expect(await f.controller.start(f.transport)).toBe('started')
-    f.state.bpm = 100
+    f.state.bpm = 240
     const result = await f.adopt(f.noLoop)
     const installed = f.installs.at(-1)
-    expect({ result, firstOverLimit: (f.installs[0]?.events.length ?? 0) > 256, lastFits: (installed?.events.length ?? 0) <= 256, rangeShrunk: (installed?.events.length ?? 0) > 100 })
-      .toEqual({ result: 'adopted', firstOverLimit: true, lastFits: true, rangeShrunk: true })
+    expect({ result, firstFits: (f.installs[0]?.events.length ?? 0) <= 256, lastFits: (installed?.events.length ?? 0) <= 256, rangeShrunk: (installed?.events.length ?? 0) > 100 })
+      .toEqual({ result: 'adopted', firstFits: true, lastFits: true, rangeShrunk: true })
   } finally { f.controller.dispose() }
 })
 
@@ -3750,7 +3756,7 @@ test('W-R7 an adoption that shortens the window while recording does not make th
     f.position(20_000, 1, 1)
     f.state.notes = [...dense.slice(1), w8Note('extra', 3, 0.5)]
     const adopted = await f.adopt(f.noLoop)
-    f.position(300_000, 1, 2)
+    f.position(576_000, 1, 2)
     const refresh = await f.controller.refreshSchedule()
     expect({ adopted, refresh, faults: f.faults,
       audioSources: f.scheduledSources.at(-1)?.filter((source) => source.startFrame === 960_000).length })
@@ -5128,5 +5134,123 @@ test('a forced release drops a live note whose note-on has not been sent yet', a
     await Bun.sleep(0)
     await Bun.sleep(0)
     expect(f.flat()).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+// The worklet refuses a schedule of more than 256 events (installSchedule in daw-portable-audio-core-host-v2.js), so every
+// schedule the controller installs, at startup and at each refill, has to fit that.
+const workletScheduleLimit = 256
+
+const budgetCompilation = (input: { noteSeconds: number; rampSeconds?: number }) => {
+  const base = compilation()
+  const sixteenths = Math.round(input.noteSeconds * 8)
+
+  const dense: RuntimeTrack = {
+    ...track,
+    clips: [{ ...track.clips[0], duration: input.noteSeconds, midi: { wave: 'sine', cc: [], mappings: [],
+      notes: Array.from({ length: sixteenths }, (_, index) => ({ id: `n${index}`, beat: index / 4, length: 0.2, pitch: 84 + index % 12, velocity: 0.8 })) } }],
+  }
+
+  const envelope: AutomationEnvelope[] = input.rampSeconds === undefined ? [] : [{
+    id: 'lane', projectId: 'project', target: { kind: 'track', trackId: 'synth' }, updatedAt: 0, enabled: true,
+    parameterId: synthAutomationKey('synth', 'synth:1', 'filter.frequency'),
+    targetKey: automationTargetKey({ kind: 'track', trackId: 'synth' }, synthAutomationKey('synth', 'synth:1', 'filter.frequency')),
+    points: [{ id: 'a', timeSec: 0, value: 8_000, interpolation: 'linear' }, { id: 'b', timeSec: input.rampSeconds, value: 300, interpolation: 'linear' }],
+  }]
+
+  return { ...base, snapshot: { ...base.snapshot, tracks: [dense], mixer: { ...base.snapshot.mixer, graph: resolveLiveMixerGraph([dense], {}), automationEnvelopes: envelope } } }
+}
+
+const budgetFixture = (compiled: ReturnType<typeof budgetCompilation>) => {
+  const calls: string[] = []
+  const installed: PortableFrameSchedule[] = []
+  const faults: string[] = []
+
+  const session = createSession(calls, async (schedule) => {
+    installed.push(schedule)
+
+    if (schedule.events.length > workletScheduleLimit) throw new Error(`The worklet rejected ${schedule.events.length} schedule events.`)
+  })
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async (transport) => ({ ...compiled, snapshot: { ...compiled.snapshot, transport } }),
+    getAudioContext: () => context,
+    backend: { createPlaybackSession: async () => session },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  return { controller, session, installed, faults, transport: compiled.snapshot.transport }
+}
+
+test('a one-second Synth cutoff ramp starts browser playback inside the worklet schedule limit', async () => {
+  const f = budgetFixture(budgetCompilation({ noteSeconds: 1, rampSeconds: 1 }))
+
+  try {
+    expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
+    expect(f.installed.map((schedule) => schedule.events.length).every((count) => count <= workletScheduleLimit)).toBeTrue()
+  } finally { f.controller.dispose() }
+})
+
+test('thirty seconds of sixteenth notes start browser playback inside the worklet schedule limit', async () => {
+  const f = budgetFixture(budgetCompilation({ noteSeconds: 30 }))
+
+  try {
+    expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
+    expect(f.installed.map((schedule) => schedule.events.length).every((count) => count <= workletScheduleLimit)).toBeTrue()
+  } finally { f.controller.dispose() }
+})
+
+// Plays the controller through `seconds` of position reports, refilling as the transport would; returns how many refills it installed.
+const playThrough = async (f: ReturnType<typeof budgetFixture>, seconds: number) => {
+  let refills = 0
+
+  for (let step = 1; step <= seconds * 20; step++) {
+    const frame = step * 0.05 * context.sampleRate
+    f.session.emitPosition(frame, step)
+    const before = f.installed.length
+    expect(await f.controller.refreshSchedule(), f.faults.join('\n')).toBe('started')
+    refills += f.installed.length - before
+    expect(f.installed.at(-1)?.events.at(-1)?.frame ?? 0, `an installed schedule still reaches ahead of ${step * 0.05} s`).toBeGreaterThan(frame)
+  }
+
+  return refills
+}
+
+test('a long ramp over dense notes keeps playing through every refill, each inside the worklet schedule limit', async () => {
+  const f = budgetFixture(budgetCompilation({ noteSeconds: 20, rampSeconds: 5 }))
+
+  try {
+    expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
+    expect(await playThrough(f, 5)).toBeGreaterThan(3)
+    expect(f.installed.map((schedule) => schedule.events.length).every((count) => count <= workletScheduleLimit)).toBeTrue()
+    expect(f.faults).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+test('the refilled windows play the cutoff ramp in the worklet as one schedule would', async () => {
+  const rate = context.sampleRate
+  const f = budgetFixture(budgetCompilation({ noteSeconds: 20, rampSeconds: 5 }))
+
+  try {
+    expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
+    await playThrough(f, 5)
+    const windows = f.installed
+    const toHarness = (schedule: PortableFrameSchedule): PortableFrameSchedule => ({ ...schedule, events: schedule.events.map((event) => ({ ...event, target: { ...event.target, trackId: 'track' } })) })
+    const synth = instruments.synth({ filter: { enabled: true, frequencyHz: 8_000, resonance: 0 }, oscillators: [{ wave: 'sawtooth', level: 1, detuneCents: 0 }, { enabled: false }], ampEnvelope: { attackSec: 0, decaySec: 0, sustain: 1, releaseSec: 0.05 } })
+    const frames = 5 * rate
+    const refilled = (await renderInstrument(synth, rate, { frames, notes: [], schedule: toHarness(windows[0] ?? expect.unreachable()).events, refills: windows.slice(1).map(toHarness) }))[0]
+
+    // The same project with no lane, rendered from the windows' own notes, is the reference the ramp must leave.
+    const flat = windows.map((schedule) => ({ ...schedule, events: schedule.events.filter((event) => event.type !== 'instrument-parameter') }))
+    const unautomated = (await renderInstrument(synth, rate, { frames, notes: [], schedule: toHarness(flat[0] ?? expect.unreachable()).events, refills: flat.slice(1).map(toHarness) }))[0]
+    const level = (signal: Float32Array, fromSec: number, toSec: number) => rms(signal, Math.round(fromSec * rate), Math.round(toSec * rate))
+
+    expect(level(unautomated, 4.5, 4.9)).toBeGreaterThan(0.01)
+    const kept = (fromSec: number, toSec: number) => level(refilled, fromSec, toSec) / level(unautomated, fromSec, toSec)
+
+    expect(kept(0.1, 0.4)).toBeGreaterThan(0.9)
+    expect(kept(2.4, 2.8)).toBeLessThan(kept(0.1, 0.4))
+    expect(kept(4.5, 4.9)).toBeLessThan(0.5 * kept(2.4, 2.8))
   } finally { f.controller.dispose() }
 })

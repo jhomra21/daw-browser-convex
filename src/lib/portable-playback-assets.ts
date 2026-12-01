@@ -189,6 +189,33 @@ export const resolveOrdinaryDescriptors = async (
   return descriptors
 }
 
+// The worklet installs at most this many schedule events at once (installSchedule in daw-portable-audio-core-host-v2.js).
+export const maxScheduleEvents = 256
+export const minScheduleWindowSec = 0.1
+
+/**
+ * `compile` at `horizonSec`, halved until its schedule fits the worklet's event limit. A ramp costs an event every 2.5 ms
+ * and notes cost two each, so a dense window holds less than a quiet one; the refill carries the rest. A compile that is
+ * unsupported is returned as it is.
+ */
+export const fitScheduleWindow = (
+  horizonSec: number,
+  compile: (horizonSec: number) => PreparedPortableSession,
+) => {
+  for (let window = horizonSec; ; window /= 2) {
+    const prepared = compile(window)
+
+    if (!prepared.supported || prepared.schedule.events.length <= maxScheduleEvents) return { prepared, horizonSec: window }
+
+    if (window / 2 < minScheduleWindowSec) {
+      return {
+        prepared: { supported: false, reasons: [`The schedule holds ${prepared.schedule.events.length} events in ${window.toFixed(2)} s, more than the ${maxScheduleEvents} the audio engine takes.`] } satisfies PreparedPortableSession,
+        horizonSec: window,
+      }
+    }
+  }
+}
+
 export const preparedSession = (
   snapshot: LivePlaybackSnapshot,
   sampleRateHz: number,

@@ -141,6 +141,10 @@ if(BUILD_TESTING)
   foreach(group IN ITEMS smoother safety latency delay oversampler adaa filters lfo oscillator)
     add_test(NAME daw-dsp-blocks-${group} COMMAND daw-dsp-blocks-test ${group})
   endforeach()
+  # Synth filter extremes (src/dsp/synth_filter.h), measured on the filter class.
+  add_executable(daw-synth-filter-test tests/synth_filter_test.cpp)
+  target_compile_features(daw-synth-filter-test PRIVATE cxx_std_20)
+  add_test(NAME daw-synth-filter-bandpass COMMAND daw-synth-filter-test bandpass)
   # Auto Filter kernel (src/autofilter_kernel.h). One ctest per measurement group; the executable prints each value.
   add_executable(daw-autofilter-test tests/autofilter_test.cpp)
   target_compile_features(daw-autofilter-test PRIVATE cxx_std_20)

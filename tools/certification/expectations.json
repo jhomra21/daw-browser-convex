@@ -31148,7 +31148,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -31203,7 +31204,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useEffectsPanelAudioSync.test.ts"
@@ -31258,7 +31260,8 @@
     "role": "mutant",
     "control": "ledger:441:control:p1-controller",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -31288,7 +31291,7 @@
      "id": "441-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
+       "file": "src/lib/portable-playback-live.ts",
        "from": "      if (request.edit && !(prepared && edited\n        && isLiveParameterChange({ targetId: node.id, effect: \"instrument\", from: prepared, to: edited }, snapshot.bpm))) {\n",
        "to": "      if (request.edit && !(prepared && edited)) {\n"
       }
@@ -31322,7 +31325,8 @@
     "role": "mutant",
     "control": "ledger:441:control:p1-audiosync",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useEffectsPanelAudioSync.test.ts"
@@ -31352,7 +31356,7 @@
      "id": "441-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
+       "file": "src/lib/portable-playback-live.ts",
        "from": "      if (request.edit && !(prepared && edited\n        && isLiveParameterChange({ targetId: node.id, effect: \"instrument\", from: prepared, to: edited }, snapshot.bpm))) {\n",
        "to": "      if (request.edit && !(prepared && edited)) {\n"
       }
@@ -31383,7 +31387,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -31438,7 +31443,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useEffectsPanelAudioSync.test.ts"
@@ -31493,7 +31499,8 @@
     "role": "mutant",
     "control": "ledger:442:control:p1-controller",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -31523,7 +31530,7 @@
      "id": "442-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
+       "file": "src/lib/portable-playback-live.ts",
        "from": "        if (edited && prepared && isLiveEventOnlyInstrumentChange(prepared, edited)) rememberInstrumentParameters(node.id, edited)\n",
        "to": ""
       }
@@ -31566,7 +31573,8 @@
     "role": "mutant",
     "control": "ledger:442:control:p1-audiosync",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useEffectsPanelAudioSync.test.ts"
@@ -31596,7 +31604,7 @@
      "id": "442-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
+       "file": "src/lib/portable-playback-live.ts",
        "from": "        if (edited && prepared && isLiveEventOnlyInstrumentChange(prepared, edited)) rememberInstrumentParameters(node.id, edited)\n",
        "to": ""
       }
@@ -34972,7 +34980,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-start.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -35029,7 +35038,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-start.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -35082,7 +35092,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-start.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -35135,7 +35146,8 @@
     "role": "mutant",
     "control": "ledger:458:control:b6f",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-start.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -35167,9 +35179,9 @@
      "id": "458-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
-       "to": "    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
+       "file": "src/lib/portable-playback-start.ts",
+       "from": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && playback.positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
+       "to": "    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
       }
      ]
     },
@@ -35201,7 +35213,8 @@
     "role": "mutant",
     "control": "ledger:458:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-start.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -35229,9 +35242,9 @@
      "id": "458-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
-       "to": "    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
+       "file": "src/lib/portable-playback-start.ts",
+       "from": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && playback.positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
+       "to": "    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
       }
      ]
     },
@@ -35264,7 +35277,8 @@
     "role": "mutant",
     "control": "ledger:458:control:playback",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-start.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -35292,9 +35306,9 @@
      "id": "458-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
-       "to": "    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
+       "file": "src/lib/portable-playback-start.ts",
+       "from": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && playback.positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
+       "to": "    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
       }
      ]
     },
@@ -41230,7 +41244,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -41289,7 +41304,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -41344,7 +41360,8 @@
     "role": "mutant",
     "control": "ledger:472:control:b6f5",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -41378,7 +41395,7 @@
      "id": "472-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
+       "file": "src/lib/portable-playback-schedule.ts",
        "from": "        return failed()\n      })",
        "to": "        return \"unchanged\"\n      })"
       }
@@ -41413,7 +41430,8 @@
     "role": "mutant",
     "control": "ledger:472:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -41443,7 +41461,7 @@
      "id": "472-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
+       "file": "src/lib/portable-playback-schedule.ts",
        "from": "        return failed()\n      })",
        "to": "        return \"unchanged\"\n      })"
       }
@@ -41490,7 +41508,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -41549,7 +41568,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -41604,7 +41624,8 @@
     "role": "mutant",
     "control": "ledger:473:control:b6f5",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -41638,8 +41659,8 @@
      "id": "473-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "        activeSnapshot = {\n          ...folded,\n          revision: candidate.graph.revision,\n          transport: { ...folded.transport, loopEnabled: runLoop.loopEnabled },\n        }\n",
+       "file": "src/lib/portable-playback-schedule.ts",
+       "from": "        playback.activeSnapshot = {\n          ...folded,\n          revision: candidate.graph.revision,\n          transport: { ...folded.transport, loopEnabled: runLoop.loopEnabled },\n        }\n",
        "to": ""
       }
      ]
@@ -41676,7 +41697,8 @@
     "role": "mutant",
     "control": "ledger:473:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -41706,8 +41728,8 @@
      "id": "473-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "        activeSnapshot = {\n          ...folded,\n          revision: candidate.graph.revision,\n          transport: { ...folded.transport, loopEnabled: runLoop.loopEnabled },\n        }\n",
+       "file": "src/lib/portable-playback-schedule.ts",
+       "from": "        playback.activeSnapshot = {\n          ...folded,\n          revision: candidate.graph.revision,\n          transport: { ...folded.transport, loopEnabled: runLoop.loopEnabled },\n        }\n",
        "to": ""
       }
      ]
@@ -41758,7 +41780,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -41817,7 +41840,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -41872,7 +41896,8 @@
     "role": "mutant",
     "control": "ledger:474:control:b6f5",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -41906,8 +41931,8 @@
      "id": "474-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    // An adoption publish decides which revision the worklet plays; a send waits for its answer.\n    if (adoptionPublish) await adoptionPublish\n",
+       "file": "src/lib/portable-playback-live.ts",
+       "from": "    // An adoption publish decides which revision the worklet plays; a send waits for its answer.\n    if (playback.adoptionPublish) await playback.adoptionPublish\n",
        "to": ""
       }
      ]
@@ -41940,7 +41965,8 @@
     "role": "mutant",
     "control": "ledger:474:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -41970,8 +41996,8 @@
      "id": "474-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    // An adoption publish decides which revision the worklet plays; a send waits for its answer.\n    if (adoptionPublish) await adoptionPublish\n",
+       "file": "src/lib/portable-playback-live.ts",
+       "from": "    // An adoption publish decides which revision the worklet plays; a send waits for its answer.\n    if (playback.adoptionPublish) await playback.adoptionPublish\n",
        "to": ""
       }
      ]
@@ -42129,7 +42155,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -42188,7 +42215,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -42243,7 +42271,8 @@
     "role": "mutant",
     "control": "ledger:476:control:b6f5",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -42277,9 +42306,9 @@
      "id": "476-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot || !fingerprint) return compilation\n",
-       "to": "    if (!compilation.supported || activeRevision !== undefined || !activeSnapshot || !fingerprint) return compilation\n"
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot || !fingerprint) return compilation\n",
+       "to": "    if (!compilation.supported || playback.activeRevision !== undefined || !playback.activeSnapshot || !fingerprint) return compilation\n"
       }
      ]
     },
@@ -42312,7 +42341,8 @@
     "role": "mutant",
     "control": "ledger:476:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -42342,9 +42372,9 @@
      "id": "476-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot || !fingerprint) return compilation\n",
-       "to": "    if (!compilation.supported || activeRevision !== undefined || !activeSnapshot || !fingerprint) return compilation\n"
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot || !fingerprint) return compilation\n",
+       "to": "    if (!compilation.supported || playback.activeRevision !== undefined || !playback.activeSnapshot || !fingerprint) return compilation\n"
       }
      ]
     },
@@ -45168,7 +45198,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -45227,7 +45258,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -45285,7 +45317,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -45340,7 +45373,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -45395,7 +45429,8 @@
     "role": "mutant",
     "control": "ledger:484:control:b6f5",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -45429,8 +45464,8 @@
      "id": "484-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (!active && pendingStart) await pendingStart.catch(() => undefined)\n",
+       "file": "src/lib/portable-playback-live.ts",
+       "from": "    if (!playback.active && playback.pendingStart) await playback.pendingStart.catch(() => undefined)\n",
        "to": ""
       }
      ]
@@ -45462,7 +45497,8 @@
     "role": "mutant",
     "control": "ledger:484:control:matrix",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -45495,8 +45531,8 @@
      "id": "484-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (!active && pendingStart) await pendingStart.catch(() => undefined)\n",
+       "file": "src/lib/portable-playback-live.ts",
+       "from": "    if (!playback.active && playback.pendingStart) await playback.pendingStart.catch(() => undefined)\n",
        "to": ""
       }
      ]
@@ -45535,7 +45571,8 @@
     "role": "mutant",
     "control": "ledger:484:control:playback",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -45565,8 +45602,8 @@
      "id": "484-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (!active && pendingStart) await pendingStart.catch(() => undefined)\n",
+       "file": "src/lib/portable-playback-live.ts",
+       "from": "    if (!playback.active && playback.pendingStart) await playback.pendingStart.catch(() => undefined)\n",
        "to": ""
       }
      ]
@@ -45598,7 +45635,8 @@
     "role": "mutant",
     "control": "ledger:484:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-live.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -45628,8 +45666,8 @@
      "id": "484-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (!active && pendingStart) await pendingStart.catch(() => undefined)\n",
+       "file": "src/lib/portable-playback-live.ts",
+       "from": "    if (!playback.active && playback.pendingStart) await playback.pendingStart.catch(() => undefined)\n",
        "to": ""
       }
      ]
@@ -46399,7 +46437,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -46458,7 +46497,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -46513,7 +46553,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -46568,7 +46609,8 @@
     "role": "mutant",
     "control": "ledger:488:control:b6f5",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -46602,8 +46644,8 @@
      "id": "488-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    return { ...compilation, snapshot: { ...next, revision: activeRevision } }\n  }\n",
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    return { ...compilation, snapshot: { ...next, revision: playback.activeRevision } }\n  }\n",
        "to": "    return compilation\n  }\n"
       }
      ]
@@ -46635,7 +46677,8 @@
     "role": "mutant",
     "control": "ledger:488:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -46665,8 +46708,8 @@
      "id": "488-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    return { ...compilation, snapshot: { ...next, revision: activeRevision } }\n  }\n",
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    return { ...compilation, snapshot: { ...next, revision: playback.activeRevision } }\n  }\n",
        "to": "    return compilation\n  }\n"
       }
      ]
@@ -46702,7 +46745,8 @@
     "role": "mutant",
     "control": "ledger:488:control:playback",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -46732,8 +46776,8 @@
      "id": "488-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    return { ...compilation, snapshot: { ...next, revision: activeRevision } }\n  }\n",
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    return { ...compilation, snapshot: { ...next, revision: playback.activeRevision } }\n  }\n",
        "to": "    return compilation\n  }\n"
       }
      ]
@@ -46765,7 +46809,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -46822,7 +46867,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -46875,7 +46921,8 @@
     "role": "mutant",
     "control": "ledger:489:control:step5b",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -46907,8 +46954,8 @@
      "id": "489-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {\n      return { supported: false, reasons: [\"Portable playback requires a schedule rebuild.\"] }\n    }\n",
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    if (fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {\n      return { supported: false, reasons: [\"Portable playback requires a schedule rebuild.\"] }\n    }\n",
        "to": ""
       }
      ]
@@ -46941,7 +46988,8 @@
     "role": "mutant",
     "control": "ledger:489:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -46969,8 +47017,8 @@
      "id": "489-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {\n      return { supported: false, reasons: [\"Portable playback requires a schedule rebuild.\"] }\n    }\n",
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    if (fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {\n      return { supported: false, reasons: [\"Portable playback requires a schedule rebuild.\"] }\n    }\n",
        "to": ""
       }
      ]
@@ -47003,7 +47051,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -47060,7 +47109,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -47113,7 +47163,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -47169,7 +47220,8 @@
     "role": "mutant",
     "control": "ledger:490:control:b6f5",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -47201,8 +47253,8 @@
      "id": "490-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)",
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)",
        "to": "fingerprint(compared) !== fingerprint(installed)"
       }
      ]
@@ -47248,7 +47300,8 @@
     "role": "mutant",
     "control": "ledger:490:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -47276,8 +47329,8 @@
      "id": "490-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)",
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)",
        "to": "fingerprint(compared) !== fingerprint(installed)"
       }
      ]
@@ -47353,7 +47406,8 @@
     "role": "mutant",
     "control": "ledger:490:control:matrix",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts"
@@ -47384,8 +47438,8 @@
      "id": "490-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)",
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)",
        "to": "fingerprint(compared) !== fingerprint(installed)"
       }
      ]
@@ -47454,7 +47508,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -47511,7 +47566,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -47564,7 +47620,8 @@
     "role": "mutant",
     "control": "ledger:491:control:step5b",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -47596,9 +47653,9 @@
      "id": "491-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot || !fingerprint) return compilation\n    const next = inSessionOrder(compilation.snapshot, activeSnapshot)\n\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, activeSnapshot), activeSnapshot), activeSnapshot),\n        onKeptEffects(onSharedTracks(activeSnapshot, next), next)]\n      : [next, activeSnapshot]\n\n    if (fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {",
-       "to": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot) return compilation\n    const next = inSessionOrder(compilation.snapshot, activeSnapshot)\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, activeSnapshot), activeSnapshot), activeSnapshot),\n        onKeptEffects(onSharedTracks(activeSnapshot, next), next)]\n      : [next, activeSnapshot]\n    if (fingerprint && fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {"
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot || !fingerprint) return compilation\n    const next = inSessionOrder(compilation.snapshot, playback.activeSnapshot)\n\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, playback.activeSnapshot), playback.activeSnapshot), playback.activeSnapshot),\n        onKeptEffects(onSharedTracks(playback.activeSnapshot, next), next)]\n      : [next, playback.activeSnapshot]\n\n    if (fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {",
+       "to": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot) return compilation\n    const next = inSessionOrder(compilation.snapshot, playback.activeSnapshot)\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, playback.activeSnapshot), playback.activeSnapshot), playback.activeSnapshot),\n        onKeptEffects(onSharedTracks(playback.activeSnapshot, next), next)]\n      : [next, playback.activeSnapshot]\n    if (fingerprint && fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {"
       }
      ]
     },
@@ -47629,7 +47686,8 @@
     "role": "mutant",
     "control": "ledger:491:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-session.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -47657,9 +47715,9 @@
      "id": "491-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot || !fingerprint) return compilation\n    const next = inSessionOrder(compilation.snapshot, activeSnapshot)\n\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, activeSnapshot), activeSnapshot), activeSnapshot),\n        onKeptEffects(onSharedTracks(activeSnapshot, next), next)]\n      : [next, activeSnapshot]\n\n    if (fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {",
-       "to": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot) return compilation\n    const next = inSessionOrder(compilation.snapshot, activeSnapshot)\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, activeSnapshot), activeSnapshot), activeSnapshot),\n        onKeptEffects(onSharedTracks(activeSnapshot, next), next)]\n      : [next, activeSnapshot]\n    if (fingerprint && fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {"
+       "file": "src/lib/portable-playback-session.ts",
+       "from": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot || !fingerprint) return compilation\n    const next = inSessionOrder(compilation.snapshot, playback.activeSnapshot)\n\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, playback.activeSnapshot), playback.activeSnapshot), playback.activeSnapshot),\n        onKeptEffects(onSharedTracks(playback.activeSnapshot, next), next)]\n      : [next, playback.activeSnapshot]\n\n    if (fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {",
+       "to": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot) return compilation\n    const next = inSessionOrder(compilation.snapshot, playback.activeSnapshot)\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, playback.activeSnapshot), playback.activeSnapshot), playback.activeSnapshot),\n        onKeptEffects(onSharedTracks(playback.activeSnapshot, next), next)]\n      : [next, playback.activeSnapshot]\n    if (fingerprint && fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {"
       }
      ]
     },
@@ -49506,7 +49564,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -49563,7 +49622,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -49616,7 +49676,8 @@
     "role": "mutant",
     "control": "ledger:498:control:step5b",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -49648,9 +49709,9 @@
      "id": "498-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
+       "file": "src/lib/portable-playback-schedule.ts",
        "from": "!transport || revision === undefined) return \"unavailable\"",
-       "to": "!transport || revision === undefined || recording !== undefined) return \"unavailable\""
+       "to": "!transport || revision === undefined || playback.recording !== undefined) return \"unavailable\""
       }
      ]
     },
@@ -49682,7 +49743,8 @@
     "role": "mutant",
     "control": "ledger:498:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -49710,9 +49772,9 @@
      "id": "498-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
+       "file": "src/lib/portable-playback-schedule.ts",
        "from": "!transport || revision === undefined) return \"unavailable\"",
-       "to": "!transport || revision === undefined || recording !== undefined) return \"unavailable\""
+       "to": "!transport || revision === undefined || playback.recording !== undefined) return \"unavailable\""
       }
      ]
     },
@@ -49748,7 +49810,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -49805,7 +49868,8 @@
     "role": "control",
     "control": null,
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -49858,7 +49922,8 @@
     "role": "mutant",
     "control": "ledger:499:control:step5b",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/hooks/useTimelinePlayback.test.ts",
@@ -49890,9 +49955,9 @@
      "id": "499-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "        activeFrameSchedule = candidate.schedule\n",
-       "to": "        activeFrameSchedule = candidate.schedule\n        epoch += 1\n"
+       "file": "src/lib/portable-playback-schedule.ts",
+       "from": "        playback.activeFrameSchedule = candidate.schedule\n",
+       "to": "        playback.activeFrameSchedule = candidate.schedule\n        playback.epoch += 1\n"
       }
      ]
     },
@@ -49924,7 +49989,8 @@
     "role": "mutant",
     "control": "ledger:499:control:portable",
     "targets": [
-     "src/lib/portable-browser-playback-controller.ts"
+     "src/lib/portable-browser-playback-controller.ts",
+     "src/lib/portable-playback-schedule.ts"
     ],
     "witnesses": [
      "src/lib/portable-browser-playback-controller.test.ts"
@@ -49952,9 +50018,9 @@
      "id": "499-mutant",
      "changes": [
       {
-       "file": "src/lib/portable-browser-playback-controller.ts",
-       "from": "        activeFrameSchedule = candidate.schedule\n",
-       "to": "        activeFrameSchedule = candidate.schedule\n        epoch += 1\n"
+       "file": "src/lib/portable-playback-schedule.ts",
+       "from": "        playback.activeFrameSchedule = candidate.schedule\n",
+       "to": "        playback.activeFrameSchedule = candidate.schedule\n        playback.epoch += 1\n"
       }
      ]
     },

@@ -421,6 +421,12 @@ const createB5c2Fixture = async (local: boolean, initial: TrackInstrumentParams,
           return disposition;
         },
         clearTrackDrumRack: (id: string) => { runtime.clearTrackDrumRack(id); },
+        setTrackInstrument: (...args: Parameters<Instruments["setTrackInstrument"]>) => {
+          const disposition = runtime.setTrackInstrument(...args);
+          calls.push({ family: args[1].instrument.kind, disposition });
+
+          return disposition;
+        },
       });
     }
     override setTrackInstrument(...args: Parameters<AudioEngine["setTrackInstrument"]>) {

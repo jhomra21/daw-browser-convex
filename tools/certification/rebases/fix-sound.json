@@ -1,0 +1,127 @@
+{
+ "name": "fix-sound",
+ "sequence": 165,
+ "createdAt": "2026-12-02T02:06:34.032Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "public/audio-core/daw-audio-core.manifest.json",
+   "from": "c268d14a3906818784de54f4dd38ea0957f609451f1ccce1e53f3333e0e2fe34",
+   "to": "779d5a813e7f89201328ad6d9f679e6e974220620701625dad12f01b5ea56094"
+  },
+  {
+   "file": "public/audio-core/daw-audio-core.wasm",
+   "from": "a7bf39e36a52357c2b41229ba90e8d3e25f86be594ba07ba8b05847cc33abc84",
+   "to": "ee5d5292f5a3eabf64eb5c7175116ca859b3ba9c23e56564ebeb49789755ff2e"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "value"
+   ],
+   "old": "25a082ad05cc636101b5c78ad988afe2f9516c44be8a53541ee7836a467d5c78",
+   "new": "d7051acc655cc50260740ad8578bd015f1a01175ae0836ca8b279d1d2600a23c"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.wasm"
+   ],
+   "old": "a7bf39e36a52357c2b41229ba90e8d3e25f86be594ba07ba8b05847cc33abc84",
+   "new": "ee5d5292f5a3eabf64eb5c7175116ca859b3ba9c23e56564ebeb49789755ff2e"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm"
+   ],
+   "old": "a7bf39e36a52357c2b41229ba90e8d3e25f86be594ba07ba8b05847cc33abc84",
+   "new": "ee5d5292f5a3eabf64eb5c7175116ca859b3ba9c23e56564ebeb49789755ff2e"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.manifest.json"
+   ],
+   "old": "c268d14a3906818784de54f4dd38ea0957f609451f1ccce1e53f3333e0e2fe34",
+   "new": "779d5a813e7f89201328ad6d9f679e6e974220620701625dad12f01b5ea56094"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-test-native",
+    "judge",
+    "total"
+   ],
+   "old": 192,
+   "new": 197
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/midi-instrument-expression.test.ts",
+    "pass"
+   ],
+   "old": 7,
+   "new": 9
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/midi-instrument-expression.test.ts",
+    "pass"
+   ],
+   "old": 7,
+   "new": 9
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "45cb24016153e413d5007a1564a767491552b0e9",
+   "gitStatusSha256": "924d6c5fe5e9030997a8e36f0f19b8305897b31bc2844060e9d0b2b1ceee8cce",
+   "expectationsSha256": "0b53e31fa46d2c7fad1de8757167f3f5a83ecf5ef2acf1aa562e22164ea84bd4",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "0b53e31fa46d2c7fad1de8757167f3f5a83ecf5ef2acf1aa562e22164ea84bd4",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/fsnd-bless/live",
+   "resultSha256": "1a3e4cb48d853ab748d561d5fc9f2e8d4b24b9fa0c4f0f6ac2c359237bb0ec9e",
+   "seconds": 2156.439996042,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

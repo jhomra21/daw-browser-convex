@@ -1,0 +1,44 @@
+{
+ "name": "browser-vst-disabled",
+ "sequence": 173,
+ "createdAt": "2026-12-02T22:37:24.818Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "ad30a362974c548b82e0c7d2189ec9520332dc0e3ae46194880018f450253246",
+   "to": "64a835f4cd03cf6482f35f9c34f4b0253225a7e888d7fd5c1e6448ff8b709210"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "27676ff2a3ee3ee2dc569bd7c58f9914e2af6f74",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "8eaa9e12abbe9b322cbc4a5c6b879f76ae745e89643c70cc820d363120fa4ca5",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "8eaa9e12abbe9b322cbc4a5c6b879f76ae745e89643c70cc820d363120fa4ca5",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/fbv-bless/live",
+   "resultSha256": "6f25e9cc106236ba154b270b5ae332463923f881607b7aff37865ae62cdfce38",
+   "seconds": 1516.424382791,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

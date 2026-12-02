@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { createRoot } from 'solid-js'
-import { expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import type { ControlActionV1 } from '@daw-browser/control'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
@@ -11,7 +11,9 @@ import type { HistoryEntry } from '~/lib/undo/types'
 import { createMidiMapMode } from './create-midi-map-mode'
 
 // Map Mode listens for its shortcut on the window; the edits under test never touch it.
-Reflect.set(globalThis, 'window', { addEventListener: () => undefined, removeEventListener: () => undefined })
+beforeAll(() => Reflect.set(globalThis, 'window', { addEventListener: () => undefined, removeEventListener: () => undefined }))
+
+afterAll(() => Reflect.deleteProperty(globalThis, 'window'))
 
 const setup = async () => {
   const project = await createLocalProject(`Map mode ${crypto.randomUUID()}`)

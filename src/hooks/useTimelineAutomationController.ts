@@ -181,7 +181,7 @@ const readEffectParameterValue = (params: JsonValue | undefined, parameterId: st
   return readNumericPath(state, parameterId.split(".").slice(1));
 };
 
-const readInstrumentParameterValue = (instrument: TrackInstrumentParams, parameterId: string): number | undefined => {
+export const readInstrumentParameterValue = (instrument: TrackInstrumentParams, parameterId: string): number | undefined => {
   const sampler = parseInstrumentAutomationKey(parameterId);
 
   if (sampler && instrument.kind === "sampler" && instrument.instanceId === sampler.instanceId) {

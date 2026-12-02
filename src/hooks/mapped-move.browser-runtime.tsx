@@ -60,6 +60,7 @@ const run = async () => {
     scheduler: { schedule: (callback, delayMs) => window.setTimeout(callback, delayMs), clear: (timer) => window.clearTimeout(timer) },
     show: (values) => shown.push(values.get(volumeKey)),
     save: ({ value }) => saved.push(value),
+    failed: (cause) => { throw cause },
   })
 
   try {

@@ -12,29 +12,47 @@ type MappedMoveFollowerOptions = {
   scheduler: { schedule: (callback: () => void, delayMs: number) => number; clear: (timer: number) => void }
   // The values the controller holds right now, by automation target key; the controls that show automation show these instead.
   show: (values: ReadonlyMap<string, number>) => void
-  // Saves a settled value through the parameter's normal commit path.
-  save: (move: MappedMove) => void
+  // Saves a settled value through the parameter's normal commit path. The value keeps showing until the save lands, so a
+  // control fed by the saved row does not snap back to the old value in between.
+  save: (move: MappedMove) => void | Promise<void>
+  failed: (cause: unknown) => void
 }
 
 // Shows a mapped parameter moving with its controller and saves the value it stops at, once.
 export const createMappedMoveFollower = (options: MappedMoveFollowerOptions) => {
   const timers = createKeyedTimers<string>({ schedule: options.scheduler.schedule, clear: options.scheduler.clear })
   const latest = new Map<string, MappedMove>()
+  const saving = new Map<string, MappedMove>()
 
-  const publish = () => options.show(new Map([...latest].map(([key, move]) => [key, move.value])))
+  const publish = () => options.show(new Map([...saving, ...latest].map(([key, move]) => [key, move.value])))
+
+  const save = async (move: MappedMove) => {
+    try {
+      await options.save(move)
+    } catch (cause) {
+      options.failed(cause)
+    } finally {
+      if (saving.get(move.targetKey) === move) {
+        saving.delete(move.targetKey)
+        publish()
+      }
+    }
+  }
 
   const settle = (key: string) => {
     const move = latest.get(key)
 
     if (!move) return
     latest.delete(key)
-    options.save(move)
+    saving.set(key, move)
+    void save(move)
     publish()
   }
 
   const cancel = () => {
     timers.clear()
     latest.clear()
+    saving.clear()
     publish()
   }
 

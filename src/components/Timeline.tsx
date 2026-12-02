@@ -72,7 +72,9 @@ import { desktopAcceptanceObserver } from "~/lib/desktop/acceptance-observer";
 import type { EffectsPanelAudioEffects, EffectsPanelExportSnapshot } from "~/components/timeline/create-effects-panel-controller";
 import { useTimelinePreferences } from "~/hooks/useTimelinePreferences";
 import { useTimelineMidiOverlay } from "~/hooks/useTimelineMidiOverlay";
-import { createMappedMoveFollower, MAPPED_MOVE_SETTLE_MS } from "~/lib/midi/mapped-move-follower";
+import { useTimelineMappedMoves } from "~/hooks/useTimelineMappedMoves";
+import { saveMappedMove } from "~/components/timeline/mapped-processor-save";
+import { createProjectControlClient } from "~/lib/project-control-client";
 import { useTimelineMixerController } from "~/hooks/useTimelineMixerController";
 import { useProjectedTimelineModel } from "~/hooks/useProjectedTimelineModel";
 import { useTimelineDragDrop } from "~/hooks/useTimelineDragDrop";
@@ -1096,29 +1098,23 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   );
 
-  // Only a fader follows and saves: every mapped parameter takes automation's override, but effect and instrument knobs have
-  // no commit path that works while their panel is closed.
-  const mappedMoves = createMappedMoveFollower({
-    settleMs: MAPPED_MOVE_SETTLE_MS,
-    scheduler: {
-      schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
-      clear: (timer) => window.clearTimeout(timer),
-    },
+  const mappedMoves = useTimelineMappedMoves({
     show: setMappedValues,
-    save: ({ target, value }) => {
+    overrideTarget: automation.overrideTarget,
+    saveVolume: ({ target, value }) => {
       if ("master" in target) masterVolume.commitVolume(value);
       else if (renderTracks().some((track) => track.id === target.trackId)) setTrackVolume(target.trackId, value, { undoable: false });
     },
+    saveProcessor: (move) => saveMappedMove(
+      createProjectControlClient({ projectId: projectId(), userId: userId(), convexClient, convexApi }),
+      projectId(),
+      move,
+    ),
+    notify,
   });
 
-  onCleanup(mappedMoves.cancel);
-
   const { auditionNote, midiKeyboard } = useTimelineMidiOverlay({
-    onMappedMove: (move, details) => {
-      automation.overrideTarget(move.targetKey);
-
-      if (move.parameter.descriptor.owner === "mixer") mappedMoves.move(move, details);
-    },
+    onMappedMove: mappedMoves.move,
     cancelMappedMoves: mappedMoves.cancel,
     audioEngine,
     requiresNativeAudio,

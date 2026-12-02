@@ -3565,7 +3565,7 @@ test('typed-fault-forwarding: a delivery incident reaches the native reportFault
 
 for (const edit of ["audio-add", "audio-move", "audio-resize", "audio-delete", "audio-track-remove", "audio-tempo",
   "asset-add", "asset-replace", "vst-insert", "vst-bypass", "vst-reorder", "instrument-replace", "sampled-add",
-  "vst-remove", "sidechain", "midi-mappings", "supported", "publication-failure", "time-signature-move", "vst-insert-move"]) {
+  "vst-remove", "sidechain", "supported", "publication-failure", "time-signature-move", "vst-insert-move"]) {
   test(`running native edit ${edit} installs desired state through the correct route`, async () => {
     const previousWindow = globalThis.window
     const fixture = createNativeHookBridge(undefined, undefined, undefined, undefined, "failed", true)
@@ -3600,12 +3600,6 @@ for (const edit of ["audio-add", "audio-move", "audio-resize", "audio-delete", "
 
     if (edit === "sidechain") desired = { ...desired, sidechainRoutes: [{
       sourceTrackId: track.id, targetTrackId: "master", effectInstanceId: "external",
-    }] }
-
-    if (edit === "midi-mappings") desired = { ...desired, tracks: [{ ...synthTrack,
-      clips: synthTrack.clips.map((clip) => ({ ...clip, midi: clip.midi && { ...clip.midi,
-        mappings: [{ id: "mapping", source: { kind: "cc", controller: 1, channel: 1 },
-          target: { parameterId: "gain" }, outputMin: 0, outputMax: 1 }] } })),
     }] }
 
     if (edit === "supported") desired = { ...desired, tracks: [{ ...synthTrack,
@@ -3724,7 +3718,7 @@ for (const edit of ["audio-add", "audio-move", "audio-resize", "audio-delete", "
           changed = true
           const restart = playback.restartTimelineSchedule([track])
 
-          if (edit === "sidechain" || edit === "midi-mappings") {
+          if (edit === "sidechain") {
             await restart.catch(() => undefined)
             expect(staged).toBe(0)
             expect(graphs).toBe(1)

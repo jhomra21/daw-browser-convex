@@ -33,8 +33,10 @@ test('legacy-midi-mappings-migrate-once-to-project: keeps IDs, targets the clip 
   })
 
   const volume = getAutomationParameterDescriptor('volume')
+
+  if (!volume) throw new Error('The volume parameter has no descriptor.')
   expect(plan.midiMappings).toEqual([
-    { ...stored('a', 'track-1'), outputMin: volume?.min, outputMax: volume?.max },
+    { ...stored('a', 'track-1'), outputMin: volume.min, outputMax: volume.max },
     { ...stored('b', 'track-2', 'mix'), target: { trackId: 'track-2', parameterId: 'mix', processorInstanceId: 'effect-1' } },
   ])
 

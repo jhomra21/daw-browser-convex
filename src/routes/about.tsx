@@ -59,7 +59,7 @@ function About() {
   return (
     <main class="about-page min-h-screen bg-gradient-to-b from-neutral-950 to-neutral-900 text-neutral-100">
       <section class="relative container mx-auto px-4 pt-20 pb-10 text-center">
-        <div class="pointer-events-none absolute inset-0 -z-10">
+        <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <div class="mx-auto -mt-16 h-64 w-144 bg-[radial-gradient(closest-side,rgba(120,120,255,0.25),transparent)] blur-3xl" />
         </div>
 

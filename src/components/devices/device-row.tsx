@@ -44,7 +44,8 @@ export default function DeviceRow(props: { id: string; title: string; descriptio
         <div id={`${props.id}-details`} class="border-t border-neutral-800 p-5" data-device-details={props.id}>
           <div class="grid max-w-5xl gap-6 md:grid-cols-3">{props.children}</div>
           <div class="mt-5 overflow-x-auto border border-neutral-800 bg-neutral-950">
-            <div data-device-playground={props.id} class="mx-auto flex w-max bg-neutral-950 p-4">
+            {/* The marketing pages are dark whatever the visitor's system theme, so the panels are pinned to the dark theme. */}
+            <div data-device-playground={props.id} data-kb-theme="dark" class="dark mx-auto flex w-max bg-neutral-950 p-4">
               <DevicePlayground id={props.id} />
             </div>
           </div>

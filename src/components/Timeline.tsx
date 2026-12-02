@@ -492,7 +492,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     heldValues: midiMapping.heldValues,
   });
 
-  const browserVst3DisabledTrackIds = createBrowserVst3DisabledTracks({ projectId, tracks: renderTracks, browserSession: !requiresNativeAudio });
+  const browserVst3Tracks = createBrowserVst3DisabledTracks({ projectId, tracks: renderTracks, browserSession: !requiresNativeAudio });
 
   const exportService = createTimelineExportService({
     queue: exportQueue,
@@ -2778,7 +2778,7 @@ const Timeline: Component<TimelineProps> = (props) => {
             bottomPanel.setOpen(true);
             selection.selectTrackTarget(id, { clearClipSelection: true });
           },
-          browserVst3DisabledTrackIds,
+          browserVst3Tracks,
           canWriteTrackRouting: canWriteTrack,
           onTrackSendsChange: updateTrackSends,
           onTrackOutputTargetChange: updateTrackOutputTargetId,

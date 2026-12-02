@@ -3,7 +3,7 @@
 // - an instrument track keeps playing (or a default synth plays in its place) -> the browser compile leaves out the Keys track
 // - a group that lost its plug-in passes its children's audio to the master dry -> Child is left out of the compile with Bus
 // - a bypassed VST3 disables its track, which plays dry on desktop too       -> Bypassed stays in the compile, unlabelled
-// - the label shows on a track that merely routes through a disabled group   -> Child has no label
+// - a track silenced because it routes into a disabled group gives no reason -> Child says why and is dimmed
 // - the label or tooltip text drifts, or the header is not dimmed            -> label, title and dimming asserted per track
 // - a VST3 inserted during the session is not picked up (stale processor read) -> Plain flips live, in the header and the next compile
 // - the desktop session loses tracks                                         -> the non-browser compile keeps all six

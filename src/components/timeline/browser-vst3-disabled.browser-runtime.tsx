@@ -15,6 +15,7 @@ import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 
 const tooltip = 'This track uses VST3 plug-ins, which run only in the desktop app. It is silent in the browser.'
+const groupTooltip = 'This track plays into a group that uses VST3 plug-ins, which run only in the desktop app. It is silent in the browser.'
 
 const addVst3 = (projectId: string, trackId: string, role: 'effect' | 'instrument', bypassed = false) => setLocalExternalProcessor(projectId, {
   instanceId: crypto.randomUUID(),
@@ -143,7 +144,7 @@ const run = async () => {
     'the-disabled-headers-are-dimmed': !!initial.Fx?.dimmed && !!initial.Keys?.dimmed && !!initial.Bus?.dimmed,
     'a-plain-track-has-no-label-and-is-not-dimmed': initial.Plain?.label === '' && !initial.Plain.dimmed,
     'a-bypassed-vst3-does-not-disable-its-track': initial.Bypassed?.label === '' && !initial.Bypassed.dimmed,
-    'a-track-routed-into-a-disabled-group-is-not-labelled-or-dimmed': initial.Child?.label === '' && !initial.Child.dimmed,
+    'a-track-routed-into-a-disabled-group-says-why-and-is-dimmed': initial.Child?.label === 'Desktop only' && initial.Child.title === groupTooltip && !!initial.Child.dimmed,
     'the-browser-compile-leaves-out-the-vst3-tracks-and-what-routes-through-them': JSON.stringify(browserCompiled) === JSON.stringify(['Bypassed', 'Plain']),
     'the-desktop-compile-keeps-every-track': desktopCompiled.length === 6,
     'inserting-a-vst3-live-disables-the-track-in-the-header': afterInsert.Plain?.label === 'Desktop only' && !!afterInsert.Plain.dimmed,

@@ -154,7 +154,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
   const isRecordArmed = () => sidebar().recordArmTrackId === track.id;
   const recordingLocked = () => sidebar().recordingTargetLock.holds(track.id);
   const isRecordingTarget = () => sidebar().recordingTargetLock.targetId() === track.id;
-  const browserDisabled = () => sidebar().browserVst3DisabledTrackIds().has(track.id);
+  const browserVst3Reason = () => sidebar().browserVst3Tracks().disabled.has(track.id) ? "uses-vst3" : sidebar().browserVst3Tracks().silenced.has(track.id) ? "routes-into-vst3" : undefined;
   const channelRole = getTrackChannelRole(track);
   const trackNumber = () => trackNumbersById().get(track.id) ?? 0;
   const isReturnTrack = channelRole === "return";
@@ -399,7 +399,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
       class={cn(
         "track-row-divider relative",
         isSelected() ? "bg-timeline-surface-muted" : "bg-timeline-surface",
-        browserDisabled() && "opacity-60",
+        browserVst3Reason() && "opacity-60",
       )}
       style={{ height: `${rowHeightPx()}px` }}
       onClick={() => {
@@ -544,7 +544,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
           >
             <span class="truncate">{displayTrackName(track)}</span>
           </button>
-          <BrowserVst3Notice disabled={browserDisabled()} />
+          <BrowserVst3Notice reason={browserVst3Reason()} />
           <NativeLimitNotice reason={instanceLimit(track.id)} />
           <Show when={isRecordingTarget()}>
             <span role="status" class="sr-only">

@@ -59,6 +59,7 @@ import {
 import { intersectTimelineRangeWithViewport } from "~/lib/timeline-viewport-geometry";
 import type { TrackDropTarget } from "~/lib/track-group-ops";
 import { createTimelineVerticalScrollSync } from "~/lib/timeline-vertical-scroll-sync";
+import type { BrowserVst3Tracks } from "./create-browser-vst3-disabled-tracks";
 
 const createViewportRedrawState = () => {
   const [version, setVersion] = createSignal(0);
@@ -189,7 +190,7 @@ type Props = {
     master: MasterSidebarModel;
     subscribeTrackLevels: AudioEngine["subscribeTrackStereoLevels"];
     subscribeMasterLevels: AudioEngine["subscribeMasterStereoLevels"];
-    browserVst3DisabledTrackIds: Accessor<ReadonlySet<Track["id"]>>;
+    browserVst3Tracks: Accessor<BrowserVst3Tracks>;
     canWriteTrackRouting: (trackId: Track["id"]) => boolean;
     onTrackClick: (trackId: Track["id"]) => void;
     onTrackSendsChange: (trackId: Track["id"], sends: TrackSend[]) => void;
@@ -770,7 +771,7 @@ export default function TimelineWorkspace(props: Props) {
           subscribeTrackLevels: props.sidebar.subscribeTrackLevels,
           subscribeMasterLevels: props.sidebar.subscribeMasterLevels,
           onTrackClick: props.sidebar.onTrackClick,
-          browserVst3DisabledTrackIds: props.sidebar.browserVst3DisabledTrackIds,
+          browserVst3Tracks: props.sidebar.browserVst3Tracks,
           canWriteTrackRouting: props.sidebar.canWriteTrackRouting,
           onTrackSendsChange: props.sidebar.onTrackSendsChange,
           onTrackOutputTargetChange:

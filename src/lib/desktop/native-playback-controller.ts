@@ -48,7 +48,7 @@ import type {
 import type { importNativeRecordingSpool } from "~/lib/recording/native-spool-importer"
 import type { DesktopVstInstanceEvent } from "@daw-browser/desktop-protocol"
 import type { DesktopBridge } from "~/types/desktop-bridge"
-import { clearInstanceLimits, clearVstInstanceFailures, markVstInstanceFailed, setInstanceLimits } from "./vst-instance-failures"
+import { clearInstanceLimits, clearVstInstanceFailures, markVstInstanceFailed } from "./vst-instance-failures"
 import { nativeVst3LaunchAuthorizationRequiredMessage } from "~/lib/external-plugin-ui"
 import type { AudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
 import { instrumentKindId } from "~/lib/processor-edit-semantics"
@@ -108,7 +108,6 @@ import {
 } from "./native-graph-targets"
 import {
   hasEquivalentTransportScheduling,
-  nativeSnapshotLimitations,
   nativeSnapshotSupportError,
   nativeTransportFor,
   nativeVstParameterEventsForSnapshot,
@@ -3040,14 +3039,7 @@ export const createNativePlaybackController = (input: {
       // The compile never moves the transport: a loop it disagrees on is applied by the adoption, outside any attempt.
       if (!hasEquivalentTransportScheduling(previous.transport, snapshot.transport))
         return { status: "retry", reason: "transport-mismatch", transport: snapshot.transport }
-      const limitations = nativeSnapshotLimitations(snapshot)
-
-      if (limitations.length === 0) clearInstanceLimits()
-      else {
-        setInstanceLimits(new Map(limitations.flatMap(({ reason, carriers }) => carriers.map((id): [string, string] => [id, reason]))))
-
-        return { status: "unsupported", reason: limitations[0].reason }
-      }
+      clearInstanceLimits()
 
       const supportError = nativeSnapshotSupportError(snapshot)
 

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import { getAutomationEnvelopeSchedulePlan } from '@daw-browser/audio-engine/automation'
 import { getScheduledMidiEvents } from '@daw-browser/audio-engine/audio-scheduling'
 import { eventsForPortableFrameBlock, isPortableFrameScheduleCurrent, portableFrameAtTimelineTime } from '@daw-browser/audio-engine/portable-frame-scheduling'
-import { resolveTrackMidiExpressionSchedule } from '@daw-browser/audio-engine/midi-expression-scheduling'
 import type { AutomationEnvelope } from '@daw-browser/shared'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { compilePortableFrameSchedule, compilePortableFrameScheduleWindow, createPortableFrameScheduleWindowCompiler } from '~/lib/portable-frame-schedule'
@@ -60,7 +59,7 @@ const input = {
   arpeggiators: new Map(),
 }
 
-// Failure modes: callback-end note-offs, seek seeds, mapped-expression restore,
+// Failure modes: callback-end note-offs, seek seeds,
 // overlapping clips, MIDI trim, arp identity, non-integral frames, and loop shifts.
 test('prepared native windows exactly match independent portable compilation', () => {
   for (const sampleRateHz of [44_100, 48_000, 96_000]) {
@@ -114,7 +113,7 @@ test('prepared compiler owns no cache across replacement snapshots', () => {
   expect(after.events).not.toEqual(before.events)
 })
 
-test('projects timeline, expression, and automation authorities into stable frame events', () => {
+test('clip mappings do not schedule parameter changes; timeline expression and automation stay intact', () => {
   const schedule = compilePortableFrameSchedule(input)
   const frameAt = (timeSec: number) => portableFrameAtTimelineTime(schedule, timeSec)
   const clip = track.clips[0]
@@ -129,16 +128,6 @@ test('projects timeline, expression, and automation authorities into stable fram
     rangeEndSec: 2,
   })
 
-  const expectedExpression = resolveTrackMidiExpressionSchedule({
-    clips: track.clips,
-    trackId: track.id,
-    trackVolume: track.volume,
-    automationEnvelopes: [automation],
-    bpm: input.bpm,
-    rangeStartSec: 0,
-    rangeEndSec: 2,
-  })
-
   const expectedAutomation = getAutomationEnvelopeSchedulePlan(automation, {
     playheadSec: 0,
     startLimitSec: 0,
@@ -147,11 +136,11 @@ test('projects timeline, expression, and automation authorities into stable fram
 
   expect(schedule.events.filter((event) => event.type === 'note-on' || event.type === 'note-off')).toEqual([
     { frame: frameAt(expectedNotes[0]?.startSec ?? 0), sequence: 3, type: 'note-on', target: { kind: 'instrument', trackId: 'track-a' }, noteId: 1, pitch: 60, velocity: 0.7 },
-    { frame: frameAt(expectedNotes[0]?.endSec ?? 0), sequence: 5, type: 'note-off', target: { kind: 'instrument', trackId: 'track-a' }, noteId: 1, pitch: 60 },
+    { frame: frameAt(expectedNotes[0]?.endSec ?? 0), sequence: 4, type: 'note-off', target: { kind: 'instrument', trackId: 'track-a' }, noteId: 1, pitch: 60 },
   ])
-  // CC 1 is the mod wheel too: the same controller that drives the mapped volume moves the synth's Modwheel source.
+  // CC 1 still moves the synth's Modwheel source independently of the clip's legacy mapping field.
   expect(schedule.events.filter((event) => event.type === 'instrument-expression')).toEqual([
-    { frame: 48_000, sequence: 6, type: 'instrument-expression', target: { kind: 'instrument', trackId: 'track-a' }, expression: 'mod-wheel', noteId: 0, value: 0.5 },
+    { frame: 48_000, sequence: 5, type: 'instrument-expression', target: { kind: 'instrument', trackId: 'track-a' }, expression: 'mod-wheel', noteId: 0, value: 0.5 },
   ])
   expect(schedule.events.filter((event) => event.type.startsWith('parameter'))).toEqual([
     {
@@ -171,20 +160,6 @@ test('projects timeline, expression, and automation authorities into stable fram
       startValue: expectedAutomation[0]?.value,
       target: { kind: 'parameter', scope: 'track', trackId: 'track-a', parameterId: 'mixer.gain' },
       type: 'parameter-ramp',
-    },
-    {
-      frame: frameAt(expectedExpression[0]?.timeSec ?? 0),
-      sequence: 4,
-      type: 'parameter-set',
-      target: { kind: 'parameter', scope: 'track', trackId: 'track-a', parameterId: 'mixer.gain' },
-      value: expectedExpression[0]?.value,
-    },
-    {
-      frame: frameAt(expectedExpression[1]?.timeSec ?? 0),
-      sequence: 7,
-      type: 'parameter-restore',
-      target: { kind: 'parameter', scope: 'track', trackId: 'track-a', parameterId: 'mixer.gain' },
-      value: expectedExpression[1]?.value,
     },
   ])
 })

@@ -186,6 +186,8 @@ Mappings that older projects kept on MIDI clips (`clip.midi.mappings`) move into
 
 Enter MIDI Map Mode with Cmd/Ctrl+M or the desktop Edit MIDI Map menu. Mapped moves override automation until Re-enable Automation. The final value is saved once the move settles, without adding an undo entry.
 
+Mappings respond to hardware MIDI input only; recorded controller data in clips does not drive mapped parameters.
+
 ### Assets and recovery
 
 ```text

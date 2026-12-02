@@ -41,6 +41,7 @@ Mappings migrated from legacy `clip.midi.mappings` convert their old 0–1
 ratios to parameter units. MIDI Map Mode is toggled with Cmd/Ctrl+M or the
 desktop Edit MIDI Map menu. A mapped move overrides automation until Re-enable
 Automation and saves once the move settles, without adding an undo entry.
+Mappings respond to hardware MIDI input only; recorded controller data in clips does not drive mapped parameters.
 
 ## Project control and desktop runtime are different APIs
 

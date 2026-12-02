@@ -23,6 +23,7 @@ import {
 import { isJsonNumber, isJsonObject, isJsonString, bestEffort } from '@daw-browser/shared'
 import { projectLocalControlSnapshotV1, projectLocalControlSnapshotV2 } from './local-control-projector'
 import { parseLocalProjectStoredJsonValue } from './local-control-model'
+import { semanticSnapshotDigest } from './local-control-digest'
 
 const CONTROL_SNAPSHOT_STATE_KEY = 'snapshot'
 const chains = new Map<string, Promise<void>>()
@@ -100,27 +101,6 @@ const controlState = (storedValue: LocalProjectStoredValue): LocalControlSnapsho
   ) return undefined
 
   return { version: value.version, revision: value.revision, digest: value.digest, updatedAt: value.updatedAt }
-}
-
-const semanticSnapshotDigest = (snapshot: ProjectSnapshotV2) => {
-  const {
-    revision: _revision,
-    updatedAt: _updatedAt,
-    ...project
-  } = snapshot.project
-
-  const content = {
-    project,
-    tracks: snapshot.tracks,
-    clips: snapshot.clips,
-    processors: snapshot.processors,
-    automation: snapshot.automation,
-    sidechains: snapshot.sidechains,
-    assets: snapshot.assets,
-    assetFolders: snapshot.assetFolders,
-  }
-
-  return hashCanonicalJsonSyncV1(JSON.parse(JSON.stringify(content)))
 }
 
 const legacySemanticSnapshotDigest = (snapshot: ProjectSnapshotV1) => {

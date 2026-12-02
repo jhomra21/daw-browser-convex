@@ -17,6 +17,7 @@ import {
   isJsonObject,
   isJsonString,
   type AutomationEnvelope,
+  projectMidiMappingsSchema,
   type JsonValue,
 } from '@daw-browser/shared'
 import {
@@ -43,6 +44,7 @@ import { normalizeLocalAutomationEnvelopes } from '~/lib/local-automation'
 import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, SIDECHAIN_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
 import { parseExternalPluginJsonValue } from '~/lib/external-plugin-json'
 import { parseLocalProjectStoredJsonValue } from './local-control-model'
+import { LOCAL_MIDI_MAPPINGS_KEY } from './local-control-midi-mappings'
 
 const projectMetadata = (
   rows: readonly LocalProjectStateRow[],
@@ -198,6 +200,13 @@ type LocalControlSnapshotInput = {
   revision: number
 }
 
+const localMidiMappings = (rows: readonly LocalProjectStateRow[]) => {
+  const value = rows.find((row) => row.key === LOCAL_MIDI_MAPPINGS_KEY)?.value
+  const parsed = projectMidiMappingsSchema.safeParse(parseLocalProjectStoredJsonValue(value))
+
+  return parsed.success ? parsed.data : []
+}
+
 const projectLocalControlSnapshot = <Snapshot>(
   input: LocalControlSnapshotInput,
   projectSnapshot: (value: Parameters<typeof projectControlSnapshotV1>[0]) => Snapshot,
@@ -312,6 +321,7 @@ const projectLocalControlSnapshot = <Snapshot>(
     })),
     sidechainRoutes: valueOfKind(input.entities, SIDECHAIN_ROW_KIND, isSidechain),
     assets: completeAssets(input.assets, assetSchema),
+    midiMappings: localMidiMappings(input.projectState),
     assetFolders: input.projectState.flatMap((row) => {
       if (!row.key.startsWith(LOCAL_ASSET_FOLDER_KEY_PREFIX)) return []
       const value = parseLocalProjectStoredJsonValue(row.value)

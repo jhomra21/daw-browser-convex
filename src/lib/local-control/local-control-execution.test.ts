@@ -795,6 +795,15 @@ const seedActionFixture = async (includeExternal = true) => {
 const persisted = (id: string) => ({ source: 'persisted' as const, id })
 const trackTarget = (id: string) => ({ kind: 'track' as const, track: persisted(id) })
 
+const fixtureMapping = (trackId: string) => ({
+  id: 'fixture-mapping',
+  source: { kind: 'cc' as const, controller: 7 },
+  target: trackTarget(trackId),
+  parameterId: 'volume',
+  outputMin: 0,
+  outputMax: 1,
+})
+
 const actionFixtures = {
   'project.rename': { action: () => ({ kind: 'project.rename', name: 'Renamed' }), assert: (current) => expect(current.project.name).toBe('Renamed') },
   'project.settings.set': { action: () => ({ kind: 'project.settings.set', tempoBpm: 140 }), assert: (current) => expect(current.project.tempoBpm).toBe(140) },
@@ -835,14 +844,18 @@ const actionFixtures = {
   'clip.audioWarp.set': { action: (ids) => ({ kind: 'clip.audioWarp.set', clip: persisted(ids['audio-clip']!), audioWarp: { enabled: true, mode: 'repitch' } }), assert: (current, ids) => expect(current.clips.find((clip) => clip.id === ids['audio-clip'])?.audioWarp?.enabled).toBe(true) },
   'clip.color.set': { action: (ids) => ({ kind: 'clip.color.set', clip: persisted(ids.midi!), color: 'clip-midi' }), assert: (current, ids) => expect(current.clips.find((clip) => clip.id === ids.midi)?.color).toBe('clip-midi') },
   'asset.delete': { action: (ids) => ({ kind: 'asset.delete', asset: persisted(ids.assetTwo!) }), assert: (current, ids) => expect(current.assets.some((asset) => asset.id === ids.assetTwo)).toBe(false) },
+  // The V1 snapshot this harness reads never carries mappings; local-control-midi-mappings.test.ts asserts their content.
+  'midi.mapping.add': { action: (ids) => ({ kind: 'midi.mapping.add', mapping: fixtureMapping(ids.target!) }), assert: () => undefined },
+  'midi.mapping.update': { action: (ids) => ({ kind: 'midi.mapping.update', mapping: { ...fixtureMapping(ids.target!), outputMax: 0.5 } }), assert: () => undefined },
+  'midi.mapping.remove': { action: () => ({ kind: 'midi.mapping.remove', mappingId: 'fixture-mapping' }), assert: () => undefined },
   'recovery.restore': { action: (ids) => ({ kind: 'recovery.restore', recovery: { id: ids.recovery! } }), assert: (current) => expect(current.clips.some((clip) => clip.midi !== undefined)).toBe(true) },
 } satisfies Record<ControlActionV1['kind'], ActionFixture>
 
-// This exhaustive fixture creates and validates all 40 advertised actions and
+// This exhaustive fixture creates and validates all 43 advertised actions and
 // uses the same 15-second budget as the configured full-suite acceptance run.
 test('exhaustively executes all advertised local control action fixtures', async () => {
   expect(Object.keys(actionFixtures).sort()).toEqual([...localControlCapabilitiesV1.actionKinds].sort())
-  expect(Object.keys(actionFixtures)).toHaveLength(40)
+  expect(Object.keys(actionFixtures)).toHaveLength(43)
 
   for (const [kind, fixture] of Object.entries(actionFixtures)) {
     const { projectId, ids } = await seedActionFixture()
@@ -854,6 +867,10 @@ test('exhaustively executes all advertised local control action fixtures', async
       })
 
       ids.recovery = deletion.recoveries[0]?.id ?? ''
+    }
+
+    if (kind === 'midi.mapping.update' || kind === 'midi.mapping.remove') {
+      await executeLocalControlRequestV1({ projectId, actions: [{ kind: 'midi.mapping.add', mapping: fixtureMapping(ids.target!) }] })
     }
 
     const before = await snapshot(projectId)

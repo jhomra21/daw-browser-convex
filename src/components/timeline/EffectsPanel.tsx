@@ -1,8 +1,7 @@
 import type { DeliveryRegistration, LiveProcessorEditIdentity, ProcessorDelivery, PublicationJoin } from "~/lib/live-processor-control";
 import { type Component, Show, Match, Switch, For, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
-import type { JSX } from "@solidjs/web";
 import type { ExternalProcessor } from "@daw-browser/external-plugins";
-import { automationEnvelopeValueRange, isLocalId, type AudioEffectInstance, type AutomationEnvelope, type SpectrumSettings, type SynthParams, type TrackInstrumentParams } from "@daw-browser/shared";
+import { automationEnvelopeValueRange, granularAutomationKey, instrumentAutomationKey, isLocalId, type AudioEffectInstance, type AutomationEnvelope, type SpectrumSettings, type SynthParams, type TrackInstrumentParams } from "@daw-browser/shared";
 import Arpeggiator from "~/components/effects/Arpeggiator";
 import Synth from "~/components/effects/Synth";
 import DrumRack from "~/components/effects/DrumRack";
@@ -23,6 +22,7 @@ import type { TimelineEditIntent } from "~/hooks/timeline-playback-types";
 import { createEffectsPanelController, type EffectsPanelAudioEffects, type EffectsPanelInstrumentDevice } from "~/components/timeline/create-effects-panel-controller";
 import { createEffectCardReorderDrag, type EffectCardReorderPreview } from "~/components/timeline/create-effect-card-reorder-drag";
 import TimelineContextMenu, { type TimelineContextMenuItem } from "~/components/timeline/context-menu/timeline-context-menu";
+import { EffectsPanelDeviceBoundary } from "~/components/timeline/EffectsPanelDeviceBoundary";
 import { CONTEXT_MENU_AUDIO_EFFECT_CATALOG, CONTEXT_MENU_INSTRUMENT_CATALOG, CONTEXT_MENU_MIDI_EFFECT_CATALOG } from "~/lib/device-catalog";
 import { isEditableKeyboardTarget } from "~/lib/keyboard-event-target";
 import { createSynthAutomationState, overlaySynthAutomationValues } from "~/components/timeline/synth-automation";
@@ -33,10 +33,9 @@ import { subscribeToLocalProjectChanges } from "~/lib/local-project-changes";
 import { selectExternalProcessorsForTarget } from "~/lib/external-plugin-ui";
 import { ExternalPluginCard, nativeEditorAnchorFromElement } from "~/components/timeline/external-plugin-card";
 import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observer";
-import { instanceLimit } from "~/lib/desktop/vst-instance-failures";
 import type { NativeVstParameterQueue } from "~/lib/desktop/native-vst-parameter-queue";
 import type { MixedEffectOrderItem } from "~/lib/mixed-effect-order";
-import { createEffectsPanelDeviceCollapse, DeviceCollapseProvider, safeDeviceContentId, deviceCollapseIdentity, type DeviceCollapseIdentity } from "~/components/timeline/create-effects-panel-device-collapse";
+import { createEffectsPanelDeviceCollapse, deviceCollapseIdentity } from "~/components/timeline/create-effects-panel-device-collapse";
 import { isDeviceInteractiveTarget } from "~/components/timeline/device-interaction";
 import { settleReportedAction } from "~/components/timeline/reported-action-outcome";
 import { ParameterGestureProvider } from "~/components/effects/effect-parameter-interaction";
@@ -140,46 +139,9 @@ type EffectsPanelInstrumentSectionProps = {
   synthAutomationDisplayParams?: SynthParams;
   // The active instrument as automation or a controller holds it, for the Sampler and Granular knobs.
   instrumentDisplay?: TrackInstrumentParams;
-  onSelectSynthAutomationParameter?: (parameterId: string) => void;
+  onSelectInstrumentAutomationParameter?: (parameterId: string) => void;
   onManualSynthAutomationOverride?: (parameterId: string) => void;
   deviceCollapse: ReturnType<typeof createEffectsPanelDeviceCollapse>;
-};
-
-const EffectsPanelDeviceBoundary: Component<{
-  identity: DeviceCollapseIdentity;
-  // The effect or processor instance id the native limitation (E6) is keyed by, for a device that has one.
-  instanceId?: string;
-  canWrite: boolean;
-  collapse: ReturnType<typeof createEffectsPanelDeviceCollapse>;
-  menuItems: () => TimelineContextMenuItem[];
-  children: JSX.Element;
-}> = (props) => {
-  const identity = () => props.identity;
-  const collapsed = () => props.collapse.isCollapsed(identity());
-
-  return (
-    <DeviceCollapseProvider
-      collapsed={collapsed}
-      toggle={() => props.collapse.toggle(identity())}
-      contentId={() => safeDeviceContentId(identity())}
-      canWrite={() => props.canWrite}
-      nativeLimit={() => props.instanceId === undefined ? undefined : instanceLimit(props.instanceId)}
-    >
-      <TimelineContextMenu
-        items={() => [
-          ...props.menuItems(),
-          { kind: "separator" },
-          {
-            kind: "item",
-            label: collapsed() ? "Unfold device" : "Fold device",
-            onSelect: () => props.collapse.toggle(identity()),
-          },
-        ]}
-      >
-        {props.children}
-      </TimelineContextMenu>
-    </DeviceCollapseProvider>
-  );
 };
 
 const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProps> = (props) => (
@@ -275,6 +237,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
         >
           <ParameterGestureProvider owner={props.instrument.state.gestureOwner}>
             <Sampler
+              onAutomationParameterTouch={(laneId) => props.onSelectInstrumentAutomationParameter?.(instrumentAutomationKey(props.targetId, props.instrument.state.activeInstrument()?.instanceId ?? "", laneId))}
               params={props.instrumentDisplay?.kind === "sampler" ? props.instrumentDisplay.params : params()}
               status={props.instrument.state.sampler.status()}
               buffers={() => props.instrument.state.sampler.buffers(props.targetId, params())}
@@ -305,6 +268,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
         >
           <ParameterGestureProvider owner={props.instrument.state.gestureOwner}>
             <Granular
+              onAutomationParameterTouch={(laneId) => props.onSelectInstrumentAutomationParameter?.(granularAutomationKey(props.targetId, props.instrument.state.activeInstrument()?.instanceId ?? "", laneId))}
               params={props.instrumentDisplay?.kind === "granular" ? props.instrumentDisplay.params : params()}
               status={props.instrument.state.granular.status()}
               canWrite={props.instrument.canWrite}
@@ -345,7 +309,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
               onAutomationParameterTouch={(parameterId) => {
                 const automationParameterId = props.synthAutomationParameterIds?.get(parameterId)
 
-                if (automationParameterId) props.onSelectSynthAutomationParameter?.(automationParameterId)
+                if (automationParameterId) props.onSelectInstrumentAutomationParameter?.(automationParameterId)
               }}
               onManualAutomationOverride={(parameterId) => {
                 const automationParameterId = props.synthAutomationParameterIds?.get(parameterId)
@@ -1103,7 +1067,7 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
                         synthAutomationParameterIds={synthAutomation().parameterIds}
                         synthAutomationDisplayParams={synthAutomationDisplayParams()}
                         instrumentDisplay={instrumentDisplay()}
-                        onSelectSynthAutomationParameter={(parameterId) => props.onSelectAutomationParameter?.(props.selectedFXTarget, parameterId)}
+                        onSelectInstrumentAutomationParameter={(parameterId) => props.onSelectAutomationParameter?.(props.selectedFXTarget, parameterId)}
                         onManualSynthAutomationOverride={(parameterId) => props.onManualAutomationOverride?.(props.selectedFXTarget, parameterId)}
                         deviceCollapse={deviceCollapse}
                       />

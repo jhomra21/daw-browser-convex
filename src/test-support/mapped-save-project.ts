@@ -1,5 +1,6 @@
 import { normalizeTrackInstrumentParams, parseJsonValue } from '@daw-browser/shared'
 import { convexApi, convexClient } from '~/lib/convex'
+import { setLocalExternalProcessor } from '~/lib/external-plugins'
 import { createLocalProject } from '~/lib/local-project-db'
 import { createProjectControlClient, type ProjectControlClient } from '~/lib/project-control-client'
 
@@ -34,12 +35,46 @@ export const mappedSaveProject = async () => {
   return { project, control, trackId: track.trackId, instrumentInstanceId: instrumentParams.instanceId, effectInstanceId: effect.instanceId }
 }
 
+// A VST3 effect with one writable parameter (id 1, held at 0.25) on the track; resolves with its instance ID.
+export const addMappedSaveVst = async (projectId: string, trackId: string) => {
+  const instanceId = crypto.randomUUID()
+
+  await setLocalExternalProcessor(projectId, {
+    instanceId,
+    targetId: trackId,
+    index: 0,
+    manifest: {
+      identity: { format: 'vst3', classId: 'fixture-class', vendor: 'Fixture Vendor', name: 'Fixture VST3', version: '1', architecture: 'arm64', binaryFingerprint: 'a'.repeat(64) },
+      role: 'effect',
+      audioInputs: [{ name: 'Input', channels: 2, enabled: true }],
+      audioOutputs: [{ name: 'Output', channels: 2, enabled: true }],
+      sidechainInputs: [],
+      parameters: [{ id: 1, title: 'Gain', unit: '', minimum: 0, maximum: 1, defaultValue: 0.5, stepCount: 100, readOnly: false, hidden: false }],
+      latencyFrames: 0,
+      tailFrames: 0,
+      supportsBypass: true,
+      supportsEditor: false,
+      supportsState: true,
+    },
+    parameterOverrides: { '1': 0.25 },
+    latencyFrames: 0,
+    tailFrames: 0,
+    bypassed: false,
+    health: { state: 'ready', updatedAt: 1 },
+    updatedAt: 1,
+  })
+
+  return instanceId
+}
+
 export const readMappedSaveProject = async (control: ProjectControlClient) => {
   const snapshot = await control.snapshotV2()
   const instrument = snapshot.processors.find((row) => row.processor.kind === 'instrument')
   const effect = snapshot.processors.find((row) => row.processor.kind === 'utility')
+  const external = snapshot.processors.find((row) => row.processor.kind === 'external-vst3')
 
   return {
+    external: external?.processor.params,
     revision: snapshot.project.revision,
     instrument: normalizeTrackInstrumentParams(parseJsonValue(instrument?.processor.params) ?? null),
     effect: effect?.processor.params,

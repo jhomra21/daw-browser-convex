@@ -1,5 +1,6 @@
 import type { EffectTimingInput } from "@daw-browser/audio-engine/effects/timing"
-import type { AudioCoreInstrumentState } from "@daw-browser/audio-core-contract"
+import type { AudioCoreGraphSnapshot, AudioCoreInstrumentState } from "@daw-browser/audio-core-contract"
+import { resolveGraphProcessor } from "@daw-browser/audio-engine/mixer/resolve-graph-processor"
 import type { AudioCoreLiveInstrumentState } from "@daw-browser/audio-engine/instrument-live-state"
 
 export type LiveProcessorParameterValue = {
@@ -85,6 +86,11 @@ export type DesiredInstrument = {
 export const nativeInstrumentContentKey = (state: AudioCoreInstrumentState): string => JSON.stringify(
   Object.fromEntries(Object.entries(state).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)))
 
+// Where a mapped move on an external VST3 parameter goes: the live edit path the plugin card's slider uses.
+export type LiveVstParameterSink = {
+  enqueue: (event: { instanceId: string; id: number; value: number }) => Promise<'delivered' | 'superseded' | 'rejected'>
+}
+
 export type LiveProcessorControlRequest = {
   instanceId: string
   values: readonly LiveProcessorParameterValue[]
@@ -130,6 +136,22 @@ export const mixerLiveInstanceId = (nodeId: string) => `${MIXER_INSTANCE_PREFIX}
 export const mixerTargetOfLiveInstance = (instanceId: string) => (
   instanceId.startsWith(MIXER_INSTANCE_PREFIX) ? instanceId.slice(MIXER_INSTANCE_PREFIX.length) : undefined
 )
+
+// The core instance and parameter targets a live parameter request names: a processor, or a node's mixer (its fader).
+export const resolveLiveParameterTarget = (graph: AudioCoreGraphSnapshot, instanceId: string) => {
+  const mixerTargetId = mixerTargetOfLiveInstance(instanceId)
+
+  if (mixerTargetId !== undefined) {
+    const mixerNodeId = mixerTargetId === "master" ? graph.masterNodeId : mixerTargetId
+    const mixer = graph.nodes.find((node) => node.id === mixerNodeId)?.mixer
+
+    return mixer && { instanceId: mixer.instanceId, parameterTargets: new Map((mixer.parameterTargets ?? []).map((entry) => [entry.id, entry.target])) }
+  }
+
+  const processor = resolveGraphProcessor(graph, instanceId)
+
+  return processor && { instanceId: processor.processor.instanceId, parameterTargets: processor.parameterTargets }
+}
 
 // The live instance and parameter an automation lane drives, as the live parameter path names them. A fader's lane has no
 // effect instance: it drives its node's mixer, and the lane's "volume" is the mixer's gain. Undefined for a lane this

@@ -3,9 +3,9 @@ import {
   serializeNativeProcessorEvents,
 } from "@daw-browser/audio-engine/native-host-wire"
 import type { NativeInstrumentEvent } from "@daw-browser/audio-engine/native-host-wire"
-import { resolveGraphProcessor } from "@daw-browser/audio-engine/mixer/resolve-graph-processor"
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
+import { resolveLiveParameterTarget } from "~/lib/live-processor-control"
 import type { DesktopBridge, NativeDeliveryReply } from "~/types/desktop-bridge"
 import type { createNativeProcessorStateOwner, DispatchExecution } from "./native-processor-state-owner"
 import type { ScheduleRevisionCandidate } from "./native-schedule-publication"
@@ -80,20 +80,20 @@ export const createNativeParameterEvents = (host: NativeParameterEventsHost) => 
       }
     }
 
-    const processor = resolveGraphProcessor(graph, request.instanceId)
+    const target = resolveLiveParameterTarget(graph, request.instanceId)
 
-    if (!processor) return { ok: false, kind: "not-sent", reason: "unsupported" }
+    if (!target) return { ok: false, kind: "not-sent", reason: "unsupported" }
     const events = []
 
     for (const value of request.values) {
-      const parameterTarget = processor.parameterTargets.get(value.parameterId)
+      const parameterTarget = target.parameterTargets.get(value.parameterId)
 
       if (parameterTarget === undefined || !Number.isFinite(value.value)) {
         return { ok: false, kind: "not-sent", reason: "unsupported" }
       }
 
       events.push({
-        processorInstanceId: processor.processor.instanceId,
+        processorInstanceId: target.instanceId,
         parameterTarget,
         frameOffset: 0,
         value: value.value,

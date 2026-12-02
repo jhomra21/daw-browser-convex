@@ -3,6 +3,7 @@ import {
   isAudioEffectKind,
   isJsonObject,
   normalizeTrackInstrumentParams,
+  parseExternalAutomationParameterId,
   parseJsonValue,
   type ProjectMidiMapping,
 } from '@daw-browser/shared'
@@ -27,6 +28,19 @@ const ownedBy = (row: ProjectSnapshotV2['processors'][number], target: ProjectMi
 // The action that holds the processor's current parameters with the one a controller moved, or undefined when the processor
 // the mapping names is gone or keeps no such parameter.
 const mappedProcessorAction = (snapshot: ProjectSnapshotV2, { target, value }: MappedValue): ControlActionV1 | undefined => {
+  const external = parseExternalAutomationParameterId(target.parameterId)
+
+  if (external) {
+    const row = snapshot.processors.find((entry) => entry.processor.kind === 'external-vst3' && entry.instanceId === external.instanceId && ownedBy(entry, target))
+
+    return row && {
+      kind: 'external-plugin.parameters.set',
+      target: processorTarget(target),
+      processor: { source: 'persisted', id: row.id },
+      changes: [{ parameterId: external.parameterId, normalizedValue: value }],
+    }
+  }
+
   const owner = instrumentLaneOwner(target.parameterId)
 
   if (owner) {

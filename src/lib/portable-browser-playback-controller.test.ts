@@ -3,6 +3,7 @@ import { expect, spyOn, test } from 'bun:test'
 import { createPreparedStretchArtifactRepository } from '@daw-browser/audio-engine/prepared-stretch-store'
 import { createApplyPortableProcessor, createInstrumentPlaybackChange } from '~/components/timeline/timeline-playback-wiring'
 import { createProcessorEditRegistry } from '~/components/timeline/create-processor-edit-registry'
+import { overlayHeldInstruments } from '~/components/timeline/mapped-instrument-params'
 import type { AudioEffectRuntimeInstance, EngineDisposition } from '@daw-browser/audio-engine/audio-engine'
 import type { AudioCoreGraphSnapshot } from '@daw-browser/audio-core-contract'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
@@ -2831,7 +2832,7 @@ type W8Loop = typeof noLoop
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
 const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
-  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [] }
+  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
   const publishes: B6f5Publish[] = []
@@ -2856,7 +2857,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
     const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer() }] : []
 
     return { ...base, snapshot: { ...base.snapshot, bpm: state.bpm, transport, tracks, assets,
-      mixer: { ...base.snapshot.mixer, graph: resolveLiveMixerGraph(tracks, base.snapshot.mixer.fx.trackFx), automationEnvelopes: state.automation } } }
+      mixer: { ...base.snapshot.mixer, fx: overlayHeldInstruments(base.snapshot.mixer.fx, state.held), graph: resolveLiveMixerGraph(tracks, base.snapshot.mixer.fx.trackFx), automationEnvelopes: state.automation } } }
   }
 
   const controller = createPortableBrowserPlaybackController({
@@ -5430,5 +5431,37 @@ test('removing an instrument lane returns its parameter to the knob value at the
     const ratio = after(await render(withLane)) / after(await render(unautomated))
 
     expect(ratio).toBeCloseTo(1, 1)
+  } finally { f.controller.dispose() }
+})
+
+// A controller's move overrides the lane, so the next adoption drops it and the core puts the parameter back to the instrument's
+// value at the seam. That value is the one the controller holds, not the saved one its move has yet to reach.
+test('mapped-instrument-lane-holds-and-reenables: an adoption that drops an overridden lane restores the held value', async () => {
+  const key = synthAutomationKey('synth', 'synth:1', 'output.gain')
+
+  const lane: AutomationEnvelope = {
+    id: 'lane', projectId: 'project', target: { kind: 'track', trackId: 'synth' }, updatedAt: 0, enabled: true, parameterId: key,
+    targetKey: automationTargetKey({ kind: 'track', trackId: 'synth' }, key), points: [{ id: 'a', timeSec: 0, value: 0.1, interpolation: 'hold' }],
+  }
+
+  const f = await w8Fixture({ clipSec: 4, notes: [w8Note('held', 0, 8)], automation: [lane] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    const restores = () => f.installs.at(-1)?.events.flatMap((event) => event.type === 'instrument-parameter' && event.parameterTarget === synthTarget('synth.outputGain') ? [event] : []) ?? []
+    expect(restores().map((event) => event.value)).toEqual([0.1])
+
+    f.position(24_000, 1, 1)
+    f.state.automation = []
+    f.state.held = new Map([[lane.targetKey, 0.6]])
+    expect(await f.adopt(f.noLoop)).toBe('adopted')
+    expect(restores().map((event) => event.value)).toEqual([0.6])
+
+    // Re-enabling hands the lane back: the adoption carries it again, from where the transport is.
+    f.position(48_000, 1, 1)
+    f.state.automation = [lane]
+    f.state.held = new Map()
+    expect(await f.adopt(f.noLoop)).toBe('adopted')
+    expect(restores().map((event) => event.value)).toEqual([0.1])
   } finally { f.controller.dispose() }
 })

@@ -5,6 +5,7 @@ import {
   createAutomationTarget,
   getAutomationParameterDescriptor,
   midiMappingOutputRatio,
+  parseExternalAutomationParameterId,
   type AutomationParameterDescriptor,
   type ProjectMidiMapping,
 } from '@daw-browser/shared'
@@ -18,18 +19,29 @@ export type MappedParameter = {
   descriptor: AutomationParameterDescriptor
   // From the parameter's automation unit to the unit its live event carries.
   toLive: (value: number) => number
+  // Set for a VST3 parameter, which the host's own parameter queue moves by its numeric ID rather than the session's lane.
+  vstParameterId?: number
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 const unchanged = (value: number) => value
 
-// Undefined for a target the browser engine cannot move: a VST3 parameter, a fader or instrument other than the ones it
-// plays, or an effect the mapping does not name. The caller decides what that means; nothing here guesses a replacement.
+// Undefined for a target no engine can move: a fader or instrument other than the ones it plays, an effect the mapping does
+// not name, or a VST3 parameter of another processor than the mapping names. The caller decides what that means; nothing
+// here guesses a replacement. A VST3 parameter resolves for every caller; only the desktop engine has a queue to move it.
 export const resolveMappedParameter = (target: ProjectMidiMapping['target']): MappedParameter | undefined => {
   const descriptor = getAutomationParameterDescriptor(target.parameterId)
 
-  if (!descriptor || descriptor.owner === 'external') return undefined
+  if (!descriptor) return undefined
+
+  if (descriptor.owner === 'external') {
+    const external = parseExternalAutomationParameterId(target.parameterId)
+
+    return external && external.instanceId === target.processorInstanceId
+      ? { instanceId: external.instanceId, parameterId: target.parameterId, descriptor, toLive: unchanged, vstParameterId: external.parameterId }
+      : undefined
+  }
 
   if (descriptor.owner === 'mixer') {
     return descriptor.id === 'volume' && target.processorInstanceId === undefined

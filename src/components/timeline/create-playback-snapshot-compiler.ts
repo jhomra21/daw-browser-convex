@@ -10,6 +10,7 @@ import type { EffectsPanelExportSnapshot } from "~/components/timeline/create-ef
 import type { createProcessorEditRegistry } from "~/components/timeline/create-processor-edit-registry"
 import type { useTimelineData } from "~/hooks/useTimelineData"
 import type { useTimelineMasterVolume } from "~/hooks/useTimelineMasterVolume"
+import { overlayHeldInstruments } from "~/components/timeline/mapped-instrument-params"
 import { compileNativeExternalAttachmentPlan } from "~/lib/desktop/native-external-attachment-plan"
 import { resolveNativeLivePlaybackProcessors } from "~/lib/desktop/native-live-playback-processors"
 import { type createLocalExternalProcessorCache, getLocalExternalProcessor, readLocalExternalProcessorState } from "~/lib/external-plugins"
@@ -30,6 +31,8 @@ type PlaybackSnapshotCompilerInput = {
   processorEdits: Pick<ReturnType<typeof createProcessorEditRegistry>, "sequence">
   localExternalProcessors: Pick<ReturnType<typeof createLocalExternalProcessorCache>, "read">
   playbackRevision: () => number
+  // The values controllers hold now, by automation target key: what an instrument is compiled at while its lane is overridden.
+  heldValues: Accessor<ReadonlyMap<string, number>>
 }
 
 export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerInput) => {
@@ -45,6 +48,7 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
     processorEdits,
     localExternalProcessors,
     playbackRevision,
+    heldValues,
   } = input
 
   return async (
@@ -106,7 +110,7 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
         timeSignature: snapshotTimeSignature,
         transport,
         tracks: snapshotTracks,
-        renderState: hydratedRenderState,
+        renderState: { ...hydratedRenderState, fx: overlayHeldInstruments(hydratedRenderState.fx, heldValues()) },
         sidechainRoutes: snapshotSidechains,
       });
 

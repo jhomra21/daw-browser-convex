@@ -12,8 +12,9 @@ import {
   synthAutomationKey,
   type TrackInstrumentParams,
 } from '@daw-browser/shared'
+import { compilePortableSynthState } from '@daw-browser/audio-engine/mixer/graph-contract'
 import { readInstrumentParameterValue } from '~/hooks/useTimelineAutomationController'
-import { overlayInstrumentLaneValues, withInstrumentLaneValue } from './mapped-instrument-params'
+import { overlayHeldInstruments, overlayInstrumentLaneValues, withInstrumentLaneValue } from './mapped-instrument-params'
 
 const instanceId = 'instrument:1'
 const value = 0.37
@@ -69,4 +70,27 @@ test('an open Sampler and an open Granular show the values automation or a contr
   // Another track's lane is not this instrument's.
   expect(shownGranular.kind === 'granular' && [shownGranular.params.grainSizeMs, shownGranular.params.densityHz]).toEqual([40, createDefaultGranularParams().densityHz])
   expect(overlayInstrumentLaneValues(sampler, 'track-1', new Map())).toBe(sampler)
+})
+
+test('a session compiles the values a controller holds into the instruments of the tracks they belong to', () => {
+  const synth: TrackInstrumentParams = { kind: 'synth', instanceId, params: createDefaultSynthParams() }
+  const sampler: TrackInstrumentParams = { kind: 'sampler', instanceId: 'sampler:1', params: createDefaultSamplerParams() }
+  const fx = { masterFxInstances: [], trackFx: { keys: { instances: [], instrument: synth }, drums: { instances: [], instrument: sampler }, bass: { instances: [] } } }
+
+  const held = new Map([
+    [automationTargetKey({ kind: 'track', trackId: 'keys' }, synthAutomationKey('keys', instanceId, 'filter.frequency')), 880],
+    [automationTargetKey({ kind: 'track', trackId: 'drums' }, instrumentAutomationKey('drums', 'sampler:1', 'filter.frequency')), 440],
+  ])
+
+  const compiled = overlayHeldInstruments(fx, held)
+  const keys = compiled.trackFx?.keys?.instrument
+  const drums = compiled.trackFx?.drums?.instrument
+
+  expect(keys && readInstrumentParameterValue(keys, synthAutomationKey('keys', instanceId, 'filter.frequency'))).toBe(880)
+  expect(drums && readInstrumentParameterValue(drums, instrumentAutomationKey('drums', 'sampler:1', 'filter.frequency'))).toBe(440)
+  // The native session is configured from the same compiled instrument, so it restores the held value too.
+  expect(keys?.kind === 'synth' && compilePortableSynthState(keys.params).filterCutoffHz).toBe(880)
+  // What nothing holds is the same object, and so is every fx while nothing is held at all.
+  expect(compiled.trackFx?.bass).toBe(fx.trackFx.bass)
+  expect(overlayHeldInstruments(fx, new Map())).toBe(fx)
 })

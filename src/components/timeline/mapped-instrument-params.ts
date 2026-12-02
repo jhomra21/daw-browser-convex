@@ -4,10 +4,13 @@ import {
   granularAutomationKey,
   instrumentAutomationKey,
   SAMPLER_AUTOMATION_PARAMETER_IDS,
+  SYNTH_AUTOMATION_PARAMETER_IDS,
+  synthAutomationKey,
   type GranularParams,
   type SamplerParams,
   type TrackInstrumentParams,
 } from '@daw-browser/shared'
+import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
 import { overlaySynthAutomationValues } from './synth-automation'
 
 type Setters<Params> = Readonly<Record<string, (params: Params, value: number) => Params>>
@@ -121,4 +124,28 @@ export const overlayInstrumentLaneValues = (
   }
 
   return instrument
+}
+
+// The instrument as a session should hold it: the Synth, Sampler or Granular with every lane a controller holds set in it.
+// A session that drops an overridden lane puts the lane's parameter back to the instrument's own value, so that value is the
+// held one, not the saved one the controller's move has yet to reach.
+const overlayHeldInstrument = (instrument: TrackInstrumentParams, trackId: string, held: ReadonlyMap<string, number>): TrackInstrumentParams => {
+  if (instrument.kind !== 'synth') return overlayInstrumentLaneValues(instrument, trackId, held)
+
+  const lanes = new Map(SYNTH_AUTOMATION_PARAMETER_IDS.map((laneId) => [laneId, synthAutomationKey(trackId, instrument.instanceId, laneId)]))
+
+  return { ...instrument, params: overlaySynthAutomationValues(instrument.params, lanes, held) }
+}
+
+// The same fx object comes back while nothing is held, and the same entry for a track that holds nothing.
+export const overlayHeldInstruments = (fx: ExportFx, held: ReadonlyMap<string, number>): ExportFx => {
+  if (held.size === 0 || !fx.trackFx) return fx
+
+  const trackFx = Object.fromEntries(Object.entries(fx.trackFx).map(([trackId, entry]) => {
+    const instrument = entry.instrument && overlayHeldInstrument(entry.instrument, trackId, held)
+
+    return [trackId, instrument === entry.instrument ? entry : { ...entry, instrument }]
+  }))
+
+  return { ...fx, trackFx }
 }

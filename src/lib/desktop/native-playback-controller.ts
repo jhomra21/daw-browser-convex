@@ -55,6 +55,7 @@ import { instrumentKindId } from "~/lib/processor-edit-semantics"
 import { instrumentLiveState, instrumentLiveValues, withInstrumentLiveValues, type AudioCoreLiveInstrumentState } from "@daw-browser/audio-engine/instrument-live-state"
 import {
   nativeInstrumentContentKey,
+  resolveLiveParameterTarget,
   type DeliveryRegistration,
   type DesiredInstrument,
   type LiveProcessorControlRequest,
@@ -2952,14 +2953,14 @@ export const createNativePlaybackController = (input: {
       }
     }
 
-    const processor = resolveGraphProcessor(preparedGraph, instanceId)
+    const live = resolveLiveParameterTarget(preparedGraph, instanceId)
 
-    if (!processor) {
+    if (!live) {
       return { accepted: false, reason: "unsupported" }
     }
 
     const targets = parameterIds.flatMap((parameterId) => {
-      const target = processor.parameterTargets.get(parameterId)
+      const target = live.parameterTargets.get(parameterId)
 
       return target === undefined ? [] : [target]
     })
@@ -2975,6 +2976,24 @@ export const createNativePlaybackController = (input: {
     return outcome.status === "adopted" || outcome.status === "unchanged"
       ? { accepted: true, sequence }
       : { accepted: false, reason: "bridge-error", error: `The native schedule did not take the re-enabled lane (${outcome.status}).` }
+  }
+
+  // A controller's move of one parameter: the newest value goes to native on the live parameter lane, with no edit identity.
+  // It is no registry edit and takes no part in a gesture: the value the controller settles on is saved by the project, and
+  // the row that save writes is the edit that follows it. A session still to apply its transport epoch would drop the batch.
+  const previewParameters = async (request: LiveProcessorControlRequest): Promise<LiveProcessorControlResult> => {
+    if (!prepared || !preparedGraph) return { accepted: false, reason: "unprepared" }
+
+    if (!epochApplied(transportEpoch)) return { accepted: false, reason: "stale" }
+
+    const sequence = ++nextLiveProcessorSequence
+    const result = await queueBuiltInParameterEvents({ ...request, revision: preparedGraph.revision, epoch: transportEpoch, sequence })
+
+    if (result.ok) return { accepted: true, sequence }
+
+    if (result.kind === "not-sent") return { accepted: false, reason: result.reason }
+
+    return { accepted: false, reason: "bridge-error", error: result.error }
   }
 
   // Aborted when the transport domain ends, and the compile is abandoned at that moment: what it returns later is
@@ -3635,6 +3654,7 @@ export const createNativePlaybackController = (input: {
     deliverProcessor,
     joinPublication,
     reenableProcessorAutomation,
+    previewParameters,
     updateKeepLatency,
     attachmentGeneration,
     publishAttachmentLatency,

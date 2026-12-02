@@ -5,7 +5,7 @@ import {
   type MidiMappingSourceEvent,
   type ProjectMidiMapping,
 } from '@daw-browser/shared'
-import type { LiveProcessorControl, LiveProcessorControlRequest, LiveProcessorParameterValue } from '~/lib/live-processor-control'
+import type { LiveProcessorControl, LiveVstParameterSink, LiveProcessorControlRequest, LiveProcessorParameterValue } from '~/lib/live-processor-control'
 import type { MidiInputEvent } from '~/lib/midi/midi-input'
 import { mappedAutomationTargetKey, resolveMappedParameter, sweptValue, toggledValue, type MappedParameter } from '~/lib/midi/project-midi-mapping-target'
 
@@ -19,13 +19,15 @@ export type MappedMove = {
 
 type ProjectMidiMappingRouterOptions = {
   control: () => Pick<LiveProcessorControl, 'preview'> | undefined
+  // The desktop host's queue for VST3 parameters; undefined where the engine cannot play a VST3, which leaves those mappings inert.
+  vst?: () => LiveVstParameterSink | undefined
   // Every move of every mapped parameter, whether or not a session is there to sound it. `immediate` is a note's discrete toggle.
   moved?: (move: MappedMove, details: { immediate: boolean }) => void
 }
 
 type ResolvedMapping = ProjectMidiMapping & { parameter: MappedParameter }
 
-type PendingValue = LiveProcessorParameterValue & { instanceId: string }
+type PendingValue = LiveProcessorParameterValue & { instanceId: string; vstParameterId?: number }
 
 const sourceEventOf = (event: MidiInputEvent): MidiMappingSourceEvent | MidiMappingNoteEvent | undefined => {
   switch (event.kind) {
@@ -39,8 +41,9 @@ const sourceEventOf = (event: MidiInputEvent): MidiMappingSourceEvent | MidiMapp
   }
 }
 
-// One request per instance: a processor or instrument declares at most 24 parameter targets, so a request stays far inside
-// the session's 256-event live queue, and requests are sent one at a time.
+// One request per instance, sent one at a time. A request holds one value per declared parameter, so it stays inside what
+// each engine takes in one batch: 64 per processor and 32 per instrument against the native 256 events
+// (DAW_AUDIO_CORE_MAX_PROCESSOR_EVENTS, DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS) and the portable 256.
 const requestsOf = (batch: readonly PendingValue[]): LiveProcessorControlRequest[] => (
   [...Map.groupBy(batch, (entry) => entry.instanceId)].map(([instanceId, entries]) => ({
     instanceId,
@@ -49,7 +52,7 @@ const requestsOf = (batch: readonly PendingValue[]): LiveProcessorControlRequest
 )
 
 // Matches incoming MIDI against the project's mappings and moves the mapped parameters on the live parameter path.
-// A mapping whose target the browser engine cannot move does nothing.
+// A mapping whose target the engine in use cannot move does nothing.
 export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouterOptions) => {
   let index = compileMidiMappingSourceIndex<ResolvedMapping>([])
   // Mapping IDs whose note toggle is at Max; a mapping is at Min until its first note-on.
@@ -68,10 +71,18 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
         const batch = [...pending.values()]
         pending.clear()
         const control = options.control()
+        const vst = options.vst?.()
+        const vstValues = batch.filter((entry) => entry.vstParameterId !== undefined)
+
+        await Promise.all(vstValues.map(async ({ instanceId, vstParameterId, value }) => {
+          if (!vst || vstParameterId === undefined) return
+
+          if (await vst.enqueue({ instanceId, id: vstParameterId, value }) === 'rejected') console.error('[midi-mapping] a mapped VST3 parameter was not delivered')
+        }))
 
         if (!control) continue
 
-        for (const request of requestsOf(batch)) {
+        for (const request of requestsOf(batch.filter((entry) => entry.vstParameterId === undefined))) {
           try {
             await control.preview(request)
           } catch (error) {
@@ -84,11 +95,11 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
     }
   }
 
-  const queue = (instanceId: string, parameterId: string, value: number) => {
+  const queue = ({ instanceId, parameterId, vstParameterId }: MappedParameter, value: number) => {
     const key = `${instanceId}\u0000${parameterId}`
     // Reinserting keeps the order of distinct targets the order their newest values arrived in.
     pending.delete(key)
-    pending.set(key, { instanceId, parameterId, value })
+    pending.set(key, { instanceId, parameterId, value, vstParameterId })
   }
 
   const clearToggles = () => high.clear()
@@ -122,7 +133,7 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
           value = sweptValue(mapping, mapping.parameter, midiMappingInputRatio(source))
         }
 
-        queue(mapping.parameter.instanceId, mapping.parameter.parameterId, mapping.parameter.toLive(value))
+        queue(mapping.parameter, mapping.parameter.toLive(value))
         options.moved?.({ targetKey: mappedAutomationTargetKey(mapping.target), target: mapping.target, parameter: mapping.parameter, value }, { immediate })
       }
 

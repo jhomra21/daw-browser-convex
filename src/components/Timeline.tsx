@@ -438,6 +438,7 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   let getAutomationPatches: () => ExportAutomationPatch[] = () => [];
   let getPlaybackAutomationPatches: () => ExportAutomationPatch[] = () => [];
+  let getHeldInstrumentValues: () => ReadonlyMap<string, number> = () => new Map();
   const processorEdits = createProcessorEditRegistry(bpm);
 
   const desiredFx = createMemo(() => {
@@ -497,6 +498,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     processorEdits,
     localExternalProcessors,
     playbackRevision: () => nativePlaybackRevision,
+    heldValues: () => getHeldInstrumentValues(),
   });
 
   const exportService = createTimelineExportService({
@@ -623,6 +625,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     deliverProcessor,
     joinPublication,
     liveProcessorControl,
+    mappedParameterControl,
     reenableProcessorAutomation,
     usesLegacyAudioEngine,
     playheadSec,
@@ -879,6 +882,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   onCleanup(() => vstParameterFeedback?.dispose());
   getAutomationPatches = () => automation.snapshotExportPatches();
   getPlaybackAutomationPatches = () => automation.snapshotPlaybackPatches();
+  getHeldInstrumentValues = () => automation.heldLaneValues();
 
   const {
     pendingSharedTrackVolumes,
@@ -1127,7 +1131,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     activeRecordingTargetId: activeMidiRecordingTargetId,
     nativeLiveMidi,
     portableLiveMidi,
-    liveProcessorControl,
+    liveProcessorControl: mappedParameterControl,
+    nativeVstParameters: () => isNativePlaybackPrepared() ? nativeVstParameterQueue : undefined,
     cloudMidiMappings: () => fullView.data?.midiMappings,
     effectsPanelOpen: () => bottomPanel.open() && bottomPanel.mode() === "effects",
     dockedMidiClipId: () =>

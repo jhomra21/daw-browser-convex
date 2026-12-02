@@ -10,7 +10,7 @@ import type { LivePlaybackCompileContext, LivePlaybackTransport } from '~/lib/li
 import { createAudioLifecycle } from './playback-audio-lifecycle'
 import { createScheduleReconciliation } from './playback-session-reconciliation'
 import { createSpectrumFrameDelivery } from './spectrum-frame-delivery'
-import { mixerTargetOfLiveInstance, rejectedLiveProcessorControl } from '~/lib/live-processor-control'
+import { rejectedLiveProcessorControl } from '~/lib/live-processor-control'
 import type { DesktopBridge } from '~/types/desktop-bridge'
 import type {
   ActiveAudioBackend,
@@ -2065,13 +2065,12 @@ export function useTimelinePlayback(
     joinPublication: nativePlayback.joinPublication,
     liveProcessorControl: () => portableBrowserPlayback.isPrepared() || portableBrowserPlayback.isPreparing()
       ? portableBrowserPlayback.liveProcessorControl : undefined,
+    // Where a controller's move of a parameter goes: the live parameter lane of the session that is prepared.
+    mappedParameterControl: () => nativePlayback.isPrepared()
+      ? { preview: nativePlayback.previewParameters }
+      : portableBrowserPlayback.isPrepared() || portableBrowserPlayback.isPreparing() ? portableBrowserPlayback.liveProcessorControl : undefined,
     reenableProcessorAutomation: (instanceId: string, parameterIds: readonly string[]) => {
-      if (nativePlayback.isPrepared()) {
-        // Native re-enables a processor's lanes only; a fader's lane returns with the next schedule publication.
-        return mixerTargetOfLiveInstance(instanceId) === undefined
-          ? nativePlayback.reenableProcessorAutomation(instanceId, parameterIds)
-          : Promise.resolve(rejectedLiveProcessorControl("unavailable"))
-      }
+      if (nativePlayback.isPrepared()) return nativePlayback.reenableProcessorAutomation(instanceId, parameterIds)
 
       if (portableBrowserPlayback.isPrepared()) {
         return portableBrowserPlayback.reenableProcessorAutomation(instanceId, parameterIds)

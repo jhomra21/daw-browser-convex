@@ -1,9 +1,8 @@
 import { portableExpressionValueValid, type PortableExpressionKind } from "@daw-browser/audio-engine/portable-frame-scheduling"
-import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import type { PortableWasmInstrumentEvent } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { resolveGraphProcessor } from "@daw-browser/audio-engine/mixer/resolve-graph-processor"
 import type { LivePlaybackTransport } from "~/lib/live-playback-snapshot"
-import { mixerTargetOfLiveInstance, type LiveProcessorControl, type LiveProcessorControlRequest, type LiveProcessorControlResult } from "~/lib/live-processor-control"
+import { mixerTargetOfLiveInstance, resolveLiveParameterTarget, type LiveProcessorControl, type LiveProcessorControlRequest, type LiveProcessorControlResult } from "~/lib/live-processor-control"
 /* oxlint-disable eslint/no-restricted-imports -- the live-parameter rules stay in the desktop mapper until the batch that owns the certification-pinned playback files moves it */
 import { isLiveParameterChange, nativeBuiltInLiveStateCovered } from "~/lib/desktop/native-built-in-parameter-mapper"
 import { isLiveEventOnlyInstrumentChange, movedInstrumentParameters } from "@daw-browser/audio-engine/instrument-live-state"
@@ -17,22 +16,6 @@ import type { PlaybackStart } from "~/lib/portable-playback-start"
 // The shortest a note that waited for its session sounds: both events cross to the audio thread after their frames are
 // computed, and a note-off already gone on arrival would play in the note-on's block and leave no sound.
 const MIN_LATE_LIVE_NOTE_SEC = 0.05
-
-// The core instance and parameter targets a live parameter request names: a processor, or a node's mixer (its fader).
-const resolveLiveParameterTarget = (graph: AudioCoreGraphSnapshot, instanceId: string) => {
-  const mixerTargetId = mixerTargetOfLiveInstance(instanceId)
-
-  if (mixerTargetId !== undefined) {
-    const mixerNodeId = mixerTargetId === "master" ? graph.masterNodeId : mixerTargetId
-    const mixer = graph.nodes.find((node) => node.id === mixerNodeId)?.mixer
-
-    return mixer && { instanceId: mixer.instanceId, parameterTargets: new Map((mixer.parameterTargets ?? []).map((entry) => [entry.id, entry.target])) }
-  }
-
-  const processor = resolveGraphProcessor(graph, instanceId)
-
-  return processor && { instanceId: processor.processor.instanceId, parameterTargets: processor.parameterTargets }
-}
 
 export const createPlaybackLive = ({ input, playback }: PortableControllerContext, starting: PlaybackStart) => {
   const { ensurePrepared } = starting

@@ -119,10 +119,6 @@ export const midiMappingDescriptor = (
     : undefined
 }
 
-export const isMidiMappingTargetSupported = (target: MidiMappingTarget): boolean => (
-  midiMappingDescriptor(target) !== undefined
-)
-
 export const midiMappingValue = (
   mapping: MidiMapping,
   event: MidiMappingSourceEvent,

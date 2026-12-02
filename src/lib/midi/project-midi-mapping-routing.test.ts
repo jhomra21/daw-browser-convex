@@ -116,6 +116,22 @@ test('mapped-note-toggles-min-max-on-note-on-only', async () => {
   expect(await sent(noteOn(60))).toEqual([0.25, 0])
 })
 
+test('mapping-source-disconnect-clears-note-toggle-state', async () => {
+  const { control, requests } = recordingControl()
+  const router = createProjectMidiMappingRouter({ control: () => control })
+  router.setMappings([volumeMapping('note-toggle', { kind: 'note', pitch: 60 }, 0.2, 0.9)])
+
+  router.receive(noteOn(60))
+  await settle()
+  expect(requests.at(-1)?.values[0]?.value).toBe(0.9)
+
+  // The MIDI access source-reset subscription calls this when the selected input disconnects.
+  router.clearToggles()
+  router.receive(noteOn(60))
+  await settle()
+  expect(requests.at(-1)?.values[0]?.value).toBe(0.9)
+})
+
 test('mapped-cc-reaches-portable-live-parameter', async () => {
   const f = await portableFixture()
 
@@ -201,4 +217,86 @@ test('rapid-midi-coalesces-within-live-queue-bound', async () => {
   await settle()
   expect({ widest, largest: Math.max(...requests.map((request) => request.values.length)) }).toEqual({ widest: 1, largest: 1 })
   expect(requests.slice(-300).every((request) => request.values[0]?.value === 49 / 50)).toBe(true)
+})
+
+test('mapped-event-burst-preserves-final-value-under-256-limit', async () => {
+  const portableGate = Promise.withResolvers<void>()
+  const portable = await portableFixture({ holdProcessorEvents: portableGate.promise })
+
+  try {
+    portable.router.setMappings([
+      { id: 'portable-gain', source: { kind: 'cc', controller: 1 }, target: { master: true, processorInstanceId: 'utility-1', parameterId: 'utility.gainDb' }, outputMin: -12, outputMax: 6 },
+      { id: 'portable-track', source: { kind: 'cc', controller: 1 }, target: { trackId: 'synth', parameterId: 'volume' }, outputMin: 0, outputMax: 1 },
+      { id: 'portable-master', source: { kind: 'cc', controller: 1 }, target: { master: true, parameterId: 'volume' }, outputMin: 0, outputMax: 2 },
+    ])
+
+    portable.router.receive(cc(1, 0))
+
+    for (let step = 1; step <= 1000; step++) portable.router.receive(cc(1, step / 1000))
+    portableGate.resolve()
+    await settle()
+
+    expect(portable.processorBatches.every((batch) => batch.events.length <= 256)).toBe(true)
+
+    const lastPortableValue = new Map<number, number>()
+
+    for (const batch of portable.processorBatches) {
+      for (const event of batch.events) lastPortableValue.set(event.processorInstanceId, event.value)
+    }
+
+    expect([...lastPortableValue.values()]).toContain(6)
+    expect([...lastPortableValue.values()]).toContain(1)
+    expect([...lastPortableValue.values()]).toContain(2)
+  } finally {
+    portable.controller.dispose()
+  }
+
+  const held = Promise.withResolvers<void>()
+  const firstRequest = Promise.withResolvers<void>()
+  const lastRequest = Promise.withResolvers<void>()
+  const requests: LiveProcessorControlRequest[] = []
+
+  const router = createProjectMidiMappingRouter({
+    control: () => ({
+      preview: async (request) => {
+        requests.push(request)
+
+        if (requests.length === 1) {
+          firstRequest.resolve()
+          await held.promise
+        }
+
+        if (requests.length === 600) lastRequest.resolve()
+
+        return { accepted: true, sequence: requests.length }
+      },
+    }),
+  })
+
+  const mappings = Array.from({ length: 300 }, (_, index) => volumeMapping(
+    `burst-${index}`,
+    { kind: 'cc', controller: 1 },
+  ))
+
+  router.setMappings(mappings)
+  router.receive(cc(1, 0))
+  await firstRequest.promise
+
+  for (let step = 1; step <= 20; step++) {
+    for (let target = 0; target < mappings.length; target++) router.receive(cc(1, step / 20))
+  }
+
+  held.resolve()
+  await lastRequest.promise
+
+  const finalByTarget = new Map<string, number>()
+
+  for (const request of requests) {
+    expect(request.values.length).toBeLessThanOrEqual(256)
+    finalByTarget.set(request.instanceId, request.values[0]?.value ?? Number.NaN)
+  }
+
+  expect(finalByTarget.size).toBe(300)
+
+  for (const value of finalByTarget.values()) expect(value).toBeCloseTo(1)
 })

@@ -1,6 +1,6 @@
 ---
 name: daw-project-control
-description: Use the DAW model-independent control platform to discover, inspect, edit, approve, commit, recover, or inspect history for cloud or desktop projects. Use for track, clip, mixer, effect, instrument, automation, routing, asset-delete, recovery, or external-plugin parameter edits.
+description: Use the DAW model-independent control platform to discover, inspect, edit, approve, commit, recover, or inspect history for cloud or desktop projects. Use for track, clip, mixer, effect, instrument, MIDI mapping, automation, routing, asset-delete, recovery, or external-plugin parameter edits.
 ---
 
 # DAW project control

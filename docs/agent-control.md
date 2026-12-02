@@ -180,9 +180,11 @@ midi.mapping.update
 midi.mapping.remove
 ```
 
-A mapping binds a MIDI source (CC, pitch bend, channel pressure, poly pressure or note) to one automation parameter of a track or the master, with an output range that may be inverted. Mappings are project data, listed in the V2 snapshot as `midiMappings`; the V1 snapshot does not carry them. `midi.mapping.update` replaces the stored mapping with the same ID. Any number of mappings may share a source or a target, and a mapping stays when its target track is deleted. Mapping edits are not destructive, so they never need approval.
+A mapping binds a MIDI source (CC, pitch bend, channel pressure, poly pressure or note) to one automation parameter of a track or the master. `outputMin` and `outputMax` use parameter units; `outputMin > outputMax` inverts the sweep. Mappings are project data, listed in the V2 snapshot as `midiMappings`; the V1 snapshot does not carry them. `midi.mapping.update` replaces the stored mapping with the same ID. Any number of mappings may share a source or a target, and a mapping stays when its target track is deleted. Mapping edits are not destructive, so they never need approval.
 
 Mappings that older projects kept on MIDI clips (`clip.midi.mappings`) move into the project list once, when the owner opens the project (`migrateLocalLegacyMidiMappings` for local projects, `midiMappingsMigration.migrateLegacy` for cloud projects). The move is one transaction and one revision: each mapping keeps its ID and targets the clip's track (and effect instance), an identical duplicate is kept once, a different mapping that reuses an ID gets `<id>~<clipId>`, and every mapping on a parameter is kept. The clips' `mappings` are then empty and a project marker (`midi-mappings-migrated` local, `midiMappingsMigratedAt` cloud) makes a retry a no-op. A migration that would exceed the project mapping limit fails without changing anything and retries on the next open. It is not a control action and has no history entry.
+
+Enter MIDI Map Mode with Cmd/Ctrl+M or the desktop Edit MIDI Map menu. Mapped moves override automation until Re-enable Automation. The final value is saved once the move settles, without adding an undo entry.
 
 ### Assets and recovery
 

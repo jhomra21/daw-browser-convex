@@ -1,4 +1,4 @@
-import { createAuditionReleaseTimerOwnership } from '~/lib/audition-release-timer-ownership'
+import { createKeyedTimers } from '~/lib/keyed-timers'
 import type { MappedMove } from '~/lib/midi/project-midi-mapping-router'
 
 // Long enough to span the pauses inside one slow sweep of a knob, short enough that the value is saved before the player looks away.
@@ -18,7 +18,7 @@ type MappedMoveFollowerOptions = {
 
 // Shows a mapped parameter moving with its controller and saves the value it stops at, once.
 export const createMappedMoveFollower = (options: MappedMoveFollowerOptions) => {
-  const timers = createAuditionReleaseTimerOwnership<string>({ schedule: options.scheduler.schedule, clear: options.scheduler.clear })
+  const timers = createKeyedTimers<string>({ schedule: options.scheduler.schedule, clear: options.scheduler.clear })
   const latest = new Map<string, MappedMove>()
 
   const publish = () => options.show(new Map([...latest].map(([key, move]) => [key, move.value])))

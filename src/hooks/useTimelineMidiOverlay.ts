@@ -17,7 +17,7 @@ import { shouldUseNativeLiveMidi } from '~/lib/midi/live-midi-backend'
 import { projectMidiProjectTracks, subscribeMidiProjectProjection } from '~/lib/midi/editor-persistence'
 import { createDesktopAudioLifecycleReconciler } from '~/lib/desktop-audio-lifecycle'
 import { createLiveMidiArpeggiator, type LiveMidiArpeggiatorClock, type LiveMidiArpeggiatorRelease } from '~/lib/midi/live-midi-arpeggiator'
-import { createAuditionReleaseTimerOwnership } from '~/lib/audition-release-timer-ownership'
+import { createKeyedTimers } from '~/lib/keyed-timers'
 
 import type { TimelineSelectionController } from '~/lib/timeline-selection'
 import type { createNativeLiveMidi, NativeLiveMidiNoteHandle } from '~/lib/desktop/native-live-midi'
@@ -96,7 +96,7 @@ export function useTimelineMidiOverlay(
   const [projectionRevision, setProjectionRevision] = createSignal(0)
   const activeLiveNotes = new Map<number, LiveNote>()
 
-  const auditionReleaseTimers = createAuditionReleaseTimerOwnership({
+  const auditionReleaseTimers = createKeyedTimers({
     schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
     clear: (timer) => window.clearTimeout(timer),
   })

@@ -847,15 +847,16 @@ const actionFixtures = {
   // The V1 snapshot this harness reads never carries mappings; local-control-midi-mappings.test.ts asserts their content.
   'midi.mapping.add': { action: (ids) => ({ kind: 'midi.mapping.add', mapping: fixtureMapping(ids.target!) }), assert: () => undefined },
   'midi.mapping.update': { action: (ids) => ({ kind: 'midi.mapping.update', mapping: { ...fixtureMapping(ids.target!), outputMax: 0.5 } }), assert: () => undefined },
+  'midi.mapping.restore': { action: (ids) => ({ kind: 'midi.mapping.restore', mapping: { id: 'fixture-mapping', source: { kind: 'cc', controller: 7 }, target: { trackId: ids.target!, parameterId: 'volume' }, outputMin: 0, outputMax: 1 } }), assert: () => undefined },
   'midi.mapping.remove': { action: () => ({ kind: 'midi.mapping.remove', mappingId: 'fixture-mapping' }), assert: () => undefined },
   'recovery.restore': { action: (ids) => ({ kind: 'recovery.restore', recovery: { id: ids.recovery! } }), assert: (current) => expect(current.clips.some((clip) => clip.midi !== undefined)).toBe(true) },
 } satisfies Record<ControlActionV1['kind'], ActionFixture>
 
-// This exhaustive fixture creates and validates all 43 advertised actions and
+// This exhaustive fixture creates and validates all 44 advertised actions and
 // uses the same 15-second budget as the configured full-suite acceptance run.
 test('exhaustively executes all advertised local control action fixtures', async () => {
   expect(Object.keys(actionFixtures).sort()).toEqual([...localControlCapabilitiesV1.actionKinds].sort())
-  expect(Object.keys(actionFixtures)).toHaveLength(43)
+  expect(Object.keys(actionFixtures)).toHaveLength(44)
 
   for (const [kind, fixture] of Object.entries(actionFixtures)) {
     const { projectId, ids } = await seedActionFixture()

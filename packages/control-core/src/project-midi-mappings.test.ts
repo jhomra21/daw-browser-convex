@@ -334,3 +334,16 @@ test('a mapping must name a VST3 parameter the plugin lists and lets be written,
   expect(failure(bands, draft('effect-eq', `eq.${bandId}.gainDb`))).toBeUndefined()
   expect(failure(bands, draft('effect-eq', 'eq.deleted-band.gainDb'))).toEqual(rejected)
 })
+
+test('restore puts back a record whose target is gone, never over an existing ID, while add still validates the target', () => {
+  const orphan = { id: 'mapping-orphan', source: { kind: 'cc', controller: 9 }, target: { trackId: 'track-deleted', parameterId: 'volume' }, outputMin: 0.25, outputMax: 0.75 } satisfies ProjectMidiMapping
+
+  const restored = plan(base(), [{ kind: 'midi.mapping.restore', mapping: orphan }])
+  expect(restored.snapshot.midiMappings).toEqual([orphan])
+
+  expect(thrown(() => plan(base([orphan]), [{ kind: 'midi.mapping.restore', mapping: orphan }])))
+    .toEqual({ code: 'validation', message: expect.stringContaining('already exists'), actionIndex: 0 })
+  expect(thrown(() => plan(base(), [{ kind: 'midi.mapping.add', mapping: { ...volumeDraft, target: { kind: 'track', track: persisted('track-deleted') } } }])))
+    .toEqual({ code: 'not-found', message: expect.stringContaining('track-deleted'), actionIndex: 0 })
+  expect(() => controlActionSchemaV1.parse({ kind: 'midi.mapping.restore', mapping: { ...orphan, outputMin: Number.NaN } })).toThrow()
+})

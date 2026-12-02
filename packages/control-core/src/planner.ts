@@ -40,7 +40,7 @@ import {
 import { canonical, same } from './canonical'
 import { validateAutomationTarget } from './automation-target'
 import { planError } from './plan-error'
-import { removeProjectMidiMapping, setProjectMidiMapping } from './midi-mappings'
+import { removeProjectMidiMapping, restoreProjectMidiMapping, setProjectMidiMapping } from './midi-mappings'
 import { ControlMidiResolutionError, resolveControlMidiActionV1 } from './midi'
 import { collectDeletedTrackIdsV1, collectTrackDeletionAffectedIdsV1 } from './trackDeletion'
 import { mergeRecoveryTrackOrderV1 } from './recovery-track-order'
@@ -1079,6 +1079,10 @@ export function planControlRequestV1(
         )
         break
       }
+
+      case 'midi.mapping.restore':
+        changed = restoreProjectMidiMapping(snapshot, action.mapping, actionIndex)
+        break
 
       case 'midi.mapping.remove':
         changed = removeProjectMidiMapping(snapshot, action.mappingId, actionIndex)

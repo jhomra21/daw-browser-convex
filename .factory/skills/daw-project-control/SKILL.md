@@ -29,6 +29,9 @@ Follow this workflow:
 5. On `revision-conflict`, discard the stale request, fetch a fresh snapshot,
    rebuild references/actions, preview again, and only then commit.
 
+Create MIDI mappings with `midi.mapping.add`; `midi.mapping.restore` is for history replay
+only and skips the target check.
+
 Do not access Convex, IndexedDB, native frames, raw stores, or internal
 invokers directly when a public client exists. Do not invent mutation tools,
 alternate validators, IDs, or local-only cloud actions. Keep approval tokens,

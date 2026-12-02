@@ -484,6 +484,12 @@ const midiMappingUpdateActionSchema = z.object({
   kind: z.literal('midi.mapping.update'), mapping: midiMappingDraftSchema,
 }).strict().describe('Replace the stored mapping that has the same ID with the full record.')
 
+// Only history replay needs this: an undo or redo puts a stored record back exactly as it was, including a target that no longer
+// resolves, which `midi.mapping.add` refuses for any new mapping.
+const midiMappingRestoreActionSchema = z.object({
+  kind: z.literal('midi.mapping.restore'), mapping: projectMidiMappingSchema,
+}).strict().describe('History replay only: put back a stored mapping record unchanged, even when its target is gone. The ID must not exist. Use midi.mapping.add for a new mapping.')
+
 const midiMappingRemoveActionSchema = z.object({
   kind: z.literal('midi.mapping.remove'), mappingId: stableIdSchema,
 }).strict()
@@ -501,7 +507,7 @@ export const controlActionSchemaV1 = z.union([
   instrumentSetActionSchema, instrumentRemoveActionSchema, arpeggiatorSetActionSchema, arpeggiatorRemoveActionSchema,
   automationSetActionSchema, automationDeleteActionSchema, sidechainSetActionSchema, sidechainRemoveActionSchema,
   assetDeleteActionSchema, recoveryRestoreActionSchema,
-  midiMappingAddActionSchema, midiMappingUpdateActionSchema, midiMappingRemoveActionSchema,
+  midiMappingAddActionSchema, midiMappingUpdateActionSchema, midiMappingRestoreActionSchema, midiMappingRemoveActionSchema,
 ])
 
 const creationClientRef = (action: z.infer<typeof controlActionSchemaV1>): string | undefined => {

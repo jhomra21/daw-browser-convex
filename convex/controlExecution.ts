@@ -718,6 +718,10 @@ export async function executeControlPlanV1(
         break
       }
 
+      case "midi.mapping.restore":
+        result = await setMidiMappingRow(ctx, input.projectId, action.mapping)
+        break
+
       case "midi.mapping.remove":
         result = await removeMidiMappingRow(ctx, input.projectId, action.mappingId)
         break

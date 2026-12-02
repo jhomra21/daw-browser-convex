@@ -177,10 +177,11 @@ sidechain.remove
 ```text
 midi.mapping.add
 midi.mapping.update
+midi.mapping.restore
 midi.mapping.remove
 ```
 
-A mapping binds a MIDI source (CC, pitch bend, channel pressure, poly pressure or note) to one automation parameter of a track or the master. `outputMin` and `outputMax` use parameter units; `outputMin > outputMax` inverts the sweep. Mappings are project data, listed in the V2 snapshot as `midiMappings`; the V1 snapshot does not carry them. `midi.mapping.update` replaces the stored mapping with the same ID. Any number of mappings may share a source or a target, and a mapping stays when its target track is deleted. Mapping edits are not destructive, so they never need approval.
+A mapping binds a MIDI source (CC, pitch bend, channel pressure, poly pressure or note) to one automation parameter of a track or the master. `outputMin` and `outputMax` use parameter units; `outputMin > outputMax` inverts the sweep. Mappings are project data, listed in the V2 snapshot as `midiMappings`; the V1 snapshot does not carry them. `midi.mapping.update` replaces the stored mapping with the same ID. Any number of mappings may share a source or a target, and a mapping stays when its target track is deleted. `midi.mapping.restore` exists for history replay only: undo of a removal and redo of an add use it to put a stored record back exactly as it was, even when its target track or processor is gone. It is rejected when the ID already exists and does not check the target, so a new mapping always goes through `midi.mapping.add`, which does. Mapping edits are not destructive, so they never need approval.
 
 Mappings that older projects kept on MIDI clips (`clip.midi.mappings`) move into the project list once, when the owner opens the project (`migrateLocalLegacyMidiMappings` for local projects, `midiMappingsMigration.migrateLegacy` for cloud projects). The move is one transaction and one revision: each mapping keeps its ID and targets the clip's track (and effect instance), an identical duplicate is kept once, a different mapping that reuses an ID gets `<id>~<clipId>`, and every mapping on a parameter is kept. The clips' `mappings` are then empty and a project marker (`midi-mappings-migrated` local, `midiMappingsMigratedAt` cloud) makes a retry a no-op. A migration that would exceed the project mapping limit fails without changing anything and retries on the next open. It is not a control action and has no history entry.
 

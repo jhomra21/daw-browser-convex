@@ -373,6 +373,15 @@ const main = async () => {
     scenarios['an-unresolved-mapping-cannot-be-edited'] = rowOf(beta.id)?.querySelector<HTMLInputElement>('input[aria-label^="Minimum"]')?.disabled === true
     scenarios['mappings-on-live-targets-stay-resolved'] = rowOf(target.id)?.hasAttribute('data-unresolved') === false
 
+    // ---- removing an unresolved mapping is undoable and redoable ----
+    rowOf(beta.id)?.querySelector<HTMLElement>('button[aria-label^="Remove"]')?.click()
+    scenarios['removing-an-unresolved-mapping-deletes-it'] = await eventually(async () => byId(await stored(), beta.id) === undefined)
+    history?.handleUndo()
+    scenarios['undo-restores-the-unresolved-record-as-it-was'] = await eventually(async () => JSON.stringify(byId(await stored(), beta.id)) === JSON.stringify(beta))
+    scenarios['the-restored-row-is-unresolved'] = await eventually(() => rowOf(beta.id)?.hasAttribute('data-unresolved') === true)
+    history?.handleRedo()
+    scenarios['redo-removes-the-unresolved-mapping-again'] = await eventually(async () => byId(await stored(), beta.id) === undefined)
+
     Object.defineProperty(window, '__showFixtureSection', { value: (name: string) => { Object.defineProperty(window, '__browserFixtureShown', { value: name, configurable: true }) } })
     Object.defineProperty(window, '__browserFixtureResults', { value: scenarios })
 }

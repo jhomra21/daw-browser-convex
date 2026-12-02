@@ -89,6 +89,23 @@ export const setProjectMidiMapping = (
   return true
 }
 
+// Puts a stored record back unchanged for history replay. Its target is not checked: the record was valid when it was stored,
+// and a track or processor deleted since leaves it unresolved, as the project keeps every mapping of a deleted target.
+export const restoreProjectMidiMapping = (snapshot: MappingSnapshot, record: ProjectMidiMapping, actionIndex: number) => {
+  const mappings = mappingsOf(snapshot, actionIndex)
+
+  if (mappings.some((mapping) => mapping.id === record.id)) planError(actionIndex, 'validation', `MIDI mapping "${record.id}" already exists.`)
+
+  if (mappings.length >= MAX_PROJECT_MIDI_MAPPINGS) {
+    planError(actionIndex, 'limit-exceeded', `A project holds at most ${MAX_PROJECT_MIDI_MAPPINGS} MIDI mappings.`)
+  }
+
+  mappings.push(structuredClone(record))
+  mappings.sort(byId)
+
+  return true
+}
+
 export const removeProjectMidiMapping = (snapshot: MappingSnapshot, mappingId: string, actionIndex: number) => {
   const mappings = mappingsOf(snapshot, actionIndex)
   const index = mappings.findIndex((mapping) => mapping.id === mappingId)

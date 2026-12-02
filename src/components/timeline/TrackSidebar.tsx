@@ -1,4 +1,5 @@
 import {
+  type Accessor,
   type Component,
   For,
   Show,
@@ -18,9 +19,7 @@ import {
   normalizeMixerVolume,
   type AutomationEnvelope,
 } from "@daw-browser/shared";
-import {
-  getTrackChannelRole,
-} from "@daw-browser/timeline-core/track-routing";
+import { getTrackChannelRole } from "@daw-browser/timeline-core/track-routing";
 import { TIMELINE_SIDEBAR_MIN_WIDTH } from "~/lib/timeline-layout";
 import {
   normalizeDragMoveSet,
@@ -73,6 +72,7 @@ export type TrackSidebarProps = {
     stickyFooterHeightPx: number;
     master: MasterSidebarModel;
     onTrackClick: (trackId: Track["id"]) => void;
+    browserVst3DisabledTrackIds: Accessor<ReadonlySet<Track["id"]>>;
     canWriteTrackRouting: (trackId: Track["id"]) => boolean;
     onTrackSendsChange: (trackId: Track["id"], sends: TrackSend[]) => void;
     onTrackOutputTargetChange: (

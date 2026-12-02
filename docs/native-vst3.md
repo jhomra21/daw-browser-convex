@@ -4,6 +4,8 @@
 
 VST3 runs only in the Electron desktop app. Browser and cloud targets never load native plugin binaries.
 
+In a browser session, a track with an enabled VST3 effect insert or a VST3 instrument is disabled for that view only: the playback compile leaves it out, together with any track that outputs into it and any sidechain route that touches it, and its header reads "Desktop only". Nothing is written to the project, so a desktop collaborator hears the track normally. Browser export already refuses a project with a live VST3.
+
 ## Trust model
 
 A VST3 plugin is third-party native code running with the desktop user's authority. The worker process model helps the app survive plugin crashes and keeps plugin UI and DSP out of the Electron renderer. It does not make an untrusted plugin safe.

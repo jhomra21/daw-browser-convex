@@ -189,6 +189,7 @@ type Props = {
     master: MasterSidebarModel;
     subscribeTrackLevels: AudioEngine["subscribeTrackStereoLevels"];
     subscribeMasterLevels: AudioEngine["subscribeMasterStereoLevels"];
+    browserVst3DisabledTrackIds: Accessor<ReadonlySet<Track["id"]>>;
     canWriteTrackRouting: (trackId: Track["id"]) => boolean;
     onTrackClick: (trackId: Track["id"]) => void;
     onTrackSendsChange: (trackId: Track["id"], sends: TrackSend[]) => void;
@@ -769,6 +770,7 @@ export default function TimelineWorkspace(props: Props) {
           subscribeTrackLevels: props.sidebar.subscribeTrackLevels,
           subscribeMasterLevels: props.sidebar.subscribeMasterLevels,
           onTrackClick: props.sidebar.onTrackClick,
+          browserVst3DisabledTrackIds: props.sidebar.browserVst3DisabledTrackIds,
           canWriteTrackRouting: props.sidebar.canWriteTrackRouting,
           onTrackSendsChange: props.sidebar.onTrackSendsChange,
           onTrackOutputTargetChange:

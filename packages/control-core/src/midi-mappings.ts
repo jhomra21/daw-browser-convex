@@ -1,12 +1,12 @@
 import type { ProjectMidiMapping } from '@daw-browser/shared'
 import { MAX_PROJECT_MIDI_MAPPINGS } from '@daw-browser/shared'
-import { validateAutomationTarget } from './automation-target'
+import { validateAutomationTarget, type PlannerProcessor } from './automation-target'
 import { same } from './canonical'
 import { planError } from './plan-error'
 
 type MappingSnapshot = { midiMappings?: ProjectMidiMapping[] }
 
-type MappingDraft = {
+export type MappingDraft = {
   id: string
   source: ProjectMidiMapping['source']
   parameterId: string
@@ -17,7 +17,26 @@ type MappingDraft = {
 type ResolvedMappingTarget = {
   draft: MappingDraft
   target: { master: true } | { trackId: string }
-  effect: { instanceId?: string; target: { master: true } | { trackId: string }; processor: { kind: string; params?: unknown } } | undefined
+  effect: PlannerProcessor | undefined
+}
+
+// The stored record for a draft whose track and processor references are already resolved to IDs.
+export const projectMidiMappingFromDraft = (
+  draft: MappingDraft,
+  target: { master: true } | { trackId: string },
+  processorInstanceId: string | undefined,
+): ProjectMidiMapping => {
+  const next: ProjectMidiMapping = {
+    id: draft.id,
+    source: draft.source,
+    target: { ...target, parameterId: draft.parameterId },
+    outputMin: draft.outputMin,
+    outputMax: draft.outputMax,
+  }
+
+  if (processorInstanceId !== undefined) next.target.processorInstanceId = processorInstanceId
+
+  return next
 }
 
 const mappingsOf = (snapshot: MappingSnapshot, actionIndex: number) => (
@@ -31,7 +50,7 @@ export const setProjectMidiMapping = (
   snapshot: MappingSnapshot,
   mode: 'add' | 'update',
   { draft, target, effect }: ResolvedMappingTarget,
-  processors: Parameters<typeof validateAutomationTarget>[3],
+  processors: Map<string, PlannerProcessor>,
   actionIndex: number,
 ) => {
   const mappings = mappingsOf(snapshot, actionIndex)
@@ -51,15 +70,7 @@ export const setProjectMidiMapping = (
     planError(actionIndex, 'validation', 'MIDI mapping output range is outside the parameter range.')
   }
 
-  const next: ProjectMidiMapping = {
-    id: draft.id,
-    source: draft.source,
-    target: { ...target, parameterId: draft.parameterId },
-    outputMin: draft.outputMin,
-    outputMax: draft.outputMax,
-  }
-
-  if (effect?.instanceId !== undefined) next.target.processorInstanceId = effect.instanceId
+  const next = projectMidiMappingFromDraft(draft, target, effect?.instanceId)
 
   if (index >= 0) {
     const changed = !same(mappings[index], next)

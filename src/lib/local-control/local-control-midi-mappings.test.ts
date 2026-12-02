@@ -1,8 +1,21 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
+import { z } from 'zod'
+import type { ProjectMidiMapping } from '@daw-browser/shared'
 import { projectSnapshotSchemaV2, type ControlActionV1 } from '@daw-browser/control'
 import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
 import { createLocalControlService } from './local-control-service'
+
+// Control requests are plain JSON on the wire; this drops the optional-undefined keys the typed actions allow.
+type MappingRequest = {
+  version: 'v1'
+  projectId: string
+  idempotencyKey?: string
+  expectedRevision?: number
+  actions: ControlActionV1[]
+}
+
+const wire = (value: MappingRequest) => z.json().parse(JSON.parse(JSON.stringify(value)))
 
 const actor = { subject: 'local:00000000-0000-4000-8000-000000000000' }
 
@@ -20,13 +33,13 @@ const setup = async () => {
   const service = createLocalControlService({ actor })
   let key = 0
 
-  const commit = async (actions: ControlActionV1[], expectedRevision?: number) => service.commit({
+  const commit = async (actions: ControlActionV1[], expectedRevision?: number) => service.commit(wire({
     version: 'v1',
     projectId: project.id,
     idempotencyKey: `mapping-commit-${key++}`,
     expectedRevision,
     actions,
-  })
+  }))
 
   const snapshot = async () => projectSnapshotSchemaV2.parse(await service.snapshotV2({ projectId: project.id }))
 
@@ -44,8 +57,8 @@ test('project-mapping-actions-preview-commit-roundtrip: stores, updates and remo
   const before = await snapshot()
   expect(before.midiMappings).toEqual([])
 
-  const request = { version: 'v1', projectId: project.id, expectedRevision: before.project.revision, actions: [{ kind: 'midi.mapping.add', mapping: volumeDraft(track.id) }] }
-  const preview = await service.preview(request)
+  const request: MappingRequest = { version: 'v1', projectId: project.id, expectedRevision: before.project.revision, actions: [{ kind: 'midi.mapping.add', mapping: volumeDraft(track.id) }] satisfies ControlActionV1[] }
+  const preview = await service.preview(wire(request))
   expect(preview.applied).toBe(true)
   expect((await snapshot()).midiMappings).toEqual([])
 
@@ -57,7 +70,7 @@ test('project-mapping-actions-preview-commit-roundtrip: stores, updates and remo
     target: { trackId: track.id, parameterId: 'volume' },
     outputMin: 0,
     outputMax: 1,
-  }
+  } satisfies ProjectMidiMapping
 
   const added = await snapshot()
   expect(added.midiMappings).toEqual([stored])
@@ -128,7 +141,7 @@ test('project-mapping-update-revision-conflict-rebuild: a stale update is refuse
   const staleUpdate = [{ kind: 'midi.mapping.update', mapping: { ...volumeDraft(track.id), source: { kind: 'cc', controller: 11 } } }] satisfies ControlActionV1[]
 
   await expect(commit(staleUpdate, stale.project.revision)).rejects.toMatchObject({ data: { code: 'revision-conflict' } })
-  await expect(service.preview({ version: 'v1', projectId: project.id, expectedRevision: stale.project.revision, actions: staleUpdate }))
+  await expect(service.preview(wire({ version: 'v1', projectId: project.id, expectedRevision: stale.project.revision, actions: staleUpdate })))
     .rejects.toMatchObject({ data: { code: 'revision-conflict' } })
 
   const fresh = await snapshot()

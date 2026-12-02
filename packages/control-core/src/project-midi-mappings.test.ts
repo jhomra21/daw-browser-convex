@@ -293,7 +293,7 @@ test('projects stored mappings into the V2 snapshot sorted by id and leaves V1 u
   const input = {
     project: {
       projectId: 'project-1', name: 'Project', revision: 4, tempoBpm: 120, timeSignatureNumerator: 4, timeSignatureDenominator: 4,
-      loopEnabled: false, loopStartSec: 0, loopEndSec: 8, createdAt: 0, updatedAt: 0,
+      loopEnabled: false, loopStartSec: 0, loopEndSec: 8, updatedAt: 0,
     },
     masterVolume: 0.8,
     tracks: [], clips: [], effects: [], automationEnvelopes: [], sidechainRoutes: [], assets: [], assetFolders: [],

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import type { ProjectMidiMapping } from '@daw-browser/shared'
 
 import {
   controlActionSchemaV1,
@@ -43,7 +44,7 @@ const stored = {
   target: { trackId: 'track-1', parameterId: 'volume' },
   outputMin: 1,
   outputMax: 0,
-}
+} satisfies ProjectMidiMapping
 
 const draft = {
   id: 'mapping-1',

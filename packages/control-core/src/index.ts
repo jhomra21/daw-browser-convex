@@ -14,6 +14,8 @@ export type {
   PlannedControlActionV1,
 } from './planner'
 
+export { projectMidiMappingFromDraft } from './midi-mappings'
+
 export {
   normalizeControlMidiActionV1,
   resolveControlMidiActionV1,

@@ -39,6 +39,7 @@ const snapshot = {
   sidechains: [],
   assets: [],
   assetFolders: [],
+  midiMappings: [],
 } satisfies ControlOutput<'control.snapshot'>
 
 const handlers = {

@@ -26,6 +26,7 @@ import {
   sidechainTargetEligibilityError,
   isAudioEffectKind,
 } from '@daw-browser/shared'
+import type { ProjectMidiMapping } from '@daw-browser/shared'
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { recoveryLimitsV1 } from '@daw-browser/control/recovery-limits'
 import {
@@ -65,6 +66,7 @@ type ProjectSnapshotV1 = {
   sidechains: any[]
   assets: any[]
   assetFolders: any[]
+  midiMappings?: ProjectMidiMapping[]
 }
 
 type PlannerRequest = { projectId: string; actions: ControlActionV1[] }

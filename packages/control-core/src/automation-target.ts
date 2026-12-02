@@ -6,12 +6,13 @@ import {
   parseInstrumentAutomationKey,
   parseSynthAutomationKey,
 } from '@daw-browser/shared'
+import type { JsonValue } from '@daw-browser/shared'
 import { planError } from './plan-error'
 
-type PlannerProcessor = {
+export type PlannerProcessor = {
   instanceId?: string
-  target: { master: true } | { trackId: string }
-  processor: { kind: string; params?: unknown }
+  target: { master: boolean } | { trackId: string | undefined }
+  processor: { kind: string; params: JsonValue }
 }
 
 export const validateAutomationTarget = (
@@ -42,13 +43,15 @@ export const validateAutomationTarget = (
       planError(actionIndex, 'validation', 'Instrument automation identity does not match its target.')
     }
 
-    if (instrumentAutomation.trackId !== target.trackId) {
+    const trackId = 'trackId' in target ? target.trackId : undefined
+
+    if (trackId === undefined || instrumentAutomation.trackId !== trackId) {
       planError(actionIndex, 'validation', 'Instrument automation identity does not match its target.')
     }
 
     const instrument = Array.from(processors.values()).find((entry) => (
       'trackId' in entry.target
-      && entry.target.trackId === target.trackId
+      && entry.target.trackId === trackId
       && entry.processor.kind === 'instrument'
     ))
 

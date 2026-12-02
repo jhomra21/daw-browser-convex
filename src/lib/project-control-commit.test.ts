@@ -22,6 +22,7 @@ test('an action that changes nothing is previewed and not committed', async () =
       return control.commitV1(request)
     },
   }
+
   const again = await commitProjectAction(counting, project.id, () => ({ kind: 'project.rename', name: 'Same' }))
 
   expect({ commits, revision: again.project.revision }).toEqual({ commits: 0, revision: first.project.revision })
@@ -37,6 +38,7 @@ test('no action means no preview and no commit', async () => {
       return control.previewV1(request)
     },
   }
+
   await commitProjectAction(counting, project.id, () => undefined)
 
   expect(previews).toBe(0)

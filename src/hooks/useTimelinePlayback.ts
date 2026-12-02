@@ -10,7 +10,7 @@ import type { LivePlaybackCompileContext, LivePlaybackTransport } from '~/lib/li
 import { createAudioLifecycle } from './playback-audio-lifecycle'
 import { createScheduleReconciliation } from './playback-session-reconciliation'
 import { createSpectrumFrameDelivery } from './spectrum-frame-delivery'
-import { rejectedLiveProcessorControl } from '~/lib/live-processor-control'
+import { mixerTargetOfLiveInstance, rejectedLiveProcessorControl } from '~/lib/live-processor-control'
 import type { DesktopBridge } from '~/types/desktop-bridge'
 import type {
   ActiveAudioBackend,
@@ -2067,7 +2067,10 @@ export function useTimelinePlayback(
       ? portableBrowserPlayback.liveProcessorControl : undefined,
     reenableProcessorAutomation: (instanceId: string, parameterIds: readonly string[]) => {
       if (nativePlayback.isPrepared()) {
-        return nativePlayback.reenableProcessorAutomation(instanceId, parameterIds)
+        // Native re-enables a processor's lanes only; a fader's lane returns with the next schedule publication.
+        return mixerTargetOfLiveInstance(instanceId) === undefined
+          ? nativePlayback.reenableProcessorAutomation(instanceId, parameterIds)
+          : Promise.resolve(rejectedLiveProcessorControl("unavailable"))
       }
 
       if (portableBrowserPlayback.isPrepared()) {

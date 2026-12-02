@@ -72,6 +72,7 @@ import { desktopAcceptanceObserver } from "~/lib/desktop/acceptance-observer";
 import type { EffectsPanelAudioEffects, EffectsPanelExportSnapshot } from "~/components/timeline/create-effects-panel-controller";
 import { useTimelinePreferences } from "~/hooks/useTimelinePreferences";
 import { useTimelineMidiOverlay } from "~/hooks/useTimelineMidiOverlay";
+import { createMappedMoveFollower, MAPPED_MOVE_SETTLE_MS } from "~/lib/midi/mapped-move-follower";
 import { useTimelineMixerController } from "~/hooks/useTimelineMixerController";
 import { useProjectedTimelineModel } from "~/hooks/useProjectedTimelineModel";
 import { useTimelineDragDrop } from "~/hooks/useTimelineDragDrop";
@@ -824,8 +825,11 @@ const Timeline: Component<TimelineProps> = (props) => {
     if (clipIds.length > 0) pauseTimelineFollow();
   };
 
+  const [mappedValues, setMappedValues] = createSignal<ReadonlyMap<string, number>>(new Map());
+
   const automation = useTimelineAutomationController({
     acceptance,
+    mappedValues,
     projectId,
     userId,
     tracks: renderTracks,
@@ -1092,7 +1096,30 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   );
 
+  // Only a fader follows and saves: every mapped parameter takes automation's override, but effect and instrument knobs have
+  // no commit path that works while their panel is closed.
+  const mappedMoves = createMappedMoveFollower({
+    settleMs: MAPPED_MOVE_SETTLE_MS,
+    scheduler: {
+      schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
+      clear: (timer) => window.clearTimeout(timer),
+    },
+    show: setMappedValues,
+    save: ({ target, value }) => {
+      if ("master" in target) masterVolume.commitVolume(value);
+      else if (renderTracks().some((track) => track.id === target.trackId)) setTrackVolume(target.trackId, value, { undoable: false });
+    },
+  });
+
+  onCleanup(mappedMoves.cancel);
+
   const { auditionNote, midiKeyboard } = useTimelineMidiOverlay({
+    onMappedMove: (move, details) => {
+      automation.overrideTarget(move.targetKey);
+
+      if (move.parameter.descriptor.owner === "mixer") mappedMoves.move(move, details);
+    },
+    cancelMappedMoves: mappedMoves.cancel,
     audioEngine,
     requiresNativeAudio,
     tracks: renderTracks,

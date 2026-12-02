@@ -3,10 +3,10 @@ type AuditionReleaseTimerScheduler = {
   clear: (timer: number) => void
 }
 
-export function createAuditionReleaseTimerOwnership(scheduler: AuditionReleaseTimerScheduler) {
-  const timers = new Map<number, number>()
+export function createAuditionReleaseTimerOwnership<Key = number>(scheduler: AuditionReleaseTimerScheduler) {
+  const timers = new Map<Key, number>()
 
-  const schedule = (pitch: number, delayMs: number, release: () => void) => {
+  const schedule = (pitch: Key, delayMs: number, release: () => void) => {
     const previous = timers.get(pitch)
 
     if (previous !== undefined) scheduler.clear(previous)
@@ -21,7 +21,7 @@ export function createAuditionReleaseTimerOwnership(scheduler: AuditionReleaseTi
   }
 
   return {
-    cancel: (pitch: number) => {
+    cancel: (pitch: Key) => {
       const timer = timers.get(pitch)
 
       if (timer === undefined) return
@@ -32,7 +32,7 @@ export function createAuditionReleaseTimerOwnership(scheduler: AuditionReleaseTi
       for (const timer of timers.values()) scheduler.clear(timer)
       timers.clear()
     },
-    has: (pitch: number) => timers.has(pitch),
+    has: (pitch: Key) => timers.has(pitch),
     schedule,
     size: () => timers.size,
   }

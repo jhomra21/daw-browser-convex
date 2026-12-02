@@ -1,6 +1,8 @@
 import {
   automationRatioToValue,
+  automationTargetKey,
   automationValueToRatio,
+  createAutomationTarget,
   getAutomationParameterDescriptor,
   midiMappingOutputRatio,
   type AutomationParameterDescriptor,
@@ -53,6 +55,12 @@ export const resolveMappedParameter = (target: ProjectMidiMapping['target']): Ma
     : { instanceId: target.processorInstanceId, parameterId: target.parameterId, descriptor, toLive: unchanged }
 }
 
+// The automation target key of the parameter: the one a lane of automation for it is stored and overridden under.
+export const mappedAutomationTargetKey = (target: ProjectMidiMapping['target']) => automationTargetKey(
+  createAutomationTarget('master' in target ? { kind: 'master' } : { kind: 'track', trackId: target.trackId }, target.processorInstanceId),
+  target.parameterId,
+)
+
 // The output range is in the parameter's own unit; a controller sweeps it along the parameter's scale, so a Hz range is
 // swept the way its knob is.
 export const sweptValue = (
@@ -69,11 +77,11 @@ export const sweptValue = (
     }, inputRatio))
     : midiMappingOutputRatio(mapping, inputRatio)
 
-  return parameter.toLive(clamp(value, descriptor.min, descriptor.max))
+  return clamp(value, descriptor.min, descriptor.max)
 }
 
 export const toggledValue = (
   mapping: Pick<ProjectMidiMapping, 'outputMin' | 'outputMax'>,
   parameter: MappedParameter,
   high: boolean,
-) => parameter.toLive(clamp(high ? mapping.outputMax : mapping.outputMin, parameter.descriptor.min, parameter.descriptor.max))
+) => clamp(high ? mapping.outputMax : mapping.outputMin, parameter.descriptor.min, parameter.descriptor.max)

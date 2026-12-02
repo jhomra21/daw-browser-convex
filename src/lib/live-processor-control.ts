@@ -131,6 +131,20 @@ export const mixerTargetOfLiveInstance = (instanceId: string) => (
   instanceId.startsWith(MIXER_INSTANCE_PREFIX) ? instanceId.slice(MIXER_INSTANCE_PREFIX.length) : undefined
 )
 
+// The live instance and parameter an automation lane drives, as the live parameter path names them. A fader's lane has no
+// effect instance: it drives its node's mixer, and the lane's "volume" is the mixer's gain. Undefined for a lane this
+// path does not reach, such as an instrument lane, whose session holds nothing back from a schedule.
+export const liveParameterOfLane = (
+  target: { kind: "master" | "track"; trackId?: string; effectInstanceId?: string },
+  parameterId: string,
+) => {
+  if (target.effectInstanceId) return { instanceId: target.effectInstanceId, parameterId }
+
+  return parameterId === "volume"
+    ? { instanceId: mixerLiveInstanceId(target.kind === "master" ? "master" : target.trackId ?? ""), parameterId: "mixer.gain" }
+    : undefined
+}
+
 export const rejectedLiveProcessorControl = (
   reason: LiveProcessorControlRejectReason,
 ): LiveProcessorControlResult => ({ accepted: false, reason })

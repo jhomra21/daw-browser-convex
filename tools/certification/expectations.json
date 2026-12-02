@@ -40,7 +40,7 @@
    "src/components/timeline/create-persisted-effect-state.ts": "200343a8ef20a412aabdef8c0e8c057cb9e96b0b42db9487e337448de800628d",
    "src/components/timeline/create-effects-panel-state.ts": "557bf0bc1fd795ccc9c5ea2ae4fd904a9ef2e4b2656ff010bdeacf1e99da0f9b",
    "src/components/timeline/create-effects-panel-controller.ts": "7523f15a0ea100afce3ffb4f5d3bdef3e21f974bd0b70a2fb139e7f2be4b5758",
-   "src/lib/portable-browser-playback-controller.ts": "9fed8b626e152eaab72cbb9c9d2903656474f1989d5184fdca42aa9a54cb88c0",
+   "src/lib/portable-browser-playback-controller.ts": "c05835633c2f0265769ccaf73e7b28bf8f0ea2fbce34cb25d9f6fb0201c0606e",
    "src/components/effects/Sampler.tsx": "504a03af5f6f4191f556336352fd76e94641549822921d9f61028aa64ea9b21c",
    "src/components/effects/Granular.tsx": "bd2801912870b4edcca02e4b6dff6343f1ce5b5897a8802d870b8a0f8e8b5aed",
    "src/lib/when-number.ts": "3e57f1361e8651d60c0be138c61db9577c7179f689b0b47607770536e6eb44e5",

@@ -27,7 +27,7 @@ type FixtureOptions = {
 }
 
 // A fixture that needs the worklet and the WASM core, and publishes measurements beside its pass/fail results.
-export const runServedBrowserFixture = (runtime: URL, options: Pick<FixtureOptions, 'styled' | 'shots'> = {}) => runFixture(runtime, { ...options, served: true })
+export const runServedBrowserFixture = (runtime: URL, options: Pick<FixtureOptions, 'styled' | 'shots' | 'viewport'> = {}) => runFixture(runtime, { ...options, served: true })
 
 const runFixture = async (runtime: URL, options: FixtureOptions) => {
   const directory = `/tmp/daw-fixture-${crypto.randomUUID()}`

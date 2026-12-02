@@ -11,6 +11,7 @@ import { instrumentLaneOwner } from '@daw-browser/audio-engine/instrument-automa
 import { overlayEffectAutomationValue } from './effect-automation-display'
 import type { ProjectControlClient } from '~/lib/project-control-client'
 import { commitProjectAction } from '~/lib/project-control-commit'
+import { mergeLocalExternalProcessorParameterOverride } from '~/lib/external-plugins'
 import { withInstrumentLaneValue } from './mapped-instrument-params'
 
 type MappedValue = { target: ProjectMidiMapping['target']; value: number }
@@ -25,22 +26,9 @@ const ownedBy = (row: ProjectSnapshotV2['processors'][number], target: ProjectMi
   'master' in target ? 'master' in row.target : 'trackId' in row.target && row.target.trackId === target.trackId
 )
 
-// The action that holds the processor's current parameters with the one a controller moved, or undefined when the processor
-// the mapping names is gone or keeps no such parameter.
+// The action that holds a built-in processor's current parameters with the one a controller moved, or undefined when the
+// processor the mapping names is gone or keeps no such parameter.
 const mappedProcessorAction = (snapshot: ProjectSnapshotV2, { target, value }: MappedValue): ControlActionV1 | undefined => {
-  const external = parseExternalAutomationParameterId(target.parameterId)
-
-  if (external) {
-    const row = snapshot.processors.find((entry) => entry.processor.kind === 'external-vst3' && entry.instanceId === external.instanceId && ownedBy(entry, target))
-
-    return row && {
-      kind: 'external-plugin.parameters.set',
-      target: processorTarget(target),
-      processor: { source: 'persisted', id: row.id },
-      changes: [{ parameterId: external.parameterId, normalizedValue: value }],
-    }
-  }
-
   const owner = instrumentLaneOwner(target.parameterId)
 
   if (owner) {
@@ -68,7 +56,15 @@ const mappedProcessorAction = (snapshot: ProjectSnapshotV2, { target, value }: M
   }
 }
 
-// Saves a settled mapped value to the processor it was moved on, through project control. It writes no undo entry.
+// Saves a settled mapped value to its processor through the matching persistence path. It writes no undo entry.
 export const saveMappedMove = async (control: ProjectControlClient, projectId: string, move: MappedValue) => {
+  const external = parseExternalAutomationParameterId(move.target.parameterId)
+
+  if (external && external.instanceId === move.target.processorInstanceId) {
+    await mergeLocalExternalProcessorParameterOverride(projectId, external.instanceId, external.parameterId, move.value)
+
+    return
+  }
+
   await commitProjectAction(control, projectId, (snapshot) => mappedProcessorAction(snapshot, move))
 }

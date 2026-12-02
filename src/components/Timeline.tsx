@@ -849,7 +849,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         ];
       }),
     audioEngine,
-    reenableProcessorAutomation,
+    reenableProcessorAutomation, reenableFaderAutomation: reenableProcessorAutomation,
     isPlaying,
     playheadSec,
     selectedTrackId: selection.selectedTrackId,

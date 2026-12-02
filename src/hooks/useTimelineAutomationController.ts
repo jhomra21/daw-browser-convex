@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, untrack, type Accessor, createT
 import type { AudioEngine } from "@daw-browser/audio-engine/audio-engine";
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observer";
-import { liveParameterOfLane, type LiveProcessorControlResult } from "~/lib/live-processor-control";
+import { liveParameterOfLane, mixerTargetOfLiveInstance, type LiveProcessorControlResult } from "~/lib/live-processor-control";
 import {
   automationTargetKey,
   automationEnvelopeFromRow,
@@ -106,6 +106,9 @@ type TimelineAutomationControllerOptions = {
     instanceId: string,
     parameterIds: readonly string[],
   ) => Promise<LiveProcessorControlResult>;
+  // The same re-enable for the fader lanes, which the host holds through a node's mixer rather than a processor. Without it a
+  // fader lane has nothing to release, and re-enabling it waits on no host.
+  reenableFaderAutomation?: TimelineAutomationControllerOptions["reenableProcessorAutomation"];
   mappedValues?: Accessor<ReadonlyMap<string, number>>;
   isPlaying: Accessor<boolean>;
   playheadSec: Accessor<number>;
@@ -608,14 +611,15 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     // Native compiles its schedule without the overridden lanes, so the lanes are released before the playback backend
     // publishes the schedule that carries them again.
     setOverriddenAutomationTargetKeys(automationTargetKeysAfterReEnable(current, reEnabledTargetKeys));
-    const reenableProcessorAutomation = options.reenableProcessorAutomation;
 
-    if (reenableProcessorAutomation) {
-      const results = await Promise.all(
-        [...byProcessor.values()].map((processor) => (
-          reenableProcessorAutomation(processor.instanceId, processor.parameterIds)
-        )),
-      );
+    const hostCalls = [...byProcessor.values()].flatMap((processor) => {
+      const reenable = mixerTargetOfLiveInstance(processor.instanceId) === undefined ? options.reenableProcessorAutomation : options.reenableFaderAutomation;
+
+      return reenable ? [reenable(processor.instanceId, processor.parameterIds)] : [];
+    });
+
+    if (options.reenableProcessorAutomation || options.reenableFaderAutomation) {
+      const results = await Promise.all(hostCalls);
 
       const owned = [...reEnabledTargetKeys].filter((targetKey) => reEnableOwners.get(targetKey) === operation);
 

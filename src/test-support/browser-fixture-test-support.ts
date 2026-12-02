@@ -75,7 +75,7 @@ const runFixture = async (runtime: URL, options: FixtureOptions) => {
     if (!bundle) throw new Error('The fixture bundle is empty.')
     const styles = output.output.flatMap((asset) => asset.type === 'asset' && asset.fileName.endsWith('.css') ? [String(asset.source)] : [])
 
-    const page = `<!doctype html><style>${styles.join('\n')}</style><body><script>window.addEventListener('error',event=>{window.__browserFixtureError=event.message});window.addEventListener('unhandledrejection',event=>{window.__browserFixtureError=String(event.reason)})</script><script>${bundle}</script>`
+    const page = `<!doctype html><meta charset="utf-8"><style>${styles.join('\n')}</style><body><script>window.addEventListener('error',event=>{window.__browserFixtureError=event.message});window.addEventListener('unhandledrejection',event=>{window.__browserFixtureError=String(event.reason)})</script><script>${bundle}</script>`
 
     if (options.served) {
       server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: (request) => {

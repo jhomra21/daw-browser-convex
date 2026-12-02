@@ -7,6 +7,7 @@ import {
   MIXER_VOLUME_SLIDER_STEP,
   normalizeMixerVolume,
 } from "@daw-browser/shared";
+import { useMidiMapMode } from "~/context/midi-map-mode";
 import { cn } from "~/lib/utils";
 
 type ActivePointer = {
@@ -22,6 +23,8 @@ type MixerVolumeSliderProps = {
   automationRange?: { min: number; max: number };
   ariaLabel: string;
   title: string;
+  // The volume this slider sets, as MIDI Map Mode addresses it: a track ID or "master".
+  mapTargetKey: string;
   onSelect: () => void;
   onPreview: (value: number) => void;
   onCommit: (value: number, previousValue: number) => void;
@@ -30,6 +33,8 @@ type MixerVolumeSliderProps = {
 };
 
 const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
+  const mapMode = useMidiMapMode();
+  let slider: HTMLInputElement | undefined;
   const [activePointer, setActivePointer] = createSignal<ActivePointer>();
 
   const [keyboardStartValue, setKeyboardStartValue] = createSignal<
@@ -107,6 +112,14 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
           event.stopPropagation();
 
           if (props.disabled) return;
+
+          if (mapMode.select({ targetKey: props.mapTargetKey, parameterId: "volume" })) {
+            mapMode.setAnchor(event.currentTarget);
+            event.preventDefault();
+
+            return;
+          }
+
           props.onSelect();
           event.preventDefault();
           const startValue = normalizeMixerVolume(currentValue());
@@ -186,7 +199,10 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
           "mixer-volume-slider w-full cursor-pointer",
           props.automated && "mixer-volume-slider-automated",
           props.disabled && "cursor-not-allowed opacity-60",
+          mapMode.active() && !props.disabled && "ring-1 ring-cyan-400/70 data-[midi-map-selected]:ring-2 data-[midi-map-selected]:ring-cyan-300",
         )}
+        data-midi-map-selected={mapMode.anchor() === slider ? "" : undefined}
+        ref={(el) => (slider = el)}
         title={props.title}
         aria-label={props.ariaLabel}
         aria-valuetext={formatMixerVolumeDb(currentValue())}

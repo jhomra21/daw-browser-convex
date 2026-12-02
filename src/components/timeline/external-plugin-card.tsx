@@ -16,6 +16,7 @@ import {
 } from "~/components/timeline/external-plugin-editor";
 import { isDeviceHeaderTarget, isDeviceInteractiveTarget } from "~/components/timeline/device-interaction";
 import EffectShell from "~/components/effects/EffectShell";
+import { useMidiMapMode } from "~/context/midi-map-mode";
 import { compileNativeExternalEditorPlan } from "~/lib/desktop/native-external-attachment-plan";
 import { readLocalExternalProcessorState, persistLocalExternalProcessorState } from "~/lib/external-plugins";
 import { desktopBridge } from "~/lib/runtime";
@@ -34,6 +35,7 @@ type ExternalPluginParametersProps = {
 };
 
 const ExternalPluginParameters: Component<ExternalPluginParametersProps> = (props) => {
+  const mapMode = useMidiMapMode();
   const visibleParameters = () => props.processor.manifest.parameters.filter((parameter) => !parameter.hidden);
   const [expanded, setExpanded] = createSignal(visibleParameters().length <= 8);
 
@@ -88,6 +90,7 @@ const ExternalPluginParameters: Component<ExternalPluginParametersProps> = (prop
                   parameterId,
                 );
 
+                let input: HTMLInputElement | undefined;
                 const evaluated = () => props.evaluatedValuesByTargetKey?.get(targetKey);
                 const value = () => evaluated() ?? normalizedValue(parameter);
 
@@ -109,7 +112,15 @@ const ExternalPluginParameters: Component<ExternalPluginParametersProps> = (prop
                       step={parameter.stepCount > 0 ? 1 / parameter.stepCount : 0.01}
                       value={value()}
                       disabled={!props.canWrite || parameter.readOnly}
-                      class="accent-cyan-400 disabled:opacity-50"
+                      class="accent-cyan-400 disabled:opacity-50 data-[midi-map-selected]:ring-2 data-[midi-map-selected]:ring-cyan-300 data-[midi-map-assignable]:ring-1 data-[midi-map-assignable]:ring-cyan-400/70"
+                      data-midi-map-assignable={mapMode.active() ? "" : undefined}
+                      data-midi-map-selected={mapMode.active() && mapMode.anchor() === input ? "" : undefined}
+                      ref={(el) => (input = el)}
+                      onPointerDown={(event) => {
+                        if (!mapMode.select({ targetKey: props.targetId, parameterId, effectInstanceId: props.processor.instanceId })) return;
+                        mapMode.setAnchor(event.currentTarget);
+                        event.preventDefault();
+                      }}
                       onInput={(event) => updateParameter(parameter, Number(event.currentTarget.value))}
                       onChange={() => props.onParameterGestureEnd?.()}
                     />

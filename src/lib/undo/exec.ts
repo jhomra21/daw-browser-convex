@@ -23,7 +23,7 @@ import { applyTrackClipCreateEntry, applyTrackDeleteEntry } from './track-entry-
 import { planStructuralOps, planStructuralTransition, structuralOpsOfKind } from './project-track-structure'
 import { flushSharedOutboxOperation } from '~/lib/shared-outbox'
 import { readQueuedClipDeletionRecoveryIds } from '~/lib/shared-outbox-history'
-
+import { applyMidiMappingEntry } from './midi-mapping-entry'
 import { buildHistoryRefIndex, resolveClipId, resolveRemovedTrackId, resolveStoredTrackId, resolveTrackId, resolveTrackRoutingSnapshot } from './refs'
 import type { EffectParamsByEffect, EffectType, HistoryEntry, MidiNoteHistoryChange } from './types'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
@@ -1098,6 +1098,7 @@ const HISTORY_ENTRIES: HistoryEntryDefinitions = {
   'track-reorder': { apply: applyTrackReorderEntry },
   'effect-params': { apply: applyEffectParamsEntry },
   'automation-envelope-change': { apply: applyAutomationEnvelopeEntry },
+  'midi-mapping-change': { apply: applyMidiMappingEntry },
 }
 
 const entryOf = <Type extends HistoryEntry['type']>(type: Type): HistoryEntryDefinition<Type> => HISTORY_ENTRIES[type]

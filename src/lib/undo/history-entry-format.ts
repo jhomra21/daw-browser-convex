@@ -6,6 +6,7 @@ import {
   isJsonObject,
   isJsonString,
   normalizeAudioWarp,
+  projectMidiMappingSchema,
   type JsonObject,
   type JsonValue,
 } from '@daw-browser/shared'
@@ -324,6 +325,11 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
   'automation-envelope-change': {
     validate: (data) => (data.before === null || isAutomationEnvelope(data.before))
       && (data.after === null || isAutomationEnvelope(data.after)),
+  },
+  'midi-mapping-change': {
+    validate: (data) => (data.before === null || projectMidiMappingSchema.safeParse(data.before).success)
+      && (data.after === null || projectMidiMappingSchema.safeParse(data.after).success)
+      && (data.before !== null || data.after !== null),
   },
 }
 

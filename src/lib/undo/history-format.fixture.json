@@ -494,9 +494,77 @@
           "updatedAt": 1
         }
       }
+    },
+    {
+      "type": "midi-mapping-change",
+      "projectId": "project:history-format",
+      "data": {
+        "before": {
+          "id": "mapping-1",
+          "source": {
+            "kind": "cc",
+            "controller": 7,
+            "channel": 1
+          },
+          "target": {
+            "trackId": "track-1",
+            "parameterId": "volume"
+          },
+          "outputMin": 0,
+          "outputMax": 1
+        },
+        "after": {
+          "id": "mapping-1",
+          "source": {
+            "kind": "cc",
+            "controller": 7,
+            "channel": 1
+          },
+          "target": {
+            "trackId": "track-1",
+            "parameterId": "volume"
+          },
+          "outputMin": 1,
+          "outputMax": 0
+        }
+      }
     }
   ],
   "redo": [
+    {
+      "type": "midi-mapping-change",
+      "projectId": "project:history-format",
+      "data": {
+        "before": {
+          "id": "mapping-1",
+          "source": {
+            "kind": "cc",
+            "controller": 7,
+            "channel": 1
+          },
+          "target": {
+            "trackId": "track-1",
+            "parameterId": "volume"
+          },
+          "outputMin": 0,
+          "outputMax": 1
+        },
+        "after": {
+          "id": "mapping-1",
+          "source": {
+            "kind": "cc",
+            "controller": 7,
+            "channel": 1
+          },
+          "target": {
+            "trackId": "track-1",
+            "parameterId": "volume"
+          },
+          "outputMin": 1,
+          "outputMax": 0
+        }
+      }
+    },
     {
       "type": "automation-envelope-change",
       "projectId": "project:history-format",

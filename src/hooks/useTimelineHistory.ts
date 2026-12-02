@@ -58,6 +58,8 @@ type UseTimelineHistoryOptions = {
   getActions: () => TimelineHistoryActions
   recordingTargetLock?: RecordingTargetLock
   notify?: (title: string, message: string) => void
+  // Undo and redo of a mapping edit change the project's mappings; the Mapping Browser reads them again.
+  onMidiMappingsChanged?: () => void
 }
 
 type UseTimelineHistoryReturn = {
@@ -455,6 +457,8 @@ export function useTimelineHistory(
           actions,
         })
         context.tracks = workingTracks
+
+        if (entry.type === 'midi-mapping-change') options.onMidiMappingsChanged?.()
 
         if (mode === 'undo') manager.completeUndo(entry)
         else manager.completeRedo(entry)

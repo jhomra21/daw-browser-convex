@@ -1,5 +1,9 @@
 import {
   automationTargetKey,
+  GRANULAR_AUTOMATION_PARAMETER_IDS,
+  granularAutomationKey,
+  instrumentAutomationKey,
+  SAMPLER_AUTOMATION_PARAMETER_IDS,
   type GranularParams,
   type SamplerParams,
   type TrackInstrumentParams,
@@ -70,4 +74,40 @@ export const withInstrumentLaneValue = (
   if (instrument.kind === 'granular') return apply(granularSetters, instrument.params, laneId, value)
 
   return undefined
+}
+
+// The Sampler or Granular as its panel shows it: every lane that automation or a controller holds a value for, over what the
+// instrument saved. The same instrument comes back when nothing is held.
+export const overlayInstrumentLaneValues = (
+  instrument: TrackInstrumentParams,
+  trackId: string,
+  held: ReadonlyMap<string, number>,
+): TrackInstrumentParams => {
+  const target = { kind: 'track', trackId } as const
+
+  if (instrument.kind === 'sampler') {
+    let params = instrument.params
+
+    for (const laneId of SAMPLER_AUTOMATION_PARAMETER_IDS) {
+      const value = held.get(automationTargetKey(target, instrumentAutomationKey(trackId, instrument.instanceId, laneId)))
+
+      if (value !== undefined) params = apply(samplerSetters, params, laneId, value) ?? params
+    }
+
+    return params === instrument.params ? instrument : { ...instrument, params }
+  }
+
+  if (instrument.kind === 'granular') {
+    let params = instrument.params
+
+    for (const laneId of GRANULAR_AUTOMATION_PARAMETER_IDS) {
+      const value = held.get(automationTargetKey(target, granularAutomationKey(trackId, instrument.instanceId, laneId)))
+
+      if (value !== undefined) params = apply(granularSetters, params, laneId, value) ?? params
+    }
+
+    return params === instrument.params ? instrument : { ...instrument, params }
+  }
+
+  return instrument
 }

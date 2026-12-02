@@ -26,6 +26,7 @@ import TimelineContextMenu, { type TimelineContextMenuItem } from "~/components/
 import { CONTEXT_MENU_AUDIO_EFFECT_CATALOG, CONTEXT_MENU_INSTRUMENT_CATALOG, CONTEXT_MENU_MIDI_EFFECT_CATALOG } from "~/lib/device-catalog";
 import { isEditableKeyboardTarget } from "~/lib/keyboard-event-target";
 import { createSynthAutomationState, overlaySynthAutomationValues } from "~/components/timeline/synth-automation";
+import { overlayInstrumentLaneValues } from "~/components/timeline/mapped-instrument-params";
 import { deleteLocalExternalProcessor, listLocalExternalProcessors, mergeLocalExternalProcessorParameterOverride, setLocalExternalProcessorBypassed } from "~/lib/external-plugins";
 import { reorderLocalMixedEffects } from "~/lib/local-effects";
 import { subscribeToLocalProjectChanges } from "~/lib/local-project-changes";
@@ -137,6 +138,8 @@ type EffectsPanelInstrumentSectionProps = {
   synthAutomationRangesByParameterId?: ReadonlyMap<string, { min: number; max: number }>;
   synthAutomationParameterIds?: ReadonlyMap<string, string>;
   synthAutomationDisplayParams?: SynthParams;
+  // The active instrument as automation or a controller holds it, for the Sampler and Granular knobs.
+  instrumentDisplay?: TrackInstrumentParams;
   onSelectSynthAutomationParameter?: (parameterId: string) => void;
   onManualSynthAutomationOverride?: (parameterId: string) => void;
   deviceCollapse: ReturnType<typeof createEffectsPanelDeviceCollapse>;
@@ -272,7 +275,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
         >
           <ParameterGestureProvider owner={props.instrument.state.gestureOwner}>
             <Sampler
-              params={params()}
+              params={props.instrumentDisplay?.kind === "sampler" ? props.instrumentDisplay.params : params()}
               status={props.instrument.state.sampler.status()}
               buffers={() => props.instrument.state.sampler.buffers(props.targetId, params())}
               subscribeBuffers={props.instrument.state.sampler.subscribeBuffers}
@@ -302,7 +305,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
         >
           <ParameterGestureProvider owner={props.instrument.state.gestureOwner}>
             <Granular
-              params={params()}
+              params={props.instrumentDisplay?.kind === "granular" ? props.instrumentDisplay.params : params()}
               status={props.instrument.state.granular.status()}
               canWrite={props.instrument.canWrite}
               onReset={props.instrument.state.granular.reset}
@@ -1048,6 +1051,14 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
       : undefined;
   });
 
+  const instrumentDisplay = createMemo(() => {
+    const active = instrument.activeInstrument();
+
+    return active && props.selectedFXTarget !== "master"
+      ? overlayInstrumentLaneValues(active, props.selectedFXTarget, props.evaluatedValuesByTargetKey ?? new Map())
+      : undefined;
+  });
+
   createEffect(
     () => props.isOpen ? undefined : props.onEffectChainElementChange,
     (onEffectChainElementChange) => {
@@ -1091,6 +1102,7 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
                         synthAutomationRangesByParameterId={synthAutomation().ranges}
                         synthAutomationParameterIds={synthAutomation().parameterIds}
                         synthAutomationDisplayParams={synthAutomationDisplayParams()}
+                        instrumentDisplay={instrumentDisplay()}
                         onSelectSynthAutomationParameter={(parameterId) => props.onSelectAutomationParameter?.(props.selectedFXTarget, parameterId)}
                         onManualSynthAutomationOverride={(parameterId) => props.onManualAutomationOverride?.(props.selectedFXTarget, parameterId)}
                         deviceCollapse={deviceCollapse}

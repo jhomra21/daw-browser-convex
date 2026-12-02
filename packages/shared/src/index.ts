@@ -66,6 +66,8 @@ export * from './numeric'
 
 export * from './owned-processor-descriptors'
 
+export * from './project-midi-mapping'
+
 export * from './processor-params-schema'
 
 export * from './project-manifest-contract'

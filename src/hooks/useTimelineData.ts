@@ -22,6 +22,7 @@ import {
   flushMidiProjectWrites,
 } from '~/lib/midi/editor-persistence'
 import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
+import { migrateLocalLegacyMidiMappings } from '~/lib/local-control/local-control-midi-migration'
 import { useSessionQuery } from '~/lib/session'
 import { cacheRemoteTimelineSnapshot } from '~/lib/remote-timeline-cache'
 import { useTimelineProjectRoute } from './useTimelineProjectRoute'
@@ -199,6 +200,15 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
       const unsubscribe = subscribeToLocalProjectChanges(rid, () => void loadLocalProjects())
 
       return unsubscribe
+    },
+  )
+
+  // Opening a project is the owner path: the migration of clip MIDI mappings runs once per project and a failure retries on the next open.
+  createEffect(
+    () => ({ rid: projectId(), uid: userId() }),
+    ({ rid, uid }) => {
+      if (isLocalId('project', rid)) void migrateLocalLegacyMidiMappings(rid).catch(() => undefined)
+      else if (rid && uid) void convexClient.mutation(convexApi.midiMappingsMigration.migrateLegacy, { projectId: rid }).catch(() => undefined)
     },
   )
 

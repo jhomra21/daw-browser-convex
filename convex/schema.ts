@@ -200,6 +200,8 @@ export default defineSchema({
     loopStartSec: v.number(),
     loopEndSec: v.number(),
     deletionPendingAt: v.optional(v.number()),
+    // Set once the clip MIDI mappings moved into `midiMappings`, so the migration runs once.
+    midiMappingsMigratedAt: v.optional(v.number()),
   })
     .index("by_owner", ["ownerUserId"])
     .index("by_room", ["projectId"])

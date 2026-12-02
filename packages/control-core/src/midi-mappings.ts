@@ -43,7 +43,7 @@ const mappingsOf = (snapshot: MappingSnapshot, actionIndex: number) => (
   snapshot.midiMappings ?? planError(actionIndex, 'validation', 'MIDI mappings require a V2 project snapshot.')
 )
 
-const byId = (left: ProjectMidiMapping, right: ProjectMidiMapping) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0
+export const byId = (left: { id: string }, right: { id: string }) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0
 
 // Adds or fully replaces one project mapping. Returns whether the stored list changed.
 export const setProjectMidiMapping = (

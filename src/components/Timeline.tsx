@@ -585,7 +585,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   });
 
-  const midiMap = createMidiMapMode({ projectId, userId, midi: useMidiAccess(), pushHistory, replays: midiMappingReplays });
+  const midiMap = createMidiMapMode({ projectId, userId, midi: useMidiAccess(), pushHistory, replays: midiMappingReplays, cloudView: () => fullView.data });
 
   // Captures and persists the state of the local processors that `select` picks, in the order it returns them,
   // from those that can save state.

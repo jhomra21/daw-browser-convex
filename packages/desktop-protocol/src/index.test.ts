@@ -490,7 +490,7 @@ describe("desktop protocol v1", () => {
     expect(parseDesktopResult("control.snapshot", snapshot, { projectId: "project-1" }, "v2")).toEqual(snapshot)
     expect(parseDesktopResult("control.capabilities", localControlCapabilitiesV2, { readVersion: "v2" }, "v2")).toEqual(localControlCapabilitiesV2)
     expect(parseDesktopResult("control.snapshot", { ...snapshot, version: "v2" }, { projectId: "project-1", readVersion: "v2" }, "v2"))
-      .toEqual({ ...snapshot, version: "v2" })
+      .toEqual({ ...snapshot, version: "v2", midiMappings: [] })
   })
 
   test("parses only the operation error family and preserves control metadata", () => {

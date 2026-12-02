@@ -19,6 +19,18 @@ describe('sampler automation contracts', () => {
     expect(parseInstrumentAutomationKey('track:track-1:volume')).toBeUndefined()
   })
 
+  test('round-trips a local track ID that contains the key separator', () => {
+    const key = instrumentAutomationKey('track:7f3c', 'instrument:sampler:one', 'amp.attack')
+
+    expect(parseInstrumentAutomationKey(key)).toEqual({
+      kind: 'instrument',
+      trackId: 'track:7f3c',
+      instanceId: 'instrument:sampler:one',
+      parameterId: 'amp.attack',
+    })
+    expect(instrumentAutomationKey('track-1', 'instrument:sampler:one', 'amp.attack')).toBe('instrument:track-1:instrument:sampler:one:amp.attack')
+  })
+
   test('defines complete finite descriptor bounds and defaults', () => {
     expect(SAMPLER_AUTOMATION_PARAMETER_IDS).toHaveLength(14)
 

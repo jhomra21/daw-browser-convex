@@ -59,7 +59,7 @@ export const granularAutomationKey = (
   trackId: string,
   instanceId: string,
   parameterId: GranularAutomationParameterId,
-) => `instrument:${trackId}:${instanceId}:${parameterId}`
+) => `instrument:${encodeURIComponent(trackId)}:${instanceId}:${parameterId}`
 
 export const parseGranularAutomationKey = (value: string): {
   kind: 'instrument'
@@ -75,5 +75,5 @@ export const parseGranularAutomationKey = (value: string): {
 
   if (!parameterId || !instanceId || !isGranularAutomationParameterId(parameterId)) return undefined
 
-  return { kind: 'instrument', trackId: parts[1], instanceId, parameterId }
+  return { kind: 'instrument', trackId: decodeURIComponent(parts[1]), instanceId, parameterId }
 }

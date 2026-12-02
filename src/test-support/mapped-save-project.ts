@@ -76,7 +76,7 @@ export const readMappedSaveProject = async (control: ProjectControlClient) => {
   return {
     external: external?.processor.params,
     revision: snapshot.project.revision,
-    instrument: normalizeTrackInstrumentParams(parseJsonValue(instrument?.processor.params) ?? null),
+    instrument: normalizeTrackInstrumentParams(instrument?.processor.params ?? null),
     effect: effect?.processor.params,
   }
 }

@@ -61,7 +61,7 @@ export const instrumentAutomationKey = (
   trackId: string,
   instanceId: string,
   parameterId: SamplerAutomationParameterId,
-): string => `instrument:${trackId}:${instanceId}:${parameterId}`
+): string => `instrument:${encodeURIComponent(trackId)}:${instanceId}:${parameterId}`
 
 export const parseInstrumentAutomationKey = (value: string): InstrumentAutomationKey | undefined => {
   const parts = value.split(':')
@@ -74,5 +74,5 @@ export const parseInstrumentAutomationKey = (value: string): InstrumentAutomatio
 
   if (!isSamplerAutomationParameterId(parameterId)) return undefined
 
-  return { kind: 'instrument', trackId: parts[1], instanceId, parameterId }
+  return { kind: 'instrument', trackId: decodeURIComponent(parts[1]), instanceId, parameterId }
 }

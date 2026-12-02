@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
-import { externalAutomationParameterId, synthAutomationKey, type ProjectMidiMapping } from '@daw-browser/shared'
+import { createDefaultGranularParams, externalAutomationParameterId, granularAutomationKey, instrumentAutomationKey, synthAutomationKey, type ProjectMidiMapping } from '@daw-browser/shared'
 import type { ProjectControlClient } from '~/lib/project-control-client'
 import { listLocalExternalProcessors } from '~/lib/external-plugins'
 import { addMappedSaveVst, mappedSaveProject as localProject, readMappedSaveProject as readSettled } from '~/test-support/mapped-save-project'
@@ -29,6 +29,33 @@ test('a mapped instrument parameter is saved through the instrument\'s own param
   expect(after.instrument?.kind).toBe('synth')
   expect(after.instrument?.kind === 'synth' && after.instrument.params.filter.frequencyHz).toBe(800)
 })
+
+const savesInstrumentParameter = async (kind: 'sampler' | 'granular') => {
+  const { project, control, trackId } = await localProject()
+  const snapshot = await control.snapshotV2()
+
+  await control.commitV1({
+    version: 'v1',
+    projectId: project.id,
+    expectedRevision: snapshot.project.revision,
+    idempotencyKey: crypto.randomUUID(),
+    actions: [{ kind: 'instrument.set', target: { kind: 'track', track: { source: 'persisted', id: trackId } }, instrumentKind: kind, params: kind === 'granular' ? createDefaultGranularParams() : undefined }],
+  })
+
+  const instrument = (await readSettled(control)).instrument
+
+  if (instrument?.kind !== kind) throw new Error(`The track plays no ${kind}.`)
+  const parameterId = kind === 'sampler' ? instrumentAutomationKey(trackId, instrument.instanceId, 'amp.sustain') : granularAutomationKey(trackId, instrument.instanceId, 'position')
+
+  await saveMappedMove(control, project.id, mapped({ trackId, parameterId }, 0.25))
+  const after = (await readSettled(control)).instrument
+
+  expect(after?.kind === 'sampler' ? after.params.ampEnvelope.sustain : after?.kind === 'granular' ? after.params.position : undefined).toBe(0.25)
+}
+
+test('a mapped Sampler parameter is saved through the instrument\'s own parameter path', () => savesInstrumentParameter('sampler'))
+
+test('a mapped Granular parameter is saved through the instrument\'s own parameter path', () => savesInstrumentParameter('granular'))
 
 test('a mapped VST parameter is saved as the plugin parameter override', async () => {
   const { control, trackId } = await localProject()

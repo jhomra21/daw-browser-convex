@@ -87,7 +87,7 @@ test('mapped-move-follows-and-saves-once', async () => {
   const clock = manualScheduler()
   const shown: Array<ReadonlyMap<string, number>> = []
   const saved: number[] = []
-  const follower = createMappedMoveFollower({ settleMs: 150, scheduler: clock.scheduler, show: (values) => shown.push(values), save: (move) => saved.push(move.value), failed: (cause) => { throw cause } })
+  const follower = createMappedMoveFollower({ settleMs: 150, scheduler: clock.scheduler, show: (values) => shown.push(values), save: (move) => { saved.push(move.value) }, failed: (cause) => { throw cause } })
 
   for (const value of [0.1, 0.4, 0.7]) follower.move(volumeMove(value))
   // Every event moves the display; none of them saves.

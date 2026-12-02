@@ -34,9 +34,9 @@ const mappedProcessorAction = (snapshot: ProjectSnapshotV2, { target, value }: M
     const instrument = row && normalizeTrackInstrumentParams(parseJsonValue(row.processor.params) ?? null)
 
     if (!instrument || instrument.kind !== owner.kind || instrument.instanceId !== owner.instanceId) return undefined
-    const params = withInstrumentLaneValue(instrument, owner.trackId, target.parameterId, owner.laneId, value)
+    const next = withInstrumentLaneValue(instrument, owner.trackId, target.parameterId, owner.laneId, value)
 
-    return params && { kind: 'instrument.set', target: { kind: 'track', track: { source: 'persisted', id: owner.trackId } }, instrumentKind: instrument.kind, params }
+    return next && { kind: 'instrument.set', target: { kind: 'track', track: { source: 'persisted', id: owner.trackId } }, instrumentKind: next.kind, params: next.params }
   }
 
   const row = snapshot.processors.find((entry) => entry.instanceId === target.processorInstanceId && ownedBy(entry, target))

@@ -59,7 +59,7 @@ const run = async () => {
     settleMs: MAPPED_MOVE_SETTLE_MS,
     scheduler: { schedule: (callback, delayMs) => window.setTimeout(callback, delayMs), clear: (timer) => window.clearTimeout(timer) },
     show: (values) => shown.push(values.get(volumeKey)),
-    save: ({ value }) => saved.push(value),
+    save: ({ value }) => { saved.push(value) },
     failed: (cause) => { throw cause },
   })
 

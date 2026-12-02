@@ -20,9 +20,9 @@ const value = 0.37
 
 // A lane writes exactly where the automation controller reads it: setting a lane and reading it back through its key agree.
 const roundTrip = (instrument: TrackInstrumentParams, laneId: string, key: string) => {
-  const params = withInstrumentLaneValue(instrument, 'track-1', key, laneId, value)
+  const next = withInstrumentLaneValue(instrument, 'track-1', key, laneId, value)
 
-  return params && readInstrumentParameterValue({ ...instrument, params }, key)
+  return next && readInstrumentParameterValue(next, key)
 }
 
 test('every Synth lane reads back the value it was set to', () => {

@@ -14,7 +14,7 @@ const move = (value: number): MappedMove => ({
   value,
 })
 
-const harness = (save: (move: MappedMove) => void | Promise<void>, failed: (cause: Error) => void = () => {}) => {
+const harness = (save: (move: MappedMove) => void | Promise<void>, failed: (cause: unknown) => void = () => {}) => {
   const timers = new Map<number, () => void>()
   let next = 0
   const shown: ReadonlyMap<string, number>[] = []

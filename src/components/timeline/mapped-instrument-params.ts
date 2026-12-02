@@ -60,18 +60,29 @@ export const withInstrumentLaneValue = (
   parameterId: string,
   laneId: string,
   value: number,
-): TrackInstrumentParams['params'] | undefined => {
+): TrackInstrumentParams | undefined => {
   if (instrument.kind === 'synth') {
-    return overlaySynthAutomationValues(
-      instrument.params,
-      new Map([[laneId, parameterId]]),
-      new Map([[automationTargetKey({ kind: 'track', trackId }, parameterId), value]]),
-    )
+    return {
+      ...instrument,
+      params: overlaySynthAutomationValues(
+        instrument.params,
+        new Map([[laneId, parameterId]]),
+        new Map([[automationTargetKey({ kind: 'track', trackId }, parameterId), value]]),
+      ),
+    }
   }
 
-  if (instrument.kind === 'sampler') return apply(samplerSetters, instrument.params, laneId, value)
+  if (instrument.kind === 'sampler') {
+    const params = apply(samplerSetters, instrument.params, laneId, value)
 
-  if (instrument.kind === 'granular') return apply(granularSetters, instrument.params, laneId, value)
+    return params && { ...instrument, params }
+  }
+
+  if (instrument.kind === 'granular') {
+    const params = apply(granularSetters, instrument.params, laneId, value)
+
+    return params && { ...instrument, params }
+  }
 
   return undefined
 }

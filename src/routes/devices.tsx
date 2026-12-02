@@ -48,8 +48,8 @@ function DeviceRow(props: {
         <div id={`${props.id}-details`} class="border-t border-neutral-800 p-5" data-device-panel={props.id}>
           <h3 class="text-sm font-semibold uppercase tracking-wider text-neutral-300">Musical guide</h3>
           <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">{props.guide}</p>
-          <div class="mt-5 overflow-x-auto border border-neutral-800 bg-neutral-950 p-4">
-            <div data-device-playground={props.id} class="mx-auto flex w-max">
+          <div class="mt-5 overflow-x-auto border border-neutral-800 bg-neutral-950">
+            <div data-device-playground={props.id} class="mx-auto flex w-max bg-neutral-950 p-4">
               <DevicePlayground id={props.id} />
             </div>
           </div>

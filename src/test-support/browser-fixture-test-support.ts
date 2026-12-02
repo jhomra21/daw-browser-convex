@@ -18,7 +18,6 @@ type FixtureOptions = {
   // A wider or taller page than the browser's default, for a fixture whose panels are wider than it.
   viewport?: { width: number; height: number }
   styled?: boolean
-  dark?: boolean
   // Serves the page over http with the app's `public/` files at their product paths (the AudioWorklet and the WASM core load from
   // there) and lets the context start without a gesture. The fixture may also publish window.__browserFixtureData.
   served?: boolean
@@ -76,7 +75,7 @@ const runFixture = async (runtime: URL, options: FixtureOptions) => {
     if (!bundle) throw new Error('The fixture bundle is empty.')
     const styles = output.output.flatMap((asset) => asset.type === 'asset' && asset.fileName.endsWith('.css') ? [String(asset.source)] : [])
 
-    const page = `<!doctype html><html${options.dark ? ' class="dark"' : ''}><meta charset="utf-8"><style>${styles.join('\n')}\nbody{margin:0;background:#171717;padding:16px;box-sizing:border-box}body>div{background:#171717}</style><body><script>window.addEventListener('error',event=>{window.__browserFixtureError=event.message});window.addEventListener('unhandledrejection',event=>{window.__browserFixtureError=String(event.reason)})</script><script>${bundle}</script>`
+    const page = `<!doctype html><meta charset="utf-8"><style>${styles.join('\n')}</style><body><script>window.addEventListener('error',event=>{window.__browserFixtureError=event.message});window.addEventListener('unhandledrejection',event=>{window.__browserFixtureError=String(event.reason)})</script><script>${bundle}</script>`
 
     if (options.served) {
       server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: (request) => {

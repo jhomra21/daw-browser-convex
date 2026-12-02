@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { MAX_PROJECT_MIDI_MAPPINGS, type ProjectMidiMapping } from '@daw-browser/shared'
+import { automationRatioToValue, getAutomationParameterDescriptor, MAX_PROJECT_MIDI_MAPPINGS, type ProjectMidiMapping } from '@daw-browser/shared'
 import { planLegacyMidiMappingMigration } from './midi-mapping-migration'
 
 const legacy = (id: string, parameterId = 'volume', effectInstanceId?: string) => ({
@@ -8,6 +8,12 @@ const legacy = (id: string, parameterId = 'volume', effectInstanceId?: string) =
   target: effectInstanceId === undefined ? { parameterId } : { parameterId, effectInstanceId },
   outputMin: 0,
   outputMax: 1,
+})
+
+const mappingWithRange = (id: string, outputMin: number, outputMax: number, parameterId = 'volume') => ({
+  ...legacy(id, parameterId),
+  outputMin,
+  outputMax,
 })
 
 const clip = (id: string, trackId: string, mappings: ReturnType<typeof legacy>[]) => ({ id, trackId, midi: { mappings } })
@@ -26,8 +32,9 @@ test('legacy-midi-mappings-migrate-once-to-project: keeps IDs, targets the clip 
     midiMappings: [],
   })
 
+  const volume = getAutomationParameterDescriptor('volume')
   expect(plan.midiMappings).toEqual([
-    stored('a', 'track-1'),
+    { ...stored('a', 'track-1'), outputMin: volume?.min, outputMax: volume?.max },
     { ...stored('b', 'track-2', 'mix'), target: { trackId: 'track-2', parameterId: 'mix', processorInstanceId: 'effect-1' } },
   ])
 
@@ -39,6 +46,39 @@ test('legacy-midi-mappings-migrate-once-to-project: keeps IDs, targets the clip 
   })
 
   expect(again.midiMappings).toEqual(plan.midiMappings)
+})
+
+test('legacy mapping ratios migrate to parameter units, including inverted and logarithmic ranges', () => {
+  const volume = getAutomationParameterDescriptor('volume')
+  const frequency = getAutomationParameterDescriptor('delay.filterHz')
+
+  expect(volume).toBeDefined()
+  expect(frequency).toBeDefined()
+
+  if (!volume || !frequency) return
+
+  const plan = planLegacyMidiMappingMigration({
+    clips: [clip('clip-a', 'track-1', [
+      mappingWithRange('volume', 0, 1),
+      mappingWithRange('inverted-volume', 1, 0),
+      mappingWithRange('frequency', 0, 0.5, 'delay.filterHz'),
+      mappingWithRange('unresolved', 0, 1, 'unknown.parameter'),
+    ])],
+    midiMappings: [],
+  })
+
+  expect(plan.midiMappings.find((mapping) => mapping.id === 'volume')).toMatchObject({
+    outputMin: volume.min,
+    outputMax: volume.max,
+  })
+  expect(plan.midiMappings.find((mapping) => mapping.id === 'inverted-volume')).toMatchObject({
+    outputMin: volume.max,
+    outputMax: volume.min,
+  })
+  expect(plan.midiMappings.find((mapping) => mapping.id === 'frequency')?.outputMax).toBeCloseTo(
+    automationRatioToValue(frequency, 0.5),
+  )
+  expect(plan.midiMappings.find((mapping) => mapping.id === 'unresolved')).toMatchObject({ outputMin: 0, outputMax: 1 })
 })
 
 test('legacy-midi-mapping-id-conflict-preserves-source: identical duplicates collapse, a conflicting duplicate gets a deterministic new ID, fan-in stays', () => {

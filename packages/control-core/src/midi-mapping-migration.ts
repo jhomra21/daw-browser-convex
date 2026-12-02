@@ -1,5 +1,5 @@
 import type { ProjectSnapshotV2 } from '@daw-browser/control'
-import { MAX_PROJECT_MIDI_MAPPINGS, type ProjectMidiMapping } from '@daw-browser/shared'
+import { automationRatioToValue, getAutomationParameterDescriptor, MAX_PROJECT_MIDI_MAPPINGS, type ProjectMidiMapping } from '@daw-browser/shared'
 import { same } from './canonical'
 import { byId } from './midi-mappings'
 
@@ -17,7 +17,7 @@ type LegacyMapping = {
 }
 
 /**
- * Copies every clip mapping into the project list, resolving the clip's track as the target.
+ * Converts each clip mapping's output ratios to parameter units and copies it into the project list, resolving its clip track as the target.
  * Clips are visited by ID so the result never depends on storage order. An identical record is kept once;
  * a record that reuses an ID with different content gets `<id>~<clipId>` (then `~2`, `~3`, ...), which a retry
  * resolves to the same ID and so finds already stored.
@@ -32,7 +32,15 @@ export const planLegacyMidiMappingMigration = ({ clips, midiMappings }: Migratio
         ? { trackId: clip.trackId, parameterId: legacy.target.parameterId }
         : { trackId: clip.trackId, parameterId: legacy.target.parameterId, processorInstanceId: legacy.target.effectInstanceId }
 
-      const record: ProjectMidiMapping = { id: legacy.id, source: legacy.source, target, outputMin: legacy.outputMin, outputMax: legacy.outputMax }
+      const descriptor = getAutomationParameterDescriptor(legacy.target.parameterId)
+
+      const record: ProjectMidiMapping = {
+        id: legacy.id,
+        source: legacy.source,
+        target,
+        outputMin: descriptor ? automationRatioToValue(descriptor, legacy.outputMin) : legacy.outputMin,
+        outputMax: descriptor ? automationRatioToValue(descriptor, legacy.outputMax) : legacy.outputMax,
+      }
 
       for (let attempt = 0; ; attempt++) {
         const id = attempt === 0 ? legacy.id : `${legacy.id}~${clip.id}${attempt === 1 ? '' : `~${attempt}`}`

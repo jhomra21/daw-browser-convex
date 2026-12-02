@@ -88,8 +88,10 @@ describe("native application menu", () => {
       expect.objectContaining({ id: applicationMenuItemIds.paste, accelerator: "CmdOrCtrl+V" }),
       expect.objectContaining({ id: applicationMenuItemIds.selectAll, accelerator: "CmdOrCtrl+A" }),
       expect.objectContaining({ id: applicationMenuItemIds.duplicate, accelerator: "CmdOrCtrl+D" }),
+      expect.objectContaining({ id: applicationMenuItemIds.midiMapMode, accelerator: "Command+M" }),
       expect.objectContaining({ id: applicationMenuItemIds.loop, accelerator: "CmdOrCtrl+L" }),
       expect.objectContaining({ id: applicationMenuItemIds.follow, accelerator: "Alt+Shift+F" }),
+      expect.objectContaining({ role: "minimize", accelerator: "Alt+Cmd+M" }),
     ])
     expect(macFileMenu?.submenu?.at(-1)).toEqual(expect.objectContaining({ role: "close" }))
     expect(macFileMenu?.submenu?.at(-2)?.type).toBe("separator")
@@ -103,6 +105,7 @@ describe("native application menu", () => {
     expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.copy)).toMatchObject({ accelerator: "CmdOrCtrl+C", registerAccelerator: false })
     const windowsViewMenu = windowsTemplate.find((item) => item.label === "View")
     expect(windowsViewMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.loop)).toMatchObject({ accelerator: "CmdOrCtrl+L", registerAccelerator: false })
+    expect(windowsViewMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.midiMapMode)).toMatchObject({ accelerator: "Control+M" })
 
     const allItems = flatten(macTemplate)
     expect(allItems.find((item) => item.id === applicationMenuItemIds.metronome)?.type).toBe("checkbox")
@@ -111,6 +114,7 @@ describe("native application menu", () => {
     expect(allItems.filter((item) => item.type === "radio")).toHaveLength(5)
     expect(allItems.find((item) => item.role === "togglefullscreen")).toBeDefined()
     expect(allItems.find((item) => item.role === "window")).toBeDefined()
+    expect(allItems.find((item) => item.role === "minimize")).toMatchObject({ accelerator: "Alt+Cmd+M" })
   })
 
   test("mutates one installed menu for live state", () => {

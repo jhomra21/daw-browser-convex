@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'solid-js'
-import type { MidiMapMode } from '~/hooks/useMidiMapMode'
+import type { MidiMapMode } from '~/hooks/create-midi-map-mode'
 
 // Outside a Timeline (and before one mounts) Map Mode is off and picks nothing, so controls behave as they always did.
 const inactiveMidiMapMode: MidiMapMode = {

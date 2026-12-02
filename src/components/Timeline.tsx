@@ -97,7 +97,7 @@ import { useTimelineLeftBrowserResize } from "~/hooks/useTimelineLeftBrowserResi
 import { useTimelineLeftBrowserState } from "~/hooks/useTimelineLeftBrowserState";
 import { useTimelineBrowserController } from "~/hooks/useTimelineBrowserController";
 import { useTimelineAutomationController } from "~/hooks/useTimelineAutomationController";
-import { createMidiMapMode } from "~/hooks/useMidiMapMode";
+import { createMidiMapMode } from "~/hooks/create-midi-map-mode";
 import { MidiMapModeContext } from "~/context/midi-map-mode";
 import { useMidiAccess } from "~/context/midi-access";
 import { useTimelineFollow } from "~/hooks/useTimelineFollow";
@@ -2333,6 +2333,9 @@ const Timeline: Component<TimelineProps> = (props) => {
       onSelectTab: leftBrowser.setActiveTab,
     },
     midiKeyboard,
+    midiMapMode: {
+      onToggle: midiMap.toggle,
+    },
     timeline: {
       bpm: bpm(),
       onChangeBpm: (next: number) => setBpm(clampBpm(next)),

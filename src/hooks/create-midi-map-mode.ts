@@ -16,6 +16,7 @@ import type { MidiInputEvent } from '~/lib/midi/midi-input'
 import { createProjectControlClient } from '~/lib/project-control-client'
 import { buildMidiMappingHistoryEntry } from '~/lib/undo/builders'
 import type { HistoryEntry } from '~/lib/undo/types'
+import { isDesktopRenderer } from '~/lib/runtime'
 
 export type MidiMapMode = {
   active: Accessor<boolean>
@@ -142,6 +143,7 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
 
   const onKeyDown = (event: KeyboardEvent) => {
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.code === 'KeyM') {
+      if (isDesktopRenderer()) return
       event.preventDefault()
 
       if (active()) exit()

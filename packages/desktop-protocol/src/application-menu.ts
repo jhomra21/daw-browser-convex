@@ -23,6 +23,7 @@ export const desktopApplicationMenuCommands = [
   "open-assets-browser",
   "open-effects-browser",
   "open-midi-instruments-browser",
+  "toggle-midi-map-mode",
   "toggle-metronome",
   "toggle-loop",
   "toggle-grid",

@@ -1,15 +1,40 @@
 import { For, Show, type Component } from "solid-js";
-import { getAutomationParameterDescriptor } from "@daw-browser/shared";
+import { getAutomationParameterDescriptor, type ProjectMidiMapping } from "@daw-browser/shared";
 import { useMidiMapMode } from "~/context/midi-map-mode";
 import { mappingSourceLabel } from "~/lib/midi/midi-mapping-edit";
 import { cn } from "~/lib/utils";
 
-const rangeInputClass = "h-6 w-16 border border-border bg-transparent px-1 text-right text-xs tabular-nums text-foreground outline-none focus:bg-app-surface/60 disabled:opacity-50";
+type RangeInputProps = {
+  name: string;
+  mapping: ProjectMidiMapping;
+  endpoint: "outputMin" | "outputMax";
+  disabled: boolean;
+};
 
 // Live's Mapping Browser: it replaces the browser while MIDI Map Mode is on and lists every mapping of the project.
 // Min above Max inverts the control. Several sources on one parameter, or one source on several, are all listed.
 export const MappingBrowser: Component<{ widthPx: number }> = (props) => {
   const mapMode = useMidiMapMode();
+
+  const RangeInput: Component<RangeInputProps> = (inputProps) => (
+    <input
+      type="number"
+      step="any"
+      aria-label={`${inputProps.endpoint === "outputMin" ? "Minimum" : "Maximum"} of ${inputProps.name}`}
+      class="h-6 w-16 border border-border bg-transparent px-1 text-right text-xs tabular-nums text-foreground outline-none focus:bg-app-surface/60 disabled:opacity-50"
+      disabled={inputProps.disabled}
+      value={inputProps.mapping[inputProps.endpoint]}
+      onChange={(event) => {
+        const value = event.currentTarget.valueAsNumber;
+
+        const range = inputProps.endpoint === "outputMin"
+          ? { outputMin: value, outputMax: inputProps.mapping.outputMax }
+          : { outputMin: inputProps.mapping.outputMin, outputMax: value };
+
+        void (Number.isFinite(value) ? mapMode.setRange(inputProps.mapping, range) : mapMode.refresh());
+      }}
+    />
+  );
 
   return (
     <aside
@@ -57,29 +82,17 @@ export const MappingBrowser: Component<{ widthPx: number }> = (props) => {
                   <Show when={!row.resolved}><span class="ml-1 text-amber-300">Unresolved</span></Show>
                 </div>
               </div>
-              <input
-                type="number"
-                step="any"
-                aria-label={`Minimum of ${row.name}`}
-                class={rangeInputClass}
+              <RangeInput
+                name={row.name}
+                mapping={row.mapping}
+                endpoint="outputMin"
                 disabled={!row.resolved}
-                value={row.mapping.outputMin}
-                onChange={(event) => {
-                  const outputMin = event.currentTarget.valueAsNumber;
-                  void (Number.isFinite(outputMin) ? mapMode.setRange(row.mapping, { outputMin, outputMax: row.mapping.outputMax }) : mapMode.refresh());
-                }}
               />
-              <input
-                type="number"
-                step="any"
-                aria-label={`Maximum of ${row.name}`}
-                class={rangeInputClass}
+              <RangeInput
+                name={row.name}
+                mapping={row.mapping}
+                endpoint="outputMax"
                 disabled={!row.resolved}
-                value={row.mapping.outputMax}
-                onChange={(event) => {
-                  const outputMax = event.currentTarget.valueAsNumber;
-                  void (Number.isFinite(outputMax) ? mapMode.setRange(row.mapping, { outputMin: row.mapping.outputMin, outputMax }) : mapMode.refresh());
-                }}
               />
               <button
                 type="button"

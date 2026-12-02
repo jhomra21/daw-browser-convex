@@ -35,7 +35,13 @@ const midi = {
   pitchBends: [],
   channelPressure: [],
   polyPressure: [],
-  mappings: [],
+  mappings: [{
+    id: 'legacy-mapping',
+    source: { kind: 'cc' as const, controller: 1 },
+    target: { parameterId: 'volume' },
+    outputMin: 0,
+    outputMax: 1,
+  }],
 }
 
 test('semantic MIDI operations preserve unrelated expanded MIDI data', () => {
@@ -46,27 +52,8 @@ test('semantic MIDI operations preserve unrelated expanded MIDI data', () => {
 
   expect(result.notes).toEqual([{ ...note('one'), pitch: 64 }, note('two')])
   expect(result.cc).toEqual(midi.cc)
+  expect(result.mappings).toEqual(midi.mappings)
   expect(result.inputChannel).toBe(2)
-})
-
-test('semantic mapping operations rebase independently from note edits', () => {
-  const result = applyMidiEditorOperations(midi, [
-    {
-      kind: 'insert-mapping',
-      mapping: {
-        id: 'mapping-one',
-        source: { kind: 'cc', controller: 1 },
-        target: { parameterId: 'volume' },
-        outputMin: 0,
-        outputMax: 1,
-      },
-    },
-    { kind: 'update', id: 'one', changes: { pitch: 67 } },
-    { kind: 'update-mapping', id: 'mapping-one', changes: { outputMax: 0.5 } },
-  ])
-
-  expect(result.notes[0]?.pitch).toBe(67)
-  expect(result.mappings).toEqual([expect.objectContaining({ id: 'mapping-one', outputMax: 0.5 })])
 })
 
 test('semantic MIDI deletes are idempotent and conflicting inserts are rejected', () => {

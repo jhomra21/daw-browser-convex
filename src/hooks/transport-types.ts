@@ -110,4 +110,7 @@ export type TransportControlsProps = {
     octave: Accessor<number>;
     toggle: () => void;
   };
+  midiMapMode: {
+    onToggle: () => void;
+  };
 };

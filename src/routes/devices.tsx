@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/solid-router'
 import { createSignal, Show } from 'solid-js'
 
+import DevicePlayground from '~/components/devices/device-playground'
+
 export const Route = createFileRoute('/devices')({
   head: () => ({
     meta: [
@@ -46,8 +48,10 @@ function DeviceRow(props: {
         <div id={`${props.id}-details`} class="border-t border-neutral-800 p-5" data-device-panel={props.id}>
           <h3 class="text-sm font-semibold uppercase tracking-wider text-neutral-300">Musical guide</h3>
           <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">{props.guide}</p>
-          <div class="mt-5 overflow-hidden border border-neutral-800 bg-neutral-950 p-4">
-            <img src={`/devices/${props.id}.png`} alt={`${props.title} device panel preview`} class="mx-auto max-h-96 w-full object-contain" />
+          <div class="mt-5 overflow-x-auto border border-neutral-800 bg-neutral-950 p-4">
+            <div data-device-playground={props.id} class="mx-auto flex w-max">
+              <DevicePlayground id={props.id} />
+            </div>
           </div>
         </div>
       </Show>

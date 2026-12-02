@@ -166,33 +166,35 @@ function About() {
             }
           >
             <>
-              <li>18 built-in effects, from EQ and dynamics to modulation, delay, and reverb.</li>
+              <li>{AUDIO_EFFECT_KINDS.length} built-in effects, from EQ and dynamics to modulation, delay, and reverb.</li>
               <li><Link to="/devices" class="underline decoration-neutral-600 underline-offset-4 hover:text-white">Browse every device.</Link></li>
             </>
           </FeatureCard>
 
           <FeatureCard
             title="Cloud projects"
-            description="Keep projects available for collaborative sessions."
-            example="Invite a collaborator to work on the same project."
+            description="Keep projects in the cloud and share them with the people you choose."
+            example="Send a collaborator an editor link, and a viewer link to someone who only needs to listen."
             visual={<FeatureImage src="/landing-page-projects.png" />}
           >
             <>
-              <li>Sign in to access your saved projects.</li>
-              <li>Collaborate on a shared project in real time.</li>
+              <li>Sign in to open your saved projects.</li>
+              <li>Share a project by invite link as an editor or a viewer, and revoke access later.</li>
+              <li>Edits from everyone in the project appear live.</li>
+              <li>Chat with collaborators inside the project.</li>
             </>
           </FeatureCard>
 
           <FeatureCard
-            title="Built for speed"
-            description="Work in the browser or use the Mac desktop app."
-            example="Move between browser sessions and the desktop app as your setup changes."
+            title="Browser and desktop"
+            description="Work in the browser, or use the Mac desktop app when you need VST3 plug-ins."
+            example="Open a project that uses a VST3 instrument in the browser: that track is marked Desktop only and the rest of the project still plays."
             visual={<FeatureImage src="/landing-page-thumbnail.png" />}
           >
             <>
-              <li>The Mac desktop app supports VST3 plug-ins.</li>
-              <li>Browse devices and work with audio and MIDI in the same project.</li>
-              <li>Open the built-in devices without installing third-party plug-ins.</li>
+              <li>The Mac desktop app can host VST3 plug-ins.</li>
+              <li>In a browser, tracks that use a VST3 plug-in are dimmed and left out of playback, without changing the project.</li>
+              <li>The built-in effects and instruments need no third-party plug-ins.</li>
             </>
           </FeatureCard>
         </div>
@@ -253,7 +255,7 @@ function About() {
       </section>
 
       <footer class="container mx-auto px-4 pb-20 text-center text-sm text-neutral-500">
-        Designed with clarity and focus. No installs. Just music.
+        Designed with clarity and focus. Open it in your browser or use the Mac app. Just music.
       </footer>
     </main>
   )

@@ -1,5 +1,5 @@
 import type { ProjectMidiMapping } from '@daw-browser/shared'
-import { MAX_PROJECT_MIDI_MAPPINGS } from '@daw-browser/shared'
+import { MAX_PROJECT_MIDI_MAPPINGS, processorHasParameter } from '@daw-browser/shared'
 import { validateAutomationTarget, type PlannerProcessor } from './automation-target'
 import { same } from './canonical'
 import { planError } from './plan-error'
@@ -65,6 +65,10 @@ export const setProjectMidiMapping = (
   }
 
   const descriptor = validateAutomationTarget(draft, target, effect, processors, actionIndex)
+
+  if (effect && !processorHasParameter(effect.processor, draft.parameterId)) {
+    planError(actionIndex, 'validation', 'MIDI mapping parameter does not exist on its effect.')
+  }
 
   if (Math.min(draft.outputMin, draft.outputMax) < descriptor.min || Math.max(draft.outputMin, draft.outputMax) > descriptor.max) {
     planError(actionIndex, 'validation', 'MIDI mapping output range is outside the parameter range.')

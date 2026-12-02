@@ -8,6 +8,8 @@ export * from './automation-parameters'
 
 export * from './zero-aware-log'
 
+export * from './processor-parameter-identity'
+
 export * from './audio-effect-registry'
 
 export * from './audio-effect-normalization'

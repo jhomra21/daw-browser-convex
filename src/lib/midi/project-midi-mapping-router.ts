@@ -137,6 +137,8 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
       if (!source) return
 
       for (const mapping of index.match(source)) {
+        // A VST3 parameter only moves through the desktop host's queue; without one it is not held, toggled or saved either.
+        if (mapping.parameter.vstParameterId !== undefined && !options.vst?.()) continue
         const immediate = source.kind === 'note'
         let value: number
 

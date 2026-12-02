@@ -14,7 +14,7 @@ import {
   type ControlActionV1,
   type ProjectSnapshotV2,
 } from '@daw-browser/control'
-import { AUDIO_EFFECT_CONTRACTS, type ProjectMidiMapping } from '@daw-browser/shared'
+import { AUDIO_EFFECT_CONTRACTS, createDefaultEqParams, type ProjectMidiMapping } from '@daw-browser/shared'
 
 const persisted = (id: string) => ({ source: 'persisted', id }) satisfies { source: 'persisted'; id: string }
 
@@ -303,4 +303,34 @@ test('projects stored mappings into the V2 snapshot sorted by id and leaves V1 u
   expect(projectControlSnapshotV2(input).midiMappings.map((mapping) => mapping.id)).toEqual(['mapping-a', 'mapping-volume'])
   expect('midiMappings' in projectControlSnapshotV1(input)).toBe(false)
   expect(projectControlSnapshotV2({ ...input, midiMappings: undefined }).midiMappings).toEqual([])
+})
+
+test('a mapping must name a VST3 parameter the plugin lists and lets be written, and an EQ band it still has', () => {
+  const external = (parameters: { id: number; readOnly: boolean }[]) => ({
+    id: 'effect-vst',
+    target: { trackId: 'track-1' },
+    instanceId: 'vst-1',
+    index: 1,
+    processor: {
+      kind: 'external-vst3',
+      params: { identity: { name: 'Plugin', vendor: 'Vendor', classId: 'class', role: 'effect' }, bypassed: false, parameterOverrides: {}, parameters },
+    },
+  })
+
+  const eq = { id: 'effect-eq', target: { trackId: 'track-1' }, instanceId: 'audio-effect:eq', index: 2, processor: { kind: 'eq', params: createDefaultEqParams() } }
+  const bandId = createDefaultEqParams().bands[0]?.id ?? ''
+
+  const withProcessors = (...processors: unknown[]) => projectSnapshotSchemaV2.parse({ ...snapshotInput, processors: [...snapshotInput.processors, ...processors], midiMappings: [] })
+  const draft = (effect: string, parameterId: string) => ({ kind: 'midi.mapping.add', mapping: { ...volumeDraft, effect: persisted(effect), parameterId } }) satisfies ControlActionV1
+  const failure = (snapshot: ProjectSnapshotV2, action: ControlActionV1) => thrown(() => plan(snapshot, [action]))
+  const rejected = { code: 'validation', message: expect.stringContaining('parameter'), actionIndex: 0 }
+
+  const vst = withProcessors(external([{ id: 7, readOnly: false }, { id: 8, readOnly: true }]))
+  expect(failure(vst, draft('effect-vst', 'vst3:vst-1:7'))).toBeUndefined()
+  expect(failure(vst, draft('effect-vst', 'vst3:vst-1:9'))).toEqual(rejected)
+  expect(failure(vst, draft('effect-vst', 'vst3:vst-1:8'))).toEqual(rejected)
+
+  const bands = withProcessors(eq)
+  expect(failure(bands, draft('effect-eq', `eq.${bandId}.gainDb`))).toBeUndefined()
+  expect(failure(bands, draft('effect-eq', 'eq.deleted-band.gainDb'))).toEqual(rejected)
 })

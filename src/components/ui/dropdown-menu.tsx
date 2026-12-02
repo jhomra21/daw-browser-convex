@@ -18,12 +18,13 @@ type DropdownMenuContentProps<T extends ValidComponent = "div"> =
     class?: string | undefined
   }
 
-function DropdownMenuContent<T extends ValidComponent = "div">(
+type DropdownMenuContentComponent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, DropdownMenuContentProps<T>>,
-): JSX.Element
-function DropdownMenuContent(
+) => JSX.Element
+
+const DropdownMenuContent: DropdownMenuContentComponent = (
   props: PolymorphicProps<ValidComponent, DropdownMenuContentProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class")
 
   return (
@@ -45,12 +46,13 @@ type DropdownMenuItemProps<T extends ValidComponent = "div"> =
     inset?: boolean
   }
 
-function DropdownMenuItem<T extends ValidComponent = "div">(
+type DropdownMenuItemComponent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, DropdownMenuItemProps<T>>,
-): JSX.Element
-function DropdownMenuItem(
+) => JSX.Element
+
+const DropdownMenuItem: DropdownMenuItemComponent = (
   props: PolymorphicProps<ValidComponent, DropdownMenuItemProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class", "inset")
 
   return (

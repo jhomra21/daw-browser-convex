@@ -12,12 +12,13 @@ type TextFieldRootProps<T extends ValidComponent = "div"> =
     class?: string | undefined
   }
 
-function TextField<T extends ValidComponent = "div">(
+type TextFieldComponent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, TextFieldRootProps<T>>,
-): JSX.Element
-function TextField(
+) => JSX.Element
+
+const TextField: TextFieldComponent = (
   props: PolymorphicProps<ValidComponent, TextFieldRootProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const others = omit(props, "class")
 
   return <TextFieldPrimitive.Root class={cn("flex flex-col gap-1", props.class)} {...others} />
@@ -51,12 +52,13 @@ type TextFieldInputProps<T extends ValidComponent = "input"> =
       | "week"
   }
 
-function TextFieldInput<T extends ValidComponent = "input">(
+type TextFieldInputComponent = <T extends ValidComponent = "input">(
   props: PolymorphicProps<T, TextFieldInputProps<T>>,
-): JSX.Element
-function TextFieldInput(
+) => JSX.Element
+
+const TextFieldInput: TextFieldInputComponent = (
   rawProps: PolymorphicProps<ValidComponent, TextFieldInputProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const props = merge({ type: "text" }, rawProps)
   const others = omit(props, "type", "class")
 
@@ -91,12 +93,13 @@ const labelVariants = cva(
 type TextFieldLabelProps<T extends ValidComponent = "label"> =
   TextFieldPrimitive.TextFieldLabelProps<T> & { class?: string | undefined }
 
-function TextFieldLabel<T extends ValidComponent = "label">(
+type TextFieldLabelComponent = <T extends ValidComponent = "label">(
   props: PolymorphicProps<T, TextFieldLabelProps<T>>,
-): JSX.Element
-function TextFieldLabel(
+) => JSX.Element
+
+const TextFieldLabel: TextFieldLabelComponent = (
   props: PolymorphicProps<ValidComponent, TextFieldLabelProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const others = omit(props, "class")
 
   return <TextFieldPrimitive.Label class={cn(labelVariants(), props.class)} {...others} />

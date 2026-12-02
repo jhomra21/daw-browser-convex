@@ -27,7 +27,7 @@ type ProjectMidiMappingRouterOptions = {
 
 type ResolvedMapping = ProjectMidiMapping & { parameter: MappedParameter }
 
-type PendingValue = LiveProcessorParameterValue & { instanceId: string; vstParameterId?: number }
+type PendingValue = LiveProcessorParameterValue & { instanceId: string; vstParameterId?: number; retried?: true }
 
 const sourceEventOf = (event: MidiInputEvent): MidiMappingSourceEvent | MidiMappingNoteEvent | undefined => {
   switch (event.kind) {
@@ -61,6 +61,8 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
   // costs one request after the one in flight and the session's live queue never holds more than one request.
   const pending = new Map<string, PendingValue>()
   let delivering = false
+  // Bumped when the mappings change: a value read before that belongs to a mapping that no longer exists.
+  let generation = 0
 
   const deliver = async () => {
     if (delivering) return
@@ -69,13 +71,14 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
     try {
       while (pending.size > 0) {
         const batch = [...pending.values()]
+        const batchGeneration = generation
         pending.clear()
         const control = options.control()
         const vst = options.vst?.()
         const vstValues = batch.filter((entry) => entry.vstParameterId !== undefined)
 
         await Promise.all(vstValues.map(async ({ instanceId, vstParameterId, value }) => {
-          if (!vst || vstParameterId === undefined) return
+          if (!vst || vstParameterId === undefined || batchGeneration !== generation) return
 
           if (await vst.enqueue({ instanceId, id: vstParameterId, value }) === 'rejected') console.error('[midi-mapping] a mapped VST3 parameter was not delivered')
         }))
@@ -83,8 +86,20 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
         if (!control) continue
 
         for (const request of requestsOf(batch.filter((entry) => entry.vstParameterId === undefined))) {
+          if (batchGeneration !== generation) break
+
           try {
-            await control.preview(request)
+            const result = await control.preview(request)
+
+            // A stale or failed bridge delivery is owed once more with whatever is newest; another refusal has nothing owed.
+            if (!result.accepted && (result.reason === 'stale' || result.reason === 'bridge-error')) {
+              for (const entry of batch.filter((candidate) => candidate.instanceId === request.instanceId && candidate.vstParameterId === undefined)) {
+                const key = `${entry.instanceId}\u0000${entry.parameterId}`
+
+                if (entry.retried) console.error(`[midi-mapping] a mapped parameter was refused: ${result.reason}`, result.error)
+                else if (!pending.has(key) && batchGeneration === generation) pending.set(key, { ...entry, retried: true })
+              }
+            }
           } catch (error) {
             console.error('[midi-mapping] a mapped parameter could not be delivered', error)
           }
@@ -108,6 +123,8 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
     // Replacing the set ends every note toggle: a toggle belongs to the mapping it was counted for.
     setMappings: (mappings: readonly ProjectMidiMapping[]) => {
       clearToggles()
+      generation++
+      pending.clear()
       index = compileMidiMappingSourceIndex(mappings.flatMap((mapping) => {
         const parameter = resolveMappedParameter(mapping.target)
 

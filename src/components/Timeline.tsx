@@ -1092,10 +1092,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   );
 
-  const {
-    auditionNote,
-    midiKeyboard,
-  } = useTimelineMidiOverlay({
+  const { auditionNote, midiKeyboard } = useTimelineMidiOverlay({
     audioEngine,
     requiresNativeAudio,
     tracks: renderTracks,
@@ -1107,6 +1104,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     activeRecordingTargetId: activeMidiRecordingTargetId,
     nativeLiveMidi,
     portableLiveMidi,
+    liveProcessorControl,
+    cloudMidiMappings: () => fullView.data?.midiMappings,
     effectsPanelOpen: () => bottomPanel.open() && bottomPanel.mode() === "effects",
     dockedMidiClipId: () =>
       bottomPanel.open() && bottomPanel.mode() === "clip-detail"

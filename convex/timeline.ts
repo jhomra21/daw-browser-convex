@@ -8,6 +8,7 @@ import { requireProjectRow } from "./projectRows";
 import { effectParamsByInstanceId } from "@daw-browser/shared";
 import { currentAutomationRows } from "./automationRowValues";
 import { currentEffectRows } from "./effectRowParams";
+import { listProjectMidiMappings } from "./midiMappings";
 
 const readFullTimelineView = async (
   ctx: QueryCtx,
@@ -16,7 +17,7 @@ const readFullTimelineView = async (
   const userId = await requireAuthenticatedUserId(ctx);
   await requireProjectAccess(ctx, projectId, userId);
 
-  const [tracks, mixerSettings, clips, automationEnvelopes, effects, sidechainRoutes] = await Promise.all([
+  const [tracks, mixerSettings, clips, automationEnvelopes, effects, sidechainRoutes, midiMappings] = await Promise.all([
     listProjectTracksWithMixerChannels(ctx, projectId),
     getProjectMixerSettings(ctx, projectId),
     ctx.db
@@ -35,6 +36,7 @@ const readFullTimelineView = async (
       .query("sidechainRoutes")
       .withIndex("by_room", q => q.eq("projectId", projectId))
       .collect(),
+    listProjectMidiMappings(ctx, projectId),
   ]);
 
   const project = await requireProjectRow(ctx, projectId);
@@ -58,6 +60,7 @@ const readFullTimelineView = async (
     automationEnvelopes: currentAutomationRows(automationEnvelopes, effectParamsByInstanceId(effects)),
     effects: currentEffectRows(effects),
     sidechainRoutes,
+    midiMappings,
   };
 };
 

@@ -43,3 +43,28 @@ test('no action means no preview and no commit', async () => {
 
   expect(previews).toBe(0)
 })
+
+test('a revision conflict found by the preview rebuilds the action from a fresh snapshot', async () => {
+  const { project, control } = await setup()
+  const before = await control.snapshotV2()
+  let raced = false
+  const names: string[] = []
+
+  const racing = { ...control, previewV1: async (request: Parameters<typeof control.previewV1>[0]) => {
+      if (!raced) {
+        raced = true
+        await commitProjectAction(control, project.id, () => ({ kind: 'project.rename', name: 'Someone else' }))
+      }
+
+      return control.previewV1(request)
+    },
+  }
+
+  const after = await commitProjectAction(racing, project.id, (snapshot) => {
+    names.push(snapshot.project.revision === before.project.revision ? 'stale' : 'fresh')
+
+    return { kind: 'project.rename', name: 'Mine' }
+  })
+
+  expect({ names, name: after.project.name }).toEqual({ names: ['stale', 'fresh'], name: 'Mine' })
+})

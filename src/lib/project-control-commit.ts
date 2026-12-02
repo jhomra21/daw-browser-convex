@@ -16,9 +16,8 @@ export const commitProjectAction = async (
     if (!action) return before
     const request: ControlPreviewRequestV1 = { version: 'v1', projectId, expectedRevision: before.project.revision, actions: [action] }
 
-    if (!(await control.previewV1(request)).applied) return before
-
     try {
+      if (!(await control.previewV1(request)).applied) return before
       await control.commitV1({ ...request, idempotencyKey: crypto.randomUUID() })
 
       return await control.snapshotV2()

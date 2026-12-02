@@ -1,4 +1,4 @@
-import type { ControlActionV1, ControlPreviewRequestV1, ProjectSnapshotV2 } from '@daw-browser/control'
+import type { ControlActionV1, ProjectSnapshotV2 } from '@daw-browser/control'
 import {
   isAudioEffectKind,
   isJsonObject,
@@ -8,7 +8,8 @@ import {
 } from '@daw-browser/shared'
 import { instrumentLaneOwner } from '@daw-browser/audio-engine/instrument-automation'
 import { overlayEffectAutomationValue } from './effect-automation-display'
-import { isProjectControlRevisionConflict, type ProjectControlClient } from '~/lib/project-control-client'
+import type { ProjectControlClient } from '~/lib/project-control-client'
+import { commitProjectAction } from '~/lib/project-control-commit'
 import { withInstrumentLaneValue } from './mapped-instrument-params'
 
 type MappedValue = { target: ProjectMidiMapping['target']; value: number }
@@ -53,24 +54,7 @@ const mappedProcessorAction = (snapshot: ProjectSnapshotV2, { target, value }: M
   }
 }
 
-// Saves a settled mapped value to the processor it was moved on, through project control: fresh snapshot, preview, commit. It
-// writes no undo entry. A revision conflict rebuilds from a fresh snapshot once; the stale request is never retried unchanged.
+// Saves a settled mapped value to the processor it was moved on, through project control. It writes no undo entry.
 export const saveMappedMove = async (control: ProjectControlClient, projectId: string, move: MappedValue) => {
-  for (let attempt = 0; ; attempt++) {
-    const snapshot = await control.snapshotV2()
-    const action = mappedProcessorAction(snapshot, move)
-
-    if (!action) return
-    const request: ControlPreviewRequestV1 = { version: 'v1', projectId, expectedRevision: snapshot.project.revision, actions: [action] }
-
-    if (!(await control.previewV1(request)).applied) return
-
-    try {
-      await control.commitV1({ ...request, idempotencyKey: crypto.randomUUID() })
-
-      return
-    } catch (error) {
-      if (attempt > 0 || !isProjectControlRevisionConflict(error)) throw error
-    }
-  }
+  await commitProjectAction(control, projectId, (snapshot) => mappedProcessorAction(snapshot, move))
 }

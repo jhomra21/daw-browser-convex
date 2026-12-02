@@ -11,7 +11,7 @@ import {
   type MapTarget,
   type MappingRow,
 } from '~/lib/midi/midi-mapping-edit'
-import { commitMappingAction } from '~/lib/midi/midi-mapping-commit'
+import { commitProjectAction } from '~/lib/project-control-commit'
 import type { MidiInputEvent } from '~/lib/midi/midi-input'
 import { createProjectControlClient } from '~/lib/project-control-client'
 import { buildMidiMappingHistoryEntry } from '~/lib/undo/builders'
@@ -81,12 +81,12 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
   }
 
   // The edit and its history entry: what undo restores is the stored record from before the edit.
-  const commit = async (before: ProjectMidiMapping | null, id: string, build: Parameters<typeof commitMappingAction>[2]) => {
+  const commit = async (before: ProjectMidiMapping | null, id: string, build: Parameters<typeof commitProjectAction>[2]) => {
     const projectId = options.projectId()
     setError(undefined)
 
     try {
-      const snapshot = await commitMappingAction(control(), projectId, build)
+      const snapshot = await commitProjectAction(control(), projectId, build)
       const after = snapshot.midiMappings.find((mapping) => mapping.id === id) ?? null
 
       if (JSON.stringify(before) !== JSON.stringify(after)) {

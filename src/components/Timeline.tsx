@@ -72,9 +72,7 @@ import { desktopAcceptanceObserver } from "~/lib/desktop/acceptance-observer";
 import type { EffectsPanelAudioEffects, EffectsPanelExportSnapshot } from "~/components/timeline/create-effects-panel-controller";
 import { useTimelinePreferences } from "~/hooks/useTimelinePreferences";
 import { useTimelineMidiOverlay } from "~/hooks/useTimelineMidiOverlay";
-import { useTimelineMappedMoves } from "~/hooks/useTimelineMappedMoves";
-import { saveMappedMove } from "~/components/timeline/mapped-processor-save";
-import { createProjectControlClient } from "~/lib/project-control-client";
+import { createTimelineMidiMapping } from "~/components/timeline/create-timeline-midi-mapping";
 import { useTimelineMixerController } from "~/hooks/useTimelineMixerController";
 import { useProjectedTimelineModel } from "~/hooks/useProjectedTimelineModel";
 import { useTimelineDragDrop } from "~/hooks/useTimelineDragDrop";
@@ -100,9 +98,7 @@ import { useTimelineLeftBrowserResize } from "~/hooks/useTimelineLeftBrowserResi
 import { useTimelineLeftBrowserState } from "~/hooks/useTimelineLeftBrowserState";
 import { useTimelineBrowserController } from "~/hooks/useTimelineBrowserController";
 import { useTimelineAutomationController } from "~/hooks/useTimelineAutomationController";
-import { createMidiMapMode } from "~/hooks/create-midi-map-mode";
 import { MidiMapModeContext } from "~/context/midi-map-mode";
-import { useMidiAccess } from "~/context/midi-access";
 import { useTimelineFollow } from "~/hooks/useTimelineFollow";
 import { BrowserDragOverlay } from "./timeline/browser/browser-drag-overlay";
 import {
@@ -438,7 +434,7 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   let getAutomationPatches: () => ExportAutomationPatch[] = () => [];
   let getPlaybackAutomationPatches: () => ExportAutomationPatch[] = () => [];
-  let getHeldInstrumentValues: () => ReadonlyMap<string, number> = () => new Map();
+  const midiMapping = createTimelineMidiMapping({ projectId, userId, notify, cloudView: () => fullView.data });
   const processorEdits = createProcessorEditRegistry(bpm);
 
   const desiredFx = createMemo(() => {
@@ -498,7 +494,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     processorEdits,
     localExternalProcessors,
     playbackRevision: () => nativePlaybackRevision,
-    heldValues: () => getHeldInstrumentValues(),
+    heldValues: midiMapping.heldValues,
   });
 
   const exportService = createTimelineExportService({
@@ -541,7 +537,6 @@ const Timeline: Component<TimelineProps> = (props) => {
   const [replayEffectInstanceParams, setReplayEffectInstanceParams] =
     createSignal<EffectsPanelAudioEffects["replayInstanceParams"]>();
 
-  const [midiMappingReplays, setMidiMappingReplays] = createSignal(0);
   let historyActions: TimelineHistoryActions | undefined = undefined;
 
   const { pushHistory, handleUndo, handleRedo, canUndo, canRedo } = useTimelineHistory({
@@ -571,7 +566,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     grantTrackWrite,
     grantClipWrite,
     notify,
-    onMidiMappingsChanged: () => setMidiMappingReplays((count) => count + 1),
+    onMidiMappingsChanged: midiMapping.replayed,
     recordingTargetLock,
     persistLocalMix: (_projectId, trackId, patch) =>
       localMix.persist(trackId, patch),
@@ -584,8 +579,6 @@ const Timeline: Component<TimelineProps> = (props) => {
       return actions;
     },
   });
-
-  const midiMap = createMidiMapMode({ projectId, userId, midi: useMidiAccess(), pushHistory, replays: midiMappingReplays, cloudView: () => fullView.data });
 
   // Captures and persists the state of the local processors that `select` picks, in the order it returns them,
   // from those that can save state.
@@ -830,11 +823,9 @@ const Timeline: Component<TimelineProps> = (props) => {
     if (clipIds.length > 0) pauseTimelineFollow();
   };
 
-  const [mappedValues, setMappedValues] = createSignal<ReadonlyMap<string, number>>(new Map());
-
   const automation = useTimelineAutomationController({
     acceptance,
-    mappedValues,
+    mappedValues: midiMapping.values,
     projectId,
     userId,
     tracks: renderTracks,
@@ -882,7 +873,6 @@ const Timeline: Component<TimelineProps> = (props) => {
   onCleanup(() => vstParameterFeedback?.dispose());
   getAutomationPatches = () => automation.snapshotExportPatches();
   getPlaybackAutomationPatches = () => automation.snapshotPlaybackPatches();
-  getHeldInstrumentValues = () => automation.heldLaneValues();
 
   const {
     pendingSharedTrackVolumes,
@@ -1102,24 +1092,11 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   );
 
-  const mappedMoves = useTimelineMappedMoves({
-    show: setMappedValues,
-    overrideTarget: automation.overrideTarget,
-    saveVolume: ({ target, value }) => {
-      if ("master" in target) masterVolume.commitVolume(value);
-      else if (renderTracks().some((track) => track.id === target.trackId)) setTrackVolume(target.trackId, value, { undoable: false });
-    },
-    saveProcessor: (move) => saveMappedMove(
-      createProjectControlClient({ projectId: projectId(), userId: userId(), convexClient, convexApi }),
-      projectId(),
-      move,
-    ),
-    notify,
-  });
+  midiMapping.bind({ pushHistory, overrideTarget: automation.overrideTarget, masterVolume, setTrackVolume, tracks: renderTracks, heldLaneValues: automation.heldLaneValues });
 
   const { auditionNote, midiKeyboard } = useTimelineMidiOverlay({
-    onMappedMove: mappedMoves.move,
-    cancelMappedMoves: mappedMoves.cancel,
+    onMappedMove: midiMapping.move,
+    cancelMappedMoves: midiMapping.cancel,
     audioEngine,
     requiresNativeAudio,
     tracks: renderTracks,
@@ -2360,9 +2337,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       onSelectTab: leftBrowser.setActiveTab,
     },
     midiKeyboard,
-    midiMapMode: {
-      onToggle: midiMap.toggle,
-    },
+    midiMapMode: { onToggle: midiMapping.map.toggle },
     timeline: {
       bpm: bpm(),
       onChangeBpm: (next: number) => setBpm(clampBpm(next)),
@@ -2550,10 +2525,8 @@ const Timeline: Component<TimelineProps> = (props) => {
       },
       onMixedReorderCommitted,
       automationEnvelopes: automation.envelopes(),
-      onSelectAutomationParameter: (targetKey: Track["id"] | "master", parameterId: string, effectInstanceId?: string) => {
-        if (midiMap.select({ targetKey, parameterId, effectInstanceId })) return;
-        automation.effectsPanel.selectParameter(targetKey, { parameterId, effectInstanceId });
-      },
+      onSelectAutomationParameter: (targetKey: Track["id"] | "master", parameterId: string, effectInstanceId?: string) =>
+        midiMapping.map.select({ targetKey, parameterId, effectInstanceId }) || automation.effectsPanel.selectParameter(targetKey, { parameterId, effectInstanceId }),
       onManualAutomationOverride: (
         targetKey: Track["id"] | "master",
         parameterId: string,
@@ -2638,7 +2611,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   return (
-    <MidiMapModeContext value={midiMap}>
+    <MidiMapModeContext value={midiMapping.map}>
     <div
       ref={(el) => {
         rootRef = el;

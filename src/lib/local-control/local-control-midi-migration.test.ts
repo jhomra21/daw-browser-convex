@@ -65,6 +65,18 @@ test('legacy-midi-mappings-migrate-once-to-project: moves clip mappings to the p
   expect((await snapshot()).project.revision).toBe(after.project.revision)
 })
 
+test('a colliding maximum-length ID migrates to a valid collection the snapshot still parses', async () => {
+  const { project, commit, snapshot, clip } = await setup(2)
+  const longId = 'x'.repeat(256)
+
+  await commit([clip(0, [legacy(longId)]), clip(1, [{ ...legacy(longId), outputMax: 0.5 }])])
+  expect(await migrateLocalLegacyMidiMappings(project.id)).toEqual({ status: 'migrated' })
+
+  const after = await snapshot()
+  expect(after.midiMappings).toHaveLength(2)
+  expect(after.midiMappings.every((entry) => entry.id.length <= 256)).toBe(true)
+})
+
 test('legacy-midi-migration-retries-atomically: a failed migration changes nothing and the retry completes it', async () => {
   const clipCount = Math.ceil(MAX_PROJECT_MIDI_MAPPINGS / MAX_MIDI_MAPPINGS) + 1
   const { project, commit, snapshot, clip } = await setup(clipCount)

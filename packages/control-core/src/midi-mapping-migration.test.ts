@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { automationRatioToValue, getAutomationParameterDescriptor, MAX_PROJECT_MIDI_MAPPINGS, type ProjectMidiMapping } from '@daw-browser/shared'
+import { automationRatioToValue, getAutomationParameterDescriptor, MAX_PROJECT_MIDI_MAPPINGS, projectMidiMappingsSchema, type ProjectMidiMapping } from '@daw-browser/shared'
 import { planLegacyMidiMappingMigration } from './midi-mapping-migration'
 
 const legacy = (id: string, parameterId = 'volume', effectInstanceId?: string) => ({
@@ -96,10 +96,10 @@ test('legacy-midi-mapping-id-conflict-preserves-source: identical duplicates col
   const plan = planLegacyMidiMappingMigration(input)
 
   expect(plan.midiMappings.map((mapping) => mapping.id)).toEqual([
-    'conflict', 'conflict~clip-2', 'fan-a', 'fan-b', 'same', 'same~clip-3',
+    'conflict', expect.stringMatching(/^conflict~/), 'fan-a', 'fan-b', 'same', expect.stringMatching(/^same~/),
   ])
 
-  expect(plan.midiMappings.find((mapping) => mapping.id === 'conflict~clip-2')?.target.parameterId).toBe('pan')
+  expect(plan.midiMappings.find((mapping) => mapping.id.startsWith('conflict~'))?.target.parameterId).toBe('pan')
   expect(plan.midiMappings.filter((mapping) => 'trackId' in mapping.target && mapping.target.parameterId === 'volume')).toHaveLength(5)
   expect(planLegacyMidiMappingMigration(input)).toEqual(plan)
 })
@@ -110,8 +110,33 @@ test('a conflict with a mapping already in the project renames the clip mapping 
     midiMappings: [stored('a', 'track-1')],
   })
 
-  expect(plan.midiMappings.map((mapping) => mapping.id)).toEqual(['a', 'a~clip-1'])
+  expect(plan.midiMappings.map((mapping) => mapping.id)).toEqual(['a', expect.stringMatching(/^a~/)])
   expect(plan.midiMappings[0]).toEqual(stored('a', 'track-1'))
+})
+
+test('collision IDs stay within the schema limit and a retry finds them stored', () => {
+  const longId = 'x'.repeat(256)
+
+  const input = {
+    clips: [clip('clip-1', 'track-1', [legacy(longId)]), clip('clip-2'.padEnd(256, '0'), 'track-1', [legacy(longId, 'pan')])],
+    midiMappings: [],
+  }
+
+  const plan = planLegacyMidiMappingMigration(input)
+
+  expect(plan.midiMappings).toHaveLength(2)
+  expect(projectMidiMappingsSchema.safeParse(plan.midiMappings).success).toBe(true)
+  expect(planLegacyMidiMappingMigration(input)).toEqual(plan)
+
+  const retry = planLegacyMidiMappingMigration({ clips: input.clips, midiMappings: plan.midiMappings })
+
+  expect(retry.midiMappings).toEqual(plan.midiMappings)
+})
+
+test('a migrated collection the project schema rejects fails the plan', () => {
+  const invalid = clip('clip-1', 'track-1', [legacy('a', 'volume', 'e'.repeat(257))])
+
+  expect(() => planLegacyMidiMappingMigration({ clips: [invalid], midiMappings: [] })).toThrow('invalid')
 })
 
 test('refuses to exceed the project mapping limit', () => {

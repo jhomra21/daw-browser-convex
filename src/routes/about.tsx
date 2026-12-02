@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import type { JSX } from '@solidjs/web'
+import { AUDIO_EFFECT_KINDS, INSTRUMENT_KINDS } from '@daw-browser/shared'
 import Icon from '~/components/ui/Icon'
 import { normalizeAppRedirect, readAuthRedirectSearch } from '~/lib/auth-redirect'
 import { useSessionQuery } from '~/lib/session'
@@ -8,8 +9,8 @@ export const Route = createFileRoute('/about')({
   validateSearch: readAuthRedirectSearch,
   head: () => ({
     meta: [
-      { title: 'Browser DAW – Collaborative DAW powered by Convex, Better-Auth and Solid' },
-      { name: 'description', content: 'Realtime collaborative DAW built with SolidJS, TanStack, Convex, Hono, Cloudflare Workers.' },
+      { title: 'Browser DAW | A Live-style music workspace for browser and Mac' },
+      { name: 'description', content: 'Arrange audio and MIDI in a collaborative digital audio workstation for the browser or Mac desktop, with VST3 support in the desktop app.' },
     ],
   }),
   component: About,
@@ -19,20 +20,6 @@ function FeatureImage(props: { src: string }) {
   return (
     <div class="relative hidden min-h-55 md:block md:w-80 md:shrink-0">
       <img src={props.src} alt="" class="absolute inset-0 h-full w-full object-cover object-right opacity-90" />
-      <div class="absolute inset-0 bg-gradient-to-l from-neutral-900/80 to-transparent" />
-    </div>
-  )
-}
-
-function FeatureLogos() {
-  return (
-    <div class="relative hidden min-h-55 items-center justify-center md:flex md:w-80 md:shrink-0">
-      <div class="absolute inset-0 -z-10 bg-[radial-gradient(closest-side,rgba(120,120,255,0.18),transparent)]" />
-      <div class="flex items-center gap-4">
-        <Icon name="solidjs" size={72} class="-translate-y-1 drop-shadow-lg" ariaLabel="SolidJS" />
-        <span class="text-4xl font-medium text-neutral-400">+</span>
-        <Icon name="convex" size={72} class="translate-y-1 drop-shadow-lg" ariaLabel="Convex" />
-      </div>
       <div class="absolute inset-0 bg-gradient-to-l from-neutral-900/80 to-transparent" />
     </div>
   )
@@ -82,7 +69,7 @@ function About() {
             Make music together, in your browser.
           </h1>
           <p class="mx-auto mt-4 max-w-2xl text-neutral-300">
-            Arrange audio and MIDI, add EQ, Reverb, and Synths, and collaborate live with zero installs.
+            Arrange audio and MIDI, explore {AUDIO_EFFECT_KINDS.length} built-in audio effects, {INSTRUMENT_KINDS.length} instruments and the Arpeggiator, and collaborate live in the browser.
           </p>
           <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             {session.data ? (
@@ -114,6 +101,9 @@ function About() {
             >
               See features
             </a>
+            <Link to="/devices" class="inline-flex items-center justify-center border border-neutral-800 px-6 py-3 text-sm font-medium text-neutral-200 hover:bg-neutral-900/60">
+              Explore devices
+            </Link>
           </div>
         </div>
 
@@ -132,8 +122,7 @@ function About() {
           >
             <>
               <li>See clip edits, loop regions, and mixer changes as they happen.</li>
-              <li>Per-track mute/solo and volume for personal monitor mixes.</li>
-              <li>Project chat keeps context alongside your timeline.</li>
+              <li>Set track mute, solo, and volume from the mixer.</li>
             </>
           </FeatureCard>
 
@@ -152,53 +141,58 @@ function About() {
 
           <FeatureCard
             title="MIDI instruments"
-            description="Play the built-in synths and arpeggiators directly from your keyboard."
-            example="Sketch a bass line with the Arp, then quantize lightly to keep the groove."
+            description="Build parts with Synth, Sampler, Drum Rack, Granular, and the Arpeggiator."
+            example="Sketch a bass line with the Arpeggiator, then shape its sound with Synth."
             visual={<FeatureImage src="/landing-page-synth.png" />}
           >
             <>
               <li>Record MIDI and edit notes.</li>
               <li>Built-in Synth and Arpeggiator for ideas without plugins.</li>
-              <li>Floating MIDI editor for quick note tweaks.</li>
+              <li><a href="/devices#instruments" class="underline decoration-neutral-600 underline-offset-4 hover:text-white">Explore the instruments and Arpeggiator.</a></li>
             </>
           </FeatureCard>
 
           <FeatureCard
-            title="Effects & mixing"
-            description="Polish your sound with built-in EQ and Reverb, fast and transparent."
-            example="Add plate reverb to vocals, roll off lows with EQ, A/B with bypass to dial it in."
-            visual={<FeatureImage src="/landing-page-eq.png" />}
+            title="Effects"
+            description="Shape and process sound with a broad collection of built-in audio effects."
+            example="Cut unwanted low end with EQ, then add delay or reverb to create space."
+            visual={
+              <div class="grid grid-cols-2 content-center gap-2 p-4 md:w-80 md:shrink-0">
+                <img src="/devices/compressor.png" alt="Compressor panel" class="w-full border border-neutral-800" />
+                <img src="/devices/reverb.png" alt="Reverb panel" class="w-full border border-neutral-800" />
+                <img src="/devices/delay.png" alt="Delay panel" class="w-full border border-neutral-800" />
+                <img src="/devices/saturator.png" alt="Saturator panel" class="w-full border border-neutral-800" />
+              </div>
+            }
           >
             <>
-              <li>Per-track EQ and Reverb with simple controls.</li>
-              <li>Meters and per-track volume sliders.</li>
-              <li>Quick EQ presets to get started fast.</li>
+              <li>18 built-in effects, from EQ and dynamics to modulation, delay, and reverb.</li>
+              <li><Link to="/devices" class="underline decoration-neutral-600 underline-offset-4 hover:text-white">Browse every device.</Link></li>
             </>
           </FeatureCard>
 
           <FeatureCard
             title="Cloud projects"
-            description="Your work is saved automatically and accessible on any device."
-            example="Send a read-only link to get mix notes, then apply them live on a call."
+            description="Keep projects available for collaborative sessions."
+            example="Invite a collaborator to work on the same project."
             visual={<FeatureImage src="/landing-page-projects.png" />}
           >
             <>
-              <li>Backed by Convex and R2 for reliable realtime sync.</li>
-              <li>Share a room link to collaborate.</li>
-              <li>Sign in to access your projects across devices.</li>
+              <li>Sign in to access your saved projects.</li>
+              <li>Collaborate on a shared project in real time.</li>
             </>
           </FeatureCard>
 
           <FeatureCard
             title="Built for speed"
-            description="SolidJS + Web Audio deliver instant interactions and low latency."
-            example="Nudge clips by 10ms and audition effects, all without dropping a frame."
-            visual={<FeatureLogos />}
+            description="Work in the browser or use the Mac desktop app."
+            example="Move between browser sessions and the desktop app as your setup changes."
+            visual={<FeatureImage src="/landing-page-thumbnail.png" />}
           >
             <>
-              <li>Fast startup, so you can open a project and start playing immediately.</li>
-              <li>Keyboard-first workflow with responsive controls.</li>
-              <li>Designed to feel native on any modern browser.</li>
+              <li>The Mac desktop app supports VST3 plug-ins.</li>
+              <li>Browse devices and work with audio and MIDI in the same project.</li>
+              <li>Open the built-in devices without installing third-party plug-ins.</li>
             </>
           </FeatureCard>
         </div>

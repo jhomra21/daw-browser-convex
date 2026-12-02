@@ -1,3 +1,4 @@
+import { usesZeroAwareLog, zeroAwareLogFraction, zeroAwareLogValue, ZERO_AWARE_LOG_FLOOR } from '@daw-browser/shared'
 import { Show } from 'solid-js'
 import { useMidiMapMode } from '~/context/midi-map-mode'
 import { useSteppedValueControl } from '~/hooks/useSteppedValueControl'
@@ -34,29 +35,8 @@ const KNOB_POINTER_END_Y = 18
 const KNOB_CENTER_VALUE = 0
 const DEFAULT_DRAG_TRAVERSAL_PIXELS = 240
 const FINE_DRAG_MULTIPLIER = 0.1
-const ZERO_AWARE_LOG_FRACTION = 0.08
 
 const clampFraction = (value: number) => Math.max(0, Math.min(1, value))
-
-function zeroAwareLogFraction(value: number, max: number, zeroFloor: number): number {
-  if (value <= 0) return 0
-
-  if (value <= zeroFloor) return value / zeroFloor * ZERO_AWARE_LOG_FRACTION
-
-  return ZERO_AWARE_LOG_FRACTION + (
-    (Math.log(value) - Math.log(zeroFloor)) / (Math.log(max) - Math.log(zeroFloor))
-  ) * (1 - ZERO_AWARE_LOG_FRACTION)
-}
-
-function zeroAwareLogValue(fraction: number, max: number, zeroFloor: number): number {
-  if (fraction <= ZERO_AWARE_LOG_FRACTION) return fraction / ZERO_AWARE_LOG_FRACTION * zeroFloor
-
-  return Math.exp(
-    Math.log(zeroFloor)
-    + (fraction - ZERO_AWARE_LOG_FRACTION) / (1 - ZERO_AWARE_LOG_FRACTION)
-      * (Math.log(max) - Math.log(zeroFloor)),
-  )
-}
 
 export function valueToKnobFraction(
   value: number,
@@ -64,11 +44,11 @@ export function valueToKnobFraction(
   max: number,
   logarithmic: boolean,
   zeroAwareLogarithmic = false,
-  zeroFloor = 0.001,
+  zeroFloor = ZERO_AWARE_LOG_FLOOR,
 ) {
   if (max === min) return 0
 
-  if (logarithmic && zeroAwareLogarithmic && min === 0 && max > zeroFloor) {
+  if (logarithmic && zeroAwareLogarithmic && usesZeroAwareLog(min, max, zeroFloor)) {
     return clampFraction(zeroAwareLogFraction(value, max, zeroFloor))
   }
 
@@ -90,11 +70,11 @@ export function knobValueFromDrag(
   logarithmic: boolean,
   fine: boolean,
   zeroAwareLogarithmic = false,
-  zeroFloor = 0.001,
+  zeroFloor = ZERO_AWARE_LOG_FLOOR,
 ) {
   const deltaFraction = deltaY / DEFAULT_DRAG_TRAVERSAL_PIXELS * (fine ? FINE_DRAG_MULTIPLIER : 1)
 
-  if (logarithmic && zeroAwareLogarithmic && min === 0 && max > zeroFloor) {
+  if (logarithmic && zeroAwareLogarithmic && usesZeroAwareLog(min, max, zeroFloor)) {
     const startFraction = valueToKnobFraction(startValue, min, max, true, true, zeroFloor)
 
     return zeroAwareLogValue(clampFraction(startFraction + deltaFraction), max, zeroFloor)

@@ -8,6 +8,7 @@ import {
   type JsonValue,
   type MidiClip,
   type NormalizedLegacyMidiClip,
+  type ProjectMidiMapping,
 } from "@daw-browser/shared";
 
 export type ControlProjectSnapshotInput = {
@@ -130,6 +131,7 @@ export type ControlProjectSnapshotInput = {
     createdAt: number;
     updatedAt: number;
   }>;
+  midiMappings?: readonly ProjectMidiMapping[];
 };
 
 type ProjectedLegacyMidi = {
@@ -360,7 +362,7 @@ const projectControlSnapshotCore = <Snapshot>(
       || compareControlSnapshotText(left.sourceTrackId, right.sourceTrackId)
     ));
 
-  return parseSnapshot.parse({
+  const projected = {
     version,
     project: {
       id: input.project.projectId,
@@ -395,7 +397,12 @@ const projectControlSnapshotCore = <Snapshot>(
     sidechains,
     assets,
     assetFolders,
-  });
+  };
+
+  // The V1 snapshot schema is strict, so only V2 carries the mappings.
+  const midiMappings = [...(input.midiMappings ?? [])].sort((left, right) => compareControlSnapshotText(left.id, right.id));
+
+  return parseSnapshot.parse(version === "v2" ? { ...projected, midiMappings } : projected);
 };
 
 export const projectControlSnapshotCoreV1 = <Snapshot>(

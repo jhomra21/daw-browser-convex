@@ -28,7 +28,7 @@ export default function InstrumentsSection() {
         <DeviceRow id="arpeggiator" title="Arpeggiator" description="MIDI arpeggiator">
           <GuidePart title="What it does">Turns the notes you hold into a repeating pattern, one note at a time.</GuidePart>
           <GuidePart title="When to use it">To make a rhythmic part from a chord, for classic synth sequences, or to add movement to a pad or bass.</GuidePart>
-          <GuidePart title="How to use it">Put it before an instrument. Choose a Pattern (Up, Down, Up/Down or Random) and a Rate of 1/4, 1/8, 1/16 or 1/32. Octaves repeats the pattern higher, and Gate sets how long each note lasts. Hold keeps played keys arpeggiating after you let go, until the next chord.</GuidePart>
+          <GuidePart title="How to use it">Put it before an instrument. Pick a style with the arrows or the menu: Up, Down, Up & Down, Converge, Diverge, Pinky, Thumb, Play Order, Chord Trigger and three Random styles (Random, Random Other and Random Once). Rate is Sync, from 1/1 to 1/64 with dotted and triplet values, or Free in milliseconds. Gate sets how long each note lasts, from 10% to 200%. Steps repeats the pattern and Distance sets how far each repeat moves, in semitones, so Steps 1 with Distance 12 adds one octave. Offset shifts where the pattern starts. Retrigger restarts it on each new note or at a Beat Interval, Repeats stops it after a set number of cycles, and Velocity fades the notes by a Decay toward a Target. Hold keeps played keys arpeggiating after you let go, until the next chord.</GuidePart>
         </DeviceRow>
       </div>
     </section>

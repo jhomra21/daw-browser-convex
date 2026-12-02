@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { z } from 'zod'
 import { MAX_MIDI_MAPPINGS, MAX_PROJECT_MIDI_MAPPINGS } from '@daw-browser/shared'
 import { projectSnapshotSchemaV2, type ControlActionV1 } from '@daw-browser/control'
+import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
 import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
 import { createLocalControlService } from './local-control-service'
 import { migrateLocalLegacyMidiMappings } from './local-control-midi-migration'
@@ -63,6 +64,21 @@ test('legacy-midi-mappings-migrate-once-to-project: moves clip mappings to the p
 
   expect(await migrateLocalLegacyMidiMappings(project.id)).toEqual({ status: 'already-migrated' })
   expect((await snapshot()).project.revision).toBe(after.project.revision)
+})
+
+test('a committed migration publishes a project change; a repeat does not', async () => {
+  const { project, commit, clip } = await setup(1)
+  await commit([clip(0, [legacy('a')])])
+
+  let notified = 0
+  const unsubscribe = subscribeToLocalProjectChanges(project.id, () => { notified++ })
+
+  await migrateLocalLegacyMidiMappings(project.id)
+  expect(notified).toBe(1)
+
+  await migrateLocalLegacyMidiMappings(project.id)
+  unsubscribe()
+  expect(notified).toBe(1)
 })
 
 test('a colliding maximum-length ID migrates to a valid collection the snapshot still parses', async () => {

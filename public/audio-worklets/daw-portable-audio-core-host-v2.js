@@ -1849,12 +1849,12 @@ export class DawPortableAudioCoreHost {
 
       if ((state.assetId !== '' && !asset) || !this.granularConfigure) return false
       // daw_audio_granular_state as wasm32 lays it out: the 64-bit asset handle sits on an 8-byte boundary (offset 8), which
-      // pads the struct to 64 bytes. The padding is zeroed: the core compares by value, but a heap's leftovers should not reach it.
-      const allocation = this.malloc(64)
+      // pads the struct to 96 bytes. The padding is zeroed: the core compares by value, but a heap's leftovers should not reach it.
+      const allocation = this.malloc(96)
 
       if (!allocation) return false
-      new Uint8Array(this.memory.buffer, allocation, 64).fill(0)
-      const view = new DataView(this.memory.buffer, allocation, 64)
+      new Uint8Array(this.memory.buffer, allocation, 96).fill(0)
+      const view = new DataView(this.memory.buffer, allocation, 96)
       view.setUint32(0, 1, true)
       view.setBigUint64(8, asset?.handle.value ?? 0n, true)
       view.setUint32(16, state.seed, true)
@@ -1864,6 +1864,9 @@ export class DawPortableAudioCoreHost {
       view.setUint32(28, state.freeze ? 1 : 0, true)
       ;[state.grainSizeMs, state.densityHz, state.position, state.spray, state.pitchSemitones, state.reverseProbability, state.stereoSpread]
         .forEach((value, index) => view.setFloat32(32 + index * 4, value, true))
+      view.setUint32(60, state.rootNote ?? 60, true)
+      ;[state.volumeDb ?? 0, state.ampAttackMs ?? 1, state.ampDecayMs ?? 0, state.ampSustain ?? 1, state.ampReleaseMs ?? 50, state.keyFollow ?? 1, state.velocityToVolume ?? 1]
+        .forEach((value, index) => view.setFloat32(64 + index * 4, value, true))
       const result = this.granularConfigure(node, allocation) === 0
       this.free(allocation)
 

@@ -170,7 +170,7 @@ test('sample instrument codecs resolve asset identities only at the ABI boundary
   const binary = encodeAudioCoreInstrumentState(state, (assetId) => assetId === 'asset:1' ? 0x100000001n : 0n)
   expect(binary.state.byteLength).toBe(92)
   expect(new DataView(binary.state.buffer).getUint32(88, true)).toBe(1)
-  expect(binary.zones?.byteLength).toBe(80)
+  expect(binary.zones?.byteLength).toBe(104)
 
   if (!binary.zones) throw new Error('Sampler state did not encode zones.')
   expect(new DataView(binary.zones.buffer).getBigUint64(0, true)).toBe(0x100000001n)

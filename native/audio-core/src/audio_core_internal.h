@@ -581,7 +581,24 @@ struct GranularGrain {
   double step = 1.0;
   uint32_t age = 0;
   uint32_t length = 0;
-  float pan = 0.0F;
+  // The note's voice the grain belongs to: its envelope and velocity scale the grain.
+  uint32_t voice = 0;
+  float pan_left = 0.0F;
+  float pan_right = 0.0F;
+  bool active = false;
+};
+
+// A held note's grain cloud: its own envelope, velocity and grain scheduler. A released voice stays until its envelope ends.
+struct GranularVoice {
+  uint64_t note_id = 0;
+  uint64_t age = 0;
+  double next_frame = 0.0;
+  float velocity = 0.0F;
+  float amp_level = 0.0F;
+  float amp_release_level = 0.0F;
+  uint32_t note = 0;
+  uint32_t amp_stage = 0;
+  bool released = false;
   bool active = false;
 };
 
@@ -615,12 +632,9 @@ struct InstrumentNodeState {
   std::array<SampleVoice, kMaximumDyingVoices> dying_sample_voices{};
   daw_audio_granular_state granular{};
   std::array<GranularGrain, DAW_AUDIO_CORE_MAX_GRANULAR_GRAINS> grains{};
-  std::array<uint64_t, kMaximumInstrumentVoices> granular_note_ids{};
-  std::array<uint64_t, kMaximumInstrumentVoices> granular_note_ages{};
-  uint32_t granular_note_count = 0;
+  std::array<GranularVoice, kMaximumInstrumentVoices> granular_voices{};
   uint64_t granular_next_note_age = 1;
   uint32_t granular_random_state = 1;
-  double granular_next_frame = 0.0;
   float granular_frozen_position = -1.0F;
 };
 
@@ -1769,7 +1783,9 @@ void visit_granular(daw_audio_granular_state &to, const daw_audio_granular_state
   visit_fields(to, from, std::array{
     &daw_audio_granular_state::grain_size_ms, &daw_audio_granular_state::density_hz, &daw_audio_granular_state::position,
     &daw_audio_granular_state::spray, &daw_audio_granular_state::pitch_semitones,
-    &daw_audio_granular_state::reverse_probability, &daw_audio_granular_state::stereo_spread}, visit);
+    &daw_audio_granular_state::reverse_probability, &daw_audio_granular_state::stereo_spread, &daw_audio_granular_state::volume_db,
+    &daw_audio_granular_state::amp_attack_ms, &daw_audio_granular_state::amp_decay_ms, &daw_audio_granular_state::amp_sustain,
+    &daw_audio_granular_state::amp_release_ms, &daw_audio_granular_state::key_follow, &daw_audio_granular_state::velocity_to_volume}, visit);
 }
 
 // A configuration with its continuous values cleared: what two configurations must
@@ -1942,7 +1958,10 @@ inline bool same_granular(const daw_audio_granular_state &left, const daw_audio_
     && left.max_grains == right.max_grains && left.window_shape == right.window_shape && left.freeze == right.freeze
     && left.grain_size_ms == right.grain_size_ms && left.density_hz == right.density_hz && left.position == right.position
     && left.spray == right.spray && left.pitch_semitones == right.pitch_semitones
-    && left.reverse_probability == right.reverse_probability && left.stereo_spread == right.stereo_spread;
+    && left.reverse_probability == right.reverse_probability && left.stereo_spread == right.stereo_spread
+    && left.root_note == right.root_note && left.volume_db == right.volume_db && left.amp_attack_ms == right.amp_attack_ms
+    && left.amp_decay_ms == right.amp_decay_ms && left.amp_sustain == right.amp_sustain && left.amp_release_ms == right.amp_release_ms
+    && left.key_follow == right.key_follow && left.velocity_to_volume == right.velocity_to_volume;
 }
 
 inline bool same_zones(const InstrumentConfiguration &left, const InstrumentConfiguration &right) {

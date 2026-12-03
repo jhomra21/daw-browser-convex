@@ -285,6 +285,17 @@ typedef struct daw_audio_granular_state {
   float pitch_semitones;
   float reverse_probability;
   float stereo_spread;
+  /* The zone's root note: the key a note's pitch is measured from. */
+  uint32_t root_note;
+  float volume_db;
+  /* The amplitude envelope of a note: times in milliseconds, sustain 0 to 1. */
+  float amp_attack_ms;
+  float amp_decay_ms;
+  float amp_sustain;
+  float amp_release_ms;
+  /* How much of a note's distance from the root moves the grains' pitch, and how much velocity moves the level, 0 to 1. */
+  float key_follow;
+  float velocity_to_volume;
 } daw_audio_granular_state;
 
 typedef enum daw_audio_granular_window_shape {

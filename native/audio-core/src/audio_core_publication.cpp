@@ -416,12 +416,9 @@ void seed_instrument_runtime(
     case DAW_AUDIO_INSTRUMENT_KIND_GRANULAR: {
       visit_granular(to.applied.granular, from.applied.granular, carry);
       for (uint32_t index = 0; index < to.granular.max_grains; ++index) to.grains[index] = from.grains[index];
-      to.granular_note_ids = from.granular_note_ids;
-      to.granular_note_ages = from.granular_note_ages;
-      to.granular_note_count = from.granular_note_count;
+      to.granular_voices = from.granular_voices;
       to.granular_next_note_age = from.granular_next_note_age;
       to.granular_random_state = from.granular_random_state;
-      to.granular_next_frame = from.granular_next_frame;
       if (from.granular.freeze != 0 && to.granular.freeze != 0) to.granular_frozen_position = from.granular_frozen_position;
       break;
     }

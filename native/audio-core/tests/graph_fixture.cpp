@@ -158,7 +158,7 @@ bool decode_instrument_states(const uint8_t *bytes, size_t byte_count) {
       }
       result = daw_audio_core_wasm_graph_configure_sampler(
         node_id, &decoded, decoded.zone_count == 0 ? nullptr : decoded_zones.data());
-    } else if (kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR && state_bytes == 60 && zone_bytes == 0) {
+    } else if (kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR && state_bytes == 88 && zone_bytes == 0) {
       daw_audio_granular_state decoded{
         .version = read_u32(state, 0),
         .asset = [&state] {
@@ -177,6 +177,14 @@ bool decode_instrument_states(const uint8_t *bytes, size_t byte_count) {
         .pitch_semitones = read_f32(state, 44),
         .reverse_probability = read_f32(state, 48),
         .stereo_spread = read_f32(state, 52),
+        .root_note = read_u32(state, 56),
+        .volume_db = read_f32(state, 60),
+        .amp_attack_ms = read_f32(state, 64),
+        .amp_decay_ms = read_f32(state, 68),
+        .amp_sustain = read_f32(state, 72),
+        .amp_release_ms = read_f32(state, 76),
+        .key_follow = read_f32(state, 80),
+        .velocity_to_volume = read_f32(state, 84),
       };
       result = daw_audio_core_wasm_graph_configure_granular(node_id, &decoded);
     }

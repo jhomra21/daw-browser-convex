@@ -5751,6 +5751,7 @@ void test_granular_asset_seed_freeze_and_note_ownership() {
     .version = 1, .asset = 0, .seed = 77, .max_grains = 2, .window_shape = DAW_AUDIO_GRANULAR_WINDOW_HANN,
     .freeze = 0, .grain_size_ms = 5.0F, .density_hz = 200.0F, .position = 0.5F, .spray = 1.0F,
     .pitch_semitones = 0.0F, .reverse_probability = 0.5F, .stereo_spread = 0.5F,
+    .root_note = 60, .amp_attack_ms = 1.0F, .amp_sustain = 1.0F, .amp_release_ms = 0.0F, .key_follow = 1.0F, .velocity_to_volume = 1.0F,
   };
   expect(daw_audio_core_configure_granular(core, 1, &empty_granular), DAW_AUDIO_CORE_OK);
   const daw_audio_transport_state silent_transport{.epoch = 1, .running = 1, .frame = 0};
@@ -5769,6 +5770,7 @@ void test_granular_asset_seed_freeze_and_note_ownership() {
     .version = 1, .asset = asset, .seed = 77, .max_grains = 2, .window_shape = DAW_AUDIO_GRANULAR_WINDOW_HANN,
     .freeze = 1, .grain_size_ms = 5.0F, .density_hz = 200.0F, .position = 0.5F, .spray = 1.0F,
     .pitch_semitones = 0.0F, .reverse_probability = 0.5F, .stereo_spread = 0.5F,
+    .root_note = 60, .amp_attack_ms = 1.0F, .amp_sustain = 1.0F, .amp_release_ms = 0.0F, .key_follow = 1.0F, .velocity_to_volume = 1.0F,
   };
   expect(daw_audio_core_configure_granular(core, 1, &granular), DAW_AUDIO_CORE_OK);
   const daw_audio_granular_state invalid{
@@ -9446,6 +9448,7 @@ struct HeldRig {
       .version = 1, .asset = assets[0], .seed = 77, .max_grains = 16, .window_shape = DAW_AUDIO_GRANULAR_WINDOW_HANN,
       .freeze = 0, .grain_size_ms = 20.0F, .density_hz = 100.0F, .position = 0.5F, .spray = 0.3F,
       .pitch_semitones = 0.0F, .reverse_probability = 0.0F, .stereo_spread = 0.3F,
+      .root_note = 60, .amp_attack_ms = 1.0F, .amp_sustain = 1.0F, .amp_release_ms = 5.0F, .key_follow = 1.0F, .velocity_to_volume = 1.0F,
     };
     if (kind == DAW_AUDIO_INSTRUMENT_KIND_SAMPLER) zones.push_back(zone(0, 127));
     if (kind == DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK) {
@@ -10088,7 +10091,7 @@ void fill_padding(HeldRig &rig, const unsigned char byte) {
     std::memset(reinterpret_cast<unsigned char *>(&state) + from, byte, to - from);
   };
   fill(rig.granular, offsetof(daw_audio_granular_state, version) + sizeof(uint32_t), offsetof(daw_audio_granular_state, asset));
-  fill(rig.granular, offsetof(daw_audio_granular_state, stereo_spread) + sizeof(float), sizeof(daw_audio_granular_state));
+  fill(rig.granular, offsetof(daw_audio_granular_state, velocity_to_volume) + sizeof(float), sizeof(daw_audio_granular_state));
 }
 
 // A drag of one continuous value keeps the instrument and slews, whatever the padding of each published state holds: the
@@ -10291,6 +10294,7 @@ void test_phase6i_publish_cost_at_the_maximum(const uint32_t revisions = 24) {
   daw_audio_granular_state granular{
     .version = 1, .asset = asset, .seed = 77, .max_grains = 128, .window_shape = DAW_AUDIO_GRANULAR_WINDOW_HANN,
     .grain_size_ms = 1000.0F, .density_hz = 200.0F, .position = 0.5F, .spray = 0.3F, .stereo_spread = 0.3F,
+    .root_note = 60, .amp_attack_ms = 1.0F, .amp_sustain = 1.0F, .amp_release_ms = 5.0F, .key_follow = 1.0F, .velocity_to_volume = 1.0F,
   };
   uint32_t revision = 0;
   const auto commit = [&](bool edit) {

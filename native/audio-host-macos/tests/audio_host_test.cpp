@@ -431,7 +431,7 @@ std::vector<std::uint8_t> EmptyGranularStatePayload() {
   AppendLeU32(payload, 1);
   AppendLeU64(payload, 1);
   AppendLeU32(payload, DAW_AUDIO_INSTRUMENT_KIND_GRANULAR);
-  AppendLeU32(payload, 60);
+  AppendLeU32(payload, 88);
   AppendLeU32(payload, 0);
   AppendLeU32(payload, 0);
   AppendLeU32(payload, 1);
@@ -447,7 +447,8 @@ std::vector<std::uint8_t> EmptyGranularStatePayload() {
   AppendLeFloat(payload, 0.0F);
   AppendLeFloat(payload, 0.0F);
   AppendLeFloat(payload, 0.0F);
-  AppendLeU32(payload, 0);
+  AppendLeU32(payload, 60);
+  for (const float value : {0.0F, 1.0F, 0.0F, 1.0F, 50.0F, 1.0F, 1.0F}) AppendLeFloat(payload, value);
   return payload;
 }
 
@@ -2154,7 +2155,8 @@ void TestPagedInstrumentOutput(const std::uint32_t kind, const float position = 
   if (kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
     const daw_audio_granular_state state{.version = 1, .asset = asset, .seed = 1, .max_grains = 16,
       .window_shape = DAW_AUDIO_GRANULAR_WINDOW_HANN, .freeze = 0, .grain_size_ms = 100, .density_hz = 10,
-      .position = position, .spray = 0.8F, .pitch_semitones = 0, .reverse_probability = reverse, .stereo_spread = 0};
+      .position = position, .spray = 0.8F, .pitch_semitones = 0, .reverse_probability = reverse, .stereo_spread = 0,
+      .root_note = 60, .amp_attack_ms = 1, .amp_sustain = 1, .amp_release_ms = 50, .key_follow = 1, .velocity_to_volume = 1};
     assert(daw_audio_core_configure_granular(reference, 1, &state) == DAW_AUDIO_CORE_OK);
   } else {
     const auto payload = SampleInstrumentPayload(kind);

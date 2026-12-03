@@ -2,6 +2,7 @@ import type { InstrumentKind } from './instrument-params'
 import type { JsonValue } from './json-value'
 import { migrateParamsStepwise, type ParamsVersioning } from './params-versioning'
 import { migrateDrumRackParamsV1, migrateDrumRackParamsV2, migrateDrumRackParamsV3, migrateDrumRackParamsV4 } from './drum-rack-params'
+import { migrateGranularParamsV1 } from './granular-params'
 import { migrateSamplerParamsV1, migrateSamplerParamsV2, migrateSamplerParamsV3, samplerResonanceFromFilterQ } from './sampler-params'
 import { synthResonanceForOldQ } from './synth-filter'
 import { migrateSynthParamsV1, migrateSynthParamsV2, migrateSynthParamsV3, migrateSynthParamsV4, migrateSynthParamsV5, migrateSynthParamsV6 } from './synth-params'
@@ -15,7 +16,7 @@ export const INSTRUMENT_PARAMS_VERSION: Readonly<Record<VersionedInstrumentKind,
   synth: 7,
   sampler: 4,
   'drum-rack': 5,
-  granular: 1,
+  granular: 2,
   arpeggiator: 1,
 }
 
@@ -25,6 +26,7 @@ export const INSTRUMENT_PARAMS_VERSIONING: InstrumentParamsVersioning = {
   current: INSTRUMENT_PARAMS_VERSION,
   migrations: {
     // Synth v1 is the wave1/wave2/attackMs/releaseMs morph; rows written before versions existed hold either morph, so the step tells them apart.
+    granular: { 1: migrateGranularParamsV1 },
     sampler: { 1: migrateSamplerParamsV1, 2: migrateSamplerParamsV2, 3: migrateSamplerParamsV3 },
     'drum-rack': { 1: migrateDrumRackParamsV1, 2: migrateDrumRackParamsV2, 3: migrateDrumRackParamsV3, 4: migrateDrumRackParamsV4 },
     synth: { 1: migrateSynthParamsV1, 2: migrateSynthParamsV2, 3: migrateSynthParamsV3, 4: migrateSynthParamsV4, 5: migrateSynthParamsV5, 6: migrateSynthParamsV6 },

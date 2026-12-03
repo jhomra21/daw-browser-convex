@@ -14,9 +14,7 @@ void release_instrument_state(InstrumentNodeState &instrument) {
     if (voice.active) voice.released = true;
   }
   instrument.grains = {};
-  instrument.granular_note_ids = {};
-  instrument.granular_note_ages = {};
-  instrument.granular_note_count = 0;
+  instrument.granular_voices = {};
   instrument.granular_next_note_age = 1;
   instrument.sustain = false;
   instrument.performance = {};
@@ -29,11 +27,8 @@ void clear_instrument_state(InstrumentNodeState &instrument) {
   instrument.sample_voices = {};
   instrument.dying_sample_voices = {};
   instrument.grains = {};
-  instrument.granular_note_ids = {};
-  instrument.granular_note_ages = {};
-  instrument.granular_note_count = 0;
+  instrument.granular_voices = {};
   instrument.granular_next_note_age = 1;
-  instrument.granular_next_frame = 0.0;
   instrument.granular_frozen_position = -1.0F;
   instrument.granular_random_state = instrument.granular.seed == 0 ? 1 : instrument.granular.seed;
   instrument.expression = 1.0F;
@@ -51,6 +46,16 @@ float next_granular_random(InstrumentNodeState &instrument) {
   return static_cast<float>(instrument.granular_random_state) / 4294967296.0F;
 }
 
+// The Gaussian is cut at 0.18 of the grain length per sigma; its value at the grain edge, exp(-0.5 * (0.5 / 0.18)^2), is taken
+// off and the rest rescaled, so it reaches zero at both edges like the Hann.
+constexpr float kGaussianSigma = 0.18F;
+constexpr float kGaussianEdge = 0.0211097F;
+
+// The mean of the squared window over the grain: how much power a grain carries, for the level normalisation.
+float granular_window_power(uint32_t shape) {
+  return shape == DAW_AUDIO_GRANULAR_WINDOW_TUKEY ? 0.6875F : shape == DAW_AUDIO_GRANULAR_WINDOW_GAUSSIAN ? 0.313616F : 0.375F;
+}
+
 float granular_window(uint32_t shape, float phase) {
   const float x = std::fmax(0.0F, std::fmin(1.0F, phase));
   if (shape == DAW_AUDIO_GRANULAR_WINDOW_TUKEY) {
@@ -59,8 +64,8 @@ float granular_window(uint32_t shape, float phase) {
     return 1.0F;
   }
   if (shape == DAW_AUDIO_GRANULAR_WINDOW_GAUSSIAN) {
-    const float normalized = (x - 0.5F) / 0.18F;
-    return std::exp(-0.5F * normalized * normalized);
+    const float normalized = (x - 0.5F) / kGaussianSigma;
+    return std::fmax(0.0F, (std::exp(-0.5F * normalized * normalized) - kGaussianEdge) / (1.0F - kGaussianEdge));
   }
   return 0.5F - 0.5F * std::cos(6.2831853071795864769F * x);
 }
@@ -505,6 +510,47 @@ void follow_sample_zone(
     voice.start_frame = zone.start_frame;
   }
 }
+
+// A voice ends: its slot is free, and the grains it started (its level has already taken them to zero) go with it.
+void end_granular_voice(InstrumentNodeState &instrument, uint32_t index) {
+  for (GranularGrain &grain : instrument.grains) {
+    if (grain.active && grain.voice == index) grain = {};
+  }
+  instrument.granular_voices[index] = {};
+}
+
+// The next grain of a voice's cloud. A note off the zone's root plays Key times that distance higher or lower; a spawn that
+// finds every slot below the cap busy is dropped.
+void spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, const AssetSlot &asset, uint32_t voice_index) {
+  const daw_audio_granular_state &state = instrument.applied.granular;
+  GranularGrain *grain = nullptr;
+  for (uint32_t index = 0; index < state.max_grains; ++index) {
+    if (!instrument.grains[index].active) {
+      grain = &instrument.grains[index];
+      break;
+    }
+  }
+  if (grain == nullptr) return;
+  if (state.freeze != 0 && instrument.granular_frozen_position < 0.0F) instrument.granular_frozen_position = state.position;
+  const float position = state.freeze != 0 ? instrument.granular_frozen_position : state.position;
+  const float spray = state.freeze != 0 ? 0.0F : (next_granular_random(instrument) * 2.0F - 1.0F) * state.spray * asset.frame_count;
+  const bool reverse = next_granular_random(instrument) < state.reverse_probability;
+  const float pan = (next_granular_random(instrument) * 2.0F - 1.0F) * state.stereo_spread;
+  const float key_semitones = (static_cast<float>(instrument.granular_voices[voice_index].note) - static_cast<float>(state.root_note)) * state.key_follow;
+  const double rate = std::exp2(static_cast<double>(state.pitch_semitones + key_semitones) / 12.0)
+    * static_cast<double>(asset.sample_rate_hz) / core.config.sample_rate_hz;
+  *grain = {
+    .cursor = std::fmax(0.0, std::fmin(static_cast<double>(asset.frame_count - 1),
+      static_cast<double>(position) * static_cast<double>(asset.frame_count - 1) + spray)),
+    .step = reverse ? -rate : rate,
+    .age = 0,
+    .length = std::max(1U, static_cast<uint32_t>(std::lround(state.grain_size_ms * 0.001F * core.config.sample_rate_hz))),
+    .voice = voice_index,
+    .pan_left = std::sqrt((1.0F - pan) * 0.5F),
+    .pan_right = std::sqrt((1.0F + pan) * 0.5F),
+    .active = true,
+  };
+}
 }  // namespace
 
 namespace daw::audio_core_internal {
@@ -662,47 +708,47 @@ void render_sample_instrument_frame(
   *right_output = std::isfinite(right) ? right : 0.0F;
 }
 
+// The grain level that holds the output near the level of the source however grains overlap: the power of the cloud is its
+// overlap (grains sounding at once, up to the cap) times the power of one window, and the sum is scaled by
+// 1 / sqrt(2 * max(power, kGranularMinimumCloudPower)). A sparse cloud (a lone grain at 2 Hz) is quieter than the source by design,
+// and a grain must never play louder than the source, so the floor of 0.5 keeps that gain at 1 (0 dB) at most: boosting a
+// sparse cloud would clip a loud sample.
+constexpr float kGranularMinimumCloudPower = 0.5F;
+constexpr float kDecibelsToOctaves = 0.16609640474F;
+
 void render_granular_instrument_frame(
   Core &core,
   InstrumentNodeState &instrument,
   float *left_output,
   float *right_output) {
   const daw_audio_granular_state &state = instrument.applied.granular;
+  // Unfreezing forgets the latched position, so freezing again latches where the position is then.
+  if (state.freeze == 0) instrument.granular_frozen_position = -1.0F;
+  *left_output = 0.0F;
+  *right_output = 0.0F;
   AssetSlot *asset = find_asset(&core, state.asset);
-  if (asset == nullptr || instrument.granular_note_count == 0) {
-    *left_output = 0.0F;
-    *right_output = 0.0F;
-    return;
-  }
-  if (instrument.granular_next_frame <= 0.0) {
-    GranularGrain *grain = nullptr;
-    for (uint32_t index = 0; index < state.max_grains; ++index) {
-      if (!instrument.grains[index].active) {
-        grain = &instrument.grains[index];
-        break;
-      }
+  if (asset == nullptr) return;
+  const EnvelopeFrames envelope = envelope_frames(state.amp_attack_ms, state.amp_decay_ms, state.amp_release_ms, core.config.sample_rate_hz);
+  const double interval = std::fmax(1.0, static_cast<double>(core.config.sample_rate_hz) / state.density_hz);
+  std::array<float, kMaximumInstrumentVoices> voice_gain{};
+  bool sounding = false;
+  for (uint32_t index = 0; index < voice_gain.size(); ++index) {
+    GranularVoice &voice = instrument.granular_voices[index];
+    if (!voice.active) continue;
+    voice.amp_level = envelope_step(voice.amp_level, &voice.amp_stage, &voice.amp_release_level, voice.released, envelope, instrument.granular.amp_sustain);
+    if (voice.released && voice.amp_level <= 0.0F) {
+      end_granular_voice(instrument, index);
+      continue;
     }
-    if (grain != nullptr) {
-      const float requested_position = state.position;
-      if (state.freeze != 0 && instrument.granular_frozen_position < 0.0F) instrument.granular_frozen_position = requested_position;
-      const float position = state.freeze != 0 ? instrument.granular_frozen_position : requested_position;
-      const float spray = state.freeze != 0 ? 0.0F : (next_granular_random(instrument) * 2.0F - 1.0F) * state.spray * asset->frame_count;
-      const bool reverse = next_granular_random(instrument) < state.reverse_probability;
-      const double rate = std::pow(2.0, static_cast<double>(state.pitch_semitones) / 12.0)
-        * static_cast<double>(asset->sample_rate_hz) / core.config.sample_rate_hz;
-      *grain = {
-        .cursor = std::fmax(0.0, std::fmin(static_cast<double>(asset->frame_count - 1),
-          static_cast<double>(position) * static_cast<double>(asset->frame_count - 1) + spray)),
-        .step = reverse ? -rate : rate,
-        .age = 0,
-        .length = std::max(1U, static_cast<uint32_t>(std::lround(state.grain_size_ms * 0.001F * core.config.sample_rate_hz))),
-        .pan = (next_granular_random(instrument) * 2.0F - 1.0F) * state.stereo_spread,
-        .active = true,
-      };
+    sounding = true;
+    voice_gain[index] = voice.amp_level * (1.0F - state.velocity_to_volume + state.velocity_to_volume * voice.velocity);
+    if (voice.next_frame <= 0.0) {
+      spawn_granular_grain(core, instrument, *asset, index);
+      voice.next_frame += interval;
     }
-    instrument.granular_next_frame += std::fmax(1.0, static_cast<double>(core.config.sample_rate_hz) / state.density_hz);
+    voice.next_frame -= 1.0;
   }
-  instrument.granular_next_frame -= 1.0;
+  if (!sounding) return;
   float left = 0.0F;
   float right = 0.0F;
   for (uint32_t index = 0; index < state.max_grains; ++index) {
@@ -719,63 +765,42 @@ void render_granular_instrument_frame(
     const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
     const float source_right = asset->planes[right_channel][frame]
       + (asset->planes[right_channel][frame + 1] - asset->planes[right_channel][frame]) * fraction;
-    const float window = granular_window(state.window_shape, static_cast<float>(grain.age) / std::max(1U, grain.length - 1));
-    const float pan = grain.pan;
-    left += source_left * window * std::sqrt((1.0F - pan) * 0.5F);
-    right += source_right * window * std::sqrt((1.0F + pan) * 0.5F);
+    const float gain = granular_window(state.window_shape, static_cast<float>(grain.age) / std::max(1U, grain.length - 1)) * voice_gain[grain.voice];
+    left += source_left * gain * grain.pan_left;
+    right += source_right * gain * grain.pan_right;
     grain.cursor += grain.step;
     ++grain.age;
   }
-  *left_output = std::isfinite(left) ? left : 0.0F;
-  *right_output = std::isfinite(right) ? right : 0.0F;
+  const float overlap = std::fmin(state.density_hz * state.grain_size_ms * 0.001F, static_cast<float>(state.max_grains));
+  const float level = std::exp2(state.volume_db * kDecibelsToOctaves)
+    / std::sqrt(2.0F * std::fmax(overlap * granular_window_power(state.window_shape), kGranularMinimumCloudPower));
+  *left_output = std::isfinite(left) ? left * level : 0.0F;
+  *right_output = std::isfinite(right) ? right * level : 0.0F;
 }
 
+// A note starts a voice (a note already held only comes back if it was releasing); a note-off lets its voice's envelope run out.
+// At 32 held voices a new note takes the one steal_victim gives up, and the grains it started go with it.
 bool apply_granular_instrument_event(
   InstrumentNodeState &instrument,
   const daw_audio_instrument_event &event) {
   const std::uint32_t type = portable_instrument_event_type(event.type);
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON) {
-    uint32_t oldest_index = 0;
-    uint32_t empty_index = static_cast<uint32_t>(instrument.granular_note_ids.size());
-    for (uint32_t index = 0; index < instrument.granular_note_ids.size(); ++index) {
-      const uint64_t note_id = instrument.granular_note_ids[index];
-      if (note_id == event.note_id) return true;
-      if (note_id == 0) {
-        empty_index = index;
-        continue;
+    GranularVoice *slot = nullptr;
+    for (GranularVoice &voice : instrument.granular_voices) {
+      if (voice.active && voice.note_id == event.note_id) {
+        voice.released = false;
+        return true;
       }
-      if (instrument.granular_note_ages[index] < instrument.granular_note_ages[oldest_index]) {
-        oldest_index = index;
-      }
+      if (!voice.active && slot == nullptr) slot = &voice;
     }
-    if (instrument.granular_next_note_age == UINT64_MAX) {
-      const auto previous_ages = instrument.granular_note_ages;
-      for (uint32_t index = 0; index < instrument.granular_note_ids.size(); ++index) {
-        if (instrument.granular_note_ids[index] == 0) continue;
-        uint64_t rank = 1;
-        for (uint32_t other = 0; other < instrument.granular_note_ids.size(); ++other) {
-          if (instrument.granular_note_ids[other] != 0
-            && previous_ages[other] < previous_ages[index]) ++rank;
-        }
-        instrument.granular_note_ages[index] = rank;
-      }
-      instrument.granular_next_note_age = static_cast<uint64_t>(instrument.granular_note_count) + 1;
-    }
-    const uint32_t target_index = empty_index < instrument.granular_note_ids.size() ? empty_index : oldest_index;
-    instrument.granular_note_ids[target_index] = event.note_id;
-    instrument.granular_note_ages[target_index] = instrument.granular_next_note_age++;
-    if (empty_index < instrument.granular_note_ids.size()) ++instrument.granular_note_count;
+    if (slot == nullptr) slot = steal_victim(instrument.granular_voices, static_cast<uint32_t>(instrument.granular_voices.size()));
+    end_granular_voice(instrument, static_cast<uint32_t>(slot - instrument.granular_voices.data()));
+    *slot = {.note_id = event.note_id, .age = instrument.granular_next_note_age++, .velocity = event.value, .note = event.note, .active = true};
     return true;
   }
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF) {
-    for (uint32_t index = 0; index < instrument.granular_note_ids.size(); ++index) {
-      if (instrument.granular_note_ids[index] == event.note_id) {
-        instrument.granular_note_ids[index] = 0;
-        instrument.granular_note_ages[index] = 0;
-        --instrument.granular_note_count;
-        if (instrument.granular_note_count == 0) instrument.grains = {};
-        return true;
-      }
+    for (GranularVoice &voice : instrument.granular_voices) {
+      if (voice.active && voice.note_id == event.note_id) voice.released = true;
     }
     return true;
   }

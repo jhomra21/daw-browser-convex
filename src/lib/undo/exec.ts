@@ -24,6 +24,7 @@ import { planStructuralOps, planStructuralTransition, structuralOpsOfKind } from
 import { flushSharedOutboxOperation } from '~/lib/shared-outbox'
 import { readQueuedClipDeletionRecoveryIds } from '~/lib/shared-outbox-history'
 import { applyMidiMappingEntry } from './midi-mapping-entry'
+import { applyTrackFlattenEntry } from './track-flatten-entry'
 import { applyTrackFreezeEntry } from './track-freeze-entry'
 import { buildHistoryRefIndex, resolveClipId, resolveRemovedTrackId, resolveStoredTrackId, resolveTrackId, resolveTrackRoutingSnapshot } from './refs'
 import type { EffectParamsByEffect, EffectType, HistoryEntry, MidiNoteHistoryChange } from './types'
@@ -1100,6 +1101,7 @@ const HISTORY_ENTRIES: HistoryEntryDefinitions = {
   'effect-params': { apply: applyEffectParamsEntry },
   'automation-envelope-change': { apply: applyAutomationEnvelopeEntry },
   'midi-mapping-change': { apply: applyMidiMappingEntry },
+  'track-flatten': { apply: applyTrackFlattenEntry },
   'track-freeze-change': { apply: (entry, deps, direction) => applyTrackFreezeEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },
 }
 

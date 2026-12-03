@@ -5,6 +5,7 @@ import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { MidiEditorNote } from '~/lib/midi-editor-grid'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
+import type { LocalProjectEntityRow } from '~/lib/local-project-db'
 
 export type TrackRef = string
 
@@ -174,6 +175,19 @@ export type TrackFreezeHistoryEntry = {
   data: { trackRef: TrackRef; before: TrackFreeze | null; after: TrackFreeze | null }
 }
 
+// One side of a Flatten: the stored rows it holds and the kind each freeze file is stored as. Both sides are kept whole so a replay needs no render,
+// and the entry stays valid JSON.
+export type TrackFlattenState = {
+  rows: LocalProjectEntityRow[]
+  assetKinds: { id: string; sourceKind: AudioSourceKind | 'freeze' }[]
+}
+
+export type TrackFlattenHistoryEntry = {
+  type: 'track-flatten'
+  projectId: string
+  data: { trackRef: TrackRef; before: TrackFlattenState; after: TrackFlattenState }
+}
+
 export type HistoryEntry =
   | {
       type: 'section-edit'
@@ -308,6 +322,7 @@ export type HistoryEntry =
         automation?: TrackAutomationSnapshot
         inboundRouting?: InboundTrackRoutingSnapshot[]
         sidechainRoutes?: SidechainRouteHistorySnapshot[]
+        freeze?: TrackFreeze
         recreatedTrackId?: string
         recreatedClips?: Array<{ clipRef: ClipRef; clipId: string }>
       }
@@ -404,6 +419,7 @@ export type HistoryEntry =
   | EffectParamsHistoryEntry
   | MidiMappingHistoryEntry
   | TrackFreezeHistoryEntry
+  | TrackFlattenHistoryEntry
 
 export type MergeKey = string
 

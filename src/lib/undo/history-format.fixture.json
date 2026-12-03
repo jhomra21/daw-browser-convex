@@ -581,9 +581,95 @@
           "createdAt": 1
         }
       }
+    },
+    {
+      "type": "track-flatten",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "before": {
+          "rows": [
+            {
+              "kind": "track-freeze",
+              "id": "track-1",
+              "value": {
+                "id": "freeze-1"
+              },
+              "updatedAt": 1
+            }
+          ],
+          "assetKinds": [
+            {
+              "id": "asset-1",
+              "sourceKind": "freeze"
+            }
+          ]
+        },
+        "after": {
+          "rows": [
+            {
+              "kind": "clip",
+              "id": "clip-1:freeze-tail",
+              "value": {
+                "id": "clip-1:freeze-tail"
+              },
+              "updatedAt": 2
+            }
+          ],
+          "assetKinds": [
+            {
+              "id": "asset-1",
+              "sourceKind": "recording"
+            }
+          ]
+        }
+      }
     }
   ],
   "redo": [
+    {
+      "type": "track-flatten",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "before": {
+          "rows": [
+            {
+              "kind": "track-freeze",
+              "id": "track-1",
+              "value": {
+                "id": "freeze-1"
+              },
+              "updatedAt": 1
+            }
+          ],
+          "assetKinds": [
+            {
+              "id": "asset-1",
+              "sourceKind": "freeze"
+            }
+          ]
+        },
+        "after": {
+          "rows": [
+            {
+              "kind": "clip",
+              "id": "clip-1:freeze-tail",
+              "value": {
+                "id": "clip-1:freeze-tail"
+              },
+              "updatedAt": 2
+            }
+          ],
+          "assetKinds": [
+            {
+              "id": "asset-1",
+              "sourceKind": "recording"
+            }
+          ]
+        }
+      }
+    },
     {
       "type": "track-freeze-change",
       "projectId": "project:history-format",

@@ -17,6 +17,8 @@ import type {
   TrackAutomationSnapshot,
   TrackEffectSnapshot,
   SidechainRouteHistorySnapshot,
+  TrackFlattenHistoryEntry,
+  TrackFlattenState,
   TrackFreezeHistoryEntry,
   TrackRef,
 } from './types'
@@ -159,6 +161,7 @@ export function buildTrackDeleteHistoryEntry(input: {
       automation,
       inboundRouting,
       sidechainRoutes,
+      freeze: track.freeze,
     },
   }
 }
@@ -437,6 +440,15 @@ export function buildMidiMappingHistoryEntry(input: {
   after: ProjectMidiMapping | null
 }): MidiMappingHistoryEntry {
   return { type: 'midi-mapping-change', projectId: input.projectId, data: { before: input.before, after: input.after } }
+}
+
+export function buildTrackFlattenHistoryEntry(input: {
+  projectId: string
+  trackRef: TrackRef
+  before: TrackFlattenState
+  after: TrackFlattenState
+}): TrackFlattenHistoryEntry {
+  return { type: 'track-flatten', projectId: input.projectId, data: { trackRef: input.trackRef, before: input.before, after: input.after } }
 }
 
 export function buildTrackFreezeHistoryEntry(input: {

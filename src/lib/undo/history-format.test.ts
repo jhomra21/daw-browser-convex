@@ -78,6 +78,15 @@ const entryOfEveryType = (): EntryOfEveryType => {
     'automation-envelope-change': { type: 'automation-envelope-change', projectId, data: { before: null, after: envelope } },
     'midi-mapping-change': { type: 'midi-mapping-change', projectId, data: { before: mapping, after: { ...mapping, outputMin: 1, outputMax: 0 } } },
     'track-freeze-change': { type: 'track-freeze-change', projectId, data: { trackRef: 'track-1', before: null, after: makeFreeze({ trackId: 'track-1' }) } },
+    'track-flatten': {
+      type: 'track-flatten',
+      projectId,
+      data: {
+        trackRef: 'track-1',
+        before: { rows: [{ kind: 'track-freeze', id: 'track-1', value: { id: 'freeze-1' }, updatedAt: 1 }], assetKinds: [{ id: 'asset-1', sourceKind: 'freeze' }] },
+        after: { rows: [{ kind: 'clip', id: 'clip-1:freeze-tail', value: { id: 'clip-1:freeze-tail' }, updatedAt: 2 }], assetKinds: [{ id: 'asset-1', sourceKind: 'recording' }] },
+      },
+    },
   }
 }
 

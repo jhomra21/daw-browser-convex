@@ -202,6 +202,12 @@
       "ok",
       "redo",
       "The track's devices changed since this freeze was rendered. Freeze the track again."
+    ],
+    "track-flatten": [
+      "undo",
+      "ok",
+      "redo",
+      "ok"
     ]
   },
   "merge": {
@@ -231,6 +237,7 @@
     "automation-envelope-change": 2,
     "midi-mapping-change": 2,
     "track-freeze-change": 2,
+    "track-flatten": 2,
     "effect-params other instance": 2
   },
   "legacyV6": {

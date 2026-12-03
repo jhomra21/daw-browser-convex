@@ -2,6 +2,7 @@ import { resumableUploadLimitsV1 } from '@daw-browser/control'
 import { uploadAudioFile } from '~/lib/resumable-audio-uploader'
 
 export type FreezeSegmentFile = { segmentId: string; file: File }
+
 export type UploadedFreezeSegment = { segmentId: string; assetKey: string }
 
 /** A failed or aborted freeze upload. `uploaded` lists the segments already stored, so the caller can cancel the freeze and have them deleted. */

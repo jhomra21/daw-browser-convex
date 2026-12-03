@@ -6,16 +6,9 @@ import type { DatabaseReader } from "./_generated/server";
 import { findSampleRow } from "./sampleRows";
 import { clipFreezeKey } from "./trackFreezeGuards";
 
-const collectAssetKeys = (value: unknown, keys: Set<string>) => {
-  if (Array.isArray(value)) {
-    for (const entry of value) collectAssetKeys(entry, keys);
-  } else if (typeof value === "object" && value !== null) {
-    for (const [key, entry] of Object.entries(value)) {
-      if (key === "assetKey" && typeof entry === "string" && entry) keys.add(entry);
-      else collectAssetKeys(entry, keys);
-    }
-  }
-};
+// Instrument params name their sample assets as `assetKey` string properties; JSON.stringify escapes quotes, so the pattern cannot match inside a value.
+const assetKeysIn = (instances: readonly object[]) => [...JSON.stringify(instances).matchAll(/"assetKey":("(?:[^"\\]|\\.)*")/g)]
+  .flatMap(([, literal]) => literal ? [String(JSON.parse(literal))] : []);
 
 const clipOf = (row: Doc<"clips">): Clip => ({
   id: String(row._id), historyRef: row.historyRef, name: row.name ?? "", color: row.color ?? "",
@@ -48,10 +41,8 @@ export const readTrackFreezeFingerprints = async (
   ]);
 
   const instances = effectRows.map((row) => ({ type: row.type, instanceId: row.instanceId, index: row.index, params: row.params, paramsVersion: row.paramsVersion }));
-  const assetKeys = new Set<string>();
-  collectAssetKeys(instances, assetKeys);
 
-  const sampleAssetHashes = Object.fromEntries(await Promise.all([...assetKeys].sort().map(async (assetKey) => (
+  const sampleAssetHashes = Object.fromEntries(await Promise.all([...new Set(assetKeysIn(instances))].sort().map(async (assetKey) => (
     [assetKey, (await findSampleRow(ctx, { projectId: track.projectId, assetKey }))?.contentSha256 ?? ""] as const
   ))));
 

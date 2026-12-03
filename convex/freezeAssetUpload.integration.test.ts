@@ -33,7 +33,7 @@ const start = (t: Harness, key: string, extra: { assetKind?: "freeze"; transport
   projectId, idempotencyKey: key, contentSha256: digest, name: "Freeze.wav", mimeType: "audio/wav", sizeBytes: partBytes, ...extra,
 });
 
-const refusal = async (run: () => Promise<unknown>) => {
+const refusal = async <Result>(run: () => Promise<Result>) => {
   try {
     await run();
   } catch (error) {
@@ -47,6 +47,7 @@ const finalize = async (t: Harness, key: string, assetKey: string, sessionId: st
   await t.withIdentity(user).mutation(api.resumableAssetUploads.attachMultipartUpload, { projectId, idempotencyKey: key, contentSha256: digest, multipartUploadId: `multipart-${key}` });
   await t.run(async (ctx) => {
     const session = await ctx.db.query("assetUploadSessions").withIndex("by_session", (query) => query.eq("sessionId", sessionId)).unique();
+
     if (session) await ctx.db.patch(session._id, { status: "finalizing", completionToken: `token-${key}` });
   });
 

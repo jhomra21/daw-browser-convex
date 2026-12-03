@@ -10,7 +10,6 @@ import { editProject, requireProjectRow } from "./projectRows";
 import { enqueueR2DeleteRows } from "./r2Deletes";
 import { deleteSampleRow, findSampleRow } from "./sampleRows";
 import { readTrackFreezeFingerprints } from "./trackFreezeFingerprints";
-import { clipFreezeKey } from "./trackFreezeGuards";
 import { trackFreezeRenderedWithValidator, trackFreezeSegmentValidator, trackFreezeWindowValidator } from "./validators";
 
 /** A render that outlives its lease can still commit while nobody has replaced its row; a new begin may replace it. */

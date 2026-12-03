@@ -75,10 +75,8 @@ test('a failed segment stops the queue, aborts the running uploads and reports w
   await settle()
   uploader.release('seg-2.wav')
 
-  const error = await pending.catch((reason: unknown) => reason)
-
-  expect(error).toBeInstanceOf(FreezeUploadError)
-  expect(error instanceof FreezeUploadError && error.uploaded).toEqual([{ segmentId: 'seg-1', assetKey: 'asset-of-seg-1.wav' }])
+  await expect(pending).rejects.toBeInstanceOf(FreezeUploadError)
+  await expect(pending).rejects.toMatchObject({ uploaded: [{ segmentId: 'seg-1', assetKey: 'asset-of-seg-1.wav' }] })
   expect(uploader.calls.some((call) => call.name === 'seg-6.wav')).toBe(false)
   expect(uploader.calls.filter((call) => call.name === 'seg-3.wav' || call.name === 'seg-4.wav').every((call) => call.signal?.aborted)).toBe(true)
 })
@@ -91,6 +89,6 @@ test('an aborted freeze rejects without starting more uploads', async () => {
   await settle()
   controller.abort(new Error('cancelled'))
 
-  expect(await pending.catch((reason: unknown) => reason)).toBeInstanceOf(FreezeUploadError)
+  await expect(pending).rejects.toBeInstanceOf(FreezeUploadError)
   expect(uploader.calls).toHaveLength(4)
 })

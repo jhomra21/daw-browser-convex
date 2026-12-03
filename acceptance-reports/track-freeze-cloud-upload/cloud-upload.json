@@ -1,0 +1,143 @@
+{
+  "suite": "api/freeze-cloud-upload.integration.test.ts",
+  "entries": [
+    {
+      "step": "b begin while a renders",
+      "outcome": "refused",
+      "code": "validation",
+      "message": "This track is being frozen. Wait for the freeze to finish."
+    },
+    {
+      "step": "b device edit while a renders",
+      "outcome": "refused",
+      "code": "validation",
+      "message": "This track is being frozen. Wait for the freeze to finish."
+    },
+    {
+      "step": "a commit",
+      "outcome": "committed"
+    },
+    {
+      "step": "b reads frozen row and fetches every segment asset",
+      "outcome": "matched hashes"
+    },
+    {
+      "step": "b device edit on the frozen track",
+      "outcome": "refused",
+      "code": "validation",
+      "message": "This track is frozen. Unfreeze it to edit its devices."
+    },
+    {
+      "step": "upload fails on part 2, cancel, expire sessions",
+      "outcome": "row deleted, r2 deletes queued"
+    }
+  ],
+  "segments": [
+    {
+      "segment": "seg-1",
+      "bytes": 8448044,
+      "sourceKind": "freeze",
+      "localSha256": "63e087001334ec73a0c362047b1190ff1543f133a9af1a47f2b943990c3b1337",
+      "r2Sha256": "63e087001334ec73a0c362047b1190ff1543f133a9af1a47f2b943990c3b1337",
+      "durationSec": 22,
+      "sampleRate": 48000,
+      "channelCount": 2
+    },
+    {
+      "segment": "seg-2",
+      "bytes": 384044,
+      "sourceKind": "freeze",
+      "localSha256": "7b64e549819315cefbf044c959f28cd2c67fea396bf0058746f4002be725df42",
+      "r2Sha256": "7b64e549819315cefbf044c959f28cd2c67fea396bf0058746f4002be725df42",
+      "durationSec": 1,
+      "sampleRate": 48000,
+      "channelCount": 2
+    },
+    {
+      "segment": "seg-3",
+      "bytes": 384044,
+      "sourceKind": "freeze",
+      "localSha256": "bb2fd6b84b619d666b4fa4a05c508a7eaec6dfc98662c7adb905acaa18a730e6",
+      "r2Sha256": "bb2fd6b84b619d666b4fa4a05c508a7eaec6dfc98662c7adb905acaa18a730e6",
+      "durationSec": 1,
+      "sampleRate": 48000,
+      "channelCount": 2
+    },
+    {
+      "segment": "seg-4",
+      "bytes": 384044,
+      "sourceKind": "freeze",
+      "localSha256": "2d9637e332c5dad7a3b5c70614a56821889d352053b6c759b01b38d0269641f8",
+      "r2Sha256": "2d9637e332c5dad7a3b5c70614a56821889d352053b6c759b01b38d0269641f8",
+      "durationSec": 1,
+      "sampleRate": 48000,
+      "channelCount": 2
+    },
+    {
+      "segment": "seg-5",
+      "bytes": 384044,
+      "sourceKind": "freeze",
+      "localSha256": "356bfa4731d2d6ae82dc7386409a7e91e77daa3bba267dd2f7acdf424c5f5ade",
+      "r2Sha256": "356bfa4731d2d6ae82dc7386409a7e91e77daa3bba267dd2f7acdf424c5f5ade",
+      "durationSec": 1,
+      "sampleRate": 48000,
+      "channelCount": 2
+    }
+  ],
+  "facts": {
+    "lease": {
+      "leaseMs": 899991,
+      "lockedInputsFingerprint": "fb360ea7769afaaf7068f4adb360075c6c874b8792046ee2f3709b7f4ccf4169",
+      "clipsFingerprint": "64ebe279fe1deb2e40d2a0ea76f24f967ce85ed646bed4663374487d5c679ddc"
+    },
+    "queue": {
+      "segments": 5,
+      "sessionStarts": 5,
+      "peakConcurrentSessions": 4,
+      "perActorCap": 4
+    },
+    "collaboratorRead": {
+      "state": "frozen",
+      "freezeId": "freeze-e2e",
+      "segments": [
+        {
+          "segment": "seg-1",
+          "sha256": "63e087001334ec73a0c362047b1190ff1543f133a9af1a47f2b943990c3b1337",
+          "mimeType": "audio/wav"
+        },
+        {
+          "segment": "seg-2",
+          "sha256": "7b64e549819315cefbf044c959f28cd2c67fea396bf0058746f4002be725df42",
+          "mimeType": "audio/wav"
+        },
+        {
+          "segment": "seg-3",
+          "sha256": "bb2fd6b84b619d666b4fa4a05c508a7eaec6dfc98662c7adb905acaa18a730e6",
+          "mimeType": "audio/wav"
+        },
+        {
+          "segment": "seg-4",
+          "sha256": "2d9637e332c5dad7a3b5c70614a56821889d352053b6c759b01b38d0269641f8",
+          "mimeType": "audio/wav"
+        },
+        {
+          "segment": "seg-5",
+          "sha256": "356bfa4731d2d6ae82dc7386409a7e91e77daa3bba267dd2f7acdf424c5f5ade",
+          "mimeType": "audio/wav"
+        }
+      ]
+    },
+    "halfwayFailure": {
+      "finishedSegmentsDeletedByCancel": 1,
+      "halfUploadAcceptedBytes": 8388608,
+      "r2DeleteQueueAfterCancel": [
+        "sample"
+      ],
+      "r2DeleteQueueAfterSessionExpiry": [
+        "multipart-abort",
+        "sample",
+        "sample"
+      ]
+    }
+  }
+}

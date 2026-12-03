@@ -52,6 +52,7 @@ const setup = async () => {
     const id = await ctx.db.insert("clips", {
       projectId, trackId, startSec, duration: 10, sourceAssetKey: "asset-1", sourceKind: "upload", sourceDurationSec: 40, sourceSampleRate: 48_000, sourceChannelCount: 2,
     });
+
     await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId: id });
 
     return id;
@@ -100,7 +101,7 @@ const snapshot = (world: World) => world.t.run(async (ctx) => ({
   r2: await ctx.db.query("r2DeleteQueue").collect(),
 }));
 
-const refusal = async (run: () => Promise<unknown>) => {
+const refusal = async <Result>(run: () => Promise<Result>) => {
   try {
     await run();
   } catch (error) {
@@ -109,6 +110,18 @@ const refusal = async (run: () => Promise<unknown>) => {
 
   return undefined;
 };
+
+const expireLease = (world: World) => world.t.run(async (ctx) => {
+  const row = await ctx.db.query("trackFreezes").first();
+
+  if (row) await ctx.db.patch(row._id, { leaseExpiresAt: Date.now() - 1 });
+});
+
+const dropFirstSample = (world: World) => world.t.run(async (ctx) => {
+  const row = await ctx.db.query("samples").first();
+
+  if (row) await ctx.db.delete(row._id);
+});
 
 const clipWindowsOf = async (world: World, trackId: Id<"tracks">) => (await world.t.run((ctx) => ctx.db.query("clips").withIndex("by_track", (query) => query.eq("trackId", trackId)).collect()))
   .map((row) => ({ clipKey: row.historyRef ?? String(row._id), windowId: row.startSec < 15 ? "w-1" : "w-2" }));
@@ -126,6 +139,7 @@ test("begin-refused: viewer, group, empty, sidechain target, track locked by ano
 
   await world.t.run(async (ctx) => {
     const channel = await ctx.db.query("mixerChannels").withIndex("by_track", (query) => query.eq("trackId", world.other)).unique();
+
     if (channel) await ctx.db.patch(channel._id, { lockedBy: editor, lockedAt: Date.now() });
   });
   expect(await refusal(() => begin(world, world.other))).toMatchObject({ code: "validation", message: expect.stringMatching(/locked/i) });
@@ -179,10 +193,7 @@ test("lease-expiry-lets-another-user-begin: the stale render can no longer commi
   const world = await setup();
   await begin(world, world.audio);
   await world.sample("freeze-asset-1", { createdAt: Date.now() + 1 });
-  await world.t.run(async (ctx) => {
-    const row = await ctx.db.query("trackFreezes").first();
-    if (row) await ctx.db.patch(row._id, { leaseExpiresAt: Date.now() - 1 });
-  });
+  await expireLease(world);
 
   const replaced = await begin(world, world.audio, "freeze-b", "editorUser");
   expect(replaced.freezeId).toBe("freeze-b");
@@ -201,10 +212,7 @@ test("expired-render-assets-are-collected: the replacing begin queues R2 deletes
   await world.sample("dead-render-asset");
   await world.sample("someone-elses-asset", { ownerUserId: editor });
   await world.sample("older-asset", { createdAt: 0 });
-  await world.t.run(async (ctx) => {
-    const row = await ctx.db.query("trackFreezes").first();
-    if (row) await ctx.db.patch(row._id, { leaseExpiresAt: Date.now() - 1 });
-  });
+  await expireLease(world);
 
   await begin(world, world.audio, "freeze-b", "editorUser");
   const after = await snapshot(world);
@@ -242,11 +250,11 @@ test("commit-refused: asset problems, other user, changed fingerprints, bad refe
 
   await world.sample("freeze-asset-1", { sourceKind: "upload" });
   expect(await run(args)).toMatchObject({ code: "validation", message: expect.stringMatching(/freeze asset/i) });
-  await world.t.run(async (ctx) => { const row = await ctx.db.query("samples").first(); if (row) await ctx.db.delete(row._id); });
+  await dropFirstSample(world);
 
   await world.sample("freeze-asset-1", { projectId: "another-project" });
   expect(await run(args)).toMatchObject({ code: "validation" });
-  await world.t.run(async (ctx) => { const row = await ctx.db.query("samples").first(); if (row) await ctx.db.delete(row._id); });
+  await dropFirstSample(world);
   await world.sample("freeze-asset-1");
 
   expect(await refusal(() => world.editorUser.mutation(api.trackFreezes.commit, args))).toMatchObject({ code: "validation" });
@@ -285,7 +293,7 @@ test("commit-after-lease-expiry-without-replacement: a slow render still commits
   const world = await setup();
   await begin(world, world.audio);
   await world.sample("freeze-asset-1");
-  await world.t.run(async (ctx) => { const row = await ctx.db.query("trackFreezes").first(); if (row) await ctx.db.patch(row._id, { leaseExpiresAt: Date.now() - 1 }); });
+  await expireLease(world);
 
   expect(await world.user.mutation(api.trackFreezes.commit, await committable(world, world.audio))).toEqual({ status: "committed" });
 });

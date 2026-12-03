@@ -4,7 +4,7 @@ Behaviour: [docs/track-freeze.md](../docs/track-freeze.md). Design and decisions
 
 ## Stack
 
-The stack runs master <- model <- local <- convex <- cloud-upload <- playback <- clip-edits <- render <- control <- desktop <- status <- flatten <- bounce <- delete-undo <- docs. The PR numbers come from the GitHub stack. Bounce (#168) is based on flatten, flatten (#166) on status and status (#170) on desktop.
+The stack runs master <- model <- local <- convex <- cloud-upload <- playback <- clip-edits <- render <- control <- desktop <- status <- flatten <- bounce <- delete-undo <- docs <- fixes <- packaged-evidence. Bounce (#168) is based on flatten, flatten (#166) on status and status (#170) on desktop.
 
 | PR | Branch | Delivered | Evidence |
 |---|---|---|---|
@@ -16,17 +16,18 @@ The stack runs master <- model <- local <- convex <- cloud-upload <- playback <-
 | [#162](https://github.com/jhomra21/daw-browser-convex/pull/162) | freeze-clip-edits | Clip edits on frozen tracks from the UI: windows carried by split, duplicate and paste, refusals with one wording. | `track-freeze-clip-edits/` (JSON and screenshots) |
 | [#163](https://github.com/jhomra21/daw-browser-convex/pull/163) | freeze-render | Freeze and Unfreeze commands, browser render for local and cloud, menus, progress. | `track-freeze-render/` (`local.json`, `cloud.json`), `track-freeze-commands/` |
 | [#164](https://github.com/jhomra21/daw-browser-convex/pull/164) | freeze-control | `track.freeze.set` and `track.freeze.clear`, `trackFreezes` in the V2 snapshot, cloud undo of freeze and unfreeze through project control. | `track-freeze-control/` (local, Convex and MCP transcripts) |
-| [#165](https://github.com/jhomra21/daw-browser-convex/pull/165) | freeze-desktop | Desktop freeze of VST3 tracks through the native offline renderer, plug-in records in the freeze, host refusals. | `track-freeze-desktop/faked-host.json` (no packaged run) |
+| [#165](https://github.com/jhomra21/daw-browser-convex/pull/165) | freeze-desktop | Desktop freeze of VST3 tracks through the native offline renderer, plug-in records in the freeze, host refusals. | `track-freeze-desktop/faked-host.json`; packaged run with a real plug-in in `track-freeze-desktop/packaged/` |
 | [#170](https://github.com/jhomra21/daw-browser-convex/pull/170) | freeze-status | Stale, edited and missing status, Refreeze, tempo-quality warning, stretch pre-warm that Play joins. | `track-freeze-status/`, `track-freeze-prewarm/` |
 | [#166](https://github.com/jhomra21/daw-browser-convex/pull/166) | freeze-flatten | Flatten Track for local and cloud with one undo entry, confirmation, keeps stretch on at every tempo; restores the freeze when a track delete is undone locally. | `track-freeze-flatten/` (`e2e.json`, `convex-flatten.json`, browser run, frames) |
 | [#168](https://github.com/jhomra21/daw-browser-convex/pull/168) | freeze-bounce | Bounce Track in Place for local and cloud, atomic in Convex, name suffix, parity and undo. | `track-freeze-bounce/` |
-| not opened | freeze-delete-undo | Undoing a cloud track delete restores the freeze through project control, or the unfrozen track when the files are gone. Shared cloud test world for the Flatten and delete-undo E2E. | `track-freeze-delete-undo/e2e.json` |
-| not opened | freeze-docs | `docs/track-freeze.md`, `docs/native-vst3.md`, control doc fix, this tracker. Documentation only. | None |
+| [#171](https://github.com/jhomra21/daw-browser-convex/pull/171) | freeze-delete-undo | Undoing a cloud track delete restores the freeze through project control, or the unfrozen track when the files are gone. Shared cloud test world for the Flatten and delete-undo E2E. | `track-freeze-delete-undo/e2e.json` |
+| [#172](https://github.com/jhomra21/daw-browser-convex/pull/172) | freeze-docs | `docs/track-freeze.md`, `docs/native-vst3.md`, control doc fix, this tracker. Documentation only. | None |
+| [#175](https://github.com/jhomra21/daw-browser-convex/pull/175) | freeze-fixes | Fixes from the packaged campaign: frozen VST3 fingerprint read, tail after a clip a slower tempo shortens, stretch read plan at the end of a file. | Unit and browser tests; packaged run |
+| this PR | freeze-packaged-evidence | Packaged desktop campaign with ValhallaSupermassive: trust and scan, Freeze, null test against the live export, backup restored and played in the browser, tempo change, Bounce Track in Place and its export. All 17 steps pass. | `track-freeze-desktop/packaged/` (`report.md`, `results.json`, `NOTES.md`, screenshots) |
 
 ## Not done yet
 
 - **Certification bless.** `Timeline.tsx` is pinned and was edited by the UI layers. The bless (`fast-cert --bless`, writing `tools/certification/rebases/track-freeze.json`) is run by the owner, not by these branches.
-- **Packaged VST3 freeze run.** Desktop evidence uses a faked host. A real plug-in freeze, a null test against a live render and a browser play of the restored backup are open.
 
 ## Known gaps and follow-ups
 

@@ -366,7 +366,7 @@ void render_instrument_state(
   float *left, float *right) {
   advance_applied(core, state, descriptor.kind);
   if (descriptor.kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
-    render_instrument_frame(state, descriptor, core.config.sample_rate_hz, left, right);
+    render_instrument_frame(state, descriptor, core.config.sample_rate_hz, core.transport.tempo_bpm, left, right);
   } else if (descriptor.kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
     render_granular_instrument_frame(core, state, left, right);
   } else {

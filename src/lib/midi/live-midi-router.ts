@@ -21,6 +21,8 @@ type LiveMidiRouter = {
   receive: (event: MidiInputEvent) => void
   resetSource: (sourceId: string) => void
   panic: () => void
+  // The notes a source holds down on a channel (one pitch of it with `note`), for events that move them.
+  held: (sourceId: string, channel: number, note?: number) => LiveMidiNoteHandle[]
 }
 
 type LiveMidiRouterOptions = {
@@ -84,6 +86,11 @@ export const createLiveMidiRouter = (options: LiveMidiRouterOptions): LiveMidiRo
   )
 
   return {
+    held: (sourceId, channel, note) => [...active].flatMap(([key, queue]) => (
+      (note === undefined ? key.startsWith(`${channelKey(sourceId, channel)}\u0000`) : key === noteKey(sourceId, channel, note))
+        ? queue.filter((entry) => !entry.stopped).map((entry) => entry.handle)
+        : []
+    )),
     receive: (event) => {
       if (event.kind === 'note-on') {
         if (!options.acceptsChannel(event.channel)) return

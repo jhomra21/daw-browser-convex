@@ -4841,6 +4841,43 @@ test('a live note carries its audio time as the audio context frame, and an imme
   } finally { f.controller.dispose() }
 })
 
+test('live wheel and bend reach the prepared session as expression events, for the instrument or for one note, at their frame', async () => {
+  const f = liveNoteFixture({ currentTime: 10 })
+
+  try {
+    expect(await f.controller.ensurePrepared(f.transport)).toBe('started')
+    const handle = f.controller.startLiveNote({ trackId: 'synth', pitch: 60, velocity: 0.5 }) ?? expect.unreachable('a prepared session plays the note')
+    f.controller.sendLiveExpression({ trackId: 'synth', kind: 'pitch-bend', value: -0.5, when: 10.05 })
+    f.controller.sendLiveExpression({ trackId: 'synth', kind: 'mod-wheel', value: 0.25 })
+    f.controller.sendLiveExpression({ trackId: 'synth', kind: 'slide', value: 1, note: handle })
+    f.controller.releaseLiveNote(handle)
+    // After the release the note is gone, and so is what would move it.
+    f.controller.sendLiveExpression({ trackId: 'synth', kind: 'slide', value: 0.5, note: handle })
+    await Bun.sleep(0)
+    expect(f.flat().map(event => [event.type, event.noteId === handle.noteId ? 'note' : event.noteId, event.value, event.frame])).toEqual([
+      ['note-on', 'note', 0.5, 0],
+      ['pitch-bend', 0, -0.5, 482_400],
+      ['mod-wheel', 0, 0.25, 0],
+      ['slide', 'note', 1, 0],
+      ['note-off', 'note', 0, 0],
+    ])
+  } finally { f.controller.dispose() }
+})
+
+test('live expression out of its range, for an unknown track, or with no session is dropped', async () => {
+  const f = liveNoteFixture()
+
+  try {
+    f.controller.sendLiveExpression({ trackId: 'synth', kind: 'mod-wheel', value: 0.5 })
+    expect(await f.controller.ensurePrepared(f.transport)).toBe('started')
+    f.controller.sendLiveExpression({ trackId: 'synth', kind: 'pitch-bend', value: 1.5 })
+    f.controller.sendLiveExpression({ trackId: 'synth', kind: 'mod-wheel', value: -0.1 })
+    f.controller.sendLiveExpression({ trackId: 'missing', kind: 'mod-wheel', value: 0.5 })
+    await Bun.sleep(0)
+    expect(f.flat()).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
 test('a live note is refused for an unplayable note and for a cold controller without a transport', async () => {
   const f = liveNoteFixture()
 

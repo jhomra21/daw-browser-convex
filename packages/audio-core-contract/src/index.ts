@@ -392,6 +392,14 @@ export type AudioCoreSynthState = {
     morph: number
   }[]
   hiQuality?: boolean
+  voiceMode?: 0 | 1 | 2 | 3 // Poly, Mono, Stereo, Unison
+  legato?: boolean
+  retrigger?: boolean // off: the oscillators start at a phase taken from the seed and the note
+  glideMs?: number
+  thickness?: number
+  spread?: number
+  strength?: number
+  drift?: number
   noiseEnabled?: boolean
   noiseLevel?: number
   filterEnabled?: boolean
@@ -411,7 +419,15 @@ export type AudioCoreSynthState = {
   ampSustain?: number
   ampReleaseMs?: number
   lfoEnabled?: boolean
-  lfoWaveform?: 0 | 1 | 2 | 3
+  lfoWaveform?: 0 | 1 | 2 | 3 | 4 | 5 | 6 // Sine, Square, Saw Up, Triangle, Saw Down, Sample & Hold, Wander
+  lfoSync?: boolean // a division of the transport tempo instead of lfoRateHz
+  lfoDivision?: number // 0 to 15
+  lfoRetrigger?: boolean // off: one LFO per instrument that runs on
+  velocityToVolume?: number // Vel > Vol, 0 to 1; 1 is the linear response
+  modulation?: readonly { source: number; destination: number; amount: number }[] // sources 0 to 6 (Env 2, LFO, Key, Velocity, Modwheel, Pressure, Slide), destinations 0 (none) to 10, in the core's order
+  pitchBendRange?: number // PB Range, whole semitones 0 to 48
+  notePitchBend?: boolean // Note PB: a note's own (MPE) bend moves it
+  transpose?: number // whole semitones -48 to 48
   lfoRateHz?: number
   lfoPitchCents?: number
   lfoFilterOctaves?: number
@@ -591,7 +607,7 @@ export const encodeAudioCoreInstrumentState = (
       { enabled: true, waveform: 0, level: 0.5, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
     ]
 
-    const output = new Uint8Array(176)
+    const output = new Uint8Array(272)
     const view = new DataView(output.buffer)
     view.setUint32(0, state.version, true)
     view.setUint32(4, 0xA341316C, true)
@@ -635,6 +651,26 @@ export const encodeAudioCoreInstrumentState = (
     view.setFloat32(160, state.filterHighpassHz ?? 20, true)
     oscillators.slice(0, 2).forEach((oscillator, index) => view.setFloat32(164 + index * 4, oscillator.morph, true))
     view.setUint32(172, state.hiQuality ? 1 : 0, true)
+    view.setUint32(176, state.voiceMode ?? 0, true)
+    view.setUint32(180, state.legato ? 1 : 0, true)
+    view.setUint32(184, state.retrigger === false ? 1 : 0, true) // the core's word says free running
+    view.setFloat32(188, state.glideMs ?? 0, true)
+    view.setFloat32(192, state.thickness ?? 0, true)
+    view.setFloat32(196, state.spread ?? 0, true)
+    view.setFloat32(200, state.strength ?? 0, true)
+    view.setFloat32(204, state.drift ?? 0, true)
+    view.setUint32(208, state.lfoSync ? 1 : 0, true)
+    view.setUint32(212, state.lfoDivision ?? 0, true)
+    view.setUint32(216, state.lfoRetrigger === false ? 1 : 0, true) // the core's word says free running
+    view.setFloat32(220, 1 - (state.velocityToVolume ?? 1), true) // the core's word is the part of the level velocity does not move
+    state.modulation?.slice(0, 3).forEach((slot, index) => {
+      view.setUint32(224 + index * 4, slot.source, true)
+      view.setUint32(236 + index * 4, slot.destination, true)
+      view.setFloat32(248 + index * 4, slot.amount, true)
+    })
+    view.setFloat32(260, state.pitchBendRange ?? 2, true)
+    view.setUint32(264, state.notePitchBend === false ? 0 : 1, true)
+    view.setFloat32(268, state.transpose ?? 0, true)
 
     return { state: output }
   }
@@ -726,13 +762,20 @@ const isAudioCoreSynthOscillator = <Value>(
   && isBoundedFloat(value.morph, 0, 1)
 )
 
+const isAudioCoreSynthModulationSlot = <Value>(value: Value): boolean => (
+  isRecord(value) && hasOnlyKeys(value, ['source', 'destination', 'amount'])
+  && isJsonNumber(value.source) && [0, 1, 2, 3, 4, 5, 6].includes(value.source)
+  && isJsonNumber(value.destination) && Number.isInteger(value.destination) && value.destination >= 0 && value.destination <= 10
+  && isBoundedFloat(value.amount, -1, 1)
+)
+
 export const isAudioCoreSynthState = <Value>(value: Value): value is Value & AudioCoreSynthState => {
   if (!isRecord(value) || !hasOnlyKeys(value, [
     'version', 'kind', 'voiceCapacity', 'outputLayout', 'parameterTargets', 'oscillators', 'hiQuality',
-    'noiseEnabled', 'noiseLevel', 'filterEnabled', 'filterMode', 'filterSlope', 'filterCutoffHz',
+    'voiceMode', 'legato', 'retrigger', 'glideMs', 'thickness', 'spread', 'strength', 'drift', 'noiseEnabled', 'noiseLevel', 'filterEnabled', 'filterMode', 'filterSlope', 'filterCutoffHz',
     'filterResonance', 'filterHighpassHz', 'filterKeyTracking', 'filterEnvelopeAmountOctaves', 'filterAttackMs',
     'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'ampAttackMs', 'ampDecayMs',
-    'ampSustain', 'ampReleaseMs', 'lfoEnabled', 'lfoWaveform', 'lfoRateHz', 'lfoPitchCents',
+    'ampSustain', 'ampReleaseMs', 'lfoEnabled', 'lfoWaveform', 'lfoSync', 'lfoDivision', 'lfoRetrigger', 'velocityToVolume', 'modulation', 'pitchBendRange', 'notePitchBend', 'transpose', 'lfoRateHz', 'lfoPitchCents',
     'lfoFilterOctaves', 'lfoAmplitude', 'lfoPan', 'outputGain', 'outputPan',
   ])) return false
   const complete = value.oscillators !== undefined
@@ -747,6 +790,11 @@ export const isAudioCoreSynthState = <Value>(value: Value): value is Value & Aud
   if (complete && (
     !Array.isArray(value.oscillators) || value.oscillators.length !== 2
     || !isJsonBoolean(value.hiQuality)
+    || !isJsonNumber(value.voiceMode) || ![0, 1, 2, 3].includes(value.voiceMode)
+    || !isJsonBoolean(value.legato) || !isJsonBoolean(value.retrigger)
+    || !isBoundedFloat(value.glideMs, 0, 5_000)
+    || !isBoundedFloat(value.thickness, 0, 1) || !isBoundedFloat(value.spread, 0, 1)
+    || !isBoundedFloat(value.strength, 0, 1) || !isBoundedFloat(value.drift, 0, 1)
     || !isJsonBoolean(value.noiseEnabled) || !isFiniteNumber(value.noiseLevel)
     || !isJsonBoolean(value.filterEnabled) || !isJsonNumber(value.filterMode) || ![0, 1, 2, 3].includes(value.filterMode)
     || !isJsonNumber(value.filterSlope) || ![0, 1].includes(value.filterSlope)
@@ -764,7 +812,12 @@ export const isAudioCoreSynthState = <Value>(value: Value): value is Value & Aud
     || !isBoundedFloat(value.ampSustain, 0, 1)
     || !isBoundedFloat(value.ampReleaseMs, 0, 60_000)
     || !isJsonBoolean(value.lfoEnabled)
-    || !isJsonNumber(value.lfoWaveform) || ![0, 1, 2, 3].includes(value.lfoWaveform)
+    || !isJsonNumber(value.lfoWaveform) || ![0, 1, 2, 3, 4, 5, 6].includes(value.lfoWaveform)
+    || !isJsonBoolean(value.lfoSync) || !isJsonBoolean(value.lfoRetrigger)
+    || !isJsonNumber(value.lfoDivision) || !Number.isInteger(value.lfoDivision) || value.lfoDivision < 0 || value.lfoDivision > 15
+    || !isBoundedFloat(value.velocityToVolume, 0, 1)
+    || !isBoundedFloat(value.pitchBendRange, 0, 48) || !isBoundedFloat(value.transpose, -48, 48) || !isJsonBoolean(value.notePitchBend)
+    || !Array.isArray(value.modulation) || value.modulation.length !== 3 || !value.modulation.every(isAudioCoreSynthModulationSlot)
     || !isBoundedFloat(value.lfoRateHz, 0.01, 100)
     || !isBoundedFloat(value.lfoPitchCents, -1_200, 1_200)
     || !isBoundedFloat(value.lfoFilterOctaves, -6, 6)

@@ -10,6 +10,7 @@ type MidiNote = {
   length: number
   pitch: number
   velocity?: number
+  channel?: number
 }
 
 type ScheduledMidiEvent = {
@@ -18,6 +19,7 @@ type ScheduledMidiEvent = {
   endSec: number
   pitch: number
   velocity?: number
+  channel?: number
 }
 
 const isPlayableLegacyMidiNote = (note: MidiNote): boolean => (
@@ -126,6 +128,7 @@ export function getScheduledMidiEvents(input: {
       endSec,
       pitch: note.pitch,
       velocity: note.velocity,
+      channel: note.channel,
     })
   }
 

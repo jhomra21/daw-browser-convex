@@ -24,7 +24,30 @@ export type PortableParameterTarget = {
 
 export type PortableScheduleTarget = PortableInstrumentTarget | PortableParameterTarget
 
+export const portableExpressionKinds = ['pitch-bend', 'mod-wheel', 'pressure', 'slide'] as const
+
+export type PortableExpressionKind = typeof portableExpressionKinds[number]
+
+export const isPortableExpressionKind = <Value>(value: Value): value is Value & PortableExpressionKind => (
+  portableExpressionKinds.some((kind) => kind === value)
+)
+
+/** Bend runs -1..1, the others 0..1. */
+export const portableExpressionValueValid = (kind: PortableExpressionKind, value: number) => (
+  Number.isFinite(value) && value >= (kind === 'pitch-bend' ? -1 : 0) && value <= 1
+)
+
 export type PortableFrameScheduleEvent =
+  | {
+    frame: number
+    sequence: number
+    type: 'instrument-expression'
+    target: PortableInstrumentTarget
+    expression: PortableExpressionKind
+    /** 0 moves the whole instrument; a note id moves only that note's voices. */
+    noteId: number
+    value: number
+  }
   | {
     frame: number
     sequence: number
@@ -61,8 +84,18 @@ export type PortableFrameScheduleEvent =
     interpolation: 'linear'
   }
 
+/** What an instrument plays: its notes and the expression that moves them. */
+export type InstrumentScheduleEvent = Extract<PortableFrameScheduleEvent, { type: 'note-on' | 'note-off' | 'instrument-expression' }>
+
 /** A schedule event before its timeline time is resolved to a frame; shared by the live and export compilers. */
 export type PortableSchedulePayload =
+  | {
+    type: 'instrument-expression'
+    target: PortableInstrumentTarget
+    expression: PortableExpressionKind
+    noteId: number
+    value: number
+  }
   | {
     type: 'note-on'
     target: PortableInstrumentTarget
@@ -125,7 +158,11 @@ const validEvent = <Value>(event: Value): event is Value & PortableFrameSchedule
   && nonnegativeSafeInteger(event.frame)
   && positiveSafeInteger(event.sequence)
   && validTarget(event.target)
-  && (event.type === 'note-on'
+  && (event.type === 'instrument-expression'
+    ? isRecord(event.target) && event.target.kind === 'instrument' && nonnegativeSafeInteger(event.noteId)
+      && isPortableExpressionKind(event.expression)
+      && finiteNumber(event.value) && portableExpressionValueValid(event.expression, event.value)
+    : event.type === 'note-on'
     ? nonnegativeSafeInteger(event.pitch) && event.pitch <= 127
       && positiveSafeInteger(event.noteId)
       && finiteNumber(event.velocity) && event.velocity >= 0 && event.velocity <= 1

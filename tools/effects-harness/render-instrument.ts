@@ -2,7 +2,7 @@
 // graph with the instrument node, receives registered PCM assets, a note schedule and live parameter events, and renders 128-frame blocks.
 import { mixerParameterRegistry } from '../../packages/audio-core-contract/src'
 import type { AudioCoreGraphSnapshot, AudioCoreInstrumentState } from '../../packages/audio-core-contract/src'
-import type { PortableFrameScheduleEvent } from '../../packages/audio-engine/src/portable-frame-scheduling'
+import type { PortableExpressionKind, PortableFrameScheduleEvent, PortableInstrumentTarget } from '../../packages/audio-engine/src/portable-frame-scheduling'
 import type { PortableWasmControlMessage, PortableWasmInstrumentEvent } from '../../packages/audio-engine/src/portable-wasm-protocol'
 import { processorContractHash } from '../../packages/audio-core-contract/src/generated/processor-contract-metadata'
 import { wasmPath } from './render-wasm'
@@ -24,9 +24,15 @@ export type InstrumentNote = { frame: number; pitch: number; velocity: number; o
 /** A live instrument parameter event (target ids: `synthParameterRegistry`), applied sample-accurately at `frame`. */
 export type InstrumentParameter = { frame: number; target: number; value: number }
 
+/** Bend (-1..1), mod wheel, pressure or slide (0..1) at `frame`: on the note at that index of `notes`, or on the whole instrument without `note`. Sent as live events when the transport is not running. */
+export type InstrumentExpression = { frame: number; kind: PortableExpressionKind; value: number; note?: number }
+
 export type InstrumentRenderOptions = {
   frames: number
   notes: readonly InstrumentNote[]
+  expression?: readonly InstrumentExpression[]
+  /** A compiled schedule played as it is (its instrument target must be `track`), instead of `notes` and `expression`. */
+  schedule?: readonly PortableFrameScheduleEvent[]
   parameters?: readonly InstrumentParameter[]
   transportRunning?: boolean
 }
@@ -60,16 +66,26 @@ const graph = (instrument: AudioCoreInstrumentState): AudioCoreGraphSnapshot => 
   edges: [{ version: 1, id: 'track-master', fromNodeId: nodeId, toNodeId: 'master', gain: 1, kind: 'output', tap: 'post-fader', sidechain: false, pdcDelayFrames: 0 }],
 })
 
-/** Schedule events in frame order, a note-off before a note-on at the same frame, sequenced as the host requires. */
-const noteSchedule = (notes: readonly InstrumentNote[]): PortableFrameScheduleEvent[] => notes
-  .flatMap((note, index) => [
-    { frame: note.frame, off: false, noteId: index + 1, pitch: note.pitch, velocity: note.velocity },
-    ...note.offFrame === undefined ? [] : [{ frame: note.offFrame, off: true, noteId: index + 1, pitch: note.pitch, velocity: 0 }],
-  ])
-  .toSorted((a, b) => a.frame - b.frame || Number(b.off) - Number(a.off))
-  .map(({ frame, off, noteId, pitch, velocity }, index) => off
-    ? { frame, sequence: index + 1, type: 'note-off', target: { kind: 'instrument', trackId: nodeId }, noteId, pitch }
-    : { frame, sequence: index + 1, type: 'note-on', target: { kind: 'instrument', trackId: nodeId }, noteId, pitch, velocity })
+/** Schedule events in frame order, a note-off before a note-on and a note-on before expression at the same frame, sequenced as the host requires. */
+const noteSchedule = (notes: readonly InstrumentNote[], expression: readonly InstrumentExpression[]): PortableFrameScheduleEvent[] => [
+  ...notes.flatMap((note, index) => [
+    { rank: 1, frame: note.frame, noteId: index + 1, pitch: note.pitch, velocity: note.velocity },
+    ...note.offFrame === undefined ? [] : [{ rank: 0, frame: note.offFrame, noteId: index + 1, pitch: note.pitch, velocity: 0 }],
+  ]),
+  ...expression.map(({ frame, kind, value, note }) => ({ rank: 2, frame, noteId: note === undefined ? 0 : note + 1, kind, value })),
+]
+  .toSorted((a, b) => a.frame - b.frame || a.rank - b.rank)
+  .map((event, index): PortableFrameScheduleEvent => {
+    const target: PortableInstrumentTarget = { kind: 'instrument', trackId: nodeId }
+    const { frame, noteId } = event
+    const sequence = index + 1
+
+    if ('kind' in event) return { frame, sequence, type: 'instrument-expression', target, expression: event.kind, noteId, value: event.value }
+
+    return event.rank === 0
+      ? { frame, sequence, type: 'note-off', target, noteId, pitch: event.pitch }
+      : { frame, sequence, type: 'note-on', target, noteId, pitch: event.pitch, velocity: event.velocity }
+  })
 
 /** Renders the instrument for `options.frames` frames and returns the stereo output. */
 export const renderInstrument = async (instrument: Instrument, rate: number, options: InstrumentRenderOptions): Promise<Planar> => {
@@ -107,7 +123,7 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
 
   host.handleMessage({
     version: protocolVersion, type: 'install-schedule', requestId: 4,
-    schedule: { revision: 1, transportEpoch: epoch, sampleRateHz: rate, bpm: 120, timeOrigin: { timelineSec: 0, frame: 0 }, events: options.transportRunning === false ? [] : noteSchedule(options.notes) },
+    schedule: { revision: 1, transportEpoch: epoch, sampleRateHz: rate, bpm: 120, timeOrigin: { timelineSec: 0, frame: 0 }, events: options.transportRunning === false ? [] : options.schedule?.map((event, index) => ({ ...event, sequence: index + 1 })) ?? noteSchedule(options.notes, options.expression ?? []) },
   })
   expectReply('schedule-installed', 'installed')
 
@@ -148,6 +164,10 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
 
         return events
       }) : []),
+
+      ...(options.transportRunning === false ? (options.expression ?? []).filter(({ frame }) => frame >= offset && frame < offset + blockFrames).map(({ frame, kind, value, note }, index): PortableWasmInstrumentEvent => ({
+        nodeId, noteId: note === undefined ? 0 : note + 10, sequence: 1_000 + offset + index, frame, type: kind, channel: 0, note: 0, value,
+      })) : []),
     ]
 
     if (events.length > 0) host.handleMessage({ version: protocolVersion, type: 'instrument-events', epoch, events })

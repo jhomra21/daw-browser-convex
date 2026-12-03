@@ -10,6 +10,7 @@
 
 #include "dsp/biquad.h"
 #include "dsp/eq_band.h"
+#include "dsp/lfo.h"
 #include "dsp/parameter_smoother.h"
 #include "dsp/polyphase_iir_half_band.h"
 #include "dsp/synth_filter.h"
@@ -113,7 +114,8 @@ constexpr uint32_t kSpectralInputFrames = 16384;
 constexpr float kSampleTerminationFadeMilliseconds = 6.0F;
 // A voice that gives way to a new note keeps sounding in one of these slots while it fades.
 constexpr float kVoiceStealFadeMilliseconds = 5.0F;
-constexpr uint32_t kMaximumDyingVoices = 4;
+// Two stolen notes of four voices each (Unison) fade side by side.
+constexpr uint32_t kMaximumDyingVoices = 8;
 static_assert(sizeof(uintptr_t) <= sizeof(daw_audio_core_handle));
 static_assert(DAW_AUDIO_CORE_PROCESSOR_CONTRACT_VERSION == 1u);
 
@@ -485,6 +487,13 @@ struct PanGains {
   float right = 0.0F;
 };
 
+// What a performer adds to a note: pitch bend -1 to 1, pressure and slide 0 to 1. The instrument holds the instrument-wide one, each voice its note's (MPE).
+struct NoteExpression {
+  float bend = 0.0F;
+  float pressure = 0.0F;
+  float slide = 0.0F;
+};
+
 struct InstrumentVoice {
   uint64_t note_id = 0;
   uint32_t channel = 0;
@@ -493,7 +502,9 @@ struct InstrumentVoice {
   uint32_t references = 0;
   uint64_t age = 0;
   dsp::SynthOscillator oscillators[2]{};
-  float lfo_phase = 0.0F;
+  NoteExpression performance{};
+  float bend_scale = 1.0F;  // the frequency ratio of the bend the voice follows: the instrument's and, with Note PB, its note's
+  dsp::LfoClock lfo{};  // a Retrigger note starts it at 0, a free-running one joins the instrument's clock where it is
   uint32_t noise_state = 1;
   float frequency = 0.0F;
   float amp_level = 0.0F;
@@ -506,6 +517,23 @@ struct InstrumentVoice {
   uint32_t filter_countdown = 0;
   uint32_t amp_stage = 0;
   uint32_t filter_stage = 0;
+  // A note is a group of sub-voices that share its note id and age. A voice keeps the mode it was played in and its place in the
+  // group; what they make of Strength, Spread, Thickness and Drift is worked out every control interval, because those move.
+  uint32_t mode = DAW_AUDIO_SYNTH_VOICE_MODE_POLY;
+  uint32_t sub_index = 0;
+  uint32_t sub_count = 1;
+  uint32_t control_countdown = 0;
+  float pitch_scale = 1.0F;
+  float sub_gain = 1.0F;
+  float sub_pan = 0.0F;
+  // Drift: two random walks in [-1, 1] (pitch, filter cutoff) from a generator seeded by the synth seed, the note id and the place in the group.
+  uint32_t drift_state = 1;
+  float drift_pitch = 0.0F;
+  float drift_cutoff = 0.0F;
+  // Glide: the pitch starts `glide_start` octaves off the note's and closes that distance in a straight line as `glide_progress` goes from 0 to 1.
+  float glide_start = 0.0F;
+  float glide_progress = 1.0F;
+  float glide_ms = 0.0F;
   bool held = false;
   bool active = false;
   bool released = false;
@@ -571,7 +599,10 @@ struct InstrumentNodeState {
   daw_audio_synth_state synth{};
   bool sustain = false;
   float expression = 1.0F;
+  NoteExpression performance{};  // instrument-wide bend, pressure and slide
+  float mod_wheel = 0.0F;
   uint64_t next_age = 1;
+  dsp::LfoClock lfo_clock{};  // free-running LFO: where a note with Retrigger off starts, at the unmodulated rate
   daw_audio_sampler_state sampler{};
   std::array<daw_audio_sample_zone, DAW_AUDIO_CORE_MAX_SAMPLE_ZONES> zones{};
   std::array<uint32_t, DAW_AUDIO_CORE_MAX_SAMPLE_ZONES> round_robin_cursors{};
@@ -1234,6 +1265,7 @@ void render_instrument_frame(
   InstrumentNodeState &instrument,
   const daw_audio_instrument_state_descriptor &descriptor,
   uint32_t sample_rate_hz,
+  double tempo_bpm,
   float *left_output,
   float *right_output);
 void render_sample_instrument_frame(
@@ -1390,6 +1422,9 @@ inline constexpr daw_audio_synth_state default_synth_state() {
     .lfo_enabled = 0, .lfo_waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .lfo_rate_hz = 5.0F,
     .lfo_pitch_cents = 0.0F, .lfo_filter_octaves = 0.0F, .lfo_amplitude = 0.0F, .lfo_pan = 0.0F,
     .output_gain = 0.8F, .output_pan = 0.0F, .filter_slope = DAW_AUDIO_SYNTH_FILTER_SLOPE_12_DB, .filter_highpass_hz = 20.0F, .oscillator_shape = {0.0F, 0.0F}, .hi_quality = 1,
+    .voice_mode = DAW_AUDIO_SYNTH_VOICE_MODE_POLY, .legato = 0, .free_running = 0, .glide_ms = 0.0F, .thickness = 0.5F, .spread = 0.5F, .strength = 0.5F, .drift = 0.0F,
+    .lfo_sync = 0, .lfo_division = 5, .lfo_free_running = 0, .velocity_floor = 0.0F, .mod_source = {}, .mod_destination = {}, .mod_amount = {},
+    .pitch_bend_range = 2.0F, .note_pitch_bend = 1, .transpose_semitones = 0.0F,
   };
 }
 
@@ -1697,7 +1732,10 @@ void visit_synth(daw_audio_synth_state &to, const daw_audio_synth_state &from, V
     &daw_audio_synth_state::amp_sustain, &daw_audio_synth_state::amp_release_ms, &daw_audio_synth_state::lfo_rate_hz,
     &daw_audio_synth_state::lfo_pitch_cents, &daw_audio_synth_state::lfo_filter_octaves, &daw_audio_synth_state::lfo_amplitude,
     &daw_audio_synth_state::lfo_pan, &daw_audio_synth_state::output_gain, &daw_audio_synth_state::output_pan,
-    &daw_audio_synth_state::filter_highpass_hz}, visit);
+    &daw_audio_synth_state::filter_highpass_hz, &daw_audio_synth_state::glide_ms, &daw_audio_synth_state::thickness,
+    &daw_audio_synth_state::spread, &daw_audio_synth_state::strength, &daw_audio_synth_state::drift,
+    &daw_audio_synth_state::velocity_floor, &daw_audio_synth_state::pitch_bend_range, &daw_audio_synth_state::transpose_semitones}, visit);
+  for (uint32_t index = 0; index < 3; ++index) visit(to.mod_amount[index], from.mod_amount[index]);
   for (uint32_t index = 0; index < 2; ++index) {
     visit(to.oscillators[index].level, from.oscillators[index].level);
     visit(to.oscillator_shape[index], from.oscillator_shape[index]);

@@ -1,0 +1,955 @@
+{
+ "name": "instruments-synth-play-audit",
+ "sequence": 149,
+ "createdAt": "2026-11-29T02:31:32.357Z",
+ "revert": [],
+ "watched": [],
+ "changes": [
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d a batch sent before a latency publication is re-offered on the published revision"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d a batch sent before a latency publication is re-offered on the published revision"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "starts play after a pending preview fails"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "starts play after a pending preview fails"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d a same-value release joining a parked unsent batch reaches native after the epoch applies"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d a same-value release joining a parked unsent batch reaches native after the epoch applies"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d the fuzz host reuses an unreclaimed asset identity across rollback and re-prepare without a capacity limit"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d the fuzz host reuses an unreclaimed asset identity across rollback and re-prepare without a capacity limit"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "a parked unsent batch moves with the ended domain and waits for a frame of the new epoch"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "a parked unsent batch moves with the ended domain and waits for a frame of the new epoch"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 2
+    },
+    "fails": [
+     "B6d restated adoption does not resend a batch a newer edit carries",
+     "B6d2 a restated adoption resends only the parameter a newer carrier left to an older batch"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 817,
+     "skip": 1,
+     "fail": 2
+    },
+    "fails": [
+     "B6d restated adoption does not resend a batch a newer edit carries",
+     "B6d2 a restated adoption resends only the parameter a newer carrier left to an older batch"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d3 deferred paused-preview maintenance does not dispose again after a failed pause"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d3 deferred paused-preview maintenance does not dispose again after a failed pause"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 718,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 717,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d3 a prepared resume disposed once its lookahead is accepted never runs the transport"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d3 a prepared resume disposed once its lookahead is accepted never runs the transport"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d4 a fresh start disposed once its lookahead is accepted never runs the transport"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "B6d4 a fresh start disposed once its lookahead is accepted never runs the transport"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-controller",
+    "judge"
+   ],
+   "old": {
+    "kind": "tests",
+    "exit": 0,
+    "counts": {
+     "pass": 718,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "appended": null
+   },
+   "new": {
+    "kind": "tests",
+    "exit": 0,
+    "counts": {
+     "pass": 717,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "appended": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 717,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "the internal parameter queue does not turn an invalid batch into proof"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 716,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "the internal parameter queue does not turn an invalid batch into proof"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-controller",
+    "judge"
+   ],
+   "old": {
+    "kind": "tests",
+    "exit": 0,
+    "counts": {
+     "pass": 752,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "appended": null
+   },
+   "new": {
+    "kind": "tests",
+    "exit": 0,
+    "counts": {
+     "pass": 751,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "appended": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:control",
+    "expect"
+   ],
+   "old": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 820,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 0,
+    "applied": 0,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 0
+    },
+    "fails": [],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:mutant",
+    "expect"
+   ],
+   "old": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 819,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "a parked unsent batch moves with the ended domain and waits for a frame of the new epoch"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   },
+   "new": {
+    "exit": 1,
+    "applied": 1,
+    "counts": {
+     "pass": 818,
+     "skip": 1,
+     "fail": 1
+    },
+    "fails": [
+     "a parked unsent batch moves with the ended domain and waits for a frame of the new epoch"
+    ],
+    "fuzz": null,
+    "rejection": null,
+    "tsErrors": null,
+    "matches": null,
+    "oracle": null
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "anchor",
+  "reason": "Synth voice modes, modulation and expression (instruments-synth-play b7d68baa on instruments-synth 6ff1bd54; hand record by direct audit, like instruments-web-audio-retirement-audit). One test is removed: 'synth-retrigger-equal-native-content' in src/lib/desktop/native-playback-controller.test.ts (commit 5d03e834, 'carry synth voice modes, glide and drift through the contract, host and compiler'). Why: it pinned that toggling the Synth's Retrig changed nothing the desktop engine renders (the native content was equal either way). S6 makes Retrig work natively: with Retrig off a voice starts its oscillators at a seeded phase (wire field free_running), so the content is intentionally no longer equal; the new behaviour is covered by the audio-core synth voice-mode ctests (daw-synth-voice-modes-*) and the S6 harness rows in tools/effects-harness (synth family). The leaf name appears in no arm's expect.fails and no gate's judge.fails (rg over expectations.json: 0 matches), so it killed no mutant. Pins moved, each only counts.pass - 1 with exit, skip, fail and the failing set unchanged (measured by the --bless --full run at b7d68baa, /tmp/fast-cert/isp-bless/live-measure.json): gates f-controller, rc1-g-controller (they run native-playback-controller.test.ts: 718 -> 717 and 752 -> 751 pass); 22 mutation arms whose witnesses run the whole native-playback-controller.test.ts (rc2:382:2:control, rc2:424:1:control, rc2:383:2:control, rc2:385:2:control, rc2:384:2:control, rc2:383:2:mutant, rc2:424:1:mutant, rc2:279:0:control, rc2:384:2:mutant, rc2:385:2:mutant, rc2:405:1:control, rc2:411:1:control, rc2:279:0:mutant, rc2:412:1:control, rc2:382:2:mutant, rc2:405:1:mutant, rc2:275:0:control, rc2:411:1:mutant, rc2:412:1:mutant, rc2:275:0:mutant, rc2:279:1:control, rc2:279:1:mutant): one pass fewer each. Not in this record: gate:x-wasm-artifact, which failed 'the shared graph fixtures execute through the bounded Wasm runner' once (native and Wasm output of one fixture differ by 9e-4 in either direction between runs; the same failure occurred on master during the fix-import-effect-params-version bless and passed alone), a nondeterministic read under investigation, not a change to record. Watched hashes and the other moved fields move with the next --bless --full.",
+  "expectationsSha256": "e1ac695381a7d466663ca90944b67fe0e820182b3f64452d062d01aa78f961bf"
+ }
+}

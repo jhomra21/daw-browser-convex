@@ -2,7 +2,7 @@ import { clamp } from './numeric'
 import { synthResonanceForOldQ } from './synth-filter'
 import { isJsonBoolean, isJsonNumber, isJsonObject, type JsonObject, type JsonValue } from './json-value'
 
-export const SYNTH_STATE_VERSION = 4
+export const SYNTH_STATE_VERSION = 7
 
 export const SYNTH_PARAMETER_LIMITS = {
   envelopeSeconds: { min: 0, max: 60 },
@@ -25,14 +25,46 @@ export const SYNTH_PARAMETER_LIMITS = {
   noiseLevel: { min: 0, max: 1 },
   gain: { min: 0, max: 1.5 },
   pan: { min: -1, max: 1 },
-  polyphony: { min: 1, max: 32 }, // the audio core holds 32 voices per instrument
+  polyphony: { min: 1, max: 32 }, // Voices: the audio core holds 32 voices per instrument, and a Stereo, Unison or Mono note takes 2 or 4 of them
+  lfoDivision: { min: 0, max: 15 }, // 2 bars down to a triplet 1/32 (AUTO_FILTER_LFO_DIVISIONS)
+  modulationAmount: { min: -1, max: 1 },
+  velocityToVolume: { min: 0, max: 1 },
+  transpose: { min: -48, max: 48 }, // semitones, Drift's Transpose
+  pitchBendRange: { min: 0, max: 48 }, // semitones a full pitch bend moves
+  glideMs: { min: 0, max: 5000 },
+  unit: { min: 0, max: 1 }, // Thickness, Spread, Strength and Drift
 }
 
 export type SynthWave = 'sine' | 'square' | 'sawtooth' | 'triangle'
 
+// The LFO's waves in Drift's order; a rising saw is Saw Up.
+export const SYNTH_LFO_WAVES = ['sine', 'triangle', 'sawUp', 'sawDown', 'square', 'sampleHold', 'wander'] as const
+
+export type SynthLfoWave = typeof SYNTH_LFO_WAVES[number]
+
+// The core's order (daw_audio_synth_mod_source). Modwheel is CC1; Pressure and Slide are channel plus per-note (MPE) values.
+export const SYNTH_MODULATION_SOURCES = ['env2', 'lfo', 'key', 'velocity', 'modwheel', 'pressure', 'slide'] as const
+
+export type SynthModulationSource = typeof SYNTH_MODULATION_SOURCES[number]
+
+// Cyc Env Rate is Drift's other destination: this synth has no cycling envelope.
+export const SYNTH_MODULATION_DESTINATIONS = [
+  'none', 'osc1Gain', 'osc1Shape', 'osc2Gain', 'osc2Detune', 'noiseGain', 'lpFrequency', 'lpResonance', 'hpFrequency', 'lfoRate', 'mainVolume',
+] as const
+
+export type SynthModulationDestination = typeof SYNTH_MODULATION_DESTINATIONS[number]
+
+export type SynthModulationSlot = {
+  source: SynthModulationSource
+  destination: SynthModulationDestination
+  amount: number // -1 to 1 (Drift's -100% to 100%)
+}
+
 export type SynthFilterMode = 'lowpass' | 'highpass' | 'bandpass' | 'notch'
 
 export type SynthFilterSlope = 12 | 24
+
+export type SynthVoiceMode = 'poly' | 'mono' | 'stereo' | 'unison'
 
 export type SynthOscillatorParams = {
   enabled: boolean
@@ -65,8 +97,11 @@ export type SynthFilterParams = {
 
 export type SynthLfoParams = {
   enabled: boolean
-  wave: SynthWave
+  wave: SynthLfoWave
   frequencyHz: number
+  sync: boolean // on: a division of the transport tempo instead of Rate
+  division: number
+  retrigger: boolean // on: every note starts the LFO at the same place; off: one LFO per instrument that runs on
   pitchCents: number
   filterOctaves: number
   amp: number
@@ -87,9 +122,21 @@ export type SynthParams = {
   noise: SynthNoiseParams
   gain: number
   pan: number
-  polyphony: number
-  retrigger: boolean
+  polyphony: number // Voices, counted in sub-voices
+  retrigger: boolean // off: oscillators start at a phase taken from the seed and the note instead of 0
   hiQuality: boolean // renders the oscillators at twice the sample rate
+  voiceMode: SynthVoiceMode
+  legato: boolean // Mono: a note over a held one changes its pitch and keeps the envelopes
+  glideMs: number // Mono with Legato: the slide to the new pitch, a constant time
+  thickness: number // Mono: level of the three extra voices of a note
+  spread: number // Stereo: how far the two voices of a note pan apart
+  strength: number // Unison: how far the four voices of a note detune apart
+  drift: number // how far each voice's pitch and filter cutoff wander
+  modulation: [SynthModulationSlot, SynthModulationSlot, SynthModulationSlot]
+  velocityToVolume: number // Vel > Vol: 1 plays velocity linearly, 0 ignores it
+  transpose: number // semitones, whole
+  notePitchBend: boolean // Note PB: a note's own (MPE) bend moves it, as well as the instrument's
+  pitchBendRange: number // PB Range: semitones a full bend moves, whole
 }
 
 export type SynthParamsInput = JsonValue
@@ -108,6 +155,18 @@ export type SynthParamsUpdate = {
   polyphony?: number
   retrigger?: boolean
   hiQuality?: boolean
+  voiceMode?: SynthVoiceMode
+  legato?: boolean
+  glideMs?: number
+  thickness?: number
+  spread?: number
+  strength?: number
+  drift?: number
+  modulation?: readonly [Partial<SynthModulationSlot>?, Partial<SynthModulationSlot>?, Partial<SynthModulationSlot>?]
+  velocityToVolume?: number
+  transpose?: number
+  notePitchBend?: boolean
+  pitchBendRange?: number
 }
 
 type LegacySynthParams = {
@@ -142,8 +201,20 @@ export const isSynthWave = (value: JsonValue): value is SynthWave => (
   value === 'sine' || value === 'square' || value === 'sawtooth' || value === 'triangle'
 )
 
+export const isSynthLfoWave = (value: JsonValue | undefined): value is SynthLfoWave => (
+  SYNTH_LFO_WAVES.some((wave) => wave === value)
+)
+
+const isModulationSource = (value: JsonValue | undefined): value is SynthModulationSource => SYNTH_MODULATION_SOURCES.some((source) => source === value)
+
+const isModulationDestination = (value: JsonValue | undefined): value is SynthModulationDestination => SYNTH_MODULATION_DESTINATIONS.some((destination) => destination === value)
+
 export const isSynthFilterMode = (value: JsonValue): value is SynthFilterMode => (
   value === 'lowpass' || value === 'highpass' || value === 'bandpass' || value === 'notch'
+)
+
+export const isSynthVoiceMode = (value: JsonValue | undefined): value is SynthVoiceMode => (
+  value === 'poly' || value === 'mono' || value === 'stereo' || value === 'unison'
 )
 
 export const createDefaultSynthParams = (): SynthParams => ({
@@ -164,13 +235,29 @@ export const createDefaultSynthParams = (): SynthParams => ({
     envelopeAmountOctaves: 0,
     envelope: { attackSec: 0.005, decaySec: 0.15, sustain: 0, releaseSec: 0.15 },
   },
-  lfo: { enabled: false, wave: 'sine', frequencyHz: 5, pitchCents: 0, filterOctaves: 0, amp: 0, pan: 0 },
+  lfo: { enabled: false, wave: 'sine', frequencyHz: 5, sync: false, division: 5, retrigger: true, pitchCents: 0, filterOctaves: 0, amp: 0, pan: 0 },
   noise: { enabled: false, level: 0.25 },
   gain: 0.8,
   pan: 0,
   polyphony: 16,
   retrigger: true,
   hiQuality: true,
+  voiceMode: 'poly',
+  legato: false,
+  glideMs: 0,
+  thickness: 0.5,
+  spread: 0.5,
+  strength: 0.5,
+  drift: 0,
+  modulation: [
+    { source: 'env2', destination: 'none', amount: 0 },
+    { source: 'env2', destination: 'none', amount: 0 },
+    { source: 'env2', destination: 'none', amount: 0 },
+  ],
+  velocityToVolume: 1,
+  transpose: 0,
+  notePitchBend: true,
+  pitchBendRange: 2,
 })
 
 const normalizeEnvelope = (input: JsonValue | undefined, defaults: SynthEnvelopeParams): SynthEnvelopeParams => {
@@ -198,12 +285,23 @@ const normalizeOscillator = (input: JsonValue | undefined, defaults: SynthOscill
   }
 }
 
+const normalizeModulationSlot = (input: JsonValue | undefined, defaults: SynthModulationSlot): SynthModulationSlot => {
+  const value = isJsonObject(input) ? input : {}
+
+  return {
+    source: isModulationSource(value.source) ? value.source : defaults.source,
+    destination: isModulationDestination(value.destination) ? value.destination : defaults.destination,
+    amount: number(value.amount, defaults.amount, SYNTH_PARAMETER_LIMITS.modulationAmount.min, SYNTH_PARAMETER_LIMITS.modulationAmount.max),
+  }
+}
+
 const normalizeV2SynthParams = (input: JsonObject): SynthParams => {
   const defaults = createDefaultSynthParams()
   const oscillators = Array.isArray(input.oscillators) ? input.oscillators : []
   const filterInput = isJsonObject(input.filter) ? input.filter : {}
   const lfoInput = isJsonObject(input.lfo) ? input.lfo : {}
   const noiseInput = isJsonObject(input.noise) ? input.noise : {}
+  const modulation = Array.isArray(input.modulation) ? input.modulation : []
 
   return {
     version: SYNTH_STATE_VERSION,
@@ -225,8 +323,11 @@ const normalizeV2SynthParams = (input: JsonObject): SynthParams => {
     },
     lfo: {
       enabled: isJsonBoolean(lfoInput.enabled) ? lfoInput.enabled : defaults.lfo.enabled,
-      wave: isSynthWave(lfoInput.wave) ? lfoInput.wave : defaults.lfo.wave,
+      wave: isSynthLfoWave(lfoInput.wave) ? lfoInput.wave : defaults.lfo.wave,
       frequencyHz: number(lfoInput.frequencyHz, defaults.lfo.frequencyHz, SYNTH_PARAMETER_LIMITS.lfoFrequencyHz.min, SYNTH_PARAMETER_LIMITS.lfoFrequencyHz.max),
+      sync: isJsonBoolean(lfoInput.sync) ? lfoInput.sync : defaults.lfo.sync,
+      division: integer(lfoInput.division, defaults.lfo.division, SYNTH_PARAMETER_LIMITS.lfoDivision.min, SYNTH_PARAMETER_LIMITS.lfoDivision.max),
+      retrigger: isJsonBoolean(lfoInput.retrigger) ? lfoInput.retrigger : defaults.lfo.retrigger,
       pitchCents: number(lfoInput.pitchCents, defaults.lfo.pitchCents, SYNTH_PARAMETER_LIMITS.lfoPitchCents.min, SYNTH_PARAMETER_LIMITS.lfoPitchCents.max),
       filterOctaves: number(lfoInput.filterOctaves, defaults.lfo.filterOctaves, SYNTH_PARAMETER_LIMITS.lfoFilterOctaves.min, SYNTH_PARAMETER_LIMITS.lfoFilterOctaves.max),
       amp: number(lfoInput.amp, defaults.lfo.amp, SYNTH_PARAMETER_LIMITS.lfoAmp.min, SYNTH_PARAMETER_LIMITS.lfoAmp.max),
@@ -241,6 +342,22 @@ const normalizeV2SynthParams = (input: JsonObject): SynthParams => {
     polyphony: integer(input.polyphony, defaults.polyphony, SYNTH_PARAMETER_LIMITS.polyphony.min, SYNTH_PARAMETER_LIMITS.polyphony.max),
     retrigger: isJsonBoolean(input.retrigger) ? input.retrigger : defaults.retrigger,
     hiQuality: isJsonBoolean(input.hiQuality) ? input.hiQuality : defaults.hiQuality,
+    voiceMode: isSynthVoiceMode(input.voiceMode) ? input.voiceMode : defaults.voiceMode,
+    legato: isJsonBoolean(input.legato) ? input.legato : defaults.legato,
+    glideMs: number(input.glideMs, defaults.glideMs, SYNTH_PARAMETER_LIMITS.glideMs.min, SYNTH_PARAMETER_LIMITS.glideMs.max),
+    thickness: number(input.thickness, defaults.thickness, SYNTH_PARAMETER_LIMITS.unit.min, SYNTH_PARAMETER_LIMITS.unit.max),
+    spread: number(input.spread, defaults.spread, SYNTH_PARAMETER_LIMITS.unit.min, SYNTH_PARAMETER_LIMITS.unit.max),
+    strength: number(input.strength, defaults.strength, SYNTH_PARAMETER_LIMITS.unit.min, SYNTH_PARAMETER_LIMITS.unit.max),
+    drift: number(input.drift, defaults.drift, SYNTH_PARAMETER_LIMITS.unit.min, SYNTH_PARAMETER_LIMITS.unit.max),
+    modulation: [
+      normalizeModulationSlot(modulation[0], defaults.modulation[0]),
+      normalizeModulationSlot(modulation[1], defaults.modulation[1]),
+      normalizeModulationSlot(modulation[2], defaults.modulation[2]),
+    ],
+    velocityToVolume: number(input.velocityToVolume, defaults.velocityToVolume, SYNTH_PARAMETER_LIMITS.velocityToVolume.min, SYNTH_PARAMETER_LIMITS.velocityToVolume.max),
+    transpose: integer(input.transpose, defaults.transpose, SYNTH_PARAMETER_LIMITS.transpose.min, SYNTH_PARAMETER_LIMITS.transpose.max),
+    notePitchBend: isJsonBoolean(input.notePitchBend) ? input.notePitchBend : defaults.notePitchBend,
+    pitchBendRange: integer(input.pitchBendRange, defaults.pitchBendRange, SYNTH_PARAMETER_LIMITS.pitchBendRange.min, SYNTH_PARAMETER_LIMITS.pitchBendRange.max),
   }
 }
 
@@ -292,7 +409,7 @@ const isCompleteSynthParams = (value: JsonObject): boolean => (
   && isCompleteSynthEnvelope(value.filter.envelope)
   && isJsonObject(value.lfo)
   && isJsonBoolean(value.lfo.enabled)
-  && isSynthWave(value.lfo.wave)
+  && isSynthLfoWave(value.lfo.wave)
   && isFiniteNumber(value.lfo.frequencyHz)
   && isFiniteNumber(value.lfo.pitchCents)
   && isFiniteNumber(value.lfo.filterOctaves)
@@ -304,6 +421,11 @@ const isCompleteSynthParams = (value: JsonObject): boolean => (
   && isFiniteNumber(value.polyphony)
   && isJsonBoolean(value.retrigger)
   && (value.hiQuality === undefined || isJsonBoolean(value.hiQuality))
+  && (value.voiceMode === undefined || isSynthVoiceMode(value.voiceMode))
+  && (value.legato === undefined || isJsonBoolean(value.legato))
+  && [value.glideMs, value.thickness, value.spread, value.strength, value.drift, value.velocityToVolume, value.transpose, value.pitchBendRange].every((field) => field === undefined || isFiniteNumber(field))
+  && (value.modulation === undefined || Array.isArray(value.modulation))
+  && (value.notePitchBend === undefined || isJsonBoolean(value.notePitchBend))
 )
 
 const isCompleteLegacySynthParams = (value: JsonObject): boolean => (
@@ -375,10 +497,46 @@ export const migrateSynthParamsV3 = (params: JsonValue): JsonValue => (
     ? {
       hiQuality: true,
       ...params,
-      version: SYNTH_STATE_VERSION,
+      version: 4,
       oscillators: params.oscillators.map((oscillator) => isJsonObject(oscillator) ? { morph: 0, ...oscillator } : oscillator),
     }
     : params
+)
+
+/** The v4 -> v5 step: Poly, no glide, no drift, so a stored project sounds as it did; the mode controls start at the defaults. */
+export const migrateSynthParamsV4 = (params: JsonValue): JsonValue => (
+  isJsonObject(params)
+    ? {
+      voiceMode: 'poly', legato: false, glideMs: 0, thickness: 0.5, spread: 0.5, strength: 0.5, drift: 0,
+      ...params,
+      version: 5,
+    }
+    : params
+)
+
+/**
+ * The v5 -> v6 step. Everything keeps its sound but one thing: the amp LFO is now a tremolo, 1 - amount x (0.5 + 0.5 x lfo), where it
+ * used to swing the level between 1 - amount and 1 + amount. A patch with LFO Amp > 0 therefore plays quieter (its peaks lose up to 6 dB
+ * and its mean level falls by half the amount); the owner chose to give no compensation. The LFO's rising saw is named Saw Up, and the
+ * LFO restarts per note at its Rate, as before; the matrix is empty and Vel > Vol stays at 100% (linear).
+ */
+export const migrateSynthParamsV5 = (params: JsonValue): JsonValue => (
+  isJsonObject(params)
+    ? {
+      velocityToVolume: 1,
+      modulation: [0, 1, 2].map(() => ({ source: 'env2', destination: 'none', amount: 0 })),
+      ...params,
+      version: 6,
+      lfo: isJsonObject(params.lfo)
+        ? { sync: false, division: 5, retrigger: true, ...params.lfo, wave: params.lfo.wave === 'sawtooth' ? 'sawUp' : params.lfo.wave }
+        : params.lfo,
+    }
+    : params
+)
+
+/** The v6 -> v7 step: no transposition, a 2 st PB Range with Note PB on, which is what a note without bend events always sounded like. */
+export const migrateSynthParamsV6 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) ? { transpose: 0, notePitchBend: true, pitchBendRange: 2, ...params, version: SYNTH_STATE_VERSION } : params
 )
 
 export const mergeSynthParams = (current: SynthParams, update: SynthParamsUpdate): SynthParams => {
@@ -403,6 +561,18 @@ export const mergeSynthParams = (current: SynthParams, update: SynthParamsUpdate
     polyphony: update.polyphony ?? base.polyphony,
     retrigger: update.retrigger ?? base.retrigger,
     hiQuality: update.hiQuality ?? base.hiQuality,
+    voiceMode: update.voiceMode ?? base.voiceMode,
+    legato: update.legato ?? base.legato,
+    glideMs: update.glideMs ?? base.glideMs,
+    thickness: update.thickness ?? base.thickness,
+    spread: update.spread ?? base.spread,
+    strength: update.strength ?? base.strength,
+    drift: update.drift ?? base.drift,
+    modulation: base.modulation.map((slot, index) => ({ ...slot, ...update.modulation?.[index] })),
+    velocityToVolume: update.velocityToVolume ?? base.velocityToVolume,
+    transpose: update.transpose ?? base.transpose,
+    notePitchBend: update.notePitchBend ?? base.notePitchBend,
+    pitchBendRange: update.pitchBendRange ?? base.pitchBendRange,
   })
 }
 

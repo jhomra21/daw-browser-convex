@@ -52,6 +52,7 @@ const createNative = (state: { available: boolean }) => {
       stop: (handle: NativeLiveMidiNoteHandle, force?: boolean) => {
         calls.push({ kind: 'stop', trackId: handle.trackId, pitch: handle.pitch, force })
       },
+      expression: () => undefined,
       subscribeReset: (listener: () => void) => {
         resetListeners.add(listener)
 
@@ -83,6 +84,7 @@ const createPortable = () => {
       stop: (handle: PortableLiveNoteHandle, force?: boolean) => {
         calls.push({ kind: 'stop', trackId: handle.trackId, pitch: handle.pitch, force })
       },
+      expression: () => undefined,
     },
   }
 }

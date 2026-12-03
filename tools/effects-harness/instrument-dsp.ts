@@ -51,6 +51,21 @@ export const peakFrequencyHz = (signal: Float32Array, rate: number, from: number
   return (peak + 0.5 * (left - right) / (left - 2 * middle + right)) * rate / size
 }
 
+/** Frequencies of the spectral peaks within 30 dB of the strongest, each refined by a parabola through the log power of its neighbours. */
+export const spectralPeaksHz = (signal: Float32Array, rate: number, from: number, size: number) => {
+  const power = powerBins(signal, from, size)
+  const floor = power.reduce((largest, value) => Math.max(largest, value), 0) * 1e-3
+  const peaks: number[] = []
+
+  for (let bin = 2; bin < power.length - 2; bin += 1) {
+    if (power[bin] < floor || power[bin] < power[bin - 1] || power[bin] <= power[bin + 1]) continue
+    const [left, middle, right] = [bin - 1, bin, bin + 1].map((neighbour) => Math.log(power[neighbour]))
+    peaks.push((bin + 0.5 * (left - right) / (left - 2 * middle + right)) * rate / size)
+  }
+
+  return peaks
+}
+
 /** Strongest spectral line outside the main lobe of the tone at `toneHz`, relative to the tone's own peak, in dB. */
 export const worstSpurDb = (signal: Float32Array, toneHz: number, rate: number, from: number, size: number) => {
   const power = powerBins(signal, from, size)

@@ -148,6 +148,10 @@ test('projects timeline, expression, and automation authorities into stable fram
     { frame: frameAt(expectedNotes[0]?.startSec ?? 0), sequence: 3, type: 'note-on', target: { kind: 'instrument', trackId: 'track-a' }, noteId: 1, pitch: 60, velocity: 0.7 },
     { frame: frameAt(expectedNotes[0]?.endSec ?? 0), sequence: 5, type: 'note-off', target: { kind: 'instrument', trackId: 'track-a' }, noteId: 1, pitch: 60 },
   ])
+  // CC 1 is the mod wheel too: the same controller that drives the mapped volume moves the synth's Modwheel source.
+  expect(schedule.events.filter((event) => event.type === 'instrument-expression')).toEqual([
+    { frame: 48_000, sequence: 6, type: 'instrument-expression', target: { kind: 'instrument', trackId: 'track-a' }, expression: 'mod-wheel', noteId: 0, value: 0.5 },
+  ])
   expect(schedule.events.filter((event) => event.type.startsWith('parameter'))).toEqual([
     {
       frame: frameAt(expectedAutomation[0]?.timeSec ?? 0),
@@ -176,7 +180,7 @@ test('projects timeline, expression, and automation authorities into stable fram
     },
     {
       frame: frameAt(expectedExpression[1]?.timeSec ?? 0),
-      sequence: 6,
+      sequence: 7,
       type: 'parameter-restore',
       target: { kind: 'parameter', scope: 'track', trackId: 'track-a', parameterId: 'mixer.gain' },
       value: expectedExpression[1]?.value,
@@ -355,3 +359,48 @@ test('W-R5 a loop pass keeps its note ids in a compile from a later seam with th
     .toEqual({ spanning: true, fourth: true, distinct: true })
 })
 
+// A bend held when the loop jumps back must not carry into the next pass (and a pass starting inside the bend starts bent).
+const bendTrack: RuntimeTrack = {
+  ...track,
+  clips: [{
+    ...track.clips[0]!,
+    duration: 4,
+    midi: { wave: 'sine', notes: [{ id: 'held', beat: 0, length: 4, pitch: 60, velocity: 0.7 }], pitchBends: [{ id: 'bend', beat: 0.5, value: 0.75 }] },
+  }],
+}
+
+const bends = (events: readonly { type: string }[]) => events.flatMap((event) => (
+  'expression' in event && 'frame' in event && 'value' in event && 'noteId' in event && event.type === 'instrument-expression'
+    ? [[event.frame, event.noteId, event.expression, event.value]] : []
+))
+
+test('a loop pass returns the instrument-wide bend to rest at its end, before the next pass bends again', () => {
+  const schedule = compilePortableFrameSchedule({
+    ...input, tracks: [bendTrack], automationEnvelopes: [], rangeEndSec: 2, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 1 },
+  })
+
+  expect(bends(schedule.events)).toEqual([
+    [24_000, 0, 'pitch-bend', 0.75],
+    [48_000, 0, 'pitch-bend', 0],
+    [72_000, 0, 'pitch-bend', 0.75],
+    [96_000, 0, 'pitch-bend', 0],
+  ])
+})
+
+test('a window that starts inside a held bend is seeded with it, and a note held into the window gets its own seed', () => {
+  const memberTrack: RuntimeTrack = {
+    ...bendTrack,
+    clips: [{
+      ...bendTrack.clips[0]!,
+      midi: { ...bendTrack.clips[0]!.midi!, notes: [{ id: 'held', beat: 0, length: 4, pitch: 60, velocity: 0.7, channel: 2 }], pitchBends: [{ id: 'own', beat: 1, value: -0.5, channel: 2 }, { id: 'all', beat: 1, value: 0.75 }] },
+    }],
+  }
+
+  const compileWindow = createPortableFrameScheduleWindowCompiler({ ...input, tracks: [memberTrack], automationEnvelopes: [] })
+  const events = compileWindow({ timeOrigin: { timelineSec: 0, frame: 0 }, rangeStartFrame: 96_000, rangeEndFrame: 144_000 }).events
+
+  const held = events.find((event) => event.type === 'note-on')?.noteId
+
+  expect(events.map((event) => event.type)).toEqual(['note-on', 'instrument-expression', 'instrument-expression'])
+  expect(bends(events)).toEqual([[96_000, held, 'pitch-bend', -0.5], [96_000, 0, 'pitch-bend', 0.75]])
+})

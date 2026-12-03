@@ -5,7 +5,7 @@ namespace daw::audio_core_internal {
 bool valid_synth_state(const daw_audio_synth_state &state) {
   if (state.version != 1 || state.seed == 0 || state.noise_enabled > 1 || state.filter_enabled > 1
     || state.filter_mode > DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH || state.filter_slope > DAW_AUDIO_SYNTH_FILTER_SLOPE_24_DB || state.hi_quality > 1 || state.lfo_enabled > 1
-    || state.lfo_waveform > DAW_AUDIO_SYNTH_WAVEFORM_TRIANGLE
+    || state.lfo_waveform > DAW_AUDIO_SYNTH_LFO_WANDER || state.lfo_sync > 1 || state.lfo_free_running > 1 || state.lfo_division >= daw::audio_core::dsp::kLfoDivisionCount
     || !std::isfinite(state.noise_level) || state.noise_level < 0.0F || state.noise_level > 1.0F
     || !std::isfinite(state.filter_cutoff_hz) || state.filter_cutoff_hz < 20.0F || state.filter_cutoff_hz > 20000.0F
     || !std::isfinite(state.filter_resonance) || state.filter_resonance < 0.0F || state.filter_resonance > 1.0F
@@ -33,6 +33,18 @@ bool valid_synth_state(const daw_audio_synth_state &state) {
       || oscillator.octave < -3 || oscillator.octave > 3 || oscillator.semitone < -12 || oscillator.semitone > 12
       || !std::isfinite(oscillator.detune_cents) || oscillator.detune_cents < -100.0F || oscillator.detune_cents > 100.0F) return false;
   }
+  if (state.voice_mode > DAW_AUDIO_SYNTH_VOICE_MODE_UNISON || state.legato > 1 || state.free_running > 1
+    || !std::isfinite(state.glide_ms) || state.glide_ms < 0.0F || state.glide_ms > 5000.0F) return false;
+  for (const float unit : {state.thickness, state.spread, state.strength, state.drift}) {
+    if (!std::isfinite(unit) || unit < 0.0F || unit > 1.0F) return false;
+  }
+  if (!std::isfinite(state.velocity_floor) || state.velocity_floor < 0.0F || state.velocity_floor > 1.0F) return false;
+  for (uint32_t slot = 0; slot < 3; ++slot) {
+    if (state.mod_source[slot] > DAW_AUDIO_SYNTH_MOD_SOURCE_SLIDE || state.mod_destination[slot] > DAW_AUDIO_SYNTH_MOD_DESTINATION_MAIN_VOLUME
+      || !std::isfinite(state.mod_amount[slot]) || state.mod_amount[slot] < -1.0F || state.mod_amount[slot] > 1.0F) return false;
+  }
+  if (!std::isfinite(state.pitch_bend_range) || state.pitch_bend_range < 0.0F || state.pitch_bend_range > 48.0F || state.note_pitch_bend > 1
+    || !std::isfinite(state.transpose_semitones) || state.transpose_semitones < -48.0F || state.transpose_semitones > 48.0F) return false;
   for (const float shape : state.oscillator_shape) {
     if (!std::isfinite(shape) || shape < 0.0F || shape > 1.0F) return false;
   }

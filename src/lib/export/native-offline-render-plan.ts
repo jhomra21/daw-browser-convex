@@ -11,6 +11,7 @@ import {
   serializeNativeGraph,
   serializeNativeInstrumentStates,
   serializeNativeScheduleWindow,
+  type NativeInstrumentEvent,
   type NativeOfflineMappedAsset,
   type NativeHostPcmAsset,
   type NativeOfflineRenderPlan,
@@ -420,20 +421,27 @@ export const compileNativeOfflineRenderPlan = (input: {
     totalFrames,
   )
 
-  const noteEvents = schedule.events.filter((event): event is Extract<typeof event, { type: 'note-on' | 'note-off' }> => (
-    event.type === 'note-on' || event.type === 'note-off'
-  ))
+  const instrumentEvents = schedule.events.flatMap((event): NativeInstrumentEvent[] => {
+    if (event.type === 'instrument-expression') {
+      return [{
+        nodeId: event.target.trackId, noteId: event.noteId, sequence: event.sequence, frameOffset: event.frame,
+        type: event.expression, channel: 0, note: 0, value: event.value,
+      }]
+    }
 
-  const instrumentEvents = noteEvents.map((event) => ({
-    nodeId: event.target.trackId,
-    noteId: event.noteId,
-    sequence: event.sequence,
-    frameOffset: event.frame,
-    type: event.type,
-    channel: 0,
-    note: event.pitch,
-    value: event.type === 'note-on' ? event.velocity : 0,
-  }))
+    if (event.type !== 'note-on' && event.type !== 'note-off') return []
+
+    return [{
+      nodeId: event.target.trackId,
+      noteId: event.noteId,
+      sequence: event.sequence,
+      frameOffset: event.frame,
+      type: event.type,
+      channel: 0,
+      note: event.pitch,
+      value: event.type === 'note-on' ? event.velocity : 0,
+    }]
+  })
 
   const sampleSourceEvents = nativeSnapshot.events.filter((event) => event.startFrame < totalFrames)
   const scheduleWindows: Array<Uint8Array> = []

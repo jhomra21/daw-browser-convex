@@ -84,8 +84,17 @@ const synthOscillatorValidator = v.object({
   morph: v.number(),
 });
 
+const synthModulationSlotValidator = v.object({
+  source: v.union(v.literal("env2"), v.literal("lfo"), v.literal("key"), v.literal("velocity"), v.literal("modwheel"), v.literal("pressure"), v.literal("slide")),
+  destination: v.union(
+    v.literal("none"), v.literal("osc1Gain"), v.literal("osc1Shape"), v.literal("osc2Gain"), v.literal("osc2Detune"), v.literal("noiseGain"),
+    v.literal("lpFrequency"), v.literal("lpResonance"), v.literal("hpFrequency"), v.literal("lfoRate"), v.literal("mainVolume"),
+  ),
+  amount: v.number(),
+});
+
 export const synthParamsValidator = v.object({
-  version: v.literal(4),
+  version: v.literal(7),
   oscillators: v.array(synthOscillatorValidator),
   ampEnvelope: synthEnvelopeValidator,
   filter: v.object({
@@ -101,8 +110,11 @@ export const synthParamsValidator = v.object({
   }),
   lfo: v.object({
     enabled: v.boolean(),
-    wave: synthWaveValidator,
+    wave: v.union(v.literal("sine"), v.literal("triangle"), v.literal("sawUp"), v.literal("sawDown"), v.literal("square"), v.literal("sampleHold"), v.literal("wander")),
     frequencyHz: v.number(),
+    sync: v.boolean(),
+    division: v.number(),
+    retrigger: v.boolean(),
     pitchCents: v.number(),
     filterOctaves: v.number(),
     amp: v.number(),
@@ -117,6 +129,18 @@ export const synthParamsValidator = v.object({
   polyphony: v.number(),
   retrigger: v.boolean(),
   hiQuality: v.boolean(),
+  voiceMode: v.union(v.literal("poly"), v.literal("mono"), v.literal("stereo"), v.literal("unison")),
+  legato: v.boolean(),
+  glideMs: v.number(),
+  thickness: v.number(),
+  spread: v.number(),
+  strength: v.number(),
+  drift: v.number(),
+  modulation: v.array(synthModulationSlotValidator),
+  velocityToVolume: v.number(),
+  transpose: v.number(),
+  notePitchBend: v.boolean(),
+  pitchBendRange: v.number(),
 });
 
 export const legacySynthParamsValidator = v.object({

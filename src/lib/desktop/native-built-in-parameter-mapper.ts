@@ -168,7 +168,6 @@ const splitSynthLiveFields = (params: Extract<TrackInstrumentParams, { kind: 'sy
 // published configuration to follow.
 export const isLiveEventOnlyInstrumentChange = (from: TrackInstrumentParams, to: TrackInstrumentParams) =>
   from.kind === 'synth' && to.kind === 'synth' && from.instanceId === to.instanceId
-  && from.params.retrigger === to.params.retrigger
   && JSON.stringify(splitSynthLiveFields(from.params).state) === JSON.stringify(splitSynthLiveFields(to.params).state)
 
 const mapInstrument = (payload: EffectChange<'instrument'>) => {

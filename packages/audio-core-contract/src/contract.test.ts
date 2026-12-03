@@ -278,13 +278,52 @@ test('synth instrument codec emits the fixed native default profile', () => {
     parameterTargets: [{ id: 'synth.outputGain', target: 1 }],
   }, () => 0n)
 
-  expect(binary.state.byteLength).toBe(176)
+  expect(binary.state.byteLength).toBe(272)
   const view = new DataView(binary.state.buffer)
   expect(view.getUint32(0, true)).toBe(1)
   expect(view.getFloat32(72, true)).toBe(20_000)
   expect(view.getFloat32(116, true)).toBe(60_000)
   expect(view.getFloat32(148, true)).toBe(1)
   expect([view.getFloat32(164, true), view.getFloat32(168, true), view.getUint32(172, true)]).toEqual([0, 0, 0])
+  // The words of the S7 and S9 fields: an LFO that restarts per note and Vel > Vol at 100% are the zero words.
+  expect(Array.from({ length: 13 }, (_, index) => view.getUint32(208 + index * 4, true))).toEqual(Array.from({ length: 13 }, () => 0))
+  // And the S8 words: a 2 st PB Range with Note PB on and no transposition, the sound of a note without bend events.
+  expect([view.getFloat32(260, true), view.getUint32(264, true), view.getFloat32(268, true)]).toEqual([2, 1, 0])
+})
+
+test('synth instrument codec carries PB Range, Note PB and Transpose in its last 12 bytes, and the new matrix sources', () => {
+  const binary = encodeAudioCoreInstrumentState({
+    version: 1,
+    kind: 'synth',
+    voiceCapacity: 2,
+    outputLayout: 'stereo',
+    pitchBendRange: 12, notePitchBend: false, transpose: -7,
+    modulation: [{ source: 4, destination: 6, amount: 1 }, { source: 5, destination: 2, amount: -0.5 }, { source: 6, destination: 10, amount: 0.75 }],
+    parameterTargets: [],
+  }, () => 0n)
+
+  const view = new DataView(binary.state.buffer)
+  expect([view.getFloat32(260, true), view.getUint32(264, true), view.getFloat32(268, true)]).toEqual([12, 0, -7])
+  expect([224, 228, 232].map(offset => view.getUint32(offset, true))).toEqual([4, 5, 6])
+})
+
+test('synth instrument codec carries the LFO sync, retrigger, Vel > Vol and the three matrix slots in its last 52 bytes', () => {
+  const binary = encodeAudioCoreInstrumentState({
+    version: 1,
+    kind: 'synth',
+    voiceCapacity: 2,
+    outputLayout: 'stereo',
+    lfoWaveform: 6, lfoSync: true, lfoDivision: 9, lfoRetrigger: false, velocityToVolume: 0.25,
+    modulation: [{ source: 3, destination: 6, amount: 1 }, { source: 1, destination: 9, amount: -0.5 }, { source: 2, destination: 10, amount: 0.75 }],
+    parameterTargets: [],
+  }, () => 0n)
+
+  const view = new DataView(binary.state.buffer)
+  expect(view.getUint32(124, true)).toBe(6)
+  expect([208, 212, 216].map(offset => view.getUint32(offset, true))).toEqual([1, 9, 1])
+  expect(view.getFloat32(220, true)).toBe(0.75) // the core's word is the part of the level velocity does not move
+  expect([224, 228, 232, 236, 240, 244].map(offset => view.getUint32(offset, true))).toEqual([3, 1, 2, 6, 9, 10])
+  expect([248, 252, 256].map(offset => view.getFloat32(offset, true))).toEqual([1, -0.5, 0.75])
 })
 
 test('synth instrument codec carries each oscillator Shape and Hi-Quality in its last three words', () => {
@@ -297,15 +336,20 @@ test('synth instrument codec carries each oscillator Shape and Hi-Quality in its
     outputLayout: 'stereo',
     oscillators: [{ ...oscillator, morph: 0.25 }, { ...oscillator, morph: 1 }],
     hiQuality: true,
+    voiceMode: 3, legato: true, retrigger: false, glideMs: 120, thickness: 0.25, spread: 0.75, strength: 0.5, drift: 0.5,
     noiseEnabled: false, noiseLevel: 0, filterEnabled: false, filterMode: 0, filterSlope: 0, filterCutoffHz: 4000, filterResonance: 0, filterHighpassHz: 20,
     filterKeyTracking: 0, filterEnvelopeAmountOctaves: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0,
     ampAttackMs: 0, ampDecayMs: 0, ampSustain: 0.8, ampReleaseMs: 1, lfoEnabled: false, lfoWaveform: 0, lfoRateHz: 1,
     lfoPitchCents: 0, lfoFilterOctaves: 0, lfoAmplitude: 0, lfoPan: 0, outputGain: 0.8, outputPan: 0,
+    lfoSync: false, lfoDivision: 5, lfoRetrigger: true, velocityToVolume: 1, pitchBendRange: 2, notePitchBend: true, transpose: 0,
+    modulation: [{ source: 0, destination: 0, amount: 0 }, { source: 0, destination: 0, amount: 0 }, { source: 0, destination: 0, amount: 0 }],
     parameterTargets: [],
   }, () => 0n)
 
   const view = new DataView(binary.state.buffer)
   expect([view.getFloat32(164, true), view.getFloat32(168, true), view.getUint32(172, true)]).toEqual([0.25, 1, 1])
+  expect([176, 180, 184].map(offset => view.getUint32(offset, true))).toEqual([3, 1, 1])
+  expect([188, 192, 196, 200, 204].map(offset => view.getFloat32(offset, true))).toEqual([120, 0.25, 0.75, 0.5, 0.5])
 })
 
 test('utility parameter metadata matches the supported worklet AudioParams', () => {

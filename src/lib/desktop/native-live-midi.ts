@@ -1,6 +1,7 @@
 import { serializeNativeInstrumentEvents } from "@daw-browser/audio-engine/native-host-wire"
 import type { NativeInstrumentEvent } from "@daw-browser/audio-engine/native-host-wire"
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
+import { portableExpressionValueValid, type PortableExpressionKind } from "@daw-browser/audio-engine/portable-frame-scheduling"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 import type { DesktopBridge } from "~/types/desktop-bridge"
 
@@ -215,6 +216,32 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
       liveNoteReadiness.set(noteId, readiness)
 
       return { backend: "native", trackId: note.trackId, pitch: note.pitch, noteId }
+    },
+    // Moves the instrument, or one live note (`note`), like a hardware wheel or pressure. A note still waiting for the host
+    // gets it after its note-on; a note the host no longer sounds ignores it.
+    sendExpression: (expression: {
+      trackId: string
+      kind: PortableExpressionKind
+      value: number
+      note?: NativeLiveMidiNoteHandle
+      songSec?: number
+    }) => {
+      if (!host.bridge || !portableExpressionValueValid(expression.kind, expression.value)) return
+      const pending = expression.note ? liveNoteReadiness.get(expression.note.noteId)?.promise : undefined
+
+      const send = () => queueLiveInstrumentEvent({
+        nodeId: expression.trackId,
+        noteId: expression.note?.noteId ?? 0,
+        sequence: nextLiveEventSequence++,
+        frameOffset: hostFrame(expression.songSec),
+        type: expression.kind,
+        channel: 0,
+        note: 0,
+        value: expression.value,
+      })
+
+      if (pending) void pending.then(send)
+      else void send()
     },
     releaseNote: (handle: NativeLiveMidiNoteHandle, force = false, songSec?: number) => {
       if (handle.backend !== "native" || !host.bridge) return

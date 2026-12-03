@@ -11,7 +11,7 @@ import type {
   NativeSourceEvent,
   NativeVstAutomationSegment,
 } from "@daw-browser/audio-engine/native-host-wire"
-import { createPortableFrameScheduleWindowCompiler } from "~/lib/portable-frame-schedule"
+import { createPortableFrameScheduleWindowCompiler, eventPriorityAtFrame } from "~/lib/portable-frame-schedule"
 import {
   nativeProcessorAutomationEventsForSchedule,
   nativeProcessorAutomationEventsWithRampEnds,
@@ -638,10 +638,11 @@ const buildNativeScheduleCoordinator = (input: {
       }
 
       const scheduledEvents = schedule.events
-        .filter((event) => event.type === "note-on" || event.type === "note-off")
+        .filter((event) => event.type === "note-on" || event.type === "note-off" || event.type === "instrument-expression")
         .toSorted((left, right) => (
           left.frame - right.frame
-            || (left.type === right.type ? left.sequence - right.sequence : left.type === "note-off" ? -1 : 1)
+            || eventPriorityAtFrame(left) - eventPriorityAtFrame(right)
+            || left.sequence - right.sequence
         ))
 
       for (const event of scheduledEvents) {
@@ -652,6 +653,23 @@ const buildNativeScheduleCoordinator = (input: {
         const nativeNoteId = loop && Number.isSafeInteger(event.noteId + slice.iteration * 0x1_0000_0000)
           ? event.noteId + slice.iteration * 0x1_0000_0000
           : event.noteId
+
+        if (event.type === "instrument-expression") {
+          // A note's own expression travels with the note: it is dropped when the note is not sounding on this ledger.
+          if (event.noteId !== 0 && !noteIsActive(noteKey)) continue
+          instrumentEvents.push({
+            nodeId: event.target.trackId,
+            noteId: event.noteId === 0 ? 0 : nativeNoteId,
+            sequence: nextSequence + instrumentEvents.length,
+            frameOffset: event.frame,
+            type: event.expression,
+            channel: 0,
+            note: 0,
+            value: event.value,
+          })
+          instrumentEventKeys.push("")
+          continue
+        }
 
         const noteEvent: NativeInstrumentEvent = {
           nodeId: event.target.trackId,
@@ -933,7 +951,7 @@ const buildNativeScheduleCoordinator = (input: {
           if (event.type === "note-on") {
             preflightLedgers.activeNoteIds.set(noteKey, { pitch: event.note, velocity: event.value })
             activeByNode.set(event.nodeId, (activeByNode.get(event.nodeId) ?? 0) + 1)
-          } else {
+          } else if (event.type === "note-off") {
             if (preflightLedgers.activeNoteIds.delete(noteKey)) {
               const active = (activeByNode.get(event.nodeId) ?? 1) - 1
 

@@ -10,7 +10,9 @@ import {
 } from '../../audio-core-contract/src/index'
 import { defaultDecodedAudioPageFrames } from '@daw-browser/shared'
 import { audioCoreWasmAbiVersion } from '../../audio-core-wasm/src/index'
-import { isPortableFrameSchedule, type PortableFrameSchedule } from './portable-frame-scheduling'
+import {
+  isPortableExpressionKind, isPortableFrameSchedule, portableExpressionValueValid, type PortableExpressionKind, type PortableFrameSchedule,
+} from './portable-frame-scheduling'
 
 export const portableWasmProtocolVersion = 2
 export const portableWasmMaxPendingEvents = 256
@@ -146,7 +148,7 @@ export type PortableWasmInstrumentEvent = {
   // The audio context frame the event plays at: one already gone plays at the start of the next block, and one past it is
   // held by the host until the block that contains it.
   frame: number
-  type: 'note-on' | 'note-off' | 'sustain' | 'expression' | 'parameter'
+  type: 'note-on' | 'note-off' | 'sustain' | 'expression' | 'parameter' | PortableExpressionKind
   channel: number
   note: number
   value: number
@@ -221,14 +223,15 @@ const isUtilityState = <Value>(value: Value): value is Value & UtilityProcessorS
 const isInstrumentEvent = <Value>(value: Value): value is Value & PortableWasmInstrumentEvent =>
   isRecord(value)
   && isProtocolString(value.nodeId) && value.nodeId.length > 0
-  && isPositiveInteger(value.noteId)
   && isPositiveInteger(value.sequence)
   && isProtocolNumber(value.frame) && Number.isSafeInteger(value.frame) && value.frame >= 0
-  && (value.type === 'note-on' || value.type === 'note-off' || value.type === 'sustain' || value.type === 'expression' || value.type === 'parameter')
+  && (value.type === 'note-on' || value.type === 'note-off' || value.type === 'sustain' || value.type === 'expression' || value.type === 'parameter'
+    || isPortableExpressionKind(value.type))
+  && (isPositiveInteger(value.noteId) || isProtocolNumber(value.noteId) && value.noteId === 0 && isPortableExpressionKind(value.type))
   && isProtocolNumber(value.channel) && Number.isInteger(value.channel) && value.channel >= 0 && value.channel <= 15
   && isProtocolNumber(value.note) && Number.isInteger(value.note) && value.note >= 0 && value.note <= 127
   && isProtocolNumber(value.value) && Number.isFinite(value.value)
-  && (value.type === 'parameter' || value.value >= 0 && value.value <= 1)
+  && (isPortableExpressionKind(value.type) ? portableExpressionValueValid(value.type, value.value) : value.type === 'parameter' || value.value >= 0 && value.value <= 1)
 
 const isSampleSourceEvent = <Value>(value: Value): value is Value & AudioCoreSampleSourceEventDto =>
   isRecord(value)

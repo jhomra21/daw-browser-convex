@@ -94,8 +94,10 @@ const colorAt = (index: number): ThirtyTrackColor => {
   return color
 }
 
+const emptyModulationSlot = z.object({ source: z.literal("env2"), destination: z.literal("none"), amount: z.literal(0) }).strict()
+
 const synthParamsSchema = z.object({
-  version: z.literal(4),
+  version: z.literal(7),
   oscillators: z.tuple([
     z.object({ enabled: z.literal(true), wave: z.literal("sawtooth"), octave: z.literal(0), semitone: z.literal(0), detuneCents: z.literal(-7), level: z.literal(0.7), morph: z.literal(0) }).strict(),
     z.object({ enabled: z.literal(true), wave: z.literal("sawtooth"), octave: z.literal(0), semitone: z.literal(0), detuneCents: z.literal(7), level: z.literal(0.45), morph: z.literal(0) }).strict(),
@@ -116,6 +118,9 @@ const synthParamsSchema = z.object({
     enabled: z.literal(false),
     wave: z.literal("sine"),
     frequencyHz: z.literal(5),
+    sync: z.literal(false),
+    division: z.literal(5),
+    retrigger: z.literal(true),
     pitchCents: z.literal(0),
     filterOctaves: z.literal(0),
     amp: z.literal(0),
@@ -127,6 +132,18 @@ const synthParamsSchema = z.object({
   polyphony: z.literal(1),
   retrigger: z.literal(true),
   hiQuality: z.literal(true),
+  voiceMode: z.literal("poly"),
+  legato: z.literal(false),
+  glideMs: z.literal(0),
+  thickness: z.literal(0.5),
+  spread: z.literal(0.5),
+  strength: z.literal(0.5),
+  drift: z.literal(0),
+  modulation: z.tuple([emptyModulationSlot, emptyModulationSlot, emptyModulationSlot]),
+  velocityToVolume: z.literal(1),
+  transpose: z.literal(0),
+  notePitchBend: z.literal(true),
+  pitchBendRange: z.literal(2),
 }).strict()
 
 const saturatorParamsSchema = z.object({

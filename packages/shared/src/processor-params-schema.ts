@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SYNTH_LFO_WAVES, SYNTH_MODULATION_DESTINATIONS, SYNTH_MODULATION_SOURCES } from './synth-params'
 
 const finiteNumber = z.number().finite()
 const identifier = z.string().min(1)
@@ -172,8 +173,12 @@ const synthEnvelope = z.object({
   attackSec: finiteNumber, decaySec: finiteNumber, sustain: finiteNumber, releaseSec: finiteNumber,
 }).strict()
 
+const synthModulationSlot = z.object({
+  source: z.enum(SYNTH_MODULATION_SOURCES), destination: z.enum(SYNTH_MODULATION_DESTINATIONS), amount: finiteNumber,
+}).strict()
+
 const synth = z.object({
-  version: z.literal(4),
+  version: z.literal(7),
   oscillators: z.tuple([
     z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber, morph: finiteNumber }).strict(),
     z.object({ enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']), octave: finiteNumber, semitone: finiteNumber, detuneCents: finiteNumber, level: finiteNumber, morph: finiteNumber }).strict(),
@@ -185,12 +190,16 @@ const synth = z.object({
     envelopeAmountOctaves: finiteNumber, envelope: synthEnvelope,
   }).strict(),
   lfo: z.object({
-    enabled: z.boolean(), wave: z.enum(['sine', 'square', 'sawtooth', 'triangle']),
-    frequencyHz: finiteNumber, pitchCents: finiteNumber, filterOctaves: finiteNumber,
+    enabled: z.boolean(), wave: z.enum(SYNTH_LFO_WAVES),
+    frequencyHz: finiteNumber, sync: z.boolean(), division: finiteNumber, retrigger: z.boolean(), pitchCents: finiteNumber, filterOctaves: finiteNumber,
     amp: finiteNumber, pan: finiteNumber,
   }).strict(),
   noise: z.object({ enabled: z.boolean(), level: finiteNumber }).strict(),
   gain: finiteNumber, pan: finiteNumber, polyphony: finiteNumber, retrigger: z.boolean(), hiQuality: z.boolean(),
+  voiceMode: z.enum(['poly', 'mono', 'stereo', 'unison']), legato: z.boolean(), glideMs: finiteNumber,
+  thickness: finiteNumber, spread: finiteNumber, strength: finiteNumber, drift: finiteNumber,
+  modulation: z.tuple([synthModulationSlot, synthModulationSlot, synthModulationSlot]), velocityToVolume: finiteNumber,
+  transpose: finiteNumber, notePitchBend: z.boolean(), pitchBendRange: finiteNumber,
 }).strict()
 
 const legacySynth = z.object({

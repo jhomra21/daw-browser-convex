@@ -87,13 +87,19 @@ test('compiles normalized browser synth controls into the portable synth ABI pro
       enabled: true, mode: 'bandpass', frequencyHz: 1000, q: 0.8, keyTracking: 0.4,
       envelopeAmountOctaves: 1, envelope: { attackSec: 0.04, decaySec: 0.05, sustain: 0.6, releaseSec: 0.07 },
     },
-    lfo: { enabled: true, wave: 'sawtooth', frequencyHz: 3, pitchCents: 12, filterOctaves: 2, amp: 0.3, pan: 0.4 },
+    lfo: { enabled: true, wave: 'sawUp', frequencyHz: 3, sync: true, division: 9, retrigger: false, pitchCents: 12, filterOctaves: 2, amp: 0.3, pan: 0.4 },
     noise: { enabled: true, level: 0.1 },
     gain: 0.9,
     pan: -0.2,
     polyphony: 64,
     retrigger: true,
     hiQuality: false,
+    velocityToVolume: 0.25,
+    modulation: [
+      { source: 'velocity', destination: 'lpFrequency', amount: 1 },
+      { source: 'env2', destination: 'none', amount: 0 },
+      { source: 'key', destination: 'mainVolume', amount: -0.5 },
+    ],
   })
 
   expect(compiled.state.voiceCapacity).toBe(32)
@@ -104,8 +110,41 @@ test('compiles normalized browser synth controls into the portable synth ABI pro
     ampAttackMs: 10,
     filterReleaseMs: 70,
     lfoWaveform: 2,
+    lfoSync: true,
+    lfoDivision: 9,
+    lfoRetrigger: false,
+    velocityToVolume: 0.25,
+    modulation: [{ source: 3, destination: 6, amount: 1 }, { source: 0, destination: 0, amount: 0 }, { source: 2, destination: 10, amount: -0.5 }],
     outputGain: 0.9,
   })
+  // Every LFO wave takes the core's number, whatever its place in the chooser.
+  const waves = ['sine', 'square', 'sawUp', 'triangle', 'sawDown', 'sampleHold', 'wander'] as const
+
+  for (const [index, wave] of waves.entries()) {
+    const defaults = createDefaultSynthParams()
+
+    expect(Number(compilePortableSynthConfiguration('track-w', 'instrument:w', { ...defaults, lfo: { ...defaults.lfo, wave } }).values.lfoWaveform)).toBe(index)
+  }
+})
+
+test('compiles Transpose, Note PB, PB Range and the expression sources into the synth state', () => {
+  const defaults = createDefaultSynthParams()
+
+  const compiled = compilePortableSynthConfiguration('track-e', 'instrument:e', {
+    ...defaults,
+    transpose: -7, notePitchBend: false, pitchBendRange: 12,
+    modulation: [
+      { source: 'modwheel', destination: 'lpFrequency', amount: 1 },
+      { source: 'pressure', destination: 'mainVolume', amount: 0.5 },
+      { source: 'slide', destination: 'osc2Detune', amount: -1 },
+    ],
+  })
+
+  expect(compiled.values).toMatchObject({
+    transpose: -7, notePitchBend: false, pitchBendRange: 12,
+    modulation: [{ source: 4, destination: 6, amount: 1 }, { source: 5, destination: 10, amount: 0.5 }, { source: 6, destination: 4, amount: -1 }],
+  })
+  expect(compilePortableSynthConfiguration('track-e', 'instrument:e', defaults).values).toMatchObject({ transpose: 0, notePitchBend: true, pitchBendRange: 2 })
 })
 
 test('encodes every portable synth filter mode', () => {

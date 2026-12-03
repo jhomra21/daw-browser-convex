@@ -401,6 +401,8 @@ export function createLiveMidiArpeggiator<Handle>(
 
       if (sourceNotes.size === 0) stopArpeggiator(force)
     },
+    // The backend note a played key sounds, which an arpeggiated key (its notes are the pattern's steps) has not.
+    backendHandle: (sourceId: number) => sourceNotes.get(sourceId)?.handle,
     panic: () => reset(true),
     reset: () => reset(true),
   }

@@ -36,6 +36,9 @@ import {
   normalizeReverbParams,
   normalizeSynthParams,
   isSidechainCapableKind,
+  SYNTH_MODULATION_DESTINATIONS,
+  SYNTH_MODULATION_SOURCES,
+  type SynthLfoWave,
   type SynthParamsInput,
 } from '@daw-browser/shared'
 import { getEffectChainTiming, getEffectTiming } from '../effects/timing'
@@ -146,6 +149,22 @@ const toPortableMixerState = (
 const waveform = (value: 'sine' | 'square' | 'sawtooth' | 'triangle'): 0 | 1 | 2 | 3 =>
   value === 'square' ? 1 : value === 'sawtooth' ? 2 : value === 'triangle' ? 3 : 0
 
+// The core's LFO waveform numbers: Sine, Square, Saw Up, Triangle, Saw Down, Sample & Hold, Wander.
+const lfoWaveform = (value: SynthLfoWave): 0 | 1 | 2 | 3 | 4 | 5 | 6 => {
+  switch (value) {
+    case 'square': return 1
+    case 'sawUp': return 2
+    case 'triangle': return 3
+    case 'sawDown': return 4
+    case 'sampleHold': return 5
+    case 'wander': return 6
+    case 'sine': return 0
+  }
+}
+
+const voiceMode = (value: 'poly' | 'mono' | 'stereo' | 'unison'): 0 | 1 | 2 | 3 =>
+  value === 'mono' ? 1 : value === 'stereo' ? 2 : value === 'unison' ? 3 : 0
+
 const filterMode = (value: 'lowpass' | 'highpass' | 'bandpass' | 'notch'): 0 | 1 | 2 | 3 =>
   value === 'highpass' ? 1 : value === 'bandpass' ? 2 : value === 'notch' ? 3 : 0
 
@@ -170,6 +189,24 @@ export const compilePortableSynthState = (input: SynthParamsInput): AudioCoreSyn
       morph: oscillator.morph,
     })),
     hiQuality: params.hiQuality,
+    voiceMode: voiceMode(params.voiceMode),
+    legato: params.legato,
+    retrigger: params.retrigger,
+    glideMs: params.glideMs,
+    thickness: params.thickness,
+    spread: params.spread,
+    strength: params.strength,
+    drift: params.drift,
+    velocityToVolume: params.velocityToVolume,
+    pitchBendRange: params.pitchBendRange,
+    notePitchBend: params.notePitchBend,
+    transpose: params.transpose,
+    // The enums of the core are the order of these lists (daw_audio_synth_mod_source and _destination).
+    modulation: params.modulation.map((slot) => ({
+      source: SYNTH_MODULATION_SOURCES.indexOf(slot.source),
+      destination: SYNTH_MODULATION_DESTINATIONS.indexOf(slot.destination),
+      amount: slot.amount,
+    })),
     noiseEnabled: params.noise.enabled,
     noiseLevel: params.noise.level,
     filterEnabled: params.filter.enabled,
@@ -189,7 +226,10 @@ export const compilePortableSynthState = (input: SynthParamsInput): AudioCoreSyn
     ampSustain: params.ampEnvelope.sustain,
     ampReleaseMs: params.ampEnvelope.releaseSec * 1000,
     lfoEnabled: params.lfo.enabled,
-    lfoWaveform: waveform(params.lfo.wave),
+    lfoWaveform: lfoWaveform(params.lfo.wave),
+    lfoSync: params.lfo.sync,
+    lfoDivision: params.lfo.division,
+    lfoRetrigger: params.lfo.retrigger,
     lfoRateHz: params.lfo.frequencyHz,
     lfoPitchCents: params.lfo.pitchCents,
     lfoFilterOctaves: params.lfo.filterOctaves,

@@ -3863,18 +3863,6 @@ describe("DV01 instrument truth", () => {
     expect(f.fixture.calls.slice(before).filter(call => ["graph", "stop", "teardown", "begin"].includes(call))).toEqual([])
     await f.controller.dispose()
   })
-  test("synth-retrigger-equal-native-content", async () => {
-    const f = setup()
-    await f.controller.start(f.base.transport)
-    const desired = synth({ ...createDefaultSynthParams(), retrigger: !createDefaultSynthParams().retrigger })
-    const before = f.fixture.instrumentPayloads.length
-    const answer = watch(f.controller.deliverProcessor(f.edit(desired)).settled)
-    await turns()
-    expect(answer.value).toEqual({ state: "applied" })
-    expect(f.fixture.instrumentPayloads.length).toBe(before)
-    expect(f.fixture.calls.filter((call) => call === "stage-prepare")).toHaveLength(0)
-    await f.controller.dispose()
-  })
   test("synth-instance-swap", async () => {
     const f = setup()
     await f.controller.start(f.base.transport)

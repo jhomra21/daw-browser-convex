@@ -128,6 +128,7 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
       });
 
       const pending = browserSession ? frozenStretch?.pendingTrackIds(snapshotTracks, snapshotBpm) ?? new Set<string>() : new Set<string>();
+
       if (pending.size > 0) onFrozenStretchPending?.(pending);
       const unplayable = new Set([...await missingFrozenTrackIds(compiledProjectId, snapshotTracks), ...pending]);
       const playbackTracks = silenceTracks(frozen.tracks, unplayable);

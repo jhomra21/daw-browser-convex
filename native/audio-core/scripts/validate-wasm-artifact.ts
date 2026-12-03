@@ -11,7 +11,7 @@ if (!artifactPath || !manifestPath) {
 const manifestSchema = z.object({
   version: z.literal(4),
   artifactKind: z.literal('production'),
-  abiVersion: z.literal(4),
+  abiVersion: z.literal(5),
   pagedAbi: z.literal(1),
   buildType: z.literal('Release'),
   lto: z.literal(true),

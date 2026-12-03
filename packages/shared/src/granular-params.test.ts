@@ -43,6 +43,15 @@ describe('granular params', () => {
     expect(migrateGranularParamsV2({ version: 2, spray: 0.25 })).toMatchObject({ spray: 0.25 })
   })
 
+  test('v2 spray is a fraction of the trimmed region, not of the whole file', () => {
+    const sample = { assetKey: 'sample', url: 'local-asset:sample', sourceKind: 'upload', source: { durationSec: 20, sampleRate: 48000, channelCount: 2 } }
+    const region = { id: 'zone', sample, startSec: 3, endSec: 5 }
+    const toEnd = { id: 'zone', sample, startSec: 15 }
+
+    expect(migrateGranularParamsV2({ version: 2, spray: 0.1, zone: region })).toMatchObject({ spray: expect.closeTo(0.2, 6) })
+    expect(migrateGranularParamsV2({ version: 2, spray: 0.1, zone: toEnd })).toMatchObject({ spray: expect.closeTo(0.5, 6) })
+  })
+
   test('Shape defaults to the Hann middle, clamps to 0..1, and replaces every old window kind', () => {
     expect(createDefaultGranularParams()['shape']).toBe(0.5)
     expect(normalizeGranularParams({ 'shape': -1 })['shape']).toBe(0)

@@ -7,6 +7,8 @@ import {
   normalizeMidiClip,
   persistedProcessorSnapshotSchema,
   isJsonObject,
+  isJsonString,
+  migrateCapturedInstrumentParams,
   type JsonValue,
   type NormalizedLegacyMidiClip,
   type NormalizedMidiClip,
@@ -771,6 +773,39 @@ export const normalizeCapturedRecoveryPayloadV2 = (
 
 export const recoveryPayloadBytesV1 = (payload: string) => new TextEncoder().encode(payload).byteLength
 
+const migrateRecoveryProcessor = (processor: JsonValue): JsonValue => {
+  if (!isJsonObject(processor) || !isJsonString(processor.kind) || !isJsonObject(processor.params)) return processor
+  const { kind, params } = processor
+
+  if (kind === 'instrument' && isJsonString(params.kind)) {
+    return { ...processor, params: { ...params, params: migrateCapturedInstrumentParams(params.kind, params.params) } }
+  }
+
+  return { ...processor, params: migrateCapturedInstrumentParams(kind, params) }
+}
+
+/**
+ * A stored recovery keeps the instrument params of the build that captured it, which the current strict schemas reject.
+ * Like project loading, bring each stored instrument snapshot to the current version before validating.
+ */
+const migrateRecoveryInstruments = (value: JsonValue): JsonValue => {
+  if (Array.isArray(value)) return value.map(migrateRecoveryInstruments)
+
+  if (!isJsonObject(value)) return value
+
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => {
+    if (child === undefined) return [key, child]
+    const migrated = migrateRecoveryInstruments(child)
+
+    return [key, key === 'processor' ? migrateRecoveryProcessor(migrated) : migrated]
+  }))
+}
+
+// The migrated value is validated, but the stored text must still be the canonical form of what was stored.
+const assertStoredCanonical = (payload: string, stored: JsonValue, migrated: JsonValue, validated: JsonValue) => {
+  if (canonicalJson(stored) !== payload || canonicalJson(validated) !== canonicalJson(migrated)) throw new Error('Recovery payload is not canonical.')
+}
+
 export const parseRecoveryPayload = (payload: string): RecoveryPayload => {
   if (recoveryPayloadBytesV1(payload) > controlLimitsV1.maxSerializedBodyBytes) {
     throw new Error('Recovery payload exceeds the serialized body limit.')
@@ -804,9 +839,10 @@ export const parseCapturedRecoveryPayload = (payload: string): RecoveryPayload =
     throw new Error('Recovery payload version is invalid.')
   }
 
-  const validated = recoveryCapturedPayloadSchemaV2.parse(parsed)
+  const migrated = migrateRecoveryInstruments(parsed)
+  const validated = recoveryCapturedPayloadSchemaV2.parse(migrated)
 
-  if (canonicalJson(validated) !== payload) throw new Error('Recovery payload is not canonical.')
+  assertStoredCanonical(payload, parsed, migrated, validated)
 
   return normalizeCapturedRecoveryPayloadV2(validated)
 }
@@ -829,9 +865,10 @@ export const parseStoredRecoveryPayload = (payload: string): RecoveryPayload => 
   }
 
   if (parsed.version === 1) {
-    const validated = recoveryPayloadSchemaV1.parse(parsed)
+    const migrated = migrateRecoveryInstruments(parsed)
+    const validated = recoveryPayloadSchemaV1.parse(migrated)
 
-    if (canonicalJson(validated) !== payload) throw new Error('Recovery payload is not canonical.')
+    assertStoredCanonical(payload, parsed, migrated, validated)
 
     return normalizeRecoveryPayloadV1(validated)
   }

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { convexTest } from "convex-test";
-import { AUDIO_EFFECT_PARAMS_VERSION, AUTO_FILTER_MAX_Q, AUTO_FILTER_MIN_Q, AUDIO_EFFECT_CONTRACTS, automationTargetKey, migrateAudioEffectParams } from "@daw-browser/shared";
+import { AUDIO_EFFECT_PARAMS_VERSION, AUTO_FILTER_MAX_Q, AUTO_FILTER_MIN_Q, AUDIO_EFFECT_CONTRACTS, automationTargetKey, granularAutomationKey, migrateAudioEffectParams } from "@daw-browser/shared";
 
 import { api } from "./_generated/api";
 import { setAutomationEnvelopeRow } from "./automation";
@@ -98,6 +98,21 @@ test("a version 1 Spectral threshold lane reads back at the dBFS of its own effe
     expect(view.automationEnvelopes[0]?.points[0]?.value).toBeCloseTo(own, 9);
     expect(Math.abs(own - asAt2048)).toBeGreaterThan(5);
   }
+});
+
+test("a version 2 Granular Spray lane reads back scaled by the trimmed region of the instrument its key names", async () => {
+  const { t, trackId } = await seed();
+  const sample = { assetKey: "sample", url: "local-asset:sample", sourceKind: "upload", source: { durationSec: 20, sampleRate: 48000, channelCount: 2 } };
+  const owners = new Map([["granular-1", { version: 2, spray: 0.1, zone: { id: "zone", sample, startSec: 3, endSec: 5 } }]]);
+  const parameterId = granularAutomationKey(String(trackId), "granular-1", "spray");
+
+  const row = await t.run(async (ctx) => {
+    const id = await ctx.db.insert("automationEnvelopes", { ...rawRow(trackId, parameterId, 0.1, 2, false), targetKey: parameterId });
+
+    return await ctx.db.get(id);
+  });
+
+  expect(row && currentAutomationRow(row, owners).points[0]?.value).toBeCloseTo(0.2, 9);
 });
 
 test("a write stamps effect lanes only, and the timeline view reads the lane back as written", async () => {

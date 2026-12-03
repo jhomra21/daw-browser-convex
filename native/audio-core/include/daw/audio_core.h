@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define DAW_AUDIO_CORE_ABI_VERSION 4u
+#define DAW_AUDIO_CORE_ABI_VERSION 5u
 #define DAW_AUDIO_CORE_PAGED_ASSET_ABI_VERSION 1u
 #define DAW_AUDIO_CORE_WASM_PAGED_PAGE_FRAMES 16384u
 /* 128 stereo pages use 16 MiB of Float32 storage. This intentionally leaves

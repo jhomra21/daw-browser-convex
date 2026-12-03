@@ -1,0 +1,59 @@
+// How the clips a Flatten writes could differ from what the frozen track plays, and the case that catches each.
+import { describe, expect, it } from 'bun:test'
+import { deriveFrozenTrackClips, freezeTailClipId } from './apply-track-freezes'
+import { flattenRefusal, flattenRefusalMessage, flattenTrackClips } from './flatten-track'
+import { makeFreeze, makeMidiClip, makeTrack, RENDERED_BPM } from './freeze-test-fixtures'
+
+const track = (clips = [makeMidiClip('c1', 2, 4)]) => makeTrack('t1', clips)
+
+describe('flattened clips', () => {
+  it('are the clips the frozen track plays at the project tempo, tail included', () => {
+    const flattened = flattenTrackClips(track(), makeFreeze(), RENDERED_BPM)
+    const played = deriveFrozenTrackClips(track(), makeFreeze(), RENDERED_BPM)
+
+    expect(flattened.map((clip) => ({ ...clip, audioWarp: undefined }))).toEqual(played.map((clip) => ({ ...clip, audioWarp: undefined })))
+    expect(flattened.map((clip) => clip.id)).toEqual(['c1', freezeTailClipId('c1')])
+  })
+
+  it('match frozen playback at another tempo', () => {
+    expect(flattenTrackClips(track(), makeFreeze(), 90)).toEqual(deriveFrozenTrackClips(track(), makeFreeze(), 90))
+  })
+
+  it('keep the stretch warp to the rendered tempo even when the project is at that tempo, so later tempo changes are followed', () => {
+    for (const clip of flattenTrackClips(track(), makeFreeze(), RENDERED_BPM)) {
+      expect(clip.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: RENDERED_BPM })
+    }
+  })
+
+  it('carry no MIDI, gain or device state', () => {
+    const [body] = flattenTrackClips(track([makeMidiClip('c1', 2, 4, { gain: 0.5, midiOffsetBeats: 0 })]), makeFreeze(), RENDERED_BPM)
+
+    expect(body?.midi).toBeUndefined()
+    expect(body?.gain).toBeUndefined()
+    expect(body?.midiOffsetBeats).toBeUndefined()
+  })
+
+  it('follow moved, split and trimmed clips', () => {
+    const edited = track([makeMidiClip('c1', 10, 4), makeMidiClip('c1b', 20, 2, { historyRef: 'c1', midiOffsetBeats: 4 })])
+    const flattened = flattenTrackClips(edited, makeFreeze(), RENDERED_BPM)
+
+    expect(flattened.map((clip) => [clip.id, clip.startSec, clip.bufferOffsetSec])).toEqual(
+      deriveFrozenTrackClips(edited, makeFreeze(), RENDERED_BPM).map((clip) => [clip.id, clip.startSec, clip.bufferOffsetSec]),
+    )
+  })
+})
+
+describe('what stops a Flatten', () => {
+  it('refuses a track that is not frozen, a stale freeze and a freeze whose file is missing, in that order', () => {
+    expect(flattenRefusal({ freeze: undefined, stale: false, missing: false })).toBe('not-frozen')
+    expect(flattenRefusal({ freeze: makeFreeze(), stale: true, missing: true })).toBe('asset-missing')
+    expect(flattenRefusal({ freeze: makeFreeze(), stale: true, missing: false })).toBe('stale')
+    expect(flattenRefusal({ freeze: makeFreeze(), stale: false, missing: false })).toBeUndefined()
+  })
+
+  it('says why in words', () => {
+    expect(flattenRefusalMessage('not-frozen')).toMatch(/freeze/i)
+    expect(flattenRefusalMessage('stale')).toMatch(/unfreeze|freeze again/i)
+    expect(flattenRefusalMessage('asset-missing')).toMatch(/missing|not available/i)
+  })
+})

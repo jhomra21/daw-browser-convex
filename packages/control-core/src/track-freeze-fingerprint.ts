@@ -52,6 +52,9 @@ export const lockedInputsFingerprint = (input: LockedInputsFingerprintInput): st
   render: input.render,
 })
 
+/** Why a stored freeze cannot be put on a track whose locked inputs differ from the ones it was rendered with. */
+export const LOCKED_INPUTS_CHANGED_MESSAGE = 'The track\'s devices changed since this freeze was rendered. Freeze the track again.'
+
 /** Every clip field the frozen windows depend on. Name and colour are cosmetic and left out. */
 export const clipsFingerprint = (clips: readonly Clip[]): string => hashJson(
   clips

@@ -1,0 +1,21 @@
+{
+  "suite": "src/lib/local-control/track-freeze-control.test.ts",
+  "scenarios": {
+    "group-track": "validation",
+    "return-track": "validation",
+    "empty-track": "validation",
+    "missing-asset": "validation",
+    "non-freeze-asset": "validation",
+    "wrong-locked-fingerprint": "validation",
+    "wrong-clips-fingerprint": "validation",
+    "window-without-segment": "validation",
+    "clip-window-without-window": "validation",
+    "clip-key-of-no-clip-on-track": "validation",
+    "commit": "frozen record, no-op by content",
+    "revision-conflict": "revision-conflict",
+    "device-edit-on-frozen-track": "validation",
+    "mixer-and-clip-move-on-frozen-track": "accepted",
+    "clear-then-recovery": "restored",
+    "set-then-recovery": "previous restored"
+  }
+}

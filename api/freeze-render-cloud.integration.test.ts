@@ -11,7 +11,7 @@
 import 'fake-indexeddb/auto'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { convexTest } from 'convex-test'
-import { readControlErrorV1 } from '@daw-browser/control'
+import { controlApprovalResultSchemaV1, controlCommitResultSchemaV1, controlPreviewResultSchemaV1, projectSnapshotSchemaV2, readControlErrorV1 } from '@daw-browser/control'
 import { api } from '../convex/_generated/api'
 import schema from '../convex/schema'
 import { convexTrackFreezes } from '../src/lib/freeze/convex-track-freezes'
@@ -19,7 +19,13 @@ import { createFreezeController } from '../src/lib/freeze/freeze-controller'
 import type { CloudFreezePort } from '../src/lib/freeze/freeze-project'
 import { createOpfsFreezeSpool } from '../src/lib/freeze/freeze-output-targets'
 import { projectTrackFreezes } from '../src/lib/freeze/project-track-freezes'
+import { convexApi, convexClient } from '../src/lib/convex'
+import { serializeJsonValue } from '../src/lib/json'
+import type { ProjectControlClient } from '../src/lib/project-control-client'
 import type { RuntimeTrack } from '../src/lib/timeline-runtime-types'
+import { execRedo, execUndo, type Deps } from '../src/lib/undo/exec'
+import type { HistoryEntry } from '../src/lib/undo/types'
+import { unusedHistoryActions } from '../src/test-support/unused-history-actions'
 import { installFakeOpfs, listFakeOpfsFiles } from '../src/test-support/fake-opfs'
 import { chord, createFreezeRenderHarness, installFreezeRenderEnvironment, keysReverb, keysSynth, TEST_BPM } from '../src/test-support/freeze-render-harness'
 import { compareRenders, readFloat32Wav } from '../src/test-support/freeze-parity'
@@ -88,7 +94,7 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
   const store = createBucket(bucketOptions)
 
   const port: CloudFreezePort = {
-    begin: async (input) => { await a.mutation(api.trackFreezes.begin, { projectId, ...input }) },
+    begin: (input) => a.mutation(api.trackFreezes.begin, { projectId, ...input }),
     commit: async (input) => { await a.mutation(api.trackFreezes.commit, { projectId, ...input }) },
     cancel: async (input) => { await a.mutation(api.trackFreezes.cancel, { projectId, ...input }) },
     unfreeze: async (input) => { await a.mutation(api.trackFreezes.unfreeze, { projectId, ...input }) },
@@ -142,6 +148,31 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
     },
   }
 
+  const history: HistoryEntry[] = []
+
+  // The project control path of this Convex test project, as the app's client reaches it.
+  const controlClient: ProjectControlClient = {
+    snapshotV2: async () => projectSnapshotSchemaV2.parse(await a.query(api.control.snapshotV2, { projectId })),
+    previewV1: async (request) => controlPreviewResultSchemaV1.parse(await a.query(api.control.previewV1, { request: serializeJsonValue(request) })),
+    requestApprovalV1: async (request) => controlApprovalResultSchemaV1.parse(await a.mutation(api.control.requestApprovalV1, { request: serializeJsonValue(request) })),
+    commitV1: async (request) => controlCommitResultSchemaV1.parse(await a.mutation(api.control.commitV1, { request: serializeJsonValue(request) })),
+  }
+
+  // The timeline is read at replay time, so a replay sees the tracks as the last refresh left them.
+  const historyDeps = (): Deps => ({
+    convexClient,
+    convexApi,
+    getTracks: () => tracks,
+    getHistoryEntries: () => history,
+    projectId,
+    userId: userA,
+    persistLocalMix: () => undefined,
+    grantTrackWrite: () => undefined,
+    grantClipWrite: () => undefined,
+    controlClient,
+    actions: unusedHistoryActions,
+  })
+
   const controller = createFreezeController({
     projectId,
     userId: userA,
@@ -152,7 +183,25 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
     getBpm: () => TEST_BPM,
     listExternalProcessorTargetIds: async () => new Set(),
     spool: createOpfsFreezeSpool(),
-    pushHistory: () => undefined,
+    pushHistory: (entry) => { history.push(entry) },
+  })
+
+  const replay = async (direction: typeof execUndo, entry: HistoryEntry | undefined) => {
+    if (!entry) throw new Error('Expected a history entry.')
+    await refresh().then((next) => { tracks = next })
+    await direction(entry, historyDeps())
+  }
+
+  // A clip edit a frozen track allows; the clip keeps its id.
+  const moveFirstClip = async (startSec: number) => {
+    const clipId = (tracks[0]?.clips[0]?.id) ?? ''
+    await t.run((ctx) => ctx.db.patch(ctx.db.normalizeId('clips', clipId) ?? (() => { throw new Error('clip id') })(), { startSec }))
+  }
+
+  const deleteReverb = () => t.run(async (ctx) => {
+    const row = await ctx.db.query('effects').withIndex('by_track', (query) => query.eq('trackId', keys)).filter((query) => query.eq(query.field('type'), 'reverb')).unique()
+
+    if (row) await ctx.db.delete(row._id)
   })
 
   const rows = async () => t.run(async (ctx) => ({
@@ -160,7 +209,7 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
     samples: (await ctx.db.query('samples').collect()).filter((sample) => sample.sourceKind === 'freeze'),
   }))
 
-  return { t, a, b, keys, store, harness, controller, service, submitted, rows, refresh: async () => (tracks = await refresh()), spool: createOpfsFreezeSpool() }
+  return { t, a, b, keys, store, history, replay, moveFirstClip, deleteReverb, harness, controller, service, submitted, rows, refresh: async () => (tracks = await refresh()), spool: createOpfsFreezeSpool() }
 }
 
 test('freeze uploads two f32 assets, commits one frozen row, and the export while frozen matches the unfrozen export', async () => {
@@ -249,6 +298,68 @@ test('a collaborator edit on the track during the render is refused and the free
   expect(outcome.type).toBe('frozen')
   expect(refused).toMatchObject({ code: 'validation' })
   report.set('collaboratorEdit', { code: refused?.code, message: refused?.message })
+}, 240_000)
+
+test('undo and redo of Freeze and Unfreeze move the freeze row and keep its assets', async () => {
+  const world = await setup()
+  const trackId = String(world.keys)
+  expect((await world.controller.freeze(trackId)).type).toBe('frozen')
+  const frozen = (await world.rows()).freezes[0]
+  expect(frozen?.state).toBe('frozen')
+  expect(world.history).toHaveLength(1)
+
+  const { replay } = world
+
+  await replay(execUndo, world.history[0])
+  expect((await world.rows()).freezes).toEqual([])
+  expect((await world.rows()).samples).toHaveLength(2)
+
+  await replay(execRedo, world.history[0])
+  const redone = (await world.rows()).freezes[0]
+  expect(redone).toMatchObject({ state: 'frozen', segments: frozen?.segments, windows: frozen?.windows, clipWindows: frozen?.clipWindows })
+
+  expect((await world.controller.unfreeze(trackId)).type).toBe('unfrozen')
+  expect(world.history).toHaveLength(2)
+  expect((await world.rows()).freezes).toEqual([])
+
+  await replay(execUndo, world.history[1])
+  expect((await world.rows()).freezes[0]).toMatchObject({ state: 'frozen', segments: frozen?.segments })
+  expect((await world.rows()).samples).toHaveLength(2)
+
+  await replay(execRedo, world.history[1])
+  expect((await world.rows()).freezes).toEqual([])
+  report.set('undo', { freezeUndo: 'row removed, 2 assets kept', freezeRedo: 'same segments, windows, clip windows', unfreezeUndo: 'frozen again', unfreezeRedo: 'row removed' })
+}, 240_000)
+
+test('undo of Unfreeze refreezes after clip edits made while frozen', async () => {
+  const world = await setup()
+  expect((await world.controller.freeze(String(world.keys))).type).toBe('frozen')
+  await world.refresh()
+  await world.moveFirstClip(4)
+  expect((await world.controller.unfreeze(String(world.keys))).type).toBe('unfrozen')
+
+  await world.replay(execUndo, world.history[1])
+  expect((await world.rows()).freezes[0]).toMatchObject({ state: 'frozen' })
+}, 240_000)
+
+test('redo of Freeze restores the freeze after clip edits made while it was undone', async () => {
+  const world = await setup()
+  expect((await world.controller.freeze(String(world.keys))).type).toBe('frozen')
+  await world.replay(execUndo, world.history[0])
+  await world.moveFirstClip(4)
+
+  await world.replay(execRedo, world.history[0])
+  expect((await world.rows()).freezes[0]).toMatchObject({ state: 'frozen' })
+}, 240_000)
+
+test('redo of Freeze is refused with a clear message after a device changed while it was undone', async () => {
+  const world = await setup()
+  expect((await world.controller.freeze(String(world.keys))).type).toBe('frozen')
+  await world.replay(execUndo, world.history[0])
+  await world.deleteReverb()
+
+  await expect(world.replay(execRedo, world.history[0])).rejects.toThrow(/devices/)
+  expect((await world.rows()).freezes).toEqual([])
 }, 240_000)
 
 test('Unfreeze keeps the clip edits made while frozen and deletes the row', async () => {

@@ -29,7 +29,7 @@ export { classifyFrozenEdit, frozenEditRefusalMessages } from './frozen-edit-gua
 
 export type { FrozenClipTimingPatch, FrozenEdit, FrozenEditVerdict } from './frozen-edit-guard'
 
-export { clipsFingerprint, lockedInputsFingerprint } from './track-freeze-fingerprint'
+export { clipsFingerprint, LOCKED_INPUTS_CHANGED_MESSAGE, lockedInputsFingerprint } from './track-freeze-fingerprint'
 
 export type { LockedInputsFingerprintInput } from './track-freeze-fingerprint'
 
@@ -48,11 +48,12 @@ export { mergeRecoveryTrackOrderV1 } from './recovery-track-order'
 
 export {
   compareControlSnapshotText,
+  projectTrackFreezeRow,
   projectControlSnapshotCoreV1,
   projectControlSnapshotCoreV2,
 } from './projection'
 
-export type { ControlProjectSnapshotInput } from './projection'
+export type { ControlProjectSnapshotInput, ProjectedTrackFreezeRow } from './projection'
 
 import {
   projectControlSnapshotCoreV1,

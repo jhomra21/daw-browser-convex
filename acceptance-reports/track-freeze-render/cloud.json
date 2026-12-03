@@ -56,6 +56,12 @@
     "code": "validation",
     "message": "This track is being frozen. Wait for the freeze to finish."
   },
+  "undo": {
+    "freezeUndo": "row removed, 2 assets kept",
+    "freezeRedo": "same segments, windows, clip windows",
+    "unfreezeUndo": "frozen again",
+    "unfreezeRedo": "row removed"
+  },
   "unfreeze": {
     "clipStartsAfter": [
       4,

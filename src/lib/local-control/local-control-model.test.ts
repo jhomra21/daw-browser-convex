@@ -53,6 +53,7 @@ test('materializes a legacy oversized persisted MIDI snapshot', () => {
     assets: [],
     assetFolders: [],
     midiMappings: [],
+    trackFreezes: [],
   }
 
   const model = materializeLocalControlSnapshot({
@@ -86,7 +87,7 @@ test('clears a legacy clip URL when assigning its first authoritative source', (
       leftPadSec: 0, bufferOffsetSec: 0, midiOffsetBeats: 0,
       source: { assetId: 'asset-2', sourceKind: 'upload', durationSec: 1, sampleRate: 48_000, channelCount: 2 },
     }],
-    processors: [], automation: [], sidechains: [], assets: [], assetFolders: [], midiMappings: [],
+    processors: [], automation: [], sidechains: [], assets: [], assetFolders: [], midiMappings: [], trackFreezes: [],
   }
 
   const model = materializeLocalControlSnapshot({
@@ -192,6 +193,7 @@ const externalSnapshot = (overrides: Record<string, number>): ProjectSnapshotV2 
   assets: [],
   assetFolders: [],
   midiMappings: [],
+  trackFreezes: [],
 })
 
 test('updates external overrides while preserving local-only plugin metadata', () => {

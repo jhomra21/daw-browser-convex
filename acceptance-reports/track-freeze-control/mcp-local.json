@@ -1,0 +1,1012 @@
+{
+  "suite": "src/lib/local-control/track-freeze-mcp.e2e.test.ts",
+  "target": "local project",
+  "steps": [
+    {
+      "tool": "control_capabilities_v2",
+      "arguments": {},
+      "result": {
+        "version": "v2",
+        "executionTarget": "local-project",
+        "actionKinds": [
+          "project.rename",
+          "project.settings.set",
+          "track.create",
+          "track.rename",
+          "track.mix.set",
+          "track.routing.set",
+          "track.reorder",
+          "track.group.set",
+          "track.delete",
+          "clip.midi.create",
+          "clip.move",
+          "clip.timing.set",
+          "clip.rename",
+          "clip.delete",
+          "master.volume.set",
+          "timeline.range.delete",
+          "effect.upsert",
+          "effect.remove",
+          "effect.reorder",
+          "instrument.set",
+          "arpeggiator.set",
+          "automation.set",
+          "automation.delete",
+          "sidechain.set",
+          "sidechain.remove",
+          "clip.audio.create",
+          "clip.source.set",
+          "clip.midi.set",
+          "clip.fades.set",
+          "clip.audioWarp.set",
+          "clip.color.set",
+          "track.collapsed.set",
+          "track.color.set",
+          "track.color.cascade",
+          "track.ungroup",
+          "instrument.remove",
+          "arpeggiator.remove",
+          "asset.delete",
+          "recovery.restore",
+          "midi.mapping.add",
+          "midi.mapping.update",
+          "midi.mapping.restore",
+          "midi.mapping.remove",
+          "track.freeze.set",
+          "track.freeze.clear",
+          "external-plugin.parameters.set"
+        ],
+        "approvals": {
+          "requiredForDestructiveActions": true,
+          "expiresInSeconds": 600,
+          "tool": "control_request_approval"
+        },
+        "recovery": {
+          "supportedKinds": [
+            "clip.delete",
+            "effect.remove",
+            "instrument.remove",
+            "arpeggiator.remove",
+            "automation.delete",
+            "sidechain.remove",
+            "asset.delete",
+            "track.delete",
+            "track.ungroup",
+            "timeline.range.delete",
+            "track.freeze.set",
+            "track.freeze.clear"
+          ],
+          "unavailableKinds": [],
+          "expiresInSeconds": 604800
+        },
+        "limits": {
+          "maxActions": 100,
+          "maxSerializedBodyBytes": 262144,
+          "maxRecoveryEntities": 64,
+          "maxRecoveryMappings": 64,
+          "maxRecoveryMidiNotes": 500,
+          "maxRecoveryAutomationPoints": 1000,
+          "maxRecoveryWarpMarkers": 1000,
+          "maxRecoverySends": 256,
+          "maxAssetsPerSnapshot": 1000,
+          "maxAssetFoldersPerSnapshot": 500,
+          "maxAssetUploadBytes": 10485760,
+          "maxAssetUploadRequestBytes": 10502144,
+          "maxMidiNotesPerCommit": 500,
+          "maxAutomationPointsPerCommit": 1000,
+          "maxErrorDetails": 16,
+          "defaultHistoryPageSize": 50,
+          "maxHistoryPageSize": 100,
+          "defaultRecoveryPageSize": 50,
+          "maxRecoveryPageSize": 100,
+          "maxMidiPerformanceEventsPerCommit": 500,
+          "maxMidiPerformanceEventsPerClip": 500,
+          "maxMidiEventsPerArray": 500,
+          "maxMidiMappingsPerClip": 64,
+          "maxProjectMidiMappings": 1000
+        }
+      }
+    },
+    {
+      "tool": "control_snapshot_v2",
+      "arguments": {
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329"
+      },
+      "result": {
+        "version": "v2",
+        "project": {
+          "id": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+          "name": "Freeze transcript 17d7ba64-3b74-443a-8263-3ad7e7b2f2b5",
+          "revision": 2,
+          "tempoBpm": 120,
+          "timeSignature": {
+            "numerator": 4,
+            "denominator": 4
+          },
+          "loop": {
+            "enabled": false,
+            "startSec": 0,
+            "endSec": 8
+          },
+          "masterVolume": 1,
+          "updatedAt": 1796269997249
+        },
+        "tracks": [
+          {
+            "id": "track:cfaf93d8-2cae-4021-9ba6-bc2e77a956b3",
+            "name": "Track 1",
+            "index": 0,
+            "kind": "audio",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          },
+          {
+            "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad",
+            "name": "Track 2",
+            "index": 1,
+            "kind": "instrument",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          }
+        ],
+        "clips": [
+          {
+            "id": "clip:229a7b07-7a2d-4c04-99ab-8e97f82221bf",
+            "trackId": "track:7e7d585a-a255-4486-983a-4065ba3926ad",
+            "name": "MIDI Clip",
+            "startSec": 2,
+            "duration": 4,
+            "leftPadSec": 0,
+            "bufferOffsetSec": 0,
+            "midiOffsetBeats": 0,
+            "midi": {
+              "wave": "sine",
+              "notes": [],
+              "cc": [],
+              "pitchBends": [],
+              "channelPressure": [],
+              "polyPressure": [],
+              "mappings": []
+            }
+          }
+        ],
+        "processors": [
+          {
+            "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad:instrument",
+            "target": {
+              "trackId": "track:7e7d585a-a255-4486-983a-4065ba3926ad"
+            },
+            "instanceId": "instrument:cd41ed8b-fc95-4c74-859a-328b7e7759bd",
+            "index": 0,
+            "processor": {
+              "kind": "instrument",
+              "params": {
+                "kind": "synth",
+                "instanceId": "instrument:cd41ed8b-fc95-4c74-859a-328b7e7759bd",
+                "params": {
+                  "version": 7,
+                  "oscillators": [
+                    {
+                      "enabled": true,
+                      "wave": "sawtooth",
+                      "octave": 0,
+                      "semitone": 0,
+                      "detuneCents": -7,
+                      "level": 0.7,
+                      "morph": 0
+                    },
+                    {
+                      "enabled": true,
+                      "wave": "sawtooth",
+                      "octave": 0,
+                      "semitone": 0,
+                      "detuneCents": 7,
+                      "level": 0.45,
+                      "morph": 0
+                    }
+                  ],
+                  "ampEnvelope": {
+                    "attackSec": 0.005,
+                    "decaySec": 0.1,
+                    "sustain": 0.8,
+                    "releaseSec": 0.12
+                  },
+                  "filter": {
+                    "enabled": true,
+                    "mode": "lowpass",
+                    "slope": 12,
+                    "frequencyHz": 12000,
+                    "resonance": 0,
+                    "highpassHz": 20,
+                    "keyTracking": 0,
+                    "envelopeAmountOctaves": 0,
+                    "envelope": {
+                      "attackSec": 0.005,
+                      "decaySec": 0.15,
+                      "sustain": 0,
+                      "releaseSec": 0.15
+                    }
+                  },
+                  "lfo": {
+                    "enabled": false,
+                    "wave": "sine",
+                    "frequencyHz": 5,
+                    "sync": false,
+                    "division": 5,
+                    "retrigger": true,
+                    "pitchCents": 0,
+                    "filterOctaves": 0,
+                    "amp": 0,
+                    "pan": 0
+                  },
+                  "noise": {
+                    "enabled": false,
+                    "level": 0.25
+                  },
+                  "gain": 0.8,
+                  "pan": 0,
+                  "polyphony": 16,
+                  "retrigger": true,
+                  "hiQuality": true,
+                  "voiceMode": "poly",
+                  "legato": false,
+                  "glideMs": 0,
+                  "thickness": 0.5,
+                  "spread": 0.5,
+                  "strength": 0.5,
+                  "drift": 0,
+                  "modulation": [
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    },
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    },
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    }
+                  ],
+                  "velocityToVolume": 1,
+                  "transpose": 0,
+                  "notePitchBend": true,
+                  "pitchBendRange": 2
+                }
+              }
+            }
+          }
+        ],
+        "automation": [],
+        "sidechains": [],
+        "assets": [],
+        "assetFolders": [],
+        "midiMappings": [],
+        "trackFreezes": []
+      }
+    },
+    {
+      "tool": "control_preview",
+      "arguments": {
+        "version": "v1",
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+        "expectedRevision": 2,
+        "actions": [
+          {
+            "kind": "track.freeze.set",
+            "track": {
+              "source": "persisted",
+              "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad"
+            },
+            "freezeId": "freeze-1",
+            "segments": [
+              {
+                "id": "seg-1",
+                "asset": {
+                  "source": "persisted",
+                  "id": "freeze-asset-1"
+                },
+                "startSec": 0,
+                "durationSec": 20,
+                "sampleRate": 48000,
+                "channelCount": 2
+              }
+            ],
+            "windows": [
+              {
+                "id": "w1",
+                "segmentId": "seg-1",
+                "contentOriginFileSec": 2,
+                "bodyEndFileSec": 6,
+                "tailEndFileSec": 9
+              }
+            ],
+            "clipWindowIds": {
+              "clip:229a7b07-7a2d-4c04-99ab-8e97f82221bf": "w1"
+            },
+            "renderedBpm": 120,
+            "renderedWith": {
+              "runtime": "browser",
+              "timeSignature": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "sampleRate": 48000,
+              "tail": {
+                "thresholdDbfs": -60,
+                "holdSec": 1,
+                "maximumSec": 10
+              }
+            },
+            "fingerprints": {
+              "lockedInputs": "2e59065e4b599ea537bbc77b884493bae36a901a95e7bdaf9ea2457068902783",
+              "clips": "fa3fccb27d089c7d4f67472628b53312752d9b4da31df00eed282b4b7086fa0e"
+            }
+          }
+        ]
+      },
+      "result": {
+        "version": "v1",
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+        "priorRevision": 2,
+        "requestDigest": "a7869f791ab38f96ab6be6db481012c214c4e0e078286f1bf3f91a5d2ea0ae9f",
+        "resolvedRefs": [],
+        "warnings": [],
+        "changeSummary": {
+          "actionCount": 1,
+          "changes": [
+            {
+              "actionIndex": 0,
+              "kind": "track.freeze.set",
+              "description": "track freeze set"
+            }
+          ]
+        },
+        "revision": 3,
+        "applied": true,
+        "approval": {
+          "required": false,
+          "actionIndexes": [],
+          "actionKinds": [],
+          "impact": {
+            "tracks": 0,
+            "clips": 0,
+            "processors": 0,
+            "automation": 0,
+            "sidechains": 0,
+            "assets": 0,
+            "routingChanges": 0
+          },
+          "requestDigest": "a7869f791ab38f96ab6be6db481012c214c4e0e078286f1bf3f91a5d2ea0ae9f",
+          "baseRevision": 2,
+          "expiresInSeconds": 600
+        }
+      }
+    },
+    {
+      "tool": "control_commit",
+      "arguments": {
+        "version": "v1",
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+        "expectedRevision": 2,
+        "idempotencyKey": "freeze-set",
+        "actions": [
+          {
+            "kind": "track.freeze.set",
+            "track": {
+              "source": "persisted",
+              "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad"
+            },
+            "freezeId": "freeze-1",
+            "segments": [
+              {
+                "id": "seg-1",
+                "asset": {
+                  "source": "persisted",
+                  "id": "freeze-asset-1"
+                },
+                "startSec": 0,
+                "durationSec": 20,
+                "sampleRate": 48000,
+                "channelCount": 2
+              }
+            ],
+            "windows": [
+              {
+                "id": "w1",
+                "segmentId": "seg-1",
+                "contentOriginFileSec": 2,
+                "bodyEndFileSec": 6,
+                "tailEndFileSec": 9
+              }
+            ],
+            "clipWindowIds": {
+              "clip:229a7b07-7a2d-4c04-99ab-8e97f82221bf": "w1"
+            },
+            "renderedBpm": 120,
+            "renderedWith": {
+              "runtime": "browser",
+              "timeSignature": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "sampleRate": 48000,
+              "tail": {
+                "thresholdDbfs": -60,
+                "holdSec": 1,
+                "maximumSec": 10
+              }
+            },
+            "fingerprints": {
+              "lockedInputs": "2e59065e4b599ea537bbc77b884493bae36a901a95e7bdaf9ea2457068902783",
+              "clips": "fa3fccb27d089c7d4f67472628b53312752d9b4da31df00eed282b4b7086fa0e"
+            }
+          }
+        ]
+      },
+      "result": {
+        "version": "v1",
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+        "priorRevision": 2,
+        "requestDigest": "a7869f791ab38f96ab6be6db481012c214c4e0e078286f1bf3f91a5d2ea0ae9f",
+        "resolvedRefs": [],
+        "warnings": [],
+        "changeSummary": {
+          "actionCount": 1,
+          "changes": [
+            {
+              "actionIndex": 0,
+              "kind": "track.freeze.set",
+              "description": "track freeze set"
+            }
+          ]
+        },
+        "revision": 3,
+        "applied": true,
+        "idempotencyReplay": false,
+        "recoveries": [],
+        "restored": []
+      }
+    },
+    {
+      "tool": "control_snapshot_v2",
+      "arguments": {
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329"
+      },
+      "result": {
+        "version": "v2",
+        "project": {
+          "id": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+          "name": "Freeze transcript 17d7ba64-3b74-443a-8263-3ad7e7b2f2b5",
+          "revision": 3,
+          "tempoBpm": 120,
+          "timeSignature": {
+            "numerator": 4,
+            "denominator": 4
+          },
+          "loop": {
+            "enabled": false,
+            "startSec": 0,
+            "endSec": 8
+          },
+          "masterVolume": 1,
+          "updatedAt": 1796269997278
+        },
+        "tracks": [
+          {
+            "id": "track:cfaf93d8-2cae-4021-9ba6-bc2e77a956b3",
+            "name": "Track 1",
+            "index": 0,
+            "kind": "audio",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          },
+          {
+            "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad",
+            "name": "Track 2",
+            "index": 1,
+            "kind": "instrument",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          }
+        ],
+        "clips": [
+          {
+            "id": "clip:229a7b07-7a2d-4c04-99ab-8e97f82221bf",
+            "trackId": "track:7e7d585a-a255-4486-983a-4065ba3926ad",
+            "name": "MIDI Clip",
+            "startSec": 2,
+            "duration": 4,
+            "leftPadSec": 0,
+            "bufferOffsetSec": 0,
+            "midiOffsetBeats": 0,
+            "midi": {
+              "wave": "sine",
+              "notes": [],
+              "cc": [],
+              "pitchBends": [],
+              "channelPressure": [],
+              "polyPressure": [],
+              "mappings": []
+            }
+          }
+        ],
+        "processors": [
+          {
+            "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad:instrument",
+            "target": {
+              "trackId": "track:7e7d585a-a255-4486-983a-4065ba3926ad"
+            },
+            "instanceId": "instrument:cd41ed8b-fc95-4c74-859a-328b7e7759bd",
+            "index": 0,
+            "processor": {
+              "kind": "instrument",
+              "params": {
+                "kind": "synth",
+                "instanceId": "instrument:cd41ed8b-fc95-4c74-859a-328b7e7759bd",
+                "params": {
+                  "version": 7,
+                  "oscillators": [
+                    {
+                      "enabled": true,
+                      "wave": "sawtooth",
+                      "octave": 0,
+                      "semitone": 0,
+                      "detuneCents": -7,
+                      "level": 0.7,
+                      "morph": 0
+                    },
+                    {
+                      "enabled": true,
+                      "wave": "sawtooth",
+                      "octave": 0,
+                      "semitone": 0,
+                      "detuneCents": 7,
+                      "level": 0.45,
+                      "morph": 0
+                    }
+                  ],
+                  "ampEnvelope": {
+                    "attackSec": 0.005,
+                    "decaySec": 0.1,
+                    "sustain": 0.8,
+                    "releaseSec": 0.12
+                  },
+                  "filter": {
+                    "enabled": true,
+                    "mode": "lowpass",
+                    "slope": 12,
+                    "frequencyHz": 12000,
+                    "resonance": 0,
+                    "highpassHz": 20,
+                    "keyTracking": 0,
+                    "envelopeAmountOctaves": 0,
+                    "envelope": {
+                      "attackSec": 0.005,
+                      "decaySec": 0.15,
+                      "sustain": 0,
+                      "releaseSec": 0.15
+                    }
+                  },
+                  "lfo": {
+                    "enabled": false,
+                    "wave": "sine",
+                    "frequencyHz": 5,
+                    "sync": false,
+                    "division": 5,
+                    "retrigger": true,
+                    "pitchCents": 0,
+                    "filterOctaves": 0,
+                    "amp": 0,
+                    "pan": 0
+                  },
+                  "noise": {
+                    "enabled": false,
+                    "level": 0.25
+                  },
+                  "gain": 0.8,
+                  "pan": 0,
+                  "polyphony": 16,
+                  "retrigger": true,
+                  "hiQuality": true,
+                  "voiceMode": "poly",
+                  "legato": false,
+                  "glideMs": 0,
+                  "thickness": 0.5,
+                  "spread": 0.5,
+                  "strength": 0.5,
+                  "drift": 0,
+                  "modulation": [
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    },
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    },
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    }
+                  ],
+                  "velocityToVolume": 1,
+                  "transpose": 0,
+                  "notePitchBend": true,
+                  "pitchBendRange": 2
+                }
+              }
+            }
+          }
+        ],
+        "automation": [],
+        "sidechains": [],
+        "assets": [],
+        "assetFolders": [],
+        "midiMappings": [],
+        "trackFreezes": [
+          {
+            "id": "freeze-1",
+            "trackId": "track:7e7d585a-a255-4486-983a-4065ba3926ad",
+            "segments": [
+              {
+                "id": "seg-1",
+                "startSec": 0,
+                "durationSec": 20,
+                "sampleRate": 48000,
+                "channelCount": 2,
+                "assetId": "freeze-asset-1"
+              }
+            ],
+            "vst3": [],
+            "renderedBpm": 120,
+            "renderedWith": {
+              "runtime": "browser",
+              "timeSignature": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "sampleRate": 48000,
+              "tail": {
+                "thresholdDbfs": -60,
+                "holdSec": 1,
+                "maximumSec": 10
+              }
+            },
+            "windows": [
+              {
+                "id": "w1",
+                "segmentId": "seg-1",
+                "contentOriginFileSec": 2,
+                "bodyEndFileSec": 6,
+                "tailEndFileSec": 9
+              }
+            ],
+            "clipWindowIds": {
+              "clip:229a7b07-7a2d-4c04-99ab-8e97f82221bf": "w1"
+            },
+            "fingerprints": {
+              "lockedInputs": "2e59065e4b599ea537bbc77b884493bae36a901a95e7bdaf9ea2457068902783",
+              "clips": "fa3fccb27d089c7d4f67472628b53312752d9b4da31df00eed282b4b7086fa0e"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tool": "control_preview",
+      "arguments": {
+        "version": "v1",
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+        "expectedRevision": 3,
+        "actions": [
+          {
+            "kind": "track.freeze.clear",
+            "track": {
+              "source": "persisted",
+              "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad"
+            }
+          }
+        ]
+      },
+      "result": {
+        "version": "v1",
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+        "priorRevision": 3,
+        "requestDigest": "32892ef731a615ae82c35f56f61afc730f1197edbcf4ae2e696158b5923bda54",
+        "resolvedRefs": [],
+        "warnings": [],
+        "changeSummary": {
+          "actionCount": 1,
+          "changes": [
+            {
+              "actionIndex": 0,
+              "kind": "track.freeze.clear",
+              "description": "track freeze clear"
+            }
+          ]
+        },
+        "revision": 4,
+        "applied": true,
+        "approval": {
+          "required": false,
+          "actionIndexes": [],
+          "actionKinds": [],
+          "impact": {
+            "tracks": 0,
+            "clips": 0,
+            "processors": 0,
+            "automation": 0,
+            "sidechains": 0,
+            "assets": 0,
+            "routingChanges": 0
+          },
+          "requestDigest": "32892ef731a615ae82c35f56f61afc730f1197edbcf4ae2e696158b5923bda54",
+          "baseRevision": 3,
+          "expiresInSeconds": 600
+        }
+      }
+    },
+    {
+      "tool": "control_commit",
+      "arguments": {
+        "version": "v1",
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+        "expectedRevision": 3,
+        "idempotencyKey": "freeze-clear",
+        "actions": [
+          {
+            "kind": "track.freeze.clear",
+            "track": {
+              "source": "persisted",
+              "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad"
+            }
+          }
+        ]
+      },
+      "result": {
+        "version": "v1",
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+        "priorRevision": 3,
+        "requestDigest": "32892ef731a615ae82c35f56f61afc730f1197edbcf4ae2e696158b5923bda54",
+        "resolvedRefs": [],
+        "warnings": [],
+        "changeSummary": {
+          "actionCount": 1,
+          "changes": [
+            {
+              "actionIndex": 0,
+              "kind": "track.freeze.clear",
+              "description": "track freeze clear"
+            }
+          ]
+        },
+        "revision": 4,
+        "applied": true,
+        "idempotencyReplay": false,
+        "recoveries": [
+          {
+            "actionIndex": 0,
+            "id": "local-recovery:0b6d8ce6-7e61-4100-a678-92bd8f2ede30",
+            "kind": "track.freeze.clear",
+            "expiresAt": 1796874797296
+          }
+        ],
+        "restored": []
+      }
+    },
+    {
+      "tool": "control_snapshot_v2",
+      "arguments": {
+        "projectId": "project:e394a91f-c9c2-4a81-a927-b1e29808b329"
+      },
+      "result": {
+        "version": "v2",
+        "project": {
+          "id": "project:e394a91f-c9c2-4a81-a927-b1e29808b329",
+          "name": "Freeze transcript 17d7ba64-3b74-443a-8263-3ad7e7b2f2b5",
+          "revision": 4,
+          "tempoBpm": 120,
+          "timeSignature": {
+            "numerator": 4,
+            "denominator": 4
+          },
+          "loop": {
+            "enabled": false,
+            "startSec": 0,
+            "endSec": 8
+          },
+          "masterVolume": 1,
+          "updatedAt": 1796269997298
+        },
+        "tracks": [
+          {
+            "id": "track:cfaf93d8-2cae-4021-9ba6-bc2e77a956b3",
+            "name": "Track 1",
+            "index": 0,
+            "kind": "audio",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          },
+          {
+            "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad",
+            "name": "Track 2",
+            "index": 1,
+            "kind": "instrument",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          }
+        ],
+        "clips": [
+          {
+            "id": "clip:229a7b07-7a2d-4c04-99ab-8e97f82221bf",
+            "trackId": "track:7e7d585a-a255-4486-983a-4065ba3926ad",
+            "name": "MIDI Clip",
+            "startSec": 2,
+            "duration": 4,
+            "leftPadSec": 0,
+            "bufferOffsetSec": 0,
+            "midiOffsetBeats": 0,
+            "midi": {
+              "wave": "sine",
+              "notes": [],
+              "cc": [],
+              "pitchBends": [],
+              "channelPressure": [],
+              "polyPressure": [],
+              "mappings": []
+            }
+          }
+        ],
+        "processors": [
+          {
+            "id": "track:7e7d585a-a255-4486-983a-4065ba3926ad:instrument",
+            "target": {
+              "trackId": "track:7e7d585a-a255-4486-983a-4065ba3926ad"
+            },
+            "instanceId": "instrument:cd41ed8b-fc95-4c74-859a-328b7e7759bd",
+            "index": 0,
+            "processor": {
+              "kind": "instrument",
+              "params": {
+                "kind": "synth",
+                "instanceId": "instrument:cd41ed8b-fc95-4c74-859a-328b7e7759bd",
+                "params": {
+                  "version": 7,
+                  "oscillators": [
+                    {
+                      "enabled": true,
+                      "wave": "sawtooth",
+                      "octave": 0,
+                      "semitone": 0,
+                      "detuneCents": -7,
+                      "level": 0.7,
+                      "morph": 0
+                    },
+                    {
+                      "enabled": true,
+                      "wave": "sawtooth",
+                      "octave": 0,
+                      "semitone": 0,
+                      "detuneCents": 7,
+                      "level": 0.45,
+                      "morph": 0
+                    }
+                  ],
+                  "ampEnvelope": {
+                    "attackSec": 0.005,
+                    "decaySec": 0.1,
+                    "sustain": 0.8,
+                    "releaseSec": 0.12
+                  },
+                  "filter": {
+                    "enabled": true,
+                    "mode": "lowpass",
+                    "slope": 12,
+                    "frequencyHz": 12000,
+                    "resonance": 0,
+                    "highpassHz": 20,
+                    "keyTracking": 0,
+                    "envelopeAmountOctaves": 0,
+                    "envelope": {
+                      "attackSec": 0.005,
+                      "decaySec": 0.15,
+                      "sustain": 0,
+                      "releaseSec": 0.15
+                    }
+                  },
+                  "lfo": {
+                    "enabled": false,
+                    "wave": "sine",
+                    "frequencyHz": 5,
+                    "sync": false,
+                    "division": 5,
+                    "retrigger": true,
+                    "pitchCents": 0,
+                    "filterOctaves": 0,
+                    "amp": 0,
+                    "pan": 0
+                  },
+                  "noise": {
+                    "enabled": false,
+                    "level": 0.25
+                  },
+                  "gain": 0.8,
+                  "pan": 0,
+                  "polyphony": 16,
+                  "retrigger": true,
+                  "hiQuality": true,
+                  "voiceMode": "poly",
+                  "legato": false,
+                  "glideMs": 0,
+                  "thickness": 0.5,
+                  "spread": 0.5,
+                  "strength": 0.5,
+                  "drift": 0,
+                  "modulation": [
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    },
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    },
+                    {
+                      "source": "env2",
+                      "destination": "none",
+                      "amount": 0
+                    }
+                  ],
+                  "velocityToVolume": 1,
+                  "transpose": 0,
+                  "notePitchBend": true,
+                  "pitchBendRange": 2
+                }
+              }
+            }
+          }
+        ],
+        "automation": [],
+        "sidechains": [],
+        "assets": [],
+        "assetFolders": [],
+        "midiMappings": [],
+        "trackFreezes": []
+      }
+    }
+  ]
+}

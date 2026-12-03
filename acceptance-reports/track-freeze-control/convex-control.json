@@ -1,0 +1,22 @@
+{
+  "suite": "convex/trackFreezeControl.integration.test.ts",
+  "scenarios": {
+    "group-track": {},
+    "empty-track": {},
+    "missing-asset": {},
+    "non-freeze-asset": {},
+    "other-project-asset": {},
+    "wrong-locked-fingerprint": {},
+    "wrong-clips-fingerprint": {},
+    "window-without-segment": {},
+    "clip-window-without-window": {},
+    "clip-key-of-no-clip-on-track": {},
+    "viewer": "forbidden",
+    "commit": "frozen row, replay by key, no-op by content",
+    "revision-conflict": "revision-conflict",
+    "device-edit-on-frozen-track": "validation",
+    "mixer-and-clip-move-on-frozen-track": "accepted",
+    "clear-then-recovery": "restored",
+    "set-then-recovery": "previous restored"
+  }
+}

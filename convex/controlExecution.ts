@@ -60,6 +60,7 @@ import { listProjectTracksWithMixerChannels } from "./mixerChannels";
 import { requireProjectRow, type ProjectEdit } from "./projectRows";
 import { enqueueR2DeleteRows } from "./r2Deletes";
 import { currentEffectRows } from "./effectRowParams";
+import { clearControlTrackFreeze, setControlTrackFreeze } from "./controlTrackFreezes";
 import { captureRecoveryPayload, createRecovery, isRecoverableAction, restoreRecovery } from "./controlRecovery";
 
 type ExecutedActionChange = { changed: boolean; revision?: number }
@@ -163,6 +164,7 @@ export async function executeControlPlanV1(
         projectId: input.projectId,
         action,
         actionIndex: entry.actionIndex,
+        changed: entry.changed,
         timelineRangeDelete: timelineRangeDelete ? timelineRangeDelete : undefined,
         resolveRef: (table, ref) => resolveRef(ctx, table, table === "tracks" ? trackRefs : table === "clips" ? clipRefs : effectRefs, ref),
       })
@@ -735,6 +737,16 @@ export async function executeControlPlanV1(
 
       case "midi.mapping.remove":
         result = await removeMidiMappingRow(ctx, input.projectId, action.mappingId)
+        break
+
+      case "track.freeze.set":
+        result = await setControlTrackFreeze(ctx, {
+          projectId: input.projectId, actorId: input.actorId, trackId: resolveRef(ctx, "tracks", trackRefs, action.track), action, changed: entry.changed,
+        })
+        break
+
+      case "track.freeze.clear":
+        result = await clearControlTrackFreeze(ctx, resolveRef(ctx, "tracks", trackRefs, action.track))
         break
 
       case "sidechain.set": {

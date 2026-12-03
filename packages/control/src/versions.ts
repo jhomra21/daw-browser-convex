@@ -108,6 +108,7 @@ export const controlCapabilitiesV1 = {
     'track.color.cascade', 'track.ungroup', 'instrument.remove', 'arpeggiator.remove',
     'asset.delete', 'recovery.restore',
     'midi.mapping.add', 'midi.mapping.update', 'midi.mapping.restore', 'midi.mapping.remove',
+    'track.freeze.set', 'track.freeze.clear',
   ],
   approvals: {
     requiredForDestructiveActions: true,
@@ -118,7 +119,7 @@ export const controlCapabilitiesV1 = {
     supportedKinds: [
       'clip.delete', 'effect.remove', 'instrument.remove', 'arpeggiator.remove',
       'automation.delete', 'sidechain.remove', 'asset.delete', 'track.delete', 'track.ungroup',
-      'timeline.range.delete',
+      'timeline.range.delete', 'track.freeze.set', 'track.freeze.clear',
     ],
     unavailableKinds: [],
     expiresInSeconds: 7 * 24 * 60 * 60,

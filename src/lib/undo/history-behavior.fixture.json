@@ -201,7 +201,7 @@
       "undo",
       "ok",
       "redo",
-      "A frozen segment has no freeze asset."
+      "The track's devices changed since this freeze was rendered. Freeze the track again."
     ]
   },
   "merge": {

@@ -50,6 +50,19 @@ type ActiveFreeze = { abort: AbortController; jobId: string | undefined; state: 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by construction; this is where it is parsed
 const asError = (error: unknown) => error instanceof Error ? error : new Error('The track could not be frozen.', { cause: error })
 
+type FreezeRecordInput = {
+  freezeId: string
+  track: RuntimeTrack
+  renderedBpm: number
+  renderedWith: TrackFreezeRenderedWith
+  parts: ReturnType<typeof buildFreezeRecordParts>
+  lockedInputsFingerprint: string
+  clipsFingerprintAtFreeze: string
+  createdBy: string | undefined
+}
+
+const freezeRecord = ({ freezeId, track, parts, ...rest }: FreezeRecordInput): TrackFreeze => ({ version: 1, id: freezeId, trackId: track.id, ...parts, ...rest, vst3: [], createdAt: Date.now() })
+
 const refused = (reason: FreezeRefusalReason): FreezeOutcome => ({ type: 'refused', reason, message: REFUSAL_MESSAGES[reason] })
 
 const failed = (error: Error, signal: AbortSignal): FreezeOutcome => {
@@ -107,8 +120,10 @@ export const createFreezeController = (input: {
     const freezeId = crypto.randomUUID()
     const renderedBpm = input.getBpm()
 
+    let fingerprints: Awaited<ReturnType<typeof port.begin>>
+
     try {
-      await port.begin({ trackId: track.id, freezeId, renderedBpm, renderedWith })
+      fingerprints = await port.begin({ trackId: track.id, freezeId, renderedBpm, renderedWith })
     } catch (error) {
       return { type: 'error', reason: 'freeze-failed', message: error instanceof Error ? error.message : 'The server refused to start the freeze.' }
     }
@@ -135,6 +150,15 @@ export const createFreezeController = (input: {
         windows: parts.windows,
         clipWindows: Object.entries(parts.clipWindowIds).map(([clipKey, windowId]) => ({ clipKey, windowId })),
       })
+
+      const freeze = freezeRecord({
+        freezeId, track, renderedBpm, renderedWith, parts,
+        lockedInputsFingerprint: fingerprints.lockedInputsFingerprint,
+        clipsFingerprintAtFreeze: fingerprints.clipsFingerprint,
+        createdBy: input.userId,
+      })
+
+      input.pushHistory(buildTrackFreezeHistoryEntry({ projectId, trackRef: getTrackHistoryRef(track), before: null, after: freeze }))
 
       return { type: 'frozen' }
     } catch (error) {
@@ -175,19 +199,12 @@ export const createFreezeController = (input: {
 
       const parts = buildFreezeRecordParts(rendered, new Map(stored.map((segment) => [segment.segmentId, segment.assetKey])), renderedBpm)
 
-      const freeze: TrackFreeze = {
-        version: 1,
-        id: crypto.randomUUID(),
-        trackId: track.id,
-        renderedBpm,
-        renderedWith,
-        ...parts,
+      const freeze = freezeRecord({
+        freezeId: crypto.randomUUID(), track, renderedBpm, renderedWith, parts,
         lockedInputsFingerprint: atStart.lockedInputsFingerprint,
         clipsFingerprintAtFreeze: clipsFingerprint(track.clips),
-        vst3: [],
-        createdAt: Date.now(),
         createdBy: input.userId,
-      }
+      })
 
       try {
         await setLocalTrackFreeze(projectId, freeze)

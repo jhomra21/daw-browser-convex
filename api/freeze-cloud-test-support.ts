@@ -9,6 +9,7 @@ export const modules = {
   '../convex/_generated/api.ts': () => import('../convex/_generated/api'),
   '../convex/assets.ts': () => import('../convex/assets'),
   '../convex/clips.ts': () => import('../convex/clips'),
+  '../convex/control.ts': () => import('../convex/control'),
   '../convex/effects.ts': () => import('../convex/effects'),
   '../convex/projects.ts': () => import('../convex/projects'),
   '../convex/r2Deletes.ts': () => import('../convex/r2Deletes'),

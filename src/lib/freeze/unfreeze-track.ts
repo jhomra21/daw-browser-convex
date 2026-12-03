@@ -11,7 +11,7 @@ export type UnfreezeOutcome =
 
 /**
  * Removes the freeze of a track. The real clips were never touched, so every edit made while frozen stays.
- * A local freeze keeps its files: undo puts the record back, and the history entry holds the record.
+ * The files stay: undo puts the record back, and the history entry holds the record.
  */
 export const unfreezeTrack = async (input: {
   projectId: string
@@ -24,13 +24,9 @@ export const unfreezeTrack = async (input: {
   if (!track.freeze) return { type: 'error', reason: 'not-frozen', message: 'This track is not frozen.' }
 
   try {
-    if (project.kind === 'cloud') {
-      await project.port.unfreeze({ trackId: track.id })
-    } else {
-      const previous = await clearLocalTrackFreeze(projectId, track.id)
+    const previous = project.kind === 'cloud' ? await project.port.unfreeze({ trackId: track.id }).then(() => track.freeze) : await clearLocalTrackFreeze(projectId, track.id)
 
-      if (previous) input.pushHistory(buildTrackFreezeHistoryEntry({ projectId, trackRef: getTrackHistoryRef(track), before: previous, after: null }))
-    }
+    if (previous) input.pushHistory(buildTrackFreezeHistoryEntry({ projectId, trackRef: getTrackHistoryRef(track), before: previous, after: null }))
   } catch (error) {
     return { type: 'error', reason: 'unfreeze-failed', message: error instanceof Error ? error.message : 'The track could not be unfrozen.' }
   }

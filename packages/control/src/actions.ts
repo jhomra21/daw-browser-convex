@@ -10,6 +10,7 @@ import {
   projectMidiMappingSchema,
   projectMidiMappingSourceSchema,
 } from '@daw-browser/shared'
+import { trackFreezeClearActionSchema, trackFreezeSetActionSchema } from './track-freezes'
 import {
   CONTROL_API_VERSION_V1,
   controlLimitsV1,
@@ -508,6 +509,7 @@ export const controlActionSchemaV1 = z.union([
   automationSetActionSchema, automationDeleteActionSchema, sidechainSetActionSchema, sidechainRemoveActionSchema,
   assetDeleteActionSchema, recoveryRestoreActionSchema,
   midiMappingAddActionSchema, midiMappingUpdateActionSchema, midiMappingRestoreActionSchema, midiMappingRemoveActionSchema,
+  trackFreezeSetActionSchema, trackFreezeClearActionSchema,
 ])
 
 const creationClientRef = (action: z.infer<typeof controlActionSchemaV1>): string | undefined => {
@@ -741,7 +743,7 @@ const recoveryDescriptorSchemaV1 = z.object({
   kind: z.enum([
     'clip.delete', 'effect.remove', 'instrument.remove', 'arpeggiator.remove',
     'automation.delete', 'sidechain.remove', 'asset.delete', 'track.delete', 'track.ungroup',
-    'timeline.range.delete',
+    'timeline.range.delete', 'track.freeze.set', 'track.freeze.clear',
   ]),
   expiresAt: z.number().int().nonnegative(),
 }).strict()

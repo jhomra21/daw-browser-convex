@@ -234,3 +234,7 @@ export type {
   ControlOperationHandlers,
   ControlInvoker,
 } from './operations'
+
+export { maxTrackFreezeSegments, maxTrackFreezeWindows } from './track-freezes'
+
+export type { SnapshotTrackFreeze } from './track-freezes'

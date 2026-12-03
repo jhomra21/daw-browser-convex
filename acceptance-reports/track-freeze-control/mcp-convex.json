@@ -1,0 +1,681 @@
+{
+  "suite": "convex/trackFreezeMcp.e2e.test.ts",
+  "target": "Convex project",
+  "steps": [
+    {
+      "tool": "control_capabilities_v2",
+      "arguments": {},
+      "result": {
+        "version": "v2",
+        "executionTarget": "cloud-project",
+        "actionKinds": [
+          "project.rename",
+          "project.settings.set",
+          "track.create",
+          "track.rename",
+          "track.mix.set",
+          "track.routing.set",
+          "track.reorder",
+          "track.group.set",
+          "track.delete",
+          "clip.midi.create",
+          "clip.move",
+          "clip.timing.set",
+          "clip.rename",
+          "clip.delete",
+          "master.volume.set",
+          "timeline.range.delete",
+          "effect.upsert",
+          "effect.remove",
+          "effect.reorder",
+          "instrument.set",
+          "arpeggiator.set",
+          "automation.set",
+          "automation.delete",
+          "sidechain.set",
+          "sidechain.remove",
+          "clip.audio.create",
+          "clip.source.set",
+          "clip.midi.set",
+          "clip.fades.set",
+          "clip.audioWarp.set",
+          "clip.color.set",
+          "track.collapsed.set",
+          "track.color.set",
+          "track.color.cascade",
+          "track.ungroup",
+          "instrument.remove",
+          "arpeggiator.remove",
+          "asset.delete",
+          "recovery.restore",
+          "midi.mapping.add",
+          "midi.mapping.update",
+          "midi.mapping.restore",
+          "midi.mapping.remove",
+          "track.freeze.set",
+          "track.freeze.clear"
+        ],
+        "approvals": {
+          "requiredForDestructiveActions": true,
+          "expiresInSeconds": 600,
+          "tool": "control_request_approval"
+        },
+        "recovery": {
+          "supportedKinds": [
+            "clip.delete",
+            "effect.remove",
+            "instrument.remove",
+            "arpeggiator.remove",
+            "automation.delete",
+            "sidechain.remove",
+            "asset.delete",
+            "track.delete",
+            "track.ungroup",
+            "timeline.range.delete",
+            "track.freeze.set",
+            "track.freeze.clear"
+          ],
+          "unavailableKinds": [],
+          "expiresInSeconds": 604800
+        },
+        "limits": {
+          "maxActions": 100,
+          "maxSerializedBodyBytes": 262144,
+          "maxRecoveryEntities": 64,
+          "maxRecoveryMappings": 64,
+          "maxRecoveryMidiNotes": 500,
+          "maxRecoveryAutomationPoints": 1000,
+          "maxRecoveryWarpMarkers": 1000,
+          "maxRecoverySends": 256,
+          "maxAssetsPerSnapshot": 1000,
+          "maxAssetFoldersPerSnapshot": 500,
+          "maxAssetUploadBytes": 10485760,
+          "maxAssetUploadRequestBytes": 10502144,
+          "maxMidiNotesPerCommit": 500,
+          "maxAutomationPointsPerCommit": 1000,
+          "maxErrorDetails": 16,
+          "defaultHistoryPageSize": 50,
+          "maxHistoryPageSize": 100,
+          "defaultRecoveryPageSize": 50,
+          "maxRecoveryPageSize": 100,
+          "maxMidiPerformanceEventsPerCommit": 500,
+          "maxMidiPerformanceEventsPerClip": 500,
+          "maxMidiEventsPerArray": 500,
+          "maxMidiMappingsPerClip": 64,
+          "maxProjectMidiMappings": 1000
+        }
+      }
+    },
+    {
+      "tool": "control_snapshot_v2",
+      "arguments": {
+        "projectId": "project-1"
+      },
+      "result": {
+        "version": "v2",
+        "project": {
+          "id": "project-1",
+          "name": "Untitled",
+          "revision": 0,
+          "tempoBpm": 120,
+          "timeSignature": {
+            "numerator": 4,
+            "denominator": 4
+          },
+          "loop": {
+            "enabled": false,
+            "startSec": 0,
+            "endSec": 8
+          },
+          "masterVolume": 1,
+          "updatedAt": 1796269996044
+        },
+        "tracks": [
+          {
+            "id": "00000000000000000000010004tracks",
+            "name": "Audio",
+            "index": 0,
+            "kind": "audio",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          }
+        ],
+        "clips": [
+          {
+            "id": "000000000000000000000010007clips",
+            "trackId": "00000000000000000000010004tracks",
+            "name": "Clip",
+            "startSec": 0,
+            "duration": 10,
+            "leftPadSec": 0,
+            "bufferOffsetSec": 0,
+            "midiOffsetBeats": 0,
+            "source": {
+              "assetId": "upload-1",
+              "sourceKind": "upload",
+              "durationSec": 40,
+              "sampleRate": 48000,
+              "channelCount": 2
+            }
+          }
+        ],
+        "processors": [],
+        "automation": [],
+        "sidechains": [],
+        "assets": [
+          {
+            "id": "upload-1",
+            "name": "upload-1.wav",
+            "sourceKind": "upload",
+            "mimeType": "audio/wav",
+            "sizeBytes": 1,
+            "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "durationSec": 40,
+            "sampleRate": 48000,
+            "channelCount": 2,
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ],
+        "assetFolders": [],
+        "midiMappings": [],
+        "trackFreezes": []
+      }
+    },
+    {
+      "tool": "control_preview",
+      "arguments": {
+        "version": "v1",
+        "projectId": "project-1",
+        "expectedRevision": 0,
+        "actions": [
+          {
+            "kind": "track.freeze.set",
+            "track": {
+              "source": "persisted",
+              "id": "00000000000000000000010004tracks"
+            },
+            "freezeId": "freeze-1",
+            "segments": [
+              {
+                "id": "seg-1",
+                "asset": {
+                  "source": "persisted",
+                  "id": "freeze-asset-1"
+                },
+                "startSec": 0,
+                "durationSec": 20,
+                "sampleRate": 48000,
+                "channelCount": 2
+              }
+            ],
+            "windows": [
+              {
+                "id": "w1",
+                "segmentId": "seg-1",
+                "contentOriginFileSec": 2,
+                "bodyEndFileSec": 6,
+                "tailEndFileSec": 9
+              }
+            ],
+            "clipWindowIds": {
+              "000000000000000000000010007clips": "w1"
+            },
+            "renderedBpm": 120,
+            "renderedWith": {
+              "runtime": "browser",
+              "timeSignature": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "sampleRate": 48000,
+              "tail": {
+                "thresholdDbfs": -60,
+                "holdSec": 1,
+                "maximumSec": 10
+              }
+            },
+            "fingerprints": {
+              "clips": "aed3df8220e636508aed9bf0adbae044b97a57b843ba53369effa53d035b6c3e",
+              "lockedInputs": "a32260b440198d126ae76adf04da4c0c7bb90b890f9d346ee0098a469d738883"
+            }
+          }
+        ]
+      },
+      "result": {
+        "version": "v1",
+        "projectId": "project-1",
+        "priorRevision": 0,
+        "requestDigest": "17fa3e118df8cf0f2edcf79e84b2ebd0d8d27609e5c9748dc9a5172712e9ce95",
+        "resolvedRefs": [],
+        "warnings": [],
+        "changeSummary": {
+          "actionCount": 1,
+          "changes": [
+            {
+              "actionIndex": 0,
+              "kind": "track.freeze.set",
+              "description": "track freeze set"
+            }
+          ]
+        },
+        "revision": 1,
+        "applied": true,
+        "approval": {
+          "required": false,
+          "actionIndexes": [],
+          "actionKinds": [],
+          "impact": {
+            "tracks": 0,
+            "clips": 0,
+            "processors": 0,
+            "automation": 0,
+            "sidechains": 0,
+            "assets": 0,
+            "routingChanges": 0
+          },
+          "requestDigest": "17fa3e118df8cf0f2edcf79e84b2ebd0d8d27609e5c9748dc9a5172712e9ce95",
+          "baseRevision": 0,
+          "expiresInSeconds": 600
+        }
+      }
+    },
+    {
+      "tool": "control_commit",
+      "arguments": {
+        "version": "v1",
+        "projectId": "project-1",
+        "expectedRevision": 0,
+        "idempotencyKey": "freeze-set",
+        "actions": [
+          {
+            "kind": "track.freeze.set",
+            "track": {
+              "source": "persisted",
+              "id": "00000000000000000000010004tracks"
+            },
+            "freezeId": "freeze-1",
+            "segments": [
+              {
+                "id": "seg-1",
+                "asset": {
+                  "source": "persisted",
+                  "id": "freeze-asset-1"
+                },
+                "startSec": 0,
+                "durationSec": 20,
+                "sampleRate": 48000,
+                "channelCount": 2
+              }
+            ],
+            "windows": [
+              {
+                "id": "w1",
+                "segmentId": "seg-1",
+                "contentOriginFileSec": 2,
+                "bodyEndFileSec": 6,
+                "tailEndFileSec": 9
+              }
+            ],
+            "clipWindowIds": {
+              "000000000000000000000010007clips": "w1"
+            },
+            "renderedBpm": 120,
+            "renderedWith": {
+              "runtime": "browser",
+              "timeSignature": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "sampleRate": 48000,
+              "tail": {
+                "thresholdDbfs": -60,
+                "holdSec": 1,
+                "maximumSec": 10
+              }
+            },
+            "fingerprints": {
+              "clips": "aed3df8220e636508aed9bf0adbae044b97a57b843ba53369effa53d035b6c3e",
+              "lockedInputs": "a32260b440198d126ae76adf04da4c0c7bb90b890f9d346ee0098a469d738883"
+            }
+          }
+        ]
+      },
+      "result": {
+        "version": "v1",
+        "projectId": "project-1",
+        "priorRevision": 0,
+        "requestDigest": "17fa3e118df8cf0f2edcf79e84b2ebd0d8d27609e5c9748dc9a5172712e9ce95",
+        "resolvedRefs": [],
+        "warnings": [],
+        "changeSummary": {
+          "actionCount": 1,
+          "changes": [
+            {
+              "actionIndex": 0,
+              "kind": "track.freeze.set",
+              "description": "track freeze set"
+            }
+          ]
+        },
+        "revision": 1,
+        "applied": true,
+        "idempotencyReplay": false,
+        "recoveries": [],
+        "restored": []
+      }
+    },
+    {
+      "tool": "control_snapshot_v2",
+      "arguments": {
+        "projectId": "project-1"
+      },
+      "result": {
+        "version": "v2",
+        "project": {
+          "id": "project-1",
+          "name": "Untitled",
+          "revision": 1,
+          "tempoBpm": 120,
+          "timeSignature": {
+            "numerator": 4,
+            "denominator": 4
+          },
+          "loop": {
+            "enabled": false,
+            "startSec": 0,
+            "endSec": 8
+          },
+          "masterVolume": 1,
+          "updatedAt": 1796269996081
+        },
+        "tracks": [
+          {
+            "id": "00000000000000000000010004tracks",
+            "name": "Audio",
+            "index": 0,
+            "kind": "audio",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          }
+        ],
+        "clips": [
+          {
+            "id": "000000000000000000000010007clips",
+            "trackId": "00000000000000000000010004tracks",
+            "name": "Clip",
+            "startSec": 0,
+            "duration": 10,
+            "leftPadSec": 0,
+            "bufferOffsetSec": 0,
+            "midiOffsetBeats": 0,
+            "source": {
+              "assetId": "upload-1",
+              "sourceKind": "upload",
+              "durationSec": 40,
+              "sampleRate": 48000,
+              "channelCount": 2
+            }
+          }
+        ],
+        "processors": [],
+        "automation": [],
+        "sidechains": [],
+        "assets": [
+          {
+            "id": "upload-1",
+            "name": "upload-1.wav",
+            "sourceKind": "upload",
+            "mimeType": "audio/wav",
+            "sizeBytes": 1,
+            "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "durationSec": 40,
+            "sampleRate": 48000,
+            "channelCount": 2,
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ],
+        "assetFolders": [],
+        "midiMappings": [],
+        "trackFreezes": [
+          {
+            "id": "freeze-1",
+            "trackId": "00000000000000000000010004tracks",
+            "segments": [
+              {
+                "id": "seg-1",
+                "startSec": 0,
+                "durationSec": 20,
+                "sampleRate": 48000,
+                "channelCount": 2,
+                "assetId": "freeze-asset-1"
+              }
+            ],
+            "vst3": [],
+            "renderedBpm": 120,
+            "renderedWith": {
+              "runtime": "browser",
+              "timeSignature": {
+                "numerator": 4,
+                "denominator": 4
+              },
+              "sampleRate": 48000,
+              "tail": {
+                "thresholdDbfs": -60,
+                "holdSec": 1,
+                "maximumSec": 10
+              }
+            },
+            "windows": [
+              {
+                "id": "w1",
+                "segmentId": "seg-1",
+                "contentOriginFileSec": 2,
+                "bodyEndFileSec": 6,
+                "tailEndFileSec": 9
+              }
+            ],
+            "clipWindowIds": {
+              "000000000000000000000010007clips": "w1"
+            },
+            "fingerprints": {
+              "lockedInputs": "a32260b440198d126ae76adf04da4c0c7bb90b890f9d346ee0098a469d738883",
+              "clips": "aed3df8220e636508aed9bf0adbae044b97a57b843ba53369effa53d035b6c3e"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tool": "control_preview",
+      "arguments": {
+        "version": "v1",
+        "projectId": "project-1",
+        "expectedRevision": 1,
+        "actions": [
+          {
+            "kind": "track.freeze.clear",
+            "track": {
+              "source": "persisted",
+              "id": "00000000000000000000010004tracks"
+            }
+          }
+        ]
+      },
+      "result": {
+        "version": "v1",
+        "projectId": "project-1",
+        "priorRevision": 1,
+        "requestDigest": "999ac1552449e99ea5823f2bf6c499a616c3f50b3b276fa2ebc3da4b972b69cd",
+        "resolvedRefs": [],
+        "warnings": [],
+        "changeSummary": {
+          "actionCount": 1,
+          "changes": [
+            {
+              "actionIndex": 0,
+              "kind": "track.freeze.clear",
+              "description": "track freeze clear"
+            }
+          ]
+        },
+        "revision": 2,
+        "applied": true,
+        "approval": {
+          "required": false,
+          "actionIndexes": [],
+          "actionKinds": [],
+          "impact": {
+            "tracks": 0,
+            "clips": 0,
+            "processors": 0,
+            "automation": 0,
+            "sidechains": 0,
+            "assets": 0,
+            "routingChanges": 0
+          },
+          "requestDigest": "999ac1552449e99ea5823f2bf6c499a616c3f50b3b276fa2ebc3da4b972b69cd",
+          "baseRevision": 1,
+          "expiresInSeconds": 600
+        }
+      }
+    },
+    {
+      "tool": "control_commit",
+      "arguments": {
+        "version": "v1",
+        "projectId": "project-1",
+        "expectedRevision": 1,
+        "idempotencyKey": "freeze-clear",
+        "actions": [
+          {
+            "kind": "track.freeze.clear",
+            "track": {
+              "source": "persisted",
+              "id": "00000000000000000000010004tracks"
+            }
+          }
+        ]
+      },
+      "result": {
+        "version": "v1",
+        "projectId": "project-1",
+        "priorRevision": 1,
+        "requestDigest": "999ac1552449e99ea5823f2bf6c499a616c3f50b3b276fa2ebc3da4b972b69cd",
+        "resolvedRefs": [],
+        "warnings": [],
+        "changeSummary": {
+          "actionCount": 1,
+          "changes": [
+            {
+              "actionIndex": 0,
+              "kind": "track.freeze.clear",
+              "description": "track freeze clear"
+            }
+          ]
+        },
+        "revision": 2,
+        "applied": true,
+        "idempotencyReplay": false,
+        "recoveries": [
+          {
+            "actionIndex": 0,
+            "id": "000000000010011controlRecoveries",
+            "kind": "track.freeze.clear",
+            "expiresAt": 1796874796092
+          }
+        ],
+        "restored": []
+      }
+    },
+    {
+      "tool": "control_snapshot_v2",
+      "arguments": {
+        "projectId": "project-1"
+      },
+      "result": {
+        "version": "v2",
+        "project": {
+          "id": "project-1",
+          "name": "Untitled",
+          "revision": 2,
+          "tempoBpm": 120,
+          "timeSignature": {
+            "numerator": 4,
+            "denominator": 4
+          },
+          "loop": {
+            "enabled": false,
+            "startSec": 0,
+            "endSec": 8
+          },
+          "masterVolume": 1,
+          "updatedAt": 1796269996092
+        },
+        "tracks": [
+          {
+            "id": "00000000000000000000010004tracks",
+            "name": "Audio",
+            "index": 0,
+            "kind": "audio",
+            "channelRole": "track",
+            "volume": 0.8,
+            "muted": false,
+            "soloed": false,
+            "sends": [],
+            "collapsed": false
+          }
+        ],
+        "clips": [
+          {
+            "id": "000000000000000000000010007clips",
+            "trackId": "00000000000000000000010004tracks",
+            "name": "Clip",
+            "startSec": 0,
+            "duration": 10,
+            "leftPadSec": 0,
+            "bufferOffsetSec": 0,
+            "midiOffsetBeats": 0,
+            "source": {
+              "assetId": "upload-1",
+              "sourceKind": "upload",
+              "durationSec": 40,
+              "sampleRate": 48000,
+              "channelCount": 2
+            }
+          }
+        ],
+        "processors": [],
+        "automation": [],
+        "sidechains": [],
+        "assets": [
+          {
+            "id": "upload-1",
+            "name": "upload-1.wav",
+            "sourceKind": "upload",
+            "mimeType": "audio/wav",
+            "sizeBytes": 1,
+            "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "durationSec": 40,
+            "sampleRate": 48000,
+            "channelCount": 2,
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ],
+        "assetFolders": [],
+        "midiMappings": [],
+        "trackFreezes": []
+      }
+    }
+  ]
+}

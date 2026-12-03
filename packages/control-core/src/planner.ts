@@ -36,10 +36,12 @@ import {
   type ProjectSnapshotV1 as CanonicalProjectSnapshotV1,
   type ProjectSnapshotV2 as CanonicalProjectSnapshotV2,
   type RecoveryPayload,
+  type SnapshotTrackFreeze,
 } from '@daw-browser/control'
 import { canonical, same } from './canonical'
 import { validateAutomationTarget } from './automation-target'
 import { planError } from './plan-error'
+import { clearTrackFreeze, dropTrackFreezes, restoreTrackFreeze, setTrackFreeze } from './track-freezes'
 import { removeProjectMidiMapping, restoreProjectMidiMapping, setProjectMidiMapping } from './midi-mappings'
 import { ControlMidiResolutionError, resolveControlMidiActionV1 } from './midi'
 import { collectDeletedTrackIdsV1, collectTrackDeletionAffectedIdsV1 } from './trackDeletion'
@@ -67,6 +69,7 @@ type ProjectSnapshotV1 = {
   assets: any[]
   assetFolders: any[]
   midiMappings?: ProjectMidiMapping[]
+  trackFreezes?: SnapshotTrackFreeze[]
 }
 
 type PlannerRequest = { projectId: string; actions: ControlActionV1[] }
@@ -846,6 +849,7 @@ export function planControlRequestV1(
         for (const processor of processors.values()) if ('trackId' in processor.target && deletedTrackIds.has(processor.target.trackId)) processors.delete(processor.id)
         snapshot.automation = snapshot.automation.filter((entry) => !('trackId' in entry.target && deletedTrackIds.has(entry.target.trackId)))
         snapshot.sidechains = snapshot.sidechains.filter((entry) => !deletedTrackIds.has(entry.sourceTrackId) && !deletedTrackIds.has(entry.targetTrackId))
+        dropTrackFreezes(snapshot, deletedTrackIds)
 
         for (const current of tracks.values()) {
           if (current.groupId && deletedTrackIds.has(current.groupId)) current.groupId = undefined
@@ -1086,6 +1090,14 @@ export function planControlRequestV1(
 
       case 'midi.mapping.remove':
         changed = removeProjectMidiMapping(snapshot, action.mappingId, actionIndex)
+        break
+
+      case 'track.freeze.set':
+        changed = setTrackFreeze(snapshot, requireTrack(action.track, tracks, trackRefs, actionIndex), action, actionIndex)
+        break
+
+      case 'track.freeze.clear':
+        changed = clearTrackFreeze(snapshot, requireTrack(action.track, tracks, trackRefs, actionIndex).id, actionIndex)
         break
 
       case 'clip.fades.set': {
@@ -1602,6 +1614,12 @@ export function planControlRequestV1(
 
         if (!recovery) planError(actionIndex, 'not-found', 'Recovery is unavailable.')
         const availableRecovery = recovery ?? planError(actionIndex, 'not-found', 'Recovery is unavailable.')
+
+        if (availableRecovery.payload.kind === 'track.freeze.clear' || availableRecovery.payload.kind === 'track.freeze.set') {
+          restoreTrackFreeze(snapshot, tracks, availableRecovery.payload.data, actionIndex)
+          changed = true
+          break
+        }
 
         if (availableRecovery.payload.kind === 'timeline.range.delete') {
           const data = availableRecovery.payload.data

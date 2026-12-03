@@ -44,6 +44,14 @@ desktop Edit MIDI Map menu. A mapped move overrides automation until Re-enable
 Automation and saves once the move settles, without adding an undo entry.
 Mappings respond to hardware MIDI input only; recorded controller data in clips does not drive mapped parameters.
 
+Track freezes are durable project state too. `track.freeze.set` stores the audio a
+client rendered for a track, referencing freeze-kind assets already uploaded to the
+project, and `track.freeze.clear` removes the record. Preview checks the track,
+the assets, the windows and both fingerprints, so a stale render is refused and the
+caller renders again from a fresh snapshot. Neither action needs approval; both
+are idempotent by key and capture a recovery. V2 snapshots expose frozen tracks in
+`trackFreezes`. Cloud and desktop project control list both actions.
+
 ## Project control and desktop runtime are different APIs
 
 Project control changes durable project state. Desktop runtime operations control the attached Electron host.

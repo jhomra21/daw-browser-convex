@@ -32,6 +32,11 @@ Follow this workflow:
 Create MIDI mappings with `midi.mapping.add`; `midi.mapping.restore` is for history replay
 only and skips the target check.
 
+Freeze a track with `track.freeze.set` only after uploading the rendered freeze
+assets; its fingerprints must come from the track as the fresh snapshot shows it,
+or preview returns `validation`. Read frozen tracks from `trackFreezes` in the V2
+snapshot. `track.freeze.clear` removes the record and needs no approval.
+
 Do not access Convex, IndexedDB, native frames, raw stores, or internal
 invokers directly when a public client exists. Do not invent mutation tools,
 alternate validators, IDs, or local-only cloud actions. Keep approval tokens,

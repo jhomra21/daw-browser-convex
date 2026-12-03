@@ -16,11 +16,11 @@ export const guardFrozenControlCommit = (
   after: FrozenControlSnapshot & { tracks: readonly { id: string }[] },
 ) => {
   const freezes = new Map(readTrackFreezes(rows.filter((row) => row.kind === TRACK_FREEZE_ROW_KIND)).map((freeze) => [freeze.trackId, freeze]))
-  const violation = frozenControlEditViolation(before, after, freezes)
+  const remaining = new Set(after.tracks.map((track) => track.id))
+  // A deleted track takes its devices and its record along; only the freezes that stay have a locked surface to compare.
+  const violation = frozenControlEditViolation(before, after, new Map(Array.from(freezes).filter(([trackId]) => remaining.has(trackId))))
 
   if (violation) throw { code: 'validation', message: new FrozenEditRefusedError(violation).message }
-
-  const remaining = new Set(after.tracks.map((track) => track.id))
 
   return Array.from(freezes.keys()).filter((trackId) => !remaining.has(trackId)).map((trackId) => `${TRACK_FREEZE_ROW_KIND}:${trackId}`)
 }

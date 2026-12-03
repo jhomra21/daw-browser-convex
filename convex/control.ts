@@ -405,6 +405,8 @@ const recoveryTrackIds = (recovery: PlannerRecovery): string[] => {
 
   if (payload.kind === "asset.delete") return []
 
+  if (payload.kind === "track.freeze.clear" || payload.kind === "track.freeze.set") return [payload.data.trackId]
+
   if (payload.kind === "timeline.range.delete") return payload.data.range.trackIds.map(String)
 
   if (payload.kind === "track.delete") {

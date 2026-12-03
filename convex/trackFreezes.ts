@@ -20,7 +20,16 @@ export const listProjectTrackFreezes = async (ctx: { db: DatabaseReader }, proje
   await ctx.db.query("trackFreezes").withIndex("by_room", (query) => query.eq("projectId", projectId)).collect()
 );
 
-const isLive = (row: Doc<"trackFreezes">) => row.state === "frozen" || (row.leaseExpiresAt ?? 0) > Date.now();
+/** The committed rows, in the shape control snapshots and recoveries read them. A frozen row always carries its record. */
+export const frozenTrackFreezeRows = (rows: readonly Doc<"trackFreezes">[]) => rows.flatMap((row) => {
+  const { renderedBpm, renderedWith, segments, windows, clipWindows, lockedInputsFingerprint, clipsFingerprintAtFreeze } = row;
+
+  if (row.state !== "frozen" || !renderedBpm || !renderedWith || !segments || !windows || !clipWindows || lockedInputsFingerprint === undefined || clipsFingerprintAtFreeze === undefined) return [];
+
+  return [{ trackId: row.trackId, freezeId: row.freezeId, renderedBpm, renderedWith, segments, windows, clipWindows, lockedInputsFingerprint, clipsFingerprintAtFreeze }];
+});
+
+export const isLive = (row: Doc<"trackFreezes">) => row.state === "frozen" || (row.leaseExpiresAt ?? 0) > Date.now();
 
 const readTrackRow = async (ctx: { db: DatabaseReader }, projectId: string, trackId: string) => {
   const normalized = ctx.db.normalizeId("tracks", trackId);
@@ -31,7 +40,7 @@ const readTrackRow = async (ctx: { db: DatabaseReader }, projectId: string, trac
   return track;
 };
 
-const readFreezeRow = (ctx: { db: DatabaseReader }, trackId: Id<"tracks">) => (
+export const readFreezeRow = (ctx: { db: DatabaseReader }, trackId: Id<"tracks">) => (
   ctx.db.query("trackFreezes").withIndex("by_track", (query) => query.eq("trackId", trackId)).unique()
 );
 
@@ -118,18 +127,32 @@ export const begin = mutation({
   },
 });
 
-const assertSegmentAssets = async (ctx: MutationCtx, row: Doc<"trackFreezes">, segments: readonly { assetKey: string }[]) => {
-  const inUse = new Set((await listProjectTrackFreezes(ctx, row.projectId)).flatMap((freeze) => freeze._id === row._id ? [] : freeze.segments?.map((segment) => segment.assetKey) ?? []));
+/** Why these segment assets cannot back the freeze of `rowId`'s track, or undefined when they can. */
+export const segmentAssetProblem = async (
+  ctx: { db: DatabaseReader },
+  projectId: string,
+  rowId: Id<"trackFreezes"> | undefined,
+  segments: readonly { assetKey: string }[],
+) => {
+  const inUse = new Set((await listProjectTrackFreezes(ctx, projectId)).flatMap((freeze) => freeze._id === rowId ? [] : freeze.segments?.map((segment) => segment.assetKey) ?? []));
 
   for (const { assetKey } of segments) {
-    const sample = await findSampleRow(ctx, { projectId: row.projectId, assetKey });
+    const sample = await findSampleRow(ctx, { projectId, assetKey });
 
-    if (!sample) fail("validation", `Freeze asset ${assetKey} was not uploaded to this project.`);
+    if (!sample) return `Freeze asset ${assetKey} was not uploaded to this project.`;
 
-    if (sample.sourceKind !== "freeze") fail("validation", `Segment asset ${assetKey} is not a freeze asset.`);
+    if (sample.sourceKind !== "freeze") return `Segment asset ${assetKey} is not a freeze asset.`;
 
-    if (inUse.has(assetKey)) fail("validation", `Freeze asset ${assetKey} is in use by another freeze.`);
+    if (inUse.has(assetKey)) return `Freeze asset ${assetKey} is in use by another freeze.`;
   }
+
+  return undefined;
+};
+
+const assertSegmentAssets = async (ctx: MutationCtx, row: Doc<"trackFreezes">, segments: readonly { assetKey: string }[]) => {
+  const problem = await segmentAssetProblem(ctx, row.projectId, row._id, segments);
+
+  if (problem) fail("validation", problem);
 };
 
 /**

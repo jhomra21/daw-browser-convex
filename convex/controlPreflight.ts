@@ -3,6 +3,7 @@ import { collectTrackDeletionAffectedIdsV1 } from "@daw-browser/control-core";
 import { readProjectControlSnapshotV2 } from "./controlSnapshot";
 import { listProjectTracksWithMixerChannels } from "./mixerChannels";
 import { getProjectRole } from "./projectAccess";
+import { trackFreezeSetProblem } from "./controlTrackFreezes";
 
 type ControlErrorCode = "validation" | "forbidden" | "not-found" | "authorization";
 
@@ -80,6 +81,8 @@ const actionTrackIds = (
 
       break;
     case "track.rename":
+    case "track.freeze.set":
+    case "track.freeze.clear":
     case "track.mix.set":
     case "track.collapsed.set":
     case "track.color.set":
@@ -256,6 +259,12 @@ export async function preflightControlRequestV1(
           { trackId: track.id, lockedBy },
         );
       }
+    }
+
+    if (action.kind === "track.freeze.set") {
+      const problem = await trackFreezeSetProblem(ctx, input.projectId, action);
+
+      if (problem) throw new ControlDomainError("validation", problem, actionIndex);
     }
   }
 

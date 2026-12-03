@@ -93,7 +93,10 @@ export const createUploadFetch = (input: {
   const app = new Hono<ApiBindings>()
 
   registerResumableUploadRoutes(app, {
+    // convex-test's client matches ConvexHttpClient at runtime but not in its generic signatures; a cast is the only other way.
+    // @ts-expect-error
     requireProjectRoleContext: async () => ({ user: { id: input.userId }, convex: input.actor }),
+    // @ts-expect-error
     createWorkerConvexClient: async () => input.t.withIdentity(worker),
     bucket: () => input.store.bucket,
     inspectR2Metadata: async ({ bucket, key, declaredMimeType }) => {

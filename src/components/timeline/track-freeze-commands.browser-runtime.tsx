@@ -323,8 +323,10 @@ const run = async () => {
       progress: async () => { await closeMenus(); await openTrackMenu('Long'); activate(menuItem('Freeze Track')); await until(() => progressLabel().includes('Freeze Long'), 'The progress overlay') },
     }
 
+    const isSection = (name: string): name is keyof typeof sections => Object.hasOwn(sections, name)
+
     Object.defineProperty(window, '__showFixtureSection', { value: async (name: string) => {
-      await sections[name]?.()
+      if (isSection(name)) await sections[name]()
       Object.defineProperty(window, '__browserFixtureShown', { value: name, configurable: true })
     } })
 

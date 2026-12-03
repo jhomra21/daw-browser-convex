@@ -50,6 +50,13 @@ test('normalizes legacy built-in and external rows into one target order', () =>
   expect(rows.map((row) => isJsonObject(row.value) ? row.value.index : undefined)).toEqual([0, 2, 1])
 })
 
+test('keeps stored effect metadata while renumbering', () => {
+  const stored = { id: 'row-a', targetId: 'track-1', instanceId: 'builtin-a', effect: 'delay', index: 3, params: { time: 1 }, paramsVersion: 2, updatedAt: 1234 }
+  const rows = normalizeMixedEffectEntityRows([{ kind: 'effect', id: 'builtin-a', value: stored, updatedAt: 1 }])
+
+  expect(rows[0]?.value).toEqual({ ...stored, index: 0 })
+})
+
 test('rejects duplicate instance identities across built-in and external rows', () => {
   expect(() => normalizeMixedEffectEntityRows([
     { kind: 'effect', id: 'builtin-a', value: { targetId: 'track-1', instanceId: '00000000-0000-4000-8000-000000000002', effect: 'delay', params: {} }, updatedAt: 1 },

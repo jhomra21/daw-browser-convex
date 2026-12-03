@@ -1,0 +1,29 @@
+{
+  "suite": "convex/trackBounce.integration.test.ts",
+  "entries": [
+    {
+      "mode": "atomicity",
+      "outcome": "rendering row only, no client-visible freeze at any step, one revision bump, no freeze row after"
+    },
+    {
+      "mode": "rows",
+      "outcome": "same track id, mixer row identical, group and volume automation kept, devices and sidechain into the track gone"
+    },
+    {
+      "mode": "refusals",
+      "outcome": "viewer, other user, replaced lease, foreign asset and no lease refused; rows unchanged"
+    },
+    {
+      "mode": "edited-during-render",
+      "outcome": "device and clip edits refuse the bounce and write nothing"
+    },
+    {
+      "mode": "sidechain-target",
+      "outcome": "refused at begin"
+    },
+    {
+      "mode": "undo-redo",
+      "outcome": "rows, name and asset kind restored with no freeze, replayed undo changes nothing, rebounce reapplies the kept audio, foreign assets refused"
+    }
+  ]
+}

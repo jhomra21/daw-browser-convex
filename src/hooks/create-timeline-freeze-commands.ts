@@ -23,6 +23,8 @@ export type TrackFreezeCommand = {
   refreeze?: { reason: string | undefined; run: () => void }
   /** Flatten Track, the entry after Freeze and Unfreeze. Running it asks for confirmation first. */
   flatten: { label: 'Flatten Track'; reason: string | undefined; run: () => void }
+  /** Bounce Track in Place (Live 12), the entry after Flatten: renders the track post-FX and replaces its clips and devices in one undoable step. */
+  bounce: { label: 'Bounce Track in Place'; reason: string | undefined; run: () => void }
 }
 
 export type TimelineFreezeCommands = {
@@ -35,6 +37,7 @@ const cloudPort = (projectId: string): CloudFreezePort => ({
   cancel: async (input) => { await convexClient.mutation(convexApi.trackFreezes.cancel, { projectId, ...input }) },
   unfreeze: async (input) => { await convexClient.mutation(convexApi.trackFreezes.unfreeze, { projectId, ...input }) },
   flatten: (input) => convexClient.mutation(convexApi.trackFreezes.flatten, { projectId, ...input }),
+  bounce: (input) => convexClient.mutation(convexApi.trackFreezes.bounce, { projectId, ...input }),
   unflatten: async (input) => { await convexClient.mutation(convexApi.trackFreezes.unflatten, { projectId, ...input }) },
 })
 
@@ -87,6 +90,7 @@ export const createTimelineFreezeCommands = (input: {
       getSidechainRoutes: input.sidechainRoutes,
       getBpm: input.bpm,
       getTimeSignature: input.timeSignature,
+      refreshTimeline: input.refreshLocalTimeline,
       listExternalProcessorTargetIds: async () => local ? new Set((await listLocalExternalProcessors(projectId)).map((processor) => processor.targetId)) : new Set<string>(),
       spool,
       pushHistory: input.pushHistory,
@@ -106,14 +110,14 @@ export const createTimelineFreezeCommands = (input: {
     return next
   })
 
-  const execute = async (trackId: string, frozen: boolean) => {
+  const execute = async (trackId: string, command: 'Freeze Track' | 'Unfreeze Track' | 'Bounce Track in Place') => {
     const controller = controllerFor(input.projectId())
     setTrackRunning(trackId, true)
 
     try {
-      const outcome = frozen ? await controller.unfreeze(trackId) : await controller.freeze(trackId)
+      const outcome = command === 'Unfreeze Track' ? await controller.unfreeze(trackId) : command === 'Bounce Track in Place' ? await controller.bounce(trackId) : await controller.freeze(trackId)
 
-      if (outcome.type === 'refused' || outcome.type === 'error') input.notify(frozen ? 'Unfreeze Track' : 'Freeze Track', outcome.message)
+      if (outcome.type === 'refused' || outcome.type === 'error') input.notify(command, outcome.message)
     } finally {
       setTrackRunning(trackId, false)
     }
@@ -192,18 +196,21 @@ export const createTimelineFreezeCommands = (input: {
         return eligibility.eligible ? undefined : freezeRefusalMessage(eligibility.reason)
       }
 
-      const reasonNow = () => !track
+      // Freeze and Bounce render the same way, so one track is refused for the same reasons; a frozen track has its render already.
+      const renderReason = (busy: string) => !track
         ? 'Select a track first.'
         : !input.canWriteTrack(track.id)
           ? 'You cannot edit this track.'
           : running().has(track.id)
-            ? 'This track is already being frozen.'
+            ? busy
             : track.freeze
               ? undefined
               : input.browserVst3Tracks().disabled.has(track.id)
                 ? freezeRefusalMessage('vst3-requires-desktop')
                 : eligibilityReason(track)
 
+      const reasonNow = () => renderReason('This track is already being frozen.')
+      const bounceReason = () => renderReason('This track is busy.')
       const refreezeReason = () => reasonNow() ?? (track ? eligibilityReason(track) : undefined)
 
       const flattenReason = () => !track
@@ -233,6 +240,18 @@ export const createTimelineFreezeCommands = (input: {
             else confirmFlatten(track.id)
           },
         },
+        bounce: {
+          label: 'Bounce Track in Place' as const,
+          get reason() {
+            return bounceReason()
+          },
+          run: () => {
+            const reason = bounceReason()
+
+            if (!track || reason) input.notify('Bounce Track in Place', reason ?? 'Select a track first.')
+            else void execute(track.id, 'Bounce Track in Place')
+          },
+        },
         run: () => {
           const reason = reasonNow()
 
@@ -242,7 +261,7 @@ export const createTimelineFreezeCommands = (input: {
             return
           }
 
-          void execute(track.id, track.freeze !== undefined)
+          void execute(track.id, label)
         },
         refreeze: track?.freeze
           ? {

@@ -96,6 +96,26 @@ const entryOfEveryType = (): EntryOfEveryType => {
         },
       },
     },
+    'track-bounce': {
+      type: 'track-bounce',
+      projectId,
+      data: {
+        trackRef: 'track-1',
+        before: { rows: [{ kind: 'effect', id: 'effect-1', value: { id: 'effect-1' }, updatedAt: 1 }], assetKinds: [{ id: 'asset-1', sourceKind: 'freeze' }] },
+        after: { rows: [{ kind: 'clip', id: 'clip-1:freeze-tail', value: { id: 'clip-1:freeze-tail' }, updatedAt: 2 }], assetKinds: [{ id: 'asset-1', sourceKind: 'recording' }] },
+      },
+    },
+    'track-bounce-cloud': {
+      type: 'track-bounce-cloud',
+      projectId,
+      data: {
+        trackRef: 'track-1',
+        assetKeys: ['asset-1'],
+        name: 'Keys (Bounce)',
+        clips: [{ id: 'clip-1', name: 'Keys', color: 'clip-midi', startSec: 0, duration: 4, bufferOffsetSec: 2, sourceAssetKey: 'asset-1', audioWarp: { enabled: false, mode: 'stretch' } }],
+        before: { trackKind: 'instrument', trackName: 'Keys', clips: [{ oldId: 'clip-1', ownerUserId: 'user', row: { projectId, startSec: 0, duration: 4 } }], effects: [], envelopes: [], sidechains: [], assetKinds: [{ assetKey: 'asset-1', sourceKind: 'freeze' }] },
+      },
+    },
     'track-flatten': {
       type: 'track-flatten',
       projectId,

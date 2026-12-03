@@ -1,0 +1,46 @@
+{
+  "local": {
+    "bounced": {
+      "label": "export after Bounce vs export before, at 120 bpm",
+      "referenceSha256": "174498b2d97add22e732dbf9134e1624977fcc2abebff5bad71b2abd99b2f8a3",
+      "candidateSha256": "9ede249f728a0843f409c69207dda7afa98ce8506da5fb3f7b1c55c81d876f6f",
+      "frames": 1666197,
+      "nullResidualDb": -96.35098881470921,
+      "peak": 1.8535001277923584,
+      "rms": 0.08062874027415566,
+      "residualPeak": 0.00003907547579728998
+    },
+    "undo": {
+      "sha256": "174498b2d97add22e732dbf9134e1624977fcc2abebff5bad71b2abd99b2f8a3",
+      "beforeSha256": "174498b2d97add22e732dbf9134e1624977fcc2abebff5bad71b2abd99b2f8a3",
+      "equal": true
+    },
+    "redo": {
+      "sha256": "9ede249f728a0843f409c69207dda7afa98ce8506da5fb3f7b1c55c81d876f6f",
+      "bouncedSha256": "9ede249f728a0843f409c69207dda7afa98ce8506da5fb3f7b1c55c81d876f6f",
+      "equal": true
+    }
+  },
+  "cloud": {
+    "bounced": {
+      "label": "export after Bounce vs export before, at 120 bpm",
+      "referenceSha256": "d6c4c1a7456b51faec72091ac7b287abd949b8bfaf8d16c78c9741c9c8d74943",
+      "candidateSha256": "1d4696f083b853da903744e05260108247aaec0ff08685410d1bb59f2c4d8e46",
+      "frames": 1679928,
+      "nullResidualDb": -94.35909969886205,
+      "peak": 0.740963339805603,
+      "rms": 0.05020091679745352,
+      "residualPeak": 0.00005018159208702855
+    },
+    "undo": {
+      "sha256": "d6c4c1a7456b51faec72091ac7b287abd949b8bfaf8d16c78c9741c9c8d74943",
+      "beforeSha256": "d6c4c1a7456b51faec72091ac7b287abd949b8bfaf8d16c78c9741c9c8d74943",
+      "equal": true
+    },
+    "redo": {
+      "sha256": "1d4696f083b853da903744e05260108247aaec0ff08685410d1bb59f2c4d8e46",
+      "bouncedSha256": "1d4696f083b853da903744e05260108247aaec0ff08685410d1bb59f2c4d8e46",
+      "equal": true
+    }
+  }
+}

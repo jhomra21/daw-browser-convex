@@ -94,6 +94,8 @@ export const renderFreezeGroups = async (input: {
   exportService: TimelineExportService
   spool: FreezeSpool
   track: RuntimeTrack
+  /** Names the export-queue job: a bounce shows as "Bounce", a freeze as "Freeze". */
+  mode: 'freeze' | 'bounce'
   signal: AbortSignal
   onJob: (jobId: string | undefined) => void
 }): Promise<RenderedFreezeGroup[]> => {
@@ -107,7 +109,7 @@ export const renderFreezeGroups = async (input: {
       let prepared: PreparedTimelineExport
 
       try {
-        prepared = await exportService.prepareTimelineExport(exportInput(group, `Freeze ${track.name}`), { trackId: track.id, narrow: narrowToGroup(track.id, group) })
+        prepared = await exportService.prepareTimelineExport(exportInput(group, `${input.mode === 'bounce' ? 'Bounce' : 'Freeze'} ${track.name}`), { trackId: track.id, narrow: narrowToGroup(track.id, group) })
       } catch (error) {
         if (error instanceof FreezeRenderError) throw error
 

@@ -1,0 +1,68 @@
+{
+  "recordedAt": "2026-12-03T05:43:36.764Z",
+  "progressLabels": [
+    "Bounce Long: Preparing...Cancel",
+    "Bounce Long: Rendering...",
+    "Bounce Long: Encoding WAV...Cancel",
+    "Bounce Long: Encoding WAV... 256 KB writtenCancel",
+    "Bounce Long: Encoding WAV... 512 KB writtenCancel",
+    "Bounce Long: Encoding WAV... 768 KB writtenCancel",
+    "Bounce Long: Encoding WAV... 1.0 MB writtenCancel",
+    "Bounce Long: Encoding WAV... 1.3 MB writtenCancel",
+    "Bounce Long: Saving WAV...Cancel"
+  ],
+  "menus": {
+    "onSynth": {
+      "enabled": true,
+      "text": "SynthOpen effectsGroup trackNo groupUngroup tracksSelect all clips in groupTrack colorReset track colorAssign track color to clipsReset clip colorsMute trackSolo trackArm for recordingFreeze TrackCtrl/Cmd + Alt + Shift + FFlatten TrackFreeze the track first: only a frozen track can be flattened.Bounce Track in PlaceShow automation laneAdd automation laneDelete track⌫",
+      "order": [
+        184,
+        222,
+        296
+      ]
+    },
+    "onReceiver": {
+      "enabled": false,
+      "text": "ReceiverOpen effectsGroup trackNo groupUngroup tracksSelect all clips in groupTrack colorReset track colorAssign track color to clipsReset clip colorsMute trackSolo trackArm for recordingFreeze TrackCtrl/Cmd + Alt + Shift + FA track that receives a sidechain cannot be frozen.Flatten TrackFreeze the track first: only a frozen track can be flattened.Bounce Track in PlaceA track that receives a sidechain cannot be frozen.Show automation laneAdd automation laneDelete track⌫",
+      "order": [
+        187,
+        276,
+        350
+      ]
+    },
+    "onPlug": {
+      "enabled": false,
+      "text": "PlugOpen effectsGroup trackNo groupUngroup tracksSelect all clips in groupTrack colorReset track colorAssign track color to clipsReset clip colorsMute trackSolo trackArm for recordingFreeze TrackCtrl/Cmd + Alt + Shift + FTracks with VST3 plug-ins can only be frozen in the desktop app.Flatten TrackFreeze the track first: only a frozen track can be flattened.Bounce Track in PlaceTracks with VST3 plug-ins can only be frozen in the desktop app.Show automation laneAdd automation laneDelete track⌫",
+      "order": [
+        183,
+        285,
+        359
+      ]
+    }
+  },
+  "long": {
+    "clipsBefore": 6,
+    "clipsAfter": 12,
+    "name": "Long (Bounce)",
+    "kind": "audio",
+    "effectsBefore": 2
+  },
+  "results": {
+    "the-track-menu-lists-bounce-track-in-place-after-flatten-track": true,
+    "a-sidechain-target-cannot-be-bounced-and-says-why": true,
+    "a-vst3-track-cannot-be-bounced-in-the-browser-and-says-why": true,
+    "the-edit-menu-offers-bounce-track-in-place-after-flatten-track": true,
+    "the-edit-menu-disables-bounce-track-in-place-for-a-sidechain-target": true,
+    "the-bounce-shows-progress-named-after-the-track": true,
+    "no-frozen-state-is-ever-stored-or-shown-during-the-bounce": true,
+    "the-track-keeps-its-id-and-is-an-audio-track-named-with-the-suffix": true,
+    "the-devices-are-gone": true,
+    "the-clips-are-audio-clips-of-recordings": true,
+    "the-bounce-leaves-no-badge": true,
+    "the-other-tracks-are-untouched": true,
+    "undo-restores-the-name-the-instrument-track-and-its-midi-clips": true,
+    "undo-restores-the-devices": true,
+    "undo-leaves-the-track-unfrozen": true,
+    "redo-bounces-again-without-a-freeze": true
+  }
+}

@@ -1,5 +1,6 @@
-import type { ControlActionV1 } from '@daw-browser/control'
-import { LOCKED_INPUTS_CHANGED_MESSAGE } from '@daw-browser/control-core'
+import { readControlErrorV1, type ControlActionV1 } from '@daw-browser/control'
+import { clipsFingerprint, LOCKED_INPUTS_CHANGED_MESSAGE } from '@daw-browser/control-core'
+import { buildLocalClip } from '~/lib/clip-create'
 import { trackFreezeClipKey, type TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { readLocalTrackFreezeFingerprints } from '~/lib/freeze/local-track-freeze-fingerprints'
@@ -8,20 +9,19 @@ import { commitProjectAction } from '~/lib/project-control-commit'
 import type { Deps } from './exec'
 import { isLocalHistoryProject } from './history-persistence'
 import { resolveTrackId, type HistoryRefIndex } from './refs'
-import type { TrackFreezeHistoryEntry } from './types'
+import type { HistoryEntry, TrackFreezeHistoryEntry } from './types'
 
 type PersistedRef = Extract<Extract<ControlActionV1, { kind: 'track.freeze.clear' }>['track'], { source: 'persisted' }>
 
 const persistedRef = (id: string): PersistedRef => ({ source: 'persisted', id })
 
 // The record's clip keys are history refs; the action names clips by ID.
-const freezeAction = (target: TrackFreeze | null, track: Track): ControlActionV1 => {
-  if (target === null) return { kind: 'track.freeze.clear', track: persistedRef(track.id) }
-  const clipIdByKey = new Map(track.clips.map((clip) => [trackFreezeClipKey(clip), clip.id]))
+const freezeAction = (target: TrackFreeze | null, trackId: Track['id'], clipIdByKey: ReadonlyMap<string, string>): ControlActionV1 => {
+  if (target === null) return { kind: 'track.freeze.clear', track: persistedRef(trackId) }
 
   return {
     kind: 'track.freeze.set',
-    track: persistedRef(track.id),
+    track: persistedRef(trackId),
     freezeId: target.id,
     segments: target.segments.map(({ assetKey, ...segment }) => ({ ...segment, asset: persistedRef(assetKey) })),
     windows: target.windows,
@@ -76,5 +76,42 @@ export const applyTrackFreezeEntry = async (
   if (!control) throw new Error('Control client is unavailable for track freeze history.')
 
   if (!track) throw new Error('Track not found for track-freeze history entry')
-  await commitProjectAction(control, deps.projectId, () => freezeAction(target, track))
+  await commitProjectAction(control, deps.projectId, () => freezeAction(target, track.id, new Map(track.clips.map((clip) => [trackFreezeClipKey(clip), clip.id]))))
+}
+
+// Undo of a track delete: the delete dropped the freeze row, so the record goes back on the recreated track. `clipIdByKey` names the
+// recreated clips by the keys the record uses. A cloud freeze's files outlive the delete; when they were removed meanwhile, or the
+// devices no longer match, the control preview refuses and the track comes back unfrozen, because a freeze with no audio plays silence.
+export const restoreDeletedTrackFreeze = async (
+  entry: Extract<HistoryEntry, { type: 'track-delete' }>,
+  deps: Deps,
+  trackId: Track['id'],
+  clipIdByKey: ReadonlyMap<string, string>,
+) => {
+  const { freeze } = entry.data
+
+  if (!freeze) return
+
+  if (isLocalHistoryProject(deps)) {
+    await setLocalTrackFreeze(deps.projectId, { ...freeze, trackId })
+
+    return
+  }
+
+  const control = deps.controlClient
+
+  if (!control) throw new Error('Control client is unavailable for track freeze history.')
+
+  // The restored clips are new rows, and the clips fingerprint covers their ids: the delete is not an edit of the clips.
+  const clips = entry.data.clips.flatMap((clip) => {
+    const id = clipIdByKey.get(clip.clipRef)
+
+    return id === undefined ? [] : [{ ...buildLocalClip({ id, clip }), historyRef: clip.clipRef }]
+  })
+
+  try {
+    await commitProjectAction(control, deps.projectId, () => freezeAction({ ...freeze, clipsFingerprintAtFreeze: clipsFingerprint(clips) }, trackId, clipIdByKey))
+  } catch (error) {
+    if (readControlErrorV1(error)?.code !== 'validation') throw error
+  }
 }

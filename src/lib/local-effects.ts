@@ -1,7 +1,7 @@
 import { createLocalProjectEntityRow, openLocalProjectDb, type LocalProjectEntityRow, type LocalProjectStoredValue } from '~/lib/local-project-db'
 import { notifyLocalProjectChanged } from '~/lib/local-project-changes'
 import { AUTOMATION_ROW_KIND, EFFECT_ROW_KIND, SIDECHAIN_ROW_KIND } from '~/lib/local-project-rows'
-import { assertLocalTrackDevicesEditable } from '~/lib/freeze/local-frozen-edit-guard'
+import { guardTrackDevicesIn } from '~/lib/freeze/local-frozen-edit-guard'
 import { INSTRUMENT_CONTRACTS, AUDIO_EFFECT_PARAMS_VERSIONING, effectRowParamsVersionStamp, migrateEffectRowParams, type AudioEffectParamsVersioning, audioEffectOrderItemId, audioEffectOrderItemKind, automationTargetMatchesEffectInstance, createAudioEffectInstanceId, createInstrumentInstanceId, isJsonNumber, isJsonObject, isJsonString, isSidechainCapableKind, type AudioEffectKind, type AudioEffectOrderItem, type JsonValue, type SynthParamsInput, type TrackInstrumentParams } from '@daw-browser/shared'
 import { readInstrumentParamsFromEffectRow } from '~/lib/effect-row-instrument-params'
 import { structuredCloneJsonValue } from '~/lib/structured-clone-json'
@@ -219,8 +219,6 @@ export const setLocalEffect = async <TParams>(
   params: TParams,
   index?: number,
 ): Promise<{ row: LocalEffectRow<TParams>; sequence: number }> => {
-  await assertLocalTrackDevicesEditable(projectId, targetId)
-
   return withExternalProcessorProjectWriteLock(projectId, async () => {
     const existingRow = await getExactLocalEffect<TParams>(projectId, targetId, effect)
     const db = await openLocalProjectDb(projectId)
@@ -237,7 +235,10 @@ export const setLocalEffect = async <TParams>(
     }
 
     const tx = db.transaction('entities', 'readwrite')
-    await tx.store.put(createLocalProjectEntityRow(EFFECT_ROW_KIND, row.id, localEffectJsonValue(row), row.updatedAt))
+    await Promise.all([
+      guardTrackDevicesIn(tx, targetId),
+      tx.store.put(createLocalProjectEntityRow(EFFECT_ROW_KIND, row.id, localEffectJsonValue(row), row.updatedAt)),
+    ])
 
     if (effect === 'instrument') {
       await tx.store.delete([EFFECT_ROW_KIND, localEffectRowId(targetId, 'synth')])
@@ -259,8 +260,6 @@ export const setLocalEffectInstance = async <TParams>(
     index?: number
   },
 ): Promise<{ row: LocalEffectRow<TParams>; sequence: number }> => {
-  await assertLocalTrackDevicesEditable(projectId, targetId)
-
   return withExternalProcessorProjectWriteLock(projectId, async () => {
     const instanceId = input.instanceId
     const db = await openLocalProjectDb(projectId)
@@ -284,7 +283,13 @@ export const setLocalEffectInstance = async <TParams>(
       updatedAt: timestamp,
     }
 
-    await db.put('entities', createLocalProjectEntityRow(EFFECT_ROW_KIND, row.id, localEffectJsonValue(row), row.updatedAt))
+    const tx = db.transaction('entities', 'readwrite')
+
+    await Promise.all([
+      guardTrackDevicesIn(tx, targetId),
+      tx.store.put(createLocalProjectEntityRow(EFFECT_ROW_KIND, row.id, localEffectJsonValue(row), row.updatedAt)),
+      tx.done,
+    ])
 
     return { row, sequence: notifyLocalProjectChanged(projectId) }
   })
@@ -295,14 +300,19 @@ export const deleteLocalEffect = async (
   targetId: string,
   effect: LocalEffectKind,
 ): Promise<void> => {
-  await assertLocalTrackDevicesEditable(projectId, targetId)
   await withExternalProcessorProjectWriteLock(projectId, async () => {
     const db = await openLocalProjectDb(projectId)
+    const tx = db.transaction('entities', 'readwrite')
     const key: [string, string] = [EFFECT_ROW_KIND, localEffectRowId(targetId, effect)]
-    const row = await db.get('entities', key)
+    const [row] = await Promise.all([tx.store.get(key), guardTrackDevicesIn(tx, targetId)])
 
-    if (!isLocalEffectRow(row?.value)) return
-    await db.delete('entities', key)
+    if (!isLocalEffectRow(row?.value)) {
+      await tx.done
+
+      return
+    }
+
+    await Promise.all([tx.store.delete(key), tx.done])
     notifyLocalProjectChanged(projectId)
   })
 }
@@ -313,8 +323,6 @@ export const deleteLocalEffectInstance = async (
   effect: LocalEffectKind,
   instanceId?: string,
 ): Promise<void> => {
-  await assertLocalTrackDevicesEditable(projectId, targetId)
-
   if (!instanceId) {
     await deleteLocalEffect(projectId, targetId, effect)
 
@@ -325,7 +333,7 @@ export const deleteLocalEffectInstance = async (
     const db = await openLocalProjectDb(projectId)
     const tx = db.transaction('entities', 'readwrite')
     const key: [string, string] = [EFFECT_ROW_KIND, localEffectRowId(targetId, effect, instanceId)]
-    const row = await tx.store.get(key)
+    const [row] = await Promise.all([tx.store.get(key), guardTrackDevicesIn(tx, targetId)])
 
     if (!isLocalEffectRow(row?.value)) {
       await tx.done
@@ -436,12 +444,11 @@ export const reorderLocalMixedEffects = async (
   targetId: string,
   order: readonly MixedEffectOrderItem[],
 ): Promise<void> => {
-  await assertLocalTrackDevicesEditable(projectId, targetId)
   const db = await openLocalProjectDb(projectId)
 
   return withExternalProcessorProjectWriteLock(projectId, async () => {
     const tx = db.transaction('entities', 'readwrite')
-    const storedRows = await tx.store.getAll()
+    const [storedRows] = await Promise.all([tx.store.getAll(), guardTrackDevicesIn(tx, targetId)])
 
     const legacyExternalRows = storedRows.flatMap((row) => {
       if (row.kind !== externalPluginEntityKind) return []
@@ -576,7 +583,6 @@ export const restoreLocalTrackEffectChain = async (
     arp?: unknown
   },
 ): Promise<void> => {
-  await assertLocalTrackDevicesEditable(projectId, targetId)
   const audioIds = new Set<string>()
 
   for (const effect of input.audioEffects) {
@@ -587,7 +593,7 @@ export const restoreLocalTrackEffectChain = async (
   const db = await openLocalProjectDb(projectId)
   const tx = db.transaction('entities', 'readwrite')
   const timestamp = now()
-  const effectRows = await tx.store.index('by-kind').getAll(EFFECT_ROW_KIND)
+  const [effectRows] = await Promise.all([tx.store.index('by-kind').getAll(EFFECT_ROW_KIND), guardTrackDevicesIn(tx, targetId)])
 
   for (const entity of effectRows) {
     if (!isLocalEffectRow(entity.value) || entity.value.targetId !== targetId) continue

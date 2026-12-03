@@ -46,6 +46,17 @@ export const assertTrackDevicesEditableIn = async (store: EntityReader, trackId:
   if (parseTrackFreeze((await store.get([TRACK_FREEZE_ROW_KIND, trackId]))?.value)) throw new FrozenEditRefusedError('locked-device')
 }
 
+// Queues the freeze read ahead of the caller's other requests in its own write transaction. It has no round trip of its
+// own, so a project without frozen tracks keeps the timing of an unguarded write; a frozen track aborts the transaction.
+export const guardTrackDevicesIn = (tx: { store: EntityReader; done: Promise<unknown>; abort: () => void }, trackId: string) => {
+  tx.done.catch(() => {})
+
+  return assertTrackDevicesEditableIn(tx.store, trackId).catch((error) => {
+    tx.abort()
+    throw error
+  })
+}
+
 export const assertLocalTrackDevicesEditable = async (projectId: string, trackId: string) => {
   const db = await openLocalProjectDb(projectId)
   await assertTrackDevicesEditableIn({ get: (key) => db.get('entities', key) }, trackId)

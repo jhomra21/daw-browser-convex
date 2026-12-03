@@ -8,7 +8,7 @@
 // - a refusal gives no reason                                                           -> the reason sits in the menu under the disabled item
 // - the Edit menu does not follow the selected track                                    -> its Freeze Track entry, state and shortcut text
 // - the render shows no progress                                                        -> the export progress overlay names the freeze while it runs
-// - the freeze never commits, or commits a record without files                         -> badge "Frozen at 120 BPM", hatched lane, a record and two assets in the project
+// - the freeze never commits, or commits a record without files                         -> badge "Frozen · 120 BPM", hatched lane, a record and two assets in the project
 // - a frozen track is silent, or its devices play on                                    -> the real engine plays the frozen track: output peak
 // - Unfreeze keeps the badge, the lane or the record                                    -> all three are gone
 // - undo of Unfreeze or of Freeze does nothing                                          -> the freeze record comes back, then goes again
@@ -274,16 +274,16 @@ const run = async () => {
     const startedAt = performance.now()
 
     activate(menuItem('Freeze Track'))
-    await until(() => badge('Synth') === 'Frozen at 120 BPM' || document.querySelector('[role="dialog"]') !== null, 'The frozen badge', 1_200).catch(() => undefined)
+    await until(() => badge('Synth') === 'Frozen · 120 BPM' || document.querySelector('[role="dialog"]') !== null, 'The frozen badge', 1_200).catch(() => undefined)
 
-    if (badge('Synth') !== 'Frozen at 120 BPM') throw new Error(`The freeze reported: ${document.querySelector('[role="dialog"]')?.textContent ?? 'nothing'}. Progress: ${[...labels].join(' | ')}. Records: ${(await freezes()).length}, files: ${(await freezeAssets()).length}, badge: ${badge('Synth')}, lane frozen: ${lane(synth.id)?.hasAttribute('data-frozen-lane')}, header: ${nameButton('Synth')?.parentElement?.outerHTML.slice(0, 700)}`)
+    if (badge('Synth') !== 'Frozen · 120 BPM') throw new Error(`The freeze reported: ${document.querySelector('[role="dialog"]')?.textContent ?? 'nothing'}. Progress: ${[...labels].join(' | ')}. Records: ${(await freezes()).length}, files: ${(await freezeAssets()).length}, badge: ${badge('Synth')}, lane frozen: ${lane(synth.id)?.hasAttribute('data-frozen-lane')}, header: ${nameButton('Synth')?.parentElement?.outerHTML.slice(0, 700)}`)
 
     const freezeMs = Math.round(performance.now() - startedAt)
     observer.disconnect()
 
     const [record] = await freezes()
     results['the-freeze-shows-progress-named-after-the-track'] = [...labels].some((label) => label.includes('Freeze Synth'))
-    results['the-header-says-frozen-at-the-project-tempo'] = badge('Synth') === 'Frozen at 120 BPM'
+    results['the-header-says-frozen-at-the-project-tempo'] = badge('Synth') === 'Frozen · 120 BPM'
     results['the-frozen-lane-is-hatched-and-has-a-tail'] = lane(synth.id)?.hasAttribute('data-frozen-lane') === true && (lane(synth.id)?.querySelectorAll('[data-frozen-tail]').length ?? 0) > 0
     results['the-project-holds-one-record-and-its-files'] = (await freezes()).length === 1 && (await freezeAssets()).length === (record?.segments.length ?? -1) && (record?.segments.length ?? 0) > 0
     results['the-menu-now-offers-unfreeze-track'] = await (async () => {
@@ -302,7 +302,7 @@ const run = async () => {
     const tag = badgeElement('Synth')
     results['a-frozen-track-still-shows-its-devices'] = panelText.includes('Synth') && panelText.includes('Reverb') && !panelText.includes('No devices on this track')
     results['a-frozen-track-locks-its-devices'] = document.querySelector('[data-frozen-device-lock]') !== null
-    results['the-frozen-badge-text-fits'] = tag !== null && !isClipped(tag)
+    results['the-frozen-badge-text-fits'] = tag instanceof HTMLElement && !isClipped(tag)
     data.frozenPanel = { panelText: panelText.slice(0, 200), badge: tag ? { scrollWidth: tag.scrollWidth, clientWidth: tag.clientWidth } : null }
 
     // Play the frozen track through the real engine.
@@ -319,7 +319,7 @@ const run = async () => {
     results['the-unfrozen-track-plays-again'] = playedUnfrozen > 0.02
 
     pressUndo()
-    await until(() => badge('Synth') === 'Frozen at 120 BPM', 'The frozen badge after undoing the unfreeze')
+    await until(() => badge('Synth') === 'Frozen · 120 BPM', 'The frozen badge after undoing the unfreeze')
     results['undo-of-unfreeze-brings-the-freeze-back'] = (await freezes()).length === 1
     pressUndo()
     await until(() => badge('Synth') === '', 'The header after undoing the freeze')
@@ -346,7 +346,7 @@ const run = async () => {
       menu: async () => { await selectTrack('Synth'); await openTrackMenu('Synth') },
       refusal: async () => { await selectTrack('Bus'); await openTrackMenu('Bus') },
       'refusal-notice': async () => { await closeMenus(); await selectTrack('Bus'); pressFreeze(); await until(() => document.querySelector('[role="dialog"]') !== null, 'The message dialog') },
-      frozen: async () => { await dismissMessage(); await closeMenus(); pressRedo(); await until(() => badge('Synth') === 'Frozen at 120 BPM', 'The redone freeze'); await selectTrack('Synth'); await sleep(500) },
+      frozen: async () => { await dismissMessage(); await closeMenus(); pressRedo(); await until(() => badge('Synth') === 'Frozen · 120 BPM', 'The redone freeze'); await selectTrack('Synth'); await sleep(500) },
       progress: async () => { await closeMenus(); await openTrackMenu('Long'); activate(menuItem('Freeze Track')); await until(() => progressLabel().includes('Freeze Long'), 'The progress overlay') },
     }
 

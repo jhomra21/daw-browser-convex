@@ -23,8 +23,8 @@
 // Export
 // - a project whose only VST3 track is frozen refuses to export in the browser   -> prepareTimelineExport resolves with audio clips and no device rows
 // Header, lanes and device panel (the real Timeline over a seeded local project)
-// - a frozen VST3 track still says "Desktop only"                                -> its header says "Frozen at N BPM" and is not dimmed
-// - the tempo it was frozen at, or the quality warning, is not shown             -> "Frozen at 80 BPM" with the 0.75x to 1.33x warning at 120 BPM
+// - a frozen VST3 track still says "Desktop only"                                -> its header says "Frozen · N BPM" and is not dimmed
+// - the tempo it was frozen at, or the quality warning, is not shown             -> "Frozen · 80 BPM" with the 0.75x to 1.33x warning at 120 BPM
 // - a missing freeze file looks like any frozen track                            -> "Frozen audio missing"
 // - a frozen lane and its tail look like any other lane                          -> lane, clip and tail markers, none on an unfrozen lane
 // - devices of a frozen track look editable                                      -> the device lock is on the panel of a frozen track only
@@ -156,10 +156,10 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
   const lockedOnFrozen = await panelLock('Keys')
   const lockedOnPlain = await panelLock('Plain')
 
-  results['a-frozen-vst3-track-header-says-frozen-at-bpm-and-is-not-dimmed'] = shown.Keys?.label === 'Frozen at 120 BPM' && !shown.Keys.dimmed
+  results['a-frozen-vst3-track-header-says-frozen-at-bpm-and-is-not-dimmed'] = shown.Keys?.label === 'Frozen · 120 BPM' && !shown.Keys.dimmed
   results['an-unfrozen-vst3-track-header-still-says-desktop-only'] = shown.Plain?.label === 'Desktop only' && !!shown.Plain.dimmed
   results['a-missing-freeze-file-says-frozen-audio-missing'] = shown.Lost?.label === 'Frozen audio missing'
-  results['a-freeze-outside-the-quality-range-warns'] = shown.Slow?.label === 'Frozen at 80 BPM' && shown.Slow.title.includes('0.75x to 1.33x')
+  results['a-freeze-outside-the-quality-range-warns'] = shown.Slow?.label === 'Frozen · 80 BPM' && shown.Slow.title.includes('0.75x to 1.33x')
   results['a-frozen-lane-clip-and-tail-are-marked'] = lane(keys.id)?.hasAttribute('data-frozen-lane') === true
     && lane(keys.id)?.querySelectorAll('[data-frozen-clip]').length === 1 && lane(keys.id)?.querySelectorAll('[data-frozen-tail]').length === 1
   results['an-unfrozen-lane-is-not-marked'] = lane(plain.id)?.hasAttribute('data-frozen-lane') === false && lane(plain.id)?.querySelector('[data-frozen-clip],[data-frozen-tail]') === null

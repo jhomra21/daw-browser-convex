@@ -1,6 +1,13 @@
 {
-  "recordedAt": "2026-12-03T03:53:42.356Z",
-  "freezeMs": 704,
+  "frozenPanel": {
+    "panelText": "SynthInstrumentResetOsc 1SinSqSawTriOnLevel70%Shape0%Oct0 octSemi0 stDetune-7 ctOsc 2SinSqSawTriOnLevel45%Shape0%Oct0 octSemi0 stDetune+7 ctFilter12 dB24 dBLowHighBandNotchOnCutoff12.0 kHzRes0%HPOffKe",
+    "badge": {
+      "scrollWidth": 90,
+      "clientWidth": 90
+    }
+  },
+  "recordedAt": "2026-12-03T04:03:08.727Z",
+  "freezeMs": 735,
   "progressLabels": [
     "Freeze Synth: Preparing...Cancel",
     "Freeze Synth: Rendering...",
@@ -63,6 +70,9 @@
     "the-frozen-lane-is-hatched-and-has-a-tail": true,
     "the-project-holds-one-record-and-its-files": true,
     "the-menu-now-offers-unfreeze-track": true,
+    "a-frozen-track-still-shows-its-devices": true,
+    "a-frozen-track-locks-its-devices": true,
+    "the-frozen-badge-text-fits": true,
     "a-frozen-track-plays": true,
     "unfreeze-removes-the-badge-the-lane-marks-and-the-record": true,
     "unfreeze-keeps-the-files-for-undo": true,

@@ -32,11 +32,16 @@ const createHarness = (options: {
   let status: 'uploading' | 'completing' | 'verifying' | 'finalizing' | 'completed' | 'failed' = 'uploading'
   let aborted = false
   let finalized = false
+  const starts: Array<Record<string, unknown>> = []
 
   const mutation = async (_reference: object, value: Record<string, unknown>) => {
     const input = z.object({ projectId: z.string() }).passthrough().parse(value)
 
-    if ('transport' in input) return { status: 'pending', assetKey, r2Key: 'asset/object', sessionId }
+    if ('transport' in input) {
+      starts.push(input)
+
+      return { status: 'pending', assetKey, r2Key: 'asset/object', sessionId }
+    }
 
     if ('durationSec' in input) {
       finalized = true
@@ -159,7 +164,7 @@ const createHarness = (options: {
     },
   })
 
-  return { application, state: () => ({ uploaded, completed, aborted, finalized }) }
+  return { application, starts, state: () => ({ uploaded, completed, aborted, finalized }) }
 }
 
 test('resumable routes reject unauthenticated starts before storage access', async () => {
@@ -175,6 +180,21 @@ test('resumable routes reject unauthenticated starts before storage access', asy
   }))
 
   expect(response.status).toBe(403)
+})
+
+test('resumable start passes assetKind freeze to the upload mutation and rejects any other kind', async () => {
+  const harness = createHarness()
+  const body = { projectId, idempotencyKey: 'resumable-test-key', contentSha256: digest, name: 'Long.wav', mimeType: 'audio/wav', sizeBytes: partSizeBytes }
+  const post = (value: object) => harness.application.request(request('/api/resumable-uploads', { method: 'POST', body: JSON.stringify(value), headers: { 'Content-Type': 'application/json' } }))
+
+  expect((await post({ ...body, assetKind: 'freeze' })).status).toBe(201)
+  expect(harness.starts.map((start) => start.assetKind)).toEqual(['freeze'])
+
+  expect((await post(body)).status).toBe(201)
+  expect(harness.starts.map((start) => start.assetKind)).toEqual(['freeze', undefined])
+
+  expect((await post({ ...body, assetKind: 'upload' })).status).toBe(400)
+  expect(harness.starts).toHaveLength(2)
 })
 
 test('resumable routes use session IDs, enforce geometry, and own completion parts', async () => {

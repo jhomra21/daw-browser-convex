@@ -139,6 +139,7 @@ const createWorld = async () => {
   const controller = createFreezeController({
     projectId,
     project: { kind: 'local' },
+    runtime: 'browser',
     exportService: service,
     readTrack: async (trackId) => (await refresh()).find((track) => track.id === trackId),
     getSidechainRoutes: () => [],

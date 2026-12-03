@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { automationEnvelopeFromRow, automationEnvelopeValueRange, automationTargetKey, automationTargetKeysAfterReEnable, automationTargetKeysForManualOverride, automationTargetMatchesEffectInstance, createAutomationTarget, filterAutomationEnvelopesForScheduling, type AutomationEnvelope, type AutomationEnvelopeRow } from './automation'
 import { instrumentAutomationKey } from './sampler-automation'
 import { synthAutomationKey } from './synth-automation'
-import { automationRatioToValue, automationValueToRatio, builtInOverriddenAutomationTargetKeys, createEqBandParameterId, evaluatedAutomationValuesByTargetKey, externalAutomationParameterId, getAutomationParameterDescriptor, getAutomationParameterOptions, getAutomationParameterOptionsForTarget, normalizeAutomationPoints, parseExternalAutomationParameterId, valueAtAutomationTime, type AutomationEffectInstance } from './automation-parameters'
+import { automationRatioToValue, automationValueToRatio, builtInOverriddenAutomationTargetKeys, createEqBandParameterId, evaluatedAutomationValuesByTargetKey, externalAutomationParameterId, getAutomationParameterDescriptor, getAutomationParameterOptions, getAutomationParameterOptionsForTarget, normalizeAutomationPoints, parseExternalAutomationParameterId, trackIdsWithHeldExternalLanes, valueAtAutomationTime, type AutomationEffectInstance } from './automation-parameters'
 
 describe('automation helpers', () => {
   test('keeps EQ Q automation within the shared processor contract bounds', () => {
@@ -519,5 +519,9 @@ describe('manual automation override helpers', () => {
     expect(builtInOverriddenAutomationTargetKeys([volumeEnvelope, eqEnvelope, vstEnvelope], overridden))
       .toEqual(new Set([volumeEnvelope.targetKey]))
     expect(builtInOverriddenAutomationTargetKeys([volumeEnvelope], new Set())).toEqual(new Set())
+    // A track is held by a VST lane only while that lane is overridden.
+    expect(trackIdsWithHeldExternalLanes([volumeEnvelope, eqEnvelope, vstEnvelope], overridden)).toEqual(new Set([vstEnvelope.target.kind === 'track' ? vstEnvelope.target.trackId : '']))
+    expect(trackIdsWithHeldExternalLanes([vstEnvelope], new Set())).toEqual(new Set())
+    expect(trackIdsWithHeldExternalLanes([volumeEnvelope, eqEnvelope], new Set([volumeEnvelope.targetKey, eqEnvelope.targetKey]))).toEqual(new Set())
   })
 })

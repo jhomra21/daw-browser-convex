@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { externalProcessorSchema, type ExternalProcessor } from '@daw-browser/external-plugins'
-import type { NativeOfflinePcmChunk, NativeOfflineRenderPlan } from '@daw-browser/audio-engine/native-host-wire'
-import type { NativeVstAutomationSegment } from '@daw-browser/audio-engine/native-host-wire'
+import type { NativeOfflinePcmChunk, NativeOfflineRenderPlan, NativeVstAutomationSegment } from '@daw-browser/audio-engine/native-host-wire'
 import { nativeExternalLatencyFrames } from '~/lib/export/native-offline-render-plan'
 import { createDesktopNativeOfflinePcmRenderer } from '~/lib/export/desktop-native-offline-pcm-renderer'
 
@@ -60,6 +59,7 @@ export const idealPluginSignal = (frame: number, sampleRate: number, tail: 'deca
   const tone = Math.sin(2 * Math.PI * 440 * sec)
 
   if (sec < KEYS_BODY_SEC) return 0.5 * tone
+
   if (tail === 'ring') return 0.25 * tone
 
   return 0.5 * Math.exp(-(sec - KEYS_BODY_SEC) / 0.3) * tone
@@ -86,7 +86,7 @@ export const createFakeNativeHost = () => {
 
       try {
         if (scenario.kind === 'refuse') return { ok: false as const, error: scenario.error }
-        const latency = nativeExternalLatencyFrames(plan.externalAttachments)
+        const latency = Math.max(0, ...nativeExternalLatencyFrames(plan.externalAttachments).values())
         const tail = scenario.kind === 'render' ? scenario.tail : 'decay'
 
         for (let start = 0; start < plan.totalFrames; start += CHUNK_FRAMES) {
@@ -140,7 +140,7 @@ export const createFakeNativeHost = () => {
 }
 
 /** The VST parameter segments a schedule window carries, decoded from its wire form. */
-export const vstAutomationSegmentsOf = (plan: NativeOfflineRenderPlan): NativeVstAutomationSegment[] => plan.scheduleWindows.flatMap((payload) => {
+export const vstAutomationSegmentsOf = (plan: NativeOfflineRenderPlan): NativeVstAutomationSegment[] => (plan.scheduleWindows ?? [plan.schedule]).flatMap((payload) => {
   const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength)
   const instrumentCount = view.getUint32(44, true)
   const sourceCount = view.getUint32(48, true)

@@ -3,9 +3,20 @@ import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { buildFreezeRenderTracks, FREEZE_RENDER_SETTINGS } from './build-freeze-render-tracks'
 import { buildFreezeWindows } from './build-freeze-windows'
 import { createFreezeFileTarget, readFreezeWavFacts, type FreezeSpool, type FreezeWavFacts, type SpooledFreezeFile } from './freeze-output-targets'
+import { NativeExternalAttachmentError } from '~/lib/export/native-external-attachment-error'
+import { freezeVst3Records, sameVst3Records } from './freeze-vst3-records'
 import { groupFreezeClips, type FreezeClipGroup } from './group-freeze-clips'
+import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 
-export type FreezeRenderFailure = 'canceled' | 'quota-exceeded' | 'render-failed' | 'unavailable-sample-assets'
+export type FreezeRenderFailure =
+  | 'canceled'
+  | 'quota-exceeded'
+  | 'render-failed'
+  | 'unavailable-sample-assets'
+  // The desktop host refused a plug-in, or it could not be attached: the message is the host's reason.
+  | 'vst3-unavailable'
+  // The plug-ins of the track were not the same in every group of the render.
+  | 'vst3-changed'
 
 export class FreezeRenderError extends Error {
   readonly reason: FreezeRenderFailure
@@ -23,6 +34,7 @@ export type RenderedFreezeGroup = {
   clips: RuntimeClip[]
   spooled: SpooledFreezeFile
   facts: FreezeWavFacts
+  vst3: TrackFreeze['vst3']
 }
 
 const isQuotaFailure = (error: Error | undefined) => (
@@ -97,7 +109,19 @@ export const renderFreezeGroups = async (input: {
       try {
         prepared = await exportService.prepareTimelineExport(exportInput(group, `Freeze ${track.name}`), { trackId: track.id, narrow: narrowToGroup(track.id, group) })
       } catch (error) {
-        throw error instanceof FreezeRenderError ? error : new FreezeRenderError('render-failed', error instanceof Error ? error.message : 'The freeze could not be prepared.', { cause: error })
+        if (error instanceof FreezeRenderError) throw error
+
+        throw error instanceof NativeExternalAttachmentError
+          ? new FreezeRenderError('vst3-unavailable', error.message, { cause: error })
+          : new FreezeRenderError('render-failed', error instanceof Error ? error.message : 'The freeze could not be prepared.', { cause: error })
+      }
+
+      const vst3 = freezeVst3Records(prepared.snapshot.renderStateSnapshot)
+      const first = rendered[0]
+
+      if (first && !sameVst3Records(first.vst3, vst3)) {
+        exportService.releasePreparedExport?.(prepared)
+        throw new FreezeRenderError('vst3-changed', 'The plug-ins of the track changed while it was being frozen.')
       }
 
       if (signal.aborted) {
@@ -121,6 +145,9 @@ export const renderFreezeGroups = async (input: {
         await spooled?.discard()
         const message = outcome.type === 'error' ? outcome.message : 'The freeze render wrote no file.'
 
+        // The host answered before it rendered a frame: it refused the plug-in. A failure after the first frame is a render failure.
+        if (outcome.type === 'error' && outcome.failureOwner === 'native' && !outcome.renderStarted && vst3.length > 0) throw new FreezeRenderError('vst3-unavailable', message)
+
         throw isQuotaFailure(target.failure()) || isQuotaFailure(new Error(message))
           ? new FreezeRenderError('quota-exceeded', 'There is not enough disk space to freeze this track.')
           : new FreezeRenderError('render-failed', message)
@@ -132,6 +159,7 @@ export const renderFreezeGroups = async (input: {
         clips: group.clipIds.flatMap((clipId) => clipsById.get(clipId) ?? []),
         spooled,
         facts: await readFreezeWavFacts(spooled.file),
+        vst3,
       })
     }
   } catch (error) {

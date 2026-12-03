@@ -455,6 +455,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
       type: 'error',
       message: err instanceof Error ? err.message : 'Export failed',
       failureOwner: err instanceof NativeOfflineRenderError ? 'native' : undefined,
+      renderStarted: err instanceof NativeOfflineRenderError && err.renderedFrames > 0 ? true : undefined,
       outputs,
     }
   } finally {

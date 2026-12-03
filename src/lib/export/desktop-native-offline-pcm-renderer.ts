@@ -13,8 +13,12 @@ import {
 export class NativeOfflineRenderError extends Error {
   readonly owner = 'native'
 
-  constructor(message: string) {
+  // Frames of PCM the host had delivered when it failed: zero means it refused the job before rendering.
+  readonly renderedFrames: number
+
+  constructor(message: string, renderedFrames = 0) {
     super(message)
+    this.renderedFrames = renderedFrames
     this.name = 'NativeOfflineRenderError'
   }
 }
@@ -123,14 +127,14 @@ export const createDesktopNativeOfflinePcmRenderer = (
       if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error
 
       if (callbackError) throw callbackError
-      throw new NativeOfflineRenderError(error instanceof Error ? error.message : 'Native offline renderer failed.')
+      throw new NativeOfflineRenderError(error instanceof Error ? error.message : 'Native offline renderer failed.', renderedFrames)
     }
 
     if (callbackError) throw callbackError
 
     if (!result.ok) {
       if (signal.aborted) throw new DOMException('Native offline rendering canceled.', 'AbortError')
-      throw new NativeOfflineRenderError(result.error)
+      throw new NativeOfflineRenderError(result.error, renderedFrames)
     }
 
     if (renderedFrames !== plan.totalFrames) {

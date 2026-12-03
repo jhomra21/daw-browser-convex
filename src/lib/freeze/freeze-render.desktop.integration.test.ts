@@ -57,6 +57,8 @@ beforeAll(async () => {
 
   restoreGlobals = installGlobals({
     window: {
+      addEventListener: () => {},
+      document: { visibilityState: 'visible' },
       dawDesktop: {
         audioHost: {
           session: {
@@ -199,6 +201,7 @@ test('freezes a VST3 track with only its own attachment, records the plug-in and
   expect(freeze.vst3).toEqual([{ instanceId: world.keysInstanceId, pluginId: 'class-keys', bundleFingerprint: BUNDLE_FINGERPRINT, stateSha256: liveState.sha256 }])
 
   const [track] = (await world.refresh()).filter((candidate) => candidate.id === world.keys.id)
+
   if (!track) throw new Error('Keys is gone.')
 
   // The fingerprint covers the plug-in: it is the one over the recorded vst3, and not the one over no plug-in.

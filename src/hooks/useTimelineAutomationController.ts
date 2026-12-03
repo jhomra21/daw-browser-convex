@@ -8,6 +8,7 @@ import {
   automationEnvelopeFromRow,
   isJsonObject as isParsedJsonObject,
   builtInOverriddenAutomationTargetKeys,
+  trackIdsWithHeldExternalLanes,
   createAutomationTarget,
   externalAutomationParameterId,
   automationTargetKeysAfterReEnable,
@@ -1292,6 +1293,7 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     overrideTarget: overrideAutomationTarget,
     reEnable: reEnableAutomation,
     overrideCount: () => overriddenAutomationTargetKeys().size,
+    heldExternalLaneTrackIds: () => trackIdsWithHeldExternalLanes(persistedAutomation.envelopes(), overriddenAutomationTargetKeys()),
     workspace,
     effectsPanel: {
       selectParameter: selectAutomationParameter,

@@ -1,6 +1,7 @@
 import { maxVst3WorkerFrames } from "@daw-browser/plugin-host-protocol"
 import type { createTimelineExportService } from "~/lib/export/timeline-export-service"
 import { compileNativeExternalAttachmentPlan } from "~/lib/desktop/native-external-attachment-plan"
+import { NativeExternalAttachmentError } from "~/lib/export/native-external-attachment-error"
 import { compileLivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 import { listLocalExternalProcessors, persistLocalExternalProcessorState, readLocalExternalProcessorState } from "~/lib/external-plugins"
 import { desktopBridge } from "~/lib/runtime"
@@ -12,14 +13,14 @@ type NativeOfflineExternalAttachments = NonNullable<
 export const createNativeOfflineExternalAttachments = (
   userId: () => string | undefined,
 ): NativeOfflineExternalAttachments => {
-  return async ({ projectId: capturedProjectId, localProject, tracks, renderState, bpm, timeSignature, sidechainRoutes }) => {
+  return async ({ projectId: capturedProjectId, localProject, tracks, renderState, bpm, timeSignature, sidechainRoutes, onlyTrackId }) => {
     if (!capturedProjectId || !localProject) return undefined
 
     // A frozen track renders from its freeze file: its plug-ins are not attached.
     const frozenTrackIds = new Set(tracks.flatMap((track) => track.freeze ? [track.id] : []))
 
     const processors = (await listLocalExternalProcessors(capturedProjectId))
-      .filter((processor) => !processor.bypassed && !frozenTrackIds.has(processor.targetId))
+      .filter((processor) => !processor.bypassed && !frozenTrackIds.has(processor.targetId) && (onlyTrackId === undefined || processor.targetId === onlyTrackId))
 
     if (processors.length === 0) return undefined
 
@@ -39,7 +40,7 @@ export const createNativeOfflineExternalAttachments = (
       sidechainRoutes,
     })
 
-    if (!playback.supported) throw new Error(playback.reasons.join(" "))
+    if (!playback.supported) throw new NativeExternalAttachmentError(playback.reasons.join(" "))
 
     const attachmentPlan = compileNativeExternalAttachmentPlan({
       target: "native",
@@ -52,14 +53,14 @@ export const createNativeOfflineExternalAttachments = (
       },
     })
 
-    if (!attachmentPlan.supported) throw new Error(attachmentPlan.reasons.join(" "))
+    if (!attachmentPlan.supported) throw new NativeExternalAttachmentError(attachmentPlan.reasons.join(" "))
 
     const capturedVstStates = await Promise.all(attachmentPlan.plan.attachments
       .filter((attachment) => !attachment.bypassed)
       .map(async (attachment) => {
         const processor = processors.find((candidate) => candidate.instanceId === attachment.instanceId)
 
-        if (!processor) throw new Error(`Native VST3 processor "${attachment.instanceId}" is missing.`)
+        if (!processor) throw new NativeExternalAttachmentError(`Native VST3 processor "${attachment.instanceId}" is missing.`)
 
         if (!processor.manifest.supportsState) return undefined
         const capture = await desktopBridge()?.audioHost?.session.captureVstState(attachment.instanceId)
@@ -72,7 +73,7 @@ export const createNativeOfflineExternalAttachments = (
             userId() ?? processor.state?.ownerId ?? processor.launchReference?.state?.ownerId ?? "",
           )
 
-          if (!persisted) throw new Error(`Native VST3 processor "${attachment.instanceId}" was deleted during export.`)
+          if (!persisted) throw new NativeExternalAttachmentError(`Native VST3 processor "${attachment.instanceId}" was deleted during export.`)
 
           return { instanceId: attachment.instanceId, bytes: capture.bytes, sha256: capture.sha256 }
         }
@@ -80,7 +81,7 @@ export const createNativeOfflineExternalAttachments = (
         const persisted = await readLocalExternalProcessorState(capturedProjectId, processor)
 
         if (persisted) return { instanceId: attachment.instanceId, ...persisted }
-        throw new Error(`Native VST3 attachment "${attachment.instanceId}" live state capture failed${capture?.error ? `: ${capture.error}` : "."}`)
+        throw new NativeExternalAttachmentError(`Native VST3 attachment "${attachment.instanceId}" live state capture failed${capture?.error ? `: ${capture.error}` : "."}`)
       }))
 
     return {

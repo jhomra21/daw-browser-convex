@@ -12,13 +12,14 @@ import { FreezeUploadError, uploadFreezeSegments, type UploadedFreezeSegment } f
 import { discardLocalFreezeAssets, storeLocalFreezeSegments, type FreezeSpool, type RenderedFreezeFile } from './freeze-output-targets'
 import type { FreezeProject } from './freeze-project'
 import { clipsFingerprint } from '@daw-browser/control-core'
-import { readLocalTrackFreezeFingerprints } from './local-track-freeze-fingerprints'
+import { sameVst3Records } from './freeze-vst3-records'
+import { readLocalTrackFreezeFingerprints, readLocalTrackVst3 } from './local-track-freeze-fingerprints'
 import { setLocalTrackFreeze } from './local-track-freeze-store'
 import { buildFreezeRecordParts, FreezeRenderError, renderFreezeGroups, type RenderedFreezeGroup } from './run-freeze-render'
 import { getTrackFreezeEligibility, type TrackFreezeRefusal } from './track-freeze-eligibility'
 import { unfreezeTrack, type UnfreezeOutcome } from './unfreeze-track'
 
-export type FreezeRefusalReason = TrackFreezeRefusal | 'vst3-requires-desktop' | 'track-missing' | 'busy' | 'unavailable-sample-assets'
+export type FreezeRefusalReason = TrackFreezeRefusal | 'vst3-requires-desktop' | 'vst3-unavailable' | 'track-missing' | 'busy' | 'unavailable-sample-assets'
 
 export type FreezeFailureReason = 'edited-during-render' | 'quota-exceeded' | 'render-failed' | 'freeze-failed'
 
@@ -39,6 +40,8 @@ const REFUSAL_MESSAGES: Record<FreezeRefusalReason, string> = {
   'manual-override': 'A track with a manual plug-in override cannot be frozen.',
   'warp-markers': 'A track with warp markers cannot be frozen yet.',
   'vst3-requires-desktop': 'Tracks with VST3 plug-ins can only be frozen in the desktop app.',
+  // The desktop host's own reason replaces this in an outcome.
+  'vst3-unavailable': 'A VST3 plug-in of this track is not available.',
   'track-missing': 'The track to freeze no longer exists.',
   busy: 'This track is already being frozen.',
 }
@@ -56,12 +59,13 @@ type FreezeRecordInput = {
   renderedBpm: number
   renderedWith: TrackFreezeRenderedWith
   parts: ReturnType<typeof buildFreezeRecordParts>
+  vst3?: TrackFreeze['vst3']
   lockedInputsFingerprint: string
   clipsFingerprintAtFreeze: string
   createdBy: string | undefined
 }
 
-const freezeRecord = ({ freezeId, track, parts, ...rest }: FreezeRecordInput): TrackFreeze => ({ version: 1, id: freezeId, trackId: track.id, ...parts, ...rest, vst3: [], createdAt: Date.now() })
+const freezeRecord = ({ freezeId, track, parts, vst3 = [], ...rest }: FreezeRecordInput): TrackFreeze => ({ version: 1, id: freezeId, trackId: track.id, ...parts, ...rest, vst3, createdAt: Date.now() })
 
 const refused = (reason: FreezeRefusalReason): FreezeOutcome => ({ type: 'refused', reason, message: REFUSAL_MESSAGES[reason] })
 
@@ -74,6 +78,10 @@ const failed = (error: Error, signal: AbortSignal): FreezeOutcome => {
     if (cause.reason === 'canceled') return { type: 'canceled' }
 
     if (cause.reason === 'unavailable-sample-assets') return refused('unavailable-sample-assets')
+
+    if (cause.reason === 'vst3-unavailable') return { type: 'refused', reason: 'vst3-unavailable', message: cause.message }
+
+    if (cause.reason === 'vst3-changed') return { type: 'error', reason: 'edited-during-render', message: 'A plug-in of the track changed while it was being frozen. Freeze it again.' }
 
     return { type: 'error', reason: cause.reason, message: cause.message }
   }
@@ -98,8 +106,12 @@ export const createFreezeController = (input: {
   getSidechainRoutes: () => readonly ExternalSidechainRoute[]
   getBpm: () => number
   getTimeSignature?: () => { numerator: number; denominator: number }
-  // Targets with an external (VST3) processor: the browser cannot render them.
+  // A desktop session renders through the native offline renderer, which runs VST3 plug-ins; a browser session cannot.
+  runtime: 'browser' | 'desktop'
+  // Targets with an external (VST3) processor.
   listExternalProcessorTargetIds: () => Promise<ReadonlySet<string>>
+  // True while the user holds a VST3 automation lane of the track by hand: the offline render would play the lane the live track does not.
+  manualVstOverrideActive?: (trackId: string) => boolean
   spool: FreezeSpool
   pushHistory: (entry: HistoryEntry) => void
 }) => {
@@ -191,7 +203,11 @@ export const createFreezeController = (input: {
       const current = await readSettledTrack(track.id)
       const atCommit = current ? await readLocalTrackFreezeFingerprints(projectId, current) : undefined
 
-      if (!current || current.freeze || atCommit?.lockedInputsFingerprint !== atStart.lockedInputsFingerprint || atCommit.clipsFingerprint !== atStart.clipsFingerprint) {
+      const vst3 = rendered[0]?.vst3 ?? []
+
+      // The plug-ins must still be the ones the render ran: the same bundles, and the state the render captured.
+      if (!current || current.freeze || atCommit?.lockedInputsFingerprint !== atStart.lockedInputsFingerprint || atCommit.clipsFingerprint !== atStart.clipsFingerprint
+        || !sameVst3Records(vst3, await readLocalTrackVst3(projectId, track.id))) {
         await discardLocalFreezeAssets(projectId, assetKeys)
 
         return { type: 'error', reason: 'edited-during-render', message: 'The track changed while it was being frozen. Freeze it again.' }
@@ -200,8 +216,8 @@ export const createFreezeController = (input: {
       const parts = buildFreezeRecordParts(rendered, new Map(stored.map((segment) => [segment.segmentId, segment.assetKey])), renderedBpm)
 
       const freeze = freezeRecord({
-        freezeId: crypto.randomUUID(), track, renderedBpm, renderedWith, parts,
-        lockedInputsFingerprint: atStart.lockedInputsFingerprint,
+        freezeId: crypto.randomUUID(), track, renderedBpm, renderedWith, parts, vst3,
+        lockedInputsFingerprint: (await readLocalTrackFreezeFingerprints(projectId, current, vst3)).lockedInputsFingerprint,
         clipsFingerprintAtFreeze: clipsFingerprint(track.clips),
         createdBy: input.userId,
       })
@@ -230,14 +246,14 @@ export const createFreezeController = (input: {
 
     if (!track) return refused('track-missing')
 
-    if ((await input.listExternalProcessorTargetIds()).has(track.id)) return refused('vst3-requires-desktop')
+    if (input.runtime === 'browser' && (await input.listExternalProcessorTargetIds()).has(track.id)) return refused('vst3-requires-desktop')
 
     const eligibility = getTrackFreezeEligibility({
       track,
       existingFreeze: track.freeze,
       sidechainRoutes: input.getSidechainRoutes(),
       unavailableSampleAssetKeys: [],
-      manualVstOverrideActive: false,
+      manualVstOverrideActive: input.manualVstOverrideActive?.(track.id) ?? false,
     })
 
     if (!eligibility.eligible) return refused(eligibility.reason)
@@ -247,7 +263,7 @@ export const createFreezeController = (input: {
     const { tail: tailPolicy } = FREEZE_RENDER_SETTINGS
 
     const renderedWith: TrackFreezeRenderedWith = {
-      runtime: 'browser',
+      runtime: input.runtime,
       timeSignature: input.getTimeSignature?.() ?? { numerator: 4, denominator: 4 },
       sampleRate: FREEZE_RENDER_SETTINGS.sampleRate,
       tail: { thresholdDbfs: tailPolicy.thresholdDbfs, holdSec: tailPolicy.holdSec, maximumSec: tailPolicy.maximumSec },

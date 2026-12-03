@@ -76,17 +76,22 @@ export const frozenWindowForNewClip = async (ctx: FreezeReadCtx, trackId: Id<"tr
   return await guardFrozenClipEdit(ctx, trackId, { kind: "clip-create", freezeSourceClipKey: source.clipKey });
 };
 
+/** The key a freeze stores a clip under. It matches the client's trackFreezeClipKey, so a restore that keeps the historyRef keeps the window. */
+export const clipFreezeKey = (clip: Pick<Doc<"clips">, "_id" | "historyRef">) => clip.historyRef ?? String(clip._id);
+
 export const assignClipWindow = async (ctx: MutationCtx, trackId: Id<"tracks">, clipId: Id<"clips">, windowId: string) => {
   const freeze = await readActiveTrackFreeze(ctx, trackId);
+  const clip = freeze && await ctx.db.get(clipId);
 
-  if (freeze) await ctx.db.patch(freeze._id, { clipWindows: [...(freeze.clipWindows ?? []), { clipKey: String(clipId), windowId }] });
+  if (freeze && clip) await ctx.db.patch(freeze._id, { clipWindows: [...(freeze.clipWindows ?? []), { clipKey: clipFreezeKey(clip), windowId }] });
 };
 
 /** The window a clip plays, so a delete can carry it into the recovery that restores the clip. */
-export const frozenWindowOfClip = async (ctx: FreezeReadCtx, trackId: Id<"tracks">, clipId: Id<"clips">) => {
-  const freeze = await readActiveTrackFreeze(ctx, trackId);
+export const frozenWindowOfClip = async (ctx: FreezeReadCtx, clip: Doc<"clips">) => {
+  const freeze = await readActiveTrackFreeze(ctx, clip.trackId);
+  const key = clipFreezeKey(clip);
 
-  return freeze?.clipWindows?.find((entry) => entry.clipKey === String(clipId))?.windowId;
+  return freeze?.clipWindows?.find((entry) => entry.clipKey === key)?.windowId;
 };
 
 /** A freeze keeps its segment assets alive. */

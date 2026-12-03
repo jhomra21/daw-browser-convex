@@ -729,7 +729,7 @@ export const deleteClipRow = async (
     clip,
     ownership,
     track?.projectId === input.projectId ? track.historyRef : undefined,
-    await frozenWindowOfClip(ctx, clip.trackId, input.clipId),
+    await frozenWindowOfClip(ctx, clip),
   )
 
   const recoveryId = input.recovery

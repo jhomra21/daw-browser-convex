@@ -8,6 +8,8 @@ import { AUDIO_EFFECT_CONTRACTS, createDefaultSynthParams } from "@daw-browser/s
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
+import { deriveFrozenTrackClips } from "../src/lib/freeze/apply-track-freezes";
+import { convexTrackFreezes } from "../src/lib/freeze/convex-track-freezes";
 
 // Failure modes for Convex track freezes (PR 3). Written before the implementation; each test names the mode it covers.
 const modules = {
@@ -53,7 +55,10 @@ const sampleRow = (assetKey: string, sourceKind: string, sizeBytes = 1) => ({
 
 type World = Awaited<ReturnType<typeof setup>>;
 
-const setup = async (freeze: { state: "frozen" | "rendering"; leaseExpiresAt?: number } = { state: "frozen" }) => {
+// A clip row that has a historyRef is keyed by it, like the client keys it (trackFreezeClipKey).
+const historyRefOfA1 = "history-a1";
+
+const setup = async (freeze: { state: "frozen" | "rendering"; leaseExpiresAt?: number } = { state: "frozen" }, options: { historyRefs?: boolean } = {}) => {
   const t = convexTest(schema, modules);
   const user = t.withIdentity({ subject: owner });
   await user.mutation(api.projects.createOwnedRoom, { projectId });
@@ -76,7 +81,7 @@ const setup = async (freeze: { state: "frozen" | "rendering"; leaseExpiresAt?: n
   const addClip = (trackId: Id<"tracks">, startSec: number, kind: "audio" | "midi") => t.run(async (ctx) => {
     const id = await ctx.db.insert("clips", kind === "audio"
       ? {
-        projectId, trackId, startSec, duration: 10, sourceAssetKey: "asset-1", sourceKind: "upload", sourceDurationSec: 40,
+        projectId, trackId, startSec, duration: 10, historyRef: options.historyRefs && startSec === 0 ? historyRefOfA1 : undefined, sourceAssetKey: "asset-1", sourceKind: "upload", sourceDurationSec: 40,
         sourceSampleRate: 48_000, sourceChannelCount: 2, fades: fadesWith(1),
       }
       : { projectId, trackId, startSec, duration: 8, midi: { wave: "sine", notes: [{ beat: 0, length: 1, pitch: 60 }] } });
@@ -119,7 +124,7 @@ const setup = async (freeze: { state: "frozen" | "rendering"; leaseExpiresAt?: n
     renderedWith: { runtime: "browser" as const, timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 0.5, maximumSec: 10 } },
     segments: [{ id: "seg-1", assetKey: "freeze-asset-1", startSec: 0, durationSec: 40, sampleRate: 48_000, channelCount: 2 as const }],
     windows: windows.map((window, index) => ({ id: window.id, segmentId: "seg-1", contentOriginFileSec: index * 20, bodyEndFileSec: index * 20 + 10, tailEndFileSec: index * 20 + 12 })),
-    clipWindows: windows.map((window) => ({ clipKey: String(window.clip), windowId: window.id })),
+    clipWindows: windows.map((window) => ({ clipKey: window.clip === clips.a1 && options.historyRefs ? historyRefOfA1 : String(window.clip), windowId: window.id })),
     lockedInputsFingerprint: "locked", clipsFingerprintAtFreeze: "clips",
   });
 
@@ -447,4 +452,65 @@ test("snapshots-and-reads: control snapshots hide freeze assets, the timeline vi
   const view = await viewerUser.query(api.timeline.fullView, { projectId });
   expect(view.trackFreezes.map((row) => row.state)).toEqual(["frozen", "frozen"]);
   report.push({ mode: "snapshots-and-reads", operation: "timeline.fullView as viewer lists trackFreezes", outcome: "accepted" });
+});
+
+test("history-ref-keys: Convex keys clip windows the way the client does, by historyRef when the row has one", async () => {
+  const world = await setup({ state: "frozen" }, { historyRefs: true });
+  const { user, viewerUser, audio, clips } = world;
+  const keysOf = async () => (await state(world)).freezes.find((row) => row.trackId === audio)?.clipWindows ?? [];
+
+  // The client reads the freeze off timeline.fullView and finds the window of a clip by trackFreezeClipKey.
+  const view = await viewerUser.query(api.timeline.fullView, { projectId });
+  const freeze = convexTrackFreezes(view.trackFreezes).find((entry) => entry.trackId === String(audio));
+
+  const track = {
+    id: String(audio), name: "Frozen audio", volume: 0.8, kind: "audio" as const,
+    clips: view.clips.filter((row) => row.trackId === audio).map((row) => ({
+      id: String(row._id), historyRef: row.historyRef, name: row.name, startSec: row.startSec, duration: row.duration, color: "#888888",
+    })),
+  };
+
+  if (!freeze) throw new Error("Expected the view to carry the freeze.");
+  const derived = deriveFrozenTrackClips(track, freeze, 120);
+  expect(derived.find((clip) => clip.id === String(clips.a1))).toMatchObject({ startSec: 0, duration: 10, sourceAssetKey: "freeze-asset-1", historyRef: historyRefOfA1 });
+  report.push({ mode: "history-ref-keys", operation: "timeline.fullView clip with a historyRef derives a body clip", outcome: "accepted" });
+
+  // A split reads the window through the key the client sends (the historyRef) and the halves are keyed by their own row.
+  const clip = { projectId, trackId: String(audio), startSec: 0, duration: 5, assetKey: "asset-1", sourceKind: "upload", durationSec: 40, sampleRate: 48_000, channelCount: 2 };
+
+  const split = await user.mutation(api.clips.serverCreateMany, {
+    items: [{ ...clip, freezeSourceClipKey: historyRefOfA1 }, { ...clip, startSec: 5, freezeSourceClipKey: historyRefOfA1 }],
+    operationId: "history-split",
+  });
+
+  const created = split.flatMap((id) => id ? [String(id)] : []);
+  expect((await keysOf()).filter((entry) => created.includes(entry.clipKey)).map((entry) => entry.windowId)).toEqual(["w-a1", "w-a1"]);
+
+  // Delete then restore: the recovery carries the window found through the historyRef.
+  const removed = await user.mutation(api.clips.removeMany, { projectId, clipIds: [clips.a1], operationId: "history-delete" });
+  const recovery = removed.recoveries[0];
+
+  if (!recovery) throw new Error("Expected a recovery.");
+  const restored = await user.mutation(api.clips.restoreDeleted, { recoveryId: String(recovery.recoveryId) });
+
+  expect(restored.status).toBe("applied");
+  const restoredRow = await world.t.run((ctx) => ctx.db.get(restored.status === "applied" ? ctx.db.normalizeId("clips", restored.clipId) ?? clips.a1 : clips.a1));
+  expect((await keysOf()).find((entry) => entry.clipKey === (restoredRow?.historyRef ?? (restored.status === "applied" ? restored.clipId : "")))?.windowId).toBe("w-a1");
+  report.push({ mode: "history-ref-keys", operation: "clips.splitting, deleting and restoring a historyRef clip keep its window", outcome: "accepted" });
+});
+
+test("history-ref-keys: a control range delete copies the window of a clip that has a historyRef", async () => {
+  const world = await setup({ state: "frozen" }, { historyRefs: true });
+  const { user, audio } = world;
+  const track = { source: "persisted" as const, id: String(audio) };
+  const actions: ControlActionV1[] = [{ kind: "timeline.range.delete", tracks: [track], startSec: 4, endSec: 6 }];
+  const approval = await user.mutation(api.control.requestApprovalV1, { request: { version: "v1", projectId, actions } });
+  await user.mutation(api.control.commitV1, { request: { version: "v1", projectId, idempotencyKey: "history-range-delete", actions, approvalToken: approval.approvalToken } });
+  report.push({ mode: "history-ref-keys", operation: "timeline.range.delete through a historyRef clip", outcome: "accepted" });
+
+  const rows = await world.t.run((ctx) => ctx.db.query("clips").collect());
+  const freeze = (await state(world)).freezes.find((row) => row.trackId === audio);
+
+  expect(rows.filter((row) => row.trackId === audio).length).toBeGreaterThanOrEqual(3);
+  expect(rows.filter((row) => row.trackId === audio).every((row) => freeze?.clipWindows?.some((entry) => entry.clipKey === (row.historyRef ?? String(row._id))))).toBe(true);
 });

@@ -55,7 +55,7 @@ import {
   ungroupTrackRow,
 } from "./tracks";
 import { deleteSampleRow, findSampleRow } from "./sampleRows";
-import { assertAssetNotFrozen, assignClipWindow, frozenWindowForNewClip, guardFrozenClipEdit, guardFrozenDeviceAutomation } from "./trackFreezeGuards";
+import { assertAssetNotFrozen, assignClipWindow, clipFreezeKey, frozenWindowForNewClip, guardFrozenClipEdit, guardFrozenDeviceAutomation } from "./trackFreezeGuards";
 import { listProjectTracksWithMixerChannels } from "./mixerChannels";
 import { requireProjectRow, type ProjectEdit } from "./projectRows";
 import { enqueueR2DeleteRows } from "./r2Deletes";
@@ -481,7 +481,7 @@ export async function executeControlPlanV1(
           const ownership = await ctx.db.query("ownerships").withIndex("by_clip", (query: any) => query.eq("clipId", sourceId)).unique()
 
           if (!source || !ownership) throw new Error("Range fragment source is unavailable.")
-          const windowId = await frozenWindowForNewClip(ctx, source.trackId, { clipKey: String(sourceId) })
+          const windowId = await frozenWindowForNewClip(ctx, source.trackId, { clipKey: clipFreezeKey(source) })
           const { _id, _creationTime, ...sourceFields } = source
 
           const created = await ctx.db.insert("clips", {

@@ -1906,7 +1906,7 @@ export function normalizeArpeggiatorParams(params: Partial<ArpeggiatorParams> & 
 }): NormalizedArpeggiatorParams {
   const distance = params.distance ?? 12
   const steps = params.steps ?? Math.max(0, (params.octaves ?? 1) - 1)
-  const pattern = params.pattern === 'random' ? 'random-once' : params.pattern ?? 'up'
+  const pattern = params.pattern ?? 'up'
 
   return {
     enabled: params.enabled ?? true,

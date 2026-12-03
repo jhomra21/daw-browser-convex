@@ -119,6 +119,9 @@ export class PortableExportWorker {
         signal: active.request.signal,
       }).then((planes) => {
         if (this.active !== active) return
+        // Released before the response is posted: the Worker issues its next request as soon as it receives this one,
+        // and a host that delivers messages synchronously would otherwise see it while the flag is still set.
+        active.pagePending = false
         const transfer = planes.map((plane) => plane.buffer)
         this.worker.postMessage({
           version: portableExportWorkerProtocolVersion,
@@ -132,6 +135,7 @@ export class PortableExportWorker {
         }, transfer)
       }).catch((error: PortableWorkerFailure) => {
         if (this.active !== active) return
+        active.pagePending = false
         this.worker.postMessage({
           version: portableExportWorkerProtocolVersion,
           type: 'page-response',
@@ -142,8 +146,6 @@ export class PortableExportWorker {
           frameCount: value.frameCount,
           error: error instanceof Error ? error.message : String(error),
         }, [])
-      }).finally(() => {
-        if (this.active === active) active.pagePending = false
       })
 
       return

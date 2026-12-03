@@ -13,16 +13,15 @@
 import 'fake-indexeddb/auto'
 import { afterAll, expect, test } from 'bun:test'
 import { clipsFingerprint } from '@daw-browser/control-core'
-import { automationTargetKey, createAudioEffectInstanceId, type AutomationEnvelope } from '@daw-browser/shared'
+import { automationTargetKey, createAutomationTarget, type AutomationEnvelope } from '@daw-browser/shared'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import { setLocalAutomationEnvelope } from '~/lib/local-automation'
 import { setLocalEffect } from '~/lib/local-effects'
-import { createLocalAsset } from '~/lib/local-assets'
 import { openLocalProjectDb } from '~/lib/local-project-db'
-import { createScenarioReport, seedFrozenProject } from './local-freeze-test-support'
+import { createScenarioReport, freezeAssetRow, seedFrozenProject } from './local-freeze-test-support'
 import { clearLocalTrackFreeze, setLocalTrackFreeze } from './local-track-freeze-store'
-import { frozenTrackStatus } from './frozen-track-status'
-import { readLocalFrozenTrack, readLocalFrozenFingerprints } from './read-local-frozen-tracks'
+import { freezeChanges, frozenTrackStatus } from './frozen-track-status'
+import { readLocalFrozenTrack, readLocalFrozenFingerprints, readLocalTrackFingerprints } from './read-local-frozen-tracks'
 
 const report = createScenarioReport('status-transitions')
 
@@ -40,7 +39,7 @@ const statusOf = async (projectId: string, trackId: string, bpm: number, input: 
   const current = (await readLocalFrozenFingerprints(projectId)).get(trackId)
 
   if (!track?.freeze) throw new Error('The track is not frozen.')
-  const status = frozenTrackStatus(track.freeze, bpm, { missing: false, current })
+  const status = frozenTrackStatus(track.freeze, bpm, { missing: false, ...freezeChanges(track.freeze, current) })
   const row = { input, state: status.state, edited: status.edited, renderedBpm: status.renderedBpm, ratio: Number(status.ratio.toFixed(3)), outsideQuality: status.outsideQuality }
   transitions.push(row)
   report.record(input, `${row.state}${row.edited ? '+edited' : ''}`)
@@ -52,11 +51,12 @@ const statusOf = async (projectId: string, trackId: string, bpm: number, input: 
 const seedFrozenSampler = async () => {
   const seeded = await seedFrozenProject()
   const { projectId, keys } = seeded
-  const sample = await createLocalAsset({ projectId, file: new File([new Uint8Array(64)], 'kick.wav', { type: 'audio/wav' }), metadata: { sourceKind: 'upload', durationSec: 1, sampleRate: 48_000, channelCount: 2 } })
-  await setLocalEffect(projectId, keys.id, 'instrument', { sampler: { zones: [{ assetKey: sample.id }] } })
+  const sample = { ...freezeAssetRow(), name: 'kick.wav', sourceKind: 'upload' as const, contentHash: 'a'.repeat(64) }
+  await (await openLocalProjectDb(projectId)).put('assets', sample)
   await clearLocalTrackFreeze(projectId, keys.id)
+  await setLocalEffect(projectId, keys.id, 'instrument', { sampler: { zones: [{ assetKey: sample.id }] } })
   const track = await readLocalFrozenTrack(projectId, keys.id)
-  const fingerprints = (await readLocalFrozenFingerprints(projectId)).get(keys.id)
+  const fingerprints = await readLocalTrackFingerprints(projectId, keys.id)
 
   if (!track || !fingerprints) throw new Error('The seeded track has no fingerprints.')
 
@@ -102,10 +102,9 @@ test('each input toggled gives the status of the plan', async () => {
   await bypassingGuard(projectId, keys.id, freeze, () => setLocalEffect(projectId, keys.id, 'eq', { low: 3 }))
   expect(await at('device added by an older app')).toMatchObject({ state: 'stale' })
 
-  const envelope: AutomationEnvelope = {
-    id: 'env', projectId, target: { kind: 'track', trackId: keys.id, effectInstanceId: createAudioEffectInstanceId() }, targetKey: automationTargetKey({ kind: 'track', trackId: keys.id }, 'low'),
-    parameterId: 'low', enabled: true, points: [{ id: 'p', timeSec: 1, value: 0.5, interpolation: 'linear' }], updatedAt: 1,
-  }
+  const target = createAutomationTarget({ kind: 'track', trackId: keys.id }, 'audio-effect:eq-automation')
+  const parameterId = 'eq.band1.gainDb'
+  const envelope: AutomationEnvelope = { id: 'eq-automation', projectId, target, targetKey: automationTargetKey(target, parameterId), parameterId, enabled: true, points: [], updatedAt: 1 }
 
   await bypassingGuard(projectId, keys.id, freeze, () => setLocalAutomationEnvelope(projectId, envelope))
   expect(await at('device automation added by an older app')).toMatchObject({ state: 'stale' })
@@ -124,12 +123,12 @@ test('a missing file wins over stale, and a new record clears stale and edited',
   const track = await readLocalFrozenTrack(projectId, keys.id)
   const current = (await readLocalFrozenFingerprints(projectId)).get(keys.id)
 
-  expect(frozenTrackStatus(freeze, 120, { missing: true, current })).toMatchObject({ state: 'asset-missing', edited: true })
+  expect(frozenTrackStatus(freeze, 120, { missing: true, ...freezeChanges(freeze, current) })).toMatchObject({ state: 'asset-missing', edited: true })
   transitions.push({ input: 'freeze file missing (stale and edited underneath)', state: 'asset-missing', edited: true, renderedBpm: 120, ratio: 1, outsideQuality: false })
 
   // Refreeze: the record of the new render carries the fingerprints of what the track is now.
   await clearLocalTrackFreeze(projectId, keys.id)
-  const fresh = (await readLocalFrozenFingerprints(projectId)).get(keys.id)
+  const fresh = await readLocalTrackFingerprints(projectId, keys.id)
   await setLocalTrackFreeze(projectId, { ...freeze, lockedInputsFingerprint: fresh!.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track!.clips) })
   expect(await statusOf(projectId, keys.id, 120, 'after refreeze')).toMatchObject({ state: 'frozen', edited: false })
 })

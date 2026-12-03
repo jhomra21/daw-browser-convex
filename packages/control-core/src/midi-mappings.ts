@@ -6,7 +6,7 @@ import { planError } from './plan-error'
 
 type MappingSnapshot = { midiMappings?: ProjectMidiMapping[] }
 
-export type MappingDraft = {
+type MappingDraft = {
   id: string
   source: ProjectMidiMapping['source']
   parameterId: string

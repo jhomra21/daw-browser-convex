@@ -14,7 +14,7 @@ import type { MidiInputEvent } from './midi-input'
 export type MapTarget = { targetKey: string; parameterId: string; effectInstanceId?: string }
 
 /** Everything a mapping edit writes: the stored record with its target in control terms. */
-export type MappingEdit = Omit<ProjectMidiMapping, 'target'> & { target: MapTarget }
+type MappingEdit = Omit<ProjectMidiMapping, 'target'> & { target: MapTarget }
 
 export type MappingRow = { mapping: ProjectMidiMapping; path: string; name: string; resolved: boolean }
 

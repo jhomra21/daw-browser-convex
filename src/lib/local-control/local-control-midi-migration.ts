@@ -6,7 +6,7 @@ import { withLocalControlTransaction } from './local-control-state'
 import { CLIP_ROW_KIND } from '~/lib/local-project-rows'
 
 // Marks a project whose clip MIDI mappings already moved to the project list, so the migration runs once.
-export const LOCAL_MIDI_MAPPINGS_MIGRATED_KEY = 'midi-mappings-migrated'
+const LOCAL_MIDI_MAPPINGS_MIGRATED_KEY = 'midi-mappings-migrated'
 
 /**
  * Moves the clip mappings of a local project into its project mappings in one control transaction:

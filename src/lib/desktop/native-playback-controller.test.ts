@@ -10,7 +10,7 @@ import { createNativePlaybackController, nativePlaybackFaultText, type NativePla
 import { classifyNativeVst3PlaybackFault, nativeVst3LaunchAuthorizationRequiredMessage } from "~/lib/external-plugin-ui"
 import { createNativeProcessorStateOwner } from "./native-processor-state-owner"
 import { createNativeRetirement } from "./native-retirement"
-import { nativeSnapshotLimitations, nativeSnapshotSupportError } from "./native-snapshot-support"
+import { nativeSnapshotSupportError } from "./native-snapshot-support"
 import type { ScheduleRevisionCandidate } from "./native-schedule-publication"
 import { nativeTimelinePageStagingBytes } from "./native-timeline-page-manager"
 import { clearInstanceLimits, instanceLimit, vstInstanceFailed } from "./vst-instance-failures"
@@ -7879,8 +7879,7 @@ describe("AE-08 phase 8 UD 7 paused native adoption", () => {
     } finally { await s.controller.dispose() }
   })
 
-  // E6 (f30dda48): a limitation is no fault. While paused it settles the same way: nothing is prepared, the session stays.
-  test("W-UD7n-4 a paused edit that hits an E6 limitation settles as unsupported, with no fault and the device notice", async () => {
+  test("a paused legacy clip mapping does not block native schedule adoption", async () => {
     const s = await pausedNativeSession()
 
     try {
@@ -7889,23 +7888,10 @@ describe("AE-08 phase 8 UD 7 paused native adoption", () => {
       s.edit({ ...base, revision: 2, tracks: base.tracks.map((track) => ({ ...track, clips: track.clips.map((clip) => ({ ...clip,
         midi: clip.midi && { ...clip.midi, mappings: [{ id: "mapping", source: { kind: "cc", controller: 1, channel: 1 },
           target: { parameterId: "gain" }, outputMin: 0, outputMax: 1 }] } })) })) })
-      const warned: unknown[][] = []
-      const warn = console.warn
-      console.warn = (...args: unknown[]) => { warned.push(args) }
-
-      try {
-        expect(await s.controller.adoptSchedule(migrationIntent("ud7n-e6"), true)).toMatchObject({ status: "unsupported" })
-      } finally { console.warn = warn }
-
-      // A deterministic limitation is logged once for the edit and is never retried.
-      expect(warned.map(([message, detail]) => [message, detail])).toEqual([[
-        "[native-live-edit] adoption not carried by the native graph yet; the playing graph is unchanged",
-        { reason: "Native VST3 playback does not support MIDI expression automation yet." }]])
-      expect(s.requestedFrames).toEqual([])
+      expect(await s.controller.adoptSchedule(migrationIntent("legacy-clip-mapping"), true)).toEqual({ status: "adopted" })
       expect(s.controller.isPrepared()).toBe(true)
       expect(s.fixture.calls.slice(before.calls).filter((call) => hostLifecycleCalls.includes(call))).toEqual([])
-      // The mapping targets no device, so the track it sits on carries the notice.
-      expect(instanceLimit(base.tracks[0]!.id)).toBe("Native VST3 playback does not support MIDI expression automation yet.")
+      expect(instanceLimit(base.tracks[0]!.id)).toBeUndefined()
     } finally { await s.controller.dispose() }
   })
 })
@@ -11826,57 +11812,41 @@ for (const accepted of [true, false]) test(`tempo and meter context is revision-
   } finally { await controller.destroy() }
 })
 
-for (const unsupported of ["midi-mappings", "midi-device-mapping", "missing-attachment-plan"]) {
-  test(`shared native admission rejects live ${unsupported} before staging and at startup`, async () => {
-    const fixture = createBridge("runtime-revision-progress")
-    let changed = false
-    // E6: MIDI expression automation is a limitation of the native graph, never a defect.
-    const limitation = unsupported !== "missing-attachment-plan"
-    const snapshotInput = nativeInstrumentInput()
-    clearInstanceLimits()
+test("shared native admission rejects a missing attachment plan before staging and at startup", async () => {
+  const fixture = createBridge("runtime-revision-progress")
+  let changed = false
+  const snapshotInput = nativeInstrumentInput()
+  clearInstanceLimits()
 
-    const controller = createObservedController({
-      bridge: fixture.bridge, getProjectId: () => "local_project",
-      compileSnapshot: async (transport) => {
-        const compiled = compileLivePlaybackSnapshot({ ...snapshotInput, transport })
+  const controller = createObservedController({
+    bridge: fixture.bridge, getProjectId: () => "local_project",
+    compileSnapshot: async (transport) => {
+      const compiled = compileLivePlaybackSnapshot({ ...snapshotInput, transport })
 
-        if (!changed || !compiled.supported) return compiled
-        const snapshot = compiled.snapshot
+      if (!changed || !compiled.supported) return compiled
+      const snapshot = compiled.snapshot
 
-        return { ...compiled, snapshot: { ...snapshot, revision: 2,
-          nativeExternalAttachmentPlan: limitation ? nativeAttachmentPlan : undefined,
-          requiresNativePlayback: unsupported === "missing-attachment-plan",
-          tracks: unsupported.startsWith("midi") ? snapshot.tracks.map((track) => ({ ...track,
-            clips: track.clips.map((clip) => ({ ...clip, midi: clip.midi && { ...clip.midi,
-              mappings: [{ id: "mapping", source: { kind: "cc", controller: 1, channel: 1 },
-                target: unsupported === "midi-device-mapping" ? { parameterId: "gain", effectInstanceId: "external" } : { parameterId: "gain" },
-                outputMin: 0, outputMax: 1 }] } })),
-          })) : snapshot.tracks,
-        } }
-      },
-    })
-
-    try {
-      expect(await controller.start(snapshotInput.transport)).toBe("started")
-      changed = true
-      expect(await controller.adoptSchedule(migrationIntent(`unsupported-${unsupported}`), true))
-        .toMatchObject({ status: limitation ? "unsupported" : "failed" })
-      expect(fixture.calls).not.toContain("revision-prepare")
-      expect(controller.isActive()).toBe(true)
-      // The notice sits on the element the routing belongs to: the device a mapping targets, or, for a mapping
-      // that targets no device, the track it sits on. The plug-in the graph merely holds carries none.
-      expect({ device: instanceLimit("external"), track: instanceLimit(snapshotInput.tracks[0]!.id), plugin: instanceLimit(nativeAttachmentPlan.attachments[0].instanceId) })
-        .toEqual({
-          device: unsupported === "midi-device-mapping" ? "Native VST3 playback does not support MIDI expression automation yet." : undefined,
-          track: unsupported === "midi-mappings" ? "Native VST3 playback does not support MIDI expression automation yet." : undefined,
-          plugin: undefined })
-      await controller.dispose()
-      expect(await controller.start(snapshotInput.transport)).toBe(
-        unsupported === "missing-attachment-plan" ? "blocked" : "unavailable")
-      expect(fixture.calls).not.toContain("revision-prepare")
-    } finally { await controller.dispose() }
+      return { ...compiled, snapshot: { ...snapshot, revision: 2,
+        nativeExternalAttachmentPlan: undefined,
+        requiresNativePlayback: true,
+      } }
+    },
   })
-}
+
+  try {
+    expect(await controller.start(snapshotInput.transport)).toBe("started")
+    changed = true
+    expect(await controller.adoptSchedule(migrationIntent("missing-attachment-plan"), true))
+      .toMatchObject({ status: "failed" })
+    expect(fixture.calls).not.toContain("revision-prepare")
+    expect(controller.isActive()).toBe(true)
+    expect({ device: instanceLimit("external"), track: instanceLimit(snapshotInput.tracks[0]!.id), plugin: instanceLimit(nativeAttachmentPlan.attachments[0].instanceId) })
+      .toEqual({ device: undefined, track: undefined, plugin: undefined })
+    await controller.dispose()
+    expect(await controller.start(snapshotInput.transport)).toBe("blocked")
+    expect(fixture.calls).not.toContain("revision-prepare")
+  } finally { await controller.dispose() }
+})
 
 test("a sidechain route is not a limitation of the native graph", async () => {
   const snapshotInput = nativeInstrumentInput()
@@ -11888,7 +11858,6 @@ test("a sidechain route is not a limitation of the native graph", async () => {
     mixer: { ...compiled.snapshot.mixer,
       sidechainRoutes: [{ sourceTrackId: "instrument", targetTrackId: "master", effectInstanceId: "compressor" }] } }
 
-  expect(nativeSnapshotLimitations(snapshot)).toEqual([])
   expect(nativeSnapshotSupportError(snapshot)).toBeUndefined()
 })
 

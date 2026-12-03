@@ -1,8 +1,4 @@
-import {
-  automationRatioToValue,
-  getAutomationParameterDescriptor,
-  type AutomationParameterDescriptor,
-} from './automation-parameters'
+import { getAutomationParameterDescriptor, type AutomationParameterDescriptor } from './automation-parameters'
 import type { MidiMapping } from './midi'
 
 export type MidiMappingSourceEvent =
@@ -96,10 +92,6 @@ export const midiMappingOutputRatio = (
   inputRatio: number,
 ): number => mapping.outputMin + (clampRatio(inputRatio) * (mapping.outputMax - mapping.outputMin))
 
-export const midiMappingTargetKey = (target: MidiMappingTarget) => (
-  `${target.effectInstanceId ?? 'mixer'}\u0000${target.parameterId}`
-)
-
 export const midiMappingDescriptor = (
   target: MidiMappingTarget,
 ): AutomationParameterDescriptor | undefined => {
@@ -117,22 +109,4 @@ export const midiMappingDescriptor = (
     && descriptor.owner !== 'synth'
     ? descriptor
     : undefined
-}
-
-export const isMidiMappingTargetSupported = (target: MidiMappingTarget): boolean => (
-  midiMappingDescriptor(target) !== undefined
-)
-
-export const midiMappingValue = (
-  mapping: MidiMapping,
-  event: MidiMappingSourceEvent,
-): number | undefined => {
-  const descriptor = midiMappingDescriptor(mapping.target)
-
-  if (!descriptor) return undefined
-
-  return automationRatioToValue(
-    descriptor,
-    midiMappingOutputRatio(mapping, midiMappingInputRatio(event)),
-  )
 }

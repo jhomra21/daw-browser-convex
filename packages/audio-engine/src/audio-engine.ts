@@ -3,7 +3,7 @@ import { closeAudioRuntime, createAudioRuntime, decodeAudioData, getOutputLatenc
 import { isPlanarPcmForAsset, type AudioAssetRef, type PlanarPcm } from '../../audio-core-contract/src/index'
 import type { AudioAssetRegistration, AudioAssetRelease } from './audio-asset-types'
 import { createAudioStretchCache, isStretchQualityWarning, type AudioStretchRenderState } from './audio-stretch-cache'
-import { arpeggiatorParamsEqual, automationTargetKey, getAutomationParameterDescriptor, normalizeMasterVolume, parseSynthAutomationKey, valueAtAutomationTime, type ArpParams, type AudioPcmSourceDescriptor, type AutomationEnvelope, type MidiMappingTarget, type SpectrumSettings, type SynthParamsInput, type TrackInstrumentParams } from '@daw-browser/shared'
+import { arpeggiatorParamsEqual, getAutomationParameterDescriptor, normalizeMasterVolume, parseSynthAutomationKey, type ArpParams, type AudioPcmSourceDescriptor, type AutomationEnvelope, type SpectrumSettings, type SynthParamsInput, type TrackInstrumentParams } from '@daw-browser/shared'
 import { createLiveMixerRuntime } from './live-mixer-runtime'
 import { createMasterFxRuntime } from './master-fx-runtime'
 import { createMeteringRuntime, type MasterStereoLevelsListener, type SpectrumFrame, type TrackMeterFrame, type TrackMeterFrameBatch, type TrackStereoLevels, type TrackStereoLevelsBatch, type TrackStereoLevelsListener } from './metering-runtime'
@@ -18,14 +18,13 @@ import { createTransportClock } from './transport-clock'
 import { rampAudioParam } from './audio-param-ramp'
 import { createMidiTimestampConverter, type AudioClockResult } from './audio-clock'
 import type { Clip, ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
-import { applyAutomationEnvelopeAtTime, scheduleAutomationEnvelope, type AutomationAudioBinding } from './automation'
+import { applyAutomationEnvelopeAtTime, scheduleAutomationEnvelope } from './automation'
 import type { AudioEffectRuntimeInstance } from './effects/runtime-instance'
 import type { EngineDisposition } from './engine-disposition'
 import { createRecordingRuntime, type StartRecordingCaptureOptions } from './recording/recording-runtime'
 import { analyzeCalibrationCapture, createCalibrationStimulus, type RecordingCalibrationAnalysis } from './recording/calibration'
 import { createRuntimeFaultCounter, type RuntimeFaultSnapshot } from './runtime-diagnostics'
 import { createLiveWorkletBudget } from './effects/live-worklet-budget'
-import { findTrackAutomationEnvelope, indexTrackAutomationEnvelopes, resolveTrackMidiExpressionSchedule } from './midi-expression-scheduling'
 import type { AudioStretchRuntimeClip } from './audio-stretch-rendering'
 
 type RuntimeClip = Clip<AudioBuffer>
@@ -147,14 +146,6 @@ export class AudioEngine {
   private calibrationReserved = false
   private recordingStartReserved = false
   private arpeggiatorListeners = new Set<(trackId: string) => void>()
-  private transientMidiMappingBaselines = new Map<string, {
-    values: Map<AutomationAudioBinding['param'], number>
-    restoreTime?: number
-    sourceIds: Set<string>
-    sourceValues: Map<string, number>
-  }>()
-  private scheduledMidiMappingParams = new Map<string, Set<AutomationAudioBinding['param']>>()
-  private transientMidiMappingTargets = new Map<string, { trackId: string; target: MidiMappingTarget }>()
   private nextAssetSlot = 0
   private assets = new Map<string, {
     readonly handle: { slot: number; generation: number }
@@ -630,7 +621,6 @@ export class AudioEngine {
   scheduleAutomationFromPlayhead(playheadSec: number, opts?: {
     horizonSec?: number
     targetKeys?: ReadonlySet<string>
-    tracks?: RuntimeTrack[]
   }) {
     if (!this.audioCtx) return
     const horizonSec = opts?.horizonSec ?? LIVE_SCHEDULE_HORIZON_SEC
@@ -650,8 +640,6 @@ export class AudioEngine {
       const bindings = this.resolveAutomationBindings(envelope)
       scheduleAutomationEnvelope(bindings, envelope, window, (timeSec) => this.timelineToCtxTime(timeSec), fallback)
     }
-
-    this.scheduleMidiExpressionFromPlayhead(playheadSec, horizonSec, opts?.targetKeys, opts?.tracks)
   }
 
   applyAutomationAtTimelineSec(timeSec: number) {
@@ -665,174 +653,6 @@ export class AudioEngine {
       const bindings = this.resolveAutomationBindings(envelope)
       applyAutomationEnvelopeAtTime(bindings, envelope, timeSec, now, fallback)
     }
-
-    this.scheduleMidiExpressionFromPlayhead(timeSec, 0)
-  }
-
-  writeTransientMidiMapping(
-    trackId: string,
-    target: MidiMappingTarget,
-    value: number,
-    when = this.audioCtx?.currentTime ?? 0,
-    sourceId?: string,
-  ) {
-    const bindings = this.mixer.resolveTrackAutomationBindings(trackId, target.parameterId, target.effectInstanceId)
-    const key = this.midiMappingTargetKey(trackId, target)
-    this.transientMidiMappingTargets.set(key, { trackId, target })
-    const baselineState = this.transientMidiMappingBaselines.get(key)
-    const baselines = baselineState?.values ?? new Map<AutomationAudioBinding['param'], number>()
-
-    for (const binding of bindings) {
-      if (!baselines.has(binding.param)) baselines.set(binding.param, binding.param.value ?? binding.valueToAudioValue(value))
-      binding.param.setValueAtTime(binding.valueToAudioValue(value), when)
-    }
-
-    if (baselines.size > 0) {
-      const sourceIds = baselineState?.sourceIds ?? new Set<string>()
-      const sourceValues = baselineState?.sourceValues ?? new Map<string, number>()
-
-      if (sourceId !== undefined) {
-        sourceIds.add(sourceId)
-        sourceValues.delete(sourceId)
-        sourceValues.set(sourceId, value)
-      }
-
-      this.transientMidiMappingBaselines.set(key, { values: baselines, sourceIds, sourceValues })
-    }
-  }
-
-  restoreTransientMidiMapping(
-    trackId: string,
-    target: MidiMappingTarget,
-    when = this.audioCtx?.currentTime ?? 0,
-    sourceId?: string,
-  ) {
-    const descriptor = getAutomationParameterDescriptor(target.parameterId)
-    const timelineSec = this.clock.ctxTimeToTimeline(when)
-
-    const envelope = this.automationEnvelopes.find((candidate) => (
-      candidate.enabled
-      && candidate.target.kind === 'track'
-      && candidate.target.trackId === trackId
-      && candidate.target.effectInstanceId === target.effectInstanceId
-      && candidate.parameterId === target.parameterId
-    ))
-
-    const key = this.midiMappingTargetKey(trackId, target)
-    const baseline = this.transientMidiMappingBaselines.get(key)
-
-    if (sourceId !== undefined && baseline) {
-      baseline.sourceIds.delete(sourceId)
-      baseline.sourceValues.delete(sourceId)
-      const activeValue = Array.from(baseline.sourceValues.values()).at(-1)
-
-      if (baseline.sourceIds.size > 0 && activeValue !== undefined) {
-        const bindings = this.mixer.resolveTrackAutomationBindings(
-          trackId,
-          target.parameterId,
-          target.effectInstanceId,
-        )
-
-        for (const binding of bindings) binding.param.setValueAtTime(binding.valueToAudioValue(activeValue), when)
-
-        return
-      }
-    }
-
-    if (!envelope && baseline) {
-      if (baseline.restoreTime === undefined || when < baseline.restoreTime) {
-        for (const [param, value] of baseline.values) param.setValueAtTime(value, when)
-      }
-
-      this.transientMidiMappingBaselines.delete(key)
-      this.transientMidiMappingTargets.delete(key)
-
-      return
-    }
-
-    const track = this.tracksSnapshot.find((candidate) => candidate.id === trackId)
-
-    const value = envelope
-      ? valueAtAutomationTime(envelope.points, timelineSec, descriptor?.defaultValue ?? 0)
-      : target.parameterId === 'volume'
-        ? track?.volume ?? descriptor?.defaultValue ?? 0
-        : descriptor?.defaultValue ?? 0
-
-    this.writeTransientMidiMapping(trackId, target, value, when)
-    this.transientMidiMappingBaselines.delete(key)
-    this.transientMidiMappingTargets.delete(key)
-  }
-
-  private scheduleMidiExpressionFromPlayhead(
-    playheadSec: number,
-    horizonSec: number,
-    targetKeys?: ReadonlySet<string>,
-    tracks = this.tracksSnapshot,
-  ) {
-    if (!this.audioCtx) return
-
-    for (const [key, state] of this.transientMidiMappingBaselines) {
-      if (state.restoreTime !== undefined && state.restoreTime <= this.audioCtx.currentTime) {
-        this.transientMidiMappingBaselines.delete(key)
-        this.transientMidiMappingTargets.delete(key)
-      }
-    }
-
-    const endSec = playheadSec + horizonSec
-    const envelopeIndex = indexTrackAutomationEnvelopes(this.automationEnvelopes)
-
-    for (const track of tracks) {
-      const events = resolveTrackMidiExpressionSchedule({
-        clips: track.clips,
-        trackId: track.id,
-        trackVolume: track.volume,
-        automationEnvelopes: this.automationEnvelopes,
-        bpm: this.clock.getBpm(),
-        rangeStartSec: playheadSec,
-        rangeEndSec: endSec,
-      })
-
-      for (const event of events) {
-        const targetKey = this.midiMappingTargetKey(track.id, event.target)
-
-        if (targetKeys && !targetKeys.has(targetKey)) continue
-
-        const bindings = this.mixer.resolveTrackAutomationBindings(
-          track.id,
-          event.target.parameterId,
-          event.target.effectInstanceId,
-        )
-
-        if (bindings.length === 0) continue
-        const value = event.value
-        const hasAutomationEnvelope = findTrackAutomationEnvelope(envelopeIndex, track.id, event.target) !== undefined
-        const contextTime = this.timelineToCtxTime(event.timeSec)
-        this.transientMidiMappingTargets.set(targetKey, { trackId: track.id, target: event.target })
-        const baselineState = this.transientMidiMappingBaselines.get(targetKey)
-        const baselines = baselineState?.values ?? new Map<AutomationAudioBinding['param'], number>()
-        const scheduledParams = this.scheduledMidiMappingParams.get(targetKey) ?? new Set<AutomationAudioBinding['param']>()
-
-        for (const binding of bindings) {
-          if (!baselines.has(binding.param)) baselines.set(binding.param, binding.param.value ?? binding.valueToAudioValue(value))
-          scheduledParams.add(binding.param)
-
-          const configuredValue = event.phase === 'restore' && !hasAutomationEnvelope
-            ? baselines.get(binding.param)
-            : undefined
-
-          binding.param.setValueAtTime(configuredValue ?? binding.valueToAudioValue(value), contextTime)
-        }
-
-        if (baselines.size > 0) this.transientMidiMappingBaselines.set(targetKey, {
-          values: baselines,
-          sourceIds: baselineState?.sourceIds ?? new Set<string>(),
-          sourceValues: baselineState?.sourceValues ?? new Map<string, number>(),
-          restoreTime: event.phase === 'restore' ? contextTime : undefined,
-        })
-
-        if (scheduledParams.size > 0) this.scheduledMidiMappingParams.set(targetKey, scheduledParams)
-      }
-    }
   }
 
   cancelAutomationSchedules(targetKeys?: ReadonlySet<string>, envelopes = this.automationEnvelopes) {
@@ -845,15 +665,6 @@ export class AudioEngine {
       for (const binding of bindings) binding.param.cancelScheduledValues(now)
     }
 
-    for (const [key, params] of this.scheduledMidiMappingParams) {
-      if (targetKeys && !targetKeys.has(key)) continue
-
-      for (const param of params) param.cancelScheduledValues(now)
-      this.scheduledMidiMappingParams.delete(key)
-      const target = this.transientMidiMappingTargets.get(key)
-
-      if (target) this.restoreTransientMidiMapping(target.trackId, target.target, now)
-    }
   }
 
   restoreAutomationTargets(targetKeys: ReadonlySet<string>, envelopes: readonly AutomationEnvelope[]) {
@@ -870,14 +681,6 @@ export class AudioEngine {
         binding.param.setValueAtTime(value, now)
       }
     }
-  }
-
-  private midiMappingTargetKey(trackId: string, target: MidiMappingTarget) {
-    return automationTargetKey({
-      kind: 'track',
-      trackId,
-      effectInstanceId: target.effectInstanceId,
-    }, target.parameterId)
   }
 
   private disposeSynthTrack(id: string) {
@@ -1003,9 +806,6 @@ export class AudioEngine {
     this.stretchCache.dispose()
     this.arpeggiatorListeners.clear()
     this.automationEnvelopes = []
-    this.transientMidiMappingBaselines.clear()
-    this.scheduledMidiMappingParams.clear()
-    this.transientMidiMappingTargets.clear()
     this.midiTimestampConverter.reset()
     this.masterFx.close()
     this.audioCtx?.removeEventListener('statechange', this.runtimeStateChangeListener)

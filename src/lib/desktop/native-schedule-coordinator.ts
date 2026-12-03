@@ -833,7 +833,7 @@ const buildNativeScheduleCoordinator = (input: {
       && (input.nativePcmChunkDescriptors?.length ?? 0) === 0
       && [...assets.values()].every((asset) => asset.sampleRateHz === input.sampleRateHz)
       && input.snapshot.tracks.every((track) => track.clips.every((clip) => (
-        (clip.midi?.mappings?.length ?? 0) === 0 && clip.audioWarp?.enabled !== true
+        clip.audioWarp?.enabled !== true
       )))
 
     if (!canSkipUnchangedCallbacks) {

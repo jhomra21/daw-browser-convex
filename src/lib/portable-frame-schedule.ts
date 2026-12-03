@@ -4,15 +4,13 @@ import {
   portableFrameAtTimelineTime,
   type PortableFrameSchedule,
   type PortableFrameScheduleEvent,
-  type PortableParameterTarget,
   type PortableSchedulePayload,
 } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import { compilePortableAutomationEvents } from '@daw-browser/audio-engine/portable-automation-schedule'
 import type { InstrumentIdentity } from '@daw-browser/audio-engine/instrument-automation'
 import { getScheduledMidiEvents } from '@daw-browser/audio-engine/audio-scheduling'
-import { resolveTrackMidiExpressionSchedule } from '@daw-browser/audio-engine/midi-expression-scheduling'
 import { compileClipInstrumentExpression, type ExpressionNote, type InstrumentExpressionEvent } from '@daw-browser/audio-engine/midi-instrument-expression'
-import { normalizeLegacyMidiClip, type ArpParams, type AutomationEnvelope } from '@daw-browser/shared'
+import type { ArpParams, AutomationEnvelope } from '@daw-browser/shared'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import {
   loopFramesForTransport, splitLoopScheduleRange, type LoopTransport,
@@ -63,18 +61,6 @@ const noteIdentity = (input: PortableFrameScheduleAdapterInput, identity: string
   input.loopPassFrame === undefined ? identity : `${identity}:loop:${input.loopPassFrame}`
 )
 
-const midiExpressionTarget = (
-  trackId: string,
-  parameterId: string,
-  effectInstanceId: string | undefined,
-): PortableParameterTarget => ({
-  kind: 'parameter',
-  scope: 'track',
-  trackId,
-  effectInstanceId,
-  parameterId: parameterId === 'volume' ? 'mixer.gain' : parameterId,
-})
-
 export const eventPriorityAtFrame = (event: PortableFrameScheduleEvent) => (
   event.type === 'note-off' ? 0 : event.type === 'note-on' ? 1 : 2
 )
@@ -89,7 +75,6 @@ type ScheduledMidiNote = ReturnType<typeof getScheduledMidiEvents>[number] & { n
 
 type PreparedMidiSchedule = {
   clips: ReadonlyMap<RuntimeTrack['clips'][number], PreparedMidiClip>
-  expressionTracks: ReadonlySet<RuntimeTrack>
 }
 
 /**
@@ -123,24 +108,6 @@ const compileSinglePortableFrameSchedule = (
 
   for (const track of input.tracks) {
     const instrumentExpression: InstrumentExpressionEvent[] = []
-
-    const expressions = prepared && !prepared.expressionTracks.has(track) ? [] : resolveTrackMidiExpressionSchedule({
-      clips: track.clips,
-      trackId: track.id,
-      trackVolume: track.volume,
-      automationEnvelopes: input.automationEnvelopes,
-      bpm: input.bpm,
-      rangeStartSec: input.eventRangeStartSec ?? input.timeOrigin.timelineSec,
-      rangeEndSec: input.rangeEndSec,
-    })
-
-    for (const expression of expressions) {
-      append(expression.timeSec, {
-        type: expression.phase === 'restore' ? 'parameter-restore' : 'parameter-set',
-        target: midiExpressionTarget(track.id, expression.target.parameterId, expression.target.effectInstanceId),
-        value: expression.value,
-      })
-    }
 
     for (const clip of track.clips) {
       if (!clip.midi) continue
@@ -360,23 +327,19 @@ export const compilePortableFrameScheduleWindow = (
 
 /**
  * Native coordinators own an immutable snapshot. Prepare range-independent MIDI
- * once per coordinator, not once per callback. Mapped-expression tracks retain
- * the authority's window-specific restore/seed semantics; no global cache can
- * survive a snapshot, tempo, arp, or transport replacement.
+ * notes once per coordinator, not once per callback. No global cache can survive
+ * a snapshot, tempo, arp, or transport replacement.
  */
 export const createPortableFrameScheduleWindowCompiler = (
   input: Pick<PortableFrameScheduleAdapterInput,
     'revision' | 'transportEpoch' | 'sampleRateHz' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'arpeggiators'>,
 ) => {
   const clips = new Map<RuntimeTrack['clips'][number], PreparedMidiClip>()
-  const expressionTracks = new Set<RuntimeTrack>()
 
   for (const track of input.tracks) {
     for (const clip of track.clips) {
       if (!clip.midi) continue
 
-      // Preserve MIDI schema validation even on tracks without mappings.
-      if (normalizeLegacyMidiClip(clip.midi).mappings.length > 0) expressionTracks.add(track)
       clips.set(clip, {
         notes: getScheduledMidiEvents({
           clip, bpm: input.bpm, notes: clip.midi.notes, rangeStartSec: 0,
@@ -405,6 +368,6 @@ export const createPortableFrameScheduleWindowCompiler = (
       ...input, timeOrigin: { timelineSec: startSec, frame: window.rangeStartFrame },
       rangeEndSec: endSec, eventRangeStartSec: startSec, noteScheduleStartSec: 0,
       stableNoteIds: true, clipSpanningNoteOn: true,
-    }, { clips, expressionTracks })
+    }, { clips })
   }
 }

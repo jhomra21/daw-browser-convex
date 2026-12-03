@@ -75,6 +75,8 @@ type HarnessInput = {
   projectId: string
   userId?: string
   getTracks: () => RuntimeTrack[]
+  // The project tempo; TEST_BPM when absent.
+  getBpm?: () => number
   getCloudRenderRows?: () => ExportCloudRenderRowsSnapshot | undefined
   // The frozen file of an asset key, as the playback resolver would read it.
   readAssetFile: (assetKey: string) => Promise<File | undefined>
@@ -92,7 +94,7 @@ export const createFreezeRenderHarness = (input: HarnessInput) => {
     nativeRendererRequired: input.native !== undefined,
     getTracks: input.getTracks,
     getProjectGeneration: () => 1,
-    getBpm: () => TEST_BPM,
+    getBpm: () => input.getBpm?.() ?? TEST_BPM,
     getMasterVolume: () => 1,
     getProjectId: () => input.projectId,
     getUserId: () => input.userId,

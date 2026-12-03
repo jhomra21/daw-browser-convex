@@ -1708,7 +1708,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   const freezeCommands = createTimelineFreezeCommands({
-    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, notify,
+    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, notify, showDialog: setAppMessage,
     runtime: requiresNativeAudio ? "desktop" : "browser",
     manualVstOverrideActive: (trackId) => automation.heldExternalLaneTrackIds().has(trackId),
     timeSignature: () => ({ numerator: fullView.data?.project.timeSignatureNumerator ?? 4, denominator: fullView.data?.project.timeSignatureDenominator ?? 4 }),

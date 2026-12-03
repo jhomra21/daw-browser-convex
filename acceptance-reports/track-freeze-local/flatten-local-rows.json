@@ -1,0 +1,12 @@
+{
+  "area": "flatten-local-rows",
+  "scenarios": {
+    "refusals": "not-frozen, stale and asset-missing write nothing",
+    "flatten/rows": "devices removed, mixer kept, tails separate",
+    "flatten/edited-clips": "moved, trimmed and split clips match frozen playback at 100 bpm",
+    "history/undo-redo": "rows, assets and artifacts deep-equal before and after, twice",
+    "history/format": "valid and replayable after JSON",
+    "flatten/twice": "refused",
+    "history/track-delete": "freeze record restored"
+  }
+}

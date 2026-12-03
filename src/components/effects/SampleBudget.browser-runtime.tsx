@@ -32,6 +32,7 @@ import { useTimelineMidiOverlay } from '~/hooks/useTimelineMidiOverlay'
 import { useTimelineSelectionState } from '~/hooks/useTimelineSelectionState'
 
 const rate = 48_000
+const mebibyte = 1024 * 1024
 const auditionSec = 0.6
 const soundThreshold = 1e-4
 const projectId = `project:${crypto.randomUUID()}`
@@ -170,6 +171,7 @@ render(() => (
         onRetryZone={() => undefined}
         onUpdate={() => undefined}
         onUpdateZone={() => undefined}
+        onUpdateMode={() => undefined}
       />
     </AppPreferencesProvider>
   </ColorModeProvider>
@@ -427,6 +429,9 @@ const run = async () => {
   const bLong = sampleRef('b:120s', 'Long 120 s.wav', 120)
   const cLong = sampleRef('c:120s', 'Long 120 s.wav', 120)
   const aBytes = 30 * rate * 2 * 4
+  const rack30MiB = sampleRef('c:30mib', 'Pad 30 MiB.wav', 30 * mebibyte / (rate * 2 * Float32Array.BYTES_PER_ELEMENT))
+  const rackOversized = sampleRef('c:70mib', 'Pad 70 MiB.wav', 70 * mebibyte / (rate * 2 * Float32Array.BYTES_PER_ELEMENT))
+  const sampler20MiB = sampleRef('a:20mib', 'Sampler 20 MiB.wav', 20 * mebibyte / (rate * 2 * Float32Array.BYTES_PER_ELEMENT))
   const shortBytes = 1 * rate * 2 * 4
   const longBytes = 120 * rate * 2 * 4
 
@@ -480,6 +485,14 @@ const run = async () => {
     results['refused-device-error-stays-visible'] = finalError !== undefined && alertText(hostB) === finalError
     results['a-stays-ready-after-restarts'] = statusA() === 'ready' && totalBytes() === aBytes
     results['no-faults'] = faults.length === 0
+
+    results['rack-30mib-sample-loads'] = await setC(rack30MiB) === undefined
+    results['oversized-pad-replacement-is-refused'] = (await setC(rackOversized)) !== undefined
+    results['refused-pad-replacement-releases-old-pin'] = (
+      await setA([zone('zone-a', sampler20MiB)]) === undefined
+      && statusA() === 'ready'
+      && totalBytes() === 20 * mebibyte
+    )
 
     Object.defineProperty(window, '__showFixtureSection', { value: (name: string) => { Object.assign(window, { __browserFixtureShown: name }) } })
 

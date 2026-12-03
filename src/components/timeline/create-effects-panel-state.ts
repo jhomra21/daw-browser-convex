@@ -146,6 +146,7 @@ type EffectsPanelInstrumentDevice = {
     reset: () => void;
     update: (updates: Partial<SamplerParams>) => void;
     updateZone: (zoneId: string, updates: Partial<SamplerZone>) => void;
+    updateMode: (playback: SamplerParams["playback"], zoneId: string, updates: Partial<SamplerZone>) => void;
     addZone: (zone: SamplerZone) => void;
     removeZone: (zoneId: string) => void;
   };
@@ -880,6 +881,24 @@ export function createEffectsPanelInstrumentDevice(
           const params = previous.kind === "sampler" ? previous.params : INSTRUMENT_CONTRACTS.sampler.createDefaultParams();
 
           return { kind: "sampler", instanceId: previous.kind === "sampler" ? previous.instanceId : createInstrumentInstanceId(), params: INSTRUMENT_CONTRACTS.sampler.normalizeParams({ ...params, zones: params.zones.map((zone) => zone.id === zoneId ? applySamplerZoneEdit(zone, updates) : zone) }) };
+        });
+      },
+      updateMode: (playback, zoneId, updates) => {
+        const targetId = getTrackTargetId();
+
+        if (!targetId) return;
+        instrumentState.updateForTarget(targetId, (previous) => {
+          const params = previous.kind === "sampler" ? previous.params : INSTRUMENT_CONTRACTS.sampler.createDefaultParams();
+
+          return {
+            kind: "sampler",
+            instanceId: previous.kind === "sampler" ? previous.instanceId : createInstrumentInstanceId(),
+            params: INSTRUMENT_CONTRACTS.sampler.normalizeParams({
+              ...params,
+              playback,
+              zones: params.zones.map((zone) => zone.id === zoneId ? applySamplerZoneEdit(zone, updates) : zone),
+            }),
+          };
         });
       },
       addZone: (zone) => {

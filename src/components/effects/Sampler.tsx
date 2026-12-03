@@ -20,6 +20,7 @@ type SamplerProps = {
   onRetryZone: (zoneId: string) => void;
   onUpdate: (updates: Partial<SamplerParams>) => void;
   onUpdateZone: (zoneId: string, updates: Partial<SamplerZone>) => void;
+  onUpdateMode: (playback: SamplerParams["playback"], zoneId: string, updates: Partial<SamplerZone>) => void;
 };
 
 const Sampler: Component<SamplerProps> = (props) => {
@@ -166,6 +167,7 @@ const Sampler: Component<SamplerProps> = (props) => {
                   canWrite={props.canWrite}
                   onUpdate={props.onUpdate}
                   onUpdateZone={(updates) => props.onUpdateZone(zone().id, updates)}
+                  onUpdateMode={(playback, updates) => props.onUpdateMode(playback, zone().id, updates)}
                 />
               </>
             )}

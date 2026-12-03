@@ -56,6 +56,13 @@ export class SampledInstrumentBudgetExceededError extends Error {
   }
 }
 
+export class SampledInstrumentAssetSlotsExceededError extends Error {
+  constructor(readonly requestedAssets: number, readonly maxAssets: number) {
+    super(`Sampled instrument uses ${requestedAssets} assets, exceeding the ${maxAssets} asset slots available.`)
+    this.name = 'SampledInstrumentAssetSlotsExceededError'
+  }
+}
+
 const megabytes = (bytes: number) => bytes / (1024 * 1024)
 
 // Browser wording for a budget failure; the desktop native path keeps the raw error and its own limit.

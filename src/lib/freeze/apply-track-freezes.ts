@@ -9,6 +9,29 @@ const EPSILON_SEC = 1e-6
 const QUALITY_RATIO_MIN = 0.75
 const QUALITY_RATIO_MAX = 1.33
 
+// A hard cut through audio steps the waveform. Ableton rounds such edges with a tiny fade; this is the shortest one that does.
+const EDGE_FADE_SEC = 0.002
+
+// A derived clip and what decides whether its edges get that fade: only an edge that cuts the file mid-sound, and is not
+// the seam where another derived clip carries on from the same file position (the two halves of a split).
+type DerivedClip = { clip: Clip; startsMidFile: boolean; endsMidFile: boolean; startKey?: string; endKey?: string }
+
+const seamKey = (timeSec: number, fileSec: number) => `${Math.round(timeSec * 1e4)}|${Math.round(fileSec * 1e4)}`
+
+const withEdgeFades = (derived: readonly DerivedClip[]): Clip[] => {
+  const startKeys = new Set(derived.flatMap((entry) => entry.startKey === undefined ? [] : [entry.startKey]))
+  const endKeys = new Set(derived.flatMap((entry) => entry.endKey === undefined ? [] : [entry.endKey]))
+
+  return derived.map(({ clip, startsMidFile, endsMidFile, startKey, endKey }) => {
+    const fadeIn = startsMidFile && (startKey === undefined || !endKeys.has(startKey))
+    const fadeOut = endsMidFile && (endKey === undefined || !startKeys.has(endKey))
+
+    return fadeIn || fadeOut
+      ? { ...clip, fades: { fadeInSec: fadeIn ? EDGE_FADE_SEC : 0, fadeOutSec: fadeOut ? EDGE_FADE_SEC : 0, fadeInCurve: 0, fadeOutCurve: 0 } }
+      : clip
+  })
+}
+
 export const freezeTailClipId = (clipId: string) => `${clipId}:freeze-tail`
 
 export const isFreezeTempoOutsideQuality = (freeze: Pick<TrackFreeze, 'renderedBpm'>, bpm: number) => {
@@ -50,7 +73,7 @@ export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: n
   const ratio = bpm / freeze.renderedBpm
   const audioWarp = { enabled: bpm !== freeze.renderedBpm, mode: 'stretch', sourceBpm: freeze.renderedBpm } satisfies AudioWarp
 
-  return track.clips.flatMap((clip) => {
+  const derived = track.clips.flatMap((clip): DerivedClip[] => {
     const window = windows.get(windowIdByClipKey.get(trackFreezeClipKey(clip)) ?? '')
     const segment = window ? segments.get(window.segmentId) : undefined
 
@@ -93,16 +116,24 @@ export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: n
 
     if (leftPadSec > 0) body.leftPadSec = leftPadSec
 
-    if (!reachesBodyEnd || window.tailEndFileSec - window.bodyEndFileSec <= EPSILON_SEC) return [body]
+    const bodyEntry: DerivedClip = {
+      clip: body,
+      startsMidFile: leftPadSec === 0 && contentOffsetFileSec > EPSILON_SEC,
+      endsMidFile: !reachesBodyEnd,
+      startKey: seamKey(clip.startSec, bufferOffsetSec),
+      endKey: seamKey(clip.startSec + bodyDuration, bufferOffsetSec + (bodyDuration - leftPadSec) * ratio),
+    }
+
+    if (!reachesBodyEnd || window.tailEndFileSec - window.bodyEndFileSec <= EPSILON_SEC) return [bodyEntry]
 
     const tailStartSec = clip.startSec + bodyDuration
     const nextStartSec = nextGreater(sortedStarts, clip.startSec)
     const fullTailSec = (window.tailEndFileSec - window.bodyEndFileSec) / ratio
     const tailDuration = nextStartSec === undefined ? fullTailSec : Math.min(fullTailSec, nextStartSec - tailStartSec)
 
-    if (tailDuration <= EPSILON_SEC) return [body]
+    if (tailDuration <= EPSILON_SEC) return [bodyEntry]
 
-    return [body, {
+    const tail: Clip = {
       id: freezeTailClipId(clip.id),
       name: clip.name,
       color: clip.color,
@@ -114,8 +145,12 @@ export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: n
       sourceSampleRate: segment.sampleRate,
       sourceChannelCount: segment.channelCount,
       audioWarp,
-    }]
+    }
+
+    return [bodyEntry, { clip: tail, startsMidFile: false, endsMidFile: tailDuration < fullTailSec - EPSILON_SEC }]
   })
+
+  return withEdgeFades(derived)
 }
 
 // Runtime tracks carry decoded buffers; a frozen track's derived clips carry none, so the track type passes through.

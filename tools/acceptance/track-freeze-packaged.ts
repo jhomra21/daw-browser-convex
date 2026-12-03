@@ -139,6 +139,10 @@ const cdpConnect = (endpoint: string, targetId: string) => new Promise<Cdp>((res
         void log(`renderer ${parsed.method}: ${JSON.stringify(parsed.params).slice(0, 600)}`)
       }
 
+      const consoleText = JSON.stringify(parsed.params)
+
+      if (parsed.method === "Runtime.consoleAPICalled" && /"type":"(error|warning)"/.test(consoleText) && !/Failed to fetch/.test(consoleText)) void log(`renderer console: ${consoleText.slice(0, 600)}`)
+
       return
     }
 
@@ -512,59 +516,69 @@ const phraseSeconds = 2
 const frozenSegmentSeconds = phraseSeconds + 10
 const exportSeconds = frozenSegmentSeconds + 4
 
+const createValhallaProject = async (app: App, recordSteps: boolean) => {
+  const { cdp, profile } = app
+  const projectId = await clickProjectDashboardNewProject(cdp)
+  const capabilities = controlCapabilitiesSchemaV2.parse(await command(profile, ["capabilities-v2", "--target", "host"]))
+  const required = ["track.create", "instrument.set", "clip.midi.create", "track.mix.set", "external-plugin.parameters.set"]
+  const missing = required.filter((kind) => !capabilities.actionKinds.includes(kind))
+
+  if (missing.length) throw new Error(`Project control does not advertise: ${missing.join(", ")}`)
+
+  // Step 1: project with a synth MIDI track, a plain synth track, then ValhallaSupermassive through the product UI.
+  const leadRef = `lead-${randomUUID()}`
+  const plainRef = `plain-${randomUUID()}`
+  const phrase = [60, 64, 67, 72].map((pitch, index) => ({ id: `lead-note-${index}`, beat: index, length: 0.75, pitch, velocity: 0.9 }))
+
+  await mutate(profile, projectId, [
+    { kind: "track.create", clientRef: leadRef, name: leadName, trackKind: "instrument" },
+    { kind: "instrument.set", target: { kind: "track", track: { source: "client", clientRef: leadRef } }, instrumentKind: "synth" },
+    { kind: "clip.midi.create", clientRef: `lead-clip-${randomUUID()}`, track: { source: "client", clientRef: leadRef }, name: "Lead phrase", startSec: 0, duration: phraseSeconds, wave: "sawtooth", notes: phrase },
+    { kind: "track.create", clientRef: plainRef, name: plainName, trackKind: "instrument" },
+    { kind: "instrument.set", target: { kind: "track", track: { source: "client", clientRef: plainRef } }, instrumentKind: "synth" },
+    { kind: "clip.midi.create", clientRef: `plain-clip-${randomUUID()}`, track: { source: "client", clientRef: plainRef }, name: "Plain bass", startSec: 0, duration: phraseSeconds, wave: "sine", notes: [{ id: "plain-note-0", beat: 0, length: 3, pitch: 43, velocity: 0.7 }] },
+  ])
+
+  const trackIndex = (await snapshotOf(profile, projectId)).tracks.findIndex((track) => track.name === leadName)
+
+  if (trackIndex < 0) throw new Error("Lead track missing from the snapshot")
+  await reload(cdp)
+  await insertValhalla(cdp, trackIndex, leadName)
+
+  const afterInsert = await snapshotOf(profile, projectId)
+  await dump("snapshot-after-insert.json", afterInsert)
+  const lead = afterInsert.tracks.find((track) => track.name === leadName)
+  const processor = afterInsert.processors.find((entry) => entry.processor.kind === "external-vst3" && "trackId" in entry.target && entry.target.trackId === lead?.id)
+
+  if (!lead || !processor || processor.processor.kind !== "external-vst3") throw new Error("ValhallaSupermassive is not in the snapshot on the lead track")
+
+  const instances = await command(profile, ["host", "vst-instances", projectId])
+  await dump("vst-instances.json", instances)
+  const instanceId = z.object({ instances: z.array(z.object({ instanceId: z.string() }).passthrough()) }).passthrough().parse(instances).instances[0]?.instanceId
+
+  if (!instanceId) throw new Error("host.vst.instances lists no instance")
+  const parameters = await command(profile, ["host", "vst-parameters", projectId, instanceId])
+  await dump("vst-parameters.json", parameters)
+
+  if (recordSteps) await record("1-project-and-plugin", true, { projectId, leadTrackId: lead.id, processorId: processor.id, instanceId, parameterCount: processor.processor.params.parameters.length })
+
+  if (recordSteps) await screenshot(cdp, "02-project-with-valhalla.png")
+
+
+  return { projectId, leadId: lead.id, processorId: processor.id, trackIndex }
+}
+
 const desktopPhase = async (): Promise<Handoff | undefined> => {
   const app = await launchApp()
-  const { cdp, profile } = app
+  const { cdp } = app
   let handoff: Handoff | undefined
 
   try {
-    const projectId = await clickProjectDashboardNewProject(cdp)
-    const capabilities = controlCapabilitiesSchemaV2.parse(await command(profile, ["capabilities-v2", "--target", "host"]))
-    const required = ["track.create", "instrument.set", "clip.midi.create", "track.mix.set", "external-plugin.parameters.set"]
-    const missing = required.filter((kind) => !capabilities.actionKinds.includes(kind))
-
-    if (missing.length) throw new Error(`Project control does not advertise: ${missing.join(", ")}`)
-
-    // Step 1: project with a synth MIDI track, a plain synth track, then ValhallaSupermassive through the product UI.
-    const leadRef = `lead-${randomUUID()}`
-    const plainRef = `plain-${randomUUID()}`
-    const phrase = [60, 64, 67, 72].map((pitch, index) => ({ id: `lead-note-${index}`, beat: index, length: 0.75, pitch, velocity: 0.9 }))
-
-    await mutate(profile, projectId, [
-      { kind: "track.create", clientRef: leadRef, name: leadName, trackKind: "instrument" },
-      { kind: "instrument.set", target: { kind: "track", track: { source: "client", clientRef: leadRef } }, instrumentKind: "synth" },
-      { kind: "clip.midi.create", clientRef: `lead-clip-${randomUUID()}`, track: { source: "client", clientRef: leadRef }, name: "Lead phrase", startSec: 0, duration: phraseSeconds, wave: "sawtooth", notes: phrase },
-      { kind: "track.create", clientRef: plainRef, name: plainName, trackKind: "instrument" },
-      { kind: "instrument.set", target: { kind: "track", track: { source: "client", clientRef: plainRef } }, instrumentKind: "synth" },
-      { kind: "clip.midi.create", clientRef: `plain-clip-${randomUUID()}`, track: { source: "client", clientRef: plainRef }, name: "Plain bass", startSec: 0, duration: phraseSeconds, wave: "sine", notes: [{ id: "plain-note-0", beat: 0, length: 3, pitch: 43, velocity: 0.7 }] },
-    ])
-
-    const trackIndex = (await snapshotOf(profile, projectId)).tracks.findIndex((track) => track.name === leadName)
-
-    if (trackIndex < 0) throw new Error("Lead track missing from the snapshot")
-    await reload(cdp)
-    await insertValhalla(cdp, trackIndex, leadName)
-
-    const afterInsert = await snapshotOf(profile, projectId)
-    await dump("snapshot-after-insert.json", afterInsert)
-    const lead = afterInsert.tracks.find((track) => track.name === leadName)
-    const processor = afterInsert.processors.find((entry) => entry.processor.kind === "external-vst3" && "trackId" in entry.target && entry.target.trackId === lead?.id)
-
-    if (!lead || !processor || processor.processor.kind !== "external-vst3") throw new Error("ValhallaSupermassive is not in the snapshot on the lead track")
-
-    const instances = await command(profile, ["host", "vst-instances", projectId])
-    await dump("vst-instances.json", instances)
-    const instanceId = z.object({ instances: z.array(z.object({ instanceId: z.string() }).passthrough()) }).passthrough().parse(instances).instances[0]?.instanceId
-
-    if (!instanceId) throw new Error("host.vst.instances lists no instance")
-    const parameters = await command(profile, ["host", "vst-parameters", projectId, instanceId])
-    await dump("vst-parameters.json", parameters)
-    await record("1-project-and-plugin", true, { projectId, leadTrackId: lead.id, processorId: processor.id, instanceId, parameterCount: processor.processor.params.parameters.length })
-    await screenshot(cdp, "02-project-with-valhalla.png")
+    const { projectId, leadId, processorId, trackIndex } = await createValhallaProject(app, true)
 
     if (stopHere("params-discovery")) return
 
-    handoff = await finishCampaign(app, projectId, lead.id, processor.id, trackIndex)
+    handoff = await finishCampaign(app, projectId, leadId, processorId, trackIndex)
   } catch (error) {
     await screenshot(cdp, "failure.png", scratch).catch(() => undefined)
     await writeFile(path.join(scratch, "failure-ui.txt"), await uiText(cdp).catch(() => "UI text unavailable"))
@@ -675,10 +689,10 @@ const finishCampaign = async (app: App, projectId: string, leadId: string, proce
     externalProcessorEntities: manifestEntities.entities.filter((entity) => /external/.test(entity.kind)).length,
   })
 
-  return { archivePath, wavB, renderedBpm: freezeValue.renderedBpm }
+  return { archivePath, wavA, wavB, renderedBpm: freezeValue.renderedBpm }
 }
 
-type Handoff = { archivePath: string; wavB: string; renderedBpm: number }
+type Handoff = { archivePath: string; wavA: string; wavB: string; renderedBpm: number }
 
 // The tap is an AudioWorklet (audio thread), not a ScriptProcessor: a main-thread tap drops blocks when the page is busy and
 // misaligns every later sample.
@@ -954,7 +968,7 @@ const browserPhase = async (handoff: Handoff) => {
 
       await record(`${step}-browser-tempo-change-${note}`, failure === "" && report.peak > 0.01, {
         projectBpm: bpm, expectedStretchRatio: round(handoff.renderedBpm / bpm, 4), playbackDialog: failure || null, played: report,
-        startDelayMsAtRenderedTempo: mixReport.startDelayMsFromSpaceKey,
+        startDelayMs: report.startDelayMsFromSpaceKey, startDelayMsAtRenderedTempo: mixReport.startDelayMsFromSpaceKey,
       }, [`Isolation run (${note}).`])
     }
 
@@ -976,6 +990,100 @@ const browserPhase = async (handoff: Handoff) => {
   }
 }
 
+// Step 7: Bounce Track in Place on a fresh, unfrozen copy of the Valhalla track, in a second packaged-app launch.
+const trackRow = (name: string) => `[...document.querySelectorAll('[data-track-name]')].find((candidate) => candidate.textContent === ${JSON.stringify(name)})?.closest('.track-row-divider')`
+
+const openTrackMenu = async (cdp: Cdp, name: string) => {
+  await waitFor(async () => (await evaluate(cdp, `Boolean(${trackRow(name)})`)) === true, 30_000, `track header ${name}`)
+  await evaluate(cdp, `${trackRow(name)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 120, clientY: 160 }))`)
+  await waitFor(async () => (await evaluate(cdp, `[...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent?.startsWith('Bounce Track in Place'))`)) === true, 15_000, "Bounce Track in Place menu item")
+}
+
+// Kobalte selects a menu item on pointer up, not on a bare click.
+const chooseBounce = (cdp: Cdp) => evaluate(cdp, `(()=>{const item=[...document.querySelectorAll('[role="menuitem"]')].find((candidate)=>candidate.textContent?.startsWith('Bounce Track in Place'));if(!item)return false;const init={bubbles:true,cancelable:true,button:0,pointerType:'mouse'};item.dispatchEvent(new PointerEvent('pointerdown',init));item.dispatchEvent(new PointerEvent('pointerup',init));item.click();return true})()`)
+
+const trackState = (snapshot: Awaited<ReturnType<typeof snapshotOf>>, trackId: string) => {
+  const track = snapshot.tracks.find((entry) => entry.id === trackId)
+  const processors = snapshot.processors.filter((entry) => "trackId" in entry.target && entry.target.trackId === trackId)
+  const clips = snapshot.clips.filter((clip) => clip.trackId === trackId)
+
+  return {
+    name: track?.name ?? null, kind: track?.kind ?? null, processorKinds: processors.map((entry) => entry.processor.kind),
+    clips: clips.map((clip) => ({ name: clip.name, startSec: clip.startSec, duration: clip.duration, hasMidi: clip.midi !== undefined })),
+  }
+}
+
+const bouncePhase = async (handoff: Handoff) => {
+  const app = await launchApp()
+  const { cdp, profile } = app
+
+  try {
+    const { projectId, leadId, processorId } = await createValhallaProject(app, false)
+    const tailSettings = [{ parameterId: paramIds.mix, normalizedValue: 0.8 }, { parameterId: paramIds.feedback, normalizedValue: 0.85 }, { parameterId: paramIds.density, normalizedValue: 0.7 }]
+    await setParameters(profile, projectId, leadId, processorId, tailSettings)
+    const before = trackState(await snapshotOf(profile, projectId), leadId)
+    const pcmA = await readWav(handoff.wavA)
+    const wavCopy = path.join(scratch, "export-A2-live-copy.wav")
+    const pcmCopy = await exportJob(profile, wavCopy, exportSeconds)
+    const copyNull = nullTest(sliceSeconds(pcmA, 0, frozenSegmentSeconds), sliceSeconds(pcmCopy, 0, frozenSegmentSeconds))
+    await record("7a-fresh-copy-matches-export-A", copyNull.lagZero.residualRmsDb < -60, { before, versusExportA: copyNull, note: "The fresh unfrozen project is rebuilt the same way as the frozen one (same notes, synth, Valhalla and tail settings), so its live export must match export A." })
+
+    // Bounce through the track context menu.
+    await openTrackMenu(cdp, leadName)
+    await screenshot(cdp, "08-bounce-track-menu.png")
+    const started = Date.now()
+
+    if ((await chooseBounce(cdp)) !== true) throw new Error("The Bounce Track in Place menu item vanished")
+    await waitFor(async () => (await evaluate(cdp, `Boolean(${trackRow(leadName + " (Bounce)")})`)) === true, 300_000, "bounced track name")
+    const seconds = (Date.now() - started) / 1000
+    await Bun.sleep(1_000)
+    const afterSnapshot = await snapshotOf(profile, projectId)
+    await dump("snapshot-after-bounce.json", afterSnapshot)
+    const after = trackState(afterSnapshot, leadId)
+    const rows = await freezeRecord(cdp, projectId)
+    const clipsEndSec = Math.max(0, ...after.clips.map((clip) => clip.startSec + clip.duration))
+    await screenshot(cdp, "09-bounced-track.png")
+    await record("7b-bounce-track-in-place", after.name === `${leadName} (Bounce)` && after.processorKinds.length === 0 && after.clips.length > 0 && after.clips.every((clip) => !clip.hasMidi) && clipsEndSec >= frozenSegmentSeconds - 0.01 && rows.length === 0, {
+      bounceSeconds: seconds, trackIdKept: afterSnapshot.tracks.some((track) => track.id === leadId), before, after, clipsEndSec, freezeRecordsLeft: rows.length,
+    })
+
+    // Export after Bounce against export A over the rendered range, as in step 4.
+    const wavC = path.join(scratch, "export-C-bounced.wav")
+    const pcmC = await exportJob(profile, wavC, exportSeconds)
+    const inRange = nullTest(sliceSeconds(pcmA, 0, frozenSegmentSeconds), sliceSeconds(pcmC, 0, frozenSegmentSeconds))
+    const pastA = stats(sliceSeconds(pcmA, frozenSegmentSeconds, exportSeconds).samples)
+    const pastC = stats(sliceSeconds(pcmC, frozenSegmentSeconds, exportSeconds).samples)
+    await record("7c-export-after-bounce-null-test", inRange.lagZero.residualRmsDb < -60 && pastC.rms < pastA.rms / 10, {
+      file: "export-C-bounced.wav (kept locally)", sha256: await sha256(wavC), nullWindowSeconds: [0, frozenSegmentSeconds], inRange, pastRangeA: pastA, pastRangeC: pastC,
+    }, ["Same criteria as step 4: bit-level null over the rendered range; past it the live render keeps ringing and the bounced audio ends."])
+
+    // Undo: Cmd+Z on the page, the device and the MIDI clip come back.
+    await Bun.sleep(500)
+    await pressKey(cdp, "z", "KeyZ", 90, modifier.meta)
+    let undone = false
+
+    try {
+      await waitFor(async () => trackState(await snapshotOf(profile, projectId), leadId).processorKinds.includes("external-vst3"), 15_000, "undo of Bounce")
+      undone = true
+    } catch {
+      await pressKey(cdp, "z", "KeyZ", 90, modifier.ctrl)
+      await waitFor(async () => trackState(await snapshotOf(profile, projectId), leadId).processorKinds.includes("external-vst3"), 15_000, "undo of Bounce (ctrl)")
+      undone = true
+    }
+
+    await Bun.sleep(1_000)
+    const restored = trackState(await snapshotOf(profile, projectId), leadId)
+    await screenshot(cdp, "10-bounce-undone.png")
+    await record("7d-undo-restores-device", undone && restored.name === leadName && restored.processorKinds.includes("external-vst3") && restored.clips.some((clip) => clip.hasMidi), { restored, before })
+  } catch (error) {
+    await screenshot(cdp, "bounce-failure.png", scratch).catch(() => undefined)
+    await writeFile(path.join(scratch, "bounce-failure-ui.txt"), await uiText(cdp).catch(() => "UI text unavailable"))
+    throw error
+  } finally {
+    await app.quit()
+  }
+}
+
 const main = async () => {
   await mkdir(reportDirectory, { recursive: true })
   await mkdir(scratch, { recursive: true, mode: 0o700 })
@@ -985,11 +1093,12 @@ const main = async () => {
 
   // DAW_FREEZE_ARCHIVE and DAW_FREEZE_B_WAV rerun the browser phase alone on the files of an earlier desktop phase.
   const handoff = process.env.DAW_FREEZE_ARCHIVE
-    ? { archivePath: process.env.DAW_FREEZE_ARCHIVE, wavB: z.string().parse(process.env.DAW_FREEZE_B_WAV), renderedBpm: 120 }
+    ? { archivePath: process.env.DAW_FREEZE_ARCHIVE, wavA: z.string().parse(process.env.DAW_FREEZE_A_WAV), wavB: z.string().parse(process.env.DAW_FREEZE_B_WAV), renderedBpm: 120 }
     : await desktopPhase()
 
   if (!handoff || stopAfter) return
   await browserPhase(handoff)
+  await bouncePhase(handoff)
   const failed = results.steps.filter((step) => !step.pass)
   await writeEvidence(failed.length === 0 ? "PASS" : `FAIL (${failed.map((step) => step.step).join(", ")})`)
 }

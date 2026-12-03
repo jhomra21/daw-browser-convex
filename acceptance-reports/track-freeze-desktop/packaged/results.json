@@ -1,14 +1,14 @@
 {
-  "runId": "2026-12-03T16-44-36.564Z-dc2b6dbd",
+  "runId": "2026-12-03T17-14-46.578Z-06e75b21",
   "steps": [
     {
       "step": "1-project-and-plugin",
       "pass": true,
       "metrics": {
-        "projectId": "project:97e60ec5-9868-427e-96b4-5954cdf5869f",
-        "leadTrackId": "track:b05116de-1495-4c8d-875e-03c913d0432a",
-        "processorId": "external-plugin:3268a987-67aa-4327-a48e-54ed38ca6442",
-        "instanceId": "3268a987-67aa-4327-a48e-54ed38ca6442",
+        "projectId": "project:8708efc4-51a0-4444-837b-7ebd18cf2211",
+        "leadTrackId": "track:c48b43d2-e29b-4fc0-9aaf-895416a9ea47",
+        "processorId": "external-plugin:8eea7f39-b13a-4265-bedc-6830cb024975",
+        "instanceId": "8eea7f39-b13a-4265-bedc-6830cb024975",
         "parameterCount": 19
       },
       "notes": []
@@ -58,21 +58,21 @@
       "step": "3-freeze",
       "pass": true,
       "metrics": {
-        "freezeSeconds": 2.013,
+        "freezeSeconds": 3.43,
         "renderedBpm": 120,
         "segments": [
           {
-            "assetKey": "asset:45257a08-257c-43d3-ab3f-c8f105c1d847",
+            "assetKey": "asset:a5e0df1e-546d-4d3f-b4fe-688e6d2cac2f",
             "startSec": 0,
             "durationSec": 12,
             "sampleRate": 48000,
             "channelCount": 2,
-            "id": "a14ecf16-3e75-43f6-a353-7343ced21a80"
+            "id": "b99e4dc8-3fda-4ba3-9217-c396167991f1"
           }
         ],
         "vst3": [
           {
-            "instanceId": "3268a987-67aa-4327-a48e-54ed38ca6442",
+            "instanceId": "8eea7f39-b13a-4265-bedc-6830cb024975",
             "pluginId": "565354734D617376616C68616C6C6173",
             "bundleFingerprint": "0db70288522e217dd5a3c3690e3d9da2416a0019aa2def7e956e938af35a0a16"
           }
@@ -137,7 +137,7 @@
       "pass": true,
       "metrics": {
         "archiveBytes": 4621196,
-        "archiveSha256": "5f72e3cb994c98c83de2acd72f3dd61ed2c7b023852c7dffd7823378177b0945",
+        "archiveSha256": "0d7cd133200faa6927ebde4e82ef803f9bfbffa7820a099e2f4459691eeb20bf",
         "entityKinds": [
           "clip",
           "effect",
@@ -148,7 +148,7 @@
         "hasTrackFreezeEntity": true,
         "freezeAssetsInManifest": [
           {
-            "id": "asset:45257a08-257c-43d3-ab3f-c8f105c1d847",
+            "id": "asset:a5e0df1e-546d-4d3f-b4fe-688e6d2cac2f",
             "sourceKind": "freeze"
           }
         ],
@@ -160,7 +160,7 @@
       "step": "5b-browser-restore",
       "pass": true,
       "metrics": {
-        "restoredProjectId": "project:ec366255-c099-49fd-a920-f6bacbd34aee",
+        "restoredProjectId": "project:65be3985-0cd9-493d-8535-9f783bd0e1b3",
         "desktopOnlyCount": 0,
         "frozenBadge": "Frozen · 120 BPM",
         "badgeTextSeen": "Frozen · 120 BPM Master Master",
@@ -177,13 +177,13 @@
       "metrics": {
         "mix": {
           "sampleRate": 48000,
-          "capturedFrames": 692224,
-          "peak": 0.9640733003616333,
-          "rms": 0.1073518547639888,
-          "startDelayMsFromSpaceKey": 165.6,
+          "capturedFrames": 777984,
+          "peak": 0.9363045692443848,
+          "rms": 0.10183658809351828,
+          "startDelayMsFromSpaceKey": 206.5,
           "startDelayResolutionMs": 2.7,
-          "firstAudibleFrame": 257,
-          "lastAudibleFrameAfterOnsetSec": 12.128
+          "firstAudibleFrame": 3329,
+          "lastAudibleFrameAfterOnsetSec": 12.24
         },
         "note": "Both tracks: the frozen Valhalla track and the live built-in synth track (the browser renders that synth itself, so the mix is not compared to the native export)."
       },
@@ -196,13 +196,13 @@
         "soloed": true,
         "lead": {
           "sampleRate": 48000,
-          "capturedFrames": 697984,
+          "capturedFrames": 706560,
           "peak": 0.7637700438499451,
-          "rms": 0.08873723138044816,
-          "startDelayMsFromSpaceKey": 188.4,
+          "rms": 0.08807888629125256,
+          "startDelayMsFromSpaceKey": 3457.8,
           "startDelayResolutionMs": 2.7,
-          "firstAudibleFrame": 9856,
-          "lastAudibleFrameAfterOnsetSec": 12
+          "firstAudibleFrame": 166656,
+          "lastAudibleFrameAfterOnsetSec": 10.693
         },
         "versusFrozenAssetFirstEightSeconds": {
           "a": {
@@ -245,23 +245,23 @@
       "step": "6a-browser-tempo-change-after-playing",
       "pass": true,
       "metrics": {
-        "expectedFrozenAudioEndsAtSec": 2,
+        "expectedFrozenAudioEndsAtSec": 13.11,
         "renderedBpm": 120,
         "projectBpm": 108,
         "expectedStretchRatio": 1.1111,
         "playbackDialog": null,
-        "baselineStartDelayMs": 165.6,
+        "baselineStartDelayMs": 206.5,
         "stretched": {
           "sampleRate": 48000,
-          "capturedFrames": 556416,
-          "peak": 0.704986572265625,
-          "rms": 0.06088018684604277,
-          "startDelayMsFromSpaceKey": 644.6,
+          "capturedFrames": 1137152,
+          "peak": 0.7637700438499451,
+          "rms": 0.07002567336455662,
+          "startDelayMsFromSpaceKey": 4073,
           "startDelayResolutionMs": 2.7,
-          "firstAudibleFrame": 31872,
-          "lastAudibleFrameAfterOnsetSec": 2
+          "firstAudibleFrame": 195840,
+          "lastAudibleFrameAfterOnsetSec": 13.111
         },
-        "lastAudibleRatioStretchedOverBaseline": 0.1649
+        "lastAudibleRatioStretchedOverBaseline": 1.0712
       },
       "notes": [
         "Sequence of the brief: play at the frozen tempo, stop, change the tempo, play again, in one session."
@@ -271,22 +271,22 @@
       "step": "6b-browser-tempo-change-fresh-session",
       "pass": true,
       "metrics": {
-        "expectedFrozenAudioEndsAtSec": 2,
+        "expectedFrozenAudioEndsAtSec": 13.11,
         "projectBpm": 108,
         "expectedStretchRatio": 1.1111,
         "playbackDialog": null,
         "played": {
           "sampleRate": 48000,
-          "capturedFrames": 555008,
-          "peak": 0.985248327255249,
-          "rms": 0.0933590429992903,
-          "startDelayMsFromSpaceKey": 695.9,
+          "capturedFrames": 1128704,
+          "peak": 0.7637700438499451,
+          "rms": 0.08607473238159821,
+          "startDelayMsFromSpaceKey": 4033.3,
           "startDelayResolutionMs": 2.7,
-          "firstAudibleFrame": 28929,
-          "lastAudibleFrameAfterOnsetSec": 2.032
+          "firstAudibleFrame": 185601,
+          "lastAudibleFrameAfterOnsetSec": 13.49
         },
-        "startDelayMs": 695.9,
-        "startDelayMsAtRenderedTempo": 165.6
+        "startDelayMs": 4033.3,
+        "startDelayMsAtRenderedTempo": 206.5
       },
       "notes": [
         "Isolation run (fresh-session)."
@@ -296,22 +296,22 @@
       "step": "6c-browser-tempo-change-after-page-reload",
       "pass": true,
       "metrics": {
-        "expectedFrozenAudioEndsAtSec": 2,
+        "expectedFrozenAudioEndsAtSec": 13.11,
         "projectBpm": 108,
         "expectedStretchRatio": 1.1111,
         "playbackDialog": null,
         "played": {
           "sampleRate": 48000,
-          "capturedFrames": 549376,
-          "peak": 0.8976832628250122,
-          "rms": 0.09170773168387393,
-          "startDelayMsFromSpaceKey": 733.2,
+          "capturedFrames": 1123072,
+          "peak": 0.8098392486572266,
+          "rms": 0.08544333328301722,
+          "startDelayMsFromSpaceKey": 3375.4,
           "startDelayResolutionMs": 2.7,
-          "firstAudibleFrame": 30209,
-          "lastAudibleFrameAfterOnsetSec": 2.048
+          "firstAudibleFrame": 155393,
+          "lastAudibleFrameAfterOnsetSec": 13.234
         },
-        "startDelayMs": 733.2,
-        "startDelayMsAtRenderedTempo": 165.6
+        "startDelayMs": 3375.4,
+        "startDelayMsAtRenderedTempo": 206.5
       },
       "notes": [
         "Isolation run (after-page-reload)."
@@ -327,16 +327,16 @@
         "playbackDialog": null,
         "played": {
           "sampleRate": 48000,
-          "capturedFrames": 979200,
-          "peak": 0.9187551736831665,
-          "rms": 0.08648354658584642,
-          "startDelayMsFromSpaceKey": 3327.6,
+          "capturedFrames": 980992,
+          "peak": 0.9337345957756042,
+          "rms": 0.08587733352342851,
+          "startDelayMsFromSpaceKey": 3036.7,
           "startDelayResolutionMs": 2.7,
-          "firstAudibleFrame": 153345,
-          "lastAudibleFrameAfterOnsetSec": 11.016
+          "firstAudibleFrame": 141313,
+          "lastAudibleFrameAfterOnsetSec": 11.037
         },
-        "startDelayMs": 3327.6,
-        "startDelayMsAtRenderedTempo": 165.6
+        "startDelayMs": 3036.7,
+        "startDelayMsAtRenderedTempo": 206.5
       },
       "notes": [
         "Isolation run (faster-fresh-session)."
@@ -397,7 +397,7 @@
       "step": "7b-bounce-track-in-place",
       "pass": true,
       "metrics": {
-        "bounceSeconds": 1.86,
+        "bounceSeconds": 2.109,
         "trackIdKept": true,
         "before": {
           "name": "Freeze Lead",
@@ -531,10 +531,10 @@
   ],
   "bugs": [],
   "build": {
-    "gitHead": "3700c984ed5d608dc34dae293de199213f4806b5",
-    "asarBytes": 7361264,
-    "asarMtime": "2026-12-03T16:44:28.484Z",
-    "asarSha256": "be323ac05a4d3c3c86aa144c646504ad7ad2c2003646ad0ec000a14d1676e890",
+    "gitHead": "795f11a7985de0fcaab5ba888c02dbf23f3c3fdc",
+    "asarBytes": 7361311,
+    "asarMtime": "2026-12-03T17:14:09.802Z",
+    "asarSha256": "4593995b3240357153a3215013168eb688dd4a54667789034b1f51f94526d218",
     "nativeHostBytes": 1419160,
     "nativeHostSha256": "7ec21720ee299adae9cc94f77425c714173db88b5bf688783c18251891936d37",
     "pluginBundle": "/Library/Audio/Plug-Ins/VST3/ValhallaSupermassive.vst3",

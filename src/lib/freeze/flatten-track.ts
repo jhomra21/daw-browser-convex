@@ -32,11 +32,10 @@ export const flattenRefusalMessage = (reason: FlattenRefusal) => {
 
 /**
  * The audio clips a Flatten leaves on the track: exactly what the frozen track plays at this tempo, tails as clips of their own.
- * The stretch to the rendered tempo stays on even at that tempo, so the flattened clips keep following later tempo changes.
+ * Their stretch is on only when the tempo differs from the freeze tempo, and always names the freeze tempo as the source tempo, so
+ * the user can warp them again. A stretch switched on at the freeze tempo itself froze the page in the browser E2E, so it stays off there.
  */
-export const flattenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bpm: number): Clip[] => (
-  deriveFrozenTrackClips(track, freeze, bpm).map((clip) => ({ ...clip, audioWarp: { enabled: true, mode: 'stretch', sourceBpm: freeze.renderedBpm } }))
-)
+export const flattenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bpm: number): Clip[] => deriveFrozenTrackClips(track, freeze, bpm)
 
 /** The fields of a flattened clip the server stores: it reads the source's length, rate and channels from the asset itself. */
 export type FlattenWireClip = Pick<Clip, 'id' | 'name' | 'color' | 'startSec' | 'duration' | 'historyRef' | 'leftPadSec' | 'bufferOffsetSec' | 'fades'> & { sourceAssetKey: string; audioWarp: AudioWarp }
@@ -57,6 +56,8 @@ export const flattenTrack = async (input: {
   trackId: string
   bpm: number
   readTrack: (trackId: string) => Promise<RuntimeTrack | undefined>
+  /** Reloads the open timeline from the stored project, so its clips match the rows a local flatten wrote. */
+  refreshTimeline: () => Promise<void>
   pushHistory: (entry: HistoryEntry) => void
 }): Promise<FlattenOutcome> => {
   const found = await input.readTrack(input.trackId)
@@ -85,7 +86,7 @@ export const flattenTrack = async (input: {
 
     if (reason) return refused(reason)
 
-    const change = await flattenLocalTrack(input.projectId, track.id, flattenTrackClips(frozenTrack, freeze, input.bpm))
+    const change = await flattenLocalTrack(input.projectId, track.id, flattenTrackClips(frozenTrack, freeze, input.bpm), input.refreshTimeline)
 
     input.pushHistory(buildTrackFlattenHistoryEntry({ projectId: input.projectId, trackRef: getTrackHistoryRef(track), ...change }))
 

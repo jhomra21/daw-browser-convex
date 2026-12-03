@@ -43,6 +43,7 @@ const gate = AUDIO_EFFECT_CONTRACTS.gate.createDefaultParams();
 const render = { sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 0.5, maximumSec: 10 } };
 
 type ReportEntry = { mode: string; outcome: string; detail?: string };
+
 const report: ReportEntry[] = [];
 
 afterAll(async () => {
@@ -97,7 +98,7 @@ const setup = async (options: { frozen?: boolean } = {}) => {
 
   for (const parameterId of ["gate.thresholdDb", "volume"]) {
     await user.mutation(api.automation.serverSetEnvelope, {
-      projectId, targetKind: "track", trackId: keys, ...(parameterId === "volume" ? {} : { effectInstanceId: "gate-1" }), parameterId, enabled: true,
+      projectId, targetKind: "track", trackId: keys, effectInstanceId: parameterId === "volume" ? undefined : "gate-1", parameterId, enabled: true,
       points: [{ id: "p1", timeSec: 0, value: parameterId === "volume" ? 1 : -30, interpolation: "linear" }], updatedAt: 1,
     });
   }
@@ -161,7 +162,7 @@ const rowsOf = (world: World) => world.t.run(async (ctx) => ({
   mixers: await ctx.db.query("mixerChannels").collect(),
 }));
 
-const refusal = async (run: () => Promise<unknown>) => {
+const refusal = async <Result>(run: () => Promise<Result>) => {
   try {
     await run();
   } catch (error) {
@@ -242,6 +243,7 @@ test("undo puts back clips, devices, automation, sidechain, freeze and asset kin
   await world.user.mutation(api.trackFreezes.unflatten, { projectId, trackId: input.trackId, before: snapshot });
   const restored = await rowsOf(world);
   const ofKeys = <Row extends { trackId?: Id<"tracks"> }>(rows: Row[]) => rows.filter((row) => row.trackId === world.keys);
+
   const sortedRows = (rows: object[]) => rows
     .map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "_id" && key !== "_creationTime" && key !== "clipId" && key !== "trackId" && key !== "revision")))
     .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));

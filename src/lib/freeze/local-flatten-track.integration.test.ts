@@ -79,13 +79,14 @@ const flatten = async (seeded: Awaited<ReturnType<typeof seedFlattenableProject>
     trackId: seeded.keys.id,
     bpm,
     readTrack: (trackId) => readFlattenTrack(seeded.projectId, trackId),
+    refreshTimeline: async () => {},
     pushHistory: (entry) => history.push(entry),
   })
 
   return { outcome, history }
 }
 
-const fieldOf = (row: { value: LocalProjectStoredValue }, field: string): unknown => isLocalProjectStoredObject(row.value) ? row.value[field] : undefined
+const fieldOf = (row: { value: LocalProjectStoredValue }, field: string): LocalProjectStoredValue | undefined => isLocalProjectStoredObject(row.value) ? row.value[field] : undefined
 
 const rowsOfTrack = async (projectId: string, trackId: string) => {
   const rows = (await snapshotProjectRows(projectId)).entities
@@ -105,7 +106,7 @@ test('refuses a track that is not frozen, a stale freeze and a missing freeze fi
   const seeded = await seedFlattenableProject()
   const before = await snapshotProjectRows(seeded.projectId)
 
-  const notFrozen = await flattenTrack({ projectId: seeded.projectId, project: { kind: 'local' }, trackId: seeded.drums.id, bpm: FLATTEN_BPM, readTrack: (id) => readFlattenTrack(seeded.projectId, id), pushHistory: () => { throw new Error('no entry for a refusal') } })
+  const notFrozen = await flattenTrack({ projectId: seeded.projectId, project: { kind: 'local' }, trackId: seeded.drums.id, bpm: FLATTEN_BPM, readTrack: (id) => readFlattenTrack(seeded.projectId, id), refreshTimeline: async () => {}, pushHistory: () => { throw new Error('no entry for a refusal') } })
   expect(notFrozen).toMatchObject({ type: 'refused', reason: 'not-frozen' })
 
   const db = await openLocalProjectDb(seeded.projectId)
@@ -114,12 +115,14 @@ test('refuses a track that is not frozen, a stale freeze and a missing freeze fi
   const stale = await flatten(seeded)
   expect(stale.outcome).toMatchObject({ type: 'refused', reason: 'stale' })
   expect(stale.history).toEqual([])
+
   if (freezeRow) await db.put('entities', freezeRow)
   const assetRow = await db.get('assets', seeded.asset.id)
   await db.delete('assets', seeded.asset.id)
   const missing = await flatten(seeded)
   expect(missing.outcome).toMatchObject({ type: 'refused', reason: 'asset-missing' })
   expect(missing.history).toEqual([])
+
   if (assetRow) await db.put('assets', assetRow)
 
   expect(await snapshotProjectRows(seeded.projectId)).toEqual(before)
@@ -194,6 +197,7 @@ test('undo restores every row and the freeze asset kind; redo, and a repeat of e
   const entry = history[0]
 
   expect(after).not.toEqual(before)
+
   if (!entry) throw new Error('Flatten pushed no history entry.')
 
   const deps = depsFor(seeded.projectId, [{ id: seeded.keys.id, historyRef: seeded.keys.historyRef, name: 'Keys', volume: 0.4, clips: [], kind: 'audio', channelRole: 'track', sends: [] }])

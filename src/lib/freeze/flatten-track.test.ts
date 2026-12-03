@@ -11,7 +11,7 @@ describe('flattened clips', () => {
     const flattened = flattenTrackClips(track(), makeFreeze(), RENDERED_BPM)
     const played = deriveFrozenTrackClips(track(), makeFreeze(), RENDERED_BPM)
 
-    expect(flattened.map((clip) => ({ ...clip, audioWarp: undefined }))).toEqual(played.map((clip) => ({ ...clip, audioWarp: undefined })))
+    expect(flattened).toEqual(played)
     expect(flattened.map((clip) => clip.id)).toEqual(['c1', freezeTailClipId('c1')])
   })
 
@@ -19,10 +19,10 @@ describe('flattened clips', () => {
     expect(flattenTrackClips(track(), makeFreeze(), 90)).toEqual(deriveFrozenTrackClips(track(), makeFreeze(), 90))
   })
 
-  it('keep the stretch warp to the rendered tempo even when the project is at that tempo, so later tempo changes are followed', () => {
-    for (const clip of flattenTrackClips(track(), makeFreeze(), RENDERED_BPM)) {
-      expect(clip.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: RENDERED_BPM })
-    }
+  it('name the freeze tempo as their source tempo, and stretch only when the project is at another tempo', () => {
+    for (const clip of flattenTrackClips(track(), makeFreeze(), RENDERED_BPM)) expect(clip.audioWarp).toEqual({ enabled: false, mode: 'stretch', sourceBpm: RENDERED_BPM })
+
+    for (const clip of flattenTrackClips(track(), makeFreeze(), 90)) expect(clip.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: RENDERED_BPM })
   })
 
   it('carry no MIDI, gain or device state', () => {

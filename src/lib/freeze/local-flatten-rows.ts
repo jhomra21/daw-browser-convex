@@ -10,9 +10,18 @@ import { parseTrackFreeze } from './track-freeze-schema'
 
 const keyOf = (row: { kind: string; id: string }) => `${row.kind}\u0000${row.id}`
 
+// The timeline reads clips and devices through separate reloads. A MIDI clip without its instrument stops playback with an error, so
+// the side that adds the instrument back tells the devices first, and the side that removes it reloads the clips first.
+export type TrackFlattenOrder = 'clips-first' | 'devices-first'
+
 // Writes one side of a Flatten: the other side's rows that this side lacks are deleted, this side's rows are put back as stored.
 // A row set names its own result, so applying it twice, in either direction, ends in the same project.
-export const applyTrackFlattenState = async (projectId: string, target: TrackFlattenState, other: TrackFlattenState): Promise<void> => {
+export const applyTrackFlattenState = async (
+  projectId: string,
+  target: TrackFlattenState,
+  other: TrackFlattenState,
+  after: { order: TrackFlattenOrder; refreshTimeline: () => Promise<void> },
+): Promise<void> => {
   await flushLocalTimelineWrites(projectId)
   const db = await openLocalProjectDb(projectId)
   // Shared plug-in state artifacts are not in the transaction: undo needs them, so a Flatten never deletes one.
@@ -35,7 +44,10 @@ export const applyTrackFlattenState = async (projectId: string, target: TrackFla
     throw error
   }
 
-  notifyLocalProjectChanged(projectId)
+  if (after.order === 'devices-first') notifyLocalProjectChanged(projectId)
+  await after.refreshTimeline()
+
+  if (after.order === 'clips-first') notifyLocalProjectChanged(projectId)
 }
 
 // Stored rows may hold undefined fields; a history entry is JSON, so the round trip drops them the way a reload would.
@@ -96,17 +108,17 @@ const planFlatten = async (projectId: string, trackId: string, clips: readonly C
       startSec: clip.startSec,
       duration: clip.duration,
       color: clip.color,
-      ...(previous.controlColorExplicit === true ? { controlColorExplicit: true } : {}),
       sourceAssetKey: clip.sourceAssetKey,
       sourceKind: 'recording',
       sourceDurationSec: clip.sourceDurationSec,
       sourceSampleRate: clip.sourceSampleRate,
       sourceChannelCount: clip.sourceChannelCount,
-      ...(clip.leftPadSec === undefined ? {} : { leftPadSec: clip.leftPadSec }),
       bufferOffsetSec: clip.bufferOffsetSec,
       audioWarp: normalizeAudioWarp(clip.audioWarp),
-      ...(clip.fades === undefined ? {} : { fades: clip.fades }),
-      createdAt: typeof previous.createdAt === 'number' ? previous.createdAt : timestamp,
+      createdAt: previous.createdAt ?? timestamp,
+      controlColorExplicit: previous.controlColorExplicit === true ? true : undefined,
+      leftPadSec: clip.leftPadSec,
+      fades: clip.fades,
       updatedAt: timestamp,
     }, timestamp)
   })
@@ -138,11 +150,11 @@ const planFlatten = async (projectId: string, trackId: string, clips: readonly C
 }
 
 /** Flattens the stored track and returns both sides of the change, for the history entry. */
-export const flattenLocalTrack = async (projectId: string, trackId: string, clips: readonly Clip[]) => {
+export const flattenLocalTrack = async (projectId: string, trackId: string, clips: readonly Clip[], refreshTimeline: () => Promise<void>) => {
   await flushLocalTimelineWrites(projectId)
   const change = await planFlatten(projectId, trackId, clips)
 
-  await applyTrackFlattenState(projectId, change.after, change.before)
+  await applyTrackFlattenState(projectId, change.after, change.before, { order: 'clips-first', refreshTimeline })
 
   return change
 }

@@ -12,7 +12,6 @@ import { getTrackFreezeEligibility } from '~/lib/freeze/track-freeze-eligibility
 import { convexApi, convexClient } from '~/lib/convex'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import type { HistoryEntry } from '~/lib/undo/types'
-import type { AppMessageDialogState } from '~/components/timeline/app-message-dialog'
 
 /** What the Freeze Track entry of a menu shows for one track. A `reason` means the entry is disabled and says why. */
 export type TrackFreezeCommand = {
@@ -60,7 +59,8 @@ export const createTimelineFreezeCommands = (input: {
   pushHistory: (entry: HistoryEntry) => void
   notify: (title: string, message: string) => void
   /** Shows a dialog with an action button, or closes the open one with `null`. */
-  showDialog: (dialog: AppMessageDialogState | null) => void
+  showDialog: (dialog: { title: string; message: string; action: { label: string; busyLabel: string; onAction: () => Promise<void> } } | null) => void
+  refreshLocalTimeline: () => Promise<void>
 }): TimelineFreezeCommands => {
   const [running, setRunning] = createSignal<ReadonlySet<string>>(new Set<string>())
   const refreezing = new Set<string>()
@@ -170,6 +170,7 @@ export const createTimelineFreezeCommands = (input: {
             trackId,
             bpm: input.bpm(),
             readTrack: async (id) => isLocalId('project', projectId) ? readLocalFrozenTrack(projectId, id) : input.tracks().find((track) => track.id === id),
+            refreshTimeline: input.refreshLocalTimeline,
             pushHistory: input.pushHistory,
           })
 

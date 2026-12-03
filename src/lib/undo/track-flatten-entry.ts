@@ -7,11 +7,10 @@ import type { TrackFlattenCloudHistoryEntry, TrackFlattenHistoryEntry } from './
 // A direction writes the side it names and removes the rows only the other side has, so undoing twice or redoing twice ends in the same project.
 export const applyTrackFlattenEntry = async (entry: TrackFlattenHistoryEntry, deps: Deps, direction: 'undo' | 'redo') => {
   const { before, after } = entry.data
+  const refreshTimeline = async () => { await deps.actions.refreshLocalTimeline?.() }
 
-  if (direction === 'undo') await applyTrackFlattenState(deps.projectId, before, after)
-  else await applyTrackFlattenState(deps.projectId, after, before)
-
-  await deps.actions.refreshLocalTimeline?.()
+  if (direction === 'undo') await applyTrackFlattenState(deps.projectId, before, after, { order: 'devices-first', refreshTimeline })
+  else await applyTrackFlattenState(deps.projectId, after, before, { order: 'clips-first', refreshTimeline })
 }
 
 // Undo hands the server what its flatten removed. Redo flattens again with the same clips and keeps what the server returns: the

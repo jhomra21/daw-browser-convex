@@ -36,7 +36,7 @@ import { listLocalTrackFreezes } from './local-track-freeze-store'
 import { projectTrackFreezes } from './project-track-freezes'
 import type { CloudFreezePort } from './freeze-project'
 
-const report: Record<string, object> = {}
+const report = new Map<'local' | 'cloud', ScenarioReport>()
 let restoreEnvironment: (() => void) | undefined
 let fakeOpfs: ReturnType<typeof installFakeOpfs>
 
@@ -48,7 +48,7 @@ beforeAll(async () => {
 afterAll(async () => {
   fakeOpfs.restore()
   restoreEnvironment?.()
-  await Bun.write(new URL('../../../acceptance-reports/track-freeze-flatten/e2e.json', import.meta.url), `${JSON.stringify(report, null, 2)}\n`)
+  await Bun.write(new URL('../../../acceptance-reports/track-freeze-flatten/e2e.json', import.meta.url), `${JSON.stringify(Object.fromEntries(report), null, 2)}\n`)
 })
 
 const noop = () => {}
@@ -158,6 +158,8 @@ type Scenario = {
 }
 
 // Flatten at the freeze tempo and at 90 bpm, each compared with the frozen playback at the tempo it was flattened at, then undone and redone.
+type ScenarioReport = Awaited<ReturnType<typeof runScenario>>
+
 const runScenario = async (scenario: Scenario) => {
   const frozen = { atFreezeBpm: await scenario.exportAt(TEST_BPM), atOtherBpm: await scenario.exportAt(OTHER_BPM) }
   expect(sound(frozen.atFreezeBpm)).toBeGreaterThan(0.05)
@@ -207,7 +209,7 @@ test('local: freeze, edit clips, flatten, export, undo, export, redo, export', a
 
   const tracksOf = () => world.refresh()
 
-  report.local = await runScenario({
+  report.set('local', await runScenario({
     exportAt: world.exportAt,
     flattenAt: async (bpm) => {
       const history: HistoryEntry[] = []
@@ -215,6 +217,7 @@ test('local: freeze, edit clips, flatten, export, undo, export, redo, export', a
       const outcome = await flattenTrack({
         projectId: world.projectId, project: { kind: 'local' }, trackId: world.keys.id, bpm,
         readTrack: async (trackId) => (await tracksOf()).find((track) => track.id === trackId),
+        refreshTimeline: async () => {},
         pushHistory: (entry) => history.push(entry),
       })
 
@@ -228,7 +231,7 @@ test('local: freeze, edit clips, flatten, export, undo, export, redo, export', a
     undo: async (entry) => execUndo(entry, depsFor(world.projectId, await tracksOf())),
     redo: async (entry) => execRedo(entry, depsFor(world.projectId, await tracksOf())),
     freezeRecords: async () => (await listLocalTrackFreezes(world.projectId)).length,
-  })
+  }))
 }, 600_000)
 
 const sound = (wav: WavPcm) => compareRenders({ ...wav, planes: wav.planes.map((plane) => new Float32Array(plane.length)) }, wav).peakAfter
@@ -361,9 +364,9 @@ test('cloud: the same project on Convex rows: flatten, export, undo, export, red
   }
 
   // The history executor runs against the same Convex test backend: the client's mutation call goes to the signed-in test user.
-  const client: typeof convexClient = Object.assign(Object.create(convexClient), { mutation: (reference: never, args: never) => user.mutation(reference, args) })
+  const client: typeof convexClient = Object.assign(Object.create(convexClient), { mutation: user.mutation.bind(user) })
 
-  report.cloud = await runScenario({
+  report.set('cloud', await runScenario({
     exportAt,
     flattenAt: async (atBpm) => {
       const history: HistoryEntry[] = []
@@ -371,6 +374,7 @@ test('cloud: the same project on Convex rows: flatten, export, undo, export, red
       const outcome = await flattenTrack({
         projectId, project: { kind: 'cloud', port }, trackId: String(keys), bpm: atBpm,
         readTrack: async (trackId) => (await readTracks()).find((track) => track.id === trackId),
+        refreshTimeline: async () => {},
         pushHistory: (entry) => history.push(entry),
       })
 
@@ -384,5 +388,5 @@ test('cloud: the same project on Convex rows: flatten, export, undo, export, red
     undo: async (entry) => execUndo(entry, { ...depsFor(projectId, await readTracks()), convexClient: client }),
     redo: async (entry) => execRedo(entry, { ...depsFor(projectId, await readTracks()), convexClient: client }),
     freezeRecords: () => t.run(async (ctx) => (await ctx.db.query('trackFreezes').collect()).length),
-  })
+  }))
 }, 600_000)

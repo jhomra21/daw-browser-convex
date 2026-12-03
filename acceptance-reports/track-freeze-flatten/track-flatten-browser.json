@@ -1,0 +1,39 @@
+{
+  "confirmation": {
+    "text": "Flatten TrackThe track keeps its frozen audio as ordinary audio clips. Its devices, instrument, arpeggiator, device automation and plug-ins are removed. You can undo this with Edit > Undo.CancelFlattenClose",
+    "buttons": [
+      "Cancel",
+      "Flatten",
+      "Close"
+    ]
+  },
+  "shotReadyConfirm": true,
+  "flattened": {
+    "clips": 2,
+    "kind": "audio",
+    "effectsBefore": 2,
+    "effectsAfter": 0
+  },
+  "recordedAt": "2026-12-03T05:05:47.437Z",
+  "results": {
+    "the-track-menu-lists-flatten-track-after-freeze-track": true,
+    "flatten-track-is-disabled-on-an-unfrozen-track-and-says-why": true,
+    "the-edit-menu-disables-flatten-track-for-an-unfrozen-track": true,
+    "the-freeze-committed": true,
+    "flatten-track-is-enabled-on-a-frozen-track": true,
+    "the-edit-menu-enables-flatten-track-for-the-frozen-track": true,
+    "flatten-asks-before-it-changes-anything": true,
+    "cancel-keeps-the-freeze": true,
+    "the-confirmation-names-the-undo": true,
+    "flatten-removes-the-record-and-the-badge": true,
+    "the-hatched-lane-is-gone": true,
+    "the-track-is-an-audio-track": true,
+    "the-devices-are-gone": true,
+    "the-clips-are-audio-clips-of-the-freeze-files": true,
+    "the-other-track-keeps-its-devices": true,
+    "the-device-panel-has-no-devices": true,
+    "no-device-lock-is-left": true,
+    "undo-brings-back-the-freeze-and-the-instrument-track": true,
+    "undo-brings-back-the-devices-and-the-midi-clips": true
+  }
+}

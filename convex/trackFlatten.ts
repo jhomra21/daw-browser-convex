@@ -38,6 +38,7 @@ export const flattenSnapshotValidator = v.object({
 });
 
 type FlattenClip = typeof flattenClipValidator.type;
+
 export type FlattenSnapshot = typeof flattenSnapshotValidator.type;
 
 const withoutSystemFields = <Row extends { _id: unknown; _creationTime: number }>({ _id, _creationTime, ...row }: Row) => row;
@@ -109,12 +110,14 @@ export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string
 
   await ctx.db.delete(freeze._id);
   await deleteClipsOf(ctx, oldClips);
+
   for (const row of [...effects, ...deviceEnvelopes, ...sidechains]) await ctx.db.delete(row._id);
   await ctx.db.patch(track._id, { kind: "audio" });
   await setAssetKinds(ctx, track.projectId, [...samples.values()].map((sample) => ({ assetKey: sample.assetKey, sourceKind: "recording" })));
 
   for (const clip of input.clips) {
     const sample = samples.get(clip.sourceAssetKey);
+
     const clipId = await ctx.db.insert("clips", {
       projectId: track.projectId, trackId: track._id, historyRef: clip.historyRef ?? clip.id, name: clip.name, color: clip.color,
       startSec: clip.startSec, duration: clip.duration, leftPadSec: clip.leftPadSec, bufferOffsetSec: clip.bufferOffsetSec,
@@ -146,6 +149,7 @@ export const restoreFlattenedRows = async (ctx: MutationCtx, input: { userId: st
   }
 
   for (const effect of before.effects) await ctx.db.insert("effects", { ...effect, projectId: track.projectId, trackId: track._id });
+
   for (const envelope of before.envelopes) await ctx.db.insert("automationEnvelopes", { ...envelope, projectId: track.projectId, trackId: track._id });
 
   for (const route of before.sidechains) {

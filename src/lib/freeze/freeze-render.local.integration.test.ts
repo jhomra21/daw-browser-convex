@@ -212,6 +212,43 @@ test('freezes a synth with a reverb into two f32 assets with windows, tails and 
   })
 }, 240_000)
 
+const lastAudibleSec = (wav: Awaited<ReturnType<typeof readFloat32Wav>>) => {
+  for (let frame = wav.frames - 1; frame >= 0; frame -= 1) {
+    if (wav.planes.some((plane) => Math.abs(plane[frame] ?? 0) > 1e-3)) return (frame + 1) / wav.sampleRate
+  }
+
+  return 0
+}
+
+// Informational: the stretch of a frozen track is not the live render at another tempo (the notes of a live track move with
+// the tempo, the frozen file is stretched), so the numbers are reported, not asserted. The tail must still ring on.
+test('reports the export of a track frozen at 120 BPM against the unfrozen export at 108 BPM', async () => {
+  const world = await createWorld()
+  let tracks = await world.refresh()
+
+  const harness = createFreezeRenderHarness({
+    projectId: world.projectId,
+    getTracks: () => tracks,
+    getBpm: () => 108,
+    readAssetFile: async (assetKey) => {
+      const result = await readLocalAssetBytes(world.projectId, assetKey)
+
+      return result.status === 'ready' ? result.file : undefined
+    },
+  })
+
+  const live = await harness.exportProject(world.spool)
+  expect((await world.controller.freeze(world.keys.id)).type).toBe('frozen')
+  tracks = await world.refresh()
+  const frozen = await harness.exportProject(world.spool)
+  const parity = compareRenders(live, frozen)
+  const lastClipEndSec = 31
+
+  // The second chord's clip ends at 31 s on the timeline; its reverb rings past that while frozen, as it does live.
+  expect(lastAudibleSec(frozen)).toBeGreaterThan(lastClipEndSec + 0.5)
+  report.set('parity-108-bpm', { project: 'Keys frozen at 120 BPM, exported at 108 BPM, against the unfrozen export at 108 BPM', lastAudibleSecLive: lastAudibleSec(live), lastAudibleSecFrozen: lastAudibleSec(frozen), lastClipEndSec, ...parity })
+}, 240_000)
+
 test('the file is the track before the mixer: muted, soloed, volume 0.2, a send and volume automation leave it unchanged', async () => {
   const neutral = await createWorld()
   expect((await neutral.controller.freeze(neutral.pad.id)).type).toBe('frozen')

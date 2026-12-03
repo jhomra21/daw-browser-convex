@@ -14,6 +14,7 @@ import { useEffectsPanelTarget } from "~/hooks/useEffectsPanelTarget";
 import type { createSamplerBufferSync, NativeInstrumentRetryIdentity } from "~/lib/sampler-buffer-sync";
 import type { createDrumRackBufferSync } from "~/lib/drum-rack-buffer-sync";
 import { convexApi, useConvexQuery } from "~/lib/convex";
+import { SampledInstrumentBudgetExceededError } from "~/lib/sampled-instrument-region-budget";
 import type { OptimisticGrantWrite } from "~/lib/optimistic-grant-scope";
 import type { EffectParamsByEffect, EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from "~/lib/undo/types";
 import type { AudioEffectChainPreset } from "~/lib/audio-effect-chain-presets";
@@ -32,6 +33,12 @@ export type EffectsPanelExportSnapshot = {
   hydrateInstrumentBuffers?: (renderState: ExportRenderStateSnapshot) => ExportRenderStateSnapshot
   snapshotSidechainRoutes: () => ExternalSidechainRoute[]
 }
+
+const sampledAssetKeys = (instrument: Extract<TrackInstrumentParams, { kind: "sampler" | "granular" | "drum-rack" }>) => (
+  instrument.kind === "drum-rack" ? instrument.params.pads.flatMap(pad => pad.sample ? [pad.sample.assetKey] : [])
+    : instrument.kind === "sampler" ? instrument.params.zones.map(zone => zone.sample.assetKey)
+      : instrument.params.zone ? [instrument.params.zone.sample.assetKey] : []
+);
 
 export const hydrateInstrumentBuffers = (
   renderState: ExportRenderStateSnapshot,
@@ -352,12 +359,24 @@ export function createEffectsPanelController(options: EffectsPanelControllerOpti
 
             if (params.kind !== "sampler" && params.kind !== "granular" && params.kind !== "drum-rack") continue;
 
-            const work = params.kind === "drum-rack"
+            const work = (params.kind === "drum-rack"
               ? drumRackBufferSync.loadBuffers(row.targetId, params)
-              : samplerBufferSync.loadBuffers(row.targetId, params);
+              : samplerBufferSync.loadBuffers(row.targetId, params)
+            ).then(undefined, (cause: unknown) => {
+              if (cause instanceof SampledInstrumentBudgetExceededError) return undefined;
+              throw cause;
+            });
 
             pendingWorkOwner.track(projectId, work.then(() => undefined));
             const loaded = await work;
+
+            // The memory budget refused this device's samples: its own error stays on the device, and playback compiles it with
+            // none of them (as for a missing file) so the project's other tracks still play.
+            if (!loaded) {
+              buffers.set(row.targetId, { unavailableSampleAssetKeys: sampledAssetKeys(params) });
+              continue;
+            }
+
             pins.push(loaded);
             const { release: _release, ...runtimeBuffers } = loaded;
             buffers.set(row.targetId, runtimeBuffers);

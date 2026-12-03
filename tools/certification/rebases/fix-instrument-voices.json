@@ -1,0 +1,138 @@
+{
+ "name": "fix-instrument-voices",
+ "sequence": 162,
+ "createdAt": "2026-12-01T22:22:38.988Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "public/audio-core/daw-audio-core.manifest.json",
+   "from": "29039784ea13c2b27dfba40a35316cdec76ad21645630db6713a4649965acec8",
+   "to": "333ec99805856dca803311f3315d1b304fd695760a10f467753bed13755e970f"
+  },
+  {
+   "file": "public/audio-core/daw-audio-core.wasm",
+   "from": "5c75f1d8092584bcd731dcd4699e34e7a290499108a3774821dea698375e85ad",
+   "to": "454a915a93c13d0b25286318b9ac70b2dcaf759069786f5dcdfda4d2a5140ef5"
+  },
+  {
+   "file": "src/components/timeline/create-effects-panel-controller.ts",
+   "from": "91c61ab86293341896c946a8f2f32b83e1d360ebdd49f68583b7a21d24d93fb0",
+   "to": "6a8902ef36ee9364870248b32062cd44f73cd0688f5ec4a1efba6915b583a1d3"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "value"
+   ],
+   "old": "9e09d3ccfe10a5cef78460a88d70bcb07bd4f03f91cb8136589025be31626533",
+   "new": "f39cab1b949a5c40ba5bfc93457b6e4a3ff563396e92409b586fc8dce032f3a2"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.wasm"
+   ],
+   "old": "5c75f1d8092584bcd731dcd4699e34e7a290499108a3774821dea698375e85ad",
+   "new": "454a915a93c13d0b25286318b9ac70b2dcaf759069786f5dcdfda4d2a5140ef5"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm"
+   ],
+   "old": "5c75f1d8092584bcd731dcd4699e34e7a290499108a3774821dea698375e85ad",
+   "new": "454a915a93c13d0b25286318b9ac70b2dcaf759069786f5dcdfda4d2a5140ef5"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.manifest.json"
+   ],
+   "old": "29039784ea13c2b27dfba40a35316cdec76ad21645630db6713a4649965acec8",
+   "new": "333ec99805856dca803311f3315d1b304fd695760a10f467753bed13755e970f"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-test-native",
+    "judge",
+    "total"
+   ],
+   "old": 191,
+   "new": 192
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-granular-chord.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 4,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-granular-chord.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 4,
+    "skip": 0,
+    "fail": 0
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "1b80b0c52bf80d78463324a2e13bbb29880b81c4",
+   "gitStatusSha256": "924d6c5fe5e9030997a8e36f0f19b8305897b31bc2844060e9d0b2b1ceee8cce",
+   "expectationsSha256": "71aebd3d456baf731acadceb06f76e786170ca22bd76a1d271d9926b3eee5609",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "71aebd3d456baf731acadceb06f76e786170ca22bd76a1d271d9926b3eee5609",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/f1b-bless/live",
+   "resultSha256": "9dac97dfd3309d599bc685c3c5df97faaefc2d607cf9df22d20ab71aeee00130",
+   "seconds": 2085.190197292,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

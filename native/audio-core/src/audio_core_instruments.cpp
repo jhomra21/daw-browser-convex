@@ -645,11 +645,11 @@ GranularBandLimit band_limit_of(const dsp::SincKernel &kernel, double step) {
 constexpr double kGranularSpreadDetuneCents = 12.0;
 constexpr double kGranularSpreadDesync = 0.5;
 
-// The next grain of a voice's cloud. A note off the zone's root plays Key times that distance higher or lower; a spawn that finds
-// every slot below the cap busy is dropped. It starts at the Position, the scan's offset and the Spray, folded into the source. A
+// The next grain of a voice's cloud, or false when every slot below the cap is busy (the voice's onset then stays due: see
+// render_granular_instrument_frame). A note off the zone's root plays Key times that distance higher or lower. It starts at the Position, the scan's offset and the Spray, folded into the source. A
 // stereo source is balanced and a mono one panned at constant power, by a pan that Spread scatters; Spread also detunes the right
 // head against the left and starts it apart.
-void spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, const AssetSlot &asset, uint32_t voice_index) {
+bool spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, const AssetSlot &asset, uint32_t voice_index) {
   const daw_audio_granular_state &state = instrument.applied.granular;
   GranularGrain *grain = nullptr;
   for (uint32_t index = 0; index < state.max_grains; ++index) {
@@ -658,7 +658,8 @@ void spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, con
       break;
     }
   }
-  if (grain == nullptr || asset.frame_count == 0) return;
+  if (asset.frame_count == 0) return true;
+  if (grain == nullptr) return false;
   const GranularVoice &voice = instrument.granular_voices[voice_index];
   const double last = static_cast<double>(asset.frame_count - 1);
   if (state.freeze != 0 && instrument.granular_frozen_position < 0.0F) instrument.granular_frozen_position = state.position;
@@ -697,6 +698,7 @@ void spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, con
     fold_head(grain->cursor[head], grain->step[head], last);
     if (state.hi_quality != 0) grain->band[head] = band_limit_of(core.sinc_kernels.granular, grain->step[head]);
   }
+  return true;
 }
 
 // The planes a grain reads, with what a read needs to stay inside them.
@@ -1002,6 +1004,11 @@ void render_granular_instrument_frame(
   const double scan_advance = state.scan != 0
     ? static_cast<double>(state.scan_speed) * asset->sample_rate_hz / core.config.sample_rate_hz : 0.0;
   std::array<float, kMaximumInstrumentVoices> voice_gain{};
+  // The voices whose next onset is due, to share the pool's free slots between them (see below).
+  std::array<uint32_t, kMaximumInstrumentVoices> due{};
+  uint32_t due_count = 0;
+  float gain_power = 0.0F;
+  float gain_peak = 0.0F;
   bool sounding = false;
   for (uint32_t index = 0; index < voice_gain.size(); ++index) {
     GranularVoice &voice = instrument.granular_voices[index];
@@ -1013,16 +1020,35 @@ void render_granular_instrument_frame(
     }
     sounding = true;
     voice_gain[index] = voice.amp_level * (1.0F - state.velocity_to_volume + state.velocity_to_volume * voice.velocity);
+    gain_power += voice_gain[index] * voice_gain[index];
+    gain_peak = std::fmax(gain_peak, voice_gain[index]);
     // The density is read every frame, so a change moves the next onset at once; the threshold is the period the jitter drew for it.
     voice.onset_phase += onset_advance;
-    if (voice.onset_phase >= voice.onset_threshold) {
-      spawn_granular_grain(core, instrument, *asset, index);
-      voice.onset_phase -= voice.onset_threshold;
-      voice.onset_threshold = std::fmax(kGranularMinimumPeriod, 1.0F + state.jitter * (next_granular_random(instrument) * 2.0F - 1.0F));
-    }
-    voice.scan_frames += scan_advance;
+    if (voice.onset_phase >= voice.onset_threshold) due[due_count++] = index;
   }
   if (!sounding) return;
+  // Every voice draws its grains from the one pool. A due onset that finds no free slot stays due, and the free slots go to the
+  // voices that have waited longest, so a full pool is shared between the notes of a chord instead of going to the first.
+  for (uint32_t at = 1; at < due_count; ++at) {
+    const uint32_t moving = due[at];
+    const double lateness = instrument.granular_voices[moving].onset_phase - instrument.granular_voices[moving].onset_threshold;
+    uint32_t to = at;
+    while (to > 0 && instrument.granular_voices[due[to - 1]].onset_phase - instrument.granular_voices[due[to - 1]].onset_threshold < lateness) {
+      due[to] = due[to - 1];
+      --to;
+    }
+    due[to] = moving;
+  }
+  for (uint32_t at = 0; at < due_count; ++at) {
+    GranularVoice &voice = instrument.granular_voices[due[at]];
+    if (!spawn_granular_grain(core, instrument, *asset, due[at])) break;
+    // A voice that waited for a slot does not catch up the onsets it missed.
+    voice.onset_phase = voice.onset_phase - voice.onset_threshold > onset_advance ? 0.0 : voice.onset_phase - voice.onset_threshold;
+    voice.onset_threshold = std::fmax(kGranularMinimumPeriod, 1.0F + state.jitter * (next_granular_random(instrument) * 2.0F - 1.0F));
+  }
+  for (GranularVoice &voice : instrument.granular_voices) {
+    if (voice.active) voice.scan_frames += scan_advance;
+  }
   float left = 0.0F;
   float right = 0.0F;
   const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
@@ -1051,7 +1077,11 @@ void render_granular_instrument_frame(
     }
     ++grain.age;
   }
-  const float overlap = std::fmin(state.density_hz * state.grain_size_ms * 0.001F, static_cast<float>(state.max_grains));
+  // Each voice's cloud is normalised as if it played alone, and the clouds add in power: the overlap is that of the voices
+  // sounding at their own levels, so a chord is as loud as one note and a note ending or starting moves it smoothly. The pool caps
+  // the grains of all of them together.
+  const float voices = gain_peak > 0.0F && gain_power > 0.0F ? gain_power / (gain_peak * gain_peak) : 1.0F;
+  const float overlap = std::fmin(state.density_hz * state.grain_size_ms * 0.001F * voices, static_cast<float>(state.max_grains));
   const float level = std::exp2(state.volume_db * kDecibelsToOctaves)
     / std::sqrt(2.0F * std::fmax(overlap * dsp::granular_window_power(core.granular_windows, state.shape), kGranularMinimumCloudPower));
   *left_output = std::isfinite(left) ? left * level : 0.0F;

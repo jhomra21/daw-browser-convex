@@ -3,8 +3,9 @@ import { isLocalId } from '@daw-browser/shared'
 import type { ExternalSidechainRoute } from '@daw-browser/timeline-core/types'
 import type { TimelineExportService } from '~/lib/export/timeline-export-service'
 import { listLocalExternalProcessors } from '~/lib/external-plugins'
+import { flattenRefusalMessage, flattenTrack } from '~/lib/freeze/flatten-track'
 import { createFreezeController, freezeRefusalMessage } from '~/lib/freeze/freeze-controller'
-import type { CloudFreezePort } from '~/lib/freeze/freeze-project'
+import type { CloudFreezePort, FreezeProject } from '~/lib/freeze/freeze-project'
 import { createOpfsFreezeSpool } from '~/lib/freeze/freeze-output-targets'
 import { readLocalFrozenTrack } from '~/lib/freeze/read-local-frozen-tracks'
 import { getTrackFreezeEligibility } from '~/lib/freeze/track-freeze-eligibility'
@@ -20,6 +21,8 @@ export type TrackFreezeCommand = {
   run: () => void
   /** Unfreeze, then Freeze again: only on a frozen track. It renders the track as it is now, so a stale or edited freeze is current again. */
   refreeze?: { reason: string | undefined; run: () => void }
+  /** Flatten Track, the entry after Freeze and Unfreeze. Running it asks for confirmation first. */
+  flatten: { label: 'Flatten Track'; reason: string | undefined; run: () => void }
 }
 
 export type TimelineFreezeCommands = {
@@ -31,7 +34,11 @@ const cloudPort = (projectId: string): CloudFreezePort => ({
   commit: async (input) => { await convexClient.mutation(convexApi.trackFreezes.commit, { projectId, ...input }) },
   cancel: async (input) => { await convexClient.mutation(convexApi.trackFreezes.cancel, { projectId, ...input }) },
   unfreeze: async (input) => { await convexClient.mutation(convexApi.trackFreezes.unfreeze, { projectId, ...input }) },
+  flatten: (input) => convexClient.mutation(convexApi.trackFreezes.flatten, { projectId, ...input }),
+  unflatten: async (input) => { await convexClient.mutation(convexApi.trackFreezes.unflatten, { projectId, ...input }) },
 })
+
+const freezeProjectOf = (projectId: string): FreezeProject => isLocalId('project', projectId) ? { kind: 'local' } : { kind: 'cloud', port: cloudPort(projectId) }
 
 /**
  * Freeze Track and Unfreeze Track of the open project, in the shape the track menu, the Edit menu and the shortcut call.
@@ -51,6 +58,9 @@ export const createTimelineFreezeCommands = (input: {
   timeSignature: () => { numerator: number; denominator: number }
   pushHistory: (entry: HistoryEntry) => void
   notify: (title: string, message: string) => void
+  /** Shows a dialog with an action button, or closes the open one with `null`. */
+  showDialog: (dialog: { title: string; message: string; action: { label: string; busyLabel: string; onAction: () => Promise<void> } } | null) => void
+  refreshLocalTimeline: () => Promise<void>
 }): TimelineFreezeCommands => {
   const [running, setRunning] = createSignal<ReadonlySet<string>>(new Set<string>())
   const refreezing = new Set<string>()
@@ -64,7 +74,7 @@ export const createTimelineFreezeCommands = (input: {
     const controller = createFreezeController({
       projectId,
       userId: input.userId(),
-      project: local ? { kind: 'local' } : { kind: 'cloud', port: cloudPort(projectId) },
+      project: freezeProjectOf(projectId),
       exportService: input.exportService,
       runtime: input.runtime,
       manualVstOverrideActive: input.manualVstOverrideActive,
@@ -144,6 +154,33 @@ export const createTimelineFreezeCommands = (input: {
     }
   }
 
+  const confirmFlatten = (trackId: string) => {
+    const projectId = input.projectId()
+
+    input.showDialog({
+      title: 'Flatten Track',
+      message: 'The track keeps its frozen audio as ordinary audio clips. Its devices, instrument, arpeggiator, device automation and plug-ins are removed. You can undo this with Edit > Undo.',
+      action: {
+        label: 'Flatten',
+        busyLabel: 'Flattening…',
+        onAction: async () => {
+          const outcome = await flattenTrack({
+            projectId,
+            project: freezeProjectOf(projectId),
+            trackId,
+            bpm: input.bpm(),
+            readTrack: async (id) => isLocalId('project', projectId) ? readLocalFrozenTrack(projectId, id) : input.tracks().find((track) => track.id === id),
+            refreshTimeline: input.refreshLocalTimeline,
+            pushHistory: input.pushHistory,
+          })
+
+          if (outcome.type === 'flattened') input.showDialog(null)
+          else input.notify('Flatten Track', outcome.message)
+        },
+      },
+    })
+  }
+
   return {
     forTrack: (trackId) => {
       const track = trackId === undefined ? undefined : input.tracks().find((candidate) => candidate.id === trackId)
@@ -169,10 +206,32 @@ export const createTimelineFreezeCommands = (input: {
 
       const refreezeReason = () => reasonNow() ?? (track ? eligibilityReason(track) : undefined)
 
+      const flattenReason = () => !track
+        ? 'Select a track first.'
+        : !input.canWriteTrack(track.id)
+          ? 'You cannot edit this track.'
+          : running().has(track.id)
+            ? 'This track is busy.'
+            : track.freeze
+              ? undefined
+              : flattenRefusalMessage('not-frozen')
+
       return {
         label,
         get reason() {
           return reasonNow()
+        },
+        flatten: {
+          label: 'Flatten Track' as const,
+          get reason() {
+            return flattenReason()
+          },
+          run: () => {
+            const reason = flattenReason()
+
+            if (!track || reason) input.notify('Flatten Track', reason ?? 'Select a track first.')
+            else confirmFlatten(track.id)
+          },
         },
         run: () => {
           const reason = reasonNow()

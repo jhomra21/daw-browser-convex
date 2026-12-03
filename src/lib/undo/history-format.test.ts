@@ -78,6 +78,33 @@ const entryOfEveryType = (): EntryOfEveryType => {
     'automation-envelope-change': { type: 'automation-envelope-change', projectId, data: { before: null, after: envelope } },
     'midi-mapping-change': { type: 'midi-mapping-change', projectId, data: { before: mapping, after: { ...mapping, outputMin: 1, outputMax: 0 } } },
     'track-freeze-change': { type: 'track-freeze-change', projectId, data: { trackRef: 'track-1', before: null, after: makeFreeze({ trackId: 'track-1' }) } },
+    'track-flatten-cloud': {
+      type: 'track-flatten-cloud',
+      projectId,
+      data: {
+        trackRef: 'track-1',
+        freezeId: 'freeze-1',
+        clips: [{ id: 'clip-1', name: 'Keys', color: 'clip-midi', startSec: 0, duration: 4, bufferOffsetSec: 2, sourceAssetKey: 'asset-1', audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 120 } }],
+        before: {
+          trackKind: 'instrument',
+          freeze: { freezeId: 'freeze-1', startedBy: 'user', createdAt: 1, clipWindows: [{ clipKey: 'clip-1', windowId: 'w1' }] },
+          clips: [{ oldId: 'clip-1', ownerUserId: 'user', row: { projectId, startSec: 0, duration: 4 } }],
+          effects: [],
+          envelopes: [],
+          sidechains: [],
+          assetKinds: [{ assetKey: 'asset-1', sourceKind: 'freeze' }],
+        },
+      },
+    },
+    'track-flatten': {
+      type: 'track-flatten',
+      projectId,
+      data: {
+        trackRef: 'track-1',
+        before: { rows: [{ kind: 'track-freeze', id: 'track-1', value: { id: 'freeze-1' }, updatedAt: 1 }], assetKinds: [{ id: 'asset-1', sourceKind: 'freeze' }] },
+        after: { rows: [{ kind: 'clip', id: 'clip-1:freeze-tail', value: { id: 'clip-1:freeze-tail' }, updatedAt: 2 }], assetKinds: [{ id: 'asset-1', sourceKind: 'recording' }] },
+      },
+    },
   }
 }
 

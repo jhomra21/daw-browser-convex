@@ -10,6 +10,7 @@ import { editProject, requireProjectRow } from "./projectRows";
 import { enqueueR2DeleteRows } from "./r2Deletes";
 import { deleteSampleRow, findSampleRow } from "./sampleRows";
 import { readTrackFreezeFingerprints } from "./trackFreezeFingerprints";
+import { flattenClipValidator, flattenSnapshotValidator, flattenTrackRows, restoreFlattenedRows } from "./trackFlatten";
 import { trackFreezeRenderedWithValidator, trackFreezeSegmentValidator, trackFreezeWindowValidator } from "./validators";
 
 /** A render that outlives its lease can still commit while nobody has replaced its row; a new begin may replace it. */
@@ -292,5 +293,49 @@ export const unfreeze = mutation({
     });
 
     return { unfrozen: true };
+  },
+});
+
+/**
+ * Flatten Track: the frozen audio becomes the track's ordinary clips and every device goes, in one project edit. Refused when the freeze is not
+ * the one the caller read or its locked inputs changed since. Returns what it removed, for the undo that puts it back.
+ */
+export const flatten = mutation({
+  args: { projectId: v.string(), trackId: v.string(), freezeId: v.string(), clips: v.array(flattenClipValidator) },
+  handler: async (ctx, { projectId, trackId, freezeId, clips }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
+    const track = await readTrackRow(ctx, projectId, trackId);
+    const freeze = await readFreezeRow(ctx, track._id);
+
+    if (!freeze || freeze.state !== "frozen" || freeze.freezeId !== freezeId) fail("validation", "This track is not frozen with the freeze you flattened. Reload the project and try again.");
+
+    if (!freeze.renderedWith) throw new Error("Frozen row has no render settings.");
+
+    const fingerprints = await readTrackFreezeFingerprints(ctx, track, { sampleRate: freeze.renderedWith.sampleRate, tail: freeze.renderedWith.tail });
+
+    if (fingerprints.lockedInputsFingerprint !== freeze.lockedInputsFingerprint) fail("revision-conflict", "The track changed since it was frozen. Unfreeze and freeze it again, then flatten.");
+
+    const { value } = await editProject(ctx, projectId, async () => ({ changed: true, value: await flattenTrackRows(ctx, { userId, track, freeze, clips }) }));
+
+    return { before: value };
+  },
+});
+
+/** Undo of a flatten: puts back the clips, devices, automation, sidechain routes, freeze and freeze file kind the flatten removed. */
+export const unflatten = mutation({
+  args: { projectId: v.string(), trackId: v.string(), before: flattenSnapshotValidator },
+  handler: async (ctx, { projectId, trackId, before }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
+    const track = await readTrackRow(ctx, projectId, trackId);
+
+    await editProject(ctx, projectId, async () => {
+      await restoreFlattenedRows(ctx, { userId, track, before });
+
+      return { changed: true };
+    });
+
+    return { restored: true };
   },
 });

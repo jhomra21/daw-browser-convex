@@ -2,6 +2,7 @@ import { buildLocalClip } from '~/lib/clip-create'
 import { normalizeTrackRouting } from '@daw-browser/timeline-core/track-routing'
 import { assertDefined, collectTrackDescendantIds } from '@daw-browser/shared'
 import { createLocalTrack } from '~/lib/tracks'
+import { setLocalTrackFreeze } from '~/lib/freeze/local-track-freeze-store'
 import type { Track, TrackRouting } from '@daw-browser/timeline-core/types'
 
 import { buildHistoryRefIndex, resolveRemovedTrackId, resolveStoredTrackId, resolveTrackId, resolveTrackRoutingSnapshot } from './refs'
@@ -316,6 +317,9 @@ export async function applyTrackDeleteEntry(
     }
 
     await persistHistorySidechainRoutes(deps, entry.data.sidechainRoutes)
+
+    // Last: the freeze record locks devices and clips, and it names the clips by their history refs. Cloud freeze rows are not restored here.
+    if (entry.data.freeze && isLocalHistoryProject(deps)) await setLocalTrackFreeze(deps.projectId, { ...entry.data.freeze, trackId: newTrackId })
   } catch (error) {
     if (createdTrack) {
       await removeHistoryTrackOrThrow(deps, newTrackId, 'Failed to roll back track during track-delete undo')

@@ -29,6 +29,13 @@ const isBoolean = (value: JsonValue): value is boolean => isJsonBoolean(value)
 const isScope = (value: JsonValue) => value === 'shared' || value === 'local'
 const isAudioWarp = (value: JsonValue) => normalizeAudioWarp(value) !== undefined
 
+const isStoredRow = (value: JsonValue) => isJsonObject(value) && isString(value.kind) && isString(value.id) && isNumber(value.updatedAt) && value.value !== undefined
+const isAssetKind = (value: JsonValue) => isJsonObject(value) && isString(value.id) && ['upload', 'url', 'recording', 'freeze'].includes(String(value.sourceKind))
+
+const isTrackFlattenState = (value: JsonValue) => isJsonObject(value)
+  && Array.isArray(value.rows) && value.rows.every(isStoredRow)
+  && Array.isArray(value.assetKinds) && value.assetKinds.every(isAssetKind)
+
 const isClipFades = (value: JsonValue) => isJsonObject(value)
   && isNumber(value.fadeInSec)
   && isNumber(value.fadeOutSec)
@@ -254,6 +261,7 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
       && data.clips.every(isClipSnapshot)
       && (data.automation === undefined || (Array.isArray(data.automation) && data.automation.every(isAutomationEnvelope)))
       && (data.sidechainRoutes === undefined || (Array.isArray(data.sidechainRoutes) && data.sidechainRoutes.every(isSidechainRouteSnapshot)))
+      && (data.freeze === undefined || parseTrackFreeze(data.freeze) !== undefined)
       && (data.recreatedTrackId === undefined || isString(data.recreatedTrackId)),
   },
   'track-volume': {
@@ -331,6 +339,12 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
     validate: (data) => (data.before === null || projectMidiMappingSchema.safeParse(data.before).success)
       && (data.after === null || projectMidiMappingSchema.safeParse(data.after).success)
       && (data.before !== null || data.after !== null),
+  },
+  'track-flatten-cloud': {
+    validate: (data) => isString(data.trackRef) && isString(data.freezeId) && Array.isArray(data.clips) && data.clips.every(isJsonObject) && isJsonObject(data.before),
+  },
+  'track-flatten': {
+    validate: (data) => isString(data.trackRef) && isTrackFlattenState(data.before) && isTrackFlattenState(data.after),
   },
   'track-freeze-change': {
     validate: (data) => isString(data.trackRef)

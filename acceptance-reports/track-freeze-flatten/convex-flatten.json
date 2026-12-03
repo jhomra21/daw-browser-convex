@@ -1,0 +1,21 @@
+{
+  "suite": "convex/trackFlatten.integration.test.ts",
+  "entries": [
+    {
+      "mode": "refusals",
+      "outcome": "not-frozen, wrong freeze, viewer, foreign asset and stale write nothing"
+    },
+    {
+      "mode": "flatten",
+      "outcome": "clips, devices, automation, sidechain, mixer, asset kind as expected"
+    },
+    {
+      "mode": "flatten-twice",
+      "outcome": "refused"
+    },
+    {
+      "mode": "undo-redo",
+      "outcome": "rows restored, freeze keyed to new clip ids, replayed undo refused, redo flattens again"
+    }
+  ]
+}

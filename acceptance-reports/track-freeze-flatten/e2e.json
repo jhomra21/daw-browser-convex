@@ -1,0 +1,90 @@
+{
+  "local": {
+    "sameAtFreezeBpm": {
+      "label": "flattened at 120 bpm vs frozen at 120 bpm",
+      "referenceSha256": "43c63869691bb8671f2dda37fa3abb8eef80b1c84bb9221332d374b4ce740c7b",
+      "candidateSha256": "43c63869691bb8671f2dda37fa3abb8eef80b1c84bb9221332d374b4ce740c7b",
+      "frames": 1512000,
+      "nullResidualDb": -240,
+      "peak": 1.037348747253418,
+      "rms": 0.06354332598653713,
+      "residualPeak": 0
+    },
+    "sameAtOtherBpm": {
+      "label": "flattened at 90 bpm vs frozen at 90 bpm",
+      "referenceSha256": "0fbf6f233104a8fe821ab282d06374727d6bb6a66e286b88b0bcfdbef4c169c6",
+      "candidateSha256": "0fbf6f233104a8fe821ab282d06374727d6bb6a66e286b88b0bcfdbef4c169c6",
+      "frames": 1512000,
+      "nullResidualDb": -240,
+      "peak": 1.037348747253418,
+      "rms": 0.06028220229187749,
+      "residualPeak": 0
+    },
+    "flattenedAt120PlayedAt90": {
+      "label": "flattened at 120 bpm, played at 90 bpm, vs frozen at 90 bpm (reported, not asserted)",
+      "referenceSha256": "0fbf6f233104a8fe821ab282d06374727d6bb6a66e286b88b0bcfdbef4c169c6",
+      "candidateSha256": "af862e9698c7476161c3eaa3599a4a04a43e4648eea26c378e220b8fcec842f1",
+      "frames": 1512000,
+      "nullResidualDb": -11.827046193685804,
+      "peak": 1.037348747253418,
+      "rms": 0.06223922644660114,
+      "residualPeak": 0.6822770833969116
+    },
+    "undo": {
+      "at120Sha256": "43c63869691bb8671f2dda37fa3abb8eef80b1c84bb9221332d374b4ce740c7b",
+      "frozenAt120Sha256": "43c63869691bb8671f2dda37fa3abb8eef80b1c84bb9221332d374b4ce740c7b",
+      "at90Sha256": "0fbf6f233104a8fe821ab282d06374727d6bb6a66e286b88b0bcfdbef4c169c6",
+      "frozenAt90Sha256": "0fbf6f233104a8fe821ab282d06374727d6bb6a66e286b88b0bcfdbef4c169c6",
+      "equal": true
+    },
+    "redo": {
+      "at90Sha256": "0fbf6f233104a8fe821ab282d06374727d6bb6a66e286b88b0bcfdbef4c169c6",
+      "flattenedAt90Sha256": "0fbf6f233104a8fe821ab282d06374727d6bb6a66e286b88b0bcfdbef4c169c6",
+      "equal": true
+    }
+  },
+  "cloud": {
+    "sameAtFreezeBpm": {
+      "label": "flattened at 120 bpm vs frozen at 120 bpm",
+      "referenceSha256": "4b9d5563b892f97d1796327fe1f2922fd2beebc50ea8ca4141a467ccfc6aee64",
+      "candidateSha256": "4b9d5563b892f97d1796327fe1f2922fd2beebc50ea8ca4141a467ccfc6aee64",
+      "frames": 1512000,
+      "nullResidualDb": -240,
+      "peak": 0.740963339805603,
+      "rms": 0.04538808977581472,
+      "residualPeak": 0
+    },
+    "sameAtOtherBpm": {
+      "label": "flattened at 90 bpm vs frozen at 90 bpm",
+      "referenceSha256": "ed6fc80e6530a61caf236b4e8a3b86232439fa7057b433d1699de640ce044267",
+      "candidateSha256": "ed6fc80e6530a61caf236b4e8a3b86232439fa7057b433d1699de640ce044267",
+      "frames": 1512000,
+      "nullResidualDb": -240,
+      "peak": 0.740963339805603,
+      "rms": 0.04305871572446416,
+      "residualPeak": 0
+    },
+    "flattenedAt120PlayedAt90": {
+      "label": "flattened at 120 bpm, played at 90 bpm, vs frozen at 90 bpm (reported, not asserted)",
+      "referenceSha256": "ed6fc80e6530a61caf236b4e8a3b86232439fa7057b433d1699de640ce044267",
+      "candidateSha256": "a374c0361ed5fc85950e9e41a5063877966e63a72cd35a66d75718f09f30685d",
+      "frames": 1512000,
+      "nullResidualDb": -11.827046196647462,
+      "peak": 0.740963339805603,
+      "rms": 0.04445659011326651,
+      "residualPeak": 0.4873407483100891
+    },
+    "undo": {
+      "at120Sha256": "4b9d5563b892f97d1796327fe1f2922fd2beebc50ea8ca4141a467ccfc6aee64",
+      "frozenAt120Sha256": "4b9d5563b892f97d1796327fe1f2922fd2beebc50ea8ca4141a467ccfc6aee64",
+      "at90Sha256": "ed6fc80e6530a61caf236b4e8a3b86232439fa7057b433d1699de640ce044267",
+      "frozenAt90Sha256": "ed6fc80e6530a61caf236b4e8a3b86232439fa7057b433d1699de640ce044267",
+      "equal": true
+    },
+    "redo": {
+      "at90Sha256": "ed6fc80e6530a61caf236b4e8a3b86232439fa7057b433d1699de640ce044267",
+      "flattenedAt90Sha256": "ed6fc80e6530a61caf236b4e8a3b86232439fa7057b433d1699de640ce044267",
+      "equal": true
+    }
+  }
+}

@@ -168,11 +168,12 @@ export const fitPortableStartupHorizon = (input: {
   signal?: AbortSignal
 }) => {
   const pageFrames = portableWasmPagedPageFrames
-  const requestedFrames = Math.max(pageFrames, Math.round(input.requestedHorizonSec * input.sampleRateHz))
+  const requestedFrames = Math.round(input.requestedHorizonSec * input.sampleRateHz)
 
+  // A window the event limit cut below a page is tried as it is: it only holds fewer sources.
   for (
     let horizonFrames = requestedFrames;
-    horizonFrames >= pageFrames;
+    horizonFrames >= pageFrames || horizonFrames === requestedFrames;
     horizonFrames -= pageFrames
   ) {
     input.signal?.throwIfAborted()
@@ -646,7 +647,7 @@ export const fitPagedWindow = async (input: {
 } | "refused" | "no-fit"> => {
   const { isNew } = input
 
-  for (let horizonSec = input.horizonSec; horizonSec >= input.pageSec; horizonSec -= input.pageSec) {
+  for (let horizonSec = input.horizonSec; horizonSec >= input.pageSec || horizonSec === input.horizonSec; horizonSec -= input.pageSec) {
     const candidate = input.compile(horizonSec)
 
     if (!candidate) return "refused"

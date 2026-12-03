@@ -20,7 +20,7 @@
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
    "src/hooks/useTimelinePlayback.ts": "b75bb7fd9055c0ea6b93e7c5a8cb22abed14c74a46dc6d914ccfbb419b757baf",
    "src/lib/desktop/native-playback-controller.test.ts": "ac018589acef27bc657a08efb2c3b909d18ca2000df3cc8d9371f673e4d2a2ea",
-   "src/hooks/useTimelinePlayback.test.ts": "c559bff746cb73dc9e2e4ad6266d08f8a638cc471da3c8a41de5a65fca76fb36",
+   "src/hooks/useTimelinePlayback.test.ts": "ad1e2725074d6debe590f0f666b30bb27e735c241b390e7108caf77a9813c9f4",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts": "87fc943ad3159603cc300de5797ccebf556d45eef2489b24022e540766147c6b",
    "tools/acceptance/ae-08-processor-state-fuzz-host.ts": "13e168d8424d5167a9b4b00d272b15826ad1a33417478ff3d28dab6c8c7f7f56",
    "src/components/timeline/create-timeline-effect-commit.ts": "d484104548d68392c418cb02098eebbfc0880cb18e65d3cee92fd57a557beef9",
@@ -40,14 +40,14 @@
    "src/components/timeline/create-persisted-effect-state.ts": "200343a8ef20a412aabdef8c0e8c057cb9e96b0b42db9487e337448de800628d",
    "src/components/timeline/create-effects-panel-state.ts": "f1990bb6bded6a7427950613105b139416d9ed55e98115f72b9858799359595d",
    "src/components/timeline/create-effects-panel-controller.ts": "91c61ab86293341896c946a8f2f32b83e1d360ebdd49f68583b7a21d24d93fb0",
-   "src/lib/portable-browser-playback-controller.ts": "34917a0c56fb75c3afd6b708947f7809a2fd2fe176456a671ca430e4c4ddff33",
+   "src/lib/portable-browser-playback-controller.ts": "f4ba87ecc449490a14f41ee11ecaeddb6945934cd21043d0f59edb2a552a18da",
    "src/components/effects/Sampler.tsx": "b5cb0a940c6d1a9068d01aa31d106ec7366a7c815735d1753f4792a51a1c4542",
    "src/components/effects/Granular.tsx": "bd2801912870b4edcca02e4b6dff6343f1ce5b5897a8802d870b8a0f8e8b5aed",
    "src/lib/when-number.ts": "3e57f1361e8651d60c0be138c61db9577c7179f689b0b47607770536e6eb44e5",
    "tools/acceptance/device-control-cost.browser-runtime.tsx": "a8a9861f9a3786ecb198fb33a0adb2aa620f398c0dda5d8833ed01abc8de0d7d",
    "tools/acceptance/device-control-cost.ts": "ab97ddaff19cee82638c77af7393e6a3ddc914ce4b636de730fee18b57257bd0",
    "src/hooks/useEffectsPanelAudioSync.test.ts": "a25fe1396f872e925d453b88945463ef1ee73d4b9f7d34a1b2fe4a4c6b243c5f",
-   "src/lib/portable-browser-playback-controller.test.ts": "6350dce9b7bbc4eda7d5900f629aa62dbef738d6f25dbd2ffeb2281c1ddd9daf",
+   "src/lib/portable-browser-playback-controller.test.ts": "61c2b29089ed0f7d434093821d4c30210d2e20589ab4ad7d5c6ccc3027d1e109",
    "src/components/timeline/create-persisted-effect-state.test.ts": "4015e82cc121cb819afb990b2078c06ca996e0732fcb9184592f324682c5eead",
    "src/components/timeline/create-effects-panel-audio-effects-state.test.ts": "0da64041beda5de695b159d1652f3359119aff52097923a45ebc744adc8e3708",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "5045900881758bd5b4452eb3ded47af4b20cafed3043c072af24404d04eb583e",
@@ -2072,7 +2072,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 185,
+     "pass": 192,
      "skip": 0,
      "fail": 0
     },
@@ -2873,7 +2873,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 466,
+     "pass": 473,
      "skip": 3,
      "fail": 0
     },
@@ -35053,7 +35053,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -35231,7 +35231,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 182,
+      "pass": 189,
       "skip": 0,
       "fail": 3
      },
@@ -41315,7 +41315,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -41445,7 +41445,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 170,
+      "pass": 177,
       "skip": 0,
       "fail": 15
      },
@@ -41575,7 +41575,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -41708,7 +41708,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 165,
+      "pass": 172,
       "skip": 0,
       "fail": 20
      },
@@ -41843,7 +41843,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -41972,7 +41972,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 183,
+      "pass": 190,
       "skip": 0,
       "fail": 2
      },
@@ -42214,7 +42214,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -42344,7 +42344,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 178,
+      "pass": 185,
       "skip": 0,
       "fail": 7
      },
@@ -46484,7 +46484,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -46667,7 +46667,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 180,
+      "pass": 187,
       "skip": 0,
       "fail": 5
      },
@@ -46846,7 +46846,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -46971,7 +46971,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 183,
+      "pass": 190,
       "skip": 0,
       "fail": 2
      },
@@ -47084,7 +47084,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -47278,9 +47278,9 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 141,
+      "pass": 147,
       "skip": 0,
-      "fail": 44
+      "fail": 45
      },
      "fails": [
       "B6f5 D6 an adoption during portable recording keeps the take and its capture blocks continuous",
@@ -47326,7 +47326,8 @@
       "W-C9-track-6 a track added and then deleted on a paused session is adopted in place with the seam at the position",
       "W-C9-track-7 a track added or deleted where a latency-bearing effect gives routes a delay is adopted with one publish",
       "W-C9-track-R a track added and deleted during a take is adopted and the take goes on",
-      "W-FB-1 a refused publish and uncarried content answer failed, a missing fingerprint answers unavailable, never a rebuild"
+      "W-FB-1 a refused publish and uncarried content answer failed, a missing fingerprint answers unavailable, never a rebuild",
+      "removing an instrument lane returns its parameter to the knob value at the adoption seam, in the worklet"
      ],
      "fuzz": null,
      "rejection": null,
@@ -47534,7 +47535,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -47658,7 +47659,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 184,
+      "pass": 191,
       "skip": 0,
       "fail": 1
      },
@@ -49586,7 +49587,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -49711,7 +49712,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 179,
+      "pass": 186,
       "skip": 0,
       "fail": 6
      },
@@ -49828,7 +49829,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 185,
+      "pass": 192,
       "skip": 0,
       "fail": 0
      },
@@ -49953,9 +49954,9 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 168,
+      "pass": 174,
       "skip": 0,
-      "fail": 17
+      "fail": 18
      },
      "fails": [
       "B6f5 D6 an adoption during portable recording keeps the take and its capture blocks continuous",
@@ -49974,7 +49975,8 @@
       "W-C9-warp-2 a publish that answers late is retried on the Stretch artifact the first attempt prepared, which nothing prepares again",
       "W-C9-warp-4 warp turned on or off while playing swaps the ordinary asset and the Stretch artifact at the seam",
       "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
-      "W-F20e toggling the loop while playing keeps the session, continues linearly and keeps a passed loop off"
+      "W-F20e toggling the loop while playing keeps the session, continues linearly and keeps a passed loop off",
+      "W-R7 an adoption that shortens the window while recording does not make the refresh schedule a source twice"
      ],
      "fuzz": null,
      "rejection": null,

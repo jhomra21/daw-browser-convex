@@ -18,6 +18,9 @@ import {
   createDefaultSynthParams,
   createDefaultUtilityParams,
   mergeSynthParams,
+  automationTargetKey,
+  synthAutomationKey,
+  type AutomationEnvelope,
   type DrumRackPadSample,
   type SamplerZone,
   type SynthParamsUpdate,
@@ -26,7 +29,7 @@ import {
 } from '@daw-browser/shared'
 import { resolveLiveMixerGraph } from '@daw-browser/audio-engine/live-mixer-runtime'
 import { compilePortableSynthState } from '@daw-browser/audio-engine/mixer/graph-contract'
-import type { PortableFrameSchedule } from '@daw-browser/audio-engine/portable-frame-scheduling'
+import type { PortableFrameSchedule, PortableFrameScheduleEvent } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import {
   portableWasmPagedMaxChannels,
   portableWasmPagedPageFrames,
@@ -34,7 +37,7 @@ import {
   type PortableWasmControlMessage,
   type PortableWasmStatusMessage,
 } from '@daw-browser/audio-engine/portable-wasm-protocol'
-import { audioCoreContractVersion } from '@daw-browser/audio-core-contract'
+import { audioCoreContractVersion, synthParameterRegistry } from '@daw-browser/audio-core-contract'
 import {
   audioCoreWasmAbiVersion,
   audioCoreWasmArtifactVersion,
@@ -43,6 +46,9 @@ import {
 import type { PortableWasmBackendSelection, PortableWasmPlaybackSession } from '@daw-browser/audio-engine/wasm-audio-worklet-backend'
 import { portableWasmPagedPreparationCount } from '@daw-browser/audio-engine/wasm-audio-worklet-backend'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { rms } from '../../tools/effects-harness/dsp'
+import { instruments } from '../../tools/effects-harness/instruments'
+import { renderInstrument } from '../../tools/effects-harness/render-instrument'
 import type { LivePlaybackSnapshot, LivePlaybackTransport } from '~/lib/live-playback-snapshot'
 import { createPortableBrowserPlaybackController, type PortableAdoptionResult } from '~/lib/portable-browser-playback-controller'
 
@@ -1879,7 +1885,7 @@ test('P1 a live Synth drag is heard once per frame and its release does not rebu
     expect(await f.apply(f.edit(current))).toBe('applied')
     await f.announce('synth', current)
     expect({ batches: f.batches.length, rebuilds: f.rebuilds(), graphs: f.graphs.length })
-      .toEqual({ batches: 21, rebuilds: 0, graphs: 1 })
+      .toEqual({ batches: 20, rebuilds: 0, graphs: 1 })
     expect(f.controller.preparedInstrument('synth')).toEqual(current)
   } finally { f.controller.dispose() }
 })
@@ -1895,7 +1901,7 @@ test('P1 live then non-live Synth edits in one gesture keep the last live state 
 
     for (const instrument of [p1Synth(p1Initial, { filter: { frequencyHz: 1500 } }), live, structural, after]) results.push(await f.apply(f.edit(instrument)))
     expect({ results, batches: f.batches.length, rebuilds: f.rebuilds(), prepared: f.controller.preparedInstrument('synth') })
-      .toEqual({ results: ['applied', 'applied', 'applied', 'applied'], batches: 4, rebuilds: 0, prepared: live })
+      .toEqual({ results: ['applied', 'applied', 'applied', 'applied'], batches: 3, rebuilds: 0, prepared: live })
     expect(await f.apply(f.edit(after))).toBe('applied')
     await f.announce('synth', after)
     expect(await f.controller.adoptSchedule(noLoop)).toBe('adopted')
@@ -1933,7 +1939,7 @@ const p1Sampled: P1Sampled[] = [{
   replacement: { kind: 'sampler', instanceId: 'sampler:1', params: createDefaultSamplerParams() },
 }]
 
-// What a batch of live events sets one knob to: a frame carries every continuous value, so the knob is found by its core target.
+// What a batch of live events sets one knob to, found by its core target. A frame carries the knobs it moved; a release that moves none sends nothing.
 const p1Sent = (batch: readonly { note: number; value: number }[] | undefined, target: number) => batch?.find(event => event.note === target)?.value
 
 const p1Published = (f: Awaited<ReturnType<typeof p1Fixture>>, parameterId: string) => {
@@ -1972,7 +1978,7 @@ for (const k of p1Sampled) {
       expect(await f.apply(f.edit(current))).toBe('applied')
       await f.announce('synth', current)
       expect({ frames: frames.every(count => count === 1), batches: f.batches.length, rebuilds: f.rebuilds(), graphs: f.graphs.length })
-        .toEqual({ frames: true, batches: 21, rebuilds: 0, graphs: 1 })
+        .toEqual({ frames: true, batches: 20, rebuilds: 0, graphs: 1 })
       expect(f.controller.preparedInstrument('synth')).toEqual(current)
     } finally { f.controller.dispose() }
   })
@@ -2789,8 +2795,8 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; clipSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
-  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0 }
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [] }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
   const publishes: B6f5Publish[] = []
@@ -2815,7 +2821,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
     const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer() }] : []
 
     return { ...base, snapshot: { ...base.snapshot, bpm: state.bpm, transport, tracks, assets,
-      mixer: { ...base.snapshot.mixer, graph: resolveLiveMixerGraph(tracks, base.snapshot.mixer.fx.trackFx) } } }
+      mixer: { ...base.snapshot.mixer, graph: resolveLiveMixerGraph(tracks, base.snapshot.mixer.fx.trackFx), automationEnvelopes: state.automation } } }
   }
 
   const controller = createPortableBrowserPlaybackController({
@@ -3050,11 +3056,11 @@ test('W-E5-11 a tempo edit that makes the window exceed the install limit shrink
 
   try {
     expect(await f.controller.start(f.transport)).toBe('started')
-    f.state.bpm = 100
+    f.state.bpm = 240
     const result = await f.adopt(f.noLoop)
     const installed = f.installs.at(-1)
-    expect({ result, firstOverLimit: (f.installs[0]?.events.length ?? 0) > 256, lastFits: (installed?.events.length ?? 0) <= 256, rangeShrunk: (installed?.events.length ?? 0) > 100 })
-      .toEqual({ result: 'adopted', firstOverLimit: true, lastFits: true, rangeShrunk: true })
+    expect({ result, firstFits: (f.installs[0]?.events.length ?? 0) <= 256, lastFits: (installed?.events.length ?? 0) <= 256, rangeShrunk: (installed?.events.length ?? 0) > 100 })
+      .toEqual({ result: 'adopted', firstFits: true, lastFits: true, rangeShrunk: true })
   } finally { f.controller.dispose() }
 })
 
@@ -3750,7 +3756,7 @@ test('W-R7 an adoption that shortens the window while recording does not make th
     f.position(20_000, 1, 1)
     f.state.notes = [...dense.slice(1), w8Note('extra', 3, 0.5)]
     const adopted = await f.adopt(f.noLoop)
-    f.position(300_000, 1, 2)
+    f.position(576_000, 1, 2)
     const refresh = await f.controller.refreshSchedule()
     expect({ adopted, refresh, faults: f.faults,
       audioSources: f.scheduledSources.at(-1)?.filter((source) => source.startFrame === 960_000).length })
@@ -5128,5 +5134,201 @@ test('a forced release drops a live note whose note-on has not been sent yet', a
     await Bun.sleep(0)
     await Bun.sleep(0)
     expect(f.flat()).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+// The worklet refuses a schedule of more than 256 events (installSchedule in daw-portable-audio-core-host-v2.js), so every
+// schedule the controller installs, at startup and at each refill, has to fit that.
+const workletScheduleLimit = 256
+
+const budgetCompilation = (input: { noteSeconds: number; rampSeconds?: number }) => {
+  const base = compilation()
+  const sixteenths = Math.round(input.noteSeconds * 8)
+
+  const dense: RuntimeTrack = {
+    ...track,
+    clips: [{ ...track.clips[0], duration: input.noteSeconds, midi: { wave: 'sine', cc: [], mappings: [],
+      notes: Array.from({ length: sixteenths }, (_, index) => ({ id: `n${index}`, beat: index / 4, length: 0.2, pitch: 84 + index % 12, velocity: 0.8 })) } }],
+  }
+
+  const envelope: AutomationEnvelope[] = input.rampSeconds === undefined ? [] : [{
+    id: 'lane', projectId: 'project', target: { kind: 'track', trackId: 'synth' }, updatedAt: 0, enabled: true,
+    parameterId: synthAutomationKey('synth', 'synth:1', 'filter.frequency'),
+    targetKey: automationTargetKey({ kind: 'track', trackId: 'synth' }, synthAutomationKey('synth', 'synth:1', 'filter.frequency')),
+    points: [{ id: 'a', timeSec: 0, value: 8_000, interpolation: 'linear' }, { id: 'b', timeSec: input.rampSeconds, value: 300, interpolation: 'linear' }],
+  }]
+
+  return { ...base, snapshot: { ...base.snapshot, tracks: [dense], mixer: { ...base.snapshot.mixer, graph: resolveLiveMixerGraph([dense], {}), automationEnvelopes: envelope } } }
+}
+
+const budgetFixture = (compiled: ReturnType<typeof budgetCompilation>) => {
+  const calls: string[] = []
+  const installed: PortableFrameSchedule[] = []
+  const faults: string[] = []
+
+  const session = createSession(calls, async (schedule) => {
+    installed.push(schedule)
+
+    if (schedule.events.length > workletScheduleLimit) throw new Error(`The worklet rejected ${schedule.events.length} schedule events.`)
+  })
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async (transport) => ({ ...compiled, snapshot: { ...compiled.snapshot, transport } }),
+    getAudioContext: () => context,
+    backend: { createPlaybackSession: async () => session },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  return { controller, session, installed, faults, transport: compiled.snapshot.transport }
+}
+
+test('a one-second Synth cutoff ramp starts browser playback inside the worklet schedule limit', async () => {
+  const f = budgetFixture(budgetCompilation({ noteSeconds: 1, rampSeconds: 1 }))
+
+  try {
+    expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
+    expect(f.installed.map((schedule) => schedule.events.length).every((count) => count <= workletScheduleLimit)).toBeTrue()
+  } finally { f.controller.dispose() }
+})
+
+test('thirty seconds of sixteenth notes start browser playback inside the worklet schedule limit', async () => {
+  const f = budgetFixture(budgetCompilation({ noteSeconds: 30 }))
+
+  try {
+    expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
+    expect(f.installed.map((schedule) => schedule.events.length).every((count) => count <= workletScheduleLimit)).toBeTrue()
+  } finally { f.controller.dispose() }
+})
+
+// The render harness plays one instrument node, named 'track'; these schedules carry only that instrument's events.
+const isInstrumentEvent = (event: PortableFrameScheduleEvent): event is Extract<PortableFrameScheduleEvent, { target: { kind: 'instrument' } }> =>
+  event.target.kind === 'instrument'
+
+const onHarnessTrack = (schedule: PortableFrameSchedule): PortableFrameSchedule => ({
+  ...schedule,
+  events: schedule.events.filter(isInstrumentEvent).map((event) => ({ ...event, target: { ...event.target, trackId: 'track' } })),
+})
+
+// Plays the controller through `seconds` of position reports, refilling as the transport would; returns how many refills it installed.
+const playThrough = async (f: ReturnType<typeof budgetFixture>, seconds: number) => {
+  let refills = 0
+
+  for (let step = 1; step <= seconds * 20; step++) {
+    const frame = step * 0.05 * context.sampleRate
+    f.session.emitPosition(frame, step)
+    const before = f.installed.length
+    expect(await f.controller.refreshSchedule(), f.faults.join('\n')).toBe('started')
+    refills += f.installed.length - before
+    expect(f.installed.at(-1)?.events.at(-1)?.frame ?? 0, `an installed schedule still reaches ahead of ${step * 0.05} s`).toBeGreaterThan(frame)
+  }
+
+  return refills
+}
+
+test('a long ramp over dense notes keeps playing through every refill, each inside the worklet schedule limit', async () => {
+  const f = budgetFixture(budgetCompilation({ noteSeconds: 20, rampSeconds: 5 }))
+
+  try {
+    expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
+    expect(await playThrough(f, 5)).toBeGreaterThan(3)
+    expect(f.installed.map((schedule) => schedule.events.length).every((count) => count <= workletScheduleLimit)).toBeTrue()
+    expect(f.faults).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+test('the refilled windows play the cutoff ramp in the worklet as one schedule would', async () => {
+  const rate = context.sampleRate
+  const f = budgetFixture(budgetCompilation({ noteSeconds: 20, rampSeconds: 5 }))
+
+  try {
+    expect(await f.controller.start(f.transport), f.faults.join('\n')).toBe('started')
+    await playThrough(f, 5)
+    const windows = f.installed
+    const synth = instruments.synth({ filter: { enabled: true, frequencyHz: 8_000, resonance: 0 }, oscillators: [{ wave: 'sawtooth', level: 1, detuneCents: 0 }, { enabled: false }], ampEnvelope: { attackSec: 0, decaySec: 0, sustain: 1, releaseSec: 0.05 } })
+    const frames = 5 * rate
+    const refilled = (await renderInstrument(synth, rate, { frames, notes: [], schedule: onHarnessTrack(windows[0] ?? expect.unreachable()).events, refills: windows.slice(1).map(onHarnessTrack) }))[0]
+
+    // The same project with no lane, rendered from the windows' own notes, is the reference the ramp must leave.
+    const flat = windows.map((schedule) => ({ ...schedule, events: schedule.events.filter((event) => event.type !== 'instrument-parameter') }))
+    const unautomated = (await renderInstrument(synth, rate, { frames, notes: [], schedule: onHarnessTrack(flat[0] ?? expect.unreachable()).events, refills: flat.slice(1).map(onHarnessTrack) }))[0]
+    const level = (signal: Float32Array, fromSec: number, toSec: number) => rms(signal, Math.round(fromSec * rate), Math.round(toSec * rate))
+
+    expect(level(unautomated, 4.5, 4.9)).toBeGreaterThan(0.01)
+    const kept = (fromSec: number, toSec: number) => level(refilled, fromSec, toSec) / level(unautomated, fromSec, toSec)
+
+    expect(kept(0.1, 0.4)).toBeGreaterThan(0.9)
+    expect(kept(2.4, 2.8)).toBeLessThan(kept(0.1, 0.4))
+    expect(kept(4.5, 4.9)).toBeLessThan(0.5 * kept(2.4, 2.8))
+  } finally { f.controller.dispose() }
+})
+
+const synthTarget = (id: string) => synthParameterRegistry.find((entry) => entry.id === id)?.target ?? expect.unreachable(`the Synth registry has no ${id}`)
+
+test('a live Synth knob gesture sends only the knob it moved', async () => {
+  const f = await p1Fixture()
+
+  try {
+    expect(await f.flush(f.edit(p1Synth(p1Initial, { filter: { frequencyHz: 1500 } })))).toMatchObject({ accepted: true })
+    expect(f.batches.map((batch) => batch.map((event) => event.note))).toEqual([[synthTarget('synth.filterCutoffHz')]])
+  } finally { f.controller.dispose() }
+})
+
+test('a live Synth knob gesture leaves the held automation of every other knob alone in the worklet', async () => {
+  const rate = 48_000
+  const f = await p1Fixture()
+
+  try {
+    expect(await f.flush(f.edit(p1Synth(p1Initial, { lfo: { frequencyHz: 7 } })))).toMatchObject({ accepted: true })
+    const state = f.graphs[0]?.nodes.find((node) => node.id === 'synth')?.instrument ?? expect.unreachable('the graph holds the Synth')
+    const target = { kind: 'instrument' as const, trackId: 'track' }
+
+    // A Volume lane holds the output at a tenth from the first frame, as a lane does, while one note plays.
+    const schedule: PortableFrameScheduleEvent[] = [
+      { frame: 0, sequence: 1, type: 'instrument-parameter', target, parameterTarget: synthTarget('synth.outputGain'), value: 0.1 },
+      { frame: 0, sequence: 2, type: 'note-on', target, noteId: 1, pitch: 60, velocity: 1 },
+    ]
+
+    const render = (parameters: readonly { frame: number; target: number; value: number }[]) =>
+      renderInstrument({ state, assets: [] }, rate, { frames: rate, notes: [], schedule, parameters }).then((planar) => planar[0])
+
+    const laneOnly = await render([])
+    const withGesture = await render((f.batches[0] ?? []).map((event) => ({ frame: 24_000, target: event.note, value: event.value })))
+
+    // The LFO is off, so its rate moves nothing audible; a Volume knob sent back to 1 would make the note ten times louder.
+    expect(rms(withGesture, 30_000, 47_000) / rms(laneOnly, 30_000, 47_000)).toBeCloseTo(1, 1)
+  } finally { f.controller.dispose() }
+})
+
+// A lane sets its target at every window; once the lane is gone nothing sets it again, and the core keeps the last value a
+// lane gave it. The adoption that drops the lane puts the target back at the knob's value, at the seam.
+test('removing an instrument lane returns its parameter to the knob value at the adoption seam, in the worklet', async () => {
+  const rate = 48_000
+  const key = synthAutomationKey('synth', 'synth:1', 'output.gain')
+
+  const lane: AutomationEnvelope = {
+    id: 'lane', projectId: 'project', target: { kind: 'track', trackId: 'synth' }, updatedAt: 0, enabled: true, parameterId: key,
+    targetKey: automationTargetKey({ kind: 'track', trackId: 'synth' }, key), points: [{ id: 'a', timeSec: 0, value: 0.1, interpolation: 'hold' }],
+  }
+
+  const f = await w8Fixture({ clipSec: 4, notes: [w8Note('held', 0, 8)], automation: [lane] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(24_000, 1, 1)
+    f.state.automation = []
+    expect(await f.adopt(f.noLoop)).toBe('adopted')
+    const [started, adopted] = [f.installs[0], f.installs.at(-1)]
+    const state = f.graphs[0]?.nodes.find((node) => node.id === 'synth')?.instrument ?? expect.unreachable('the graph holds the Synth')
+    const seam = adopted?.timeOrigin.frame ?? expect.unreachable('the adoption installs a schedule')
+    const toHarness = (schedule: PortableFrameSchedule | undefined) => onHarnessTrack(schedule ?? expect.unreachable('a schedule was installed'))
+    const withLane = toHarness(started)
+    const unautomated = { ...withLane, events: withLane.events.filter((event) => event.type !== 'instrument-parameter') }
+    const render = (first: PortableFrameSchedule) => renderInstrument({ state, assets: [] }, rate, { frames: 2 * rate, notes: [], schedule: first.events, refills: [toHarness(adopted)] }).then((planar) => planar[0])
+
+    const after = (signal: Float32Array) => rms(signal, seam + 12_000, 2 * rate)
+    const ratio = after(await render(withLane)) / after(await render(unautomated))
+
+    expect(ratio).toBeCloseTo(1, 1)
   } finally { f.controller.dispose() }
 })

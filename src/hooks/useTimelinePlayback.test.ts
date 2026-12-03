@@ -16,6 +16,7 @@ import { createPendingWorkOwner } from './useEffectsPanelAudioSync'
 import { createSamplerBufferSync } from '~/lib/sampler-buffer-sync'
 import { awaitCompileInstruments, compileEffectsProjection, createApplyPortableProcessor, createInstrumentPlaybackChange, createMixedReorderCommitted, createSyncPlaybackBackend } from '~/components/timeline/timeline-playback-wiring'
 import { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
+import { instrumentLiveParameters } from '@daw-browser/audio-engine/instrument-live-state'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
 import { nativePlaybackFaultText, type NativePlaybackFault } from '~/lib/desktop/native-playback-controller'
 import { addInstanceLimit, clearInstanceLimits, clearVstInstanceFailures, instanceLimit, vstInstanceFailed } from '~/lib/desktop/vst-instance-failures'
@@ -7844,7 +7845,7 @@ type B6f5Session = { createdSeq: number; closed: boolean; graph: AudioCoreGraphS
   report: (frame: number) => void
   installedRevisions: number[]
   positions: { seq: number; sec: number; running: boolean }[]
-  proc: { seq: number; values: number[] }[]; inst: { seq: number; values: number[] }[] }
+  proc: { seq: number; values: number[] }[]; inst: { seq: number; events: { target: number; value: number }[] }[] }
 
 // `refusals`: the next adopting publishes the worklet rejects, a mechanism failure the controller retries.
 type B6f5World = { seq: number; refusals: number; sessions: B6f5Session[]; transportHold: B6fLiveHold
@@ -8076,7 +8077,17 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
 
     if (kind === 'proc-nonlive') return !changed(track.id, 'processorOrder')
 
-    if (kind === 'synth-live') return !changed(track.id, 'instrument') || liveTook(session.inst)
+    // The worklet plays its graph's instrument with the live events it took laid over it: that must be the desired one.
+    if (kind === 'synth-live') {
+      const played = node(track.id)?.instrument
+      const wanted = desired.nodes.find((entry) => entry.id === track.id)?.instrument
+
+      if (!played || !wanted) return false
+      const overlaid = new Map(session.inst.flatMap((batch) => batch.events).map((event) => [event.target, event.value]))
+
+      return Bun.deepEquals(instrumentLiveParameters(played).map(({ id, target, value }) => [id, overlaid.get(target) ?? value]),
+        instrumentLiveParameters(wanted).map(({ id, value }) => [id, value]))
+    }
 
     if (kind === 'synth-nonlive') return !changed(track.id, 'instrument')
 
@@ -8223,7 +8234,7 @@ const runB6f5 = async (body: (live: ReturnType<typeof mountB6f5>, world: B6f5Wor
           }
 
           if (message.type === 'instrument-parameters') {
-            session.inst.push({ seq: world.seq, values: message.events.map((event) => event.value) })
+            session.inst.push({ seq: world.seq, events: message.events.map((event) => ({ target: event.note, value: event.value })) })
             response = { version: portableWasmProtocolVersion, type: 'instrument-events-applied', requestId: message.requestId,
               revision: message.revision, epoch: message.epoch, sequence: message.sequence, result: 'applied' }
           }

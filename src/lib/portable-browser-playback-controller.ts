@@ -38,13 +38,13 @@ import {
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver"
 /* oxlint-disable eslint/no-restricted-imports -- the live-parameter rules stay in the desktop mapper until the batch that owns the certification-pinned playback files moves it */
 import { isLiveParameterChange, nativeBuiltInLiveStateCovered } from "~/lib/desktop/native-built-in-parameter-mapper"
-import { isLiveEventOnlyInstrumentChange } from "@daw-browser/audio-engine/instrument-live-state"
+import { instrumentLiveParameters, isLiveEventOnlyInstrumentChange, movedInstrumentParameters } from "@daw-browser/audio-engine/instrument-live-state"
 /* oxlint-enable eslint/no-restricted-imports */
 import {
   normalizeTrackInstrumentParams, parseJsonValue,
   type TrackInstrumentParams,
 } from "@daw-browser/shared"
-import { isPagedStretchAsset, resolveOrdinaryDescriptors, preparedSession } from "~/lib/portable-playback-assets"
+import { fitScheduleWindow, isPagedStretchAsset, maxScheduleEvents, minScheduleWindowSec, resolveOrdinaryDescriptors, preparedSession } from "~/lib/portable-playback-assets"
 import type { PortablePreparedStretch, PortableOrdinaryDescriptor } from "~/lib/portable-playback-assets"
 import { withAcceptedLiveInstrumentValues, withLiveContentOf, hasStretchClips, withSeamContentOf, onSharedTracks, onKeptEffects, inSessionOrder, keepsInstrumentVoices, reconcileAtSeam } from "~/lib/portable-snapshot-reconcile"
 import { requiredPagedPagePlan, pagedCapacityError, fitPortableStartupHorizon, registerGraphAsset, releasePreparations, preparePagedSources, withPreparations, ordinarySourcesOf, fitPagedWindow, replaceSourcesAtomically } from "~/lib/portable-paged-sources"
@@ -144,9 +144,6 @@ const initialPositionSegments = (transport: LivePlaybackTransport, sampleRateHz:
 type AdoptionLoop = Pick<LivePlaybackTransport, "loopEnabled" | "loopStartSec" | "loopEndSec">
 
 
-
-// The worklet rejects a schedule with more events than this.
-const maxScheduleEvents = 256
 
 const scheduleLeadSec = (horizonSec: number) => Math.min(5, Math.max(0.05, horizonSec * 0.25))
 
@@ -612,17 +609,17 @@ export const createPortableBrowserPlaybackController = (input: {
 
       if (cancelled()) return undefined
 
-      const prepared = preparedSession(
+      const { prepared, horizonSec: fittedHorizonSec } = fitScheduleWindow(input.scheduleHorizonSec ?? LIVE_SCHEDULE_HORIZON_SEC, (horizonSec) => preparedSession(
         compilation.snapshot,
         context.sampleRate,
         nextEpoch,
         safeProjectGeneration(projectGeneration),
-        input.scheduleHorizonSec ?? LIVE_SCHEDULE_HORIZON_SEC,
+        horizonSec,
         sourceFirstSequence,
         preparedStretchAssets,
         undefined,
         ordinaryDescriptors,
-      )
+      ))
 
       if (!prepared.supported) {
         reportUnavailable(prepared.reasons, runTransport)
@@ -664,7 +661,7 @@ export const createPortableBrowserPlaybackController = (input: {
           sampleRateHz: context.sampleRate,
           epoch: nextEpoch,
           projectGeneration: safeProjectGeneration(projectGeneration),
-          requestedHorizonSec: input.scheduleHorizonSec ?? LIVE_SCHEDULE_HORIZON_SEC,
+          requestedHorizonSec: fittedHorizonSec,
           sourceFirstSequence,
           preparedStretchAssets,
           ordinaryDescriptors,
@@ -909,7 +906,7 @@ export const createPortableBrowserPlaybackController = (input: {
     const horizonSec = input.scheduleHorizonSec ?? LIVE_SCHEDULE_HORIZON_SEC
     const leadSec = scheduleLeadSec(horizonSec)
     const currentFrame = positionFrame
-    const endFrame = activeScheduleRange?.endFrame
+    const range = activeScheduleRange
 
     if (failedRefreshEndFrame !== undefined && currentFrame >= failedRefreshEndFrame) {
       const session = active
@@ -922,7 +919,8 @@ export const createPortableBrowserPlaybackController = (input: {
       return Promise.resolve("unavailable")
     }
 
-    if (endFrame === undefined || endFrame - currentFrame > Math.round(leadSec * context.sampleRate)) {
+    // A window that dense notes or a ramp cut short is refilled once half of it has played.
+    if (!range || range.endFrame - currentFrame > Math.min(Math.round(leadSec * context.sampleRate), Math.floor((range.endFrame - range.startFrame) / 2))) {
       return Promise.resolve("started")
     }
 
@@ -1004,23 +1002,27 @@ export const createPortableBrowserPlaybackController = (input: {
       let extensionSources: Extract<PreparedPortableSession, { supported: true }>["sources"] = []
 
       try {
+        const compileWindow = (candidateHorizonSec: number) => preparedSession(
+          { ...compilation.snapshot, transport: windowTransport },
+          context.sampleRate,
+          nextEpoch,
+          safeProjectGeneration(projectGeneration),
+          candidateHorizonSec,
+          activeSourceSequence + 1,
+          activePreparedStretchAssets,
+          undefined,
+          activeOrdinaryDescriptors,
+          currentFrame,
+        )
+
+        const fitted = fitScheduleWindow(requestedExtensionSec, compileWindow)
+
         const fit = await fitPagedWindow({
-          horizonSec: requestedExtensionSec,
+          horizonSec: fitted.horizonSec,
           pageSec,
           isNew: (source) => source.startFrame >= extensionStartFrame && !held.has(`${source.sourceNodeId}:${source.startFrame}`),
           compile: (candidateHorizonSec) => {
-            const candidate = preparedSession(
-              { ...compilation.snapshot, transport: windowTransport },
-              context.sampleRate,
-              nextEpoch,
-              safeProjectGeneration(projectGeneration),
-              candidateHorizonSec,
-              activeSourceSequence + 1,
-              activePreparedStretchAssets,
-              undefined,
-              activeOrdinaryDescriptors,
-              currentFrame,
-            )
+            const candidate = compileWindow(candidateHorizonSec)
 
             return candidate.supported
               && candidate.graph.revision === activeRevision
@@ -1241,6 +1243,7 @@ export const createPortableBrowserPlaybackController = (input: {
       }
 
       const leadFrames = Math.round(scheduleLeadSec(input.scheduleHorizonSec ?? LIVE_SCHEDULE_HORIZON_SEC) * sampleRate)
+      const minWindowFrames = Math.round(minScheduleWindowSec * sampleRate)
       // A stopped transport has no publish race: the seam is where it stands and the publish below is immediate.
       const seamLeadFrames = adoptionSeamLeadFrames(sampleRate, seamRoundTripsMs)
       const seamChosenAt = performance.now()
@@ -1254,6 +1257,12 @@ export const createPortableBrowserPlaybackController = (input: {
 
       const keepsVoices = (trackId: string) =>
         keepsInstrumentVoices(previous.mixer.fx.trackFx?.[trackId]?.instrument, folded.mixer.fx.trackFx?.[trackId]?.instrument)
+
+      const knobsOf = (graph: AudioCoreGraphSnapshot, trackId: string) => {
+        const instrument = graph.nodes.find((node) => node.id === trackId)?.instrument
+
+        return instrument ? instrumentLiveParameters(instrument) : []
+      }
 
       const candidateTrackIds = new Set(folded.tracks.map((track) => track.id))
       const hasTrack = (trackId: string) => candidateTrackIds.has(trackId)
@@ -1283,7 +1292,7 @@ export const createPortableBrowserPlaybackController = (input: {
       let unsupported = false
 
       const fitted = await (async () => {
-        for (let horizonFrames = startWindowFrames; horizonFrames > leadFrames; horizonFrames = Math.floor(horizonFrames / 2)) {
+        for (let horizonFrames = startWindowFrames; horizonFrames > minWindowFrames; horizonFrames = Math.floor(horizonFrames / 2)) {
           const compiled = compileFrom(seamFrame, seamArrangement, scheduleLoop, horizonFrames)
 
           if (!compiled.supported) {
@@ -1293,7 +1302,7 @@ export const createPortableBrowserPlaybackController = (input: {
           }
 
           if (JSON.stringify(compiled.graph) !== JSON.stringify(provisional.graph)) return undefined
-          const reconciled = reconcileAtSeam({ previous: schedule, next: compiled.schedule, seamFrame, keepsVoices, hasTrack })
+          const reconciled = reconcileAtSeam({ previous: schedule, next: compiled.schedule, seamFrame, keepsVoices, hasTrack, knobs: (trackId) => knobsOf(compiled.graph, trackId) })
 
           if (reconciled.events.length > maxScheduleEvents) continue
 
@@ -1487,14 +1496,18 @@ export const createPortableBrowserPlaybackController = (input: {
     const target = effectiveLoopForStart({ ...snapshot.transport, ...loop, playheadSec: sec }, frame, sampleRate)
     const horizonSec = Math.max(input.scheduleHorizonSec ?? LIVE_SCHEDULE_HORIZON_SEC, portableWasmPagedPageFrames / sampleRate)
 
+    const compileAt = (windowSec: number) => preparedSession({ ...snapshot, transport: target }, sampleRate, nextEpoch, safeProjectGeneration(activeProjectGeneration ?? 0),
+      windowSec, 1, activePreparedStretchAssets, undefined, activeOrdinaryDescriptors)
+
     const compile = (windowSec: number) => {
-      const candidate = preparedSession({ ...snapshot, transport: target }, sampleRate, nextEpoch, safeProjectGeneration(activeProjectGeneration ?? 0),
-        windowSec, 1, activePreparedStretchAssets, undefined, activeOrdinaryDescriptors)
+      const candidate = compileAt(windowSec)
 
       return candidate.supported && candidate.graph.revision === revision ? candidate : undefined
     }
 
-    if (!compile(horizonSec)) {
+    const fitted = fitScheduleWindow(horizonSec, compileAt)
+
+    if (!compile(fitted.horizonSec)) {
       console.warn("[portable-playback] seek refused: the active snapshot does not compile at the target")
 
       return "rebuild"
@@ -1515,7 +1528,7 @@ export const createPortableBrowserPlaybackController = (input: {
       const held = activePreparations
 
       const fit = await fitPagedWindow({
-        horizonSec,
+        horizonSec: fitted.horizonSec,
         pageSec: portableWasmPagedPageFrames / sampleRate,
         compile,
         prepare: (sources) => preparePagedSources({
@@ -2076,7 +2089,12 @@ export const createPortableBrowserPlaybackController = (input: {
         return { accepted: false, reason: "unsupported" }
       }
 
-      if (request.values.length === 0) {
+      // The request carries the instrument's whole state; only what the edit moved is sent, so a knob left alone keeps the
+      // value an automation lane holds for it and the worklet's live replay cache holds one entry per move.
+      const moved = prepared && edited ? movedInstrumentParameters(prepared, edited) : undefined
+      const values = moved ? request.values.filter((value) => moved.has(value.parameterId)) : request.values
+
+      if (values.length === 0) {
         const sequence = ++nextLiveProcessorSequence
 
         return { accepted: true, sequence, appliedSequence: sequence }
@@ -2084,7 +2102,7 @@ export const createPortableBrowserPlaybackController = (input: {
 
       const targets = new Map(node.instrument.parameterTargets.map((entry) => [entry.id, entry.target]))
 
-      const events = request.values.map((value) => {
+      const events = values.map((value) => {
         const target = targets.get(value.parameterId)
 
         return target === undefined || !Number.isFinite(value.value) ? undefined : {

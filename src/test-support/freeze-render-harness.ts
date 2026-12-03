@@ -78,6 +78,8 @@ type HarnessInput = {
   getCloudRenderRows?: () => ExportCloudRenderRowsSnapshot | undefined
   // The frozen file of an asset key, as the playback resolver would read it.
   readAssetFile: (assetKey: string) => Promise<File | undefined>
+  // A desktop session: the renderer and the plug-in attachments of the native export path.
+  native?: Pick<Parameters<typeof createTimelineExportService>[0], 'nativeOfflinePcmRenderer' | 'getNativeOfflineExternalAttachments'>
 }
 
 /** The real export service and queue of a project, fed from test-owned state instead of the timeline component. */
@@ -86,6 +88,8 @@ export const createFreezeRenderHarness = (input: HarnessInput) => {
 
   const service: TimelineExportService = createTimelineExportService({
     queue,
+    ...input.native,
+    nativeRendererRequired: input.native !== undefined,
     getTracks: input.getTracks,
     getProjectGeneration: () => 1,
     getBpm: () => TEST_BPM,

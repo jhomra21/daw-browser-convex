@@ -86,6 +86,8 @@ export * from './spectral-params'
 
 export * from './synth-params'
 
+export * from './synth-filter'
+
 export * from './synth-automation'
 
 export * from './granular-params'

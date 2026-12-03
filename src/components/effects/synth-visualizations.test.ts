@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test'
+import type { SynthFilterMode, SynthFilterCurve } from '@daw-browser/shared'
 import {
   createSynthEnvelopePath,
   createSynthFilterResponsePath,
   createSynthWavePath,
 } from './synth-visualizations'
+
+const curve = (mode: SynthFilterMode, frequencyHz: number): SynthFilterCurve => ({ mode, slope: 12, frequencyHz, resonance: 0, highpassHz: 20 })
 
 describe('synth visualizations', () => {
   test('draws distinct mathematical waveform paths', () => {
@@ -13,6 +16,19 @@ describe('synth visualizations', () => {
     expect(sine).toStartWith('M4.00,20.00')
     expect(square).toStartWith('M4.00,4.00')
     expect(sine).not.toBe(square)
+  })
+
+  test('draws Shape as the core renders it: a narrower pulse, a saw leaning into a square, a triangle leaning into a saw', () => {
+    const heights = (path: string) => Array.from(path.matchAll(/[ML][\d.]+,([\d.]+)/g), (match) => Number(match[1]))
+    const high = (path: string) => heights(path).filter((y) => y < 20).length
+    const peakIndex = (path: string) => heights(path).indexOf(Math.min(...heights(path)))
+
+    expect(createSynthWavePath('square', 120, 40, 0)).toBe(createSynthWavePath('square', 120, 40))
+    expect(high(createSynthWavePath('square', 120, 40, 1))).toBeLessThan(high(createSynthWavePath('square', 120, 40, 0)) / 4)
+    expect(createSynthWavePath('sine', 120, 40, 1)).toBe(createSynthWavePath('sine', 120, 40, 0))
+    expect(createSynthWavePath('sawtooth', 120, 40, 1)).not.toBe(createSynthWavePath('sawtooth', 120, 40, 0))
+    // The triangle's peak moves from the middle of the cycle toward its end.
+    expect(peakIndex(createSynthWavePath('triangle', 120, 40, 1))).toBeGreaterThan(peakIndex(createSynthWavePath('triangle', 120, 40, 0)))
   })
 
   test('includes attack, decay, sustain, and release envelope stages', () => {
@@ -43,17 +59,26 @@ describe('synth visualizations', () => {
   })
 
   test('changes the static filter response with filter mode and cutoff', () => {
-    const lowpass = createSynthFilterResponsePath('lowpass', 1000, 0.7, 240, 60)
-    const highpass = createSynthFilterResponsePath('highpass', 1000, 0.7, 240, 60)
-    const openLowpass = createSynthFilterResponsePath('lowpass', 12_000, 0.7, 240, 60)
+    const lowpass = createSynthFilterResponsePath(curve('lowpass', 1000), 240, 60)
+    const highpass = createSynthFilterResponsePath(curve('highpass', 1000), 240, 60)
+    const openLowpass = createSynthFilterResponsePath(curve('lowpass', 12_000), 240, 60)
 
     expect(lowpass).not.toBe(highpass)
     expect(lowpass).not.toBe(openLowpass)
   })
 
+  test('draws the 24 dB slope, the resonance peak and the series high-pass', () => {
+    const base = curve('lowpass', 1000)
+    const path = (updates: Partial<SynthFilterCurve>) => createSynthFilterResponsePath({ ...base, ...updates }, 240, 60)
+
+    expect(path({ slope: 24 })).not.toBe(path({}))
+    expect(path({ resonance: 0.8 })).not.toBe(path({}))
+    expect(path({ highpassHz: 400 })).not.toBe(path({}))
+  })
+
   test('draws low-pass and high-pass responses in opposite directions', () => {
-    const lowpass = createSynthFilterResponsePath('lowpass', 1000, 0.7, 240, 60)
-    const highpass = createSynthFilterResponsePath('highpass', 1000, 0.7, 240, 60)
+    const lowpass = createSynthFilterResponsePath(curve('lowpass', 1000), 240, 60)
+    const highpass = createSynthFilterResponsePath(curve('highpass', 1000), 240, 60)
     const yCoordinates = (path: string) => path.match(/,(\d+\.\d+)/g)?.map((match) => Number(match.slice(1))) ?? []
     const lowpassY = yCoordinates(lowpass)
     const highpassY = yCoordinates(highpass)

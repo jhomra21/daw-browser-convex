@@ -4,11 +4,12 @@ namespace daw::audio_core_internal {
 
 bool valid_synth_state(const daw_audio_synth_state &state) {
   if (state.version != 1 || state.seed == 0 || state.noise_enabled > 1 || state.filter_enabled > 1
-    || state.filter_mode > DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH || state.lfo_enabled > 1
+    || state.filter_mode > DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH || state.filter_slope > DAW_AUDIO_SYNTH_FILTER_SLOPE_24_DB || state.hi_quality > 1 || state.lfo_enabled > 1
     || state.lfo_waveform > DAW_AUDIO_SYNTH_WAVEFORM_TRIANGLE
     || !std::isfinite(state.noise_level) || state.noise_level < 0.0F || state.noise_level > 1.0F
     || !std::isfinite(state.filter_cutoff_hz) || state.filter_cutoff_hz < 20.0F || state.filter_cutoff_hz > 20000.0F
-    || !std::isfinite(state.filter_resonance) || state.filter_resonance < 0.0001F || state.filter_resonance > 30.0F
+    || !std::isfinite(state.filter_resonance) || state.filter_resonance < 0.0F || state.filter_resonance > 1.0F
+    || !std::isfinite(state.filter_highpass_hz) || state.filter_highpass_hz < 0.0F || state.filter_highpass_hz > 20000.0F
     || !std::isfinite(state.filter_key_tracking) || state.filter_key_tracking < 0.0F || state.filter_key_tracking > 1.0F
     || !std::isfinite(state.filter_envelope_amount_octaves) || state.filter_envelope_amount_octaves < -6.0F || state.filter_envelope_amount_octaves > 6.0F
     || !std::isfinite(state.filter_attack_ms) || state.filter_attack_ms < 0.0F || state.filter_attack_ms > 60000.0F
@@ -31,6 +32,9 @@ bool valid_synth_state(const daw_audio_synth_state &state) {
       || !std::isfinite(oscillator.level) || oscillator.level < 0.0F || oscillator.level > 1.0F
       || oscillator.octave < -3 || oscillator.octave > 3 || oscillator.semitone < -12 || oscillator.semitone > 12
       || !std::isfinite(oscillator.detune_cents) || oscillator.detune_cents < -100.0F || oscillator.detune_cents > 100.0F) return false;
+  }
+  for (const float shape : state.oscillator_shape) {
+    if (!std::isfinite(shape) || shape < 0.0F || shape > 1.0F) return false;
   }
   return true;
 }

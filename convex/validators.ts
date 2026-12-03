@@ -81,17 +81,20 @@ const synthOscillatorValidator = v.object({
   semitone: v.number(),
   detuneCents: v.number(),
   level: v.number(),
+  morph: v.number(),
 });
 
 export const synthParamsValidator = v.object({
-  version: v.literal(2),
+  version: v.literal(4),
   oscillators: v.array(synthOscillatorValidator),
   ampEnvelope: synthEnvelopeValidator,
   filter: v.object({
     enabled: v.boolean(),
     mode: v.union(v.literal("lowpass"), v.literal("highpass"), v.literal("bandpass"), v.literal("notch")),
+    slope: v.union(v.literal(12), v.literal(24)),
     frequencyHz: v.number(),
-    q: v.number(),
+    resonance: v.number(),
+    highpassHz: v.number(),
     keyTracking: v.number(),
     envelopeAmountOctaves: v.number(),
     envelope: synthEnvelopeValidator,
@@ -113,6 +116,7 @@ export const synthParamsValidator = v.object({
   pan: v.number(),
   polyphony: v.number(),
   retrigger: v.boolean(),
+  hiQuality: v.boolean(),
 });
 
 export const legacySynthParamsValidator = v.object({

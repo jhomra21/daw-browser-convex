@@ -374,7 +374,7 @@ std::vector<std::uint8_t> InstrumentStatePayload(const float output_gain) {
     .version = 1,
     .seed = 1,
     .filter_cutoff_hz = 1000.0F,
-    .filter_resonance = 0.7F,
+    .filter_resonance = 0.0F,
     .filter_key_tracking = 0.5F,
     .filter_sustain = 0.5F,
     .amp_sustain = 0.5F,

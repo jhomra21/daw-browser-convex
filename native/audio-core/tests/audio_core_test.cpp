@@ -4845,7 +4845,7 @@ void test_repeated_identical_instrument_revision_preserves_continuity() {
       .tap = DAW_AUDIO_GRAPH_EDGE_POST_FADER, .sidechain = 0, .pdc_delay_frames = 0},
   }};
   const daw_audio_synth_state synth{
-    .version = 1, .seed = 1, .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.7F,
+    .version = 1, .seed = 1, .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.0F,
     .filter_key_tracking = 0.5F, .filter_sustain = 0.5F, .amp_sustain = 0.5F,
     .lfo_rate_hz = 1.0F, .output_gain = 0.75F,
   };
@@ -4894,7 +4894,7 @@ void test_instrument_reindex_retains_sustain_and_live_parameter_override() {
   const daw_audio_synth_state synth{
     .version = 1, .seed = 19,
     .oscillators = {{.enabled = 1, .waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .level = 0.5F}},
-    .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.7F,
+    .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.0F,
     .filter_sustain = 0.5F, .amp_sustain = 1.0F, .amp_release_ms = 1.0F,
     .lfo_rate_hz = 1.0F, .output_gain = 0.75F,
   };
@@ -4967,7 +4967,7 @@ void test_synth_envelope_stage_times() {
   const daw_audio_synth_state synth{
     .version = 1, .seed = 1,
     .oscillators = {{.enabled = 1, .waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .level = 1.0F}},
-    .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.707F, .filter_sustain = 1.0F,
+    .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.0F, .filter_sustain = 1.0F,
     .amp_attack_ms = 1.0F, .amp_decay_ms = 100.0F, .amp_sustain = 0.5F, .amp_release_ms = 100.0F,
     .lfo_rate_hz = 1.0F, .output_gain = 1.0F,
   };
@@ -5024,7 +5024,7 @@ void test_instrument_synthesis_lifecycle_determinism_and_boundaries() {
       {.enabled = 1, .waveform = DAW_AUDIO_SYNTH_WAVEFORM_SQUARE, .level = 0.2F, .octave = 1, .semitone = 0, .detune_cents = 3.0F},
     },
     .noise_enabled = 1, .noise_level = 0.1F, .filter_enabled = 1, .filter_mode = DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS,
-    .filter_cutoff_hz = 4000.0F, .filter_resonance = 0.707F, .filter_key_tracking = 0.5F,
+    .filter_cutoff_hz = 4000.0F, .filter_resonance = 0.0F, .filter_key_tracking = 0.5F,
     .filter_envelope_amount_octaves = 1.0F, .filter_attack_ms = 1.0F, .filter_decay_ms = 10.0F,
     .filter_sustain = 0.5F, .filter_release_ms = 4.0F, .amp_attack_ms = 1.0F, .amp_decay_ms = 10.0F,
     .amp_sustain = 0.7F, .amp_release_ms = 4.0F, .lfo_enabled = 1, .lfo_waveform = DAW_AUDIO_SYNTH_WAVEFORM_TRIANGLE,
@@ -5195,7 +5195,7 @@ void test_synth_filter_modes_and_partition_invariance() {
     DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS,
     DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH,
   };
-  const std::array<float, 2> resonances{0.05F, 20.0F};
+  const std::array<float, 2> resonances{0.0F, 0.8F};
   const std::array<daw_audio_graph_node_descriptor, 2> nodes{{
     {.id = 1, .kind = DAW_AUDIO_GRAPH_NODE_INSTRUMENT, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
       .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .input_bus = 0, .latency_frames = 0,
@@ -5334,7 +5334,7 @@ struct OscillatorMeasurement {
 };
 
 // One held voice with the filter off: the oscillator is the only thing heard.
-OscillatorMeasurement measure_oscillator(uint32_t waveform, uint32_t note) {
+OscillatorMeasurement measure_oscillator(uint32_t waveform, uint32_t note, uint32_t hi_quality) {
   constexpr uint32_t kRate = 48000, kBlock = 1024, kSkip = 4096, kAnalysis = 32768;
   constexpr float kLevel = 0.5F;
   const daw_audio_synth_state synth{
@@ -5343,8 +5343,8 @@ OscillatorMeasurement measure_oscillator(uint32_t waveform, uint32_t note) {
       {.enabled = 1, .waveform = waveform, .level = kLevel, .octave = 0, .semitone = 0, .detune_cents = 0.0F},
       {.enabled = 0, .waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .level = 0.0F, .octave = 0, .semitone = 0, .detune_cents = 0.0F},
     },
-    .filter_enabled = 0, .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.707F, .amp_attack_ms = 0.0F, .amp_decay_ms = 0.0F, .amp_sustain = 1.0F, .amp_release_ms = 4.0F,
-    .lfo_enabled = 0, .lfo_rate_hz = 1.0F, .output_gain = 1.0F, .output_pan = 0.0F,
+    .filter_enabled = 0, .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.0F, .amp_attack_ms = 0.0F, .amp_decay_ms = 0.0F, .amp_sustain = 1.0F, .amp_release_ms = 4.0F,
+    .lfo_enabled = 0, .lfo_rate_hz = 1.0F, .output_gain = 1.0F, .output_pan = 0.0F, .hi_quality = hi_quality,
   };
   const std::array<daw_audio_graph_node_descriptor, 2> nodes{{
     {.id = 1, .kind = DAW_AUDIO_GRAPH_NODE_INSTRUMENT, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
@@ -5403,14 +5403,17 @@ OscillatorMeasurement measure_oscillator(uint32_t waveform, uint32_t note) {
 }
 
 void test_synth_saw_and_square_are_band_limited() {
-  for (const uint32_t waveform : {DAW_AUDIO_SYNTH_WAVEFORM_SAWTOOTH, DAW_AUDIO_SYNTH_WAVEFORM_SQUARE, DAW_AUDIO_SYNTH_WAVEFORM_TRIANGLE}) {
-    for (const uint32_t note : {45u, 69u, 81u, 93u}) {
-      const OscillatorMeasurement measured = measure_oscillator(waveform, note);
-      std::fprintf(stderr, "oscillator waveform=%u note=%u alias=%.1f dB rms_error=%.2f dB mean=%.5f peak=%.3f\n",
-        waveform, note, measured.alias_db, measured.rms_error_db, measured.mean, measured.peak);
-      assert(measured.alias_db <= -45.0);
-      assert(std::fabs(measured.rms_error_db) <= 0.5);
-      assert(std::fabs(measured.mean) <= 0.5 / measured.periods + 0.002);
+  for (const uint32_t hi_quality : {1u, 0u}) {
+    for (const uint32_t waveform : {DAW_AUDIO_SYNTH_WAVEFORM_SAWTOOTH, DAW_AUDIO_SYNTH_WAVEFORM_SQUARE, DAW_AUDIO_SYNTH_WAVEFORM_TRIANGLE}) {
+      for (const uint32_t note : {45u, 69u, 81u, 93u}) {
+        const OscillatorMeasurement measured = measure_oscillator(waveform, note, hi_quality);
+        std::fprintf(stderr, "oscillator hi_quality=%u waveform=%u note=%u alias=%.1f dB rms_error=%.2f dB mean=%.5f peak=%.3f\n",
+          hi_quality, waveform, note, measured.alias_db, measured.rms_error_db, measured.mean, measured.peak);
+        assert(measured.alias_db <= -45.0);
+        // The four-point kernel takes more off a 7 kHz saw than the old two-point one did; the half-band path takes half as much.
+        assert(std::fabs(measured.rms_error_db) <= (hi_quality != 0 ? 0.5 : 0.75));
+        assert(std::fabs(measured.mean) <= 0.5 / measured.periods + 0.002);
+      }
     }
   }
 }
@@ -7535,7 +7538,7 @@ void test_phase3_instrument_replacement_hands_over_without_a_step() {
   const daw_audio_synth_state synth{
     .version = 1, .seed = 19,
     .oscillators = {{.enabled = 1, .waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .level = 0.5F}},
-    .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.7F,
+    .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.0F,
     .filter_sustain = 0.5F, .amp_sustain = 1.0F, .amp_release_ms = 1.0F,
     .lfo_rate_hz = 1.0F, .output_gain = 0.75F,
   };
@@ -7660,7 +7663,7 @@ daw_audio_synth_state phase3_synth(float output_gain, uint32_t edit = 0) {
   return {
     .version = 1, .seed = 19,
     .oscillators = {{.enabled = 1, .waveform = DAW_AUDIO_SYNTH_WAVEFORM_SINE, .level = 0.5F}},
-    .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.7F,
+    .filter_cutoff_hz = 1000.0F, .filter_resonance = 0.0F,
     .filter_sustain = 0.5F, .amp_sustain = 1.0F, .amp_release_ms = 1.0F,
     .lfo_waveform = edit, .lfo_rate_hz = 1.0F, .output_gain = output_gain,
   };
@@ -9882,7 +9885,7 @@ void set_drag_value(HeldRig &rig, Drag drag, float value) {
   } else if (drag == Drag::Cutoff) {
     if (synth) {
       rig.synth.filter_enabled = 1;
-      rig.synth.filter_resonance = 25.0F;
+      rig.synth.filter_resonance = 0.9F;
       rig.synth.filter_cutoff_hz = value;
     } else {
       rig.sampler.filter_enabled = 1;

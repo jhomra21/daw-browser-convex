@@ -13,6 +13,7 @@ import { getAutomationParameterDescriptor } from './automation-parameters'
 import { isAudioEffectKind, type AudioEffectKind } from './audio-effect-registry'
 import { INSTRUMENT_PARAMS_VERSION, INSTRUMENT_PARAMS_VERSIONING } from './instrument-param-versions'
 import { isInstrumentKind } from './instrument-params'
+import { parseSynthAutomationKey } from './synth-automation'
 import { migrateAutomationValuesStepwise, migrateParamsStepwise, type ParamsVersioning } from './params-versioning'
 import { isJsonObject, type JsonValue } from './json-value'
 
@@ -155,7 +156,8 @@ export const migrateAutomationPointValues = <Point extends { value: number }>(
 
   if (isAudioEffectKind(owner)) return migrateAutomationValuesStepwise(versioning, owner, parameterId, points, storedVersion, ownerParams)
 
-  if (isInstrumentKind(owner)) return migrateAutomationValuesStepwise(INSTRUMENT_PARAMS_VERSIONING, owner, parameterId, points, storedVersion, ownerParams)
+  // A synth lane's id carries its track and instance; its parameter table is keyed by the bare parameter.
+  if (isInstrumentKind(owner)) return migrateAutomationValuesStepwise(INSTRUMENT_PARAMS_VERSIONING, owner, parseSynthAutomationKey(parameterId)?.parameterId ?? parameterId, points, storedVersion, ownerParams)
 
   return points
 }

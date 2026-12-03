@@ -52,7 +52,7 @@ export const BUILTIN_INSTRUMENT_PRESETS: readonly InstrumentPreset[] = [
         { wave: "square", detuneCents: 12, level: 0.42 },
       ],
       ampEnvelope: { attackSec: 0.008, releaseSec: 0.22 },
-      filter: { frequencyHz: 6800, q: 0.9 },
+      filter: { frequencyHz: 6800, resonance: 0.11 },
       gain: 0.72,
     }),
     audioEffects: [

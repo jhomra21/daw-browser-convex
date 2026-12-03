@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import type {
   SynthAutomationParameterId,
   SynthEnvelopeParams,
-  SynthFilterMode,
+  SynthFilterCurve,
   SynthOscillatorParams,
   SynthParams,
   SynthParamsUpdate,
@@ -99,11 +99,11 @@ function WaveformButtons(props: {
   )
 }
 
-function WavePreview(props: { wave: SynthWave; color: string }) {
+function WavePreview(props: { wave: SynthWave; morph: number; color: string }) {
   return (
     <svg class="h-9 w-full" viewBox="0 0 220 36" preserveAspectRatio="none" aria-hidden="true">
       <line class="stroke-border" x1="0" y1="18" x2="220" y2="18" stroke-width="1" />
-      <path d={createSynthWavePath(props.wave, 220, 36)} stroke={props.color} stroke-width="2" fill="none" />
+      <path d={createSynthWavePath(props.wave, 220, 36, props.morph)} stroke={props.color} stroke-width="2" fill="none" />
     </svg>
   )
 }
@@ -124,11 +124,11 @@ function EnvelopePreview(props: { envelope: SynthEnvelopeParams; color: string }
   )
 }
 
-function FilterPreview(props: { mode: SynthFilterMode; frequencyHz: number; q: number }) {
+function FilterPreview(props: { curve: SynthFilterCurve }) {
   return (
     <svg class="h-9 w-full" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">
       <line class="stroke-border" x1="6" y1="18" x2="234" y2="18" stroke-width="1" />
-      <path d={createSynthFilterResponsePath(props.mode, props.frequencyHz, props.q, 240, 36)} stroke="#c084fc" stroke-width="2" fill="none" />
+      <path d={createSynthFilterResponsePath(props.curve, 240, 36)} stroke="#c084fc" stroke-width="2" fill="none" />
     </svg>
   )
 }
@@ -259,9 +259,10 @@ function OscillatorPanel(props: {
       )}
     >
       <div class="flex h-full flex-col gap-1.5">
-        <div class={cn('border-y border-border/60 bg-background/40', !oscillator().enabled && 'opacity-50')}><WavePreview wave={oscillator().wave} color={isFirst() ? '#67e8f9' : '#86efac'} /></div>
-        <div class="grid grid-cols-4 gap-1 justify-items-center">
+        <div class={cn('border-y border-border/60 bg-background/40', !oscillator().enabled && 'opacity-50')}><WavePreview wave={oscillator().wave} morph={oscillator().morph} color={isFirst() ? '#67e8f9' : '#86efac'} /></div>
+        <div class="grid grid-cols-5 gap-1 justify-items-center">
           <SynthKnob label="Level" value={oscillator().level} valueLabel={formatPercent(oscillator().level)} resetValue={defaults().level} {...SYNTH_PARAMETER_LIMITS.oscillatorLevel} step={0.01} parameterId={levelParameterId()} disabled={props.disabled || !oscillator().enabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(level) => update({ level })} />
+          <SynthKnob label="Shape" value={oscillator().morph} valueLabel={formatPercent(oscillator().morph)} resetValue={defaults().morph} {...SYNTH_PARAMETER_LIMITS.oscillatorMorph} step={0.01} disabled={props.disabled || !oscillator().enabled || oscillator().wave === 'sine'} onValueChange={(morph) => update({ morph })} />
           <SynthKnob label="Octave" visibleLabel="Oct" value={oscillator().octave} valueLabel={`${oscillator().octave > 0 ? '+' : ''}${oscillator().octave} oct`} resetValue={defaults().octave} {...SYNTH_PARAMETER_LIMITS.oscillatorOctave} step={1} bipolar disabled={props.disabled || !oscillator().enabled} onValueChange={(octave) => update({ octave })} />
           <SynthKnob label="Semitone" visibleLabel="Semi" value={oscillator().semitone} valueLabel={`${oscillator().semitone > 0 ? '+' : ''}${oscillator().semitone} st`} resetValue={defaults().semitone} {...SYNTH_PARAMETER_LIMITS.oscillatorSemitone} step={1} bipolar disabled={props.disabled || !oscillator().enabled} onValueChange={(semitone) => update({ semitone })} />
           <SynthKnob label="Detune" value={oscillator().detuneCents} valueLabel={formatCents(oscillator().detuneCents)} resetValue={defaults().detuneCents} {...SYNTH_PARAMETER_LIMITS.oscillatorDetuneCents} step={1} bipolar parameterId={detuneParameterId()} disabled={props.disabled || !oscillator().enabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(detuneCents) => update({ detuneCents })} />
@@ -286,6 +287,16 @@ function FilterPanel(props: {
         <div class="flex items-center gap-1">
           <NativeSelect
             class="h-6 max-w-15 border border-border bg-muted px-1 text-2xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            ariaLabel="Filter slope"
+            disabled={props.disabled}
+            value={String(props.params.filter.slope)}
+            onChange={(value) => props.onChange({ filter: { slope: value === '24' ? 24 : 12 } })}
+          >
+            <option value="12">12 dB</option>
+            <option value="24">24 dB</option>
+          </NativeSelect>
+          <NativeSelect
+            class="h-6 max-w-15 border border-border bg-muted px-1 text-2xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             ariaLabel="Filter mode"
             disabled={props.disabled}
             value={props.params.filter.mode}
@@ -303,10 +314,11 @@ function FilterPanel(props: {
       )}
     >
       <div class="flex h-full flex-col gap-1.5">
-        <div class={cn('border-y border-border/60 bg-background/40', !props.params.filter.enabled && 'opacity-50')}><FilterPreview mode={props.params.filter.mode} frequencyHz={props.params.filter.frequencyHz} q={props.params.filter.q} /></div>
-        <div class="grid grid-cols-4 gap-1 justify-items-center">
+        <div class={cn('border-y border-border/60 bg-background/40', !props.params.filter.enabled && 'opacity-50')}><FilterPreview curve={{ mode: props.params.filter.mode, slope: props.params.filter.slope, frequencyHz: props.params.filter.frequencyHz, resonance: props.params.filter.resonance, highpassHz: props.params.filter.highpassHz }} /></div>
+        <div class="grid grid-cols-5 gap-1 justify-items-center">
           <SynthKnob label="Cutoff" value={props.params.filter.frequencyHz} valueLabel={formatFrequency(props.params.filter.frequencyHz)} resetValue={props.defaults.filter.frequencyHz} {...SYNTH_PARAMETER_LIMITS.filterFrequencyHz} step={1} logarithmic parameterId="filter.frequency" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(frequencyHz) => props.onChange({ filter: { frequencyHz } })} />
-          <SynthKnob label="Resonance" visibleLabel="Q" value={props.params.filter.q} valueLabel={props.params.filter.q.toFixed(2)} resetValue={props.defaults.filter.q} {...SYNTH_PARAMETER_LIMITS.filterQ} step={0.01} logarithmic parameterId="filter.q" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(q) => props.onChange({ filter: { q } })} />
+          <SynthKnob label="Resonance" visibleLabel="Res" value={props.params.filter.resonance} valueLabel={formatPercent(props.params.filter.resonance)} resetValue={props.defaults.filter.resonance} {...SYNTH_PARAMETER_LIMITS.filterResonance} step={0.01} parameterId="filter.q" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(resonance) => props.onChange({ filter: { resonance } })} />
+          <SynthKnob label="High-pass frequency" visibleLabel="HP" value={props.params.filter.highpassHz} valueLabel={props.params.filter.highpassHz <= SYNTH_PARAMETER_LIMITS.filterHighpassHz.min ? 'Off' : formatFrequency(props.params.filter.highpassHz)} resetValue={props.defaults.filter.highpassHz} {...SYNTH_PARAMETER_LIMITS.filterHighpassHz} step={1} logarithmic disabled={filterDisabled()} onValueChange={(highpassHz) => props.onChange({ filter: { highpassHz } })} />
           <SynthKnob label="Key tracking" visibleLabel="Key" value={props.params.filter.keyTracking} valueLabel={formatPercent(props.params.filter.keyTracking)} resetValue={props.defaults.filter.keyTracking} {...SYNTH_PARAMETER_LIMITS.filterKeyTracking} step={0.01} disabled={filterDisabled()} onValueChange={(keyTracking) => props.onChange({ filter: { keyTracking } })} />
           <SynthKnob label="Envelope amount" visibleLabel="Env" value={props.params.filter.envelopeAmountOctaves} valueLabel={formatOctaves(props.params.filter.envelopeAmountOctaves)} resetValue={props.defaults.filter.envelopeAmountOctaves} {...SYNTH_PARAMETER_LIMITS.filterEnvelopeAmountOctaves} step={0.01} bipolar parameterId="filter.envAmount" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(envelopeAmountOctaves) => props.onChange({ filter: { envelopeAmountOctaves } })} />
         </div>
@@ -377,6 +389,7 @@ function VoiceDrawer(props: {
         <SynthKnob label="Pan" value={props.params.pan} valueLabel={formatPercent((props.params.pan + 1) / 2)} resetValue={props.defaults.pan} {...SYNTH_PARAMETER_LIMITS.pan} step={0.01} bipolar parameterId="output.pan" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ pan })} />
       </div>
       <button type="button" class={cn(toggleClass(props.params.retrigger), 'min-w-16 shrink-0')} disabled={props.disabled} aria-pressed={props.params.retrigger ? "true" : "false"} aria-label="Retrigger voices" onClick={() => props.onChange({ retrigger: !props.params.retrigger })}>Retrig {props.params.retrigger ? 'On' : 'Off'}</button>
+      <button type="button" class={cn(toggleClass(props.params.hiQuality), 'min-w-16 shrink-0')} disabled={props.disabled} aria-pressed={props.params.hiQuality ? "true" : "false"} aria-label="Hi-Quality oscillators" title="Renders the oscillators at twice the sample rate" onClick={() => props.onChange({ hiQuality: !props.params.hiQuality })}>HQ {props.params.hiQuality ? 'On' : 'Off'}</button>
     </div>
   )
 }

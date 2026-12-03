@@ -64,7 +64,7 @@ const synthParams = (pan: number): SynthParams => {
 
   return {
     ...defaults,
-    oscillators: [{ enabled: true, wave: "sine", octave: 0, semitone: 0, detuneCents: 0, level: 1 }, { ...defaults.oscillators[1], enabled: false }],
+    oscillators: [{ enabled: true, wave: "sine", octave: 0, semitone: 0, detuneCents: 0, level: 1, morph: 0 }, { ...defaults.oscillators[1], enabled: false }],
     ampEnvelope: { ...defaults.ampEnvelope, sustain: 1 },
     filter: { ...defaults.filter, enabled: false },
     pan,

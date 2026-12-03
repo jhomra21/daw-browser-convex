@@ -3469,7 +3469,7 @@ describe("DV01 instrument truth", () => {
 
   const liveValues = (state: ReturnType<typeof compilePortableSynthState>) => ({
     "synth.outputGain": state.outputGain ?? 1, "synth.outputPan": state.outputPan ?? 0,
-    "synth.filterCutoffHz": state.filterCutoffHz ?? 20000, "synth.filterResonance": state.filterResonance ?? 0.7,
+    "synth.filterCutoffHz": state.filterCutoffHz ?? 20000, "synth.filterResonance": state.filterResonance ?? 0,
     "synth.ampAttackMs": state.ampAttackMs ?? 0, "synth.ampDecayMs": state.ampDecayMs ?? 0,
     "synth.ampSustain": state.ampSustain ?? 1, "synth.ampReleaseMs": state.ampReleaseMs ?? 0,
   })
@@ -3819,7 +3819,7 @@ describe("DV01 instrument truth", () => {
     expect(f.fixture.calls.filter((call) => call === "stage-prepare")).toHaveLength(0)
     expect(liveValues(compilePortableSynthState(desired.params))).toEqual({
       "synth.outputGain": 0.25, "synth.outputPan": 0,
-      "synth.filterCutoffHz": 12000, "synth.filterResonance": 0.7,
+      "synth.filterCutoffHz": 12000, "synth.filterResonance": 0,
       "synth.ampAttackMs": 5, "synth.ampDecayMs": 100, "synth.ampSustain": 0.8, "synth.ampReleaseMs": 120,
     })
     await f.publish()

@@ -278,12 +278,34 @@ test('synth instrument codec emits the fixed native default profile', () => {
     parameterTargets: [{ id: 'synth.outputGain', target: 1 }],
   }, () => 0n)
 
-  expect(binary.state.byteLength).toBe(156)
+  expect(binary.state.byteLength).toBe(176)
   const view = new DataView(binary.state.buffer)
   expect(view.getUint32(0, true)).toBe(1)
   expect(view.getFloat32(72, true)).toBe(20_000)
   expect(view.getFloat32(116, true)).toBe(60_000)
   expect(view.getFloat32(148, true)).toBe(1)
+  expect([view.getFloat32(164, true), view.getFloat32(168, true), view.getUint32(172, true)]).toEqual([0, 0, 0])
+})
+
+test('synth instrument codec carries each oscillator Shape and Hi-Quality in its last three words', () => {
+  const oscillator = { enabled: true, waveform: 1 as const, level: 0.5, octave: 0, semitone: 0, detuneCents: 0 }
+
+  const binary = encodeAudioCoreInstrumentState({
+    version: 1,
+    kind: 'synth',
+    voiceCapacity: 2,
+    outputLayout: 'stereo',
+    oscillators: [{ ...oscillator, morph: 0.25 }, { ...oscillator, morph: 1 }],
+    hiQuality: true,
+    noiseEnabled: false, noiseLevel: 0, filterEnabled: false, filterMode: 0, filterSlope: 0, filterCutoffHz: 4000, filterResonance: 0, filterHighpassHz: 20,
+    filterKeyTracking: 0, filterEnvelopeAmountOctaves: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0,
+    ampAttackMs: 0, ampDecayMs: 0, ampSustain: 0.8, ampReleaseMs: 1, lfoEnabled: false, lfoWaveform: 0, lfoRateHz: 1,
+    lfoPitchCents: 0, lfoFilterOctaves: 0, lfoAmplitude: 0, lfoPan: 0, outputGain: 0.8, outputPan: 0,
+    parameterTargets: [],
+  }, () => 0n)
+
+  const view = new DataView(binary.state.buffer)
+  expect([view.getFloat32(164, true), view.getFloat32(168, true), view.getUint32(172, true)]).toEqual([0.25, 1, 1])
 })
 
 test('utility parameter metadata matches the supported worklet AudioParams', () => {
@@ -376,7 +398,7 @@ test('modulation codecs preserve the native little-endian state layouts', () => 
     .toEqual([2, expect.closeTo(0.4, 5), 120, 2])
 
   const tremolo = new DataView(encodeTremoloProcessorState({
-    enabled: true, waveform: 'sawUp', sync: true, division: 7, invert: true, rateHz: 4, depth: 0.5, ['shape']: 0.5, phase: 0.25, stereoPhase: -0.25,
+    enabled: true, waveform: 'sawUp', sync: true, division: 7, invert: true, rateHz: 4, depth: 0.5, ['morph']: 0.5, phase: 0.25, stereoPhase: -0.25,
   }).buffer)
 
   expect(tremolo.byteLength).toBe(40)

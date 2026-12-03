@@ -74,32 +74,6 @@ float next_noise(InstrumentVoice &voice) {
   return static_cast<float>(voice.noise_state) / 2147483647.5F - 1.0F;
 }
 
-// Two-sample polynomial band-limited step: the correction for a unit discontinuity
-// at phase 0, given the per-sample phase increment.
-float poly_blep(float phase, float increment) {
-  if (phase < increment) {
-    const float x = phase / increment;
-    return x + x - x * x - 1.0F;
-  }
-  if (phase > 1.0F - increment) {
-    const float x = (phase - 1.0F) / increment;
-    return x * x + x + x + 1.0F;
-  }
-  return 0.0F;
-}
-
-// The audio oscillator shapes: saw and square are band-limited, the rest are as in waveform().
-// An LFO stays a naive shape, so it keeps calling waveform().
-float oscillator_waveform(uint32_t shape, float phase, float increment) {
-  const float step = std::fmin(increment, 0.5F);
-  if (shape == DAW_AUDIO_SYNTH_WAVEFORM_SAWTOOTH) return waveform(shape, phase) - poly_blep(phase, step);
-  if (shape == DAW_AUDIO_SYNTH_WAVEFORM_SQUARE) {
-    const float falling_phase = phase + 0.5F - std::floor(phase + 0.5F);
-    return waveform(shape, phase) + poly_blep(phase, step) - poly_blep(falling_phase, step);
-  }
-  return waveform(shape, phase);
-}
-
 // A stage takes its knob time. Attack is at least 1 ms (the Web Audio path clamps the
 // same way); decay and release are at least one frame.
 struct EnvelopeFrames {
@@ -200,6 +174,16 @@ bool settle_filter(BiquadHistory &history) {
   return true;
 }
 
+// The filter reads its modulation sources and redesigns this often: 16 samples is 0.33 ms at 48 kHz, well inside the 5 ms parameter slew.
+constexpr uint32_t kFilterControlInterval = 16;
+
+dsp::SvfMode synth_filter_mode(uint32_t mode) {
+  return mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS ? dsp::SvfMode::HighPass
+    : mode == DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS ? dsp::SvfMode::BandPass
+    : mode == DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH ? dsp::SvfMode::Notch
+    : dsp::SvfMode::LowPass;
+}
+
 InstrumentVoice new_synth_voice(const InstrumentNodeState &instrument, uint64_t age, const daw_audio_instrument_event &event) {
   uint32_t seed = instrument.synth.seed ^ static_cast<uint32_t>(event.note_id) ^ (event.note * 0x9E3779B1U);
   if (seed == 0) seed = 0xA341316CU;
@@ -242,7 +226,7 @@ bool set_synth_parameter(daw_audio_synth_state &synth, uint32_t target, float va
   if (target == DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN && value >= 0.0F && value <= 1.5F) synth.output_gain = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_PAN && value >= -1.0F && value <= 1.0F) synth.output_pan = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ && value >= 20.0F && value <= 20000.0F) synth.filter_cutoff_hz = value;
-  else if (target == DAW_AUDIO_SYNTH_PARAMETER_FILTER_RESONANCE && value >= 0.0001F && value <= 30.0F) synth.filter_resonance = value;
+  else if (target == DAW_AUDIO_SYNTH_PARAMETER_FILTER_RESONANCE && value >= 0.0F && value <= 1.0F) synth.filter_resonance = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_ATTACK_MS && value >= 0.0F && value <= 60000.0F) synth.amp_attack_ms = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_DECAY_MS && value >= 0.0F && value <= 60000.0F) synth.amp_decay_ms = value;
   else if (target == DAW_AUDIO_SYNTH_PARAMETER_AMP_SUSTAIN && value >= 0.0F && value <= 1.0F) synth.amp_sustain = value;
@@ -263,6 +247,8 @@ void render_instrument_frame(
   const EnvelopeFrames amp_frames = envelope_frames(synth.amp_attack_ms, synth.amp_decay_ms, synth.amp_release_ms, sample_rate_hz);
   const EnvelopeFrames filter_frames = envelope_frames(synth.filter_attack_ms, synth.filter_decay_ms, synth.filter_release_ms, sample_rate_hz);
   const bool pitch_modulated = synth.lfo_enabled != 0 && synth.lfo_pitch_cents != 0.0F;
+  const double seconds_per_frame = 1.0 / static_cast<double>(sample_rate_hz);
+  const bool hi_quality = synth.hi_quality != 0;
   const float detune_ratios[2] = {
     pitch_modulated ? 1.0F : std::pow(2.0F, synth.oscillators[0].detune_cents / 1200.0F),
     pitch_modulated ? 1.0F : std::pow(2.0F, synth.oscillators[1].detune_cents / 1200.0F)};
@@ -283,31 +269,26 @@ void render_instrument_frame(
       const float ratio = pitch_modulated
         ? std::pow(2.0F, (oscillator.detune_cents + lfo * synth.lfo_pitch_cents) / 1200.0F)
         : detune_ratios[oscillator_index];
-      const float increment = voice.frequency * ratio / static_cast<float>(sample_rate_hz);
-      float &phase = voice.oscillator_phase[oscillator_index];
-      phase += increment;
-      phase -= std::floor(phase);
-      if (!std::isfinite(phase)) phase = 0.0F;
-      sample += oscillator_waveform(oscillator.waveform, phase, increment) * oscillator.level;
+      const double increment = static_cast<double>(voice.frequency) * ratio * seconds_per_frame;
+      sample += static_cast<float>(voice.oscillators[oscillator_index].next(
+        static_cast<dsp::SynthWave>(oscillator.waveform), increment, synth.oscillator_shape[oscillator_index], hi_quality)) * oscillator.level;
     }
-    float cutoff = synth.filter_cutoff_hz;
-    cutoff *= std::pow(2.0F, (static_cast<float>(voice.note) - 60.0F) / 12.0F * synth.filter_key_tracking
-      + voice.filter_level * synth.filter_envelope_amount_octaves + lfo * synth.lfo_filter_octaves);
-    cutoff = std::fmax(20.0F, std::fmin(cutoff, static_cast<float>(sample_rate_hz) * 0.45F));
-    const float resonance = synth.filter_resonance;
-    const uint32_t filter_type = synth.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS
-      ? DAW_AUDIO_EQ_BAND_HIGHPASS
-      : synth.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS
-        ? DAW_AUDIO_EQ_BAND_BANDPASS
-        : synth.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH
-          ? DAW_AUDIO_EQ_BAND_NOTCH
-          : DAW_AUDIO_EQ_BAND_LOWPASS;
-    const BiquadCoefficients filter_coefficients = rbj_coefficients(
-      filter_type, cutoff, std::fmax(0.0001F, resonance), 0.0F, sample_rate_hz);
     float filtered = sample;
     if (synth.filter_enabled != 0) {
-      filtered = process_biquad(sample, filter_coefficients, voice.filter_history[0]);
-      if (!settle_filter(voice.filter_history[0])) filtered = 0.0F;
+      // The modulation sources are read, and the filter redesigned, every kFilterControlInterval samples, not on every one.
+      if (voice.filter_countdown == 0) {
+        voice.filter_countdown = kFilterControlInterval;
+        const float nyquist_share = static_cast<float>(sample_rate_hz) * 0.45F;
+        const float cutoff = std::fmax(20.0F, std::fmin(nyquist_share, synth.filter_cutoff_hz
+          * std::pow(2.0F, (static_cast<float>(voice.note) - 60.0F) / 12.0F * synth.filter_key_tracking
+            + voice.filter_level * synth.filter_envelope_amount_octaves + lfo * synth.lfo_filter_octaves)));
+        voice.filter.configure({
+          .mode = synth_filter_mode(synth.filter_mode), .steep = synth.filter_slope == DAW_AUDIO_SYNTH_FILTER_SLOPE_24_DB,
+          .cutoffHz = cutoff, .resonance = synth.filter_resonance, .highpassHz = std::fmin(synth.filter_highpass_hz, nyquist_share)},
+          sample_rate_hz);
+      }
+      --voice.filter_countdown;
+      filtered = voice.filter.process(sample);
     }
     const float amplitude = voice.amp_level * voice.velocity * instrument.expression * synth.output_gain * voice.fade_gain
       * std::fmax(0.0F, 1.0F - lfo * synth.lfo_amplitude);

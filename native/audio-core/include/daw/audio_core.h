@@ -305,6 +305,11 @@ typedef enum daw_audio_synth_filter_mode {
   DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH = 3
 } daw_audio_synth_filter_mode;
 
+typedef enum daw_audio_synth_filter_slope {
+  DAW_AUDIO_SYNTH_FILTER_SLOPE_12_DB = 0,
+  DAW_AUDIO_SYNTH_FILTER_SLOPE_24_DB = 1
+} daw_audio_synth_filter_slope;
+
 typedef struct daw_audio_synth_oscillator_state {
   uint32_t enabled;
   uint32_t waveform;
@@ -346,6 +351,11 @@ typedef struct daw_audio_synth_state {
   float lfo_pan;
   float output_gain;
   float output_pan;
+  uint32_t filter_slope; /* daw_audio_synth_filter_slope */
+  float filter_highpass_hz; /* a series 12 dB high-pass; 20 Hz and below (zero too) is off */
+  /* The wasm host writes the wire bytes straight over this struct: these three words are its last twelve bytes. */
+  float oscillator_shape[2]; /* 0 to 1 per oscillator; 0 is the classic wave (see dsp/synth_oscillator.h) */
+  uint32_t hi_quality; /* 1 renders the oscillators at twice the sample rate */
 } daw_audio_synth_state;
 
 /* This is copied by value into a prepared graph. It deliberately contains no

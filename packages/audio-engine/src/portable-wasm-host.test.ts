@@ -1411,10 +1411,10 @@ const sineFrames = 48_000
 const heldSynth: Extract<AudioCoreInstrumentState, { kind: 'synth' }> = {
   version: 1, kind: 'synth', voiceCapacity: 8, outputLayout: 'stereo', parameterTargets: [],
   oscillators: [
-    { enabled: true, waveform: 0, level: 0.8, octave: 0, semitone: 0, detuneCents: 0 },
-    { enabled: false, waveform: 0, level: 0, octave: 0, semitone: 0, detuneCents: 0 },
+    { enabled: true, waveform: 0, level: 0.8, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
+    { enabled: false, waveform: 0, level: 0, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
   ],
-  noiseEnabled: false, noiseLevel: 0, filterEnabled: false, filterMode: 0, filterCutoffHz: 4000, filterResonance: 0.7,
+  noiseEnabled: false, noiseLevel: 0, filterEnabled: false, filterMode: 0, filterSlope: 0, filterCutoffHz: 4000, filterResonance: 0, filterHighpassHz: 20, hiQuality: false,
   filterKeyTracking: 0, filterEnvelopeAmountOctaves: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0,
   ampAttackMs: 0, ampDecayMs: 0, ampSustain: 0.8, ampReleaseMs: 1, lfoEnabled: false, lfoWaveform: 0, lfoRateHz: 1,
   lfoPitchCents: 0, lfoFilterOctaves: 0, lfoAmplitude: 0, lfoPan: 0, outputGain: 0.8, outputPan: 0,
@@ -1632,13 +1632,13 @@ const dragged = (values: readonly number[], instrument: DragInstrument) => {
 const steady = (value: number, values: readonly number[], instrument: DragInstrument) =>
   playDragged([instrument(value)], [heldDragKey], dragStepBlocks * (values.length - 1) + dragSettleBlocks)
 
-// Resonance 25 with the cutoff above the tone, so the peak never crosses it.
-const cutoffSynth = (filterCutoffHz: number): typeof heldSynth => ({ ...heldSynth, filterEnabled: true, filterResonance: 25, filterCutoffHz })
+// Resonance 87% (the peak of a Q of 25) with the cutoff above the tone, so the peak never crosses it.
+const cutoffSynth = (filterCutoffHz: number): typeof heldSynth => ({ ...heldSynth, filterEnabled: true, filterResonance: 0.87, filterCutoffHz })
 
 const transposedSynth = (semitone: number): typeof heldSynth => ({
   ...heldSynth, oscillators: [
-    { enabled: true, waveform: 0, level: 0.8, octave: 0, semitone, detuneCents: 0 },
-    { enabled: false, waveform: 0, level: 0, octave: 0, semitone: 0, detuneCents: 0 },
+    { enabled: true, waveform: 0, level: 0.8, octave: 0, semitone, detuneCents: 0, morph: 0 },
+    { enabled: false, waveform: 0, level: 0, octave: 0, semitone: 0, detuneCents: 0, morph: 0 },
   ] })
 
 // The longest run of exact zeros: what a cloud that went quiet leaves.
@@ -2688,7 +2688,7 @@ test('W-C9-proc-3 a non-live EQ band type edit at the seam is continuous and set
 // is rejected and the playing graph stays. Native configures through the same core call and fails the same way.
 test('W-C9-inst-5 a ninth replacement inside one blend window has its publish rejected and publishes once the blends have run', async () => {
   const { host, messages, graph } = await startInstrumentHost(heldSynth, noteSeam)
-  const replaced = (revision: number): AudioCoreInstrumentState => ({ ...heldSynth, oscillators: [{ enabled: true, waveform: revision % 2 === 0 ? 1 : 2, level: 0.8, octave: 0, semitone: 0, detuneCents: 0 }, ...heldSynth.oscillators?.slice(1) ?? []] })
+  const replaced = (revision: number): AudioCoreInstrumentState => ({ ...heldSynth, oscillators: [{ enabled: true, waveform: revision % 2 === 0 ? 1 : 2, level: 0.8, octave: 0, semitone: 0, detuneCents: 0, morph: 0 }, ...heldSynth.oscillators?.slice(1) ?? []] })
 
   // Replacements 16 frames apart: the first eight are all inside the 288 frame blend of the first.
   const adoptAfter = (revision: number, frames: number) => {

@@ -85,7 +85,7 @@ export function overlaySynthAutomationValues(
     filter: {
       ...normalized.filter,
       frequencyHz: valueFor("filter.frequency", normalized.filter.frequencyHz),
-      q: valueFor("filter.q", normalized.filter.q),
+      resonance: valueFor("filter.q", normalized.filter.resonance),
       envelopeAmountOctaves: valueFor("filter.envAmount", normalized.filter.envelopeAmountOctaves),
       envelope: {
         attackSec: valueFor("filter.attack", normalized.filter.envelope.attackSec),

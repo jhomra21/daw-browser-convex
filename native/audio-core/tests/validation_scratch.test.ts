@@ -13,7 +13,7 @@ test('Wasm build validates a same-filesystem directory before publication', asyn
 
   expect(cmake).toContain('DAW_AUDIO_CORE_USE_PERSISTENT_VALIDATION_SCRATCH=1')
   expect(cmake).toContain('if(NOT CMAKE_SYSTEM_NAME STREQUAL "Emscripten")')
-  expect(buildScript).toContain('maximum_bytes=524288')
+  expect(buildScript).toContain('maximum_bytes=655360')
   expect(buildScript).toContain('bun native/audio-core/scripts/validate-wasm-artifact.ts "$artifact" "$artifact_manifest"')
   expect(buildScript).toContain('public_parent=$(dirname "$public_artifact_dir")')
   expect(buildScript).toContain('staging_dir=$(mktemp -d "$public_parent/.audio-core-staging.XXXXXX")')

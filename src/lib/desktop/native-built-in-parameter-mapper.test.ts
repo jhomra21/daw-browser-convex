@@ -37,12 +37,12 @@ test('clamps live synth cutoff and resonance to native parameter ranges', () => 
     targetId: 'track-1',
     effect: 'instrument',
     from,
-    to: { ...from, params: { ...params, filter: { ...params.filter, frequencyHz: 0, q: 0 } } },
+    to: { ...from, params: { ...params, filter: { ...params.filter, frequencyHz: 0, resonance: 2 } } },
   } satisfies EffectParamsCommitPayload<'instrument'>
 
   expect(mapNativeBuiltInParameterCommit(payload, 120)?.values).toEqual([
     { parameterId: 'synth.filterCutoffHz', value: 20 },
-    { parameterId: 'synth.filterResonance', value: 0.0001 },
+    { parameterId: 'synth.filterResonance', value: 1 },
   ])
 })
 

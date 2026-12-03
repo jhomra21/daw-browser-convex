@@ -79,8 +79,8 @@ test('compiles normalized browser synth controls into the portable synth ABI pro
   const compiled = compilePortableSynthConfiguration('track-a', 'instrument:a', {
     version: 2,
     oscillators: [
-      { enabled: true, wave: 'square', octave: 1, semitone: 2, detuneCents: 3, level: 0.4 },
-      { enabled: false, wave: 'triangle', octave: -1, semitone: -2, detuneCents: -3, level: 0.2 },
+      { enabled: true, wave: 'square', octave: 1, semitone: 2, detuneCents: 3, level: 0.4, morph: 0.6 },
+      { enabled: false, wave: 'triangle', octave: -1, semitone: -2, detuneCents: -3, level: 0.2, morph: 0 },
     ],
     ampEnvelope: { attackSec: 0.01, decaySec: 0.02, sustain: 0.7, releaseSec: 0.03 },
     filter: {
@@ -93,11 +93,13 @@ test('compiles normalized browser synth controls into the portable synth ABI pro
     pan: -0.2,
     polyphony: 64,
     retrigger: true,
+    hiQuality: false,
   })
 
   expect(compiled.state.voiceCapacity).toBe(32)
   expect(compiled.values).toMatchObject({
-    oscillators: [{ waveform: 1, octave: 1 }, { waveform: 3, octave: -1 }],
+    hiQuality: false,
+    oscillators: [{ waveform: 1, octave: 1, morph: 0.6 }, { waveform: 3, octave: -1, morph: 0 }],
     filterMode: 2,
     ampAttackMs: 10,
     filterReleaseMs: 70,

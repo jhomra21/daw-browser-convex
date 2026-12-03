@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/Login'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as DevicesRouteImport } from './routes/devices'
 import { Route as DspCharacterizationRouteImport } from './routes/dsp-characterization'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 
@@ -30,6 +31,11 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DevicesRoute = DevicesRouteImport.update({
+  id: '/devices',
+  path: '/devices',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DspCharacterizationRoute = DspCharacterizationRouteImport.update({
   id: '/dsp-characterization',
   path: '/dsp-characterization',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/Login': typeof LoginRoute
   '/about': typeof AboutRoute
+  '/devices': typeof DevicesRoute
   '/dsp-characterization': typeof DspCharacterizationRoute
   '/oauth/consent': typeof OauthConsentRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/Login': typeof LoginRoute
   '/about': typeof AboutRoute
+  '/devices': typeof DevicesRoute
   '/dsp-characterization': typeof DspCharacterizationRoute
   '/oauth/consent': typeof OauthConsentRoute
 }
@@ -60,20 +68,33 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/Login': typeof LoginRoute
   '/about': typeof AboutRoute
+  '/devices': typeof DevicesRoute
   '/dsp-characterization': typeof DspCharacterizationRoute
   '/oauth/consent': typeof OauthConsentRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/Login' | '/about' | '/dsp-characterization' | '/oauth/consent'
+    | '/'
+    | '/Login'
+    | '/about'
+    | '/devices'
+    | '/dsp-characterization'
+    | '/oauth/consent'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/Login' | '/about' | '/dsp-characterization' | '/oauth/consent'
+  to:
+    | '/'
+    | '/Login'
+    | '/about'
+    | '/devices'
+    | '/dsp-characterization'
+    | '/oauth/consent'
   id:
     | '__root__'
     | '/'
     | '/Login'
     | '/about'
+    | '/devices'
     | '/dsp-characterization'
     | '/oauth/consent'
   fileRoutesById: FileRoutesById
@@ -82,6 +103,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
   AboutRoute: typeof AboutRoute
+  DevicesRoute: typeof DevicesRoute
   DspCharacterizationRoute: typeof DspCharacterizationRoute
   OauthConsentRoute: typeof OauthConsentRoute
 }
@@ -109,6 +131,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/devices': {
+      id: '/devices'
+      path: '/devices'
+      fullPath: '/devices'
+      preLoaderRoute: typeof DevicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dsp-characterization': {
       id: '/dsp-characterization'
       path: '/dsp-characterization'
@@ -130,6 +159,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
   AboutRoute: AboutRoute,
+  DevicesRoute: DevicesRoute,
   DspCharacterizationRoute: DspCharacterizationRoute,
   OauthConsentRoute: OauthConsentRoute,
 }

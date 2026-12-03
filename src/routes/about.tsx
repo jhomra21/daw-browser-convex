@@ -8,8 +8,8 @@ export const Route = createFileRoute('/about')({
   validateSearch: readAuthRedirectSearch,
   head: () => ({
     meta: [
-      { title: 'Browser DAW – Collaborative DAW powered by Convex, Better-Auth and Solid' },
-      { name: 'description', content: 'Realtime collaborative DAW built with SolidJS, TanStack, Convex, Hono, Cloudflare Workers.' },
+      { title: 'Browser DAW | Make music together in your browser or on your Mac' },
+      { name: 'description', content: 'Arrange audio and MIDI, share projects and work on them together. Runs in the browser or on your Mac, where it also hosts VST3 plug-ins.' },
     ],
   }),
   component: About,
@@ -19,20 +19,6 @@ function FeatureImage(props: { src: string }) {
   return (
     <div class="relative hidden min-h-55 md:block md:w-80 md:shrink-0">
       <img src={props.src} alt="" class="absolute inset-0 h-full w-full object-cover object-right opacity-90" />
-      <div class="absolute inset-0 bg-gradient-to-l from-neutral-900/80 to-transparent" />
-    </div>
-  )
-}
-
-function FeatureLogos() {
-  return (
-    <div class="relative hidden min-h-55 items-center justify-center md:flex md:w-80 md:shrink-0">
-      <div class="absolute inset-0 -z-10 bg-[radial-gradient(closest-side,rgba(120,120,255,0.18),transparent)]" />
-      <div class="flex items-center gap-4">
-        <Icon name="solidjs" size={72} class="-translate-y-1 drop-shadow-lg" ariaLabel="SolidJS" />
-        <span class="text-4xl font-medium text-neutral-400">+</span>
-        <Icon name="convex" size={72} class="translate-y-1 drop-shadow-lg" ariaLabel="Convex" />
-      </div>
       <div class="absolute inset-0 bg-gradient-to-l from-neutral-900/80 to-transparent" />
     </div>
   )
@@ -72,17 +58,17 @@ function About() {
   return (
     <main class="about-page min-h-screen bg-gradient-to-b from-neutral-950 to-neutral-900 text-neutral-100">
       <section class="relative container mx-auto px-4 pt-20 pb-10 text-center">
-        <div class="pointer-events-none absolute inset-0 -z-10">
+        <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <div class="mx-auto -mt-16 h-64 w-144 bg-[radial-gradient(closest-side,rgba(120,120,255,0.25),transparent)] blur-3xl" />
         </div>
 
         <div class="about-hero-copy">
-          <p class="text-sm uppercase tracking-widest text-neutral-400">Realtime collaborative DAW</p>
+          <p class="text-sm uppercase tracking-widest text-neutral-400">Collaborative music workspace</p>
           <h1 class="mx-auto max-w-4xl text-4xl md:text-6xl font-semibold leading-tight tracking-tight bg-clip-text text-transparent bg-gradient-to-b from-white to-neutral-400">
             Make music together, in your browser.
           </h1>
           <p class="mx-auto mt-4 max-w-2xl text-neutral-300">
-            Arrange audio and MIDI, add EQ, Reverb, and Synths, and collaborate live with zero installs.
+            Arrange audio and MIDI with built-in effects and instruments, and work on the same project with friends.
           </p>
           <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             {session.data ? (
@@ -114,6 +100,9 @@ function About() {
             >
               See features
             </a>
+            <Link to="/devices" class="inline-flex items-center justify-center border border-neutral-800 px-6 py-3 text-sm font-medium text-neutral-200 hover:bg-neutral-900/60">
+              Explore devices
+            </Link>
           </div>
         </div>
 
@@ -126,79 +115,85 @@ function About() {
         <div class="grid gap-6 md:grid-cols-2">
           <FeatureCard
             title="Live collaboration"
-            description="Work on the same project with friends in real time, without sync headaches."
-            example="Invite a collaborator, set a loop at bar 17-25, they tweak EQ while you record a new take."
+            description="Work on the same project with friends at the same time."
+            example="Invite a friend. They tweak the EQ while you record a new take."
             visual={<FeatureImage src="/landing-page-projects.png" />}
           >
             <>
-              <li>See clip edits, loop regions, and mixer changes as they happen.</li>
-              <li>Per-track mute/solo and volume for personal monitor mixes.</li>
-              <li>Project chat keeps context alongside your timeline.</li>
+              <li>See clip edits, loops and mixer changes as they happen.</li>
+              <li>Mute, solo and set volume from the mixer.</li>
             </>
           </FeatureCard>
 
           <FeatureCard
             title="Clips & timeline"
-            description="Arrange audio and MIDI with precise grid snapping and loop regions."
-            example="Drop stems, set snap to 1/16, quickly comp a chorus by looping and duplicating clips."
+            description="Arrange audio and MIDI on a grid, with loops."
+            example="Drop in your stems, set snap to 1/16, and build a chorus by looping and duplicating clips."
             visual={<FeatureImage src="/landing-page-samples.png" />}
           >
             <>
-              <li>Drag, split, duplicate, and loop clips with keyboard shortcuts.</li>
-              <li>Tempo control and metronome for tight timing.</li>
-              <li>Zoom and scroll to focus on your arrangement.</li>
+              <li>Drag, split, duplicate and loop clips.</li>
+              <li>Tempo and a metronome.</li>
+              <li>Zoom in on any part of your arrangement.</li>
             </>
           </FeatureCard>
 
           <FeatureCard
             title="MIDI instruments"
-            description="Play the built-in synths and arpeggiators directly from your keyboard."
-            example="Sketch a bass line with the Arp, then quantize lightly to keep the groove."
+            description="Play and sketch with Synth, Sampler, Drum Rack, Granular and the Arpeggiator."
+            example="Sketch a bass line with the Arpeggiator, then shape its sound with Synth."
             visual={<FeatureImage src="/landing-page-synth.png" />}
           >
             <>
               <li>Record MIDI and edit notes.</li>
-              <li>Built-in Synth and Arpeggiator for ideas without plugins.</li>
-              <li>Floating MIDI editor for quick note tweaks.</li>
+              <li>Start ideas with the built-in Synth and Arpeggiator. No plug-ins needed.</li>
+              <li><a href="/devices#instruments" class="underline decoration-neutral-600 underline-offset-4 hover:text-white">Explore the instruments.</a></li>
             </>
           </FeatureCard>
 
           <FeatureCard
-            title="Effects & mixing"
-            description="Polish your sound with built-in EQ and Reverb, fast and transparent."
-            example="Add plate reverb to vocals, roll off lows with EQ, A/B with bypass to dial it in."
-            visual={<FeatureImage src="/landing-page-eq.png" />}
+            title="Effects"
+            description="Shape your sound with built-in effects."
+            example="Cut low end with EQ, then add delay or reverb for space."
+            visual={
+              <div class="grid grid-cols-2 content-center gap-2 p-4 md:w-80 md:shrink-0">
+                <img src="/devices/compressor.png" alt="Compressor panel" class="w-full border border-neutral-800" />
+                <img src="/devices/reverb.png" alt="Reverb panel" class="w-full border border-neutral-800" />
+                <img src="/devices/delay.png" alt="Delay panel" class="w-full border border-neutral-800" />
+                <img src="/devices/saturator.png" alt="Saturator panel" class="w-full border border-neutral-800" />
+              </div>
+            }
           >
             <>
-              <li>Per-track EQ and Reverb with simple controls.</li>
-              <li>Meters and per-track volume sliders.</li>
-              <li>Quick EQ presets to get started fast.</li>
+              <li>EQ, compressor, delay, reverb and more.</li>
+              <li><Link to="/devices" class="underline decoration-neutral-600 underline-offset-4 hover:text-white">Browse every device.</Link></li>
             </>
           </FeatureCard>
 
           <FeatureCard
             title="Cloud projects"
-            description="Your work is saved automatically and accessible on any device."
-            example="Send a read-only link to get mix notes, then apply them live on a call."
+            description="Keep projects in the cloud and share them with the people you choose."
+            example="Send a friend an editor link, and a viewer link to someone who only needs to listen."
             visual={<FeatureImage src="/landing-page-projects.png" />}
           >
             <>
-              <li>Backed by Convex and R2 for reliable realtime sync.</li>
-              <li>Share a room link to collaborate.</li>
-              <li>Sign in to access your projects across devices.</li>
+              <li>Sign in to open your projects.</li>
+              <li>Share an invite link as an editor or a viewer. Revoke access any time.</li>
+              <li>Everyone's edits appear live.</li>
+              <li>Chat inside the project.</li>
             </>
           </FeatureCard>
 
           <FeatureCard
-            title="Built for speed"
-            description="SolidJS + Web Audio deliver instant interactions and low latency."
-            example="Nudge clips by 10ms and audition effects, all without dropping a frame."
-            visual={<FeatureLogos />}
+            title="Browser and desktop"
+            description="Work in the browser, or use the Mac app when you need VST3 plug-ins."
+            example="Open a project with a VST3 instrument in the browser. That track is marked Desktop only and the rest still plays."
+            visual={<FeatureImage src="/landing-page-thumbnail.png" />}
           >
             <>
-              <li>Fast startup, so you can open a project and start playing immediately.</li>
-              <li>Keyboard-first workflow with responsive controls.</li>
-              <li>Designed to feel native on any modern browser.</li>
+              <li>The Mac app hosts VST3 plug-ins.</li>
+              <li>In the browser, tracks that use a VST3 plug-in are dimmed and stay silent. Your project is not changed.</li>
+              <li>The built-in effects and instruments need no plug-ins.</li>
             </>
           </FeatureCard>
         </div>
@@ -259,7 +254,7 @@ function About() {
       </section>
 
       <footer class="container mx-auto px-4 pb-20 text-center text-sm text-neutral-500">
-        Designed with clarity and focus. No installs. Just music.
+        Open it in your browser or use the Mac app.
       </footer>
     </main>
   )

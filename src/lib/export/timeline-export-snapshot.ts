@@ -152,6 +152,7 @@ const cloneTrack = (track: RuntimeTrack): RuntimeTrack => ({
   groupId: track.groupId,
   collapsed: track.collapsed,
   color: track.color,
+  freeze: track.freeze && structuredClone(track.freeze),
   outputTargetId: track.outputTargetId,
   sends: track.sends === undefined ? undefined : track.sends.map((send) => ({
       targetId: send.targetId,

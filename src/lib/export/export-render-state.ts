@@ -39,6 +39,8 @@ export const createExportRenderStateSnapshot = async (input: {
   effectsProjection?: ExportEffectsProjection
   automationPatches?: readonly ExportAutomationPatch[]
   externalPluginPolicy?: ExportExternalPluginPolicy
+  // Tracks that play a freeze file: their plug-ins are not part of the render.
+  frozenTrackIds?: ReadonlySet<string>
 }): Promise<ExportRenderStateSnapshot> => {
   const {
     projectId,
@@ -48,6 +50,7 @@ export const createExportRenderStateSnapshot = async (input: {
     effectsProjection,
     automationPatches,
     externalPluginPolicy = 'browser-export',
+    frozenTrackIds,
   } = input
 
   const fx = createExportFx(masterVolume)
@@ -64,7 +67,7 @@ export const createExportRenderStateSnapshot = async (input: {
     const rows = await captureLocalExportRenderRowsSnapshot(projectId)
 
     if (externalPluginPolicy === 'browser-export') {
-      assertBrowserExportHasNoLiveExternalPlugins(await listLocalExternalProcessors(projectId))
+      assertBrowserExportHasNoLiveExternalPlugins((await listLocalExternalProcessors(projectId)).filter((processor) => !frozenTrackIds?.has(processor.targetId)))
     }
 
     applyLocalEffectRowsToFx(fx, rows.effects)

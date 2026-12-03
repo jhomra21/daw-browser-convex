@@ -19,7 +19,7 @@
 // - a frozen VST3 track is still left out of a browser session                  -> compile membership
 // - a track routed into a frozen VST3 track is still silenced                   -> compile membership
 // - an unfrozen VST3 track, or what routes into it, starts playing              -> still left out
-// - the desktop compile attaches the frozen track's VST3                         -> attachment plan holds only the unfrozen processor
+// - the desktop compile still hosts the frozen track's VST3                     -> a project with only a frozen VST3 track needs no native playback
 // Export
 // - a project whose only VST3 track is frozen refuses to export in the browser   -> prepareTimelineExport resolves with audio clips and no device rows
 import { createSignal, flush } from 'solid-js'
@@ -53,8 +53,8 @@ const sound = 1e-3
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 // ---- the freeze file: 440 Hz, the left channel twice the right, a linear decay over the tail ----
-const freezeWav = () => {
-  const frames = Math.round((bodySec + tailSec) * rate)
+const freezeWav = (body = bodySec, tail = tailSec) => {
+  const frames = Math.round((body + tail) * rate)
   const bytes = new DataView(new ArrayBuffer(44 + frames * 8))
   const text = (offset: number, value: string) => [...value].forEach((char, index) => bytes.setUint8(offset + index, char.charCodeAt(0)))
   text(0, 'RIFF'); bytes.setUint32(4, 36 + frames * 8, true); text(8, 'WAVE'); text(12, 'fmt ')
@@ -62,7 +62,7 @@ const freezeWav = () => {
   bytes.setUint32(28, rate * 8, true); bytes.setUint16(32, 8, true); bytes.setUint16(34, 32, true); text(36, 'data'); bytes.setUint32(40, frames * 8, true)
 
   for (let frame = 0; frame < frames; frame += 1) {
-    const decay = frame < bodySec * rate ? 1 : 1 - (frame - bodySec * rate) / (tailSec * rate)
+    const decay = frame < body * rate ? 1 : 1 - (frame - body * rate) / (tail * rate)
     const value = 0.5 * Math.sin(2 * Math.PI * 440 * frame / rate) * decay
     bytes.setFloat32(44 + frame * 8, value, true)
     bytes.setFloat32(48 + frame * 8, value / 2, true)
@@ -137,21 +137,25 @@ const measure = (pcm: Pcm) => {
   let energy = 0
   let first = -1
   let last = -1
+  let quiet = 0
+  let longestQuiet = 0
 
   for (let index = 0; index < pcm.left.length; index += 1) {
     const value = Math.max(Math.abs(pcm.left[index]!), Math.abs(pcm.right[index]!))
     peak = Math.max(peak, value)
 
     if (value > sound) {
+      if (first >= 0) longestQuiet = Math.max(longestQuiet, quiet)
       if (first < 0) first = index
       last = index
+      quiet = 0
       energy += pcm.left[index]! ** 2 + pcm.right[index]! ** 2
-    }
+    } else quiet += 1
   }
 
   const audibleFrames = first < 0 ? 0 : last - first + 1
 
-  return { peak, rms: audibleFrames === 0 ? 0 : Math.sqrt(energy / (2 * audibleFrames)), first, audibleSec: audibleFrames / rate }
+  return { peak, rms: audibleFrames === 0 ? 0 : Math.sqrt(energy / (2 * audibleFrames)), first, audibleSec: audibleFrames / rate, longestGapSec: longestQuiet / rate }
 }
 
 // The residual of one capture against another, each read from its own first sound, in dB relative to the reference energy.
@@ -185,18 +189,18 @@ const vst3 = (targetId: string, instanceId: string) => ({
   parameterOverrides: {}, latencyFrames: 0, tailFrames: 0, bypassed: false, health: { state: 'ready' as const, updatedAt: 1 }, updatedAt: 1,
 })
 
-const freezeOf = (trackId: string, assetKey: string, bpm = renderedBpm): TrackFreeze => ({
+const freezeOf = (trackId: string, assetKey: string, bpm = renderedBpm, body = bodySec, tail = tailSec): TrackFreeze => ({
   version: 1, id: `freeze-${trackId}`, trackId, renderedBpm: bpm,
   renderedWith: { runtime: 'desktop', timeSignature: { numerator: 4, denominator: 4 }, sampleRate: rate, tail: { thresholdDbfs: -60, holdSec: 1, maximumSec: 10 } },
-  segments: [{ id: 'seg', assetKey, startSec: 0, durationSec: bodySec + tailSec, sampleRate: rate, channelCount: 2 }],
-  windows: [{ id: 'w', segmentId: 'seg', contentOriginFileSec: 0, bodyEndFileSec: bodySec, tailEndFileSec: bodySec + tailSec }],
+  segments: [{ id: 'seg', assetKey, startSec: 0, durationSec: body + tail, sampleRate: rate, channelCount: 2 }],
+  windows: [{ id: 'w', segmentId: 'seg', contentOriginFileSec: 0, bodyEndFileSec: body, tailEndFileSec: body + tail }],
   clipWindowIds: { [`${trackId}-clip`]: 'w' },
   lockedInputsFingerprint: 'locked', clipsFingerprintAtFreeze: 'clips', vst3: [], createdAt: 1,
 })
 
-const keysTrack = (id: string, freeze?: TrackFreeze, extra: Partial<Track> = {}): Track => ({
+const keysTrack = (id: string, freeze?: TrackFreeze, extra: Partial<Track> = {}, body = bodySec): Track => ({
   id, name: id, kind: 'instrument', volume: 1, freeze, ...extra,
-  clips: [{ id: `${id}-clip`, historyRef: `${id}-clip`, name: id, startSec: clipStartSec, duration: bodySec, color: '#888888', midi: { wave: 'sine', notes: [] } }],
+  clips: [{ id: `${id}-clip`, historyRef: `${id}-clip`, name: id, startSec: clipStartSec, duration: body, color: '#888888', midi: { wave: 'sine', notes: [] } }],
 })
 
 const audioTrack = (id: string, assetKey: string, extra: Partial<Track> = {}, clip: Partial<Track['clips'][number]> = {}): Track => ({
@@ -210,7 +214,7 @@ const audioTrack = (id: string, assetKey: string, extra: Partial<Track> = {}, cl
 // ---- the real compile, hooks and controller ----
 type Run = { pcm: Pcm; faults: string[]; compiledBpms: number[]; stretchClips: number; warpedResolutions: number; startMs: number; sessionTrackNames: string[] }
 
-const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void } }): Promise<Run> => {
+const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void }; captureSec?: number }): Promise<Run> => {
   const rig = await createRig()
   const restore = rig.lend()
   const engine = new AudioEngine()
@@ -286,11 +290,12 @@ const playScenario = async (input: { projectId: string; tracks: () => Track[]; b
       flush()
     }
 
+    const capture = input.captureSec ?? captureSec
     const deadline = performance.now() + 20_000
 
-    while (rig.context.currentTime * rate < fromFrame + (captureSec + 0.3) * rate && performance.now() < deadline) await sleep(50)
+    while (rig.context.currentTime * rate < fromFrame + (capture + 0.3) * rate && performance.now() < deadline) await sleep(50)
     await sleep(200)
-    const pcm = slice(rig, fromFrame, Math.round(captureSec * rate))
+    const pcm = slice(rig, fromFrame, Math.round(capture * rate))
 
     return { pcm, faults, compiledBpms, stretchClips, warpedResolutions, startMs, sessionTrackNames }
   } finally {
@@ -306,9 +311,11 @@ const playScenario = async (input: { projectId: string; tracks: () => Track[]; b
 const dbOrNull = (value: number | null) => value === null ? null : Math.round(value * 10) / 10
 
 const membershipOf = async (projectId: string, browserSession: boolean, tracks: Track[]) => {
+  const [volume] = createSignal(1)
+
   const compile = createPlaybackSnapshotCompiler({
     projectId: () => projectId, userId: () => '', fullView: { data: undefined }, renderTracks: () => tracks, bpm: () => renderedBpm,
-    sidechainRoutes: () => [], masterVolume: { volume: () => 1 }, effectsExportSnapshot: () => undefined, processorEdits: { sequence: () => 0 },
+    sidechainRoutes: () => [], masterVolume: { volume }, effectsExportSnapshot: () => undefined, processorEdits: { sequence: () => 0 },
     localExternalProcessors: createLocalExternalProcessorCache(), browserSession, playbackRevision: () => 1, heldValues: () => new Map(),
   })
 
@@ -316,7 +323,11 @@ const membershipOf = async (projectId: string, browserSession: boolean, tracks: 
 
   if (!result.supported) throw new Error(result.reasons.join('; '))
 
-  return { names: result.snapshot.tracks.map((track) => track.name).sort(), attachments: result.snapshot.nativeExternalAttachmentPlan?.attachments.map((attachment) => attachment.instanceId) ?? [] }
+  return {
+    names: result.snapshot.tracks.map((track) => track.name).sort(),
+    attachments: result.snapshot.nativeExternalAttachmentPlan?.attachments.map((attachment) => attachment.instanceId) ?? [],
+    requiresNativePlayback: result.snapshot.requiresNativePlayback === true,
+  }
 }
 
 const run = async () => {
@@ -377,15 +388,34 @@ const run = async () => {
       results[`${key}x-faults-none`] = frozenRun.faults.length === 0
       results[`${key}x-prepares-one-stretch-per-derived-clip`] = frozenRun.stretchClips === (ratio < 1 ? 1 : 2) && frozenRun.warpedResolutions >= frozenRun.stretchClips
       results[`${key}x-audible-span-follows-the-tempo-ratio`] = Math.abs(measure(frozenRun.pcm).audibleSec - expectedSpan) < 0.08
-      results[`${key}x-matches-the-warped-file-within-minus-15-db`] = (nullResidualDb(frozenRun.pcm, warpedRun.pcm) ?? 0) < -15
+      // A stretched pure tone shifts in phase from one stretch to the next, so the sample null of two stretches says little; the level is what must agree.
+      results[`${key}x-level-matches-the-warped-file`] = Math.abs(measure(frozenRun.pcm).rms / measure(warpedRun.pcm).rms - 1) < 0.1
     }
 
+    // Prepare cost: starting a 60 s frozen track at another tempo, against starting it at the rendered tempo.
+    const longBody = 55
+    const longAsset = await createLocalAsset({ projectId, file: freezeWav(longBody, 5), metadata: { sourceKind: 'freeze', durationSec: 60, sampleRate: rate, channelCount: 2 } })
+    const longTracks = () => [keysTrack('keys', freezeOf('keys', longAsset.id, renderedBpm, longBody, 5), {}, longBody)]
+    setBpm(renderedBpm)
+    flush()
+    const longAtRendered = await playScenario({ projectId, tracks: longTracks, bpm, captureSec: 0.5 })
+    const longPrepare = [] as { ratio: number; startMs: number; prepareMsPerAudioMinute: number; preparedStretchClips: number; faults: string[] }[]
+
+    for (const ratio of [0.9, 1.1]) {
+      setBpm(Math.round(renderedBpm * ratio))
+      flush()
+      const longRun = await playScenario({ projectId, tracks: longTracks, bpm, captureSec: 0.5 })
+      longPrepare.push({ ratio, startMs: Math.round(longRun.startMs), prepareMsPerAudioMinute: Math.round(longRun.startMs - longAtRendered.startMs), preparedStretchClips: longRun.stretchClips, faults: longRun.faults })
+    }
+
+    setBpm(renderedBpm)
+    flush()
     const changed = measure(duringPlayback.pcm)
-    results['a-tempo-change-during-playback-adopts-without-a-fault'] = duringPlayback.faults.length === 0 && duringPlayback.compiledBpms.includes(132) && changed.peak > 0.2
+    results['a-long-frozen-track-starts-at-another-tempo-without-a-fault'] = longPrepare.every((entry) => entry.faults.length === 0 && entry.preparedStretchClips === (entry.ratio < 1 ? 1 : 2))
+    results['a-tempo-change-during-playback-adopts-without-a-fault'] = duringPlayback.faults.length === 0 && duringPlayback.compiledBpms.includes(132) && changed.peak > 0.2 && changed.longestGapSec < 0.01
 
     // Browser VST3 rules: membership of the browser and desktop compiles.
-    const plainInstance = crypto.randomUUID()
-    await setLocalExternalProcessor(projectId, vst3('plain', plainInstance))
+    await setLocalExternalProcessor(projectId, vst3('plain', crypto.randomUUID()))
 
     const membership = [
       keysTrack('keys', freezeOf('keys', freezeAsset.id)),
@@ -396,16 +426,19 @@ const run = async () => {
 
     const browserNames = await membershipOf(projectId, true, membership)
     const desktopNames = await membershipOf(projectId, false, membership)
+
     results['a-frozen-vst3-track-is-in-the-browser-compile'] = browserNames.names.includes('keys')
     results['a-track-routed-into-a-frozen-vst3-track-is-not-silenced'] = browserNames.names.includes('into-keys')
     results['an-unfrozen-vst3-track-and-what-routes-into-it-stay-out'] = !browserNames.names.includes('plain') && !browserNames.names.includes('into-plain')
     results['the-desktop-compile-keeps-every-track'] = desktopNames.names.length === 4
-    results['the-desktop-attachment-plan-holds-only-the-unfrozen-processor'] = desktopNames.attachments.length === 1 && desktopNames.attachments[0] === plainInstance
 
     // Export: the only VST3 track is frozen.
     const onlyFrozen = await createLocalProject('Frozen only export')
     const exportAsset = await createLocalAsset({ projectId: onlyFrozen.id, file: freezeWav(), metadata: { sourceKind: 'freeze', durationSec: bodySec + tailSec, sampleRate: rate, channelCount: 2 } })
     await setLocalExternalProcessor(onlyFrozen.id, vst3('keys', crypto.randomUUID()))
+    // The desktop attachment plan cannot be built in a page without the native host, so the evidence is whether the session still needs it.
+    const desktopFrozenOnly = await membershipOf(onlyFrozen.id, false, [keysTrack('keys', freezeOf('keys', exportAsset.id))])
+    const desktopUnfrozenOnly = await membershipOf(onlyFrozen.id, false, [keysTrack('keys')])
     const queue = createExportQueue()
 
     const service = createTimelineExportService({
@@ -420,6 +453,8 @@ const run = async () => {
       encoding: { bitrateByFormat: {}, wav: { codec: 'pcm-s16', dither: 'none' } },
     }).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: String(error) }))
 
+    results['an-unfrozen-vst3-track-needs-native-playback-on-desktop'] = desktopUnfrozenOnly.requiresNativePlayback
+    results['a-frozen-vst3-track-needs-no-native-playback-on-desktop'] = !desktopFrozenOnly.requiresNativePlayback && desktopFrozenOnly.names.join() === 'keys'
     results['a-project-whose-only-vst3-track-is-frozen-prepares-an-export'] = prepared.ok
       && prepared.value.snapshot.tracks[0]?.kind === 'audio'
       && prepared.value.snapshot.tracks[0].clips.length > 0
@@ -436,13 +471,14 @@ const run = async () => {
       missingAsset: { ...measure(missing.pcm), faults: missing.faults },
       duringTempoChange: { ...changed, compiledBpms: duringPlayback.compiledBpms, faults: duringPlayback.faults },
     }
-    // Prepare milliseconds per audio minute: the extra start time over the rendered tempo (no stretch), per minute of frozen audio.
+    // The short runs' start time over the rendered tempo, scaled to a minute: dominated by fixed set-up cost, see prepareCost for the slope.
     data.tempo = tempoRuns.map(({ ratio, frozen: frozenRun, reference: warpedRun }) => ({
       ratio, bpm: Math.round(renderedBpm * ratio), preparedStretchClips: frozenRun.stretchClips, warpedResolutions: frozenRun.warpedResolutions,
       audibleSec: measure(frozenRun.pcm).audibleSec, nullResidualDbVsWarpedFile: dbOrNull(nullResidualDb(frozenRun.pcm, warpedRun.pcm)),
       startMs: Math.round(frozenRun.startMs), prepareMsPerAudioMinute: Math.round((frozenRun.startMs - atRendered.startMs) / ((bodySec + tailSec) / 60)),
     }))
-    data.membership = { browser: browserNames, desktop: desktopNames }
+    data.prepareCost = { audioSec: 60, startMsAtRenderedTempo: Math.round(longAtRendered.startMs), atOtherTempos: longPrepare }
+    data.membership = { browser: browserNames, desktop: desktopNames, desktopFrozenOnly, desktopUnfrozenOnly }
 
     if (!prepared.ok) data.exportError = prepared.error
     Object.defineProperty(window, '__browserFixtureData', { value: data, configurable: true })

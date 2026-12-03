@@ -97,7 +97,7 @@ if(BUILD_TESTING)
   foreach(group loop-end loop-interpolation crossfade velocity round-robin pad trigger-gate choke validation
     interpolation-sweep interpolation-alias interpolation-level interpolation-onset interpolation-loop interpolation-region
     interpolation-channels interpolation-realtime interpolation-validation
-    smp6-flat smp6-response smp6-moving smp6-switch drm1-attack drm1-hold-decay drm1-reverse drm1-velocity drm1-validation)
+    smp4-end-fade smp6-flat smp6-resonant smp6-response smp6-moving smp6-switch drm1-attack drm1-hold-decay drm1-reverse drm1-velocity drm1-validation)
     # (the harness runs the "energy" group itself and reads its output)
     add_test(NAME daw-sampler-playback-${group} COMMAND daw-sampler-playback-test ${group})
   endforeach()
@@ -141,6 +141,16 @@ if(BUILD_TESTING)
   foreach(group IN ITEMS smoother safety latency delay oversampler adaa filters lfo oscillator)
     add_test(NAME daw-dsp-blocks-${group} COMMAND daw-dsp-blocks-test ${group})
   endforeach()
+  # Synth filter extremes (src/dsp/synth_filter.h), measured on the filter class.
+  add_executable(daw-synth-filter-test tests/synth_filter_test.cpp)
+  target_compile_features(daw-synth-filter-test PRIVATE cxx_std_20)
+  add_test(NAME daw-synth-filter-bandpass COMMAND daw-synth-filter-test bandpass)
+  add_test(NAME daw-synth-filter-order COMMAND daw-synth-filter-test order)
+  # Granular HQ reads at the folds of the source, through the public C API.
+  add_executable(daw-granular-fold-test tests/granular_fold_test.cpp)
+  target_compile_features(daw-granular-fold-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-granular-fold-test PRIVATE daw-audio-core)
+  add_test(NAME daw-granular-fold-hq COMMAND daw-granular-fold-test hq-fold)
   # Auto Filter kernel (src/autofilter_kernel.h). One ctest per measurement group; the executable prints each value.
   add_executable(daw-autofilter-test tests/autofilter_test.cpp)
   target_compile_features(daw-autofilter-test PRIVATE cxx_std_20)

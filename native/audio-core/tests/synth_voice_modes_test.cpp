@@ -34,6 +34,27 @@ void steal_group(uint32_t mode, uint32_t capacity, const char *name) {
   check(largest_difference(stolen.left, reference.left, 2000) > 1e-3, "the stolen note fades instead of stopping", largest_difference(stolen.left, reference.left, 2000), 0.001);
 }
 
+// A chord of twelve notes that all take a voice of a full instrument in one frame: every victim fades over 5 ms, none is cut. Sines in phase at
+// their crest are the worst case, so a cut voice would step by its whole level.
+void a_large_steal_burst_cuts_nothing() {
+  daw_audio_synth_state synth = base_synth();
+  synth.amp_attack_ms = 0.0F;
+  Rig burst(synth, 32);
+  for (uint32_t note = 0; note < 32; ++note) burst.note_on(note + 1, 60, 0);
+  constexpr uint32_t kStealFrame = 4806;
+  for (uint32_t note = 0; note < 12; ++note) burst.note_on(100 + note, 60, kStealFrame);
+  burst.run(9600);
+  const auto largest_step = [&burst](size_t from, size_t to) {
+    double largest = 0.0;
+    for (size_t index = from; index < to; ++index) largest = std::max(largest, static_cast<double>(std::fabs(burst.left[index + 1] - burst.left[index])));
+    return largest;
+  };
+  const double steady = largest_step(kStealFrame - 400, kStealFrame - 2);
+  const double fading = largest_step(kStealFrame - 2, kStealFrame + 240);
+  std::printf("  largest step per frame: steady %.4f, while twelve steals fade %.4f\n", steady, fading);
+  check(fading < 1.25 * steady, "twelve steals in one frame: no step while they fade beyond the signal's own slope", fading, 1.25 * steady);
+}
+
 // Capacity counts voices: 8 voices hold two Unison notes without a steal, 7 hold one.
 void capacity_counts_voices() {
   daw_audio_synth_state synth = base_synth();
@@ -328,6 +349,7 @@ int main(int argc, char **argv) {
     steal_group(DAW_AUDIO_SYNTH_VOICE_MODE_STEREO, 4, "stereo: both voices of the oldest note are gone after the fade");
     steal_group(DAW_AUDIO_SYNTH_VOICE_MODE_UNISON, 8, "unison: all four voices of the oldest note are gone after the fade");
     capacity_counts_voices();
+    a_large_steal_burst_cuts_nothing();
   } else if (is("mono")) {
     mono_legato_keeps_the_envelope();
     mono_chokes_the_held_note();

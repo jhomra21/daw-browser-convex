@@ -41,14 +41,14 @@ export const GRANULAR_AUTOMATION_DESCRIPTORS = {
   keyFollow: { defaultValue: defaults.keyFollow, min: 0, max: 1, unit: 'ratio' },
   velocityToVolume: { defaultValue: defaults.velocityToVolume, min: 0, max: 1, unit: 'ratio' },
   jitter: { defaultValue: defaults.jitter, min: 0, max: 1, unit: 'ratio' },
-  scanSpeed: { defaultValue: defaults.scanSpeed, min: 0, max: 4, unit: 'ratio' },
+  scanSpeed: { defaultValue: defaults.scanSpeed, min: 0, max: 4, unit: 'seconds-per-second' },
   scanDistance: { defaultValue: defaults.scanDistance, min: 0, max: 1, unit: 'ratio' },
   'shape': { defaultValue: defaults['shape'], min: 0, max: 1, unit: 'ratio' },
 } satisfies Readonly<Record<GranularAutomationParameterId, {
   defaultValue: number
   min: number
   max: number
-  unit: 'milliseconds' | 'seconds' | 'hz' | 'ratio' | 'semitones' | 'db'
+  unit: 'milliseconds' | 'seconds' | 'seconds-per-second' | 'hz' | 'ratio' | 'semitones' | 'db'
 }>>
 
 const isGranularAutomationParameterId = (value: string): value is GranularAutomationParameterId => (

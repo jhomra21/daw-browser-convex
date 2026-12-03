@@ -316,6 +316,24 @@ void trigger_and_gate() {
   }
 }
 
+// A one-shot ends in a fade over its last 64 output frames, whatever the rate the source is read at. A pitch LFO that is two octaves up near
+// the end of the region moves the source about 4 frames per output frame; a fade sized by the unmodulated rate would last 16.
+void one_shot_end_fade_follows_the_pitch_modulation() {
+  const std::vector<float> constant(12000, 0.5F);
+  const daw_audio_sampler_state state{.version = 1, .amp_sustain = 1.0F, .amp_release_ms = 5.0F, .filter_cutoff_hz = 20000.0F, .filter_resonance = 0.7F,
+    .lfo_enabled = 1, .lfo_rate_hz = 1.0F, .lfo_pitch_cents = 2400.0F};
+  Rig rig(constant, {one_shot(12000, DAW_AUDIO_SAMPLE_ENVELOPE_TRIGGER)}, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, false, 1, DAW_AUDIO_SAMPLE_INTERPOLATION_NORMAL, kRate, nullptr, &state);
+  rig.note_on(1, 60, 0);
+  rig.run(24000);
+  size_t last = 0, flat_until = 0;
+  for (size_t index = 0; index < rig.left.size(); ++index) {
+    if (std::fabs(rig.left[index]) > 1e-6F) last = index;
+    if (rig.left[index] > 0.4999F) flat_until = index;
+  }
+  const double frames = static_cast<double>(last - flat_until);
+  check(std::fabs(frames - 64.0) <= 4.0, "the one-shot end fade lasts 64 output frames under pitch modulation", frames, 64.0);
+}
+
 // A choke fades a Trigger note over the retrigger fade: no step, and nothing of it after 6 ms.
 void choke_fades_a_trigger_note() {
   const std::vector<float> constant(24000, 0.25F);
@@ -688,6 +706,12 @@ void default_filter_is_flat() {
   }
 }
 
+// A resonant low-pass at the top of the range is not skipped: Q 30 at 20 kHz peaks about +29.5 dB there.
+void resonant_top_cutoff_is_not_skipped() {
+  const double peak_db = filtered_gain_db(filtered_state(DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS, 20000.0F, 30.0F), 20000.0);
+  check(peak_db > 20.0, "Q 30 at 20 kHz: gain at the cutoff (dB)", peak_db, 29.5);
+}
+
 // The SVF answers like the analytic response of the same design (the Synth's s4 rows do the same for its filter), in every mode.
 void filter_matches_the_analytic_response() {
   struct Case { uint32_t mode; double cutoff; double q; };
@@ -915,7 +939,9 @@ int main(int argc, char **argv) {
   else if (is("interpolation-channels")) channels_share_one_read();
   else if (is("interpolation-realtime")) render_is_allocation_free_and_denormal_free();
   else if (is("interpolation-validation")) unknown_interpolation_is_refused();
+  else if (is("smp4-end-fade")) one_shot_end_fade_follows_the_pitch_modulation();
   else if (is("smp6-flat")) default_filter_is_flat();
+  else if (is("smp6-resonant")) resonant_top_cutoff_is_not_skipped();
   else if (is("smp6-response")) filter_matches_the_analytic_response();
   else if (is("smp6-moving")) moving_cutoff_is_not_skipped();
   else if (is("smp6-switch")) switching_the_filter_on_does_not_click();

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { compileClipInstrumentExpression, type ExpressionNote } from './midi-instrument-expression'
+import { compileClipInstrumentExpression, type ExpressionNote, type InstrumentExpressionEvent } from './midi-instrument-expression'
 import type { Clip } from '@daw-browser/timeline-core/types'
 
 type ClipMidi = NonNullable<Clip['midi']>
@@ -23,6 +23,21 @@ test('a channel 1 bend moves the whole instrument and rests when the clip ends',
     { timeSec: 4, expression: 'pitch-bend', noteId: 0, value: -1 },
     { timeSec: 6, expression: 'pitch-bend', noteId: 0, value: 0, rest: true },
   ])
+})
+
+test('clip-end rests are emitted once when the end is a schedule-window boundary', () => {
+  const clip = clipWith({ pitchBends: [{ beat: 1, value: 0.5 }] })
+
+  // The schedule keeps a window's events in [start, end), so an event at a window's end would be dropped.
+  const compileWindows = (windows: readonly (readonly [number, number])[]) => windows.flatMap(([rangeStartSec, rangeEndSec]) => (
+    compileClipInstrumentExpression({ clip, bpm: 60, notes: [], rangeStartSec, rangeEndSec })
+      .filter((event) => event.rest && event.timeSec >= rangeStartSec && event.timeSec < rangeEndSec)
+  ))
+
+  const expected = [{ timeSec: 6, expression: 'pitch-bend', noteId: 0, value: 0, rest: true }] satisfies InstrumentExpressionEvent[]
+
+  expect(compileWindows([[0, 6], [6, 10]])).toEqual(expected)
+  expect(compileWindows([[0, 5], [5, 6], [6, 10]])).toEqual(expected)
 })
 
 test('mod wheel is CC 1 and slide is CC 74; other controllers and CC 1 on a member channel stay instrument-wide or are ignored', () => {
@@ -53,6 +68,13 @@ test('poly pressure moves the notes of its pitch, whatever their channel', () =>
   expect(compile(clipWith({ polyPressure: [{ beat: 1, pitch: 64, value: 0.9 }] }), [note(1, 1, 2, 5, 60), note(2, 1, 2, 5, 64)])).toEqual([
     { timeSec: 3, expression: 'pressure', noteId: 2, value: 0.9 },
   ])
+})
+
+test('poly pressure targets the matching pitch and channel', () => {
+  expect(compile(
+    clipWith({ polyPressure: [{ beat: 1, pitch: 64, value: 0.9, channel: 2 }] }),
+    [note(1, 2, 2, 5, 64), note(2, 3, 2, 5, 64)],
+  )).toEqual([{ timeSec: 3, expression: 'pressure', noteId: 1, value: 0.9 }])
 })
 
 test('trimmed events hold: the clip starts with the latest value the trim cut off', () => {

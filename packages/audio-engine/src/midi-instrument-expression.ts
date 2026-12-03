@@ -32,7 +32,7 @@ const memberChannel = (channel: number | undefined) => channel !== undefined && 
 /**
  * A clip's bend, mod wheel (CC 1), channel pressure, slide (CC 74) and poly pressure as instrument events. Channel 1 moves
  * the whole instrument and rests at 0 when the clip ends. A bend, pressure or slide on a member channel moves the notes of
- * that channel, and poly pressure the notes of its pitch. A note starts at the latest value its stream held, and a
+ * that channel, and poly pressure the notes of its pitch and channel. A note starts at the latest value its stream held, and a
  * range that starts inside the clip is seeded with the value the stream holds there.
  */
 export const compileClipInstrumentExpression = (input: {
@@ -74,7 +74,7 @@ export const compileClipInstrumentExpression = (input: {
 
   for (const event of midi.channelPressure) add('pressure', event.beat, event.value, { channel: event.channel })
 
-  for (const event of midi.polyPressure) add('pressure', event.beat, event.value, { pitch: event.pitch })
+  for (const event of midi.polyPressure) add('pressure', event.beat, event.value, { channel: event.channel, pitch: event.pitch })
 
   for (const event of midi.cc) {
     if (event.controller === MOD_WHEEL_CC) add('mod-wheel', event.beat, event.value, {})
@@ -100,21 +100,30 @@ export const compileClipInstrumentExpression = (input: {
     }
 
     if (stream.pitch === undefined && !memberChannel(stream.channel)) {
-      if (clipEnd <= input.rangeStartSec || clipStart >= input.rangeEndSec) continue
-      const seed = valueAt(input.rangeStartSec)
+      if (clipEnd < input.rangeStartSec || clipStart >= input.rangeEndSec) continue
 
-      if (seed !== undefined) events.push({ timeSec: input.rangeStartSec, expression: stream.expression, noteId: 0, value: seed })
+      // A window that starts at the clip's end holds only its rest: nothing of the clip sounds there.
+      if (clipEnd > input.rangeStartSec) {
+        const seed = valueAt(input.rangeStartSec)
 
-      for (const sample of samples) {
-        if (inWindow(sample.timeSec)) events.push({ timeSec: sample.timeSec, expression: stream.expression, noteId: 0, value: sample.value })
+        if (seed !== undefined) events.push({ timeSec: input.rangeStartSec, expression: stream.expression, noteId: 0, value: seed })
+
+        for (const sample of samples) {
+          if (inWindow(sample.timeSec)) events.push({ timeSec: sample.timeSec, expression: stream.expression, noteId: 0, value: sample.value })
+        }
       }
 
-      if (inWindow(clipEnd)) events.push({ timeSec: clipEnd, expression: stream.expression, noteId: 0, value: 0, rest: true })
+      // The rest belongs to the window that holds its time, [start, end) like every scheduled event, so a clip that ends on a
+      // boundary rests once, at the start of the next window.
+      if (clipEnd < input.rangeEndSec) events.push({ timeSec: clipEnd, expression: stream.expression, noteId: 0, value: 0, rest: true })
+
       continue
     }
 
     for (const note of input.notes) {
-      if (stream.pitch === undefined ? note.channel !== stream.channel : note.pitch !== stream.pitch) continue
+      if (stream.pitch === undefined
+        ? note.channel !== stream.channel
+        : note.pitch !== stream.pitch || note.channel !== stream.channel) continue
       const from = Math.max(note.startSec, input.rangeStartSec)
       const seed = valueAt(from)
 

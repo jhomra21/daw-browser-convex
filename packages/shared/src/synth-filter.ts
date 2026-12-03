@@ -34,6 +34,9 @@ const stageMagnitude = (mode: SynthFilterMode, x: number, k: number) => {
 const FIRST_STAGE_DAMPING = 2 * Math.sin(3 * Math.PI / 8)
 const SECOND_STAGE_DAMPING = 2 * Math.sin(Math.PI / 8)
 
+// The band-pass has unity gain at the cutoff through k, so the core stops its k at Q 100 (synth_filter.h) instead of at silence.
+const BANDPASS_MIN_DAMPING = 0.01
+
 /**
  * The exact magnitude response of the Synth filter at `frequencyHz`: the main stage (two stages for the 24 dB low-pass and
  * high-pass; the band-pass and notch are always 12 dB) times the series 12 dB Butterworth high-pass, which is off at 20 Hz.
@@ -46,7 +49,7 @@ export const synthFilterMagnitude = (curve: SynthFilterCurve, frequencyHz: numbe
 
   const main = twoStage
     ? stageMagnitude(curve.mode, x, FIRST_STAGE_DAMPING) * stageMagnitude(curve.mode, x, SECOND_STAGE_DAMPING * damping)
-    : stageMagnitude(curve.mode, x, Math.SQRT2 * damping)
+    : stageMagnitude(curve.mode, x, curve.mode === 'bandpass' ? Math.max(Math.SQRT2 * damping, BANDPASS_MIN_DAMPING) : Math.SQRT2 * damping)
 
   const highpass = curve.highpassHz <= 20 ? 1 : stageMagnitude('highpass', warp(frequencyHz) / warp(curve.highpassHz), Math.SQRT2)
 

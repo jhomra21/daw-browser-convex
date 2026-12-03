@@ -50,6 +50,10 @@ describe('synth filter magnitude', () => {
     expect(synthFilterMagnitude(curve({ mode: 'notch', resonance: 0.5 }), 1000, 48000)).toBeLessThan(1e-9)
   })
 
+  test('the band-pass keeps a unity peak at 100 percent instead of going silent', () => {
+    expect(synthFilterMagnitude(curve({ mode: 'bandpass', resonance: 1 }), 1000, 48000)).toBeCloseTo(1, 9)
+  })
+
   test('24 dB falls twice as fast and is -3 dB at the cutoff at 0 resonance (4th-order Butterworth)', () => {
     const lowpass = curve({ slope: 24 })
 

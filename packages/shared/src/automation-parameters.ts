@@ -93,7 +93,7 @@ export type AutomationParameterDescriptor = {
   scale: 'linear' | 'log'
   interpolation?: 'linear' | 'hold'
   valueKind?: 'continuous' | 'integer'
-  unit?: 'db' | 'hz' | 'percent' | 'seconds' | 'milliseconds' | 'semitones' | 'cents' | 'octaves'
+  unit?: 'db' | 'hz' | 'percent' | 'seconds' | 'seconds-per-second' | 'milliseconds' | 'semitones' | 'cents' | 'octaves'
 }
 
 export type AutomationParameterOption = {

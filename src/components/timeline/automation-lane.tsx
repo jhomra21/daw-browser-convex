@@ -47,6 +47,8 @@ const formatValue = (value: number, unit: AutomationParameterDescriptor['unit'])
 
   if (unit === 'seconds') return `${value.toFixed(2)}s`
 
+  if (unit === 'seconds-per-second') return `${value.toFixed(2)} s/s`
+
   return value.toFixed(2)
 }
 

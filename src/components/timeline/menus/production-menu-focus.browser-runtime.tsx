@@ -66,7 +66,7 @@ const toolbar: TransportControlsProps = {
     onCopySelection: record("edit:copy"),
     onPasteSelection: record("edit:paste"),
     onSelectAllClips: record("edit:select-all"),
-    freeze: { label: "Freeze Track", reason: undefined, run: record("edit:freeze"), flatten: { label: "Flatten Track", reason: undefined, run: record("edit:flatten") } },
+    freeze: { label: "Freeze Track", reason: undefined, run: record("edit:freeze"), flatten: { label: "Flatten Track", reason: undefined, run: record("edit:flatten") }, bounce: { label: "Bounce Track in Place", reason: undefined, run: record("edit:bounce") } },
   },
   automation: {
     overrideCount: 0,

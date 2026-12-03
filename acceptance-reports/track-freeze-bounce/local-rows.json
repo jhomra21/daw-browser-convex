@@ -1,0 +1,12 @@
+{
+  "area": "bounce-local-rows",
+  "scenarios": {
+    "bounce/rows": "no frozen state, one entry, same id, mixer and volume automation kept, devices gone",
+    "bounce/name-twice": "Keys (Bounce)",
+    "refusals": "sidechain-target, vst3-requires-desktop and no-clips refused without a render, nothing written",
+    "bounce/frozen-track": "equals Flatten, no render, name suffix",
+    "bounce/cancel": "rows and assets unchanged, no entry",
+    "bounce/edited-during-render": "refused, no asset, no entry",
+    "bounce/history": "undo and redo twice deep-equal; the audio asset is kept hidden while undone"
+  }
+}

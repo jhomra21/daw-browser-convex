@@ -58,6 +58,16 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
         <Show when={edit().freeze.flatten.reason}>
           {(reason) => <div class="px-2 pb-1 text-xs text-muted-foreground">{reason()}</div>}
         </Show>
+        <MenubarItem
+          class={nativeMenuItemClass}
+          disabled={edit().freeze.bounce.reason !== undefined}
+          onSelect={edit().freeze.bounce.run}
+        >
+          <span>{edit().freeze.bounce.label}</span>
+        </MenubarItem>
+        <Show when={edit().freeze.bounce.reason}>
+          {(reason) => <div class="px-2 pb-1 text-xs text-muted-foreground">{reason()}</div>}
+        </Show>
         <MenubarSeparator />
         <MenubarItem
           class={nativeMenuItemClass}

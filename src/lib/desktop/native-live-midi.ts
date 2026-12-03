@@ -2,6 +2,7 @@ import { serializeNativeInstrumentEvents } from "@daw-browser/audio-engine/nativ
 import type { NativeInstrumentEvent } from "@daw-browser/audio-engine/native-host-wire"
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import { portableExpressionValueValid, type PortableExpressionKind } from "@daw-browser/audio-engine/portable-frame-scheduling"
+import { liveNoteId } from "~/lib/live-note-id"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 import type { DesktopBridge } from "~/types/desktop-bridge"
 
@@ -17,6 +18,7 @@ type LiveNoteReadiness = {
   released: boolean
   releaseSongSec: number | undefined
   force: boolean
+  releaseType: "live-note-off" | "live-note-cancel"
   noteOnQueued: boolean
   releaseQueued: boolean
 }
@@ -95,6 +97,36 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
     return queued
   }
 
+  const endNote = (handle: NativeLiveMidiNoteHandle, type: LiveNoteReadiness["releaseType"], force: boolean, songSec?: number) => {
+    if (handle.backend !== "native" || !host.bridge) return
+
+    if (releasedLiveNoteHandles.has(handle)) return
+    releasedLiveNoteHandles.add(handle)
+    const readiness = liveNoteReadiness.get(handle.noteId)
+
+    if (readiness) {
+      readiness.released = true
+      readiness.releaseSongSec = songSec
+      readiness.force = force
+      readiness.releaseType = type
+      void readiness.promise
+
+      return
+    }
+
+    if (!host.state().livePreviewActive) return
+    void queueLiveInstrumentEvent({
+      nodeId: handle.trackId,
+      noteId: handle.noteId,
+      sequence: nextLiveEventSequence++,
+      frameOffset: hostFrame(songSec),
+      type,
+      channel: 0,
+      note: handle.pitch,
+      value: 0,
+    })
+  }
+
   return {
     queueEvent: queueLiveInstrumentEvent,
     nextEventSequence: () => nextLiveEventSequence++,
@@ -141,7 +173,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
         return undefined
       }
 
-      const noteId = nextLiveNoteId++
+      const noteId = liveNoteId(nextLiveNoteId++)
       const wasReady = host.state().livePreviewActive
 
       const queueNoteOn = () => queueLiveInstrumentEvent({
@@ -159,6 +191,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
         promise: Promise.resolve(),
         released: false,
         force: false,
+        releaseType: "live-note-off",
         noteOnQueued: false,
         releaseQueued: false,
         releaseSongSec: undefined,
@@ -172,7 +205,7 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
           noteId,
           sequence: nextLiveEventSequence++,
           frameOffset: hostFrame(readiness.releaseSongSec),
-          type: "live-note-off",
+          type: readiness.releaseType,
           channel: 0,
           note: note.pitch,
           value: 0,
@@ -243,33 +276,8 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
       if (pending) void pending.then(send)
       else void send()
     },
-    releaseNote: (handle: NativeLiveMidiNoteHandle, force = false, songSec?: number) => {
-      if (handle.backend !== "native" || !host.bridge) return
-
-      if (releasedLiveNoteHandles.has(handle)) return
-      releasedLiveNoteHandles.add(handle)
-      const readiness = liveNoteReadiness.get(handle.noteId)
-
-      if (readiness) {
-        readiness.released = true
-        readiness.releaseSongSec = songSec
-        readiness.force = force
-        void readiness.promise
-
-        return
-      }
-
-      if (!host.state().livePreviewActive) return
-      void queueLiveInstrumentEvent({
-        nodeId: handle.trackId,
-        noteId: handle.noteId,
-        sequence: nextLiveEventSequence++,
-        frameOffset: hostFrame(songSec),
-        type: "live-note-off",
-        channel: 0,
-        note: handle.pitch,
-        value: 0,
-      })
-    },
+    releaseNote: (handle: NativeLiveMidiNoteHandle, force = false, songSec?: number) => endNote(handle, "live-note-off", force, songSec),
+    // The note-off of a note the host rendered; one it still holds for its frame, or has not been sent, never sounds.
+    cancelNote: (handle: NativeLiveMidiNoteHandle) => endNote(handle, "live-note-cancel", true),
   }
 }

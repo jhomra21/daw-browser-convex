@@ -119,6 +119,9 @@ enum class NativeInstrumentEventType : std::uint32_t {
   kLiveNoteOff = 102,
   kTransportRelease = 103,
   kAllSoundOff = 104,
+  /* Live queue only. Drops the pending note-on and note-off of note_id from the host's queue; a note already rendered
+   * is released like a note-off. The core never sees it. */
+  kLiveNoteCancel = 105,
 };
 
 enum class NativeGraphStageRole : std::uint8_t {

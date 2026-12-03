@@ -2117,6 +2117,7 @@ export function useTimelinePlayback(
         })
       ),
       stop: nativePlayback.releaseLiveMidiNote,
+      cancel: nativePlayback.cancelLiveMidiNote,
       expression: nativePlayback.sendLiveMidiExpression,
       canHoldFrames: nativePlayback.canHoldLiveMidiFrames,
       subscribeReset: nativePlayback.subscribeNativeLiveMidiReset,
@@ -2140,6 +2141,7 @@ export function useTimelinePlayback(
         })
       },
       stop: portableBrowserPlayback.releaseLiveNote,
+      cancel: portableBrowserPlayback.cancelLiveNote,
       expression: portableBrowserPlayback.sendLiveExpression,
     },
     subscribeTrackLevels,

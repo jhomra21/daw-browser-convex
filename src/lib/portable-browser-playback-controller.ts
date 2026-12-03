@@ -49,6 +49,7 @@ import type { PortablePreparedStretch, PortableOrdinaryDescriptor } from "~/lib/
 import { withAcceptedLiveInstrumentValues, withLiveContentOf, hasStretchClips, withSeamContentOf, onSharedTracks, onKeptEffects, inSessionOrder, keepsInstrumentVoices, reconcileAtSeam } from "~/lib/portable-snapshot-reconcile"
 import { requiredPagedPagePlan, pagedCapacityError, fitPortableStartupHorizon, registerGraphAsset, releasePreparations, preparePagedSources, withPreparations, ordinarySourcesOf, fitPagedWindow, replaceSourcesAtomically } from "~/lib/portable-paged-sources"
 import type { PortableSession, PortablePagedPreparation, PortablePreparedSource } from "~/lib/portable-paged-sources"
+import { liveNoteId } from "~/lib/live-note-id"
 
 type PortableStartResult = "started" | "unavailable"
 
@@ -68,7 +69,20 @@ export type PortableLiveNoteHandle = {
   noteId: number
 }
 
-type PortableLiveNoteState = { cancelled: boolean; released: boolean; sent?: { session: PortableSession; epoch: number } }
+// The shortest a note that waited for its session sounds: both events cross to the audio thread after their frames are
+// computed, and a note-off already gone on arrival would play in the note-on's block and leave no sound.
+const MIN_LATE_LIVE_NOTE_SEC = 0.05
+
+// A note that waits for its session is played late: `requestedAt` is when it was asked for, `startedAt` when its note-on went out
+// in place of that time, and `playedSec` how long it was held before that, which its note-off keeps after the note-on.
+type PortableLiveNoteState = {
+  cancelled: boolean
+  released: boolean
+  sent?: { session: PortableSession; epoch: number }
+  requestedAt?: number
+  startedAt?: number
+  playedSec?: number
+}
 
 type PortableScheduleRange = Extract<PreparedPortableSession, { supported: true }>["scheduleRange"]
 
@@ -2262,7 +2276,7 @@ export const createPortableBrowserPlaybackController = (input: {
     return when === undefined || !context ? 0 : Math.max(Math.round(when * context.sampleRate), 0)
   }
 
-  const postLiveNoteEvent = (session: PortableSession, handle: PortableLiveNoteHandle, type: "note-on" | "note-off", value: number, when: number | undefined) =>
+  const postLiveNoteEvent = (session: PortableSession, handle: PortableLiveNoteHandle, type: "note-on" | "note-off" | "note-cancel", value: number, when: number | undefined) =>
     session.queueInstrumentEvents?.(epoch, [{
       nodeId: handle.trackId, noteId: handle.noteId, sequence: nextLiveNoteSequence++,
       frame: liveFrame(when), type, channel: 0, note: handle.pitch, value,
@@ -2306,12 +2320,14 @@ export const createPortableBrowserPlaybackController = (input: {
     if (!active && !pendingStart && !note.transport) return undefined
 
     if (activeGraph && !isInstrument(note.trackId)) return undefined
-    const handle: PortableLiveNoteHandle = { backend: "portable", trackId: note.trackId, pitch: note.pitch, noteId: nextLiveNoteId++ }
-    const state: PortableLiveNoteState = { cancelled: false, released: false }
+    const handle: PortableLiveNoteHandle = { backend: "portable", trackId: note.trackId, pitch: note.pitch, noteId: liveNoteId(nextLiveNoteId++) }
+    const state: PortableLiveNoteState = { cancelled: false, released: false, requestedAt: note.when ?? input.getAudioContext()?.currentTime }
     liveNotes.set(handle, state)
 
     enqueueLiveNote(async () => {
-      if (!active) await (pendingStart ?? (note.transport ? ensurePrepared(note.transport) : undefined))
+      const waitsForSession = !active
+
+      if (waitsForSession) await (pendingStart ?? (note.transport ? ensurePrepared(note.transport) : undefined))
       await settledSeeks()
       const session = active
 
@@ -2322,30 +2338,44 @@ export const createPortableBrowserPlaybackController = (input: {
       }
 
       const sentEpoch = epoch
-      await postLiveNoteEvent(session, handle, "note-on", note.velocity, note.when)
+      const currentTime = input.getAudioContext()?.currentTime
+
+      if (waitsForSession && state.requestedAt !== undefined && currentTime !== undefined) state.startedAt = Math.max(state.requestedAt, currentTime)
+      await postLiveNoteEvent(session, handle, "note-on", note.velocity, state.startedAt ?? note.when)
       state.sent = { session, epoch: sentEpoch }
     })
 
     return handle
   }
 
-  // `force` drops a note whose note-on has not been sent yet instead of sending it and releasing it at once.
-  const releaseLiveNote = (handle: PortableLiveNoteHandle, force = false, when?: number) => {
+  // `force` drops a note whose note-on has not been sent yet instead of sending it and releasing it at once. A "note-cancel" also
+  // drops one the host holds for its frame, and is the note-off of one the host already rendered.
+  const endLiveNote = (handle: PortableLiveNoteHandle, type: "note-off" | "note-cancel", force: boolean, when?: number) => {
     const state = liveNotes.get(handle)
 
     if (!state || state.released) return
     state.released = true
 
     if (force) state.cancelled = true
+    const releasedAt = when ?? input.getAudioContext()?.currentTime
+
+    if (!state.sent && state.requestedAt !== undefined && releasedAt !== undefined) state.playedSec = Math.max(releasedAt - state.requestedAt, MIN_LATE_LIVE_NOTE_SEC)
 
     enqueueLiveNote(async () => {
       liveNotes.delete(handle)
       await settledSeeks()
       const sent = state.sent
 
-      if (sent && active === sent.session && epoch === sent.epoch) await postLiveNoteEvent(sent.session, handle, "note-off", 0, when)
+      if (sent && active === sent.session && epoch === sent.epoch) {
+        const offAt = state.startedAt !== undefined && state.playedSec !== undefined ? state.startedAt + state.playedSec : when
+
+        await postLiveNoteEvent(sent.session, handle, type, 0, type === "note-cancel" ? undefined : offAt)
+      }
     })
   }
+
+  const releaseLiveNote = (handle: PortableLiveNoteHandle, force = false, when?: number) => endLiveNote(handle, "note-off", force, when)
+  const cancelLiveNote = (handle: PortableLiveNoteHandle) => endLiveNote(handle, "note-cancel", true)
 
   return {
     start,
@@ -2353,6 +2383,7 @@ export const createPortableBrowserPlaybackController = (input: {
     prepareLiveNotes,
     startLiveNote,
     releaseLiveNote,
+    cancelLiveNote,
     sendLiveExpression,
     dispose,
     startRecording,

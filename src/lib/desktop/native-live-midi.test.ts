@@ -59,6 +59,14 @@ test('live wheel and bend reach the native host as event kinds 6 to 9, for the i
   ])
 })
 
+test('a live note id lies above every arrangement note id', async () => {
+  const { live } = fixture()
+  const handle = live.startNote({ trackId: 'synth', pitch: 60, velocity: 1 })
+
+  // An arrangement note id is a 32-bit hash.
+  expect(handle?.noteId).toBeGreaterThan(0xffff_ffff)
+})
+
 test('live expression out of its range is dropped', async () => {
   const { live, queued } = fixture()
   live.sendExpression({ trackId: 'synth', kind: 'pitch-bend', value: 1.5 })

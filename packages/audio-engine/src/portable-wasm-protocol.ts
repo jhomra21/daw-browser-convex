@@ -150,7 +150,9 @@ export type PortableWasmInstrumentEvent = {
   // The audio context frame the event plays at: one already gone plays at the start of the next block, and one past it is
   // held by the host until the block that contains it.
   frame: number
-  type: 'note-on' | 'note-off' | 'sustain' | 'expression' | 'parameter' | PortableExpressionKind
+  // 'note-cancel' is resolved by the host's queue and never reaches the core: it drops the held note-on and note-off of its
+  // note, and releases a note already rendered like a note-off.
+  type: 'note-on' | 'note-off' | 'note-cancel' | 'sustain' | 'expression' | 'parameter' | PortableExpressionKind
   channel: number
   note: number
   value: number
@@ -227,7 +229,7 @@ const isInstrumentEvent = <Value>(value: Value): value is Value & PortableWasmIn
   && isProtocolString(value.nodeId) && value.nodeId.length > 0
   && isPositiveInteger(value.sequence)
   && isProtocolNumber(value.frame) && Number.isSafeInteger(value.frame) && value.frame >= 0
-  && (value.type === 'note-on' || value.type === 'note-off' || value.type === 'sustain' || value.type === 'expression' || value.type === 'parameter'
+  && (value.type === 'note-on' || value.type === 'note-off' || value.type === 'note-cancel' || value.type === 'sustain' || value.type === 'expression' || value.type === 'parameter'
     || isPortableExpressionKind(value.type))
   && (isPositiveInteger(value.noteId) || isProtocolNumber(value.noteId) && value.noteId === 0 && isPortableExpressionKind(value.type))
   && isProtocolNumber(value.channel) && Number.isInteger(value.channel) && value.channel >= 0 && value.channel <= 15

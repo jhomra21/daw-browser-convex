@@ -49,6 +49,9 @@ type MidiClipEditorProps = {
   effectInstances?: readonly AutomationTargetDeviceInstance[]
 }
 
+// Keep mappings hidden until they are ported to the current engine.
+const showMidiMappings = false
+
 const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
   const [notes, setNotes] = createSignal<MidiEditorNote[]>([])
   const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
@@ -986,7 +989,7 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
       onContextMenu={stopAndPreventEditorEvent}
     >
       {renderHeader()}
-      {renderMappings()}
+      <Show when={showMidiMappings}>{renderMappings()}</Show>
       {renderBody()}
       {renderVelocityLane()}
     </div>

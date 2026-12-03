@@ -16,10 +16,10 @@
   "path": "tools/certification/manifest-7a.json",
   "sha256": "efc72e432e6bf4716ac10f6971096347ca62ffbd219721544b5d03a6ab300376",
   "entries": {
-   "src/lib/desktop/native-playback-controller.ts": "5d96cbe786f76a9f5fb1f7f86b38cd71f3852ed55c7610563674ce43ed3814fa",
+   "src/lib/desktop/native-playback-controller.ts": "79abaa1f47fcb2a234f49f9e5c873f2ba55f53bc732564b59efe31ca016576a7",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
-   "src/hooks/useTimelinePlayback.ts": "b75bb7fd9055c0ea6b93e7c5a8cb22abed14c74a46dc6d914ccfbb419b757baf",
-   "src/lib/desktop/native-playback-controller.test.ts": "ac018589acef27bc657a08efb2c3b909d18ca2000df3cc8d9371f673e4d2a2ea",
+   "src/hooks/useTimelinePlayback.ts": "69a6745461c54d1257ea200af38c22bf2f4a6c3317cce3e1b84ff3a7e18bd4f8",
+   "src/lib/desktop/native-playback-controller.test.ts": "494ac3fc6af8bf1a86ccae6e01eedb6979db5d8f7686a97c0187e12fcd720bc2",
    "src/hooks/useTimelinePlayback.test.ts": "ad1e2725074d6debe590f0f666b30bb27e735c241b390e7108caf77a9813c9f4",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts": "87fc943ad3159603cc300de5797ccebf556d45eef2489b24022e540766147c6b",
    "tools/acceptance/ae-08-processor-state-fuzz-host.ts": "13e168d8424d5167a9b4b00d272b15826ad1a33417478ff3d28dab6c8c7f7f56",
@@ -40,14 +40,14 @@
    "src/components/timeline/create-persisted-effect-state.ts": "200343a8ef20a412aabdef8c0e8c057cb9e96b0b42db9487e337448de800628d",
    "src/components/timeline/create-effects-panel-state.ts": "f1990bb6bded6a7427950613105b139416d9ed55e98115f72b9858799359595d",
    "src/components/timeline/create-effects-panel-controller.ts": "6a8902ef36ee9364870248b32062cd44f73cd0688f5ec4a1efba6915b583a1d3",
-   "src/lib/portable-browser-playback-controller.ts": "f4ba87ecc449490a14f41ee11ecaeddb6945934cd21043d0f59edb2a552a18da",
+   "src/lib/portable-browser-playback-controller.ts": "0a4d34b8d20a1eb6c3e697664b150e23f5952b63b1743da2f71f590b8c46c902",
    "src/components/effects/Sampler.tsx": "b5cb0a940c6d1a9068d01aa31d106ec7366a7c815735d1753f4792a51a1c4542",
    "src/components/effects/Granular.tsx": "bd2801912870b4edcca02e4b6dff6343f1ce5b5897a8802d870b8a0f8e8b5aed",
    "src/lib/when-number.ts": "3e57f1361e8651d60c0be138c61db9577c7179f689b0b47607770536e6eb44e5",
    "tools/acceptance/device-control-cost.browser-runtime.tsx": "a8a9861f9a3786ecb198fb33a0adb2aa620f398c0dda5d8833ed01abc8de0d7d",
    "tools/acceptance/device-control-cost.ts": "ab97ddaff19cee82638c77af7393e6a3ddc914ce4b636de730fee18b57257bd0",
    "src/hooks/useEffectsPanelAudioSync.test.ts": "a25fe1396f872e925d453b88945463ef1ee73d4b9f7d34a1b2fe4a4c6b243c5f",
-   "src/lib/portable-browser-playback-controller.test.ts": "61c2b29089ed0f7d434093821d4c30210d2e20589ab4ad7d5c6ccc3027d1e109",
+   "src/lib/portable-browser-playback-controller.test.ts": "625e6e8f05ed477886e5777c1b72639747c7893cea3dd1a502c3591697a7ca5d",
    "src/components/timeline/create-persisted-effect-state.test.ts": "4015e82cc121cb819afb990b2078c06ca996e0732fcb9184592f324682c5eead",
    "src/components/timeline/create-effects-panel-audio-effects-state.test.ts": "0da64041beda5de695b159d1652f3359119aff52097923a45ebc744adc8e3708",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "5045900881758bd5b4452eb3ded47af4b20cafed3043c072af24404d04eb583e",
@@ -55,19 +55,19 @@
    "native/audio-core/src/audio_core.cpp": "b5b01c55142bae810988fc06179cf5e5bb09ef152f3d53bd6e5748c97e1bdf4e",
    "native/audio-core/include/daw/audio_core.h": "a383c2f6c3a2c3deacdb64ef1a671ecfe9229a714bdf9b1d0567cd430fe22ae2",
    "native/audio-core/tests/audio_core_test.cpp": "44f941e85655bba37bf9d76a236082b5c47f9dc18813eb67765b62739c776e49",
-   "native/audio-host-macos/tests/audio_host_test.cpp": "f409dc88b3daadf734c77409a07bfb06524573dbd1bd8c694f8f802c6c869347",
+   "native/audio-host-macos/tests/audio_host_test.cpp": "5c22900d6ba7f867509b648167517b38be43bda8aa959f93b141c88eccbcb17f",
    "native/audio-host-macos/tests/realtime_callback_guard.test.ts": "de262d58142afc5e94bd95cd1ab06de3478465434cc92455b74a024ea69ea075",
    "public/audio-core/daw-audio-core.wasm": "454a915a93c13d0b25286318b9ac70b2dcaf759069786f5dcdfda4d2a5140ef5",
    "public/audio-core/daw-audio-core.manifest.json": "333ec99805856dca803311f3315d1b304fd695760a10f467753bed13755e970f",
    "public/audio-worklets/daw-portable-graph-envelope-v3.js": "1d08c60952958db91a2dfc7fabec764da6bc42a85bf132a79fc7e932b76a55a5",
-   "public/audio-worklets/daw-portable-audio-core-host-v2.js": "6522c551067fb719d3a10ee51c7eba9c2eb6cd187709df8e7688a2235a09f472",
+   "public/audio-worklets/daw-portable-audio-core-host-v2.js": "07efce5cb1b9f8e0cd3f3b52ea3fcb2a5b075ff20b483552758f11e1ac4ebe26",
    "public/audio-worklets/daw-portable-audio-core-processor-v2.js": "0c597b80b1c295c0ac739c613ae98ad3b5c6f92fcab99b3dbec088aefc4085b3",
-   "packages/audio-engine/src/portable-wasm-protocol.ts": "1647de1d6a600eafc3cf87d92ac904d7772ea29f5e09da8f62b8fa5660d149ba",
+   "packages/audio-engine/src/portable-wasm-protocol.ts": "43706a8b33fbd0c1d18e7983d5cb74735d3cfc4ce03c6fa9ad339ca01b42a218",
    "packages/audio-engine/src/backends/wasm-audio-worklet-backend.ts": "b74e90e9294e1e7c1a101e78faed82c92a9c985ae56bdcf75e25f5bde89259ce",
-   "packages/audio-engine/src/native-host-wire.ts": "4cb650aa23538c0f75bee0a83c0b0c32a96c203073fa2651068bf30a62b5429a",
+   "packages/audio-engine/src/native-host-wire.ts": "b134463929a93f1626cc29e40ccd2527a7c6816b2df7544caed9c9de24fb66ad",
    "packages/audio-engine/src/native-host-wire.test.ts": "da6d574a644e4a63e7af70e2179a2996fef3d7aa8a78f94a7e3dbab9184e900a",
-   "packages/audio-engine/src/portable-wasm-host.test.ts": "8fd512b06cd2c0cd463545b0248d370367c6bebcff5dda2b85778edeac781ccc",
-   "packages/audio-engine/src/portable-wasm-protocol.test.ts": "b6e1473976a7afe5e6b1258c814a78ea3dbe967a67c3f70c8f5cd0118c7c2c14",
+   "packages/audio-engine/src/portable-wasm-host.test.ts": "22a958fd437f06177e1aac67dc224b3e96f697b875c6c5a9854a66f129ad5ccb",
+   "packages/audio-engine/src/portable-wasm-protocol.test.ts": "eb702a59033243ec72f818535e3f29d4a471d374bf5d2f4942ac9a5d59107c91",
    "packages/audio-engine/src/portable-wasm-worklet.test.ts": "d8a4f3c3ba81d9d6ed44a3cc7643ee35b9221c2004dc941f690b7e5fd0992ee9",
    "packages/audio-engine/src/backends/wasm-audio-worklet-backend.session.test.ts": "bb8763b8f9b0e86aabdc782acb2a9ca1625d249c706550135baac50f97d8410f",
    "tools/acceptance/analyze-ae-08-continuity.ts": "33a61fc7dba85ab143b79e3f97b0d7403768afd7a760efc515e913d73d28c734",
@@ -126,14 +126,14 @@
  },
  "fuzzSources": {
   "controller": {
-   "src/lib/desktop/native-playback-controller.ts": "5d96cbe786f76a9f5fb1f7f86b38cd71f3852ed55c7610563674ce43ed3814fa",
+   "src/lib/desktop/native-playback-controller.ts": "79abaa1f47fcb2a234f49f9e5c873f2ba55f53bc732564b59efe31ca016576a7",
    "src/lib/desktop/native-schedule-coordinator.ts": "6d8203d389caee579822757160c2c4a54e4ecc9a18d704828350e3da2bd44bca",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
    "src/lib/desktop/native-built-in-parameter-mapper.ts": "290b96c145acc9cd9c312268379531e571fb8e15ffbf7e73dab4732f456e0774",
    "src/lib/live-processor-control.ts": "fae53155f260ac3e65d03336e5c5ec5166631b53cf99b7f5f653943b3d483a28",
    "src/components/timeline/create-processor-edit-registry.ts": "ff4af667e62f5d5943c73449ab6557efb228353f71b76213c3492409cc769866",
    "src/lib/live-playback-snapshot.ts": "579f4dbc9e4bd8320497c9d825ca04a68fa77c68fc60a83a8a806f74d12c24e9",
-   "packages/audio-engine/src/native-host-wire.ts": "4cb650aa23538c0f75bee0a83c0b0c32a96c203073fa2651068bf30a62b5429a",
+   "packages/audio-engine/src/native-host-wire.ts": "b134463929a93f1626cc29e40ccd2527a7c6816b2df7544caed9c9de24fb66ad",
    "apps/desktop/audio-host.ts": "f22a1dd09f8ad6e896f5697119f2ded7a33e262e660794b16811a5ca1b75f289",
    "native/audio-host-macos/src/audio-host.cpp": "bc1dba664a5bd6805cfb915c7788d269ce787502f275fa94e99f67ffab2e126e",
    "tools/acceptance/ae-08-processor-state-fuzz-host.ts": "13e168d8424d5167a9b4b00d272b15826ad1a33417478ff3d28dab6c8c7f7f56",
@@ -147,7 +147,7 @@
    "src/lib/desktop/native-schedule-publication.ts": "212f3b1a7cf680d58f77cfde650e8def2569c7cbc0b8f158a3c1c5910fa0941b",
    "src/lib/desktop/native-observation.ts": "f49cfee96e0ab07e79e72eac43b1669dbb14a421b45eb0a142a3f53b9d235819",
    "src/lib/desktop/native-recording-session.ts": "26c5c2ae59c353d3e3a0d2c0d94a28c03911ee7985eefd5f9f0f4f87ea4c5786",
-   "src/lib/desktop/native-live-midi.ts": "3dd2c3758f19b398ea2deaaab2a0edd2667fc712222b29f9efa141edfb2346fa",
+   "src/lib/desktop/native-live-midi.ts": "7d49792b15c217e8846f6fe7b8287b115243a003ca184a50e429c46c1a599235",
    "src/lib/desktop/native-state-patches.ts": "03b4b7e8d2f3431b1661b26703877dfb82291e9738b57e9fd1fd9b12a14bdce4",
    "src/lib/desktop/native-graph-targets.ts": "b565a0ae5bfde95f9eaea61ebebdfb9a731e4769d0e1b2bdca2f7d6c19f4ec5c",
    "src/lib/desktop/native-snapshot-support.ts": "0b1fe6d13ed7105bb3c502814873760f2bdef0b1b710b0f4d7d3d6e47f66753a",
@@ -156,9 +156,9 @@
    "src/lib/desktop/native-parameter-events.ts": "f2873310e20628f65a551ae9aa19eb783c0446645f1a4f596f8f63fd637d645c"
   },
   "hook": {
-   "src/hooks/useTimelinePlayback.ts": "b75bb7fd9055c0ea6b93e7c5a8cb22abed14c74a46dc6d914ccfbb419b757baf",
+   "src/hooks/useTimelinePlayback.ts": "69a6745461c54d1257ea200af38c22bf2f4a6c3317cce3e1b84ff3a7e18bd4f8",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "5045900881758bd5b4452eb3ded47af4b20cafed3043c072af24404d04eb583e",
-   "src/lib/desktop/native-playback-controller.ts": "5d96cbe786f76a9f5fb1f7f86b38cd71f3852ed55c7610563674ce43ed3814fa",
+   "src/lib/desktop/native-playback-controller.ts": "79abaa1f47fcb2a234f49f9e5c873f2ba55f53bc732564b59efe31ca016576a7",
    "src/lib/local-effects.ts": "04c38749303e54799a90735c0e2f7568d02b5f2924f42feae81fe59fbf43982c",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
    "src/lib/desktop/native-built-in-parameter-mapper.ts": "290b96c145acc9cd9c312268379531e571fb8e15ffbf7e73dab4732f456e0774",
@@ -191,7 +191,7 @@
    "src/lib/desktop/native-schedule-publication.ts": "212f3b1a7cf680d58f77cfde650e8def2569c7cbc0b8f158a3c1c5910fa0941b",
    "src/lib/desktop/native-observation.ts": "f49cfee96e0ab07e79e72eac43b1669dbb14a421b45eb0a142a3f53b9d235819",
    "src/lib/desktop/native-recording-session.ts": "26c5c2ae59c353d3e3a0d2c0d94a28c03911ee7985eefd5f9f0f4f87ea4c5786",
-   "src/lib/desktop/native-live-midi.ts": "3dd2c3758f19b398ea2deaaab2a0edd2667fc712222b29f9efa141edfb2346fa",
+   "src/lib/desktop/native-live-midi.ts": "7d49792b15c217e8846f6fe7b8287b115243a003ca184a50e429c46c1a599235",
    "src/lib/desktop/native-state-patches.ts": "03b4b7e8d2f3431b1661b26703877dfb82291e9738b57e9fd1fd9b12a14bdce4",
    "src/lib/desktop/native-graph-targets.ts": "b565a0ae5bfde95f9eaea61ebebdfb9a731e4769d0e1b2bdca2f7d6c19f4ec5c",
    "src/lib/desktop/native-snapshot-support.ts": "0b1fe6d13ed7105bb3c502814873760f2bdef0b1b710b0f4d7d3d6e47f66753a",
@@ -1360,7 +1360,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 115,
+     "pass": 117,
      "skip": 0,
      "fail": 0
     },
@@ -1646,7 +1646,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 732,
+     "pass": 733,
      "skip": 1,
      "fail": 0
     },
@@ -2072,7 +2072,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 192,
+     "pass": 196,
      "skip": 0,
      "fail": 0
     },
@@ -2376,7 +2376,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/portable-wasm-host.test.ts": {
-      "pass": 90,
+      "pass": 92,
       "skip": 0,
       "fail": 0
      },
@@ -2708,7 +2708,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 766,
+     "pass": 767,
      "skip": 1,
      "fail": 0
     },
@@ -2878,7 +2878,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 473,
+     "pass": 477,
      "skip": 3,
      "fail": 0
     },
@@ -3250,7 +3250,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/portable-wasm-host.test.ts": {
-      "pass": 90,
+      "pass": 92,
       "skip": 0,
       "fail": 0
      },
@@ -4162,13 +4162,13 @@
  ],
  "traces": {
   "controller": {
-   "treeSha256": "dcb6e756a1975065d4047ab536dc660713eb0de9e4da07ed09f135dc39112aaa",
+   "treeSha256": "f667537c62336ae0245a3ee368145306841cab90c83799594a8b388427e6faa6",
    "files": 701,
    "a": "trace-controller-a",
    "b": "trace-controller-b"
   },
   "hook": {
-   "treeSha256": "6fffa0f5807c75f0022561e62848ac3a7eaf0126e71ca90fb80f341b9346c910",
+   "treeSha256": "5e41ce6a8bb674950f64c9f016fcd5cb0ac58cc71fc72dbc781b23114cbd853d",
    "files": 4459,
    "a": "trace-hook-a",
    "b": "trace-hook-b"
@@ -16352,7 +16352,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 732,
+      "pass": 733,
       "skip": 1,
       "fail": 0
      },
@@ -16413,7 +16413,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 731,
+      "pass": 732,
       "skip": 1,
       "fail": 1
      },
@@ -16999,7 +16999,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -17066,7 +17066,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -17129,7 +17129,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -17196,7 +17196,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -17676,7 +17676,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -17743,7 +17743,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 832,
+      "pass": 833,
       "skip": 1,
       "fail": 2
      },
@@ -18082,7 +18082,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -18149,7 +18149,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -18487,7 +18487,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -18554,7 +18554,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -18877,7 +18877,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -18944,7 +18944,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -22600,7 +22600,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -22667,7 +22667,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -24198,7 +24198,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -24265,7 +24265,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -24450,7 +24450,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -24517,7 +24517,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -27201,7 +27201,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 834,
+      "pass": 835,
       "skip": 1,
       "fail": 0
      },
@@ -27268,7 +27268,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 833,
+      "pass": 834,
       "skip": 1,
       "fail": 1
      },
@@ -35063,7 +35063,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -35241,7 +35241,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 189,
+      "pass": 193,
       "skip": 0,
       "fail": 3
      },
@@ -41325,7 +41325,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -41455,7 +41455,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 177,
+      "pass": 181,
       "skip": 0,
       "fail": 15
      },
@@ -41585,7 +41585,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -41718,7 +41718,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 172,
+      "pass": 176,
       "skip": 0,
       "fail": 20
      },
@@ -41853,7 +41853,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -41982,7 +41982,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 190,
+      "pass": 194,
       "skip": 0,
       "fail": 2
      },
@@ -42224,7 +42224,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -42354,7 +42354,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 185,
+      "pass": 189,
       "skip": 0,
       "fail": 7
      },
@@ -46494,7 +46494,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -46677,7 +46677,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 187,
+      "pass": 191,
       "skip": 0,
       "fail": 5
      },
@@ -46856,7 +46856,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -46981,7 +46981,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 190,
+      "pass": 194,
       "skip": 0,
       "fail": 2
      },
@@ -47094,7 +47094,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -47288,7 +47288,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 147,
+      "pass": 151,
       "skip": 0,
       "fail": 45
      },
@@ -47545,7 +47545,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -47669,7 +47669,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 191,
+      "pass": 195,
       "skip": 0,
       "fail": 1
      },
@@ -49597,7 +49597,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -49722,7 +49722,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 186,
+      "pass": 190,
       "skip": 0,
       "fail": 6
      },
@@ -49839,7 +49839,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 192,
+      "pass": 196,
       "skip": 0,
       "fail": 0
      },
@@ -49964,7 +49964,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 174,
+      "pass": 178,
       "skip": 0,
       "fail": 18
      },

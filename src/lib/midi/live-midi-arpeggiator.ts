@@ -8,10 +8,15 @@ export type LiveMidiArpeggiatorScheduler = {
 export type LiveMidiArpeggiatorRelease = {
   force?: boolean
   reason?: 'manual' | 'gate'
-  // Seconds on the clock's audio time: a hardware note-off's timestamp, or the exact time of an arp release.
+  // Seconds on the audio context: a hardware note-off's timestamp.
   when?: number
+  // Seconds on the clock's audio time: the exact time of an arp release.
+  at?: number
   // The song beat of an arp release that follows the song grid.
   songBeat?: number
+  // The key went up before the gate release was due. The backend drops a step it still holds for its frame, so it never
+  // sounds on any instrument, and releases one that already started.
+  cancel?: boolean
 }
 
 export type LiveMidiArpeggiatorClock = {
@@ -41,8 +46,6 @@ type SourceNote<Handle> = {
 
 type EmittedNote<Handle> = {
   handle: Handle
-  onTime: number
-  onBeat: number | undefined
   releaseTime: number
   releaseBeat: number | undefined
 }
@@ -129,11 +132,9 @@ export function createLiveMidiArpeggiator<Handle>(
 
     if (!emitted) return
     emittedNotes.delete(emissionId)
-    // A note the backend holds for a future time must not be released before it starts.
-
-    const release = scheduled
-      ? { when: emitted.releaseTime, songBeat: emitted.releaseBeat }
-      : emitted.onTime > clock.now() ? { when: emitted.onTime, songBeat: emitted.onBeat } : {}
+    // A release before the gate end is the key going up. The backend holds a step for its frame and knows whether it has
+    // started, so it decides: a held step never sounds, which a note-off at its frame would not guarantee for a one-shot.
+    const release = scheduled ? { at: emitted.releaseTime, songBeat: emitted.releaseBeat } : { cancel: true }
 
     options.stop(emitted.handle, { force, reason: force ? 'manual' : 'gate', ...release })
   }
@@ -214,8 +215,6 @@ export function createLiveMidiArpeggiator<Handle>(
 
       emittedNotes.set(emissionId, {
         handle,
-        onTime: when,
-        onBeat: songBeat,
         releaseTime: timeAt(releaseBeat),
         releaseBeat: following ? releaseBeat : undefined,
       })

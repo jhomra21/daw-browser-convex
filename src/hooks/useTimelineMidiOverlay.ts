@@ -38,6 +38,8 @@ type UseTimelineMidiOverlayOptions = {
     isAvailable: () => boolean
     start: (note: { trackId: string; pitch: number; velocity: number; songSec?: number }) => NativeLiveMidiNoteHandle | undefined
     stop: (handle: NativeLiveMidiNoteHandle, force?: boolean, songSec?: number) => void
+    // Ends a note whose host may still hold its note-on for a future frame, which then never sounds.
+    cancel: (handle: NativeLiveMidiNoteHandle) => void
     expression: ReturnType<typeof createNativeLiveMidi>['sendExpression']
     // Whether the host holds an event for a future transport frame: while the transport runs without a loop.
     canHoldFrames?: () => boolean
@@ -48,6 +50,7 @@ type UseTimelineMidiOverlayOptions = {
     prepare: () => void
     start: (note: { trackId: string; pitch: number; velocity: number; when?: number }) => PortableLiveNoteHandle | undefined
     stop: (handle: PortableLiveNoteHandle, force?: boolean, when?: number) => void
+    cancel: (handle: PortableLiveNoteHandle) => void
     expression: (expression: { trackId: string; kind: PortableExpressionKind; value: number; note?: PortableLiveNoteHandle; when?: number }) => void
   }
 }
@@ -228,6 +231,12 @@ export function useTimelineMidiOverlay(
       : LIVE_LEAD_SEC,
   }
 
+  // An arp time follows the native clock while the native host is in use, even for a note the portable session plays
+  // when the host declines its track; the portable session takes the audio context's time.
+  const contextTimeOfArpTime = (time: number | undefined) => time !== undefined && usesNativeLiveMidi(options.nativeLiveMidi)
+    ? time - performance.now() / 1000 + options.audioEngine.currentTime
+    : time
+
   const songSecOfBeat = (songBeat: number | undefined) => songBeat === undefined ? undefined : songBeat * 60 / options.bpm()
 
   // Every note, played or arpeggiated, goes to the native host or to the portable session. An arp step carries its audio
@@ -245,13 +254,20 @@ export function useTimelineMidiOverlay(
       options.audioEngine.ensureAudio()
       bestEffort(options.audioEngine.resume(), 'the note starts without waiting for the context to resume')
 
-      return options.portableLiveMidi?.start({ trackId: note.trackId, pitch: note.pitch, velocity: note.velocity, when: note.at ?? note.when })
+      return options.portableLiveMidi?.start({ trackId: note.trackId, pitch: note.pitch, velocity: note.velocity, when: note.at === undefined ? note.when : contextTimeOfArpTime(note.at) })
     },
     stop: (handle: LiveBackendHandle, release: LiveMidiArpeggiatorRelease = {}) => {
       const force = release.force === true
 
+      if (release.cancel) {
+        if (handle.backend === 'native') options.nativeLiveMidi?.cancel(handle)
+        else options.portableLiveMidi?.cancel(handle)
+
+        return
+      }
+
       if (handle.backend === 'native') options.nativeLiveMidi?.stop(handle, force, songSecOfBeat(release.songBeat))
-      else options.portableLiveMidi?.stop(handle, force, release.when)
+      else options.portableLiveMidi?.stop(handle, force, release.at === undefined ? release.when : contextTimeOfArpTime(release.at))
     },
   }
 
@@ -333,9 +349,12 @@ export function useTimelineMidiOverlay(
 
       if (sourceId === undefined) return
       activeLiveNotes.set(pitch, { handle: sourceId, arpeggiator: auditionArpeggiator })
-      // UI audition notes have no sustained pointer lifecycle; this bounded
-      // one-shot note-off prevents a successful preview from hanging.
-      auditionReleaseTimers.schedule(pitch, Math.max(0, durSec * 1000), () => stopLiveNote(pitch, true))
+      // UI audition notes have no sustained pointer lifecycle; this bounded one-shot note-off prevents a successful
+      // preview from hanging. A plain note is released without force: one still waiting for the session then plays
+      // for its length from when it starts instead of being dropped. An arpeggiated one is forced to stop its pattern.
+      const forced = options.audioEngine.instruments.getTrackArpeggiator(trackId)?.enabled === true
+
+      auditionReleaseTimers.schedule(pitch, Math.max(0, durSec * 1000), () => stopLiveNote(pitch, forced))
     } catch {}
   }
 

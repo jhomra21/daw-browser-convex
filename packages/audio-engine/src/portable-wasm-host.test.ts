@@ -185,6 +185,48 @@ test('the v2 host releases the live events it holds when the transport epoch cha
   expect(blocks.flat()).toEqual([])
 })
 
+// What the core receives each block, as [event type, offset in the block]: 1 is a note-on and 2 a note-off.
+const recordCoreEventTypes = (host: Awaited<ReturnType<typeof createLiveInstrumentHost>>['host']) => {
+  const blocks: number[][][] = []
+  const process = host.coreProcess
+
+  host.coreProcess = () => {
+    const view = host.instrumentEventView
+    const count = host.instrumentEventByteCount > 0 ? view.getUint32(0, true) : 0
+
+    blocks.push(Array.from({ length: count }, (_, index) => [view.getUint32(4 + index * 48 + 32, true), view.getUint32(4 + index * 48 + 28, true)]))
+
+    return process()
+  }
+
+  return blocks
+}
+
+const noteCancel = (note: number, sequence: number) => ({
+  nodeId: 'track', noteId: note, sequence, frame: 0, type: 'note-cancel', channel: 0, note, value: 0,
+})
+
+test('the v2 host drops the note-on and note-off a cancel finds still held, so the step never reaches the core', async () => {
+  const { host, render, noteOn } = await createLiveInstrumentHost()
+  const blocks = recordCoreEventTypes(host)
+
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(60, 300, 1), { ...noteOn(60, 500, 2), type: 'note-off', value: 0 }] })
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteCancel(60, 3)] })
+  render(5)
+  expect(blocks).toEqual([[], [], [], [], []])
+})
+
+test('the v2 host turns a cancel for a note it already rendered into a note-off and leaves other notes alone', async () => {
+  const { host, render, noteOn } = await createLiveInstrumentHost()
+  const blocks = recordCoreEventTypes(host)
+
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(60, 0, 1), noteOn(62, 300, 2)] })
+  render(1)
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteCancel(60, 3)] })
+  render(3)
+  expect(blocks).toEqual([[[1, 0]], [[2, 0]], [[1, 44]], []])
+})
+
 test('the v2 host faults when the held live events fill its capacity', async () => {
   const { host, messages, noteOn } = await createLiveInstrumentHost()
 

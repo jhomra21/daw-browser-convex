@@ -9667,7 +9667,7 @@ const nativeLiveEventFrames = (payloads: readonly Uint8Array[]) => payloads.flat
   const view = new DataView(payload.buffer)
 
   return Array.from({ length: view.getUint32(0, true) }, (_, index) => [view.getUint32(36 + index * 48, true), view.getUint32(32 + index * 48, true)])
-    .filter(([type]) => type === 101 || type === 102)
+    .filter(([type]) => type === 101 || type === 102 || type === 105)
 })
 
 test("places a live note on its song position as a transport frame only while the transport runs without a loop", async () => {
@@ -9704,6 +9704,32 @@ test("places a live note on its song position as a transport frame only while th
   playing.releaseLiveMidiNote(note, false, 2)
   await Bun.sleep(0)
   expect(nativeLiveEventFrames(running.instrumentPayloads)).toEqual([[101, 72_000], [102, 96_000]])
+  await playing.dispose()
+})
+
+test("cancels a live note held for a transport frame with a cancel event for its id, not a note-off at that frame", async () => {
+  const running = createBridge()
+
+  const playing = createObservedController({
+    bridge: running.bridge,
+    compileSnapshot: async () => compileLivePlaybackSnapshot(liveMidiInput()),
+  })
+
+  await expect(playing.start({ ...liveMidiInput().transport, loopEnabled: false })).resolves.toBe("started")
+  const note = playing.startLiveMidiNote({ trackId: "instrument", pitch: 60, velocity: 0.8, songSec: 1.5 })
+
+  if (!note) throw new Error("Native live note did not start.")
+  playing.cancelLiveMidiNote(note)
+  await Bun.sleep(0)
+  expect(nativeLiveEventFrames(running.instrumentPayloads)).toEqual([[101, 72_000], [105, 0]])
+
+  const ids = running.instrumentPayloads.flatMap((payload) => {
+    const view = new DataView(payload.buffer)
+
+    return Array.from({ length: view.getUint32(0, true) }, (_, index) => Number(view.getBigUint64(12 + index * 48, true)))
+  })
+
+  expect(ids.at(-1)).toBe(note.noteId)
   await playing.dispose()
 })
 

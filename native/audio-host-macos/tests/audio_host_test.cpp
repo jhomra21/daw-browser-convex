@@ -2314,6 +2314,66 @@ void TestImmediateLiveNoteIsNotDelayedBehindAFutureOne() {
   assert(future_sounded); // The held note still plays once its block arrives.
 }
 
+// An arpeggiator step is queued ahead of its frame. Releasing the key cancels it: a one-shot pad whose note-on has not
+// rendered stays silent, where a note-off at that frame would still play the whole sample. A note-on that already
+// rendered is released like a note-off.
+void TestCancelledLiveNoteNeverSoundsBeforeItsFrame() {
+  using namespace daw::audio_host_macos;
+  using EventType = daw::audio_core::NativeInstrumentEventType;
+  constexpr std::uint32_t kStartBlock = 4;
+  const auto render = [](const EventType ending, const unsigned ending_block) {
+    AudioHost host;
+    assert(host.Configure({.device_uid = "diagnostic", .sample_rate_hz = 48000,
+      .max_frames_per_block = 128, .channel_count = 2, .revision = 1}));
+    UploadInstrument(host, 3, SampleInstrumentPcm(-2.0F));
+    UploadInstrument(host, 1, SampleInstrumentPcm());
+    UploadInstrument(host, 2, SampleInstrumentPcm(-1.0F));
+    assert(host.PrepareGraphRevision(1, SampleInstrumentGraph(1, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK)).code
+      == GraphRevisionStatusCode::kPrepared);
+    assert(host.ConfigureInstrumentStates(SampleInstrumentPayload(DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK, 1, true)));
+    assert(host.PublishGraphRevision(1).code == GraphRevisionStatusCode::kPublished);
+    assert(host.SetTransport(1, false, 0));
+    assert(host.StartOffline());
+    assert(host.SetTransport(1, true, 0));
+    const auto queue = [&](const EventType type, const std::uint32_t frame, const std::uint32_t sequence) {
+      auto event = UrgentTransportRelease(1);
+      WriteLeU32(event, 20, sequence);
+      WriteLeU32(event, 32, frame);
+      WriteLeU32(event, 36, static_cast<std::uint32_t>(type));
+      WriteLeU32(event, 44, 60);
+      const float velocity = 0.8F;
+      std::memcpy(event.data() + 48, &velocity, sizeof(velocity));
+      assert(host.QueueInstrumentEvents(event));
+    };
+    queue(EventType::kLiveNoteOn, kStartBlock * 128, 1);
+    std::array<float, 128> silence{}, left{}, right{};
+    const std::array<const float*, 2> input{silence.data(), silence.data()};
+    const std::array<float*, 2> output{left.data(), right.data()};
+    std::vector<float> sums;
+    for (unsigned block = 0; block < 8; ++block) {
+      if (block == ending_block) queue(ending, 0, 2);
+      assert(host.ProcessPlanar(input, output, 128));
+      float sum = 0;
+      for (const float sample : left) sum += sample;
+      sums.push_back(sum);
+    }
+    assert(host.diagnostics().rejected_blocks == 0);
+    assert(host.appliedUrgentSequence() == 2);
+    host.Stop();
+    host.Teardown();
+    return sums;
+  };
+  const auto sounds = [](const std::vector<float>& sums) {
+    for (const float sum : sums) if (sum != 0.0F) return true;
+    return false;
+  };
+  assert(sounds(render(EventType::kLiveNoteOff, 2))); // A one-shot pad ignores the note-off of a step it has not played.
+  assert(!sounds(render(EventType::kLiveNoteCancel, 2)));
+  const auto released = render(EventType::kLiveNoteOff, 6);
+  assert(sounds(released));
+  assert(render(EventType::kLiveNoteCancel, 6) == released);
+}
+
 void TestDrumRackPadsUseTheirOwnAssets() {
   using namespace daw::audio_host_macos;
   AudioHost host;
@@ -7557,6 +7617,7 @@ int main(const int argc, const char* const argv[]) {
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK);
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR);
   TestImmediateLiveNoteIsNotDelayedBehindAFutureOne();
+  TestCancelledLiveNoteNeverSoundsBeforeItsFrame();
   TestDrumRackPadsUseTheirOwnAssets();
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 0.05F, 0);
   TestPagedInstrumentOutput(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 0.5F, 0.5F);

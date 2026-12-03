@@ -26,7 +26,7 @@ import { readLocalFrozenTrack, readLocalTrackFingerprints } from '~/lib/freeze/r
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { rate, renderedBpm, bodySec, tailSec, clipStartSec, sleep, freezeWav, freezeOf } from '~/components/timeline/track-freeze-rig'
 
-const names = () => [...document.querySelectorAll('[data-track-name]')]
+const names = () => [...document.querySelectorAll<HTMLElement>('[data-track-name]')]
 const nameButton = (name: string) => names().find((candidate) => candidate.textContent === name)
 const noticeOf = (name: string) => nameButton(name)?.parentElement?.querySelector('[role="status"][title]') ?? null
 const label = (name: string) => noticeOf(name)?.textContent ?? ''

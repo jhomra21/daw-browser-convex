@@ -2087,7 +2087,7 @@ export const createPortableBrowserPlaybackController = (input: {
 
         return target === undefined || !Number.isFinite(value.value) ? undefined : {
           nodeId: node.id, type: "parameter", noteId: 1, sequence: ++nextLiveProcessorSequence,
-          frameOffset: 0, channel: 0, note: target, value: value.value,
+          frame: 0, channel: 0, note: target, value: value.value,
         } satisfies PortableWasmInstrumentEvent
       })
 
@@ -2233,10 +2233,19 @@ export const createPortableBrowserPlaybackController = (input: {
     })
   }
 
-  const postLiveNoteEvent = (session: PortableSession, handle: PortableLiveNoteHandle, type: "note-on" | "note-off", value: number) =>
+  // The host holds an instrument event until the render block that contains its frame, and plays one already gone at the
+  // start of the next block. `when` (seconds on the context clock) becomes the context frame the host counts blocks on;
+  // a note with no time is immediate, which is frame 0.
+  const liveFrame = (when: number | undefined) => {
+    const context = input.getAudioContext()
+
+    return when === undefined || !context ? 0 : Math.max(Math.round(when * context.sampleRate), 0)
+  }
+
+  const postLiveNoteEvent = (session: PortableSession, handle: PortableLiveNoteHandle, type: "note-on" | "note-off", value: number, when: number | undefined) =>
     session.queueInstrumentEvents?.(epoch, [{
       nodeId: handle.trackId, noteId: handle.noteId, sequence: nextLiveNoteSequence++,
-      frameOffset: 0, type, channel: 0, note: handle.pitch, value,
+      frame: liveFrame(when), type, channel: 0, note: handle.pitch, value,
     }])
 
   // Readies the paused session ahead of the first note; a session or a start in flight already is that.
@@ -2252,7 +2261,8 @@ export const createPortableBrowserPlaybackController = (input: {
   }
 
   // `transport` prepares the paused session when none exists; with a session or a start in flight it is not used.
-  const startLiveNote = (note: { trackId: string; pitch: number; velocity: number; transport?: LivePlaybackTransport }): PortableLiveNoteHandle | undefined => {
+  // `when` is the note's audio time in seconds on the context clock.
+  const startLiveNote = (note: { trackId: string; pitch: number; velocity: number; when?: number; transport?: LivePlaybackTransport }): PortableLiveNoteHandle | undefined => {
     if (!Number.isInteger(note.pitch) || note.pitch < 0 || note.pitch > 127 || !(note.velocity >= 0 && note.velocity <= 1)) return undefined
 
     if (!active && !pendingStart && !note.transport) return undefined
@@ -2274,7 +2284,7 @@ export const createPortableBrowserPlaybackController = (input: {
       }
 
       const sentEpoch = epoch
-      await postLiveNoteEvent(session, handle, "note-on", note.velocity)
+      await postLiveNoteEvent(session, handle, "note-on", note.velocity, note.when)
       state.sent = { session, epoch: sentEpoch }
     })
 
@@ -2282,7 +2292,7 @@ export const createPortableBrowserPlaybackController = (input: {
   }
 
   // `force` drops a note whose note-on has not been sent yet instead of sending it and releasing it at once.
-  const releaseLiveNote = (handle: PortableLiveNoteHandle, force = false) => {
+  const releaseLiveNote = (handle: PortableLiveNoteHandle, force = false, when?: number) => {
     const state = liveNotes.get(handle)
 
     if (!state || state.released) return
@@ -2295,7 +2305,7 @@ export const createPortableBrowserPlaybackController = (input: {
       await settledSeeks()
       const sent = state.sent
 
-      if (sent && active === sent.session && epoch === sent.epoch) await postLiveNoteEvent(sent.session, handle, "note-off", 0)
+      if (sent && active === sent.session && epoch === sent.epoch) await postLiveNoteEvent(sent.session, handle, "note-off", 0, when)
     })
   }
 

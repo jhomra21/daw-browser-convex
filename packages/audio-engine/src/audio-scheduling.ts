@@ -1,6 +1,5 @@
 import { DEFAULT_BPM } from '@daw-browser/timeline-core/project-defaults'
-import { applyArpeggiatorToNotes } from './effects/dsp'
-import { normalizeClipGain, type ArpParams } from '@daw-browser/shared'
+import { arpeggiateClipNotes, normalizeClipGain, type ArpParams } from '@daw-browser/shared'
 import type { AudioClipTimeMap } from '@daw-browser/timeline-core/audio-clip-time-map'
 import { normalizeClipFades, normalizedFadeGainAtClipTime, type ClipFades, type NormalizedClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { Clip } from '@daw-browser/timeline-core/types'
@@ -42,20 +41,21 @@ export const getPlayableMidiNotes = (notes: MidiNote[]): MidiNote[] => {
   return notes
 }
 
-function getArpeggiatorCacheKey(params: ArpParams, clipDurationBeats: number) {
+function getArpeggiatorCacheKey(params: ArpParams, endBeat: number, gridOffsetBeats: number) {
   return [
     params.enabled ? 1 : 0,
     params.rate,
     params.pattern,
     params.octaves,
     params.gate,
-    params.hold ? 1 : 0,
-    clipDurationBeats,
+    endBeat,
+    gridOffsetBeats,
   ].join('|')
 }
 
-function getArpeggiatedNotes(notes: MidiNote[], params: ArpParams, clipDurationBeats: number) {
-  const key = getArpeggiatorCacheKey(params, clipDurationBeats)
+// Hold only latches live keys, so it is not part of the key.
+function getArpeggiatedNotes(notes: MidiNote[], params: ArpParams, endBeat: number, gridOffsetBeats: number) {
+  const key = getArpeggiatorCacheKey(params, endBeat, gridOffsetBeats)
   let cache = arpeggiatedNotesCache.get(notes)
 
   if (!cache) {
@@ -66,7 +66,7 @@ function getArpeggiatedNotes(notes: MidiNote[], params: ArpParams, clipDurationB
   const cached = cache.get(key)
 
   if (cached) return cached
-  const next = applyArpeggiatorToNotes(notes, params, clipDurationBeats)
+  const next = arpeggiateClipNotes(notes, params, endBeat, gridOffsetBeats)
 
   if (cache.size >= MAX_ARPEGGIATOR_CACHE_ENTRIES) {
     for (const oldestKey of cache.keys()) {
@@ -99,7 +99,7 @@ export function getScheduledMidiEvents(input: {
 
   if (input.arp?.enabled) {
     notesToSchedule = getPlayableMidiNotes(
-      getArpeggiatedNotes(notesToSchedule, input.arp, clipDurationBeats),
+      getArpeggiatedNotes(notesToSchedule, input.arp, midiOffsetBeats + clipDurationBeats, clipStart / secondsPerBeat - midiOffsetBeats),
     )
   }
 

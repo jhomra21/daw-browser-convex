@@ -21,10 +21,16 @@ let installed: WorkerHarness | undefined
 
 /**
  * The Worker script binds its message handler to `self` once per process (ES modules are cached by path), so every
- * test in the process shares this one harness and swaps who listens to its responses.
+ * test in the process shares this one harness and swaps who listens to its responses. The script posts through the
+ * global `self` at call time, so a test file that restored `self` earlier in the process is pointed back at the harness.
  */
 export const installPortableExportWorker = async (): Promise<WorkerHarness> => {
-  if (installed) return installed
+  if (installed) {
+    Object.defineProperty(globalThis, 'self', { configurable: true, value: installed, writable: true })
+
+    return installed
+  }
+
   let listener: (message: PortableExportWorkerResponse) => void = () => undefined
 
   const harness: WorkerHarness = {

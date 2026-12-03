@@ -88,6 +88,8 @@ struct AudioHost::Impl {
     std::uint64_t absolute_frame = 0;
     bool scheduled = false;
     bool cancelled = false;
+    // The callback consumed this live event ahead of an earlier one that is still held for its frame.
+    bool taken = false;
     std::uint32_t processor_revision = 0;
     std::uint32_t processor_epoch = 0;
     std::uint64_t processor_sequence = 0;
@@ -202,6 +204,7 @@ struct AudioHost::Impl {
     std::array<daw_audio_instrument_event, DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS> render_instrument_events{};
     std::array<std::uint8_t, DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS> rejected_instrument_events{};
     std::array<std::uint16_t, DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS> instrument_order{};
+    std::array<std::uint32_t, DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS> urgent_taken_slots{};
   };
   // A scheduled linear segment the callback holds until it ends, expanding it into core events per block.
   struct ProcessorRamp {

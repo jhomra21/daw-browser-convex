@@ -288,32 +288,43 @@ bool AudioHost::ProcessPlanar(
       }
       return true;
     };
+    // An urgent live event for a later block stays in its lane, and the events queued after it are still taken in the block
+    // they belong to. The read cursor only passes the events before the first held one; the ones taken past it are marked in
+    // the lane once the block is accepted, and are acknowledged when the cursor reaches them.
+    std::uint32_t urgent_taken_count = 0;
     const auto drain_instrument_lane = [&]<std::size_t Capacity>(
       Impl::ControlLane<Capacity>& lane, std::uint32_t& read, const bool urgent) {
       const std::uint32_t write = lane.write.load(std::memory_order_acquire);
-      while (read != write) {
-        auto& event = lane.events[read % Capacity];
-        if (event.cancelled || event.instrument.epoch != applied_epoch) {
-          ++read;
+      bool held = false;
+      for (std::uint32_t cursor = read; cursor != write; ++cursor) {
+        auto& event = lane.events[cursor % Capacity];
+        if (event.cancelled || event.taken || event.instrument.epoch != applied_epoch) {
+          if (event.taken && !held) urgent_sequence_applied = std::max(urgent_sequence_applied, event.instrument.sequence);
+          if (!held) read = cursor + 1;
           continue;
         }
         if (event.scheduled && !impl_->applied_transport_running.load(std::memory_order_acquire)) break;
         if (event.scheduled && event.window_id > published_window) break;
         const auto event_frame = event.scheduled ? event.absolute_frame
           : static_cast<std::uint64_t>(event.instrument.frame_offset);
-        if (event_frame >= static_cast<std::uint64_t>(block_end_frame)) break;
+        if (event_frame >= static_cast<std::uint64_t>(block_end_frame)) {
+          if (!urgent) break;
+          held = true;
+          continue;
+        }
         // Keep excess scheduled notes in their lane when live controls use
         // block capacity. Render them at offset zero next time, never consume
         // a live control in a block that we reject for merge overflow.
         if (instrument_event_count >= instrument_events.size()) break;
         instrument_order[instrument_event_count] = static_cast<std::uint16_t>(instrument_event_count);
         instrument_events[instrument_event_count] = event.instrument;
-        if (urgent) urgent_sequence_applied = std::max(urgent_sequence_applied, event.instrument.sequence);
+        if (urgent && !held) urgent_sequence_applied = std::max(urgent_sequence_applied, event.instrument.sequence);
         instrument_events[instrument_event_count].frame_offset = event_frame <= static_cast<std::uint64_t>(block_start_frame)
           ? 0
           : static_cast<std::uint32_t>(event_frame - static_cast<std::uint64_t>(block_start_frame));
         ++instrument_event_count;
-        ++read;
+        if (held) impl_->realtime_process_scratch.urgent_taken_slots[urgent_taken_count++] = cursor % Capacity;
+        else read = cursor + 1;
       }
       // Publish consumption only after core processing succeeds. Producers
       // cannot overwrite controls retained for a rejected block's retry.
@@ -475,6 +486,8 @@ bool AudioHost::ProcessPlanar(
     while (processor_sequence_applied > applied_processor_sequence
       && !impl_->applied_processor_sequence.compare_exchange_weak(
         applied_processor_sequence, processor_sequence_applied, std::memory_order_release, std::memory_order_relaxed)) {}
+    for (std::uint32_t index = 0; index < urgent_taken_count; ++index)
+      impl_->urgent_queue.events[impl_->realtime_process_scratch.urgent_taken_slots[index]].taken = true;
     impl_->urgent_queue.read.store(urgent_read, std::memory_order_release);
     impl_->instrument_queue.read.store(instrument_read, std::memory_order_release);
     impl_->ActiveSchedule().instrument_queue.read.store(scheduled_instrument_read, std::memory_order_release);

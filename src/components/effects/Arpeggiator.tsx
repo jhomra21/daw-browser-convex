@@ -51,7 +51,7 @@ export default function Arpeggiator(props: ArpeggiatorProps) {
           )}
           onClick={() => props.onChange({ hold: !props.params.hold })}
           disabled={props.disabled || !props.params.enabled}
-          title="Hold: Keep arpeggiation looping until clip ends"
+          title="Hold: Keep the played keys arpeggiating after release until the next chord. Live input only"
         >
           HOLD
         </button>

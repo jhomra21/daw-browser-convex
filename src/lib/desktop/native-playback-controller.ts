@@ -662,6 +662,12 @@ export const createNativePlaybackController = (input: {
   let loopUpdateSequence = 0
   let pendingLoopUpdates = 0
 
+  // A wrapped loop leaves the transport frame behind the song position, so a looping transport gets no frame.
+  const liveTransportFrameAt = (songSec: number) => active && sampleRate > 0
+    && !(preparedSnapshot && loopAppliesAtTransportPosition && loopFramesForTransport(preparedSnapshot.transport, sampleRate))
+    ? Math.round(songSec * sampleRate)
+    : undefined
+
   const liveMidi = createNativeLiveMidi({
     bridge: input.bridge,
     state: () => ({
@@ -675,6 +681,7 @@ export const createNativePlaybackController = (input: {
     observeControl: (operation) => retirement.observeControl(operation),
     reportStopped: (message) => reportStopped(message),
     ensureLivePreview: (playheadSec) => ensureLivePreview(playheadSec),
+    transportFrameAt: (songSec) => liveTransportFrameAt(songSec),
   })
 
   let scheduleCoordinator: NativeScheduleCoordinator | undefined
@@ -3559,6 +3566,7 @@ export const createNativePlaybackController = (input: {
     isActive: () => active,
     isAvailable: () => input.bridge !== undefined && !hostLoss.isLost(),
     canProcessLiveMidi: () => livePreviewActive,
+    canHoldLiveMidiFrames: () => liveTransportFrameAt(0) !== undefined,
     hasLiveMidiTails: liveMidi.hasTails,
     isPrepared: () => prepared,
     preparedInstrumentIdentity: (targetId: string) => {

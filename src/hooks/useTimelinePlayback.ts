@@ -2117,6 +2117,7 @@ export function useTimelinePlayback(
         })
       ),
       stop: nativePlayback.releaseLiveMidiNote,
+      canHoldFrames: nativePlayback.canHoldLiveMidiFrames,
       subscribeReset: nativePlayback.subscribeNativeLiveMidiReset,
     },
     portableLiveMidi: {
@@ -2126,13 +2127,14 @@ export function useTimelinePlayback(
         if (requiresNativeAudio || !portableBrowserOptions) return
         portableBrowserPlayback.prepareLiveNotes(pausedLiveTransport())
       },
-      start: (note: { trackId: string; pitch: number; velocity: number }) => {
+      start: (note: { trackId: string; pitch: number; velocity: number; when?: number }) => {
         if (requiresNativeAudio || !portableBrowserOptions) return undefined
 
         return portableBrowserPlayback.startLiveNote({
           trackId: note.trackId,
           pitch: note.pitch,
           velocity: note.velocity,
+          when: note.when,
           transport: pausedLiveTransport(),
         })
       },

@@ -1,4 +1,4 @@
-import { arpeggiatorSequence, arpeggiatorStepBeats, type ArpeggiatorParams } from '@daw-browser/shared'
+import { arpeggiatorStepBeats, arpeggiatorSteps, type ArpeggiatorParams } from '@daw-browser/shared'
 
 export type LiveMidiArpeggiatorScheduler = {
   schedule: (callback: () => void, delayMs: number) => number
@@ -8,7 +8,20 @@ export type LiveMidiArpeggiatorScheduler = {
 export type LiveMidiArpeggiatorRelease = {
   force?: boolean
   reason?: 'manual' | 'gate'
+  // Seconds on the clock's audio time: a hardware note-off's timestamp, or the exact time of an arp release.
   when?: number
+  // The song beat of an arp release that follows the song grid.
+  songBeat?: number
+}
+
+export type LiveMidiArpeggiatorClock = {
+  // Seconds on the audio clock the backends schedule against.
+  now: () => number
+  // The song position in beats while the transport plays, undefined while it is stopped.
+  songBeat: () => number | undefined
+  // How far ahead of its audio time the active backend takes an event: the portable host applies one in the first
+  // render block after it arrives, the native host holds one until its transport frame.
+  leadSec: () => number
 }
 
 type LiveMidiArpeggiatorConfig = {
@@ -22,38 +35,55 @@ type SourceNote<Handle> = {
   velocity: number
   when?: number
   handle?: Handle
+  // Arp sources only: false once the key is up but Hold keeps the note in the pattern.
+  down?: boolean
 }
 
 type EmittedNote<Handle> = {
   handle: Handle
-  releaseTimer: number
+  onTime: number
+  onBeat: number | undefined
+  releaseTime: number
+  releaseBeat: number | undefined
 }
 
 type LiveMidiArpeggiatorOptions<Handle> = {
   getConfig: () => LiveMidiArpeggiatorConfig
-  start: (note: { trackId: string; pitch: number; velocity: number; when?: number }) => Handle | undefined
+  // `when` is a hardware note's timestamp. An arp step has `at`, its exact audio time, and `songBeat` while it sits on the song grid.
+  start: (note: { trackId: string; pitch: number; velocity: number; when?: number; at?: number; songBeat?: number }) => Handle | undefined
   stop: (handle: Handle, release?: LiveMidiArpeggiatorRelease) => void
   scheduler?: LiveMidiArpeggiatorScheduler
+  clock: LiveMidiArpeggiatorClock
 }
+
+// A wake aimed at a step can land a float rounding short of its lead; the slack keeps that step in the range.
+const DUE_SLACK_SEC = 1e-6
+
+// A transport position further than this from the running grid is a locate, not a late reading.
+const RELOCATE_TOLERANCE_SEC = 0.1
 
 const configFingerprint = (config: LiveMidiArpeggiatorConfig) => JSON.stringify(config)
 
 export function createLiveMidiArpeggiator<Handle>(
   options: LiveMidiArpeggiatorOptions<Handle>,
 ) {
-  // Live musical timing is event-driven but needs one bounded timer for the next
-  // step and one bounded timer for each gate release. Both are cancelled on reset.
+  // Live musical timing needs one bounded timer, aimed at the next due step or gate release and cancelled on reset.
   const scheduler: LiveMidiArpeggiatorScheduler = options.scheduler ?? {
     schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
     clear: (timer) => window.clearTimeout(timer),
   }
 
+  const { clock } = options
   const sourceNotes = new Map<number, SourceNote<Handle>>()
   const emittedNotes = new Map<number, EmittedNote<Handle>>()
   let nextSourceId = 1
   let nextEmissionId = 1
-  let sequence: number[] = []
-  let sequenceIndex = 0
+  // Beats are a linear function of audio time. While the transport plays the grid is anchored to the song position and
+  // re-anchored on a locate; stopped, it free-runs from the press that started the set. Steps are read from it by
+  // position, so a late timer never shifts a step. The cursor is a time: every step before it has been emitted.
+  let grid = { time: 0, beat: 0, bpm: 0 }
+  let followsSong = false
+  let cursorTime = 0
   let nextStepTimer: number | undefined
   let configKey = ''
   let previousConfig: LiveMidiArpeggiatorConfig | undefined
@@ -62,22 +92,50 @@ export function createLiveMidiArpeggiator<Handle>(
   const currentConfig = () => options.getConfig()
   const enabled = () => currentConfig().params?.enabled === true
 
+  const beatAt = (time: number) => grid.beat + (time - grid.time) * grid.bpm / 60
+  const timeAt = (beat: number) => grid.time + (beat - grid.beat) * 60 / grid.bpm
+
+  // The grid at `time` on the current tempo: the song position while playing, else the free-running beat.
+  const anchorGrid = (time: number, bpm: number) => {
+    const song = clock.songBeat()
+
+    grid = { time, beat: song ?? (grid.bpm > 0 ? beatAt(time) : 0), bpm }
+    followsSong = song !== undefined
+  }
+
+  // Cursor and grid stay in step with the transport: a start or a locate re-anchors both, a late reading changes nothing.
+  const followSong = (time: number) => {
+    const song = clock.songBeat()
+
+    if (song === undefined) {
+      followsSong = false
+
+      return
+    }
+
+    if (followsSong && Math.abs(song - beatAt(time)) * 60 / grid.bpm <= RELOCATE_TOLERANCE_SEC) return
+    anchorGrid(time, grid.bpm)
+    cursorTime = time
+  }
+
   const clearNextStepTimer = () => {
     if (nextStepTimer === undefined) return
     scheduler.clear(nextStepTimer)
     nextStepTimer = undefined
   }
 
-  const releaseEmission = (emissionId: number, force = false) => {
+  const releaseEmission = (emissionId: number, force = false, scheduled = false) => {
     const emitted = emittedNotes.get(emissionId)
 
     if (!emitted) return
     emittedNotes.delete(emissionId)
-    scheduler.clear(emitted.releaseTimer)
-    options.stop(emitted.handle, {
-      force,
-      reason: force ? 'manual' : 'gate',
-    })
+    // A note the backend holds for a future time must not be released before it starts.
+
+    const release = scheduled
+      ? { when: emitted.releaseTime, songBeat: emitted.releaseBeat }
+      : emitted.onTime > clock.now() ? { when: emitted.onTime, songBeat: emitted.onBeat } : {}
+
+    options.stop(emitted.handle, { force, reason: force ? 'manual' : 'gate', ...release })
   }
 
   const releaseAllEmitted = (force = false) => {
@@ -88,30 +146,20 @@ export function createLiveMidiArpeggiator<Handle>(
     generation += 1
     clearNextStepTimer()
     releaseAllEmitted(force)
-    sequence = []
-    sequenceIndex = 0
-  }
-
-  const rebuildSequence = () => {
-    const params = currentConfig().params
-
-    if (!params) {
-      sequence = []
-      sequenceIndex = 0
-
-      return
-    }
-
-    sequence = arpeggiatorSequence(
-      [...sourceNotes.values()].map((source) => source.pitch),
-      params,
-    )
-    sequenceIndex = 0
   }
 
   let latched = false
 
-  const scheduleNextStep = (token: number, immediate: boolean) => {
+  const allReleased = () => sourceNotes.size > 0 && [...sourceNotes.values()].every((held) => held.down === false)
+
+  // Keys Hold kept in the pattern leave it once Hold is off.
+  const dropReleasedSources = () => {
+    for (const [sourceId, source] of sourceNotes) if (source.down === false) sourceNotes.delete(sourceId)
+  }
+
+  const heldNotes = () => [...sourceNotes.values()].map(({ pitch, velocity }) => ({ pitch, velocity }))
+
+  const scheduleNextWake = (token: number) => {
     const config = currentConfig()
     const params = config.params
 
@@ -120,45 +168,68 @@ export function createLiveMidiArpeggiator<Handle>(
       || !config.trackId
       || !params?.enabled
       || sourceNotes.size === 0
-      || sequence.length === 0
     ) return
-    const stepMs = arpeggiatorStepBeats(params.rate) * 60_000 / Math.max(1, config.bpm)
-    nextStepTimer = scheduler.schedule(() => {
-      nextStepTimer = undefined
+    const stepBeats = arpeggiatorStepBeats(params.rate)
+    let due = timeAt(Math.ceil(beatAt(cursorTime) / stepBeats - 1e-9) * stepBeats)
 
-      if (token !== generation) return
+    for (const { releaseTime } of emittedNotes.values()) due = Math.min(due, releaseTime)
+    nextStepTimer = scheduler.schedule(() => wake(token), Math.max(0, (due - clock.leadSec() - clock.now()) * 1000))
+  }
 
-      if (configFingerprint(currentConfig()) !== configKey) {
-        configure()
+  // Hands the backend every gate release and step due within the lead, each with its audio time.
+  const wake = (token: number) => {
+    nextStepTimer = undefined
 
-        return
-      }
+    if (token !== generation) return
 
-      const pitch = sequence[sequenceIndex % sequence.length]
-      sequenceIndex += 1
+    if (configFingerprint(currentConfig()) !== configKey) {
+      configure()
 
-      if (pitch !== undefined) {
-        const velocity = Math.max(...[...sourceNotes.values()].map((source) => source.velocity))
-        const trackId = config.trackId
+      return
+    }
 
-        if (!trackId) return
-        const handle = options.start({ trackId, pitch, velocity })
+    const { trackId, params } = currentConfig()
 
-        if (handle !== undefined) {
-          const emissionId = nextEmissionId
-          nextEmissionId += 1
+    if (!trackId || !params) return
+    const time = clock.now()
+    followSong(time)
 
-          const releaseTimer = scheduler.schedule(
-            () => releaseEmission(emissionId),
-            stepMs * Math.max(0, Math.min(1, params.gate)),
-          )
+    // A stalled timer (a throttled tab) resumes at the present instead of playing the steps it missed in a burst.
+    if (time - cursorTime > RELOCATE_TOLERANCE_SEC) cursorTime = time
+    // The timer wakes a lead before a due event and hands the backend everything due by then with its exact audio time.
+    const horizon = time + clock.leadSec() + DUE_SLACK_SEC
 
-          emittedNotes.set(emissionId, { handle, releaseTimer })
-        }
-      }
+    for (const [emissionId, { releaseTime }] of emittedNotes) if (releaseTime <= horizon) releaseEmission(emissionId, false, true)
+    const following = followsSong
 
-      scheduleNextStep(token, false)
-    }, immediate ? 0 : stepMs)
+    for (const step of arpeggiatorSteps(heldNotes(), params, beatAt(cursorTime), beatAt(horizon))) {
+      const when = timeAt(step.beat)
+      const songBeat = following ? step.beat : undefined
+      const handle = options.start({ trackId, pitch: step.pitch, velocity: step.velocity, at: when, songBeat })
+
+      if (handle === undefined) continue
+      const emissionId = nextEmissionId
+      nextEmissionId += 1
+      const releaseBeat = step.beat + step.length
+
+      emittedNotes.set(emissionId, {
+        handle,
+        onTime: when,
+        onBeat: songBeat,
+        releaseTime: timeAt(releaseBeat),
+        releaseBeat: following ? releaseBeat : undefined,
+      })
+    }
+
+    cursorTime = Math.max(cursorTime, horizon)
+    scheduleNextWake(token)
+  }
+
+  // A restart after a parameter change resumes at the cursor so no step is replayed or skipped.
+  const startStepping = (fromTime: number) => {
+    cursorTime = fromTime
+    generation += 1
+    scheduleNextWake(generation)
   }
 
   const configure = () => {
@@ -166,6 +237,15 @@ export function createLiveMidiArpeggiator<Handle>(
     const nextKey = configFingerprint(nextConfig)
 
     if (nextKey === configKey) return
+    const bpm = Math.max(1, nextConfig.bpm)
+
+    // With no set held the next press anchors the grid, so a tempo or track change alone does not read (and start) the
+    // audio clock.
+    if (bpm !== grid.bpm) {
+      if (sourceNotes.size > 0) anchorGrid(clock.now(), bpm)
+      else grid = { ...grid, bpm }
+    }
+
     const hadConfig = previousConfig !== undefined
     const trackChanged = hadConfig && previousConfig?.trackId !== nextConfig.trackId
     const wasEnabled = previousConfig?.params?.enabled === true
@@ -174,6 +254,8 @@ export function createLiveMidiArpeggiator<Handle>(
     previousConfig = nextConfig
 
     if (trackChanged || holdDisabled) latched = false
+
+    if (nextConfig.params?.hold !== true) dropReleasedSources()
     const sources = [...sourceNotes.entries()]
     stopArpeggiator()
 
@@ -194,13 +276,11 @@ export function createLiveMidiArpeggiator<Handle>(
         for (const [sourceId, source] of sources) {
           if (source.handle === undefined) continue
           options.stop(source.handle, { force: true, reason: 'manual' })
-          sourceNotes.set(sourceId, { pitch: source.pitch, velocity: source.velocity })
+          sourceNotes.set(sourceId, { pitch: source.pitch, velocity: source.velocity, down: true })
         }
       }
 
-      rebuildSequence()
-      generation += 1
-      scheduleNextStep(generation, true)
+      startStepping(wasEnabled ? cursorTime : clock.now())
     } else if (!enabled()) {
       if (wasEnabled) {
         const trackId = nextConfig.trackId
@@ -248,12 +328,6 @@ export function createLiveMidiArpeggiator<Handle>(
 
       if (!config.trackId) return undefined
 
-      if (latched) {
-        stopArpeggiator(true)
-        sourceNotes.clear()
-        latched = false
-      }
-
       const sourceId = nextSourceId
       nextSourceId += 1
 
@@ -266,12 +340,37 @@ export function createLiveMidiArpeggiator<Handle>(
         return sourceId
       }
 
-      sourceNotes.set(sourceId, { pitch, velocity, when })
-      rebuildSequence()
+      // The pattern repeats until another key is pressed: the first press after every key went up starts a new set.
+      if (latched) {
+        sourceNotes.clear()
+        latched = false
+      }
+
+      // While a key is down, Hold toggles a kept pitch: playing it again takes it out of the pattern.
+      const released = [...sourceNotes].filter(([, held]) => held.pitch === pitch)
+
+      if (config.params.hold === true && released.length > 0 && released.every(([, held]) => held.down === false)) {
+        for (const [releasedId] of released) sourceNotes.delete(releasedId)
+        latched = allReleased()
+
+        if (sourceNotes.size === 0) stopArpeggiator()
+
+        return undefined
+      }
+
+      if (sourceNotes.size === 0 && clock.songBeat() === undefined) {
+        grid = { time: clock.now(), beat: 0, bpm: grid.bpm }
+        followsSong = false
+        // A latched set was still stepping on the old origin.
+        clearNextStepTimer()
+      }
+
+      latched = false
+      sourceNotes.set(sourceId, { pitch, velocity, when, down: true })
 
       if (nextStepTimer === undefined) {
-        generation += 1
-        scheduleNextStep(generation, true)
+        followSong(clock.now())
+        startStepping(clock.now())
       }
 
       return sourceId
@@ -289,23 +388,18 @@ export function createLiveMidiArpeggiator<Handle>(
         return
       }
 
-      const isFinalSource = sourceNotes.size === 1
-
-      if (isFinalSource && currentConfig().params?.hold === true && !force) {
-        latched = true
+      // Hold keeps a released key in the pattern; new presses add to it until Hold is turned off.
+      if (currentConfig().params?.hold === true && !force) {
+        sourceNotes.set(sourceId, { ...source, down: false })
+        latched = allReleased()
 
         return
       }
 
       sourceNotes.delete(sourceId)
+      dropReleasedSources()
 
-      if (isFinalSource) {
-        stopArpeggiator(force)
-
-        return
-      }
-
-      rebuildSequence()
+      if (sourceNotes.size === 0) stopArpeggiator(force)
     },
     panic: () => reset(true),
     reset: () => reset(true),

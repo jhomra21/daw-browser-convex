@@ -15,6 +15,7 @@ import { preflightExportResources } from '~/lib/export/export-resource-preflight
 import { cloneAutomationEnvelope, cloneExportFx } from '~/lib/desired-playback-state'
 import { getLocalProject } from '~/lib/local-project-db'
 import { compileNativeOfflineRenderPlan } from '~/lib/export/native-offline-render-plan'
+import { compileExportNoteEvents } from '~/lib/export/export-note-events'
 import { NativeOfflineRenderError } from '~/lib/export/desktop-native-offline-pcm-renderer'
 import type { NativeOfflinePcmSpoolSession } from '~/lib/export/native-offline-pcm-spool'
 import { isPortableStretchClip } from '@daw-browser/audio-engine/portable-stretch-preparation'
@@ -269,6 +270,14 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
         fx,
         automationEnvelopes,
         sidechainRoutes: input.sidechainRoutes,
+        instrumentNotes: compileExportNoteEvents({
+          tracks: preloadTracks,
+          fx,
+          bpm: input.bpm,
+          sampleRateHz: input.render.sampleRate,
+          startSec: sourceBounds.startSec,
+          endSec: sourceBounds.endSec,
+        }),
         resolveAudioSource: input.resolveAudioSource,
         preparedStretchRepository: portableRepository,
         projectGeneration: input.projectGeneration,
@@ -567,6 +576,16 @@ export async function runStemExport(input: StemExportRequest): Promise<ExportOut
     throwIfExportAborted(input.signal)
     const tracks = preloadTracks
     const stemTracks = preloadStemTracks
+
+    const stemNotes = compileExportNoteEvents({
+      tracks,
+      fx,
+      bpm: input.bpm,
+      sampleRateHz: input.render.sampleRate,
+      startSec: sourceBounds.startSec,
+      endSec: sourceBounds.endSec,
+    })
+
     let completedStems = 0
     const usedStemFileNames = new Set<string>()
 
@@ -607,6 +626,7 @@ export async function runStemExport(input: StemExportRequest): Promise<ExportOut
           fx,
           automationEnvelopes,
           sidechainRoutes: input.sidechainRoutes,
+          instrumentNotes: stemNotes,
           resolveAudioSource: input.resolveAudioSource,
           preparedStretchRepository: portableRepository,
           projectGeneration: input.projectGeneration,

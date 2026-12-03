@@ -45,7 +45,7 @@ const validateSnapshot = (request) => {
   if (!Array.isArray(graph.nodes) || !Array.isArray(graph.edges) || graph.nodes.length > MAX_NODES || graph.edges.length > MAX_EDGES) return 'The graph snapshot is outside the portable capability matrix.'
 
   if (!graph.nodes.every((node) => node
-    && (node.kind === 'source' || node.kind === 'mixer' || node.kind === 'return' || node.kind === 'group' || node.kind === 'master')
+    && (node.kind === 'source' || node.kind === 'instrument' || node.kind === 'mixer' || node.kind === 'return' || node.kind === 'group' || node.kind === 'master')
     && Array.isArray(node.processorOrder)
     && node.processorOrder.every((processor) => SUPPORTED_PROCESSORS.has(processor.kind)))) return 'The export snapshot contains a processor or instrument unsupported by the portable core.'
   const assets = new Map()
@@ -108,40 +108,6 @@ const releasePreparation = (job, preparationId) => {
   }
 }
 
-const trimAsset = (job, asset) => {
-  const requestId = job.nextHostRequestId++
-  job.host.handleMessage({
-    version: 2,
-    type: 'trim-asset-pages',
-    requestId,
-    generation: job.request.generation,
-    assetId: asset.asset.assetId,
-    firstPage: 0,
-    pageCount: 0xffffffff,
-  })
-  const status = statusForRequest(job, 'asset-pages-trimmed', requestId)
-
-  if (status?.result !== 'trimmed') {
-    throw new Error(`Portable export pages for "${asset.asset.assetId}" could not be trimmed.`)
-  }
-}
-
-const releaseAsset = (job, asset) => {
-  const requestId = job.nextHostRequestId++
-  job.host.handleMessage({
-    version: 2,
-    type: 'release-asset',
-    requestId,
-    generation: job.request.generation,
-    assetId: asset.asset.assetId,
-  })
-  const status = statusForRequest(job, 'asset-released', requestId)
-
-  if (status?.result !== 'released') {
-    throw new Error(`Portable export asset "${asset.asset.assetId}" could not be released.`)
-  }
-}
-
 const deactivateSources = (job) => {
   if (job.sourcesActive) replaceSources(job, [], [])
   job.sourcesActive = false
@@ -173,24 +139,8 @@ const cleanupJob = (job) => {
 
   job.preparations.clear()
 
-  for (const asset of job.request.snapshot.assets) {
-    if (asset.pcm) continue
-
-    try {
-      trimAsset(job, asset)
-    } catch (error) {
-      cleanupError ||= error
-    }
-  }
-
-  for (const asset of job.request.snapshot.assets) {
-    try {
-      releaseAsset(job, asset)
-    } catch (error) {
-      cleanupError ||= error
-    }
-  }
-
+  // Each job owns its host and Wasm instance, and dispose releases every asset with it. Releasing assets one by one
+  // first would fail on the Sampler and Drum Rack zones the published graph still holds.
   job.host.handleMessage({ version: 2, type: 'dispose' })
 
   if (job.waiting) job.waiting.reject(new Error('Portable export job ended.'))

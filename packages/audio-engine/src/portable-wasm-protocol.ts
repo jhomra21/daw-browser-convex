@@ -143,7 +143,9 @@ export type PortableWasmInstrumentEvent = {
   nodeId: string
   noteId: number
   sequence: number
-  frameOffset: number
+  // The audio context frame the event plays at: one already gone plays at the start of the next block, and one past it is
+  // held by the host until the block that contains it.
+  frame: number
   type: 'note-on' | 'note-off' | 'sustain' | 'expression' | 'parameter'
   channel: number
   note: number
@@ -221,7 +223,7 @@ const isInstrumentEvent = <Value>(value: Value): value is Value & PortableWasmIn
   && isProtocolString(value.nodeId) && value.nodeId.length > 0
   && isPositiveInteger(value.noteId)
   && isPositiveInteger(value.sequence)
-  && isProtocolNumber(value.frameOffset) && Number.isInteger(value.frameOffset) && value.frameOffset >= 0 && value.frameOffset < portableWasmMaxFramesPerBlock
+  && isProtocolNumber(value.frame) && Number.isSafeInteger(value.frame) && value.frame >= 0
   && (value.type === 'note-on' || value.type === 'note-off' || value.type === 'sustain' || value.type === 'expression' || value.type === 'parameter')
   && isProtocolNumber(value.channel) && Number.isInteger(value.channel) && value.channel >= 0 && value.channel <= 15
   && isProtocolNumber(value.note) && Number.isInteger(value.note) && value.note >= 0 && value.note <= 127
@@ -641,18 +643,18 @@ export const parsePortableWasmControlMessage = <Value>(value: Value): PortableWa
 
   if ((value.type === 'instrument-events' || value.type === 'instrument-parameters') && isPositiveInteger(value.epoch) && Array.isArray(value.events)
     && value.events.length <= portableWasmMaxInstrumentEvents && value.events.every(isInstrumentEvent)) {
-    let previousOffset = -1
+    let previousFrame = -1
     let previousSequence = 0
 
     for (const event of value.events) {
-      if (event.frameOffset < previousOffset || event.sequence <= previousSequence) return null
-      previousOffset = event.frameOffset
+      if (event.frame < previousFrame || event.sequence <= previousSequence) return null
+      previousFrame = event.frame
       previousSequence = event.sequence
     }
 
     if (value.type === 'instrument-parameters') {
       if (!isPositiveInteger(value.requestId) || !isPositiveInteger(value.revision) || !isPositiveInteger(value.sequence)
-        || value.events.some(event => event.type !== 'parameter' || event.frameOffset !== 0)) return null
+        || value.events.some(event => event.type !== 'parameter' || event.frame !== 0)) return null
 
       return { version: portableWasmProtocolVersion, type: 'instrument-parameters', requestId: value.requestId,
         revision: value.revision, epoch: value.epoch, sequence: value.sequence, events: value.events }

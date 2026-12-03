@@ -222,7 +222,7 @@ test('the Worker rejects unsupported snapshots and renders the production Wasm a
       contractHash: 'fixture',
       wasmBytes: new ArrayBuffer(0),
       snapshot: {
-        graph: { version: 1, revision: 1, nodes: [{ kind: 'instrument', processorOrder: [] }], edges: [], assets: [] },
+        graph: { version: 1, revision: 1, nodes: [{ kind: 'source', processorOrder: [{ kind: 'unsupported-processor' }] }], edges: [], assets: [] },
         assets: [],
         events: [],
         automation: [],

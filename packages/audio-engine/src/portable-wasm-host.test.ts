@@ -28,7 +28,7 @@ test('the v2 host preserves a full scheduled block and acknowledge live paramete
     eventBufferView: new DataView(new ArrayBuffer(4)),
   })
   host.handleMessage({ version: 2, type: 'instrument-parameters', requestId: 7, revision: 1, sequence: 1, epoch: 1,
-    events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frameOffset: 0, channel: 0, note: 3, value: 913 }] })
+    events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frame: 0, channel: 0, note: 3, value: 913 }] })
   expect(messages).not.toContainEqual(expect.objectContaining({ type: 'instrument-events-applied' }))
   Object.assign(host, {
     schedule: { transportEpoch: 1, revision: 1 },
@@ -73,7 +73,7 @@ test('the v2 host replays pending and applied parameter values under a new epoch
   Object.assign(host, { ready: true, revision: 1, maxFramesPerBlock: 128, transportEpoch: 1,
     memory: { buffer: new ArrayBuffer(65536) }, malloc: () => 8, free: () => undefined, graphSetTransport: () => 0 })
   host.handleMessage({ version: 2, type: 'instrument-parameters', requestId: 8, revision: 1, sequence: 2, epoch: 1,
-    events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 2, frameOffset: 0, channel: 0, note: 3, value: 913 }] })
+    events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 2, frame: 0, channel: 0, note: 3, value: 913 }] })
   host.handleMessage({ version: 2, type: 'transport', requestId: 9, epoch: 2, running: true, frame: 0 })
   expect(host.instrumentEventView.getUint32(28, true)).toBe(2)
   expect(host.instrumentEventView.getFloat32(48, true)).toBe(913)
@@ -101,6 +101,97 @@ test('the v2 host replays pending and applied parameter values under a new epoch
   host.process([], [[new Float32Array(128), new Float32Array(128)]])
   expect(epochs).toEqual([2, 3])
   expect(host.instrumentEventByteCount).toBe(0)
+})
+
+const createLiveInstrumentHost = async () => {
+  const { DawPortableAudioCoreHost } = await import(hostV2Url.href)
+  const messages: PortableWasmStatusMessage[] = []
+  const host = new DawPortableAudioCoreHost({ sampleRate: 48_000, postMessage: (message: PortableWasmStatusMessage) => messages.push(message), close: () => undefined })
+
+  Object.assign(host, {
+    ready: true, revision: 1, maxFramesPerBlock: 128, transportEpoch: 1,
+    memory: { buffer: new ArrayBuffer(65536) }, malloc: () => 8, free: () => undefined, graphSetTransport: () => 0,
+    eventOffset: 1, eventBufferView: new DataView(new ArrayBuffer(4)),
+    inputPlanes: Array.from({ length: 128 }, () => new Float32Array(128)),
+    leftOutput: new Float32Array(128), rightOutput: new Float32Array(128),
+  })
+
+  // What the core receives each block: [note, offset in the block, sequence].
+  const blocks: number[][][] = []
+
+  host.coreProcess = () => {
+    const view = host.instrumentEventView
+    const count = host.instrumentEventByteCount > 0 ? view.getUint32(0, true) : 0
+
+    blocks.push(Array.from({ length: count }, (_, index) => [
+      view.getUint32(4 + index * 48 + 40, true), view.getUint32(4 + index * 48 + 28, true), Number(view.getBigUint64(4 + index * 48 + 16, true)),
+    ]))
+
+    return 0
+  }
+
+  const render = (count: number, contextFrame?: number) => {
+    for (let block = 0; block < count; block += 1) host.process([], [[new Float32Array(128), new Float32Array(128)]], contextFrame === undefined ? undefined : contextFrame + block * 128)
+  }
+
+  const noteOn = (note: number, frame: number, sequence: number) => ({
+    nodeId: 'track', noteId: note, sequence, frame, type: 'note-on', channel: 0, note, value: 1,
+  })
+
+  return { host, messages, blocks, render, noteOn }
+}
+
+test('the v2 host holds a live instrument event for its frame and plays it at its offset in the block that contains it', async () => {
+  const { host, blocks, render, noteOn } = await createLiveInstrumentHost()
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(60, 300, 1)] })
+  render(4)
+  expect(blocks.map(block => block.map(([note, offset]) => [note, offset]))).toEqual([[], [], [[60, 44]], []])
+})
+
+test('the v2 host places a live event on the context frame the worklet passes to process', async () => {
+  const { host, blocks, render, noteOn } = await createLiveInstrumentHost()
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(62, 1_000_000, 1), noteOn(60, 1_010_100, 2)] })
+  render(2, 1_000_000)
+  expect(blocks.map(block => block.map(([note, offset]) => [note, offset]))).toEqual([[[62, 0]], []])
+  render(78, 1_000_256)
+  // The block that starts at 1_009_984 contains frame 1_010_100.
+  expect(blocks.findIndex(block => block[0]?.[0] === 60)).toBe(2 + 76)
+  expect(blocks.flat().filter(([note]) => note === 60)).toEqual([[60, 116, 1]])
+})
+
+test('the v2 host plays an immediate live note in the current block when it was queued after a later one', async () => {
+  const { host, blocks, render, noteOn } = await createLiveInstrumentHost()
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(60, 300, 1)] })
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(62, 0, 2)] })
+  render(3)
+  expect(blocks.map(block => block.map(([note, offset]) => [note, offset]))).toEqual([[[62, 0]], [], [[60, 44]]])
+  expect(blocks.flat().map(([, , sequence]) => sequence)).toEqual([1, 1])
+})
+
+test('the v2 host orders the events of one block by frame and gives the core increasing sequences', async () => {
+  const { host, blocks, render, noteOn } = await createLiveInstrumentHost()
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(60, 100, 1)] })
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(62, 20, 2)] })
+  render(1)
+  expect(blocks).toEqual([[[62, 20, 1], [60, 100, 2]]])
+})
+
+test('the v2 host releases the live events it holds when the transport epoch changes', async () => {
+  const { host, blocks, render, noteOn } = await createLiveInstrumentHost()
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(60, 300, 1)] })
+  host.handleMessage({ version: 2, type: 'transport', requestId: 1, epoch: 2, running: false, frame: 0 })
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(64, 0, 2)] })
+  render(4)
+  expect(blocks.flat()).toEqual([])
+})
+
+test('the v2 host faults when the held live events fill its capacity', async () => {
+  const { host, messages, noteOn } = await createLiveInstrumentHost()
+
+  for (let index = 0; index < 256; index += 1) host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(60, 10_000, index + 1)] })
+  expect(messages).toEqual([])
+  host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [noteOn(60, 10_000, 257)] })
+  expect(messages).toEqual([{ version: 2, type: 'fault', code: 'event-overflow' }])
 })
 
 const createTransportHost = async (
@@ -1294,7 +1385,7 @@ test('B6f5 m1 a held Synth note keeps a live gain through a publication that dif
     for (let block = 0; block < 20; block += 1) renderLeft(host)
     // Target 1 is synth.outputGain.
     host.handleMessage({ version: 2, type: 'instrument-parameters', requestId: 100, revision: 1, sequence: 1, epoch: 1,
-      events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frameOffset: 0, channel: 0, note: 1, value: liveGain }] })
+      events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frame: 0, channel: 0, note: 1, value: liveGain }] })
     const live = Array.from({ length: 40 }, () => peakOf(renderLeft(host))).at(-1) ?? 0
     expect(adoptRevision(host, messages, graph(2, { ...synth, filterCutoffHz: 3000, outputGain: publishedGain }), notes))
       .toEqual({ installed: 'installed', published: 'published' })
@@ -1414,7 +1505,7 @@ const playDragged = async (
   // The cutoff is a live target (3): each value is an event at the head of the block, as a knob drag delivers it.
   liveCutoffs.forEach((value, index) => {
     host.handleMessage({ version: 2, type: 'instrument-parameters', requestId: 100 + index, revision: 1, sequence: index + 1, epoch: 1,
-      events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: index + 1, frameOffset: 0, channel: 0, note: 3, value }] })
+      events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: index + 1, frame: 0, channel: 0, note: 3, value }] })
     renderBlocks()
   })
 

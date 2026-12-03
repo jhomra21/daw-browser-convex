@@ -113,9 +113,8 @@ const eventEnvelope = (events) => {
   return output
 }
 
-const instrumentEventEnvelope = (events) => {
-  const output = new Uint8Array(4 + events.length * 48)
-  const view = new DataView(output.buffer)
+// The offset in the block is left at 0: the block that renders an event sets it from the event's frame.
+const writeInstrumentEvents = (view, events) => {
   view.setUint32(0, events.length, true)
   let offset = 4
 
@@ -124,13 +123,18 @@ const instrumentEventEnvelope = (events) => {
     view.setBigUint64(offset + 8, BigInt(event.noteId), true)
     view.setBigUint64(offset + 16, BigInt(event.sequence), true)
     view.setUint32(offset + 24, event.epoch, true)
-    view.setUint32(offset + 28, event.frameOffset, true)
+    view.setUint32(offset + 28, 0, true)
     view.setUint32(offset + 32, event.type === 'note-on' ? 1 : event.type === 'note-off' ? 2 : event.type === 'sustain' ? 3 : event.type === 'parameter' ? 5 : 4, true)
     view.setUint32(offset + 36, event.channel, true)
     view.setUint32(offset + 40, event.note, true)
     view.setFloat32(offset + 44, event.value, true)
     offset += 48
   }
+}
+
+const instrumentEventEnvelope = (events) => {
+  const output = new Uint8Array(4 + events.length * 48)
+  writeInstrumentEvents(new DataView(output.buffer), events)
 
   return output
 }
@@ -657,7 +661,7 @@ export class DawPortableAudioCoreHost {
         || message.requestId < 1 || message.sequence < 1
         || message.revision !== this.revision || message.epoch !== this.transportEpoch
         || this.instrumentAcks.length >= 256 || !Array.isArray(message.events)
-        || message.events.some(event => event.type !== 'parameter' || event.frameOffset !== 0)
+        || message.events.some(event => event.type !== 'parameter' || event.frame !== 0)
         || !this.queueInstrumentEvents(message)) {
         this.postMessage(ack)
 
@@ -759,19 +763,19 @@ export class DawPortableAudioCoreHost {
 
   queueInstrumentEvents(message) {
     if (!this.ready || message.epoch !== this.transportEpoch || !Array.isArray(message.events) || message.events.length > 256) return false
-    let previousOffset = -1
+    let previousFrame = -1
     let previousSequence = 0
 
     for (const event of message.events) {
       if (!event || !isString(event.nodeId) || !Number.isSafeInteger(event.sequence) || event.sequence < 1
         || !Number.isSafeInteger(event.noteId) || event.noteId < 1
-        || !Number.isInteger(event.frameOffset) || event.frameOffset < 0 || event.frameOffset >= this.maxFramesPerBlock
+        || !Number.isSafeInteger(event.frame) || event.frame < 0
         || !['note-on', 'note-off', 'sustain', 'expression', 'parameter'].includes(event.type)
         || !Number.isInteger(event.channel) || event.channel < 0 || event.channel > 15
         || !Number.isInteger(event.note) || event.note < 0 || event.note > 127 || !Number.isFinite(event.value)
         || event.type !== 'parameter' && (event.value < 0 || event.value > 1)
-        || event.frameOffset < previousOffset || event.sequence <= previousSequence) return false
-      previousOffset = event.frameOffset
+        || event.frame < previousFrame || event.sequence <= previousSequence) return false
+      previousFrame = event.frame
       previousSequence = event.sequence
     }
 
@@ -783,10 +787,43 @@ export class DawPortableAudioCoreHost {
     if (values.size > 256) return false
     this.instrumentParameterValues = values
     this.liveInstrumentEvents.push(...message.events.map(event => ({ ...event, epoch: message.epoch })))
-    this.liveInstrumentEvents.sort((a, b) => a.frameOffset - b.frameOffset || a.sequence - b.sequence)
+    this.liveInstrumentEvents.sort((a, b) => a.frame - b.frame || a.sequence - b.sequence)
     this.replaceRenderEnvelope('instrumentEvent', instrumentEventEnvelope(this.liveInstrumentEvents))
 
     return true
+  }
+
+  // Live events are sorted by (frame, sequence), so the ones this block renders are a prefix of the list. The later ones stay
+  // held in the envelope for the block that contains their frame. The core takes one increasing sequence per block, and the
+  // events of different messages do not queue in sequence order, so the block's events are renumbered in place.
+  dueLiveInstrumentEvents(blockStart, frames) {
+    const events = this.liveInstrumentEvents
+    const blockEnd = blockStart + frames
+    let due = 0
+
+    while (due < events.length && events[due].frame < blockEnd) due += 1
+    this.instrumentEventByteCount = due > 0 ? 4 + due * 48 : 0
+
+    if (due === 0) return 0
+    const view = this.instrumentEventView
+    view.setUint32(0, due, true)
+
+    for (let index = 0; index < due; index += 1) {
+      view.setUint32(4 + index * 48 + 16, index + 1, true)
+      view.setUint32(4 + index * 48 + 20, 0, true)
+      view.setUint32(4 + index * 48 + 28, Math.max(0, events[index].frame - blockStart), true)
+    }
+
+    return due
+  }
+
+  releaseDueLiveInstrumentEvents(due) {
+    this.instrumentEventByteCount = 0
+
+    if (due === 0) return
+    this.liveInstrumentEvents.copyWithin(0, due)
+    this.liveInstrumentEvents.length -= due
+    writeInstrumentEvents(this.instrumentEventView, this.liveInstrumentEvents)
   }
 
   flushInstrumentAcks(result) {
@@ -803,9 +840,9 @@ export class DawPortableAudioCoreHost {
   resetInstrumentEvents(replay) {
     this.flushInstrumentAcks('rejected')
     this.liveInstrumentEvents = replay
-      ? Array.from(this.instrumentParameterValues.values(), event => ({ ...event, epoch: this.transportEpoch }))
+      ? Array.from(this.instrumentParameterValues.values(), event => ({ ...event, frame: 0, epoch: this.transportEpoch }))
       : []
-    this.liveInstrumentEvents.sort((a, b) => a.frameOffset - b.frameOffset || a.sequence - b.sequence)
+    this.liveInstrumentEvents.sort((a, b) => a.frame - b.frame || a.sequence - b.sequence)
     this.instrumentLiveDeferred = false
 
     if (!replay) this.instrumentParameterValues.clear()
@@ -2805,7 +2842,9 @@ export class DawPortableAudioCoreHost {
     this.pendingTransportRendered = false
   }
 
-  process(inputs, outputs) {
+  // `contextFrame` is the audio context's frame at the start of the block (the worklet's `currentFrame`), the clock live
+  // instrument events name their frame on. Without a context, as when rendering offline, it is the host's own frame count.
+  process(inputs, outputs, contextFrame = this.framesProcessed) {
     const output = outputs[0]
 
     if (this.disposed) return false
@@ -2885,6 +2924,7 @@ export class DawPortableAudioCoreHost {
       return true
     }
 
+    const dueLiveCount = this.dueLiveInstrumentEvents(contextFrame, frames)
     const materialized = this.materializeSchedule(startFrame, frames)
 
     if (materialized && !this.mergeLiveProcessorEvents()) {
@@ -2924,11 +2964,10 @@ export class DawPortableAudioCoreHost {
     this.eventByteCount = 0
     // At most one full scheduled block may defer controls. On the next block,
     // reserve their slots and retain excess scheduled notes at their cursor.
-    this.instrumentLiveDeferred = materialized && this.liveInstrumentEvents.length > 0 && this.materializedLiveInstrumentCount === 0
+    this.instrumentLiveDeferred = materialized && dueLiveCount > 0 && this.materializedLiveInstrumentCount === 0
 
-    if (!materialized || this.materializedLiveInstrumentCount > 0 || this.liveInstrumentEvents.length === 0) {
-      this.instrumentEventByteCount = 0
-      this.liveInstrumentEvents.length = 0
+    if (!materialized || this.materializedLiveInstrumentCount > 0 || dueLiveCount === 0) {
+      this.releaseDueLiveInstrumentEvents(dueLiveCount)
       this.flushInstrumentAcks('applied')
     }
 

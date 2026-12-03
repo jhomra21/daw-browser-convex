@@ -1,0 +1,38 @@
+{
+ "name": "instruments-arp-lazy-clock",
+ "sequence": 147,
+ "createdAt": "2026-11-28T21:17:58.645Z",
+ "revert": [],
+ "watched": [],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "53cd821999b50232cd7a0890c393e774aca385a6",
+   "gitStatusSha256": "924d6c5fe5e9030997a8e36f0f19b8305897b31bc2844060e9d0b2b1ceee8cce",
+   "expectationsSha256": "8e13e98a631c3ae9c8add1a013bc47fb234e76d7ec740fe683e8542d3144d9b8",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "8e13e98a631c3ae9c8add1a013bc47fb234e76d7ec740fe683e8542d3144d9b8",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/ialc-bless/live",
+   "resultSha256": "948ecf570bc3062e00b53ba0ba36b3c01714e8f04d9e9b4f4f2693e6d5d25687",
+   "seconds": 1518.175909625,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

@@ -19,7 +19,7 @@ test('instrument parameter delivery waits for an applied ack and rejects retirem
   })
 
   const session = new PortableWasmPlaybackSession(node)
-  const events = [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frameOffset: 0, channel: 0, note: 3, value: 913 }] satisfies Parameters<typeof session.queueInstrumentEvents>[1]
+  const events = [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frame: 0, channel: 0, note: 3, value: 913 }] satisfies Parameters<typeof session.queueInstrumentEvents>[1]
   let settled = false
 
   const delivery = session.queueInstrumentEvents(2, events,
@@ -60,7 +60,7 @@ type AudioBlocks = Float32Array[][]
 
 type RegisteredHost = {
   handleMessage: (message: WorkletMessage) => void
-  process: (inputs: AudioBlocks, outputs: AudioBlocks) => boolean
+  process: (inputs: AudioBlocks, outputs: AudioBlocks, contextFrame?: number) => boolean
 }
 
 type RegisteredProcessor = {
@@ -198,13 +198,21 @@ test('portable Wasm worklet defers initialization and keeps process allocation-f
 
   const inputs = [[new Float32Array(1)]]
   const outputs = [[new Float32Array(1)]]
-  const processed: AudioBlocks[][] = []
+  const processed: Array<[AudioBlocks, AudioBlocks, number?]> = []
   processor.host.process = (...args) => { processed.push(args);
 
  return false }
 
-  expect(processor.process(inputs, outputs)).toBe(false)
-  expect(processed).toEqual([[inputs, outputs]])
+  Object.assign(globalThis, { currentFrame: 4_096 })
+
+  try {
+    expect(processor.process(inputs, outputs)).toBe(false)
+  } finally {
+    Reflect.deleteProperty(globalThis, 'currentFrame')
+  }
+
+  // The processor hands the host the audio context frame its live instrument events are placed on.
+  expect(processed).toEqual([[inputs, outputs, 4_096]])
 
   // A running host renders through the core for the output block size without compiling, allocating or logging.
   const { host } = await readyPortableHost()
@@ -231,7 +239,7 @@ test('portable worklet writes the native graph v3 node layout and bounded instal
   const source = await Bun.file(new URL('audio-worklets/daw-portable-audio-core-host-v2.js', publicRoot)).text()
   const graphEnvelopeSource = await Bun.file(new URL('audio-worklets/daw-portable-graph-envelope-v3.js', publicRoot)).text()
   const materializeStart = source.indexOf('  materializeSchedule(startFrame, frameCount)')
-  const materializeBody = source.slice(materializeStart, source.indexOf('\n  process(inputs, outputs)', materializeStart))
+  const materializeBody = source.slice(materializeStart, source.indexOf('\n  process(inputs, outputs, contextFrame', materializeStart))
   expect(source).toContain('SUPPORTED_GRAPH_ENVELOPE_VERSIONS')
   expect(source).toContain("from './daw-portable-graph-envelope-v3.js'")
   expect(graphEnvelopeSource).toContain('view.setBigUint64(mixerOffset, BigInt(mixer ? mixer.instanceId : 0), true)')
@@ -261,7 +269,7 @@ test('portable live processor overrides stay within the core event envelope with
 test('the v2 host keeps live instrument merging and acknowledgement allocation-free', async () => {
   const { host, messages } = await readyPortableHost()
   host.handleMessage({ version: 2, type: 'instrument-parameters', requestId: 7, revision: 1, sequence: 1, epoch: 1,
-    events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frameOffset: 0, channel: 0, note: 3, value: 913 }] })
+    events: [{ nodeId: 'track', type: 'parameter', noteId: 1, sequence: 1, frame: 0, channel: 0, note: 3, value: 913 }] })
   Object.assign(host, {
     schedule: { transportEpoch: 1, revision: 1 },
     scheduleEventView: new DataView(new ArrayBuffer(4 + 256 * 20)),

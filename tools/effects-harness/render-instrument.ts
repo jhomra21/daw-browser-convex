@@ -114,7 +114,7 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
   if (options.transportRunning === false) {
     host.handleMessage({
       version: protocolVersion, type: 'instrument-parameters', epoch: 1, revision: 1, sequence: 1, requestId: 6,
-      events: [{ nodeId, noteId: 1, sequence: 1, frameOffset: 0, type: 'note-off', channel: 0, note: options.notes[0]?.pitch ?? 60, value: 0 }],
+      events: [{ nodeId, noteId: 1, sequence: 1, frame: 0, type: 'note-off', channel: 0, note: options.notes[0]?.pitch ?? 60, value: 0 }],
     })
     const staleEventResult = messages.findLast((message) => message.type === 'instrument-events-applied' && message.result === 'rejected')
     const fault = messages.find((message) => message.type === 'fault')
@@ -128,7 +128,7 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
   for (let offset = 0; offset < options.frames; offset += blockFrames) {
     const events: PortableWasmInstrumentEvent[] = [
       ...parameters.filter(({ frame }) => frame >= offset && frame < offset + blockFrames).map(({ frame, target, value }, index): PortableWasmInstrumentEvent => ({
-        nodeId, noteId: offset + index + 1, sequence: offset + index + 1, frameOffset: frame - offset, type: 'parameter', channel: 0, note: target, value,
+        nodeId, noteId: offset + index + 1, sequence: offset + index + 1, frame, type: 'parameter', channel: 0, note: target, value,
       })),
 
       ...(options.transportRunning === false ? options.notes.flatMap((note, index) => {
@@ -136,13 +136,13 @@ export const renderInstrument = async (instrument: Instrument, rate: number, opt
 
         if (note.frame >= offset && note.frame < offset + blockFrames) {
           events.push({
-            nodeId, noteId: index + 10, sequence: index * 2 + 10, frameOffset: note.frame - offset, type: 'note-on', channel: 0, note: note.pitch, value: note.velocity,
+            nodeId, noteId: index + 10, sequence: index * 2 + 10, frame: note.frame, type: 'note-on', channel: 0, note: note.pitch, value: note.velocity,
           })
         }
 
         if (note.offFrame !== undefined && note.offFrame >= offset && note.offFrame < offset + blockFrames) {
           events.push({
-            nodeId, noteId: index + 10, sequence: index * 2 + 11, frameOffset: note.offFrame - offset, type: 'note-off', channel: 0, note: note.pitch, value: 0,
+            nodeId, noteId: index + 10, sequence: index * 2 + 11, frame: note.offFrame, type: 'note-off', channel: 0, note: note.pitch, value: 0,
           })
         }
 

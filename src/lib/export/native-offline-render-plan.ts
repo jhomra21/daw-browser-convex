@@ -16,7 +16,7 @@ import {
   type NativeOfflineRenderPlan,
   type NativeVstAutomationSegment,
 } from '@daw-browser/audio-engine/native-host-wire'
-import { compilePortableFrameSchedule } from '~/lib/portable-frame-schedule'
+import { compileExportSchedule } from '~/lib/export/export-note-events'
 import {
   nativeProcessorAutomationEventsForSchedule,
   nativeProcessorAutomationEventsWithRampEnds,
@@ -284,15 +284,6 @@ export const compileNativeOfflineRenderPlan = (input: {
     ? nativeExternalAttachmentPlanSchema.parse(input.externalAttachments)
     : undefined
 
-  const unsupported: string[] = []
-
-  for (const track of input.tracks) {
-    if (input.fx.trackFx?.[track.id]?.arp?.enabled) {
-      unsupported.push(`${track.id}: Native Phase A export does not support arpeggiators.`)
-    }
-  }
-
-  if (unsupported.length > 0) throw new Error(unsupported.join(' '))
   const externalLatencyFrames = nativeExternalLatencyFrames(externalAttachments)
 
   const snapshot = compilePortableExportSnapshot({
@@ -333,23 +324,14 @@ export const compileNativeOfflineRenderPlan = (input: {
     entry.sourceAssetKey && instrumentSourceKeys.has(entry.sourceAssetKey) ? [entry.asset.assetId] : []
   )))
 
-  const schedule = compilePortableFrameSchedule({
-    revision: 1,
-    transportEpoch: 1,
-    sampleRateHz: input.sampleRateHz,
-    bpm: input.bpm,
-    timeOrigin: { timelineSec: sourceBounds.startSec, frame: 0 },
-    rangeEndSec: sourceBounds.endSec,
+  const schedule = compileExportSchedule({
     tracks: input.tracks,
+    fx: input.fx,
     automationEnvelopes: input.automationEnvelopes,
-    arpeggiators: new Map(Object.keys(input.fx.trackFx ?? {}).map((trackId) => {
-      const arp = input.fx.trackFx?.[trackId]?.arp
-
-      return [trackId, arp?.enabled ? arp : undefined]
-    })),
-    stableNoteIds: true,
-    eventRangeStartSec: sourceBounds.startSec,
-    noteScheduleStartSec: sourceBounds.startSec,
+    bpm: input.bpm,
+    sampleRateHz: input.sampleRateHz,
+    startSec: sourceBounds.startSec,
+    endSec: sourceBounds.endSec,
   })
 
   if (schedule.events.some((event) => event.type === 'parameter-restore' && event.target.parameterId !== 'mixer.gain')) {

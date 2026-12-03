@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test"
 import "fake-indexeddb/auto"
-import { createDefaultDrumRackParams, createDefaultGranularParams, createDefaultLimiterParams, createDefaultSamplerParams, type SamplerZone } from "@daw-browser/shared"
+import { createDefaultArpeggiatorParams, createDefaultDrumRackParams, createDefaultGranularParams, createDefaultLimiterParams, createDefaultSamplerParams, type SamplerZone } from "@daw-browser/shared"
 import type { ExportFx } from "@daw-browser/audio-engine/export-mixdown"
 import * as exportMixdown from "@daw-browser/audio-engine/export-mixdown"
 import type { StreamTargetChunk } from "mediabunny"
@@ -28,6 +28,7 @@ import { createLocalProject, deleteLocalProject } from "~/lib/local-project-db"
 import { createLocalAsset, deleteLocalAsset } from "~/lib/local-assets"
 import { loadInstrumentExportBuffers } from "~/lib/export/export-preparation"
 import { runStemExport, runTimelineExport } from "~/lib/export/run-export-job"
+import { compileExportNoteEvents } from "~/lib/export/export-note-events"
 import { nativeInstrumentExportMemory } from "~/lib/export/instrument-export-memory"
 import { NativeOfflineRenderError } from "~/lib/export/desktop-native-offline-pcm-renderer"
 import type { ExportOutputTargetFactory } from "~/lib/export/export-output-targets"
@@ -1918,6 +1919,103 @@ test("a portable mixdown with automation and a sidechain route renders instead o
     expect(renderedRequests).toHaveLength(1)
     expect(renderedRequests[0]?.automationEnvelopes).toEqual([volume])
     expect(renderedRequests[0]?.sidechainRoutes).toEqual([route])
+  } finally {
+    renderPortable.mockRestore()
+    createSpool.mockRestore()
+    file.restore()
+  }
+})
+
+test("a portable mixdown and its stems pass the arpeggiated notes playback compiles to the renderer", async () => {
+  const file = captureEncodedFile()
+
+  const lead: RuntimeTrack = {
+    id: "lead",
+    name: "Lead",
+    kind: "instrument",
+    volume: 1,
+    clips: [{
+      id: "clip-lead",
+      name: "Lead",
+      color: "#fff",
+      startSec: 0.3,
+      duration: 1,
+      midiOffsetBeats: 0.5,
+      midi: { wave: "sine", notes: [{ id: "c", beat: 0, length: 4, pitch: 60, velocity: 0.8 }, { id: "g", beat: 0, length: 4, pitch: 67, velocity: 0.6 }] },
+    }],
+  }
+
+  const arpState = {
+    ...renderStateSnapshot,
+    fx: { ...renderStateSnapshot.fx, trackFx: { lead: { instances: [], arp: { ...createDefaultArpeggiatorParams(), rate: "1/8" as const, gate: 0.5 } } } },
+  }
+
+  const expected = compileExportNoteEvents({
+    tracks: [lead],
+    fx: arpState.fx,
+    bpm: 120,
+    sampleRateHz: render.sampleRate,
+    startSec: 0,
+    endSec: 1.3,
+  })
+
+  const renderedRequests: Parameters<typeof exportMixdown.renderPortableMixdownChunks>[0][] = []
+
+  const createSpool = spyOn(nativeOfflinePcmSpool, "createNativeOfflinePcmSpool").mockImplementation(() => ({
+    createSession: async ({ totalFrames }) => createImpulseSpool(totalFrames, IMPULSE_FRAME),
+  }))
+
+  const renderPortable = spyOn(exportMixdown, "renderPortableMixdownChunks").mockImplementation(async (request, onChunk) => {
+    renderedRequests.push(request)
+    await onChunk(0, 0, { frameCount: 1, planes: [new Float32Array(1), new Float32Array(1)] }, ALIGN_FRAMES)
+
+    return { frameCount: ALIGN_FRAMES, latencyFrames: 0, sampleRate: ALIGN_RATE, numberOfChannels: 2, cleanup: async () => undefined }
+  })
+
+  try {
+    const mixdown = await runTimelineExport({
+      ...alignMixdownInput,
+      getTracks: () => [lead],
+      renderStateSnapshot: arpState,
+      resolveAudioSource: async () => {
+        throw new Error("mock portable renderer must not resolve source pages")
+      },
+    })
+
+    expect(mixdown.type).toBe("success")
+    expect(expected.filter((note) => note.type === "note-on").length).toBeGreaterThan(4)
+    expect(renderedRequests[0]?.instrumentNotes).toEqual(expected)
+    expect(renderedRequests[0]?.instrumentNotes?.every((note) => note.target.trackId === "lead")).toBe(true)
+
+    const stems = await runStemExport({
+      ...alignMixdownInput,
+      getTracks: () => [lead],
+      renderStateSnapshot: arpState,
+      resolveAudioSource: async () => {
+        throw new Error("mock portable renderer must not resolve source pages")
+      },
+      outputTargets: {
+        resourceLimits: desktopLimits,
+        async createMixdownTarget() {
+          throw new Error("unexpected mixdown target")
+        },
+        async createStemTarget() {
+          return {
+            openFile: async (name) => ({
+              name,
+              target: { mode: "stream", writable: new WritableStream<StreamTargetChunk>() },
+              commit: async () => ({ byteLength: 8 }),
+              abort: async () => undefined,
+            }),
+          }
+        },
+      },
+      stemSelection: "all-tracks",
+      stemMode: "dry-source",
+    })
+
+    expect(stems.type).toBe("success")
+    expect(renderedRequests[1]?.instrumentNotes).toEqual(expected)
   } finally {
     renderPortable.mockRestore()
     createSpool.mockRestore()

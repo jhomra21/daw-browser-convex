@@ -154,10 +154,17 @@ describe('frozen tempo rule', () => {
   })
 
   it('stretches from the rendered tempo at any other tempo, tail included', () => {
-    const derived = derive(clips, {}, 100)
+    const derived = derive(clips, {}, 150)
 
     expect(derived.get('c1')?.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: 120 })
     expect(derived.get(tailId)?.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: 120 })
+  })
+
+  it('drops the tail when a slower tempo makes the clip end before the file body ends', () => {
+    const derived = derive(clips, {}, 100)
+
+    expect(derived.get('c1')).toMatchObject({ duration: 4, audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 120 } })
+    expect(derived.has(tailId)).toBe(false)
   })
 
   it('cuts the body where the file body ends when the stretch reads faster', () => {

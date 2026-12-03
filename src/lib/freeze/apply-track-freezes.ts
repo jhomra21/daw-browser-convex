@@ -64,7 +64,8 @@ export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: n
       : (clip.bufferOffsetSec ?? 0) * renderedSecPerSourceSec(clip, freeze.renderedBpm)
 
     const bufferOffsetSec = window.contentOriginFileSec + contentOffsetFileSec
-    const reachesBodyEnd = bufferOffsetSec + clip.duration - leftPadSec >= window.bodyEndFileSec - EPSILON_SEC
+    // Clips stay fixed in seconds, so at another tempo the clip reads (duration * ratio) seconds of the file.
+    const reachesBodyEnd = bufferOffsetSec + (clip.duration - leftPadSec) * ratio >= window.bodyEndFileSec - EPSILON_SEC
 
     // A clip extended past the rendered body must not read into the tail region: the tail clip plays that.
     const bodyDuration = Math.min(
@@ -145,7 +146,7 @@ export const applyTrackFreezes = <Processor extends { targetId: string }>(
   const tracks = input.tracks.map((track) => {
     const freeze = freezeByTrackId.get(track.id)
 
-    return freeze && frozenIds.has(track.id)
+    return freeze
       ? { ...track, kind: 'audio' as const, clips: deriveFrozenTrackClips(track, freeze, input.bpm) }
       : track
   })

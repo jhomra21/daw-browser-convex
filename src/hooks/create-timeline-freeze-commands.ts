@@ -53,6 +53,8 @@ export const createTimelineFreezeCommands = (input: {
   projectId: Accessor<string>
   userId: Accessor<string | undefined>
   exportService: TimelineExportService
+  runtime: 'browser' | 'desktop'
+  manualVstOverrideActive: (trackId: string) => boolean
   tracks: Accessor<RuntimeTrack[]>
   browserVst3Tracks: Accessor<{ disabled: ReadonlySet<string> }>
   canWriteTrack: (trackId: string) => boolean
@@ -75,6 +77,8 @@ export const createTimelineFreezeCommands = (input: {
       userId: input.userId(),
       project: local ? { kind: 'local' } : { kind: 'cloud', port: cloudPort(projectId) },
       exportService: input.exportService,
+      runtime: input.runtime,
+      manualVstOverrideActive: input.manualVstOverrideActive,
       readTrack: async (trackId) => local ? readLocalTrack(projectId, trackId) : input.tracks().find((track) => track.id === trackId),
       getSidechainRoutes: input.sidechainRoutes,
       getBpm: input.bpm,
@@ -127,7 +131,7 @@ export const createTimelineFreezeCommands = (input: {
               : input.browserVst3Tracks().disabled.has(track.id)
                 ? freezeRefusalMessage('vst3-requires-desktop')
                 : (() => {
-                  const eligibility = getTrackFreezeEligibility({ track, existingFreeze: undefined, sidechainRoutes: input.sidechainRoutes(), unavailableSampleAssetKeys: [], manualVstOverrideActive: false })
+                  const eligibility = getTrackFreezeEligibility({ track, existingFreeze: undefined, sidechainRoutes: input.sidechainRoutes(), unavailableSampleAssetKeys: [], manualVstOverrideActive: input.manualVstOverrideActive(track.id) })
 
                   return eligibility.eligible ? undefined : freezeRefusalMessage(eligibility.reason)
                 })()

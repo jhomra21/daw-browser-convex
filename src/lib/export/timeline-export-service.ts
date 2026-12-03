@@ -59,6 +59,8 @@ type TimelineExportDependencies = {
     bpm: number
     timeSignature: { numerator: number; denominator: number }
     sidechainRoutes: readonly ExternalSidechainRoute[]
+    // A one-track render attaches the plug-ins of that track alone.
+    onlyTrackId?: string
   }) => Promise<{
     plan: NativeExternalAttachmentPlan
     capturedVstStates?: readonly {
@@ -386,6 +388,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
         bpm,
         timeSignature,
         sidechainRoutes: frozen.sidechainRoutes,
+        onlyTrackId,
       }))
       : undefined
 

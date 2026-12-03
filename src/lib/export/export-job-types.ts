@@ -84,6 +84,8 @@ export type ExportOutcome =
     type: 'error'
     message: string
     failureOwner?: 'native'
+    // The native host had delivered PCM before it failed; without it, the host refused the job at its start.
+    renderStarted?: true
     outputs: readonly ExportOutput[]
   }
 

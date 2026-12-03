@@ -1,0 +1,69 @@
+{
+  "freeze": {
+    "vst3": [
+      {
+        "instanceId": "83f7dc72-a713-4f10-a166-560e9a75699a",
+        "pluginId": "class-keys",
+        "bundleFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "stateSha256": "aa881b50b5b8401d8decf02d1948f1288fd1e8814891147fdd1e6e832898832e"
+      }
+    ],
+    "segments": [
+      {
+        "startSec": 1,
+        "durationSec": 3.8642291666666666
+      },
+      {
+        "startSec": 30,
+        "durationSec": 3.8642291666666666
+      }
+    ],
+    "jobs": [
+      {
+        "jobId": "offline-9ccc315c-80f2-465c-b925-30e131c030ba",
+        "framesRendered": 536448
+      },
+      {
+        "jobId": "offline-cd9b7e57-cfd9-4a82-847e-9ad90c2217d1",
+        "framesRendered": 536448
+      }
+    ]
+  },
+  "tail": {
+    "decayingSec": 3.8642291666666666,
+    "ringingSec": 11,
+    "maximumSec": 11
+  },
+  "automation": {
+    "firstGroup": [
+      {
+        "instanceId": "c30af663-9ffd-4d7f-a437-dd33592ba578",
+        "parameterId": 1,
+        "startFrame": 0,
+        "endFrame": 24000,
+        "startValue": 0.2,
+        "endValue": 0.9,
+        "interpolation": "hold"
+      },
+      {
+        "instanceId": "c30af663-9ffd-4d7f-a437-dd33592ba578",
+        "parameterId": 1,
+        "startFrame": 24000,
+        "endFrame": 536448,
+        "startValue": 0.9,
+        "endValue": 0.9,
+        "interpolation": "hold"
+      }
+    ]
+  },
+  "refusal: Native VST3 attachment \"x\" is stale or untrusted.": {
+    "type": "refused",
+    "reason": "vst3-unavailable",
+    "message": "Native VST3 attachment \"x\" is stale or untrusted."
+  },
+  "refusal: Native VST3 attachment \"x\" failed preflight.": {
+    "type": "refused",
+    "reason": "vst3-unavailable",
+    "message": "Native VST3 attachment \"x\" failed preflight."
+  }
+}

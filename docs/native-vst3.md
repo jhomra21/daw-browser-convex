@@ -200,6 +200,12 @@ Native Phase A mixdown projects enabled VST3, track mixer, and built-in processo
 
 The packaged merge campaign independently verified a one-second stereo 48 kHz 16-bit PCM VST export without automation. A later exact-head packaged campaign rendered a five-second stereo 48 kHz float WAV with real ValhallaSupermassive plus VST3, track volume, master volume, and built-in Utility automation. The automated and disabled-automation renders differed in 479,998 of 480,000 samples, with a difference RMS of 0.097734.
 
+### Freeze
+
+Freeze Track on desktop renders a track with VST3 plug-ins through this same native offline path, one clip group at a time. Each render attaches only the frozen track's plug-ins and drops the plug-in latency, so the file starts on the clip. The tail runs at most 10 s past the clip. VST3 automation is baked.
+
+The freeze record keeps each plug-in's class, bundle fingerprint and captured state hash, and the freeze fingerprint covers them. The freeze is refused with the host's own reason when the host rejects a plug-in before it renders (stale or untrusted, failed preflight), when state capture fails, or while a VST3 automation lane is held by hand. A worker failure after rendering began, or a cancel, writes no asset and does not stop the next freeze in the queue. Faked-host evidence is in `acceptance-reports/track-freeze-desktop/`; there is no packaged run of Freeze yet.
+
 ## Packaged acceptance
 
 ValhallaSupermassive 5.0.0 arm64 was the real installed plugin used for the merge gate.

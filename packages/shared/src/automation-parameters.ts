@@ -175,6 +175,16 @@ export const builtInOverriddenAutomationTargetKeys = (
     : []),
 )
 
+// The tracks with a VST lane the user holds by hand. An offline render plays the lane; the live track does not.
+export const trackIdsWithHeldExternalLanes = (
+  envelopes: readonly AutomationEnvelope[],
+  overriddenTargetKeys: ReadonlySet<string>,
+): Set<string> => new Set(
+  envelopes.flatMap((envelope) => envelope.target.kind === 'track' && overriddenTargetKeys.has(envelope.targetKey) && parseExternalAutomationParameterId(envelope.parameterId)
+    ? [envelope.target.trackId]
+    : []),
+)
+
 const staticDescriptors: AutomationParameterDescriptor[] = [
   { id: 'volume', label: 'Volume', group: 'Mixer', device: 'Mixer', owner: 'mixer', targetKinds: ['track', 'master'], min: 0, max: 2, defaultValue: 1, scale: 'linear', unit: 'percent' },
 ]

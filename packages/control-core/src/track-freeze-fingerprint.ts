@@ -17,6 +17,8 @@ export type LockedInputsFingerprintInput = {
     arp?: object
     synth?: object
     instrument?: object
+    // The VST3 processors of the track as persisted (order, bypass, parameter values). Absent for a track with none.
+    external?: readonly object[]
   }
   automationEnvelopes: readonly AutomationEnvelope[]
   sidechainSources: readonly { sourceTrackId: string; effectInstanceId: string; lockedInputsFingerprint: string }[]

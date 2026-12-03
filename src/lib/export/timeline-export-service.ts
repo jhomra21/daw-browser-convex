@@ -404,13 +404,13 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
         projectId,
         userId,
         sidechainRoutes: [...frozen.sidechainRoutes],
-        renderStateSnapshot: {
-          ...frozenRenderState,
-          ...nativeExternalAttachments && {
+        renderStateSnapshot: nativeExternalAttachments
+          ? {
+            ...frozenRenderState,
             nativeExternalAttachments: nativeExternalAttachments.plan,
             capturedVstStates: nativeExternalAttachments.capturedVstStates ? nativeExternalAttachments.capturedVstStates : undefined,
-          },
-        },
+          }
+          : frozenRenderState,
         snapshotClips,
       },
     }

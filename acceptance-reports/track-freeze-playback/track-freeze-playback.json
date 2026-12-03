@@ -1,0 +1,193 @@
+{
+  "recordedAt": "2026-12-03T02:50:07.711Z",
+  "sampleRate": 48000,
+  "renderedBpm": 120,
+  "perTrack": {
+    "frozen": {
+      "peak": 0.5,
+      "rms": 0.26028308309169035,
+      "first": 28609,
+      "audibleSec": 2.4985625,
+      "longestGapSec": 0.0003333333333333333,
+      "nullResidualDbVsReference": -342.1,
+      "preparedStretchClips": 0,
+      "warpedResolutions": 0,
+      "startMs": 98
+    },
+    "reference": {
+      "peak": 0.5,
+      "rms": 0.26028308309169035,
+      "first": 26305,
+      "audibleSec": 2.4985625,
+      "longestGapSec": 0.0003333333333333333,
+      "startMs": 52
+    },
+    "frozenAtHalfVolume": {
+      "peak": 0.25,
+      "rms": 0.1301719336665781,
+      "first": 26305,
+      "audibleSec": 2.4973958333333335,
+      "longestGapSec": 0.0004583333333333333
+    },
+    "missingAsset": {
+      "peak": 0,
+      "rms": 0,
+      "first": -1,
+      "audibleSec": 0,
+      "longestGapSec": 0,
+      "faults": []
+    },
+    "duringTempoChange": {
+      "peak": 0.5,
+      "rms": 0.26028308309169035,
+      "first": 26817,
+      "audibleSec": 2.4985625,
+      "longestGapSec": 0.0003333333333333333,
+      "compiledBpms": [
+        120,
+        132
+      ],
+      "faults": []
+    }
+  },
+  "tempo": [
+    {
+      "ratio": 0.9,
+      "bpm": 108,
+      "preparedStretchClips": 1,
+      "warpedResolutions": 1,
+      "audibleSec": 1.9999791666666666,
+      "nullResidualDbVsWarpedFile": -8,
+      "startMs": 406,
+      "prepareMsPerAudioMinute": 7397
+    },
+    {
+      "ratio": 1.1,
+      "bpm": 132,
+      "preparedStretchClips": 2,
+      "warpedResolutions": 2,
+      "audibleSec": 2.2727083333333336,
+      "nullResidualDbVsWarpedFile": -10.1,
+      "startMs": 489,
+      "prepareMsPerAudioMinute": 9398
+    }
+  ],
+  "prepareCost": {
+    "audioSec": 60,
+    "startMsAtRenderedTempo": 177,
+    "atOtherTempos": [
+      {
+        "ratio": 0.9,
+        "startMs": 11882,
+        "prepareMsPerAudioMinute": 11705,
+        "preparedStretchClips": 1,
+        "faults": []
+      },
+      {
+        "ratio": 1.1,
+        "startMs": 11044,
+        "prepareMsPerAudioMinute": 10867,
+        "preparedStretchClips": 2,
+        "faults": []
+      }
+    ]
+  },
+  "membership": {
+    "browser": {
+      "names": [
+        "into-keys",
+        "keys"
+      ],
+      "attachments": [],
+      "requiresNativePlayback": false
+    },
+    "desktop": {
+      "names": [
+        "into-keys",
+        "into-plain",
+        "keys",
+        "plain"
+      ],
+      "attachments": [],
+      "requiresNativePlayback": true
+    },
+    "desktopFrozenOnly": {
+      "names": [
+        "keys"
+      ],
+      "attachments": [],
+      "requiresNativePlayback": false
+    },
+    "desktopUnfrozenOnly": {
+      "names": [
+        "keys"
+      ],
+      "attachments": [],
+      "requiresNativePlayback": true
+    }
+  },
+  "headers": {
+    "Track 1": {
+      "label": "",
+      "title": "",
+      "dimmed": false
+    },
+    "Keys": {
+      "label": "Frozen at 120 BPM",
+      "title": "This track plays its frozen audio instead of its devices. Unfreeze it to edit them.",
+      "dimmed": false
+    },
+    "Lost": {
+      "label": "Frozen audio missing",
+      "title": "The frozen audio of this track cannot be read, so the track is silent. Unfreeze it to play its devices again.",
+      "dimmed": false
+    },
+    "Slow": {
+      "label": "Frozen at 80 BPM",
+      "title": "This track plays its frozen audio instead of its devices. Unfreeze it to edit them. The project tempo is 1.50x the tempo it was frozen at. Outside 0.75x to 1.33x the stretched audio loses quality; freeze the track again at the project tempo.",
+      "dimmed": false
+    },
+    "Plain": {
+      "label": "Desktop only",
+      "title": "This track uses VST3 plug-ins, which run only in the desktop app. It is silent in the browser.",
+      "dimmed": true
+    }
+  },
+  "panel": {
+    "lockedOnFrozen": true,
+    "lockedOnPlain": false
+  },
+  "results": {
+    "the-rendered-tempo-plays-the-frozen-file": true,
+    "the-rendered-tempo-null-residual-is-below-minus-60-db": true,
+    "the-audible-span-is-body-plus-tail": true,
+    "the-rendered-tempo-prepares-no-stretch": true,
+    "a-mixer-edit-reaches-a-frozen-track": true,
+    "a-missing-freeze-asset-is-silent-without-a-fault": true,
+    "the-frozen-track-is-in-the-browser-session": true,
+    "0-9x-faults-none": true,
+    "0-9x-prepares-one-stretch-per-derived-clip": true,
+    "0-9x-audible-span-follows-the-tempo-ratio": true,
+    "0-9x-level-matches-the-warped-file": true,
+    "1-1x-faults-none": true,
+    "1-1x-prepares-one-stretch-per-derived-clip": true,
+    "1-1x-audible-span-follows-the-tempo-ratio": true,
+    "1-1x-level-matches-the-warped-file": true,
+    "a-long-frozen-track-starts-at-another-tempo-without-a-fault": true,
+    "a-tempo-change-during-playback-adopts-without-a-fault": true,
+    "a-frozen-vst3-track-is-in-the-browser-compile": true,
+    "a-track-routed-into-a-frozen-vst3-track-is-not-silenced": true,
+    "an-unfrozen-vst3-track-and-what-routes-into-it-stay-out": true,
+    "the-desktop-compile-keeps-every-track": true,
+    "an-unfrozen-vst3-track-needs-native-playback-on-desktop": true,
+    "a-frozen-vst3-track-needs-no-native-playback-on-desktop": true,
+    "a-project-whose-only-vst3-track-is-frozen-prepares-an-export": true,
+    "a-frozen-vst3-track-header-says-frozen-at-bpm-and-is-not-dimmed": true,
+    "an-unfrozen-vst3-track-header-still-says-desktop-only": true,
+    "a-missing-freeze-file-says-frozen-audio-missing": true,
+    "a-freeze-outside-the-quality-range-warns": true,
+    "a-frozen-lane-clip-and-tail-are-marked": true,
+    "an-unfrozen-lane-is-not-marked": true,
+    "the-device-panel-is-locked-for-a-frozen-track-only": true
+  }
+}

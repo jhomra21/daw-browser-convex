@@ -24,6 +24,7 @@ import { RECORDING_TARGET_FINISHING, RECORDING_TARGET_LOCKED_BADGE, RECORDING_TA
 import { parseHexColor } from "~/lib/color";
 import { instanceLimit } from "~/lib/desktop/vst-instance-failures";
 import NativeLimitNotice, { BrowserVst3Notice } from "./native-limit-notice";
+import { FrozenTrackNotice } from "./FrozenTrackNotice";
 import { trackColorForClip } from "~/lib/clip-color";
 import type { TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
 import TimelineContextMenu from "./context-menu/timeline-context-menu";
@@ -545,6 +546,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
             <span class="truncate">{displayTrackName(track)}</span>
           </button>
           <BrowserVst3Notice reason={browserVst3Reason()} />
+          <FrozenTrackNotice status={sidebar().frozenTracks().get(track.id)} />
           <NativeLimitNotice reason={instanceLimit(track.id)} />
           <Show when={isRecordingTarget()}>
             <span role="status" class="sr-only">

@@ -47,6 +47,16 @@ describe('track freeze eligibility', () => {
     expect(eligibility({ unavailableSampleAssetKeys: ['sample-1'] })).toEqual({ eligible: false, reason: 'unavailable-sample-assets' })
   })
 
+  it('refuses a warped clip with markers or a source beat offset, whose trimmed file offset the freeze would misread', () => {
+    const warped = (audioWarp: NonNullable<Parameters<typeof makeClip>[1]>['audioWarp']) => eligibility({ track: makeTrack('t1', [makeClip('c1', { audioWarp })]) })
+    const marker = { id: 'm', sourceBeat: 1, timelineBeat: 2 }
+
+    expect(warped({ enabled: true, mode: 'stretch', sourceBpm: 100, markers: [marker, { ...marker, id: 'n', sourceBeat: 3, timelineBeat: 4 }] })).toEqual({ eligible: false, reason: 'warp-markers' })
+    expect(warped({ enabled: true, mode: 'stretch', sourceBpm: 100, sourceBeatOffset: 2 })).toEqual({ eligible: false, reason: 'warp-markers' })
+    expect(warped({ enabled: true, mode: 'stretch', sourceBpm: 100 })).toEqual({ eligible: true })
+    expect(warped({ enabled: false, mode: 'stretch', sourceBpm: 100, sourceBeatOffset: 2, markers: [marker] })).toEqual({ eligible: true })
+  })
+
   it('refuses while a manual VST parameter override is active', () => {
     expect(eligibility({ manualVstOverrideActive: true })).toEqual({ eligible: false, reason: 'manual-override' })
   })

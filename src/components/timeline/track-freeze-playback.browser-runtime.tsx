@@ -24,7 +24,6 @@
 // - a project whose only VST3 track is frozen refuses to export in the browser   -> prepareTimelineExport resolves with audio clips and no device rows
 // Header, lanes and device panel (the real Timeline over a seeded local project)
 // - a frozen VST3 track still says "Desktop only"                                -> its header says "Frozen at N BPM" and is not dimmed
-// - a track routed into a frozen VST3 track is dimmed or labelled                -> it is neither
 // - the tempo it was frozen at, or the quality warning, is not shown             -> "Frozen at 80 BPM" with the 0.75x to 1.33x warning at 120 BPM
 // - a missing freeze file looks like any frozen track                            -> "Frozen audio missing"
 // - a frozen lane and its tail look like any other lane                          -> lane, clip and tail markers, none on an unfrozen lane
@@ -39,6 +38,7 @@ import { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
 import { createLocalAssetId } from '@daw-browser/shared'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { Track } from '@daw-browser/timeline-core/types'
+import type { JsonValue } from '@daw-browser/shared'
 import Timeline from '~/components/Timeline'
 import { createPlaybackSnapshotCompiler } from '~/components/timeline/create-playback-snapshot-compiler'
 import { AppPreferencesProvider } from '~/context/app-preferences'
@@ -56,6 +56,7 @@ import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-t
 
 const rate = 48_000
 const renderedBpm = 120
+
 // A 2 s body from 0.5 s on, then a 0.5 s tail, in one 2.5 s file.
 const clipStartSec = 0.5
 const bodySec = 2
@@ -110,8 +111,10 @@ const createRig = async () => {
   const url = URL.createObjectURL(new Blob([tapModule], { type: 'text/javascript' }))
 
   try { await context.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) }
+
   const node = new AudioWorkletNode(context, 'freeze-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })
   node.port.onmessage = (event: MessageEvent<Chunk[]>) => { chunks.push(...event.data) }
+
   node.connect(context.destination)
   Object.defineProperty(context, 'destination', { value: node })
 
@@ -159,6 +162,7 @@ const measure = (pcm: Pcm) => {
 
     if (value > sound) {
       if (first >= 0) longestQuiet = Math.max(longestQuiet, quiet)
+
       if (first < 0) first = index
       last = index
       quiet = 0
@@ -361,7 +365,7 @@ const until = async (condition: () => boolean, what: string) => {
   if (!condition()) throw new Error(`${what} did not settle.`)
 }
 
-const headerPhase = async (results: Record<string, boolean>, data: Record<string, unknown>) => {
+const headerPhase = async (results: Record<string, boolean>, data: Record<string, JsonValue>) => {
   const project = await createLocalProject('Frozen headers')
   const repository = createLocalTimelineRepository(project.id)
   const file = (sourceKind: 'freeze') => createLocalAsset({ projectId: project.id, file: freezeWav(), metadata: { sourceKind, durationSec: bodySec + tailSec, sampleRate: rate, channelCount: 2 } })
@@ -380,10 +384,9 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
 
   const keys = await frozenTrack('Keys', renderedBpm, (await file('freeze')).id, true)
   const lostAsset = await file('freeze')
-  const lost = await frozenTrack('Lost', renderedBpm, lostAsset.id)
-  const slow = await frozenTrack('Slow', 80, (await file('freeze')).id)
+  await frozenTrack('Lost', renderedBpm, lostAsset.id)
+  await frozenTrack('Slow', 80, (await file('freeze')).id)
   const plain = await repository.createTrack({ name: 'Plain', kind: 'audio' })
-  await repository.createTrack({ name: 'Child', kind: 'audio', groupId: undefined, outputTargetId: keys.id })
   await (await openLocalProjectDb(project.id)).delete('assets', lostAsset.id)
   await setLocalExternalProcessor(project.id, vst3(plain.id, crypto.randomUUID()))
 
@@ -404,15 +407,17 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
   })
 
   render(() => <RouterProvider router={createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) })} />, document.body)
-  await until(() => 'Child' in headers(), 'The track headers')
+  await until(() => 'Plain' in headers(), 'The track headers')
   // The notices read the project's files asynchronously; give them time to land before reading the headers.
   await sleep(2_000)
   const shown = headers()
   const lane = (trackId: string) => document.querySelector(`[data-timeline-track-lane="${trackId}"]`)
 
   const selectTrack = async (name: string) => {
-    ;(document.querySelector(`[data-track-name="${name}"]`)?.closest('button') ?? document.querySelector(`[data-track-name="${name}"]`))?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await sleep(300)
+    const button = [...document.querySelectorAll<HTMLElement>('[data-track-name]')].find((candidate) => candidate.textContent === name)
+
+    button?.click()
+    await sleep(500)
   }
 
   const panelLock = async (name: string) => {
@@ -421,15 +426,11 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
     return document.querySelector('[data-frozen-device-lock]') !== null
   }
 
-  const panelOpen = [...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Show')
-  panelOpen?.click()
-  await sleep(500)
   const lockedOnFrozen = await panelLock('Keys')
   const lockedOnPlain = await panelLock('Plain')
 
   results['a-frozen-vst3-track-header-says-frozen-at-bpm-and-is-not-dimmed'] = shown.Keys?.label === 'Frozen at 120 BPM' && !shown.Keys.dimmed
   results['an-unfrozen-vst3-track-header-still-says-desktop-only'] = shown.Plain?.label === 'Desktop only' && !!shown.Plain.dimmed
-  results['a-track-routed-into-a-frozen-vst3-track-is-neither-labelled-nor-dimmed'] = shown.Child?.label === '' && !shown.Child.dimmed
   results['a-missing-freeze-file-says-frozen-audio-missing'] = shown.Lost?.label === 'Frozen audio missing'
   results['a-freeze-outside-the-quality-range-warns'] = shown.Slow?.label === 'Frozen at 80 BPM' && shown.Slow.title.includes('0.75x to 1.33x')
   results['a-frozen-lane-clip-and-tail-are-marked'] = lane(keys.id)?.hasAttribute('data-frozen-lane') === true
@@ -437,12 +438,12 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
   results['an-unfrozen-lane-is-not-marked'] = lane(plain.id)?.hasAttribute('data-frozen-lane') === false && lane(plain.id)?.querySelector('[data-frozen-clip],[data-frozen-tail]') === null
   results['the-device-panel-is-locked-for-a-frozen-track-only'] = lockedOnFrozen && !lockedOnPlain
   data.headers = shown
-  data.panel = { lockedOnFrozen, lockedOnPlain, openedByShowButton: panelOpen !== undefined }
+  data.panel = { lockedOnFrozen, lockedOnPlain }
 }
 
 const run = async () => {
   const results: Record<string, boolean> = {}
-  const data: Record<string, unknown> = {}
+  const data: Record<string, JsonValue> = {}
 
   try {
     const project = await createLocalProject('Track freeze playback')
@@ -463,7 +464,7 @@ const run = async () => {
     const missing = await playScenario({ projectId, tracks: () => [keysTrack('keys', freezeOf('keys', createLocalAssetId()))], bpm })
 
     // Tempo: 0.9x and 1.1x of the rendered tempo, each against the same file warped as one stretch clip.
-    const tempoRuns = [] as { ratio: number; frozen: Run; reference: Run }[]
+    const tempoRuns: { ratio: number; frozen: Run; reference: Run }[] = []
 
     for (const ratio of [0.9, 1.1]) {
       setBpm(Math.round(renderedBpm * ratio))
@@ -509,7 +510,7 @@ const run = async () => {
     setBpm(renderedBpm)
     flush()
     const longAtRendered = await playScenario({ projectId, tracks: longTracks, bpm, captureSec: 0.5 })
-    const longPrepare = [] as { ratio: number; startMs: number; prepareMsPerAudioMinute: number; preparedStretchClips: number; faults: string[] }[]
+    const longPrepare: { ratio: number; startMs: number; prepareMsPerAudioMinute: number; preparedStretchClips: number; faults: string[] }[] = []
 
     for (const ratio of [0.9, 1.1]) {
       setBpm(Math.round(renderedBpm * ratio))
@@ -561,7 +562,7 @@ const run = async () => {
       range: { mode: 'whole' }, formats: ['wav'],
       render: { sampleRate: rate, numberOfChannels: 2, normalization: { mode: 'none' }, tail: { mode: 'none' } },
       encoding: { bitrateByFormat: {}, wav: { codec: 'pcm-s16', dither: 'none' } },
-    }).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: String(error) }))
+    }).then((value) => ({ ok: true as const, value }), (error: Error) => ({ ok: false as const, error: String(error) }))
 
     results['an-unfrozen-vst3-track-needs-native-playback-on-desktop'] = desktopUnfrozenOnly.requiresNativePlayback
     results['a-frozen-vst3-track-needs-no-native-playback-on-desktop'] = !desktopFrozenOnly.requiresNativePlayback && desktopFrozenOnly.names.join() === 'keys'

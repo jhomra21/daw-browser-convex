@@ -1,4 +1,5 @@
 import type { DeliveryRegistration, LiveProcessorEditIdentity, ProcessorDelivery, PublicationJoin } from "~/lib/live-processor-control";
+import { FrozenDeviceLock } from "./FrozenDeviceLock";
 import { type Component, Show, Match, Switch, For, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import type { ExternalProcessor } from "@daw-browser/external-plugins";
 import { automationEnvelopeValueRange, granularAutomationKey, instrumentAutomationKey, isLocalId, type AudioEffectInstance, type AutomationEnvelope, type SpectrumSettings, type SynthParams, type TrackInstrumentParams } from "@daw-browser/shared";
@@ -1048,7 +1049,8 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
         >
           <TimelineContextMenu items={panelContextMenuItems}>
             <div class="flex h-full min-h-0 flex-col">
-              <div class="flex flex-1 flex-col overflow-hidden min-h-0">
+              <div class="relative flex flex-1 flex-col overflow-hidden min-h-0">
+                <FrozenDeviceLock track={props.tracks.find((track) => track.id === props.selectedFXTarget)} />
                 <div
                   class="device-chain-scroll min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-1 py-1"
                 >

@@ -8,11 +8,18 @@ export type TrackFreezeRefusal =
   | 'already-frozen'
   | 'sidechain-target'
   | 'unavailable-sample-assets'
+  | 'warp-markers'
   | 'manual-override'
 
 export type TrackFreezeEligibility =
   | { eligible: true }
   | { eligible: false; reason: TrackFreezeRefusal }
+
+// The derived clips of a freeze convert the file offset of a trim linearly (sourceBpm over rendered BPM). Warp markers and a
+// source beat offset bend that mapping, so such clips are refused instead of read at the wrong place.
+const hasWarpMap = (track: Track) => track.clips.some(({ audioWarp }) => (
+  audioWarp?.enabled === true && ((audioWarp.markers?.length ?? 0) > 0 || (audioWarp.sourceBeatOffset ?? 0) !== 0)
+))
 
 export const getTrackFreezeEligibility = (input: {
   track: Track
@@ -33,9 +40,11 @@ export const getTrackFreezeEligibility = (input: {
           ? 'sidechain-target'
           : input.unavailableSampleAssetKeys.length > 0
             ? 'unavailable-sample-assets'
-            : input.manualVstOverrideActive
-              ? 'manual-override'
-              : undefined
+            : hasWarpMap(track)
+              ? 'warp-markers'
+              : input.manualVstOverrideActive
+                ? 'manual-override'
+                : undefined
 
   return reason ? { eligible: false, reason } : { eligible: true }
 }

@@ -21,7 +21,7 @@ export const createPortableBrowserPlaybackController = (input: PortableBrowserPl
   const lifecycle = createSessionLifecycle(shared)
   const seeking = createPlaybackSeek(shared, lifecycle)
   const starting = createPlaybackStart(shared, lifecycle, seeking)
-  const { dispose } = lifecycle
+  const { dispose, destroy } = lifecycle
   const { seek } = seeking
   const { start, pause, ensurePrepared, rebuildPrepared } = starting
   const { refreshSchedule, adoptSchedule } = createPlaybackSchedule(shared, lifecycle)
@@ -41,6 +41,7 @@ export const createPortableBrowserPlaybackController = (input: PortableBrowserPl
     cancelLiveNote,
     sendLiveExpression,
     dispose,
+    destroy,
     startRecording,
     stopRecording,
     cancelRecording,

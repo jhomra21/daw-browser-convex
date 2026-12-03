@@ -1,0 +1,19 @@
+{
+  "undo": {
+    "frozenExportSha256": "1d4696f083b853da903744e05260108247aaec0ff08685410d1bb59f2c4d8e46",
+    "undoneExportSha256": "1d4696f083b853da903744e05260108247aaec0ff08685410d1bb59f2c4d8e46",
+    "segments": 2,
+    "clipWindows": 2,
+    "status": [
+      {
+        "edited": false,
+        "stale": false,
+        "trackId": "00000000000000000000010012tracks"
+      }
+    ]
+  },
+  "missingAssets": {
+    "freezeRows": 0,
+    "restoredUnfrozen": true
+  }
+}

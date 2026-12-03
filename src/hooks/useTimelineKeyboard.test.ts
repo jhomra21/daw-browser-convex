@@ -91,6 +91,7 @@ test("routes only the exact browser chord and preserves editable-target exclusio
       onUngroupSelectedTrack: () => {},
       onAddInstrumentTrack: () => {},
       onOpenExport: () => {},
+      onFreezeTrack: () => {},
       onToggleFollow: () => {},
       onToggleLoop: () => {},
       onLocateStart: () => {},

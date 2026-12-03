@@ -1,0 +1,74 @@
+{
+  "parity": {
+    "project": "Keys (synth + reverb, two groups) + Pad, send to Aux",
+    "toleranceNullResidualDb": -60,
+    "framesBefore": 1633536,
+    "framesAfter": 1679928,
+    "peakBefore": 1.6300503015518188,
+    "peakAfter": 1.6300503015518188,
+    "rmsBefore": 0.1073466856973796,
+    "rmsAfter": 0.10734668569043662,
+    "peakDbBefore": 4.2440201291750554,
+    "peakDbAfter": 4.2440201291750554,
+    "rmsDbBefore": -19.38422719512931,
+    "rmsDbAfter": -19.384227195691096,
+    "nullResidualDb": -98.86192613163112,
+    "residualPeak": 0.00004906702088192105
+  },
+  "freeze": {
+    "segments": [
+      {
+        "startSec": 1,
+        "durationSec": 3.9985,
+        "sampleRate": 48000,
+        "channelCount": 2
+      },
+      {
+        "startSec": 30,
+        "durationSec": 3.9985,
+        "sampleRate": 48000,
+        "channelCount": 2
+      }
+    ],
+    "windows": [
+      {
+        "contentOriginFileSec": 0,
+        "bodyEndFileSec": 1,
+        "tailEndFileSec": 3.9985
+      },
+      {
+        "contentOriginFileSec": 0,
+        "bodyEndFileSec": 1,
+        "tailEndFileSec": 3.9985
+      }
+    ],
+    "note": "A reverb with chorus or spin modulation is not time-invariant: frozen from a clip start it matches the live render in level (RMS within 0.03 dB) but not sample for sample (null residual about -5.8 dB)."
+  },
+  "preMixer": {
+    "rmsNeutral": 0.38225771096071964,
+    "rmsMixed": 0.38225771096071964,
+    "peakNeutral": 2.1032657623291016,
+    "peakMixed": 2.1032657623291016,
+    "framesBefore": 98395,
+    "framesAfter": 98395,
+    "peakBefore": 2.1032657623291016,
+    "peakAfter": 2.1032657623291016,
+    "rmsBefore": 0.38225771096071964,
+    "rmsAfter": 0.38225771096071964,
+    "peakDbBefore": 6.457883045934825,
+    "peakDbAfter": 6.457883045934825,
+    "rmsDbBefore": -8.352874903457963,
+    "rmsDbAfter": -8.352874903457963,
+    "nullResidualDb": -240,
+    "residualPeak": 0
+  },
+  "deviceAutomation": {
+    "framesWithoutAutomation": 191928,
+    "framesWithMixAutomation": 98395
+  },
+  "editDuringRender": {
+    "outcome": "error",
+    "reason": "edited-during-render",
+    "assetsLeft": 0
+  }
+}

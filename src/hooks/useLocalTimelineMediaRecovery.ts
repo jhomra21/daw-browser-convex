@@ -9,6 +9,8 @@ import type { Clip, Track } from "@daw-browser/timeline-core/types";
 import { readAudioFileMetadata } from "~/lib/media/audio-file-metadata";
 import { isAbortError } from "~/lib/dom-errors";
 import type { TimelineSnapshot } from "~/lib/timeline-repository/types";
+import { listLocalTrackFreezes } from "~/lib/freeze/local-track-freeze-store";
+import { subscribeToLocalProjectChanges } from "~/lib/local-project-changes";
 
 type ProjectionActions = {
   reconcileLocalSnapshot?: (snapshot: TimelineSnapshot) => void;
@@ -237,6 +239,27 @@ export const useMissingMediaRecovery = (input: Input) => {
       return () => {
         operationController.abort();
       };
+    },
+  );
+
+  // A freeze is written beside the timeline, not through it, so its record reaches the snapshot here without a media reload.
+  createEffect(
+    () => input.projectId(),
+    (rid) => {
+      if (!isLocalId("project", rid)) return;
+      let latestRead = 0;
+
+      return subscribeToLocalProjectChanges(rid, () => {
+        const read = ++latestRead;
+
+        void listLocalTrackFreezes(rid).then((freezes) => {
+          if (read !== latestRead || !mounted) return;
+
+          setLocalTimelineSnapshot((snapshot) => (
+            snapshot && JSON.stringify(snapshot.freezes ?? []) !== JSON.stringify(freezes) ? { ...snapshot, freezes } : snapshot
+          ));
+        });
+      });
     },
   );
 

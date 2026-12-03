@@ -60,12 +60,19 @@ const renderedSecPerSourceSec = (clip: Clip, renderedBpm: number) => (
   clip.audioWarp?.enabled === true ? (clip.audioWarp.sourceBpm ?? renderedBpm) / renderedBpm : 1
 )
 
+/** File seconds between the clip's content zero and the first frame the clip plays. */
+export const clipContentOffsetFileSec = (clip: Clip, renderedBpm: number) => (
+  clip.midi !== undefined
+    ? (clip.midiOffsetBeats ?? 0) * 60 / renderedBpm
+    : (clip.bufferOffsetSec ?? 0) * renderedSecPerSourceSec(clip, renderedBpm)
+)
+
 /**
  * The clips a frozen track plays: one derived audio clip per real clip that has a window, plus a tail clip
  * after each clip that still reaches the end of its window body. Real clips keep their own timing, so every
  * edit on the real clip moves, trims or cuts what the frozen file plays.
  */
-export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: number): Clip[] => {
+export const deriveFrozenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bpm: number): Clip[] => {
   const segments = new Map(freeze.segments.map((segment) => [segment.id, segment]))
   const windows = new Map(freeze.windows.map((window) => [window.id, window]))
   const windowIdByClipKey = new Map(Object.entries(freeze.clipWindowIds))
@@ -82,10 +89,7 @@ export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: n
     const isMidi = clip.midi !== undefined
     const leftPadSec = isMidi ? 0 : Math.max(0, clip.leftPadSec ?? 0)
 
-    const contentOffsetFileSec = isMidi
-      ? (clip.midiOffsetBeats ?? 0) * 60 / freeze.renderedBpm
-      : (clip.bufferOffsetSec ?? 0) * renderedSecPerSourceSec(clip, freeze.renderedBpm)
-
+    const contentOffsetFileSec = clipContentOffsetFileSec(clip, freeze.renderedBpm)
     const bufferOffsetSec = window.contentOriginFileSec + contentOffsetFileSec
     // Clips stay fixed in seconds, so at another tempo the clip reads (duration * ratio) seconds of the file.
     const reachesBodyEnd = bufferOffsetSec + (clip.duration - leftPadSec) * ratio >= window.bodyEndFileSec - EPSILON_SEC
@@ -153,8 +157,8 @@ export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: n
   return withEdgeFades(derived)
 }
 
-// Runtime tracks carry decoded buffers; a frozen track's derived clips carry none, so the track type passes through.
-type FreezeSubstitutionInput<Processor extends { targetId: string }, TTrack extends Track<AudioBuffer | null>> = {
+// Runtime tracks carry decoded buffers and extra fields; a frozen track's derived clips carry no buffer, so the track type passes through.
+type FreezeSubstitutionInput<Processor extends { targetId: string }, TTrack extends Track<unknown>> = {
   tracks: readonly TTrack[]
   fx: ExportFx
   automationEnvelopes: readonly AutomationEnvelope[]
@@ -164,14 +168,14 @@ type FreezeSubstitutionInput<Processor extends { targetId: string }, TTrack exte
   bpm: number
 }
 
-type FreezeSubstitution<Processor extends { targetId: string }, TTrack extends Track<AudioBuffer | null>> = Omit<FreezeSubstitutionInput<Processor, TTrack>, 'freezes' | 'bpm'>
+type FreezeSubstitution<Processor extends { targetId: string }, TTrack extends Track<unknown>> = Omit<FreezeSubstitutionInput<Processor, TTrack>, 'freezes' | 'bpm'>
 
 /**
  * Replaces every frozen track by an audio track of derived clips. The mixer fields (volume, mute, solo,
  * sends, output, group) and volume automation stay live; devices, device automation, processors and
  * sidechain routes that target the track go away. Sidechain routes sourced from the track stay.
  */
-export const applyTrackFreezes = <Processor extends { targetId: string }, TTrack extends Track<AudioBuffer | null>>(
+export const applyTrackFreezes = <Processor extends { targetId: string }, TTrack extends Track<unknown>>(
   input: FreezeSubstitutionInput<Processor, TTrack>,
 ): FreezeSubstitution<Processor, TTrack> => {
   const freezeByTrackId = new Map(input.freezes.map((freeze) => [freeze.trackId, freeze]))

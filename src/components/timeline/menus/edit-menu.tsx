@@ -1,4 +1,4 @@
-import type { Component } from "solid-js";
+import { Show, type Component } from "solid-js";
 import { MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarShortcut } from "~/components/ui/menubar";
 import { NativeMenuTrigger } from "../toolbar-context";
 import type { TransportControlsProps } from "~/hooks/transport-types";
@@ -36,6 +36,18 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
           <span>Delete</span>
           <MenubarShortcut>Delete</MenubarShortcut>
         </MenubarItem>
+        <MenubarSeparator />
+        <MenubarItem
+          class={nativeMenuItemClass}
+          disabled={edit().freeze.reason !== undefined}
+          onSelect={edit().freeze.run}
+        >
+          <span>{edit().freeze.label}</span>
+          <MenubarShortcut>Ctrl/Cmd + Alt + Shift + F</MenubarShortcut>
+        </MenubarItem>
+        <Show when={edit().freeze.reason}>
+          {(reason) => <div class="px-2 pb-1 text-xs text-muted-foreground">{reason()}</div>}
+        </Show>
         <MenubarSeparator />
         <MenubarItem
           class={nativeMenuItemClass}

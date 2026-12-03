@@ -66,6 +66,7 @@ const toolbar: TransportControlsProps = {
     onCopySelection: record("edit:copy"),
     onPasteSelection: record("edit:paste"),
     onSelectAllClips: record("edit:select-all"),
+    freeze: { label: "Freeze Track", reason: undefined, run: record("edit:freeze") },
   },
   automation: {
     overrideCount: 0,
@@ -137,6 +138,7 @@ const dispose = render(() => {
     onUngroupSelectedTrack: record("timeline:ungroup-selected"),
     onAddInstrumentTrack: record("timeline:add-instrument-track"),
     onOpenExport: record("timeline:export"),
+    onFreezeTrack: record("timeline:freeze"),
     onToggleFollow: record("timeline:follow"),
     onToggleLoop: record("timeline:loop"),
     onLocateStart: record("timeline:locate-start"),

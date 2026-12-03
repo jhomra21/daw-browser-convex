@@ -14,6 +14,7 @@ import TimelineRuler from "~/components/timeline/TimelineRuler";
 import ArrangementOverview from "~/components/timeline/ArrangementOverview";
 import TrackLane from "~/components/timeline/TrackLane";
 import { createFrozenTrackStatus } from "~/components/timeline/create-frozen-track-status";
+import type { TimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
 import type { ClipContextMenuActions } from "~/components/timeline/ClipComponent";
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver";
 import type { RecordingTargetLock } from "~/lib/track-recording-target";
@@ -192,6 +193,7 @@ type Props = {
     subscribeTrackLevels: AudioEngine["subscribeTrackStereoLevels"];
     subscribeMasterLevels: AudioEngine["subscribeMasterStereoLevels"];
     browserVst3Tracks: Accessor<BrowserVst3Tracks>;
+    freeze: TimelineFreezeCommands;
     canWriteTrackRouting: (trackId: Track["id"]) => boolean;
     onTrackClick: (trackId: Track["id"]) => void;
     onTrackSendsChange: (trackId: Track["id"], sends: TrackSend[]) => void;
@@ -775,6 +777,7 @@ export default function TimelineWorkspace(props: Props) {
           onTrackClick: props.sidebar.onTrackClick,
           browserVst3Tracks: props.sidebar.browserVst3Tracks,
           frozenTracks,
+          freeze: props.sidebar.freeze,
           canWriteTrackRouting: props.sidebar.canWriteTrackRouting,
           onTrackSendsChange: props.sidebar.onTrackSendsChange,
           onTrackOutputTargetChange:

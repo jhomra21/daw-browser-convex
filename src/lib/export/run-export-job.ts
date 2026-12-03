@@ -277,6 +277,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
           sampleRateHz: input.render.sampleRate,
           startSec: sourceBounds.startSec,
           endSec: sourceBounds.endSec,
+          tailSec: tailMaximumSec,
         }),
         resolveAudioSource: input.resolveAudioSource,
         preparedStretchRepository: portableRepository,
@@ -365,7 +366,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
           if (fileSink) {
             reportFormatProgress(input, 'saving', format, completedFormats, formats.length)
 
-            if (localProjectId) {
+            if (localProjectId && input.outputTargets.recordsExportHistory !== false) {
               localMetadataRows.push({
                 name: savedName,
                 format: enc.format,
@@ -584,6 +585,7 @@ export async function runStemExport(input: StemExportRequest): Promise<ExportOut
       sampleRateHz: input.render.sampleRate,
       startSec: sourceBounds.startSec,
       endSec: sourceBounds.endSec,
+      tailSec: tailMaximumSec,
     })
 
     let completedStems = 0

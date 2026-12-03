@@ -3,6 +3,7 @@ import type { ProjectMutationOutcome, TimelineProject } from "~/hooks/useTimelin
 import type { CloudBackupStatus } from "~/lib/project-save-status";
 import type { DashboardView } from "~/lib/dashboard-view";
 import type { TimelineBrowserTab } from "~/lib/timeline-browser/browser-types";
+import type { TrackFreezeCommand } from "~/hooks/create-timeline-freeze-commands";
 
 export type TimelineProjectMenuModel = {
   currentProjectId: string;
@@ -86,6 +87,7 @@ export type TransportControlsProps = {
     onCopySelection: () => void;
     onPasteSelection: () => void;
     onSelectAllClips: () => void;
+    freeze: TrackFreezeCommand;
   };
   onAddAudio: () => void;
   tracksMenu: {

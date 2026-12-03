@@ -1,3 +1,4 @@
+import type { ExportSampleRate } from '~/lib/export/export-settings'
 import type { ExportNormalization, ExportTailPolicy, WavEncodingSettings } from '@daw-browser/audio-engine/export-fidelity'
 import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
 import type { AutomationEnvelope } from '@daw-browser/shared'
@@ -10,8 +11,8 @@ export const FREEZE_RENDER_SETTINGS = {
   tail: { mode: 'automatic', thresholdDbfs: -60, holdSec: 1, maximumSec: 10 },
   encoding: { codec: 'pcm-f32', dither: 'none' },
 } satisfies {
-  sampleRate: number
-  channelCount: number
+  sampleRate: ExportSampleRate
+  channelCount: 1 | 2
   normalization: ExportNormalization
   tail: ExportTailPolicy
   encoding: WavEncodingSettings
@@ -22,8 +23,8 @@ export const FREEZE_RENDER_SETTINGS = {
  * mixer. Volume, mute, solo, sends and routing are neutralised, and volume automation is left out so the
  * mixer stays live over the frozen file. Routes that target the track are the eligibility check's concern.
  */
-export const buildFreezeRenderTracks = (input: {
-  track: Track
+export const buildFreezeRenderTracks = <Buffer>(input: {
+  track: Track<Buffer>
   fx: ExportFx
   automationEnvelopes: readonly AutomationEnvelope[]
   sidechainRoutes: readonly ExternalSidechainRoute[]
@@ -33,7 +34,7 @@ export const buildFreezeRenderTracks = (input: {
   const targetFx = fx.trackFx?.[track.id]
 
   return {
-    tracks: [{ ...rest, volume: 1, muted: false, soloed: false, sends: [] }] satisfies Track[],
+    tracks: [{ ...rest, volume: 1, muted: false, soloed: false, sends: [] }] satisfies Track<Buffer>[],
     fx: {
       ...fx,
       masterFxInstances: [],

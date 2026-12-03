@@ -23,6 +23,7 @@ import { getTrackChannelRole } from "@daw-browser/timeline-core/track-routing";
 import { TIMELINE_SIDEBAR_MIN_WIDTH } from "~/lib/timeline-layout";
 import type { BrowserVst3Tracks } from "./create-browser-vst3-disabled-tracks";
 import type { FrozenTrackStatus } from "~/lib/freeze/frozen-track-status";
+import type { TimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
 import {
   normalizeDragMoveSet,
   resolveTrackDropZone,
@@ -76,6 +77,7 @@ export type TrackSidebarProps = {
     onTrackClick: (trackId: Track["id"]) => void;
     browserVst3Tracks: Accessor<BrowserVst3Tracks>;
     frozenTracks: Accessor<ReadonlyMap<Track["id"], FrozenTrackStatus>>;
+    freeze: TimelineFreezeCommands;
     canWriteTrackRouting: (trackId: Track["id"]) => boolean;
     onTrackSendsChange: (trackId: Track["id"], sends: TrackSend[]) => void;
     onTrackOutputTargetChange: (

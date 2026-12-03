@@ -65,6 +65,7 @@ const dispose = render(() => {
     onUngroupSelectedTrack: record('ungroup'),
     onAddInstrumentTrack: record('instrument'),
     onOpenExport: record('export'),
+    onFreezeTrack: record('freeze'),
     onToggleFollow: record('follow'),
     onToggleLoop: record('loop'),
     onLocateStart: record('locate-start'),

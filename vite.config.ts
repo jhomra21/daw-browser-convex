@@ -26,6 +26,8 @@ export default defineConfig({
     },
     workbox: {
       navigateFallback: '/index.html',
+      // OAuth callbacks and other API navigations must reach the Worker, not the cached app shell.
+      navigateFallbackDenylist: [/^\/api\//],
       globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
       maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
     },

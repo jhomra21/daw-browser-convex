@@ -61,7 +61,8 @@ export const createFrozenStretchPrewarm = (input: {
 
   createEffect(jobs, (next) => {
     const abort = new AbortController()
-    latest = prepare(next, abort.signal)
+    // A failed or superseded job must not fail the play that joins it: the session then prepares what is missing itself.
+    latest = prepare(next, abort.signal).catch(() => undefined)
 
     return () => abort.abort()
   })

@@ -10,6 +10,7 @@ import { createPersistedEffectState } from "~/components/timeline/create-persist
 import { parameterSaveResult } from "~/components/timeline/effect-publication-result";
 import { createLocalEffectsView } from "~/components/timeline/create-local-effects-view";
 import { readInstrumentParamsFromEffectRow } from "~/lib/effect-row-instrument-params";
+import { frozenRefusalOf } from "~/lib/freeze/frozen-edit-refusal";
 import type { createDrumRackBufferSync } from "~/lib/drum-rack-buffer-sync";
 import type { NativeInstrumentPreparation } from "~/lib/desktop/native-instrument-budget-policy";
 import type { NativeBuiltInParameterPayload } from "~/lib/processor-edit-semantics";
@@ -665,7 +666,10 @@ export function createEffectsPanelInstrumentDevice(
 
       return true;
     } catch (error) {
-      console.warn("[EffectsPanel] failed to add MIDI clip", error);
+      const refusal = error instanceof Error ? frozenRefusalOf(error) : undefined;
+
+      if (refusal) context.onEffectError?.("Add MIDI clip", refusal);
+      else console.warn("[EffectsPanel] failed to add MIDI clip", error);
 
       return false;
     }

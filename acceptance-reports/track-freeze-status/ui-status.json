@@ -1,0 +1,89 @@
+{
+  "recordedAt": "2026-12-03T07:12:00.790Z",
+  "initial": {
+    "fresh": "Frozen · 120 BPM",
+    "edited": "Frozen · 120 BPM",
+    "stale": "Frozen · 120 BPM",
+    "plainHasBadge": false
+  },
+  "liveUpdates": {
+    "staleLabel": "Frozen · needs refreeze",
+    "staleTitle": "This track plays its frozen audio instead of its devices. Unfreeze it to edit them. A device, sample or automation it was frozen with has changed, so the frozen audio is out of date. Use Refreeze Track to render it again.",
+    "staleAfterMs": 26,
+    "editedLabel": "Frozen · 120 BPM · edited",
+    "editedTitle": "This track plays its frozen audio instead of its devices. Unfreeze it to edit them. Its clips changed after the freeze. Time-based effects were not recalculated; unfreeze to hear them live.",
+    "editedAfterMs": 27
+  },
+  "menus": {
+    "frozen": [
+      "File",
+      "Edit",
+      "View",
+      "Settings",
+      "Tracks",
+      "Open effects",
+      "Group track",
+      "No group",
+      "Ungroup tracks",
+      "Select all clips in group",
+      "Reset track color",
+      "Assign track color to clips",
+      "Reset clip colors",
+      "Mute track",
+      "Solo track",
+      "Arm for recording",
+      "Unfreeze TrackCtrl/Cmd + Alt + Shift + F",
+      "Refreeze Track",
+      "Show automation lane",
+      "Add automation lane",
+      "Delete track⌫"
+    ],
+    "unfrozen": [
+      "File",
+      "Edit",
+      "View",
+      "Settings",
+      "Tracks",
+      "Open effects",
+      "Group track",
+      "No group",
+      "Ungroup tracks",
+      "Select all clips in group",
+      "Reset track color",
+      "Assign track color to clips",
+      "Reset clip colors",
+      "Mute track",
+      "Solo track",
+      "Arm for recording",
+      "Freeze TrackCtrl/Cmd + Alt + Shift + F",
+      "Show automation lane",
+      "Add automation lane",
+      "Delete track⌫"
+    ]
+  },
+  "narrow": {
+    "badgeRight": 1038.625,
+    "headerRight": 1280,
+    "scrollWidth": 90,
+    "clientWidth": 90
+  },
+  "emptyPanel": {
+    "lockText": "Frozen. Unfreeze this track to edit its devices.",
+    "noDevicesMessagesVisible": 0
+  },
+  "refusal": {
+    "shownAfterMs": 26,
+    "message": []
+  },
+  "plainTrackId": "track:d56e49b6-5edc-43d2-b45a-e33bf7c276bf",
+  "results": {
+    "every-frozen-track-starts-as-plain-frozen": true,
+    "a-changed-locked-input-reads-needs-refreeze-live": true,
+    "a-clip-edit-reads-edited-with-the-live-caveat": true,
+    "an-untouched-freeze-is-not-stale-or-edited": true,
+    "refreeze-is-offered-on-a-frozen-track-only": true,
+    "the-badge-fits-inside-the-track-header": true,
+    "a-frozen-track-without-devices-shows-one-message": true,
+    "a-refused-midi-clip-shows-the-refusal": true
+  }
+}

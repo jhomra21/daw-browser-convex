@@ -1107,7 +1107,9 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
                     </Show>
                     <EffectsPanelEmptyState
                       empty={{
+                        // A frozen track says so once, on the lock that covers this panel.
                         visible:
+                          props.tracks.find((track) => track.id === props.selectedFXTarget)?.freeze === undefined &&
                           audioEffects.orderedEffects().length === 0 &&
                           externalProcessorsForTarget().length === 0 &&
                           !instrument.arp.params() &&

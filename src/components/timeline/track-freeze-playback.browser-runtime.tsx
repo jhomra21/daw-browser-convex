@@ -47,6 +47,8 @@ import { createLocalExternalProcessorCache, setLocalExternalProcessor } from '~/
 import { createLocalAsset } from '~/lib/local-assets'
 import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
+import { clipsFingerprint } from '@daw-browser/control-core'
+import { readLocalFrozenTrack, readLocalTrackFingerprints } from '~/lib/freeze/read-local-frozen-tracks'
 import { setLocalTrackFreeze } from '~/lib/freeze/local-track-freeze-store'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 
@@ -104,7 +106,13 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
     const clip = await repository.createClip({ trackId: track.id, startSec: clipStartSec, duration: bodySec, name, midi })
 
     if (withVst3) await setLocalExternalProcessor(project.id, vst3(track.id, crypto.randomUUID()))
-    await setLocalTrackFreeze(project.id, freezeOf(track.id, assetKey, bpm, bodySec, tailSec, clip.historyRef))
+    // The fingerprints of the track as it is now: a freeze made over other inputs would read as stale.
+    const fingerprints = await readLocalTrackFingerprints(project.id, track.id)
+    const current = await readLocalFrozenTrack(project.id, track.id)
+
+    if (!fingerprints || !current) throw new Error('The track was not stored.')
+
+    await setLocalTrackFreeze(project.id, { ...freezeOf(track.id, assetKey, bpm, bodySec, tailSec, clip.historyRef), lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(current.clips) })
 
     return track
   }
@@ -167,6 +175,7 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
   data.headers = shown
   data.panel = { lockedOnFrozen, lockedOnPlain }
 }
+
 
 const run = async () => {
   const results: Record<string, boolean> = {}

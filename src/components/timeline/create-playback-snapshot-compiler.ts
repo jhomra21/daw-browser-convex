@@ -4,6 +4,7 @@ import type { ExternalSidechainRoute, Track } from "@daw-browser/timeline-core/t
 import { isLocalId } from "@daw-browser/shared"
 import { browserVst3Tracks } from "~/lib/browser-vst3-tracks"
 import { applyTrackFreezes } from "~/lib/freeze/apply-track-freezes"
+import type { FrozenStretchPrewarm } from "~/lib/freeze/frozen-stretch-prewarm"
 import { missingFrozenTrackIds, silenceTracks } from "~/lib/freeze/frozen-audio-availability"
 import {
   awaitCompileInstruments,
@@ -36,6 +37,8 @@ type PlaybackSnapshotCompilerInput = {
   // A browser session cannot host a VST3, so the tracks that use one are left out of its snapshot.
   browserSession: boolean
   playbackRevision: () => number
+  // A browser session waits for the stretch of frozen tracks that is still being prepared ahead of it.
+  frozenStretch?: Pick<FrozenStretchPrewarm, "settled">
   // The values controllers hold now, by automation target key: what an instrument is compiled at while its lane is overridden.
   heldValues: Accessor<ReadonlyMap<string, number>>
 }
@@ -55,6 +58,7 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
     browserSession,
     playbackRevision,
     heldValues,
+    frozenStretch,
   } = input
 
   return async (
@@ -119,6 +123,8 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
         freezes: snapshotTracks.flatMap((track) => track.freeze ? [track.freeze] : []),
         bpm: snapshotBpm,
       });
+
+      if (browserSession) await frozenStretch?.settled();
 
       const playbackTracks = silenceTracks(frozen.tracks, await missingFrozenTrackIds(compiledProjectId, snapshotTracks));
       const { silenced } = browserVst3Tracks(playbackTracks, browserSession ? frozen.processors : []);

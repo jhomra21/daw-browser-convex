@@ -1,11 +1,11 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import type { DatabaseReader, MutationCtx } from "./_generated/server";
 import { fail } from "./errors";
 import { requireAuthenticatedUserId } from "./identity";
 import { normalizeMixerLockState } from "./mixerChannels";
-import { requireProjectRole } from "./projectAccess";
+import { requireProjectAccess, requireProjectRole } from "./projectAccess";
 import { editProject, requireProjectRow } from "./projectRows";
 import { enqueueR2DeleteRows } from "./r2Deletes";
 import { deleteSampleRow, findSampleRow } from "./sampleRows";
@@ -242,6 +242,32 @@ export const cancel = mutation({
     await ctx.db.delete(row._id);
 
     return { cancelled: true, deletedAssets: assets.size };
+  },
+});
+
+/**
+ * What a client subscribes to for the badge of each committed freeze: whether an input the freeze baked changed (stale) and
+ * whether clips changed since (edited). The result changes with any collaborator's write, so nothing polls.
+ */
+export const statuses = query({
+  args: { projectId: v.string() },
+  handler: async (ctx, { projectId }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectAccess(ctx, projectId, userId);
+
+    return (await Promise.all((await listProjectTrackFreezes(ctx, projectId)).map(async (row) => {
+      const { renderedWith } = row;
+      const track = await ctx.db.get(row.trackId);
+
+      if (row.state !== "frozen" || !renderedWith || !track) return [];
+      const current = await readTrackFreezeFingerprints(ctx, track, { sampleRate: renderedWith.sampleRate, tail: renderedWith.tail });
+
+      return [{
+        trackId: String(row.trackId),
+        stale: current.lockedInputsFingerprint !== row.lockedInputsFingerprint,
+        edited: current.clipsFingerprint !== row.clipsFingerprintAtFreeze,
+      }];
+    }))).flat();
   },
 });
 

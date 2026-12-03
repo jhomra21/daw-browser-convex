@@ -5,6 +5,7 @@ import type { createNativePlaybackController } from "~/lib/desktop/native-playba
 import type { LivePlaybackCompileContext, LivePlaybackSnapshotCompilation, LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observer"
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver"
+import type { PreparedStretchArtifactRepository } from "@daw-browser/audio-engine/prepared-stretch-store"
 
 export type LoopOptions = {
   bpm?: Accessor<number>
@@ -40,6 +41,7 @@ export type PortableBrowserPlaybackOptions = {
   compileSnapshot: (transport: LivePlaybackTransport, context?: LivePlaybackCompileContext) => Promise<LivePlaybackSnapshotCompilation>
   reportFault?: (message: string) => void
   resolveAudioSource?: AudioPcmSourceResolver
+  createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
 }
 
 // What an edit carries from its gesture. It names the project it was made in and what its compile needs; the transport it

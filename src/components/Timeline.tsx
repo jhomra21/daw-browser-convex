@@ -17,6 +17,7 @@ import { TIMELINE_HEADER_HEIGHT, timelineDurationSec } from "~/lib/timeline-util
 import { useTimelineViewport } from "~/hooks/useTimelineViewport";
 import { useTimelineKeyboard } from "~/hooks/useTimelineKeyboard";
 import { createTimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
+import { createFrozenStretchPrewarm } from "~/lib/freeze/frozen-stretch-prewarm";
 import { createClipNavigator, keepNudgedClipFocus } from "~/lib/clip-keyboard-navigation";
 import { useNavigate } from "@tanstack/solid-router";
 import { replaceEqualDeep } from "@tanstack/solid-query";
@@ -474,6 +475,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   }), { equals: (previous, next) => replaceEqualDeep(previous, next) === previous });
 
   let nativePlaybackRevision = 1;
+  const frozenStretch = createFrozenStretchPrewarm({ tracks: renderTracks, bpm, resolveSource: resolveAudioSource });
   const localExternalProcessors = createLocalExternalProcessorCache();
   onCleanup(localExternalProcessors.dispose);
 
@@ -491,6 +493,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     browserSession: !requiresNativeAudio,
     playbackRevision: () => nativePlaybackRevision,
     heldValues: midiMapping.heldValues,
+    frozenStretch,
   });
 
   const browserVst3Tracks = createBrowserVst3DisabledTracks({ projectId, tracks: renderTracks, browserSession: !requiresNativeAudio });
@@ -765,6 +768,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       projectGeneration: mountedProjectGeneration,
       compileSnapshot: (transport, context) => compilePlaybackSnapshot(transport, context, getAutomationPatches),
       reportFault: (message) => notify("Playback unavailable", message),
+      createPreparedStretchRepository: frozenStretch.createRepository,
     },
   });
 

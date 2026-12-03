@@ -1,0 +1,29 @@
+{
+  "collaboratorView": [
+    {
+      "input": "committed freeze",
+      "stale": false,
+      "edited": false
+    },
+    {
+      "input": "mixer volume changed",
+      "stale": false,
+      "edited": false
+    },
+    {
+      "input": "clip moved by the editor",
+      "stale": false,
+      "edited": true
+    },
+    {
+      "input": "clip moved back",
+      "stale": false,
+      "edited": false
+    },
+    {
+      "input": "device parameter changed",
+      "stale": true,
+      "edited": false
+    }
+  ]
+}

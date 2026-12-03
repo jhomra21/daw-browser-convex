@@ -118,6 +118,8 @@ export default defineSchema({
     completedAt: v.optional(v.number()),
     attempts: v.number(),
     transport: v.optional(v.union(v.literal("multipart"), v.literal("resumable"))),
+    // Becomes the sample's sourceKind at finalize; absent = "upload".
+    assetKind: v.optional(v.literal("freeze")),
     sessionId: v.optional(v.string()),
     multipartUploadId: v.optional(v.string()),
   })

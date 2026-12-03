@@ -5,7 +5,7 @@ type SampleContext = Pick<QueryCtx, "db"> | Pick<MutationCtx, "db">;
 export type AssetRowInput = {
   projectId: string;
   assetKey: string;
-  sourceKind: "upload" | "url" | "recording";
+  sourceKind: "upload" | "url" | "recording" | "freeze";
   ownerUserId: string;
   name: string;
   mimeType: string;

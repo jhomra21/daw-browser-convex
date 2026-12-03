@@ -212,13 +212,15 @@ const uploadAudioFileInternal = async (input: {
   assetKey: string
   file: File
   durationSec?: number
+  assetKind?: 'freeze'
   fetch?: UploadFetch
   signal?: AbortSignal
 }, terminalRestarted = false): Promise<ResumableAudioUploadResult> => {
   throwIfAborted(input.signal)
   const fetcher = input.fetch ?? fetch
 
-  if (!isCapabilityFile(input.file) && input.file.size <= controlLimitsV1.maxAssetUploadBytes) {
+  // The direct path always creates an 'upload' asset, so a typed asset takes the resumable path at any size.
+  if (!input.assetKind && !isCapabilityFile(input.file) && input.file.size <= controlLimitsV1.maxAssetUploadBytes) {
     const form = new FormData()
     form.append('projectId', input.projectId)
     form.append('assetKey', input.assetKey)
@@ -270,6 +272,7 @@ const uploadAudioFileInternal = async (input: {
           name: input.file.name,
           mimeType: input.file.type,
           sizeBytes: input.file.size,
+          assetKind: input.assetKind,
         }),
         signal: input.signal,
       })
@@ -465,6 +468,7 @@ export const uploadAudioFile = (input: {
   assetKey: string
   file: File
   durationSec?: number
+  assetKind?: 'freeze'
   fetch?: UploadFetch
   signal?: AbortSignal
 }) => uploadAudioFileInternal(input)

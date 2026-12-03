@@ -85,7 +85,7 @@ const assetObjectKey = (
 const assetSemanticDigest = async (input: {
   projectId: string; contentSha256: string; name: string; mimeType: string; sizeBytes: number;
   durationSec?: number; sampleRate?: number; channelCount?: number; folderId?: string;
-  transport?: "multipart" | "resumable";
+  transport?: "multipart" | "resumable"; assetKind?: "freeze";
 }) => {
   const bytes = new TextEncoder().encode(canonicalJson({ version: "v1", ...input }));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -127,12 +127,15 @@ export const beginUpload = mutation({
     mimeType: v.string(), sizeBytes: v.number(), durationSec: v.optional(v.number()), sampleRate: v.optional(v.number()),
     channelCount: v.optional(v.number()), folderId: v.optional(v.string()),
     transport: v.optional(v.union(v.literal("multipart"), v.literal("resumable"))),
+    assetKind: v.optional(v.literal("freeze")),
   },
   handler: async (ctx, input) => {
     const userId = await requireAuthenticatedUserId(ctx);
     await requireProjectRole(ctx, input.projectId, userId, ["owner", "editor"]);
 
     if (!/^[A-Za-z0-9._~-]{8,128}$/.test(input.idempotencyKey)) fail("invalid-request", "Invalid idempotency key.");
+
+    if (input.assetKind && input.transport !== "resumable") fail("invalid-request", "Freeze assets upload through the resumable protocol.");
     const contentSha256 = validDigest(input.contentSha256);
     const name = validName(input.name);
     const mimeType = validMimeType(input.mimeType);
@@ -184,6 +187,7 @@ export const beginUpload = mutation({
       channelCount: input.channelCount,
       transport: input.transport,
       folderId: input.folderId,
+      assetKind: input.assetKind,
     });
 
     if (input.folderId && !await readFolder(ctx, input.projectId, input.folderId)) fail("not-found", "Asset folder not found.");
@@ -264,7 +268,7 @@ export const beginUpload = mutation({
       projectId: input.projectId, actorUserId: userId, idempotencyKey: input.idempotencyKey,
       contentSha256, semanticDigest, assetKey, r2Key, status: "pending", mimeType, sizeBytes: input.sizeBytes, name,
       durationSec: input.durationSec, sampleRate: input.sampleRate, channelCount: input.channelCount,
-      folderId: input.folderId, transport: input.transport,
+      folderId: input.folderId, transport: input.transport, assetKind: input.assetKind,
       sessionId,
       createdAt: now, updatedAt: now, attempts: 1,
     });
@@ -383,7 +387,7 @@ export const finalizeUpload = mutation({
 
     const asset = await withProjectEdit(ctx, input.projectId, async (edit) => {
       const rowId = await insertSampleRow(ctx, {
-        projectId: input.projectId, assetKey: receipt.assetKey, sourceKind: "upload",
+        projectId: input.projectId, assetKey: receipt.assetKey, sourceKind: receipt.assetKind ?? "upload",
         ownerUserId: receipt.actorUserId,
         name: receipt.name, mimeType: receipt.mimeType, sizeBytes: receipt.sizeBytes, contentSha256: receipt.contentSha256,
         r2Key: uploadedObjectStorageKey, duration: receipt.durationSec, sampleRate: receipt.sampleRate,

@@ -405,3 +405,55 @@ test('resumable uploader retries transient verification responses within its dea
   expect(result).toEqual({ assetKey: 'retry-asset', url: '/retry-asset' })
   expect(completionAttempts).toBe(2)
 })
+
+
+test('a freeze upload always uses the resumable protocol, even under the direct-upload size limit', async () => {
+  const requests: Array<{ url: string; body?: BodyInit | null }> = []
+  const file = new File([new Uint8Array(1024)], 'freeze.wav', { type: 'audio/wav' })
+
+  const result = await uploadAudioFile({
+    projectId: 'project-1', idempotencyKey: 'freeze-key-small', assetKey: 'freeze-asset', file, assetKind: 'freeze',
+    fetch: async (input, init) => {
+      const url = String(input)
+      requests.push({ url, body: init?.body })
+
+      if (url === '/api/resumable-uploads') return new Response(JSON.stringify({ assetKey: 'freeze-asset', sessionId: 'freeze-session' }), { status: 201 })
+
+      if (url.endsWith('/freeze-session')) {
+        return new Response(JSON.stringify({
+          assetKey: 'freeze-asset', sessionId: 'freeze-session', status: 'uploading', partSizeBytes: 8 * 1024 * 1024, partCount: 1, acceptedBytes: 0, parts: [],
+        }))
+      }
+
+      if (url.endsWith('/1')) return new Response('{}', { status: 200 })
+
+      if (url.endsWith('/complete')) return new Response(JSON.stringify({ assetKey: 'freeze-asset', url: '/freeze-asset' }), { status: 201 })
+
+      throw new Error(`Unexpected request: ${url}`)
+    },
+  })
+
+  expect(result).toEqual({ assetKey: 'freeze-asset', url: '/freeze-asset' })
+  expect(requests.some((request) => request.url.startsWith('/api/samples'))).toBe(false)
+  expect(JSON.parse(String(requests[0]?.body))).toMatchObject({ assetKind: 'freeze', idempotencyKey: 'freeze-key-small', sizeBytes: 1024 })
+})
+
+test('an upload without a kind sends no assetKind', async () => {
+  const bodies: string[] = []
+  const file = new File([new Uint8Array(11 * 1024 * 1024)], 'big.wav', { type: 'audio/wav' })
+
+  await uploadAudioFile({
+    projectId: 'project-1', idempotencyKey: 'plain-key-large', assetKey: 'plain-asset', file,
+    fetch: async (input, init) => {
+      if (String(input) === '/api/resumable-uploads') {
+        bodies.push(String(init?.body))
+
+        return new Response(JSON.stringify({ assetKey: 'plain-asset', completed: true, url: '/plain-asset' }), { status: 200 })
+      }
+
+      throw new Error('Unexpected request')
+    },
+  })
+
+  expect(JSON.parse(bodies[0] ?? '{}')).not.toHaveProperty('assetKind')
+})

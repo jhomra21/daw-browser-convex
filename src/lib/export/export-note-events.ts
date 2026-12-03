@@ -35,10 +35,25 @@ export const compileExportSchedule = (input: ExportScheduleInput) => compilePort
   noteScheduleStartSec: input.startSec,
 })
 
-export const compileExportNoteEvents = (input: Omit<ExportScheduleInput, 'automationEnvelopes'>) => (
-  compileExportSchedule({ ...input, automationEnvelopes: [] }).events.filter(
-    (event): event is InstrumentScheduleEvent => (
-      event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression'
-    ),
-  )
+const isInstrumentEvent = (event: { type: string }): event is InstrumentScheduleEvent => (
+  event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression'
 )
+
+/**
+ * The instrument events of the range. The schedule stops at the range end, so a note that ends there loses its
+ * note-off and rings through the tail. `tailSec` compiles past the end, and the events that start at or after the
+ * end are dropped again: only the releases of notes that began inside the range are kept.
+ */
+export const compileExportNoteEvents = (input: Omit<ExportScheduleInput, 'automationEnvelopes'> & { tailSec?: number }) => {
+  const { tailSec = 0, ...range } = input
+  const events = compileExportSchedule({ ...range, endSec: range.endSec + tailSec, automationEnvelopes: [] }).events.filter(isInstrumentEvent)
+
+  if (tailSec <= 0) return events
+
+  const endFrame = Math.round(range.endSec * range.sampleRateHz)
+  const startedInRange = new Set(events.flatMap((event) => event.type === 'note-on' && event.frame < endFrame ? [event.noteId] : []))
+
+  return events.filter((event) => (
+    event.type === 'note-off' ? startedInRange.has(event.noteId) : event.frame < endFrame
+  ))
+}

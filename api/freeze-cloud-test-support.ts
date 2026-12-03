@@ -1,10 +1,8 @@
-import { convexTest } from 'convex-test'
+import type { convexTest } from 'convex-test'
 import { Hono } from 'hono'
 import type { ApiBindings } from './app-types'
 import { inspectControlUploadAudioMetadata } from './control-upload-audio-metadata'
 import { registerResumableUploadRoutes } from './routes/resumable-uploads'
-
-// oxlint-disable anti-slop/no-unsafe-dictionary-type
 
 // The Convex functions, the resumable upload routes and an in-memory R2 bucket that a freeze test runs against.
 export const modules = {

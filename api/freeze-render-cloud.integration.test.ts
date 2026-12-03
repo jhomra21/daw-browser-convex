@@ -15,7 +15,8 @@ import { readControlErrorV1 } from '@daw-browser/control'
 import { api } from '../convex/_generated/api'
 import schema from '../convex/schema'
 import { convexTrackFreezes } from '../src/lib/freeze/convex-track-freezes'
-import { createFreezeController, type CloudFreezePort } from '../src/lib/freeze/freeze-controller'
+import { createFreezeController } from '../src/lib/freeze/freeze-controller'
+import type { CloudFreezePort } from '../src/lib/freeze/freeze-project'
 import { createOpfsFreezeSpool } from '../src/lib/freeze/freeze-output-targets'
 import { projectTrackFreezes } from '../src/lib/freeze/project-track-freezes'
 import type { RuntimeTrack } from '../src/lib/timeline-runtime-types'
@@ -27,19 +28,20 @@ import { createBucket, createUploadFetch, modules } from './freeze-cloud-test-su
 const projectId = 'freeze-render-cloud'
 const userA = 'render-user-a'
 const userB = 'render-user-b'
-const report: Record<string, unknown> = {}
+const report = new Map<string, object>()
 let restoreEnvironment: (() => void) | undefined
 let fakeOpfs: ReturnType<typeof installFakeOpfs>
 
 beforeAll(async () => {
-  fakeOpfs = installFakeOpfs()
   restoreEnvironment = await installFreezeRenderEnvironment()
+  // After the environment: it replaces `navigator` with a copy that would not carry the fake storage.
+  fakeOpfs = installFakeOpfs()
 })
 
 afterAll(async () => {
-  restoreEnvironment?.()
   fakeOpfs.restore()
-  await Bun.write(new URL('../acceptance-reports/track-freeze-render/cloud.json', import.meta.url), `${JSON.stringify(report, null, 2)}\n`)
+  restoreEnvironment?.()
+  await Bun.write(new URL('../acceptance-reports/track-freeze-render/cloud.json', import.meta.url), `${JSON.stringify(Object.fromEntries(report), null, 2)}\n`)
 })
 
 const refusal = async <Result>(run: () => Promise<Result>) => {
@@ -76,13 +78,20 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
   await a.mutation(api.effects.serverSetTrackInstrument, { projectId, trackId: String(keys), instrument: { kind: 'synth', instanceId: `synth:${keys}`, params: keysSynth() } })
   await a.mutation(api.effects.serverSetReverbParams, { projectId, trackId: String(keys), instanceId: 'reverb-keys', params: keysReverb() })
 
+  // The reverb mutation takes the lite parameter shape and fills in its own modulation; the row is set to the time-invariant reverb the parity compares.
+  await t.run(async (ctx) => {
+    const row = await ctx.db.query('effects').withIndex('by_track', (query) => query.eq('trackId', keys)).filter((query) => query.eq(query.field('type'), 'reverb')).unique()
+
+    if (row) await ctx.db.patch(row._id, { params: keysReverb() })
+  })
+
   const store = createBucket(bucketOptions)
 
   const port: CloudFreezePort = {
-    begin: (input) => a.mutation(api.trackFreezes.begin, { projectId, ...input }),
-    commit: (input) => a.mutation(api.trackFreezes.commit, { projectId, ...input }),
-    cancel: (input) => a.mutation(api.trackFreezes.cancel, { projectId, ...input }),
-    unfreeze: (input) => a.mutation(api.trackFreezes.unfreeze, { projectId, ...input }),
+    begin: async (input) => { await a.mutation(api.trackFreezes.begin, { projectId, ...input }) },
+    commit: async (input) => { await a.mutation(api.trackFreezes.commit, { projectId, ...input }) },
+    cancel: async (input) => { await a.mutation(api.trackFreezes.cancel, { projectId, ...input }) },
+    unfreeze: async (input) => { await a.mutation(api.trackFreezes.unfreeze, { projectId, ...input }) },
     uploadFetch: createUploadFetch({ t, actor: a, userId: userA, store }),
   }
 
@@ -123,6 +132,7 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
   })
 
   const submitted: string[] = []
+
   const service: typeof harness.service = {
     ...harness.service,
     submitPreparedTimelineExport: (prepared, targets) => {
@@ -137,7 +147,7 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
     userId: userA,
     project: { kind: 'cloud', port },
     exportService: service,
-    readTrack: async (trackId) => { tracks = await refresh(); return tracks.find((track) => track.id === trackId) },
+    readTrack: async (trackId) => (tracks = await refresh()).find((track) => track.id === trackId),
     getSidechainRoutes: () => [],
     getBpm: () => TEST_BPM,
     listExternalProcessorTargetIds: async () => new Set(),
@@ -150,7 +160,7 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
     samples: (await ctx.db.query('samples').collect()).filter((sample) => sample.sourceKind === 'freeze'),
   }))
 
-  return { t, a, b, keys, store, harness, controller, service, submitted, rows, refresh: async () => { tracks = await refresh(); return tracks }, spool: createOpfsFreezeSpool() }
+  return { t, a, b, keys, store, harness, controller, service, submitted, rows, refresh: async () => (tracks = await refresh()), spool: createOpfsFreezeSpool() }
 }
 
 test('freeze uploads two f32 assets, commits one frozen row, and the export while frozen matches the unfrozen export', async () => {
@@ -179,8 +189,12 @@ test('freeze uploads two f32 assets, commits one frozen row, and the export whil
   // Tolerance: the frozen render is the same signal through the same mixer, so the null residual stays 60 dB under the reference.
   expect(parity.nullResidualDb).toBeLessThan(-60)
   expect(Math.abs(parity.peakAfter - parity.peakBefore)).toBeLessThan(0.01)
-  report.parity = { project: 'Keys (synth + reverb, two groups), uploaded through the resumable routes', toleranceNullResidualDb: -60, ...parity }
-  report.freeze = { segments: freezes[0]?.segments, windows: freezes[0]?.windows, uploadedBytes: bytes.map((entry) => entry?.byteLength) }
+  report.set('parity', { project: 'Keys (synth + reverb, two groups), uploaded through the resumable routes', toleranceNullResidualDb: -60, ...parity })
+  report.set('freeze', {
+    segments: freezes[0]?.segments?.map(({ startSec, durationSec, sampleRate, channelCount }) => ({ startSec, durationSec, sampleRate, channelCount })),
+    windows: freezes[0]?.windows?.map(({ contentOriginFileSec, bodyEndFileSec, tailEndFileSec }) => ({ contentOriginFileSec, bodyEndFileSec, tailEndFileSec })),
+    uploadedBytes: bytes.map((entry) => entry?.byteLength),
+  })
 }, 240_000)
 
 test('an upload that fails after the render cancels the lease and leaves no freeze asset', async () => {
@@ -200,7 +214,7 @@ test('an upload that fails after the render cancels the lease and leaves no free
   expect(freezes).toEqual([])
   expect(samples).toEqual([])
   expect(listFakeOpfsFiles(fakeOpfs.root).filter((path) => path.includes('freeze-spools'))).toEqual([])
-  report.uploadFailure = { outcome: outcome.type, freezeRows: freezes.length, freezeSamples: samples.length }
+  report.set('uploadFailure', { outcome: outcome.type, freezeRows: freezes.length, freezeSamples: samples.length })
 }, 240_000)
 
 test('cancel leaves no lease row, no sample row and no spool file', async () => {
@@ -234,7 +248,7 @@ test('a collaborator edit on the track during the render is refused and the free
   const outcome = await world.controller.freeze(String(world.keys))
   expect(outcome.type).toBe('frozen')
   expect(refused).toMatchObject({ code: 'validation' })
-  report.collaboratorEdit = { code: refused?.code, message: refused?.message }
+  report.set('collaboratorEdit', { code: refused?.code, message: refused?.message })
 }, 240_000)
 
 test('Unfreeze keeps the clip edits made while frozen and deletes the row', async () => {
@@ -249,5 +263,5 @@ test('Unfreeze keeps the clip edits made while frozen and deletes the row', asyn
   expect(outcome.type).toBe('unfrozen')
   expect((await world.rows()).freezes).toEqual([])
   expect((await world.refresh())[0]?.clips.map((entry) => entry.startSec).sort((left, right) => left - right)).toEqual([4, 30])
-  report.unfreeze = { clipStartsAfter: [4, 30], freezeRows: 0 }
+  report.set('unfreeze', { clipStartsAfter: [4, 30], freezeRows: 0 })
 }, 240_000)

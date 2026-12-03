@@ -21,7 +21,9 @@ export const keysSynth = () => {
   }
 }
 
-export const keysReverb = () => ({ ...createDefaultReverbParams(), mix: 0.6 })
+// The reverb's modulation (chorus, spin) is a function of the time since the render began, so a render that starts at a clip is not the render that started at 0.
+// Turned off, the reverb is time-invariant and a frozen file can null against the live signal.
+export const keysReverb = () => ({ ...createDefaultReverbParams(), wet: 0.6, chorus: false, reflectionSpin: false, chorusAmountMs: 0, reflectionModAmountMs: 0 })
 
 // One chord, held for two beats (one second at 120 bpm).
 export const chord: MidiNote[] = [
@@ -29,7 +31,45 @@ export const chord: MidiNote[] = [
   { id: 'g', beat: 0, length: 2, pitch: 67, velocity: 1 },
 ]
 
-export const installFreezeRenderEnvironment = () => installPortableExportBrowserEnvironment()
+// The portable environment's AudioBuffer holds no samples. The encoder and the sample-peak pass read them, so a freeze render needs a real one.
+class SampleAudioBuffer {
+  readonly numberOfChannels: number
+  readonly length: number
+  readonly sampleRate: number
+  readonly duration: number
+  private readonly channels: Float32Array[]
+
+  constructor(options: { numberOfChannels: number; length: number; sampleRate: number }) {
+    this.numberOfChannels = options.numberOfChannels
+    this.length = options.length
+    this.sampleRate = options.sampleRate
+    this.duration = options.length / options.sampleRate
+    this.channels = Array.from({ length: options.numberOfChannels }, () => new Float32Array(options.length))
+  }
+
+  getChannelData(channel: number) {
+    const data = this.channels[channel]
+
+    if (!data) throw new RangeError('The channel does not exist.')
+
+    return data
+  }
+
+  copyToChannel(source: Float32Array, channel: number, startInChannel = 0) {
+    this.getChannelData(channel).set(source, startInChannel)
+  }
+
+  copyFromChannel(destination: Float32Array, channel: number, startInChannel = 0) {
+    destination.set(this.getChannelData(channel).subarray(startInChannel, startInChannel + destination.length))
+  }
+}
+
+export const installFreezeRenderEnvironment = async () => {
+  const restore = await installPortableExportBrowserEnvironment()
+  Object.defineProperty(globalThis, 'AudioBuffer', { configurable: true, value: SampleAudioBuffer })
+
+  return restore
+}
 
 type HarnessInput = {
   projectId: string

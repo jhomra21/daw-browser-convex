@@ -150,7 +150,7 @@ const snapshotStemInput = (input: TimelineStemExportInput): TimelineStemExportIn
   }
 }
 
-type ExportRequestSnapshot = {
+export type ExportRequestSnapshot = {
   settings: ExportSettings
   tracks: RuntimeTrack[]
   projectGeneration: number
@@ -182,7 +182,8 @@ export type TimelineExportService = {
   enqueueStemExport: (input: TimelineStemExportInput, outputTargets: ExportOutputTargetFactory) => Promise<ExportOutcome>
   submitTimelineExport: (input: TimelineExportInput, outputTargets: ExportOutputTargetFactory) => Promise<SubmittedExport>
   submitStemExport: (input: TimelineStemExportInput, outputTargets: ExportOutputTargetFactory) => Promise<SubmittedExport>
-  prepareTimelineExport: (input: TimelineExportInput) => Promise<PreparedTimelineExport>
+  // `narrow` reshapes the captured snapshot before it is frozen into the prepared export, for a render of part of the project.
+  prepareTimelineExport: (input: TimelineExportInput, narrow?: (snapshot: ExportRequestSnapshot) => ExportRequestSnapshot) => Promise<PreparedTimelineExport>
   prepareStemExport: (input: TimelineStemExportInput) => Promise<PreparedStemExport>
   submitPreparedTimelineExport: (prepared: PreparedTimelineExport, outputTargets: ExportOutputTargetFactory) => SubmittedExport
   submitPreparedStemExport: (prepared: PreparedStemExport, outputTargets: ExportOutputTargetFactory) => SubmittedExport
@@ -347,7 +348,12 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
     })
 
     const capturedTracks = [...frozen.tracks]
-    const frozenRenderState = { ...hydratedRenderStateSnapshot, fx: frozen.fx, automationEnvelopes: frozen.automationEnvelopes }
+
+    // With no frozen track the substitution returns its input, and the hydrated snapshot stays the one every consumer shares.
+    const frozenRenderState = frozen.fx === hydratedRenderStateSnapshot.fx
+      ? hydratedRenderStateSnapshot
+      : { ...hydratedRenderStateSnapshot, fx: frozen.fx, automationEnvelopes: frozen.automationEnvelopes }
+
     const snapshotClips = new Map<string, RuntimeTrack["clips"][number]>()
 
     for (const track of capturedTracks) {
@@ -527,19 +533,27 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
     return { id: queued.id, completion: queued.completion }
   }
 
-  const prepareTimelineExport = async (input: TimelineExportInput): Promise<PreparedTimelineExport> => {
+  const prepareTimelineExport = async (
+    input: TimelineExportInput,
+    narrow?: (snapshot: ExportRequestSnapshot) => ExportRequestSnapshot,
+  ): Promise<PreparedTimelineExport> => {
     assertNativeMixdownAvailable()
     const captured = await snapshotRequest(input)
 
-    const prepared: PreparedTimelineExport = {
-      kind: "timeline",
-      name: input.name ?? "Timeline mixdown",
-      snapshot: captured.snapshot,
+    try {
+      const prepared: PreparedTimelineExport = {
+        kind: "timeline",
+        name: input.name ?? "Timeline mixdown",
+        snapshot: narrow ? narrow(captured.snapshot) : captured.snapshot,
+      }
+
+      if (captured.scope) preparedScopes.set(prepared, captured.scope)
+
+      return prepared
+    } catch (error) {
+      captured.scope?.release()
+      throw error
     }
-
-    if (captured.scope) preparedScopes.set(prepared, captured.scope)
-
-    return prepared
   }
 
   const prepareStemExport = async (input: TimelineStemExportInput): Promise<PreparedStemExport> => {

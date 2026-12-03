@@ -27,6 +27,8 @@ export type StemOutputTarget = {
 }
 
 export type ExportOutputTargetFactory = {
+  // False for a render that is project plumbing, such as a track freeze: it is not listed as a saved export.
+  recordsExportHistory?: false
   resourceLimits?: {
     maximumFiles: number
     streaming: true

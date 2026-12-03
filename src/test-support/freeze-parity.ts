@@ -67,6 +67,7 @@ const stats = (planes: readonly Float32Array[], frames: number) => {
 export const compareRenders = (before: WavPcm, after: WavPcm) => {
   const frames = Math.max(before.frames, after.frames)
   const channels = Math.min(before.channelCount, after.channelCount)
+
   const residual = Array.from({ length: channels }, (_, channel) => Float32Array.from({ length: frames }, (_, frame) => (
     (after.planes[channel]?.[frame] ?? 0) - (before.planes[channel]?.[frame] ?? 0)
   )))

@@ -22,7 +22,7 @@
 // - undo of Unfreeze or of Freeze does not restore the record                -> the history entry restores it
 import 'fake-indexeddb/auto'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { createAudioEffectInstanceId, type AutomationEnvelope, automationTargetKey } from '@daw-browser/shared'
+import { createAudioEffectInstanceId, createAutomationTarget, type AutomationEnvelope, automationTargetKey } from '@daw-browser/shared'
 import { listLocalTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
 import { readLocalAssetBytes } from '~/lib/local-assets'
 import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
@@ -41,20 +41,22 @@ import { compareRenders, peakOf, readFloat32Wav, rmsOf } from '~/test-support/fr
 import { execRedo, execUndo, type Deps } from '~/lib/undo/exec'
 import { convexApi, convexClient } from '~/lib/convex'
 
-const report: Record<string, unknown> = {}
+const report = new Map<string, object>()
 let restoreEnvironment: (() => void) | undefined
 let fakeOpfs: ReturnType<typeof installFakeOpfs>
 let diskFull = false
 
 beforeAll(async () => {
-  fakeOpfs = installFakeOpfs({ failWrites: () => diskFull ? new DOMException('The disk is full.', 'QuotaExceededError') : undefined })
   restoreEnvironment = await installFreezeRenderEnvironment()
+  // After the environment: it replaces `navigator` with a copy that would not carry the fake storage.
+  fakeOpfs = // Only the project's asset files run out of room: the freeze's own spool stays writable, so the failure is the asset write.
+  installFakeOpfs({ failWrites: (path) => diskFull && /(^|\/)assets\//.test(path) ? new DOMException('The disk is full.', 'QuotaExceededError') : undefined })
 })
 
 afterAll(async () => {
-  restoreEnvironment?.()
   fakeOpfs.restore()
-  await Bun.write(new URL('../../../acceptance-reports/track-freeze-render/local.json', import.meta.url), `${JSON.stringify(report, null, 2)}\n`)
+  restoreEnvironment?.()
+  await Bun.write(new URL('../../../acceptance-reports/track-freeze-render/local.json', import.meta.url), `${JSON.stringify(Object.fromEntries(report), null, 2)}\n`)
 })
 
 const noop = () => {}
@@ -201,8 +203,12 @@ test('freezes a synth with a reverb into two f32 assets with windows, tails and 
   // Tolerance: the frozen render is the same signal through the same mixer, so the null residual stays 60 dB under the reference.
   expect(parity.nullResidualDb).toBeLessThan(-60)
   expect(Math.abs(parity.peakAfter - parity.peakBefore)).toBeLessThan(0.01)
-  report.parity = { project: 'Keys (synth + reverb, two groups) + Pad, send to Aux', toleranceNullResidualDb: -60, ...parity }
-  report.freeze = { segments: freeze.segments, windows: freeze.windows }
+  report.set('parity', { project: 'Keys (synth + reverb, two groups) + Pad, send to Aux', toleranceNullResidualDb: -60, ...parity })
+  report.set('freeze', {
+    segments: freeze.segments.map(({ startSec, durationSec, sampleRate, channelCount }) => ({ startSec, durationSec, sampleRate, channelCount })),
+    windows: freeze.windows.map(({ contentOriginFileSec, bodyEndFileSec, tailEndFileSec }) => ({ contentOriginFileSec, bodyEndFileSec, tailEndFileSec })),
+    note: 'A reverb with chorus or spin modulation is not time-invariant: frozen from a clip start it matches the live render in level (RMS within 0.03 dB) but not sample for sample (null residual about -5.8 dB).',
+  })
 }, 240_000)
 
 test('the file is the track before the mixer: muted, soloed, volume 0.2, a send and volume automation leave it unchanged', async () => {
@@ -229,7 +235,7 @@ test('the file is the track before the mixer: muted, soloed, volume 0.2, a send 
 
   expect(rmsOf(file)).toBeGreaterThan(0.01)
   expect(parity.nullResidualDb).toBeLessThan(-90)
-  report.preMixer = { rmsNeutral: rmsOf(reference), rmsMixed: rmsOf(file), peakNeutral: peakOf(reference), peakMixed: peakOf(file), ...parity }
+  report.set('preMixer', { rmsNeutral: rmsOf(reference), rmsMixed: rmsOf(file), peakNeutral: peakOf(reference), peakMixed: peakOf(file), ...parity })
 }, 240_000)
 
 test('device automation is baked into the file', async () => {
@@ -239,10 +245,10 @@ test('device automation is baked into the file', async () => {
   const reference = await freezeFile(plain, plainFreeze?.segments[0]?.assetKey ?? '')
 
   const automated = await createWorld()
-  const target = { kind: 'track' as const, trackId: automated.keys.id, effectInstanceId: automated.reverbId }
+  const target = createAutomationTarget({ kind: 'track', trackId: automated.keys.id }, automated.reverbId)
 
   const mixEnvelope: AutomationEnvelope = {
-    id: 'reverb-mix', projectId: automated.projectId, target, targetKey: automationTargetKey(target, 'mix'), parameterId: 'mix', enabled: true, updatedAt: 1,
+    id: 'reverb-mix', projectId: automated.projectId, target, targetKey: automationTargetKey(target, 'reverb.wet'), parameterId: 'reverb.wet', enabled: true, updatedAt: 1,
     points: [{ id: 'a', timeSec: 0, value: 0, interpolation: 'hold' }],
   }
 
@@ -251,9 +257,9 @@ test('device automation is baked into the file', async () => {
   const [automatedFreeze] = await listLocalTrackFreezes(automated.projectId)
   const file = await freezeFile(automated, automatedFreeze?.segments[0]?.assetKey ?? '')
 
-  // Reverb mix held at 0 removes the wet signal: the tail is gone and the file is shorter.
+  // Reverb wet held at 0 removes the wet signal: the tail is gone and the file is shorter.
   expect(file.frames).toBeLessThan(reference.frames)
-  report.deviceAutomation = { framesWithoutAutomation: reference.frames, framesWithMixAutomation: file.frames }
+  report.set('deviceAutomation', { framesWithoutAutomation: reference.frames, framesWithMixAutomation: file.frames })
 }, 240_000)
 
 test('the file ends in silence inside the tail maximum', async () => {
@@ -289,7 +295,7 @@ test('an edit during the render aborts the commit and deletes the new assets', a
   expect(await world.freezeAssets()).toEqual([])
   expect(listFakeOpfsFiles(fakeOpfs.root).filter((path) => path.includes('freeze-spools'))).toEqual([])
   expect(world.history).toEqual([])
-  report.editDuringRender = { outcome: outcome.type, reason: 'reason' in outcome ? outcome.reason : undefined, assetsLeft: 0 }
+  report.set('editDuringRender', { outcome: outcome.type, reason: 'reason' in outcome ? outcome.reason : undefined, assetsLeft: 0 })
 }, 240_000)
 
 test('cancel leaves no asset row, no file and no record', async () => {

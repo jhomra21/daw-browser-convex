@@ -1,0 +1,278 @@
+import type { TrackFreeze, TrackFreezeRenderedWith } from '@daw-browser/timeline-core/track-freeze'
+import type { ExternalSidechainRoute } from '@daw-browser/timeline-core/types'
+import type { TimelineExportService } from '~/lib/export/timeline-export-service'
+import { LocalAssetWriteError } from '~/lib/local-assets'
+import { flushLocalProjectPendingWrites } from '~/lib/local-project-pending-writes'
+import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { buildTrackFreezeHistoryEntry } from '~/lib/undo/builders'
+import { getTrackHistoryRef } from '~/lib/undo/refs'
+import type { HistoryEntry } from '~/lib/undo/types'
+import { FREEZE_RENDER_SETTINGS } from './build-freeze-render-tracks'
+import { FreezeUploadError, uploadFreezeSegments, type UploadedFreezeSegment } from './freeze-cloud-upload'
+import { discardLocalFreezeAssets, storeLocalFreezeSegments, type FreezeSpool, type RenderedFreezeFile } from './freeze-output-targets'
+import type { FreezeProject } from './freeze-project'
+import { clipsFingerprint } from '@daw-browser/control-core'
+import { readLocalTrackFreezeFingerprints } from './local-track-freeze-fingerprints'
+import { setLocalTrackFreeze } from './local-track-freeze-store'
+import { buildFreezeRecordParts, FreezeRenderError, renderFreezeGroups, type RenderedFreezeGroup } from './run-freeze-render'
+import { getTrackFreezeEligibility, type TrackFreezeRefusal } from './track-freeze-eligibility'
+import { unfreezeTrack, type UnfreezeOutcome } from './unfreeze-track'
+
+export type FreezeRefusalReason = TrackFreezeRefusal | 'vst3-requires-desktop' | 'track-missing' | 'busy' | 'unavailable-sample-assets'
+
+export type FreezeFailureReason = 'edited-during-render' | 'quota-exceeded' | 'render-failed' | 'freeze-failed'
+
+export type FreezeOutcome =
+  | { type: 'frozen' }
+  | { type: 'canceled' }
+  | { type: 'refused'; reason: FreezeRefusalReason; message: string }
+  | { type: 'error'; reason: FreezeFailureReason; message: string }
+
+export type FreezeStatus = { state: 'queued' | 'rendering' | 'frozen' | 'unfrozen' }
+
+const REFUSAL_MESSAGES: Record<FreezeRefusalReason, string> = {
+  'not-a-track': 'Only tracks can be frozen, not groups or returns.',
+  'no-clips': 'This track has no clips to freeze.',
+  'already-frozen': 'This track is already frozen.',
+  'sidechain-target': 'A track that receives a sidechain cannot be frozen.',
+  'unavailable-sample-assets': 'The track uses sample files that are not available, so it cannot be frozen.',
+  'manual-override': 'A track with a manual plug-in override cannot be frozen.',
+  'vst3-requires-desktop': 'Tracks with VST3 plug-ins can only be frozen in the desktop app.',
+  'track-missing': 'The track to freeze no longer exists.',
+  busy: 'This track is already being frozen.',
+}
+
+type ActiveFreeze = { abort: AbortController; jobId: string | undefined; state: 'queued' | 'rendering' }
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by construction; this is where it is parsed
+const asError = (error: unknown) => error instanceof Error ? error : new Error('The track could not be frozen.', { cause: error })
+
+const refused = (reason: FreezeRefusalReason): FreezeOutcome => ({ type: 'refused', reason, message: REFUSAL_MESSAGES[reason] })
+
+const failed = (error: Error, signal: AbortSignal): FreezeOutcome => {
+  if (signal.aborted) return { type: 'canceled' }
+
+  const cause = error instanceof FreezeUploadError && error.cause instanceof Error ? error.cause : error
+
+  if (cause instanceof FreezeRenderError) {
+    if (cause.reason === 'canceled') return { type: 'canceled' }
+
+    if (cause.reason === 'unavailable-sample-assets') return refused('unavailable-sample-assets')
+
+    return { type: 'error', reason: cause.reason, message: cause.message }
+  }
+
+  if (cause instanceof LocalAssetWriteError && cause.kind === 'quota-exceeded') {
+    return { type: 'error', reason: 'quota-exceeded', message: 'There is not enough disk space to freeze this track.' }
+  }
+
+  return { type: 'error', reason: 'freeze-failed', message: cause instanceof Error ? cause.message : 'The track could not be frozen.' }
+}
+
+/**
+ * Freeze and Unfreeze of the tracks of one project, in the shape the track menu calls. Freezes run one after the other
+ * (a second freeze waits for the first), each as one export-queue job per clip group.
+ */
+export const createFreezeController = (input: {
+  projectId: string
+  userId?: string
+  project: FreezeProject
+  exportService: TimelineExportService
+  readTrack: (trackId: string) => Promise<RuntimeTrack | undefined>
+  getSidechainRoutes: () => readonly ExternalSidechainRoute[]
+  getBpm: () => number
+  getTimeSignature?: () => { numerator: number; denominator: number }
+  // Targets with an external (VST3) processor: the browser cannot render them.
+  listExternalProcessorTargetIds: () => Promise<ReadonlySet<string>>
+  spool: FreezeSpool
+  pushHistory: (entry: HistoryEntry) => void
+}) => {
+  const { projectId, project } = input
+  const active = new Map<string, ActiveFreeze>()
+  let tail: Promise<unknown> = Promise.resolve()
+
+  // Local edits are written behind the UI; settle them before a track is read for a comparison.
+  const readSettledTrack = async (trackId: string) => {
+    if (project.kind === 'local') await flushLocalProjectPendingWrites(projectId)
+
+    return input.readTrack(trackId)
+  }
+
+  const freezeCloud = async (track: RuntimeTrack, entry: ActiveFreeze, renderedWith: TrackFreezeRenderedWith): Promise<FreezeOutcome> => {
+    if (project.kind !== 'cloud') throw new Error('A cloud freeze needs a cloud project.')
+    const { port } = project
+    const freezeId = crypto.randomUUID()
+    const renderedBpm = input.getBpm()
+
+    try {
+      await port.begin({ trackId: track.id, freezeId, renderedBpm, renderedWith })
+    } catch (error) {
+      return { type: 'error', reason: 'freeze-failed', message: error instanceof Error ? error.message : 'The server refused to start the freeze.' }
+    }
+
+    let stored: readonly UploadedFreezeSegment[] = []
+    let rendered: RenderedFreezeGroup[] = []
+
+    try {
+      entry.state = 'rendering'
+      rendered = await renderFreezeGroups({ exportService: input.exportService, spool: input.spool, track, signal: entry.abort.signal, onJob: (jobId) => { entry.jobId = jobId } })
+      stored = await uploadFreezeSegments({
+        projectId,
+        freezeId,
+        segments: rendered.map(({ segmentId, spooled }) => ({ segmentId, file: spooled.file })),
+        fetch: port.uploadFetch,
+        signal: entry.abort.signal,
+      })
+      const parts = buildFreezeRecordParts(rendered, new Map(stored.map((segment) => [segment.segmentId, segment.assetKey])), renderedBpm)
+
+      await port.commit({
+        trackId: track.id,
+        freezeId,
+        segments: parts.segments,
+        windows: parts.windows,
+        clipWindows: Object.entries(parts.clipWindowIds).map(([clipKey, windowId]) => ({ clipKey, windowId })),
+      })
+
+      return { type: 'frozen' }
+    } catch (error) {
+      const uploaded = error instanceof FreezeUploadError ? error.uploaded : stored
+
+      // Best effort: a lease that is not cancelled here expires on its own.
+      await port.cancel({ trackId: track.id, freezeId, assetKeys: uploaded.map((segment) => segment.assetKey) }).catch(() => undefined)
+
+      return failed(asError(error), entry.abort.signal)
+    } finally {
+      await Promise.all(rendered.map((group) => group.spooled.discard()))
+    }
+  }
+
+  const freezeLocal = async (track: RuntimeTrack, entry: ActiveFreeze, renderedWith: TrackFreezeRenderedWith): Promise<FreezeOutcome> => {
+    const renderedBpm = input.getBpm()
+    const atStart = await readLocalTrackFreezeFingerprints(projectId, track)
+    let rendered: RenderedFreezeGroup[] = []
+    let assetKeys: string[] = []
+
+    try {
+      entry.state = 'rendering'
+      rendered = await renderFreezeGroups({ exportService: input.exportService, spool: input.spool, track, signal: entry.abort.signal, onJob: (jobId) => { entry.jobId = jobId } })
+      const files: RenderedFreezeFile[] = rendered.map(({ segmentId, spooled, facts }) => ({ segmentId, file: spooled.file, facts }))
+      const stored = await storeLocalFreezeSegments({ projectId, files, signal: entry.abort.signal })
+      assetKeys = stored.map((segment) => segment.assetKey)
+      entry.abort.signal.throwIfAborted()
+
+      // Compare-and-set: the render baked what the track was when it started. Anything locked or any clip that changed since voids it.
+      const current = await readSettledTrack(track.id)
+      const atCommit = current ? await readLocalTrackFreezeFingerprints(projectId, current) : undefined
+
+      if (!current || current.freeze || atCommit?.lockedInputsFingerprint !== atStart.lockedInputsFingerprint || atCommit.clipsFingerprint !== atStart.clipsFingerprint) {
+        await discardLocalFreezeAssets(projectId, assetKeys)
+
+        return { type: 'error', reason: 'edited-during-render', message: 'The track changed while it was being frozen. Freeze it again.' }
+      }
+
+      const parts = buildFreezeRecordParts(rendered, new Map(stored.map((segment) => [segment.segmentId, segment.assetKey])), renderedBpm)
+
+      const freeze: TrackFreeze = {
+        version: 1,
+        id: crypto.randomUUID(),
+        trackId: track.id,
+        renderedBpm,
+        renderedWith,
+        ...parts,
+        lockedInputsFingerprint: atStart.lockedInputsFingerprint,
+        clipsFingerprintAtFreeze: clipsFingerprint(track.clips),
+        vst3: [],
+        createdAt: Date.now(),
+        createdBy: input.userId,
+      }
+
+      try {
+        await setLocalTrackFreeze(projectId, freeze)
+      } catch (error) {
+        await discardLocalFreezeAssets(projectId, assetKeys)
+        throw error
+      }
+
+      input.pushHistory(buildTrackFreezeHistoryEntry({ projectId, trackRef: getTrackHistoryRef(track), before: null, after: freeze }))
+
+      return { type: 'frozen' }
+    } catch (error) {
+      if (assetKeys.length > 0 && error instanceof DOMException) await discardLocalFreezeAssets(projectId, assetKeys)
+
+      return failed(asError(error), entry.abort.signal)
+    } finally {
+      await Promise.all(rendered.map((group) => group.spooled.discard()))
+    }
+  }
+
+  const run = async (trackId: string, entry: ActiveFreeze): Promise<FreezeOutcome> => {
+    const track = await input.readTrack(trackId)
+
+    if (!track) return refused('track-missing')
+
+    if ((await input.listExternalProcessorTargetIds()).has(track.id)) return refused('vst3-requires-desktop')
+
+    const eligibility = getTrackFreezeEligibility({
+      track,
+      existingFreeze: track.freeze,
+      sidechainRoutes: input.getSidechainRoutes(),
+      unavailableSampleAssetKeys: [],
+      manualVstOverrideActive: false,
+    })
+
+    if (!eligibility.eligible) return refused(eligibility.reason)
+
+    if (entry.abort.signal.aborted) return { type: 'canceled' }
+
+    const { tail: tailPolicy } = FREEZE_RENDER_SETTINGS
+
+    const renderedWith: TrackFreezeRenderedWith = {
+      runtime: 'browser',
+      timeSignature: input.getTimeSignature?.() ?? { numerator: 4, denominator: 4 },
+      sampleRate: FREEZE_RENDER_SETTINGS.sampleRate,
+      tail: { thresholdDbfs: tailPolicy.thresholdDbfs, holdSec: tailPolicy.holdSec, maximumSec: tailPolicy.maximumSec },
+    }
+
+    return project.kind === 'cloud' ? freezeCloud(track, entry, renderedWith) : freezeLocal(track, entry, renderedWith)
+  }
+
+  const freeze = (trackId: string): Promise<FreezeOutcome> => {
+    if (active.has(trackId)) return Promise.resolve(refused('busy'))
+
+    const entry: ActiveFreeze = { abort: new AbortController(), jobId: undefined, state: 'queued' }
+    active.set(trackId, entry)
+
+    const outcome = tail.then(() => run(trackId, entry)).catch((error): FreezeOutcome => failed(asError(error), entry.abort.signal)).finally(() => active.delete(trackId))
+    tail = outcome
+
+    return outcome
+  }
+
+  return {
+    freeze,
+    unfreeze: async (trackId: string): Promise<UnfreezeOutcome> => {
+      const track = await input.readTrack(trackId)
+
+      return track
+        ? unfreezeTrack({ projectId, project, track, pushHistory: input.pushHistory })
+        : { type: 'error', reason: 'unfreeze-failed', message: REFUSAL_MESSAGES['track-missing'] }
+    },
+    status: async (trackId: string): Promise<FreezeStatus> => {
+      const entry = active.get(trackId)
+
+      if (entry) return { state: entry.state }
+
+      return { state: (await input.readTrack(trackId))?.freeze ? 'frozen' : 'unfrozen' }
+    },
+    cancel: (trackId: string) => {
+      const entry = active.get(trackId)
+
+      if (!entry) return false
+      entry.abort.abort()
+
+      if (entry.jobId) input.exportService.cancel(entry.jobId)
+
+      return true
+    },
+  }
+}

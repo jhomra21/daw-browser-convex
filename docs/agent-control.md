@@ -53,7 +53,7 @@ Then read capabilities and the snapshot:
 {"jsonrpc":"2.0","id":4,"method":"control.snapshot","params":{"projectId":"project-1"}}
 ```
 
-Cloud capabilities currently list 42 action kinds. Desktop project control lists those 42 plus `external-plugin.parameters.set` when the local project supports it.
+Cloud capabilities currently list 44 action kinds. Desktop project control lists those 44 plus `external-plugin.parameters.set` when the local project supports it.
 
 ## References
 
@@ -103,7 +103,7 @@ Do not retry the old request unchanged.
 
 ## Action inventory
 
-Cloud project control currently exposes these 42 action kinds.
+Cloud project control currently exposes these 44 action kinds.
 
 ### Project and tracks
 
@@ -188,6 +188,17 @@ Mappings that older projects kept on MIDI clips (`clip.midi.mappings`) move into
 Enter MIDI Map Mode with Cmd/Ctrl+M or the desktop Edit MIDI Map menu. Mapped moves override automation until Re-enable Automation. The final value is saved once the move settles, without adding an undo entry.
 
 Mappings respond to hardware MIDI input only; recorded controller data in clips does not drive mapped parameters.
+
+### Track freezes
+
+```text
+track.freeze.set
+track.freeze.clear
+```
+
+A freeze replaces a track's live devices with audio the client rendered. `track.freeze.set` stores that render: `freezeId`, `segments` (each names a freeze-kind asset of this project with `startSec`, `durationSec`, `sampleRate` and `channelCount`), `windows`, `clipWindowIds` (clip ID to window ID), `renderedBpm`, `renderedWith` and the `fingerprints` (`lockedInputs` and `clips`) of the track as it was rendered. Upload the freeze assets first; the control path never uploads audio. `track.freeze.clear` removes the record of a track and keeps its assets.
+
+Preview rejects a `set` with `validation` unless the track is an audio or instrument track with at least one clip, not a sidechain target or group/return; every segment asset exists in the project, is a freeze asset and is not used by another track's freeze; every window names a segment and every `clipWindowIds` entry names a window and a clip on the track; and both fingerprints match the track as it is now. A stale fingerprint means the track changed after the render: take a fresh snapshot, render again and rebuild the action. Setting a freeze on an already frozen track replaces it. Both actions are idempotent by key, need no approval and obey the frozen-track edit guards. Frozen tracks appear in the V2 snapshot as `trackFreezes`; the V1 snapshot does not carry them. Deleting a frozen track removes its freeze, and an asset a freeze uses cannot be deleted.
 
 ### Assets and recovery
 
@@ -287,10 +298,14 @@ arpeggiator.remove
 automation.delete
 sidechain.remove
 asset.delete
+track.freeze.set
+track.freeze.clear
 track.delete
 track.ungroup
 timeline.range.delete
 ```
+
+`track.freeze.clear` captures the removed freeze record; `track.freeze.set` captures the record it replaced (nothing, when the track was not frozen). Restoring puts the record back unless its track is gone or its assets are missing or used by another freeze.
 
 Restore one with `recovery.restore` and the persisted recovery ID returned by the recovery list or a commit result. Read a fresh snapshot after restore.
 

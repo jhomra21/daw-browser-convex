@@ -25,6 +25,7 @@ const readProjectControlSnapshot = async <Snapshot>(
     ctx.db.query("effects").withIndex("by_room", (query) => query.eq("projectId", projectId)).collect(),
     ctx.db.query("sidechainRoutes").withIndex("by_room", (query) => query.eq("projectId", projectId)).collect(),
     ctx.db.query("samples").withIndex("by_room", (query) => query.eq("projectId", projectId))
+      .filter((query) => query.neq(query.field("sourceKind"), "freeze"))
       .take(controlLimitsV1.maxAssetsPerSnapshot + 1),
     ctx.db.query("assetFolders").withIndex("by_project", (query) => query.eq("projectId", projectId))
       .take(controlLimitsV1.maxAssetFoldersPerSnapshot + 1),

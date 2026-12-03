@@ -19,6 +19,7 @@ import { requireProjectRole } from "./projectAccess";
 import { requireAuthenticatedUserId } from "./identity";
 import { editProject } from "./projectRows";
 import { automationPointValidator } from "./validators";
+import { guardFrozenDeviceAutomation } from "./trackFreezeGuards";
 
 type InstrumentEffectRow = {
   type: string;
@@ -200,6 +201,7 @@ export const setAutomationEnvelopeRow = async (
   },
 ): Promise<SetAutomationEnvelopeRowResult> => {
   const normalized = await normalizeEnvelopeInput(ctx, input);
+  await guardFrozenDeviceAutomation(ctx, normalized.trackId, input.parameterId);
 
   const existing = await ctx.db.query("automationEnvelopes")
     .withIndex("by_project_target_key", (q) => q.eq("projectId", input.projectId).eq("targetKey", normalized.targetKey))
@@ -245,6 +247,7 @@ export const deleteAutomationEnvelopeRow = async (
   },
 ): Promise<DeleteAutomationEnvelopeRowResult> => {
   const normalized = await normalizeEnvelopeInput(ctx, { ...input, points: [] });
+  await guardFrozenDeviceAutomation(ctx, normalized.trackId, input.parameterId);
 
   const existing = await ctx.db.query("automationEnvelopes")
     .withIndex("by_project_target_key", (q) => q.eq("projectId", input.projectId).eq("targetKey", normalized.targetKey))

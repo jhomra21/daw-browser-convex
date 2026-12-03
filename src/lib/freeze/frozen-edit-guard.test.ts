@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { classifyFrozenEdit } from './frozen-edit-guard'
+import { classifyFrozenEdit } from '@daw-browser/control-core'
 import { makeFreeze } from './freeze-test-fixtures'
 
 const freeze = makeFreeze({ clipWindowIds: { c1: 'w1', 'history-2': 'w1' } })

@@ -91,11 +91,13 @@ test('frozen-surface edits dead-letter on the first attempt, the rest of the que
     calls.push(operation.kind)
 
     try {
+      // convex-test's client mirrors ConvexHttpClient at runtime but not in its generic signatures.
+      // @ts-expect-error
       return Response.json(await executeTimelineOperation({ convex: editor, projectId }, operation))
     } catch (error) {
       const failure = timelineOperationFailure(error)
 
-      return new Response(failure.message, { status: failure.status })
+      return Response.json({ error: failure.message }, { status: failure.status })
     }
   })
 
@@ -109,7 +111,7 @@ test('frozen-surface edits dead-letter on the first attempt, the rest of the que
     expect((await db.get('syncState', `shared-outbox:${id}`))?.value).toMatchObject({ status: 'dead-letter', attempts: 1 })
   }
 
-  expect(String((await db.get('syncState', 'shared-outbox:device'))?.value?.lastError)).toMatch(/^Permanent failure: .*frozen/i)
+  expect((await db.get("syncState", "shared-outbox:device"))?.value).toMatchObject({ lastError: expect.stringMatching(/^Permanent failure: .*frozen/i) })
   expect(calls).toEqual(['effects.removeAudioEffect', 'clips.setGain', 'tracks.setVolume'])
 })
 

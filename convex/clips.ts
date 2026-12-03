@@ -23,6 +23,7 @@ import { audioWarpValidator, clipFadesValidator, midiValidator } from './validat
 import { recoveryRetention } from './retention'
 import { normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { hashCanonicalJsonSyncV1 } from '@daw-browser/control'
+import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, type FrozenWindowSource } from './trackFreezeGuards'
 
 type ClipMidiInput = LegacyMidiClip
 
@@ -119,6 +120,8 @@ type ClipCreateInput = {
   midi?: ClipMidiInput
   clipKind?: string
   operationId?: string
+  // The clip being split or copied. A clip created on a frozen track plays that clip's frozen window.
+  freezeSourceClipKey?: string
 }
 
 type ClipDbCtx = MutationCtx | QueryCtx
@@ -315,8 +318,12 @@ const insertOwnedClipRow = async (
   ctx: MutationCtx,
   clip: ClipCreatePatch,
   ownerUserId: string,
+  freezeSource?: FrozenWindowSource,
 ) => {
+  const windowId = await frozenWindowForNewClip(ctx, clip.trackId, freezeSource)
   const clipId = await ctx.db.insert('clips', clip)
+
+  if (windowId) await assignClipWindow(ctx, clip.trackId, clipId, windowId)
   await ctx.db.insert('ownerships', {
     projectId: clip.projectId,
     ownerUserId,
@@ -341,29 +348,30 @@ export const createMidiClipRow = async (
   input: ClipCreatePatch & {
     ownerUserId: string
     midi: NonNullable<ClipCreateInput['midi']>
+    freezeSource?: FrozenWindowSource
   },
 ) => {
   const track = await getCompatibleMergedTrack(ctx, input.trackId, input.projectId, 'midi')
 
   if (!track) return { changed: false, value: null }
-  const { ownerUserId, ...clip } = input
+  const { ownerUserId, freezeSource, ...clip } = input
 
   return {
     changed: true,
-    value: await insertOwnedClipRow(ctx, clip, ownerUserId),
+    value: await insertOwnedClipRow(ctx, clip, ownerUserId, freezeSource),
   }
 }
 
 export const createAudioClipRow = async (
   ctx: MutationCtx,
-  input: ClipCreatePatch & { ownerUserId: string },
+  input: ClipCreatePatch & { ownerUserId: string; freezeSource?: FrozenWindowSource },
 ) => {
   const track = await getCompatibleMergedTrack(ctx, input.trackId, input.projectId, 'audio')
 
   if (!track) return { changed: false, value: null }
-  const { ownerUserId, ...clip } = input
+  const { ownerUserId, freezeSource, ...clip } = input
 
-  return { changed: true, value: await insertOwnedClipRow(ctx, clip, ownerUserId) }
+  return { changed: true, value: await insertOwnedClipRow(ctx, clip, ownerUserId, freezeSource) }
 }
 
 export const setClipMidiRow = async (
@@ -381,6 +389,7 @@ export const setClipMidiRow = async (
   const midi = normalizeMidiClip(input.midi)
 
   if (!track || controlMidiEqual(clip.midi, midi)) return { changed: false }
+  await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-setting', setting: 'midi-notes' })
   await ctx.db.patch(input.clipId, { midi })
 
   return { changed: true }
@@ -401,6 +410,7 @@ export const setClipLegacyMidiRow = async (
   const midi = normalizeLegacyMidiClip(input.midi)
 
   if (!track || controlMidiEqual(clip.midi, midi)) return { changed: false }
+  await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-setting', setting: 'midi-notes' })
   await ctx.db.patch(input.clipId, { midi })
 
   return { changed: true }
@@ -429,6 +439,8 @@ export const moveClipRow = async (
   if (!targetTrack || clip.trackId === input.trackId && clip.startSec === input.startSec) {
     return { changed: false }
   }
+
+  await guardFrozenClipMove(ctx, clip.trackId, input.trackId)
 
   await ctx.db.patch(input.clipId, {
     startSec: input.startSec,
@@ -463,6 +475,7 @@ export const setClipTimingRow = async (
     || ('audioWarp' in input.patch && !audioWarpEqual(clip.audioWarp, input.patch.audioWarp))
 
   if (!changed) return { changed: false, snapshotChanged: false }
+  await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-timing', patch: input.patch, current: clip })
   await ctx.db.patch(input.clipId, input.patch)
 
   return { changed: true, snapshotChanged }
@@ -498,6 +511,7 @@ export const setClipGainRow = async (
   const clip = await getProjectClip(ctx, input.projectId, input.clipId)
 
   if (!clip || clip.gain === input.gain) return { changed: false }
+  await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-setting', setting: 'gain' })
   await ctx.db.patch(input.clipId, { gain: input.gain })
 
   return { changed: true }
@@ -517,6 +531,7 @@ export const setClipFadesRow = async (
     return { changed: false }
   }
 
+  await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-setting', setting: 'fades' })
   await ctx.db.patch(input.clipId, { fades: input.fades })
 
   return { changed: true }
@@ -530,6 +545,7 @@ export const setClipAudioWarpRow = async (
   const audioWarp = normalizeAudioWarp(input.audioWarp)
 
   if (!clip || clip.midi || audioWarpEqual(clip.audioWarp, audioWarp)) return { changed: false }
+  await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-setting', setting: 'warp' })
   await ctx.db.patch(input.clipId, { audioWarp })
 
   return { changed: true }
@@ -591,6 +607,7 @@ export const setClipSourceRow = async (
   )
 
   if (!sourceChanged) return { changed: false }
+  await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-setting', setting: 'source' })
   await ctx.db.patch(input.clipId, { ...source, sampleUrl: undefined })
 
   return { changed: true }
@@ -600,11 +617,13 @@ const clipDeletionRecoveryPayload = (
   clip: Doc<'clips'>,
   ownership: Doc<'ownerships'>,
   trackHistoryRef: string | undefined,
+  freezeWindowId: string | undefined,
 ) => ({
   clip: {
     projectId: clip.projectId,
     trackId: String(clip.trackId),
     trackHistoryRef,
+    freezeWindowId,
     startSec: clip.startSec,
     duration: clip.duration,
     sourceAssetKey: clip.sourceAssetKey,
@@ -704,11 +723,13 @@ export const deleteClipRow = async (
     || ownership.clipId !== input.clipId
   ) return { changed: false }
   const track = await ctx.db.get(clip.trackId)
+  await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-delete' })
 
   const recoveryPayload = clipDeletionRecoveryPayload(
     clip,
     ownership,
     track?.projectId === input.projectId ? track.historyRef : undefined,
+    await frozenWindowOfClip(ctx, clip.trackId, input.clipId),
   )
 
   const recoveryId = input.recovery
@@ -786,10 +807,11 @@ const createOwnedClip = async (
       ...clipPatch,
       ownerUserId: item.userId,
       midi: clipPatch.midi,
+      freezeSource: { clipKey: item.freezeSourceClipKey },
     })).value
   }
 
-  return await insertOwnedClipRow(ctx, clipPatch, item.userId)
+  return await insertOwnedClipRow(ctx, clipPatch, item.userId, { clipKey: item.freezeSourceClipKey })
 }
 
 export const restoreLegacyHistory = mutation({
@@ -880,6 +902,7 @@ export const serverCreate = mutation({
     color: v.optional(v.string()),
     midi: v.optional(midiValidator),
     clipKind: v.optional(v.string()),
+    freezeSourceClipKey: v.optional(v.string()),
     operationId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -1384,6 +1407,7 @@ export const serverSetMidiAndTiming = mutation({
         const midiChanged = !controlMidiEqual(access.clip.midi, normalizedMidi)
 
         if (!timingChanged && !midiChanged) return { status: 'noop' as const }
+        await guardFrozenClipEdit(ctx, access.clip.trackId, { kind: 'clip-setting', setting: 'midi-notes' })
         await withProjectEdit(ctx, projectId, async (edit) => {
           await ctx.db.patch(normalizedClipId, { ...timing, midi: normalizedMidi })
           edit.stamp()
@@ -1418,6 +1442,7 @@ export const serverCreateMany = mutation({
       midiOffsetBeats: v.optional(v.number()),
       color: v.optional(v.string()),
       clipKind: v.optional(v.string()),
+      freezeSourceClipKey: v.optional(v.string()),
     })),
     operationId: v.optional(v.string()),
   },
@@ -1722,7 +1747,7 @@ export const restoreDeleted = mutation({
         : isJsonString(clip.sampleUrl) ? { sampleUrl: clip.sampleUrl } : {}),
       midi: clip.midi === undefined ? undefined : normalizeLegacyMidiClip(clip.midi),
       midiOffsetBeats: clip.midiOffsetBeats,
-    }, ownership.ownerUserId)
+    }, ownership.ownerUserId, { windowId: isJsonString(clip.freezeWindowId) ? clip.freezeWindowId : undefined })
 
     await pruneClipDeletionRecoveryReceipts(ctx, {
       projectId: recovery.projectId,

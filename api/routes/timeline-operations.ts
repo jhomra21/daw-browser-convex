@@ -3,7 +3,7 @@ import type { App } from '../app-types'
 import { parseJsonBody } from '../json-body'
 import { requireProjectRoleContextForApi } from '../project-access'
 import { parseSharedTimelineOperation, type JsonValue, type SharedTimelineOperation } from '@daw-browser/shared'
-import { executeTimelineOperation, TimelineOperationTargetError } from '../timeline-operation-executor'
+import { executeTimelineOperation, timelineOperationFailure } from '../timeline-operation-executor'
 import { z } from 'zod'
 
 export const parseTimelineOperationRequest = (
@@ -56,11 +56,9 @@ export function registerTimelineOperationRoutes(app: App) {
     } catch (error) {
       console.error('Timeline operation error', error)
 
-      if (error instanceof TimelineOperationTargetError) {
-        return c.json({ error: error.message }, error.status)
-      }
+      const failure = timelineOperationFailure(error)
 
-      return c.json({ error: 'Timeline operation failed' }, 500)
+      return c.json({ error: failure.message }, failure.status)
     }
   })
 }

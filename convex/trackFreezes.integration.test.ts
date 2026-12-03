@@ -31,6 +31,7 @@ const projectId = "project-1";
 const frozenMessage = /frozen/i;
 
 type ReportEntry = { mode: string; operation: string; outcome: "accepted" | "rejected"; code?: string; message?: string };
+
 const report: ReportEntry[] = [];
 
 afterAll(async () => {
@@ -89,6 +90,7 @@ const setup = async (freeze: { state: "frozen" | "rendering"; leaseExpiresAt?: n
   const midi = await addTrack("Frozen midi", 1, "instrument");
   const plain = await addTrack("Plain", 2, "audio");
   const source = await addTrack("Sidechain source", 3, "audio");
+
   const clips = {
     a1: await addClip(audio, 0, "audio"),
     a2: await addClip(audio, 20, "audio"),
@@ -138,7 +140,7 @@ const state = (world: World) => world.t.run(async (ctx) => ({
   freezes: await ctx.db.query("trackFreezes").collect(),
 }));
 
-const attempt = async (mode: string, operation: string, run: () => Promise<unknown>): Promise<ReportEntry> => {
+const attempt = async <Result>(mode: string, operation: string, run: () => Promise<Result>): Promise<ReportEntry> => {
   try {
     await run();
     const entry: ReportEntry = { mode, operation, outcome: "accepted" };
@@ -155,7 +157,7 @@ const attempt = async (mode: string, operation: string, run: () => Promise<unkno
 };
 
 /** A refused write is a typed validation error, changes no row and does not advance the revision. */
-const expectRefused = async (world: World, mode: string, operation: string, run: () => Promise<unknown>) => {
+const expectRefused = async <Result>(world: World, mode: string, operation: string, run: () => Promise<Result>) => {
   const before = await state(world);
   const entry = await attempt(mode, operation, run);
 
@@ -164,7 +166,7 @@ const expectRefused = async (world: World, mode: string, operation: string, run:
   expect(await state(world)).toEqual(before);
 };
 
-const expectAccepted = async (mode: string, operation: string, run: () => Promise<unknown>) => {
+const expectAccepted = async <Result>(mode: string, operation: string, run: () => Promise<Result>) => {
   expect(await attempt(mode, operation, run)).toMatchObject({ outcome: "accepted" });
 };
 
@@ -236,7 +238,7 @@ test("clip-edits-pass: move, trim, delete, name and colour keep working on a fro
   expect(removed.outcome).toBe("accepted");
 
   const freezes = (await state(world)).freezes;
-  expect(freezes.find((row) => row.trackId === audio)?.windows.map((window) => window.id)).toEqual(["w-a1", "w-a2"]);
+  expect(freezes.find((row) => row.trackId === audio)?.windows?.map((window) => window.id)).toEqual(["w-a1", "w-a2"]);
 });
 
 test("clip-settings-refused: gain, fades, warp, source, MIDI notes and fade/warp inside a timing patch", async () => {
@@ -298,7 +300,7 @@ test("windowless-create-refused: split and duplicate copy a window, anything els
   const created = split.flatMap((id) => id ? [String(id)] : []);
 
   expect(created).toHaveLength(2);
-  expect(freeze?.clipWindows.filter((entry) => created.includes(entry.clipKey)).map((entry) => entry.windowId)).toEqual(["w-a1", "w-a1"]);
+  expect(freeze?.clipWindows?.filter((entry) => created.includes(entry.clipKey)).map((entry) => entry.windowId)).toEqual(["w-a1", "w-a1"]);
 
   await expectAccepted("windowless-create-refused", "clips.serverCreate on an unfrozen track is unaffected", () => user.mutation(api.clips.serverCreate, { ...clip, trackId: String(world.plain), operationId: "create-5" }));
   await expectRefused(world, "windowless-create-refused", "clips.restoreLegacyHistory", () => user.mutation(api.clips.restoreLegacyHistory, {
@@ -322,7 +324,7 @@ test("delete-restore-keeps-window: undoing a clip delete on a frozen track maps 
   const freeze = (await state(world)).freezes.find((row) => row.trackId === audio);
   const restoredKey = restored.status === "applied" ? restored.clipId : "";
 
-  expect(freeze?.clipWindows.find((entry) => entry.clipKey === restoredKey)?.windowId).toBe("w-a1");
+  expect(freeze?.clipWindows?.find((entry) => entry.clipKey === restoredKey)?.windowId).toBe("w-a1");
 });
 
 test("rendering-lease: a live lease refuses device and clip edits from everyone, mixer edits pass, an expired lease blocks nothing", async () => {
@@ -354,16 +356,22 @@ test("control-path: control commits obey the same guards", async () => {
   await expectAccepted("control-path", "clip.move on a frozen track", () => commit([{ kind: "clip.move", clip: clip(clips.a1), track, startSec: 2 }]));
   await expectRefused(world, "control-path", "clip.fades.set on a frozen track", () => commit([{ kind: "clip.fades.set", clip: clip(clips.a1), fades: { ...fadesWith(2), fadeInStartSec: 0, fadeOutEndSec: 0, fadeInCurvePosition: 0.5, fadeOutCurvePosition: 0.5 } }]));
   await expectRefused(world, "control-path", "clip.audio.create without a window", () => commit([{ kind: "clip.audio.create", track, asset: { source: "persisted", id: "asset-1" }, startSec: 40, duration: 2 }]));
-  await expectRefused(world, "control-path", "arpeggiator.remove", () => commit([{ kind: "arpeggiator.remove", target: { kind: "track", track: { source: "persisted", id: String(world.midi) } } }]));
+  await expectRefused(world, "control-path", "arpeggiator.set", () => commit([{ kind: "arpeggiator.set", target: { kind: "track", track: { source: "persisted", id: String(world.midi) } }, params: { enabled: true, pattern: "down", rate: "1/8", gate: 0.5, hold: false } }]));
 
-  const range = await attempt("control-path", "timeline.range.delete through the middle of a clip", () => commit([{ kind: "timeline.range.delete", tracks: [track], startSec: 4, endSec: 6 }]));
-  expect(range.outcome).toBe("accepted");
+  const range = await attempt("control-path", "timeline.range.delete through the middle of a clip", async () => {
+    const actions: ControlActionV1[] = [{ kind: "timeline.range.delete", tracks: [track], startSec: 4, endSec: 6 }];
+    const approval = await user.mutation(api.control.requestApprovalV1, { request: { version: "v1", projectId, actions } });
+
+    return user.mutation(api.control.commitV1, { request: { version: "v1", projectId, idempotencyKey: "freeze-range-delete", actions, approvalToken: approval.approvalToken } });
+  });
+
+  expect(range).toMatchObject({ outcome: "accepted" });
 
   const freeze = (await state(world)).freezes.find((row) => row.trackId === audio);
   const a1 = (await state(world)).clips.filter((row) => row.trackId === audio);
 
   expect(a1.length).toBeGreaterThanOrEqual(3);
-  expect(a1.every((row) => freeze?.clipWindows.some((entry) => entry.clipKey === String(row._id)))).toBe(true);
+  expect(a1.every((row) => freeze?.clipWindows?.some((entry) => entry.clipKey === String(row._id)))).toBe(true);
 });
 
 test("unfreeze-roles: viewers cannot unfreeze, editors can, and device edits work again afterwards", async () => {
@@ -397,6 +405,12 @@ test("asset-references: a freeze segment keeps its asset alive until the freeze 
 
   await user.mutation(api.trackFreezes.unfreeze, { projectId, trackId: String(audio) });
   await user.mutation(api.trackFreezes.unfreeze, { projectId, trackId: String(world.midi) });
+  await world.t.run(async (ctx) => {
+    const project = await ctx.db.query("projects").first();
+    const sample = await ctx.db.query("samples").withIndex("by_room_assetKey", (q) => q.eq("projectId", projectId).eq("assetKey", "freeze-asset-1")).unique();
+
+    if (project && sample) await ctx.db.patch(sample._id, { r2Key: `asset-namespaces/${project.storageNamespace}/freeze-asset-1/object` });
+  });
   await expectAccepted("asset-references", "assets.deleteAsset after the freezes are gone", () => user.mutation(api.assets.deleteAsset, { projectId, assetKey: "freeze-asset-1" }));
 });
 

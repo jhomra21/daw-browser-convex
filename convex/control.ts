@@ -18,6 +18,7 @@ import {
   parseControlSnapshotQueryV1,
   projectSnapshotSchemaV1,
   projectSnapshotSchemaV2,
+  readControlErrorV1,
   recoveryCapturedPayloadSchemaV2,
   type ProjectSnapshotV1,
   type ProjectSnapshotV2,
@@ -738,6 +739,8 @@ export const commitV1 = mutation({
       if (error instanceof ControlDomainError) {
         execution = fail(error.code, error.message, error.actionIndex, error.details)
       }
+
+      if (readControlErrorV1(error)) throw error
 
       execution = fail("internal", "Control execution failed.")
     }

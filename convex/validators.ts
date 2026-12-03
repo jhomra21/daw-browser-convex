@@ -255,4 +255,28 @@ export const arpeggiatorParamsValidator = v.object({
   octaves: v.optional(v.number()),
 });
 
+export const trackFreezeSegmentValidator = v.object({
+  id: v.string(),
+  assetKey: v.string(),
+  startSec: v.number(),
+  durationSec: v.number(),
+  sampleRate: v.number(),
+  channelCount: v.union(v.literal(1), v.literal(2)),
+});
+
+export const trackFreezeWindowValidator = v.object({
+  id: v.string(),
+  segmentId: v.string(),
+  contentOriginFileSec: v.number(),
+  bodyEndFileSec: v.number(),
+  tailEndFileSec: v.number(),
+});
+
+export const trackFreezeRenderedWithValidator = v.object({
+  runtime: v.union(v.literal("desktop"), v.literal("browser")),
+  timeSignature: v.object({ numerator: v.number(), denominator: v.number() }),
+  sampleRate: v.number(),
+  tail: v.object({ thresholdDbfs: v.number(), holdSec: v.number(), maximumSec: v.number() }),
+});
+
 export type SendTap = Infer<typeof sendTapValidator>;

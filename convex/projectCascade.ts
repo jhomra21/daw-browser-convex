@@ -35,6 +35,7 @@ const projectRowDeleters = {
   projectMixerSettings: (ctx, projectId) => deleteRows(ctx, ctx.db.query("projectMixerSettings").withIndex("by_room", (q) => q.eq("projectId", projectId)).collect()),
   automationEnvelopes: (ctx, projectId) => deleteRows(ctx, ctx.db.query("automationEnvelopes").withIndex("by_project", (q) => q.eq("projectId", projectId)).collect()),
   sidechainRoutes: (ctx, projectId) => deleteRows(ctx, ctx.db.query("sidechainRoutes").withIndex("by_room", (q) => q.eq("projectId", projectId)).collect()),
+  trackFreezes: (ctx, projectId) => deleteRows(ctx, ctx.db.query("trackFreezes").withIndex("by_room", (q) => q.eq("projectId", projectId)).collect()),
   midiMappings: (ctx, projectId) => deleteRows(ctx, ctx.db.query("midiMappings").withIndex("by_project", (q) => q.eq("projectId", projectId)).collect()),
   controlCommits: (ctx, projectId) => deleteRows(ctx, ctx.db.query("controlCommits").withIndex("by_project_createdAt", (q) => q.eq("projectId", projectId)).collect()),
   controlApprovals: (ctx, projectId) => deleteRows(ctx, ctx.db.query("controlApprovals").withIndex("by_project", (q) => q.eq("projectId", projectId)).collect()),

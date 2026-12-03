@@ -12,6 +12,7 @@ import { MidiAccessProvider } from '~/context/midi-access'
 import { useTimelinePlayback } from '~/hooks/useTimelinePlayback'
 import { createAudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
 import { createLocalExternalProcessorCache } from '~/lib/external-plugins'
+import type { FrozenStretchPrewarm } from '~/lib/freeze/frozen-stretch-prewarm'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
 
 export const rate = 48_000
@@ -191,7 +192,7 @@ export const audioTrack = (id: string, assetKey: string, extra: Partial<Track> =
 // ---- the real compile, hooks and controller ----
 export type Run = { pcm: Pcm; faults: string[]; compiledBpms: number[]; stretchClips: number; warpedResolutions: number; startMs: number; sessionTrackNames: string[] }
 
-export const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void }; captureSec?: number; disposeBeforePlay?: boolean }): Promise<Run> => {
+export const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void }; captureSec?: number; disposeBeforePlay?: boolean; prewarm?: FrozenStretchPrewarm }): Promise<Run> => {
   const rig = await createRig()
   const restore = rig.lend()
   const engine = new AudioEngine()
@@ -215,6 +216,7 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
     projectId: () => input.projectId, userId: () => '', fullView: { data: undefined }, renderTracks: input.tracks, bpm: input.bpm,
     sidechainRoutes: () => [], masterVolume: { volume }, effectsExportSnapshot: () => undefined, processorEdits: { sequence: () => 0 },
     localExternalProcessors: createLocalExternalProcessorCache(), browserSession: true, playbackRevision: () => ++revision, heldValues: () => new Map(),
+    frozenStretch: input.prewarm,
   })
 
   const host = document.createElement('div')
@@ -229,6 +231,7 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
             playback = useTimelinePlayback(engine, { bpm: input.bpm, getTracks: input.tracks }, undefined, {
               reportFault: (message) => faults.push(message),
               resolveAudioSource,
+              createPreparedStretchRepository: input.prewarm?.createRepository,
               compileSnapshot: async (transport, context) => {
                 const result = await compile(transport, context, () => [])
 

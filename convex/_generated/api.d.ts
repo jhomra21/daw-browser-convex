@@ -11,6 +11,7 @@
 import type * as assetFolders from "../assetFolders.js";
 import type * as assets from "../assets.js";
 import type * as automation from "../automation.js";
+import type * as automationRowValues from "../automationRowValues.js";
 import type * as clipWrites from "../clipWrites.js";
 import type * as clips from "../clips.js";
 import type * as cloudBackups from "../cloudBackups.js";
@@ -21,6 +22,8 @@ import type * as controlPreflight from "../controlPreflight.js";
 import type * as controlProjection from "../controlProjection.js";
 import type * as controlRecovery from "../controlRecovery.js";
 import type * as controlSnapshot from "../controlSnapshot.js";
+import type * as controlTrackFreezes from "../controlTrackFreezes.js";
+import type * as effectRowParams from "../effectRowParams.js";
 import type * as effects from "../effects.js";
 import type * as errors from "../errors.js";
 import type * as exports from "../exports.js";
@@ -64,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   assetFolders: typeof assetFolders;
   assets: typeof assets;
   automation: typeof automation;
+  automationRowValues: typeof automationRowValues;
   clipWrites: typeof clipWrites;
   clips: typeof clips;
   cloudBackups: typeof cloudBackups;
@@ -74,6 +78,8 @@ declare const fullApi: ApiFromModules<{
   controlProjection: typeof controlProjection;
   controlRecovery: typeof controlRecovery;
   controlSnapshot: typeof controlSnapshot;
+  controlTrackFreezes: typeof controlTrackFreezes;
+  effectRowParams: typeof effectRowParams;
   effects: typeof effects;
   errors: typeof errors;
   exports: typeof exports;

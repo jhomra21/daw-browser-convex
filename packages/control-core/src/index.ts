@@ -25,6 +25,10 @@ export {
 
 export { buildTimelineRangeDeletePatchV1 } from './timeline-range-delete'
 
+export { clipsFingerprint, lockedInputsFingerprint } from './track-freeze-fingerprint'
+
+export type { LockedInputsFingerprintInput } from './track-freeze-fingerprint'
+
 export type { TimelineRangeDeletePatchV1 } from './timeline-range-delete'
 
 export {

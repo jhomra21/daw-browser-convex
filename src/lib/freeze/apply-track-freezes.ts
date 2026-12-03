@@ -1,0 +1,167 @@
+import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
+import type { AutomationEnvelope } from '@daw-browser/shared'
+import { trackFreezeClipKey, type TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
+import type { AudioWarp, Clip, ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
+
+const EPSILON_SEC = 1e-6
+
+// Same range the stretch engine flags as lower quality (audio-stretch-cache.ts).
+const QUALITY_RATIO_MIN = 0.75
+const QUALITY_RATIO_MAX = 1.33
+
+export const freezeTailClipId = (clipId: string) => `${clipId}:freeze-tail`
+
+export const isFreezeTempoOutsideQuality = (freeze: Pick<TrackFreeze, 'renderedBpm'>, bpm: number) => {
+  const ratio = bpm / freeze.renderedBpm
+
+  return ratio < QUALITY_RATIO_MIN || ratio > QUALITY_RATIO_MAX
+}
+
+// Smallest value strictly greater than `value` in an ascending array.
+const nextGreater = (ascending: readonly number[], value: number) => {
+  let low = 0
+  let high = ascending.length
+
+  while (low < high) {
+    const middle = (low + high) >> 1
+
+    if (ascending[middle]! <= value) low = middle + 1
+    else high = middle
+  }
+
+  return ascending[low]
+}
+
+// Rendered seconds per source second of the real clip: the render played it at the rendered tempo.
+const renderedSecPerSourceSec = (clip: Clip, renderedBpm: number) => (
+  clip.audioWarp?.enabled === true ? (clip.audioWarp.sourceBpm ?? renderedBpm) / renderedBpm : 1
+)
+
+/**
+ * The clips a frozen track plays: one derived audio clip per real clip that has a window, plus a tail clip
+ * after each clip that still reaches the end of its window body. Real clips keep their own timing, so every
+ * edit on the real clip moves, trims or cuts what the frozen file plays.
+ */
+export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: number): Clip[] => {
+  const segments = new Map(freeze.segments.map((segment) => [segment.id, segment]))
+  const windows = new Map(freeze.windows.map((window) => [window.id, window]))
+  const windowIdByClipKey = new Map(Object.entries(freeze.clipWindowIds))
+  const sortedStarts = track.clips.map((clip) => clip.startSec).sort((left, right) => left - right)
+  const ratio = bpm / freeze.renderedBpm
+  const audioWarp = { enabled: bpm !== freeze.renderedBpm, mode: 'stretch', sourceBpm: freeze.renderedBpm } satisfies AudioWarp
+
+  return track.clips.flatMap((clip) => {
+    const window = windows.get(windowIdByClipKey.get(trackFreezeClipKey(clip)) ?? '')
+    const segment = window ? segments.get(window.segmentId) : undefined
+
+    if (!window || !segment) return []
+
+    const isMidi = clip.midi !== undefined
+    const leftPadSec = isMidi ? 0 : Math.max(0, clip.leftPadSec ?? 0)
+
+    const contentOffsetFileSec = isMidi
+      ? (clip.midiOffsetBeats ?? 0) * 60 / freeze.renderedBpm
+      : (clip.bufferOffsetSec ?? 0) * renderedSecPerSourceSec(clip, freeze.renderedBpm)
+
+    const bufferOffsetSec = window.contentOriginFileSec + contentOffsetFileSec
+    // Clips stay fixed in seconds, so at another tempo the clip reads (duration * ratio) seconds of the file.
+    const reachesBodyEnd = bufferOffsetSec + (clip.duration - leftPadSec) * ratio >= window.bodyEndFileSec - EPSILON_SEC
+
+    // A clip extended past the rendered body must not read into the tail region: the tail clip plays that.
+    const bodyDuration = Math.min(
+      clip.duration,
+      leftPadSec + Math.max(0, window.bodyEndFileSec - bufferOffsetSec) / ratio,
+    )
+
+    if (bodyDuration <= EPSILON_SEC) return []
+
+    const body: Clip = {
+      id: clip.id,
+      name: clip.name,
+      color: clip.color,
+      startSec: clip.startSec,
+      duration: bodyDuration,
+      bufferOffsetSec,
+      sourceAssetKey: segment.assetKey,
+      sourceDurationSec: segment.durationSec,
+      sourceSampleRate: segment.sampleRate,
+      sourceChannelCount: segment.channelCount,
+      audioWarp,
+    }
+
+    if (clip.historyRef !== undefined) body.historyRef = clip.historyRef
+
+    if (leftPadSec > 0) body.leftPadSec = leftPadSec
+
+    if (!reachesBodyEnd || window.tailEndFileSec - window.bodyEndFileSec <= EPSILON_SEC) return [body]
+
+    const tailStartSec = clip.startSec + bodyDuration
+    const nextStartSec = nextGreater(sortedStarts, clip.startSec)
+    const fullTailSec = (window.tailEndFileSec - window.bodyEndFileSec) / ratio
+    const tailDuration = nextStartSec === undefined ? fullTailSec : Math.min(fullTailSec, nextStartSec - tailStartSec)
+
+    if (tailDuration <= EPSILON_SEC) return [body]
+
+    return [body, {
+      id: freezeTailClipId(clip.id),
+      name: clip.name,
+      color: clip.color,
+      startSec: tailStartSec,
+      duration: tailDuration,
+      bufferOffsetSec: window.bodyEndFileSec,
+      sourceAssetKey: segment.assetKey,
+      sourceDurationSec: segment.durationSec,
+      sourceSampleRate: segment.sampleRate,
+      sourceChannelCount: segment.channelCount,
+      audioWarp,
+    }]
+  })
+}
+
+type FreezeSubstitutionInput<Processor extends { targetId: string }> = {
+  tracks: readonly Track[]
+  fx: ExportFx
+  automationEnvelopes: readonly AutomationEnvelope[]
+  sidechainRoutes: readonly ExternalSidechainRoute[]
+  processors: readonly Processor[]
+  freezes: readonly TrackFreeze[]
+  bpm: number
+}
+
+type FreezeSubstitution<Processor extends { targetId: string }> = Omit<FreezeSubstitutionInput<Processor>, 'freezes' | 'bpm'>
+
+/**
+ * Replaces every frozen track by an audio track of derived clips. The mixer fields (volume, mute, solo,
+ * sends, output, group) and volume automation stay live; devices, device automation, processors and
+ * sidechain routes that target the track go away. Sidechain routes sourced from the track stay.
+ */
+export const applyTrackFreezes = <Processor extends { targetId: string }>(
+  input: FreezeSubstitutionInput<Processor>,
+): FreezeSubstitution<Processor> => {
+  const freezeByTrackId = new Map(input.freezes.map((freeze) => [freeze.trackId, freeze]))
+  const frozenIds = new Set(input.tracks.flatMap((track) => freezeByTrackId.has(track.id) ? [track.id] : []))
+
+  if (frozenIds.size === 0) return input
+
+  const tracks = input.tracks.map((track) => {
+    const freeze = freezeByTrackId.get(track.id)
+
+    return freeze
+      ? { ...track, kind: 'audio' as const, clips: deriveFrozenTrackClips(track, freeze, input.bpm) }
+      : track
+  })
+
+  const { trackFx } = input.fx
+
+  return {
+    tracks,
+    fx: trackFx
+      ? { ...input.fx, trackFx: Object.fromEntries(Object.entries(trackFx).filter(([trackId]) => !frozenIds.has(trackId))) }
+      : input.fx,
+    automationEnvelopes: input.automationEnvelopes.filter((envelope) => (
+      envelope.target.kind !== 'track' || !frozenIds.has(envelope.target.trackId) || envelope.parameterId === 'volume'
+    )),
+    sidechainRoutes: input.sidechainRoutes.filter((route) => !frozenIds.has(route.targetTrackId)),
+    processors: input.processors.filter((processor) => !frozenIds.has(processor.targetId)),
+  }
+}

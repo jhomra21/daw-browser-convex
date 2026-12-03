@@ -44,6 +44,24 @@
     ],
     "note": "A reverb with chorus or spin modulation is not time-invariant: frozen from a clip start it matches the live render in level (RMS within 0.03 dB) but not sample for sample (null residual about -5.8 dB)."
   },
+  "parity-108-bpm": {
+    "project": "Keys frozen at 120 BPM, exported at 108 BPM, against the unfrozen export at 108 BPM",
+    "lastAudibleSecLive": 33.032,
+    "lastAudibleSecFrozen": 33.2454375,
+    "lastClipEndSec": 31,
+    "framesBefore": 1633536,
+    "framesAfter": 1695920,
+    "peakBefore": 1.6300503015518188,
+    "peakAfter": 1.8573392629623413,
+    "rmsBefore": 0.10683936390417083,
+    "rmsAfter": 0.10562067371676329,
+    "peakDbBefore": 4.2440201291750554,
+    "peakDbAfter": 5.377824790735511,
+    "rmsDbBefore": -19.425374126553344,
+    "rmsDbAfter": -19.52502133256883,
+    "nullResidualDb": -4.339470416550228,
+    "residualPeak": 1.4045188426971436
+  },
   "preMixer": {
     "rmsNeutral": 0.38225771096071964,
     "rmsMixed": 0.38225771096071964,

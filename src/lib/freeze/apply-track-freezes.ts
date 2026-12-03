@@ -94,6 +94,10 @@ export const deriveFrozenTrackClips = (track: Track<unknown>, freeze: TrackFreez
     // Clips stay fixed in seconds, so at another tempo the clip reads (duration * ratio) seconds of the file.
     const reachesBodyEnd = bufferOffsetSec + (clip.duration - leftPadSec) * ratio >= window.bodyEndFileSec - EPSILON_SEC
 
+    // A slower tempo can end the clip before the file body does while the clip still spans its whole window at the freeze
+    // tempo: the clip ends where it did when rendered, so the rendered tail still plays from the clip end, as it rings on live.
+    const spansBodyAtFreezeTempo = bufferOffsetSec + clip.duration - leftPadSec >= window.bodyEndFileSec - EPSILON_SEC
+
     // A clip extended past the rendered body must not read into the tail region: the tail clip plays that.
     const bodyDuration = Math.min(
       clip.duration,
@@ -128,7 +132,7 @@ export const deriveFrozenTrackClips = (track: Track<unknown>, freeze: TrackFreez
       endKey: seamKey(clip.startSec + bodyDuration, bufferOffsetSec + (bodyDuration - leftPadSec) * ratio),
     }
 
-    if (!reachesBodyEnd || window.tailEndFileSec - window.bodyEndFileSec <= EPSILON_SEC) return [bodyEntry]
+    if (!(reachesBodyEnd || spansBodyAtFreezeTempo) || window.tailEndFileSec - window.bodyEndFileSec <= EPSILON_SEC) return [bodyEntry]
 
     const tailStartSec = clip.startSec + bodyDuration
     const nextStartSec = nextGreater(sortedStarts, clip.startSec)
@@ -151,7 +155,7 @@ export const deriveFrozenTrackClips = (track: Track<unknown>, freeze: TrackFreez
       audioWarp,
     }
 
-    return [bodyEntry, { clip: tail, startsMidFile: false, endsMidFile: tailDuration < fullTailSec - EPSILON_SEC }]
+    return [bodyEntry, { clip: tail, startsMidFile: !reachesBodyEnd, endsMidFile: tailDuration < fullTailSec - EPSILON_SEC }]
   })
 
   return withEdgeFades(derived)

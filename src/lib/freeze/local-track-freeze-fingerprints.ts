@@ -55,3 +55,11 @@ export const readLocalTrackFreezeFingerprints = async (projectId: string, track:
     clipsFingerprint: clipsFingerprint(track.clips),
   }
 }
+
+/**
+ * The fingerprints of a frozen track as they are now, comparable with the ones its freeze stored: the plug-ins are read as persisted
+ * now, because the freeze hashed the records of its render. Freeze start and commit compare two reads with each other and pass none.
+ */
+export const readLocalFrozenTrackFingerprints = async (projectId: string, track: RuntimeTrack): Promise<TrackFreezeFingerprints> => (
+  readLocalTrackFreezeFingerprints(projectId, track, await readLocalTrackVst3(projectId, track.id))
+)

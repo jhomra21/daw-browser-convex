@@ -1,6 +1,6 @@
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
-import { readLocalTrackFreezeFingerprints, type TrackFreezeFingerprints } from './local-track-freeze-fingerprints'
+import { readLocalFrozenTrackFingerprints, type TrackFreezeFingerprints } from './local-track-freeze-fingerprints'
 import { projectTrackFreezes } from './project-track-freezes'
 
 // A local project's tracks as stored, so a freeze compares against what the user has done and not against a render
@@ -23,12 +23,12 @@ export const readLocalFrozenTrack = async (projectId: string, trackId: string): 
 export const readLocalTrackFingerprints = async (projectId: string, trackId: string): Promise<TrackFreezeFingerprints | undefined> => {
   const track = await readLocalFrozenTrack(projectId, trackId)
 
-  return track && readLocalTrackFreezeFingerprints(projectId, track)
+  return track && readLocalFrozenTrackFingerprints(projectId, track)
 }
 
 // The fingerprints, as they are now, of every frozen track of the project.
 export const readLocalFrozenFingerprints = async (projectId: string): Promise<Map<string, TrackFreezeFingerprints>> => new Map(
   await Promise.all((await readLocalTracks(projectId)).filter((track) => track.freeze).map(
-    async (track) => [track.id, await readLocalTrackFreezeFingerprints(projectId, track)] as const,
+    async (track) => [track.id, await readLocalFrozenTrackFingerprints(projectId, track)] as const,
   )),
 )

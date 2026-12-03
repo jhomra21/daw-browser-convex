@@ -8,7 +8,7 @@ import { deriveFrozenTrackClips } from './apply-track-freezes'
 import type { FreezeProject } from './freeze-project'
 import { missingFrozenTrackIds } from './frozen-audio-availability'
 import { flattenLocalTrack } from './local-flatten-rows'
-import { readLocalTrackFreezeFingerprints } from './local-track-freeze-fingerprints'
+import { readLocalFrozenTrackFingerprints } from './local-track-freeze-fingerprints'
 
 export type FlattenRefusal = 'not-frozen' | 'stale' | 'asset-missing'
 
@@ -81,7 +81,7 @@ export const flattenTrack = async (input: {
     }
 
     const [fingerprints, missing] = await Promise.all([
-      readLocalTrackFreezeFingerprints(input.projectId, track),
+      readLocalFrozenTrackFingerprints(input.projectId, track),
       missingFrozenTrackIds(input.projectId, [{ id: track.id, freeze }]),
     ])
 

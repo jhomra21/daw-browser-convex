@@ -1,5 +1,5 @@
 import { buildClipHistorySnapshot } from '~/lib/clip-history-snapshot'
-import type { AutomationEnvelope, ClipCreateSnapshot } from '@daw-browser/shared'
+import type { AutomationEnvelope, ClipCreateSnapshot, ProjectMidiMapping } from '@daw-browser/shared'
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import type { ExternalSidechainRoute, Track, TrackKind, TrackRouting } from '@daw-browser/timeline-core/types'
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
@@ -11,6 +11,7 @@ import type {
   EffectParamsHistoryEntry,
   HistoryEntry,
   HistoryScope,
+  MidiMappingHistoryEntry,
   MidiNoteHistoryChange,
   TrackAutomationSnapshot,
   TrackEffectSnapshot,
@@ -425,6 +426,14 @@ export function buildAutomationEnvelopeHistoryEntry(input: {
       after: input.after,
     },
   }
+}
+
+export function buildMidiMappingHistoryEntry(input: {
+  projectId: string
+  before: ProjectMidiMapping | null
+  after: ProjectMidiMapping | null
+}): MidiMappingHistoryEntry {
+  return { type: 'midi-mapping-change', projectId: input.projectId, data: { before: input.before, after: input.after } }
 }
 
 export function buildClipDeleteHistoryEntry(input: {

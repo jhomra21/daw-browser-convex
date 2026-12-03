@@ -812,12 +812,9 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
                   disabled={volumeDisabled}
                   automated={!!automationMeta()?.volumeEnvelope}
                   automationRange={automationMeta()?.volumeRange}
+                  mapTargetKey={track.id}
                   ariaLabel={`Track ${trackNumber()} volume`}
-                  title={
-                    lockedByOther
-                      ? "Track locked by another user"
-                      : `Track ${trackNumber()} volume`
-                  }
+                  title={lockedByOther ? "Track locked by another user" : `Track ${trackNumber()} volume`}
                   onSelect={() => {
                     automation().actions.selectParameter(track.id, {
                       parameterId: "volume",

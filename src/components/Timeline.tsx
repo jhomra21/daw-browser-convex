@@ -97,6 +97,9 @@ import { useTimelineLeftBrowserResize } from "~/hooks/useTimelineLeftBrowserResi
 import { useTimelineLeftBrowserState } from "~/hooks/useTimelineLeftBrowserState";
 import { useTimelineBrowserController } from "~/hooks/useTimelineBrowserController";
 import { useTimelineAutomationController } from "~/hooks/useTimelineAutomationController";
+import { createMidiMapMode } from "~/hooks/create-midi-map-mode";
+import { MidiMapModeContext } from "~/context/midi-map-mode";
+import { useMidiAccess } from "~/context/midi-access";
 import { useTimelineFollow } from "~/hooks/useTimelineFollow";
 import { BrowserDragOverlay } from "./timeline/browser/browser-drag-overlay";
 import {
@@ -533,6 +536,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   const [replayEffectInstanceParams, setReplayEffectInstanceParams] =
     createSignal<EffectsPanelAudioEffects["replayInstanceParams"]>();
 
+  const [midiMappingReplays, setMidiMappingReplays] = createSignal(0);
   let historyActions: TimelineHistoryActions | undefined = undefined;
 
   const { pushHistory, handleUndo, handleRedo, canUndo, canRedo } = useTimelineHistory({
@@ -562,6 +566,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     grantTrackWrite,
     grantClipWrite,
     notify,
+    onMidiMappingsChanged: () => setMidiMappingReplays((count) => count + 1),
     recordingTargetLock,
     persistLocalMix: (_projectId, trackId, patch) =>
       localMix.persist(trackId, patch),
@@ -574,6 +579,8 @@ const Timeline: Component<TimelineProps> = (props) => {
       return actions;
     },
   });
+
+  const midiMap = createMidiMapMode({ projectId, userId, midi: useMidiAccess(), pushHistory, replays: midiMappingReplays });
 
   // Captures and persists the state of the local processors that `select` picks, in the order it returns them,
   // from those that can save state.
@@ -2326,6 +2333,9 @@ const Timeline: Component<TimelineProps> = (props) => {
       onSelectTab: leftBrowser.setActiveTab,
     },
     midiKeyboard,
+    midiMapMode: {
+      onToggle: midiMap.toggle,
+    },
     timeline: {
       bpm: bpm(),
       onChangeBpm: (next: number) => setBpm(clampBpm(next)),
@@ -2513,15 +2523,9 @@ const Timeline: Component<TimelineProps> = (props) => {
       },
       onMixedReorderCommitted,
       automationEnvelopes: automation.envelopes(),
-      onSelectAutomationParameter: (
-        targetKey: Track["id"] | "master",
-        parameterId: string,
-        effectInstanceId?: string,
-      ) => {
-        automation.effectsPanel.selectParameter(targetKey, {
-          parameterId,
-          effectInstanceId,
-        });
+      onSelectAutomationParameter: (targetKey: Track["id"] | "master", parameterId: string, effectInstanceId?: string) => {
+        if (midiMap.select({ targetKey, parameterId, effectInstanceId })) return;
+        automation.effectsPanel.selectParameter(targetKey, { parameterId, effectInstanceId });
       },
       onManualAutomationOverride: (
         targetKey: Track["id"] | "master",
@@ -2529,15 +2533,10 @@ const Timeline: Component<TimelineProps> = (props) => {
         effectInstanceId?: string,
       ) => {
         automation.overrideTarget(
-          targetKey === "master"
-            ? automationTargetKey(
-                createAutomationTarget({ kind: "master" }, effectInstanceId),
-                parameterId,
-              )
-            : automationTargetKey(
-                createAutomationTarget({ kind: "track", trackId: targetKey }, effectInstanceId),
-                parameterId,
-              ),
+          automationTargetKey(
+            createAutomationTarget(targetKey === "master" ? { kind: "master" } : { kind: "track", trackId: targetKey }, effectInstanceId),
+            parameterId,
+          ),
         );
       },
       onEffectChainElementChange: (element: HTMLElement | undefined) => {
@@ -2574,7 +2573,6 @@ const Timeline: Component<TimelineProps> = (props) => {
       bpm: bpm(),
       gridDenominator: gridDenominator(),
       trackId: selection.selectedClip()?.trackId,
-      effectInstancesByOwnerKey: automation.workspace().lanes.effectInstancesByOwnerKey,
       userId: userId(),
       projectId: projectId(),
       canWriteClip: (clipId: string) =>
@@ -2613,6 +2611,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   return (
+    <MidiMapModeContext value={midiMap}>
     <div
       ref={(el) => {
         rootRef = el;
@@ -2838,6 +2837,7 @@ const Timeline: Component<TimelineProps> = (props) => {
 
       {/* Cloud-only mode: no browser capability notice needed */}
     </div>
+    </MidiMapModeContext>
   );
 };
 

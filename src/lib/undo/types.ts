@@ -1,5 +1,5 @@
 import type { AudioSourceKind, AudioSourceMetadata } from '~/lib/audio-source'
-import type { ArpeggiatorParams, AudioEffectKind, AudioEffectParamsByKind, AutomationEnvelope, SynthParams, TrackInstrumentParams } from '@daw-browser/shared'
+import type { ArpeggiatorParams, AudioEffectKind, AudioEffectParamsByKind, AutomationEnvelope, ProjectMidiMapping, SynthParams, TrackInstrumentParams } from '@daw-browser/shared'
 import type { AudioWarp, Track, TrackChannelRole, TrackKind, TrackSend } from '@daw-browser/timeline-core/types'
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { MidiEditorNote } from '~/lib/midi-editor-grid'
@@ -158,6 +158,12 @@ export type AutomationEnvelopeHistoryEntry = {
     before: AutomationEnvelope | null
     after: AutomationEnvelope | null
   }
+}
+
+export type MidiMappingHistoryEntry = {
+  type: 'midi-mapping-change'
+  projectId: string
+  data: { before: ProjectMidiMapping | null; after: ProjectMidiMapping | null }
 }
 
 export type HistoryEntry =
@@ -388,6 +394,7 @@ export type HistoryEntry =
     }
   | AutomationEnvelopeHistoryEntry
   | EffectParamsHistoryEntry
+  | MidiMappingHistoryEntry
 
 export type MergeKey = string
 

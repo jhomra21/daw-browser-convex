@@ -4,7 +4,7 @@ import {
   type ControlActionV1,
   type ProjectSnapshotV2,
 } from '@daw-browser/control'
-import { isLocalId, normalizeLegacyMidiClip, type JsonValue, type MidiMapping, type NormalizedLegacyMidiClip } from '@daw-browser/shared'
+import { isLocalId, normalizeLegacyMidiClip, type JsonValue, type NormalizedLegacyMidiClip } from '@daw-browser/shared'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalControlService } from '~/lib/local-control/local-control-service'
 import { registerPendingLocalProjectWriteFlusher } from '~/lib/local-project-pending-writes'
@@ -19,9 +19,6 @@ export type MidiEditorOperation =
   | { kind: 'update'; id: string; changes: Partial<Pick<MidiEditorNote, 'beat' | 'length' | 'pitch' | 'velocity' | 'channel'>> }
   | { kind: 'delete'; id: string }
   | { kind: 'set-input-channel'; inputChannel: number | undefined }
-  | { kind: 'insert-mapping'; mapping: MidiMapping }
-  | { kind: 'update-mapping'; id: string; changes: Partial<Omit<MidiMapping, 'id'>> }
-  | { kind: 'delete-mapping'; id: string }
 
 export class MidiEditorConflictError extends Error {
   constructor(message: string) {
@@ -159,22 +156,6 @@ const isOperationReflected = (
 ) => {
   if (operation.kind === 'set-input-channel') return midi.inputChannel === operation.inputChannel
 
-  if (operation.kind === 'insert-mapping') {
-    return JSON.stringify(midi.mappings.find((mapping) => mapping.id === operation.mapping.id)) === JSON.stringify(operation.mapping)
-  }
-
-  if (operation.kind === 'delete-mapping') return !midi.mappings.some((mapping) => mapping.id === operation.id)
-
-  if (operation.kind === 'update-mapping') {
-    const mapping = midi.mappings.find((candidate) => candidate.id === operation.id)
-
-    return mapping !== undefined
-      && (operation.changes.source === undefined || JSON.stringify(mapping.source) === JSON.stringify(operation.changes.source))
-      && (operation.changes.target === undefined || JSON.stringify(mapping.target) === JSON.stringify(operation.changes.target))
-      && (operation.changes.outputMin === undefined || mapping.outputMin === operation.changes.outputMin)
-      && (operation.changes.outputMax === undefined || mapping.outputMax === operation.changes.outputMax)
-  }
-
   const note = midi.notes.find((candidate) => candidate.id === (
     operation.kind === 'insert' ? operation.note.id : operation.id
   ))
@@ -225,36 +206,10 @@ export const applyMidiEditorOperations = (
   operations: readonly MidiEditorOperation[],
 ): NormalizedLegacyMidiClip => {
   let notes = midi.notes.map((note) => ({ ...note, channel: note.channel ?? 1 }))
-  let mappings = [...midi.mappings]
 
   for (const operation of operations) {
     if (operation.kind === 'set-input-channel') {
       midi = { ...midi, ...(operation.inputChannel === undefined ? { inputChannel: undefined } : { inputChannel: operation.inputChannel }) }
-      continue
-    }
-
-    if (operation.kind === 'insert-mapping') {
-      const existing = mappings.find((mapping) => mapping.id === operation.mapping.id)
-
-      if (!existing) mappings.push(operation.mapping)
-      else if (JSON.stringify(existing) !== JSON.stringify(operation.mapping)) {
-        throw new MidiEditorConflictError(`MIDI mapping "${operation.mapping.id}" already exists with different values.`)
-      }
-
-      continue
-    }
-
-    if (operation.kind === 'delete-mapping') {
-      mappings = mappings.filter((mapping) => mapping.id !== operation.id)
-      continue
-    }
-
-    if (operation.kind === 'update-mapping') {
-      if (!mappings.some((mapping) => mapping.id === operation.id)) {
-        throw new MidiEditorConflictError(`MIDI mapping "${operation.id}" was removed remotely.`)
-      }
-
-      mappings = mappings.map((mapping) => mapping.id === operation.id ? { ...mapping, ...operation.changes } : mapping)
       continue
     }
 
@@ -284,7 +239,7 @@ export const applyMidiEditorOperations = (
     notes = notes.map((note) => note.id === operation.id ? { ...note, ...operation.changes } : note)
   }
 
-  return { ...midi, notes, mappings }
+  return { ...midi, notes }
 }
 
 export const projectMidiEditorOperations = (
@@ -322,9 +277,7 @@ const coalesceOperations = (operations: readonly MidiEditorOperation[]) => {
   for (const operation of operations) {
     const entryKey = (entry: MidiEditorOperation) => entry.kind === 'insert'
       ? entry.note.id
-      : entry.kind === 'insert-mapping' ? `mapping:${entry.mapping.id}`
-        : entry.kind === 'set-input-channel' ? 'input-channel'
-          : entry.kind === 'update-mapping' || entry.kind === 'delete-mapping' ? `mapping:${entry.id}` : entry.id
+      : entry.kind === 'set-input-channel' ? 'input-channel' : entry.id
 
     const index = result.findIndex((entry) => entryKey(entry) === entryKey(operation))
     const previous = index < 0 ? undefined : result[index]
@@ -342,14 +295,6 @@ const coalesceOperations = (operations: readonly MidiEditorOperation[]) => {
     } else if (operation.kind === 'set-input-channel') {
       if (index >= 0) result[index] = operation
       else result.push(operation)
-    } else if (previous?.kind === 'insert-mapping' && operation.kind === 'update-mapping') {
-      result[index] = { kind: 'insert-mapping', mapping: { ...previous.mapping, ...operation.changes } }
-    } else if (previous?.kind === 'insert-mapping' && operation.kind === 'delete-mapping') {
-      result.splice(index, 1)
-    } else if (previous?.kind === 'update-mapping' && operation.kind === 'update-mapping') {
-      result[index] = { kind: 'update-mapping', id: operation.id, changes: { ...previous.changes, ...operation.changes } }
-    } else if (previous?.kind === 'update-mapping' && operation.kind === 'delete-mapping') {
-      result[index] = operation
     } else {
       result.push(operation)
     }
@@ -399,9 +344,8 @@ const asError = (cause: unknown) => (
 
 const operationId = (operation: MidiEditorOperation) => (
   operation.kind === 'insert' ? operation.note.id
-    : operation.kind === 'insert-mapping' ? operation.mapping.id
-      : operation.kind === 'set-input-channel' ? 'input-channel'
-        : operation.id
+    : operation.kind === 'set-input-channel' ? 'input-channel'
+      : operation.id
 )
 
 const clipMidi = (snapshot: ProjectSnapshotV2, clipId: string) => {

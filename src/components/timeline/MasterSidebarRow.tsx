@@ -306,6 +306,7 @@ const MasterSidebarRow: Component<MasterSidebarRowProps> = (props) => {
                   automationRange={volumeRange()}
                   ariaLabel="Master volume"
                   title="Master volume"
+                  mapTargetKey="master"
                   onSelect={() => {
                     props.automation.onSelectParameter({
                       parameterId: "volume",

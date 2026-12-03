@@ -13,12 +13,7 @@ import {
   type MidiNoteDrag,
 } from '~/lib/midi-editor-grid'
 import {
-  getAutomationParameterOptionsForTarget,
-  isMidiMappingTargetSupported,
-  midiMappingTargetKey,
   normalizeLegacyMidiClip,
-  type AutomationTargetDeviceInstance,
-  type MidiMapping,
   bestEffort,
 } from '@daw-browser/shared'
 import type { Clip } from '@daw-browser/timeline-core/types'
@@ -46,16 +41,11 @@ type MidiClipEditorProps = {
   // Reports a note drag start and end, so the clip detail panel's Escape closes nothing mid-drag.
   onNoteDragStateChange?: (dragging: boolean) => void
   trackId?: string
-  effectInstances?: readonly AutomationTargetDeviceInstance[]
 }
-
-// Keep mappings hidden until they are ported to the current engine.
-const showMidiMappings = false
 
 const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
   const [notes, setNotes] = createSignal<MidiEditorNote[]>([])
   const [selectedNoteIds, setSelectedNoteIds] = createSignal<string[]>([])
-  const [mappings, setMappings] = createSignal<MidiMapping[]>([])
   const [lastCreatedNoteLength, setLastCreatedNoteLength] = createSignal(0)
   const warnMissingUser = () => console.warn('[MidiClipEditor] Cannot edit or persist MIDI without a writable project.')
 
@@ -82,14 +72,6 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
   })
 
   const clipId = createMemo(() => props.clipId)
-
-  const mappingTargets = createMemo(() => getAutomationParameterOptionsForTarget(
-    props.effectInstances ?? [],
-    props.trackId,
-  ).filter((option) => isMidiMappingTargetSupported({
-    parameterId: option.parameterId,
-    effectInstanceId: option.effectInstanceId,
-  })))
 
   type DragState = {
     pointerId: number
@@ -129,7 +111,6 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
         ))
         : []
 
-      setMappings(projected?.mappings ?? [])
       projectedNotes = nextNotes
       const drag = dragNote
 
@@ -601,223 +582,6 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
     </div>
   )
 
-  const sourceForKind = (mapping: MidiMapping, kind: MidiMapping['source']['kind']): MidiMapping['source'] => {
-    const channel = mapping.source.channel
-
-    if (kind === 'cc') return { kind, controller: mapping.source.kind === 'cc' ? mapping.source.controller : 1, channel }
-
-    if (kind === 'poly-pressure') {
-      const pitch = mapping.source.kind === 'poly-pressure' ? mapping.source.pitch : undefined
-
-      return { kind, channel, pitch }
-    }
-
-    return { kind, channel }
-  }
-
-  const mappingSourceKind = (value: string): MidiMapping['source']['kind'] | undefined => (
-    value === 'cc' || value === 'pitch-bend' || value === 'channel-pressure' || value === 'poly-pressure'
-      ? value
-      : undefined
-  )
-
-  const boundedMidiValue = (value: string) => {
-    const parsed = Number(value)
-
-    return Number.isFinite(parsed) ? Math.min(127, Math.max(0, Math.round(parsed))) : 0
-  }
-
-  const renderMappings = () => (
-    <div class="border-b border-border bg-muted/40 px-3 py-1.5 text-xs">
-      <div class="flex items-center gap-2">
-        <span class="font-medium text-muted-foreground">Mappings</span>
-        <button
-          class="border border-border bg-app-surface px-1.5 py-0.5 text-foreground disabled:opacity-50"
-          disabled={!persistence.canPersist()}
-          aria-label="Add MIDI mapping"
-          onClick={() => persistence.saveSoon({
-            kind: 'insert-mapping',
-            mapping: {
-              id: crypto.randomUUID(),
-              source: { kind: 'cc', controller: 1 },
-              target: { parameterId: 'volume' },
-              outputMin: 0,
-              outputMax: 1,
-            },
-          })}
-        >
-          Add
-        </button>
-      </div>
-      <div class="mt-1 flex max-h-24 flex-wrap content-start gap-x-2 gap-y-1 overflow-y-auto pr-1">
-        <For each={mappings()}>
-        {(mapping) => {
-          const selectedTargetKey = midiMappingTargetKey(mapping.target)
-
-          const available = createMemo(() => mappingTargets().some((option) => midiMappingTargetKey({
-            parameterId: option.parameterId,
-            effectInstanceId: option.effectInstanceId,
-          }) === selectedTargetKey))
-
-          return (
-            <div class="flex shrink-0 flex-wrap items-center gap-1 border-l border-border pl-2">
-              <select
-                class="border border-border bg-app-surface px-1 py-0.5 text-foreground"
-                aria-label={`Mapping source kind ${mapping.id}`}
-                value={mapping.source.kind}
-                disabled={!persistence.canPersist()}
-                onChange={(event) => {
-                  const kind = mappingSourceKind(event.currentTarget.value)
-
-                  if (!kind) return
-                  persistence.saveSoon({
-                    kind: 'update-mapping',
-                    id: mapping.id,
-                    changes: { source: sourceForKind(mapping, kind) },
-                  })
-                }}
-              >
-                <option value="cc">CC</option>
-                <option value="pitch-bend">Pitch bend</option>
-                <option value="channel-pressure">Channel pressure</option>
-                <option value="poly-pressure">Poly pressure</option>
-              </select>
-              {mapping.source.kind === 'cc' && (
-                <input
-                  class="w-11 border border-border bg-app-surface px-1 py-0.5 text-foreground"
-                  aria-label={`Mapping CC controller ${mapping.id}`}
-                  type="number"
-                  min="0"
-                  max="127"
-                  value={mapping.source.kind === 'cc' ? mapping.source.controller : 0}
-                  disabled={!persistence.canPersist()}
-                  onChange={(event) => persistence.saveSoon({
-                    kind: 'update-mapping',
-                    id: mapping.id,
-                    changes: {
-                      source: {
-                        kind: 'cc',
-                        controller: boundedMidiValue(event.currentTarget.value),
-                        channel: mapping.source.channel,
-                      },
-                    },
-                  })}
-                />
-              )}
-              <select
-                class="border border-border bg-app-surface px-1 py-0.5 text-foreground"
-                aria-label={`Mapping source channel ${mapping.id}`}
-                value={mapping.source.channel ?? ''}
-                disabled={!persistence.canPersist()}
-                onChange={(event) => {
-                  const channel = event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value)
-                  persistence.saveSoon({
-                    kind: 'update-mapping',
-                    id: mapping.id,
-                    changes: { source: { ...mapping.source, ...(channel === undefined ? { channel: undefined } : { channel }) } },
-                  })
-                }}
-              >
-                <option value="">Omni</option>
-                <For each={Array.from({ length: 16 }, (_, index) => index + 1)}>
-                  {(channel) => <option value={channel}>{channel}</option>}
-                </For>
-              </select>
-              {mapping.source.kind === 'poly-pressure' && (
-                <input
-                  class="w-11 border border-border bg-app-surface px-1 py-0.5 text-foreground"
-                  aria-label={`Mapping poly pressure pitch ${mapping.id}`}
-                  type="number"
-                  min="0"
-                  max="127"
-                  placeholder="Any"
-                  value={mapping.source.kind === 'poly-pressure' ? mapping.source.pitch ?? '' : ''}
-                  disabled={!persistence.canPersist()}
-                  onChange={(event) => {
-                    const pitch = event.currentTarget.value === '' ? undefined : boundedMidiValue(event.currentTarget.value)
-                    persistence.saveSoon({
-                      kind: 'update-mapping',
-                      id: mapping.id,
-                      changes: { source: { ...mapping.source, ...(pitch === undefined ? { pitch: undefined } : { pitch }) } },
-                    })
-                  }}
-                />
-              )}
-              <span class="text-muted-foreground">→</span>
-              <select
-                class="border border-border bg-app-surface px-1 py-0.5 text-foreground"
-                aria-label={`Mapping target ${mapping.id}`}
-                value={available() ? selectedTargetKey : ''}
-                disabled={!persistence.canPersist()}
-                onChange={(event) => {
-                  const option = mappingTargets().find((candidate) => midiMappingTargetKey({
-                    parameterId: candidate.parameterId,
-                    effectInstanceId: candidate.effectInstanceId,
-                  }) === event.currentTarget.value)
-
-                  if (!option) return
-                  persistence.saveSoon({
-                    kind: 'update-mapping',
-                    id: mapping.id,
-                    changes: {
-                      target: {
-                        parameterId: option.parameterId,
-                        effectInstanceId: option.effectInstanceId,
-                      },
-                    },
-                  })
-                }}
-              >
-                <option value="" disabled>{available() ? 'Select supported target' : 'Unavailable target'}</option>
-                <For each={mappingTargets()}>
-                  {(option) => (
-                    <option value={midiMappingTargetKey({
-                      parameterId: option.parameterId,
-                      effectInstanceId: option.effectInstanceId,
-                    })}>
-                      {option.device}: {option.label}
-                    </option>
-                  )}
-                </For>
-              </select>
-              <input
-                class="w-12 border border-border bg-app-surface px-1 py-0.5 text-foreground"
-                aria-label={`Mapping minimum ${mapping.id}`}
-                type="number"
-                min="0"
-                max="1"
-                step="0.01"
-                value={mapping.outputMin}
-                disabled={!persistence.canPersist() || !available()}
-                onChange={(event) => persistence.saveSoon({ kind: 'update-mapping', id: mapping.id, changes: { outputMin: Number(event.currentTarget.value) } })}
-              />
-              <input
-                class="w-12 border border-border bg-app-surface px-1 py-0.5 text-foreground"
-                aria-label={`Mapping maximum ${mapping.id}`}
-                type="number"
-                min="0"
-                max="1"
-                step="0.01"
-                value={mapping.outputMax}
-                disabled={!persistence.canPersist() || !available()}
-                onChange={(event) => persistence.saveSoon({ kind: 'update-mapping', id: mapping.id, changes: { outputMax: Number(event.currentTarget.value) } })}
-              />
-              <button
-                class="text-muted-foreground hover:text-foreground"
-                aria-label={`Remove MIDI mapping ${mapping.id}`}
-                disabled={!persistence.canPersist()}
-                onClick={() => persistence.saveSoon({ kind: 'delete-mapping', id: mapping.id })}
-              >
-                ×
-              </button>
-            </div>
-          )
-        }}
-        </For>
-      </div>
-    </div>
-  )
-
   const renderPianoGutter = () => (
     <div class="bg-app-surface border-r border-border select-none">
       <div class="grid w-full" style={{ 'grid-template-rows': grid().rowTemplate }}>
@@ -989,7 +753,6 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
       onContextMenu={stopAndPreventEditorEvent}
     >
       {renderHeader()}
-      <Show when={showMidiMappings}>{renderMappings()}</Show>
       {renderBody()}
       {renderVelocityLane()}
     </div>

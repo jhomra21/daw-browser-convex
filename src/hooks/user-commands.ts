@@ -90,6 +90,7 @@ export const userCommands: Readonly<Record<DesktopApplicationMenuCommand, UserCo
     transport.browser.onSelectTab("midi-instruments");
     transport.browser.onOpen();
   },
+  "toggle-midi-map-mode": (transport) => transport.midiMapMode.onToggle(),
   "toggle-metronome": (transport) => transport.timeline.onToggleMetronome(),
   "toggle-loop": (transport) => transport.timeline.onToggleLoop(),
   "toggle-grid": (transport) => transport.timeline.onToggleGrid(),

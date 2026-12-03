@@ -25,6 +25,8 @@ import TrackSidebar from "~/components/timeline/TrackSidebar";
 import AutomationLane from "~/components/timeline/automation-lane";
 import { TimelineLeftBrowser } from "~/components/timeline/browser/timeline-left-browser";
 import type { TimelineLeftBrowserModel } from "~/lib/timeline-browser/browser-types";
+import { MappingBrowser } from "~/components/midi/MappingBrowser";
+import { useMidiMapMode } from "~/context/midi-map-mode";
 import TimelineOverlays from "~/components/timeline/timeline-overlays";
 import { isClipWithinRenderRange } from "~/components/timeline/clip-render-range";
 import { resolveClipTabStopId } from "~/lib/timeline-keyboard-navigation";
@@ -227,6 +229,7 @@ type Props = {
 };
 
 export default function TimelineWorkspace(props: Props) {
+  const mapMode = useMidiMapMode();
   let sidebarScrollElement: HTMLDivElement | undefined;
   let timelineScrollElement: HTMLDivElement | undefined;
   const viewportRedrawState = createViewportRedrawState();
@@ -476,7 +479,9 @@ export default function TimelineWorkspace(props: Props) {
         class="min-h-0 shrink-0"
         style={{ height: `calc(100% - ${props.bottomPanelOffsetPx}px)` }}
       >
-        <TimelineLeftBrowser browser={props.leftBrowser} />
+        <Show when={mapMode.active()} fallback={<TimelineLeftBrowser browser={props.leftBrowser} />}>
+          <MappingBrowser widthPx={props.leftBrowser.widthPx} />
+        </Show>
       </div>
       <div class="relative min-h-0 min-w-0 flex-1">
         <TimelineContextMenu items={fallbackMenuItems}>

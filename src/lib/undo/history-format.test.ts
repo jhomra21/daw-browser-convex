@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import 'fake-indexeddb/auto'
 import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { AUDIO_EFFECT_PARAMS_VERSION, createDefaultCompressorParams, type AutomationEnvelope, type JsonValue } from '@daw-browser/shared'
+import { AUDIO_EFFECT_PARAMS_VERSION, createDefaultCompressorParams, type AutomationEnvelope, type JsonValue, type ProjectMidiMapping } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { z } from 'zod'
 
@@ -28,6 +28,14 @@ const envelope: AutomationEnvelope = {
   enabled: true,
   points: [{ id: 'point-1', timeSec: 0, value: 0.5, interpolation: 'linear' }],
   updatedAt: 1,
+}
+
+const mapping: ProjectMidiMapping = {
+  id: 'mapping-1',
+  source: { kind: 'cc', controller: 7, channel: 1 },
+  target: { trackId: 'track-1', parameterId: 'volume' },
+  outputMin: 0,
+  outputMax: 1,
 }
 
 const timing = { startSec: 1, duration: 2, leftPadSec: 0.5, gain: 0.8 }
@@ -67,6 +75,7 @@ const entryOfEveryType = (): EntryOfEveryType => {
     'track-reorder': { type: 'track-reorder', projectId, data: { patches: [{ trackRef: 'track-1', fromIndex: 0, toIndex: 1 }, { trackRef: 'track-2', fromIndex: 1, toIndex: 0 }] } },
     'effect-params': { type: 'effect-params', projectId, data: { trackRef: 'track-1', effect: 'compressor', instanceId: 'compressor-1', from: compressor, to: { ...compressor, thresholdDb: -30 } } },
     'automation-envelope-change': { type: 'automation-envelope-change', projectId, data: { before: null, after: envelope } },
+    'midi-mapping-change': { type: 'midi-mapping-change', projectId, data: { before: mapping, after: { ...mapping, outputMin: 1, outputMax: 0 } } },
   }
 }
 

@@ -190,6 +190,12 @@
       "redo",
       "applyAutomationEnvelope",
       "ok"
+    ],
+    "midi-mapping-change": [
+      "undo",
+      "Control client is unavailable for MIDI mapping history.",
+      "redo",
+      "Control client is unavailable for MIDI mapping history."
     ]
   },
   "merge": {
@@ -217,6 +223,7 @@
     "track-reorder": 2,
     "effect-params": 1,
     "automation-envelope-change": 2,
+    "midi-mapping-change": 2,
     "effect-params other instance": 2
   },
   "legacyV6": {

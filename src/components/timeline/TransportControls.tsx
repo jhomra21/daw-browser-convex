@@ -17,6 +17,7 @@ import type { TransportControlsProps } from "~/hooks/transport-types";
 import { useProjectSaveStatus } from "~/hooks/useProjectSaveStatus";
 import { useSharedOutboxFailure } from "~/hooks/useSharedOutboxFailure";
 import ArrangementPosition from "./ArrangementPosition";
+import { MidiMapToggle } from "./MidiMapToggle";
 import CpuMeter from "./CpuMeter";
 import { cpuLoadSourceKind } from "~/lib/audio-cpu-load-source";
 import { EditMenu } from "./menus/edit-menu";
@@ -440,6 +441,7 @@ const TransportControls: Component<TransportControlsProps> = (props) => {
             <AutomationReEnableIcon />
           </TopRightIconButton>
         </Show>
+        <MidiMapToggle />
         <MidiKeyboardToggle midiKeyboard={props.midiKeyboard} />
         <SaveStatus projectMenu={props.projectMenu} />
         <Show when={cpuLoadSourceKind()}>

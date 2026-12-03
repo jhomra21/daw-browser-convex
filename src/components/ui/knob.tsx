@@ -1,4 +1,5 @@
 import { Show } from 'solid-js'
+import { useMidiMapMode } from '~/context/midi-map-mode'
 import { useSteppedValueControl } from '~/hooks/useSteppedValueControl'
 import { cn } from '~/lib/utils'
 
@@ -110,6 +111,9 @@ export function knobValueFromDrag(
 }
 
 export default function Knob(props: KnobProps) {
+  const mapMode = useMidiMapMode()
+  let slider: HTMLDivElement | undefined
+  const mapAssignable = () => mapMode.active() && props.onAutomationSelect !== undefined && !props.disabled
   const size = () => props.size ?? 36
   const step = () => props.step ?? 0.1
   const bipolar = () => props.bipolar ?? false
@@ -227,9 +231,13 @@ export default function Knob(props: KnobProps) {
         aria-valuemax={props.max}
         aria-valuenow={visualValue()}
         aria-valuetext={displayValue()}
+        ref={(el) => (slider = el)}
+        data-midi-map-assignable={mapAssignable() ? '' : undefined}
+        data-midi-map-selected={mapAssignable() && mapMode.anchor() === slider ? '' : undefined}
         class={["relative select-none transition-transform duration-100", {
           'cursor-not-allowed opacity-50': props.disabled,
           'cursor-pointer': !props.disabled,
+          'rounded-full ring-1 ring-cyan-400/70 data-[midi-map-selected]:bg-cyan-400/25 data-[midi-map-selected]:ring-2 data-[midi-map-selected]:ring-cyan-300': mapAssignable(),
         }]}
         style={{ 
           width: `${size() + 12}px`, 
@@ -242,6 +250,8 @@ export default function Knob(props: KnobProps) {
         onPointerDown={(event) => {
           if (props.disabled) return
           props.onAutomationSelect?.()
+
+          if (mapAssignable()) return mapMode.setAnchor(event.currentTarget)
           control.onPointerDown(event)
         }}
         onKeyDown={control.handleKeyDown}

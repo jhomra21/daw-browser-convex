@@ -27,6 +27,7 @@ const toolbar: TransportControlsProps = {
     onAddGroupTrack: record("tracks:add-group"),
     onAddInstrumentTrack: record("tracks:add-instrument"),
   },
+  midiMapMode: { onToggle: record("midi-map-mode:toggle") },
   timeline: {
     bpm: 120,
     onChangeBpm: () => {},

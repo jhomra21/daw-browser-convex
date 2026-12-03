@@ -3,7 +3,7 @@ import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observ
 import { type Component, Show, Loading, createEffect, lazy } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import type { AudioEngine, EngineDisposition, SpectrumFrame } from '@daw-browser/audio-engine/audio-engine'
-import { isLocalId, type AutomationEnvelope, type AutomationTargetDeviceInstance, type SpectrumSettings, type TrackInstrumentParams } from '@daw-browser/shared'
+import { isLocalId, type AutomationEnvelope, type SpectrumSettings, type TrackInstrumentParams } from '@daw-browser/shared'
 import { ExportProvider } from '~/context/export'
 import ExportProgressOverlay from '~/components/export/ExportProgressOverlay'
 import MidiClipEditor from '~/components/midi/MidiClipEditor'
@@ -121,7 +121,6 @@ export type TimelinePanelsProps = {
     bpm: number
     gridDenominator: number
     trackId?: Track['id']
-    effectInstancesByOwnerKey: Record<string, AutomationTargetDeviceInstance[]>
     userId?: string
     projectId?: string
     canWriteClip: (clipId: string) => boolean
@@ -304,11 +303,6 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
               onNotesEdited={panels().midiClipPanel.onNotesEdited}
               onNoteDragStateChange={panels().midiClipPanel.onNoteDragStateChange}
               trackId={panels().midiClipPanel.trackId}
-              effectInstances={
-                panels().midiClipPanel.trackId
-                  ? panels().midiClipPanel.effectInstancesByOwnerKey[panels().midiClipPanel.trackId ?? '']
-                  : undefined
-              }
             />
           </TimelineBottomPanelShell>
         )}

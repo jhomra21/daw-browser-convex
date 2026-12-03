@@ -10,23 +10,25 @@ import {
   type PortableFrameScheduleAdapterInput,
 } from '~/lib/portable-frame-schedule'
 import type { LoopTransport } from '@daw-browser/audio-engine/loop-frame-schedule'
+import { instrumentIdentities } from '@daw-browser/audio-engine/instrument-automation'
 
 const compilePortableLiveFrameSchedule = (
   snapshot: LivePlaybackSnapshot,
-  input: Omit<PortableFrameScheduleAdapterInput, 'revision' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'arpeggiators'>,
+  input: Omit<PortableFrameScheduleAdapterInput, 'revision' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'arpeggiators'>,
 ) => compilePortableFrameSchedule({
   ...input,
   revision: snapshot.revision,
   bpm: snapshot.bpm,
   tracks: snapshot.tracks,
   automationEnvelopes: snapshot.mixer.automationEnvelopes,
+  instruments: instrumentIdentities(snapshot.mixer.fx.trackFx),
   arpeggiators: new Map(Object.entries(snapshot.mixer.fx.trackFx ?? {}).map(([trackId, fx]) => [trackId, fx.arp])),
   loop: snapshot.transport,
 })
 
 type PortableLiveSessionAdapterInput = Omit<
   PortableFrameScheduleAdapterInput,
-  'revision' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'arpeggiators'
+  'revision' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'arpeggiators'
 > & {
   assetRegistry: PortableAssetRegistryInput
   preparedStretchAssets?: ReadonlyMap<string, PortablePreparedStretchAsset | PortablePagedStretchAsset>

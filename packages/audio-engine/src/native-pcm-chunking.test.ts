@@ -153,6 +153,7 @@ test('rejects oversized instrument-owned PCM because state has one asset identit
     kind: 'granular',
     voiceCapacity: 2,
     outputLayout: 'stereo',
+    parameterTargets: [],
     assetId: 'source',
     seed: 1,
     maxGrains: 1,

@@ -634,6 +634,12 @@ struct InstrumentConfiguration {
   daw_audio_granular_state granular{};
 };
 
+// A sampler's output lanes: they scale and shift every zone, and belong to the running instrument, not to its published state.
+struct SamplerOutput {
+  float gain = 1.0F;
+  float pan = 0.0F;
+};
+
 // `synth`, `sampler`, `zones` and `granular` are what the instrument is set to (its
 // targets: a live event or a publish writes them). Render reads `applied`, which
 // moves toward them a little every frame, so a drag has no steps.
@@ -654,6 +660,8 @@ struct InstrumentNodeState {
   std::array<SampleVoice, kMaximumInstrumentVoices> sample_voices{};
   std::array<SampleVoice, kMaximumDyingVoices> dying_sample_voices{};
   daw_audio_granular_state granular{};
+  SamplerOutput output{};
+  SamplerOutput applied_output{};
   std::array<GranularGrain, DAW_AUDIO_CORE_MAX_GRANULAR_GRAINS> grains{};
   std::array<GranularVoice, kMaximumInstrumentVoices> granular_voices{};
   uint64_t granular_next_note_age = 1;
@@ -1307,7 +1315,9 @@ bool allocate_graph_stage_buffers(Core &core);
 void release_instrument_state(InstrumentNodeState &instrument);
 void clear_instrument_state(InstrumentNodeState &instrument);
 void advance_applied(const Core &core, InstrumentNodeState &instrument, uint32_t kind);
-bool set_synth_parameter(daw_audio_synth_state &synth, uint32_t target, float value);
+bool known_instrument_parameter(uint32_t kind, uint32_t target);
+bool instrument_parameter_accepts(uint32_t kind, uint32_t target, float value);
+bool set_instrument_parameter(InstrumentNodeState &instrument, uint32_t kind, uint32_t target, float value);
 void render_instrument_frame(
   InstrumentNodeState &instrument,
   const daw_audio_instrument_state_descriptor &descriptor,
@@ -1328,6 +1338,7 @@ void render_granular_instrument_frame(
   float *right_output);
 bool apply_granular_instrument_event(
   InstrumentNodeState &instrument,
+  const daw_audio_instrument_state_descriptor &descriptor,
   const daw_audio_instrument_event &event);
 bool apply_sample_instrument_event(
   Core &core,
@@ -1835,6 +1846,18 @@ inline void set_instrument_targets(InstrumentNodeState &runtime, const Instrumen
   runtime.sampler = configuration.sampler;
   runtime.zones = configuration.zones;
   runtime.granular = configuration.granular;
+}
+
+// A new transport epoch drops what lanes set: every instrument's parameter targets return to its published configuration
+// (the knob values) and the Sampler's output lanes to unity and centre. Applied values slew back; a lane sets them again.
+inline void restore_instrument_targets(Core &core) {
+  const GraphRevision &graph = *core.published_graph;
+  for (uint32_t index = 0; index < graph.node_count; ++index) {
+    if (graph.nodes[index].kind != DAW_AUDIO_GRAPH_NODE_INSTRUMENT) continue;
+    InstrumentNodeState &runtime = published_instrument(core, index);
+    set_instrument_targets(runtime, (*core.published_instrument_configs)[index]);
+    runtime.output = {};
+  }
 }
 
 // An instrument that is set up (not edited) applies what it is set to from its first

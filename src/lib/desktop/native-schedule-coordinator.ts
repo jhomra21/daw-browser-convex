@@ -17,6 +17,7 @@ import {
   nativeProcessorAutomationEventsWithRampEnds,
   sliceNativeProcessorAutomationEvents,
 } from "~/lib/desktop/native-processor-automation"
+import { instrumentIdentities } from "@daw-browser/audio-engine/instrument-automation"
 import { projectPortableClipEvents } from "@daw-browser/audio-engine/portable-clip-projector"
 import {
   chunkNativeSourceEvents,
@@ -469,6 +470,7 @@ const buildNativeScheduleCoordinator = (input: {
     bpm: input.snapshot.bpm,
     tracks: input.snapshot.tracks,
     automationEnvelopes: input.snapshot.mixer.automationEnvelopes,
+    instruments: instrumentIdentities(input.snapshot.mixer.fx.trackFx),
     arpeggiators,
   })
 
@@ -638,7 +640,7 @@ const buildNativeScheduleCoordinator = (input: {
       }
 
       const scheduledEvents = schedule.events
-        .filter((event) => event.type === "note-on" || event.type === "note-off" || event.type === "instrument-expression")
+        .filter((event) => event.type === "note-on" || event.type === "note-off" || event.type === "instrument-expression" || event.type === "instrument-parameter")
         .toSorted((left, right) => (
           left.frame - right.frame
             || eventPriorityAtFrame(left) - eventPriorityAtFrame(right)
@@ -646,6 +648,21 @@ const buildNativeScheduleCoordinator = (input: {
         ))
 
       for (const event of scheduledEvents) {
+        if (event.type === "instrument-parameter") {
+          instrumentEvents.push({
+            nodeId: event.target.trackId,
+            noteId: 0,
+            sequence: nextSequence + instrumentEvents.length,
+            frameOffset: event.frame,
+            type: "parameter",
+            channel: 0,
+            note: event.parameterTarget,
+            value: event.value,
+          })
+          instrumentEventKeys.push("")
+          continue
+        }
+
         const noteKey = loop
           ? `${slice.iteration}\u0000${event.target.trackId}\u0000${event.noteId}`
           : `${event.target.trackId}\u0000${event.noteId}`

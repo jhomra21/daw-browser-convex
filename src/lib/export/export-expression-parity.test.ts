@@ -32,7 +32,7 @@ const sine: SynthParamsUpdate = { filter: { enabled: false }, ampEnvelope: { att
 const playback = (tracks: RuntimeTrack[], endSec: number, originSec = 0) => compilePortableFrameSchedule({
   revision: 1, transportEpoch: 1, sampleRateHz, bpm,
   timeOrigin: { timelineSec: originSec, frame: Math.round(originSec * sampleRateHz) },
-  rangeEndSec: endSec, tracks, automationEnvelopes: [], arpeggiators: new Map(), stableNoteIds: true,
+  rangeEndSec: endSec, tracks, automationEnvelopes: [], instruments: new Map(), arpeggiators: new Map(), stableNoteIds: true,
 }).events
 
 const exported = (tracks: RuntimeTrack[], startSec: number, endSec: number) => compileExportNoteEvents({ tracks, fx, bpm, sampleRateHz, startSec, endSec })

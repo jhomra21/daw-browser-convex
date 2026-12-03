@@ -8,6 +8,7 @@ import {
   type PortableSchedulePayload,
 } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import { compilePortableAutomationEvents } from '@daw-browser/audio-engine/portable-automation-schedule'
+import type { InstrumentIdentity } from '@daw-browser/audio-engine/instrument-automation'
 import { getScheduledMidiEvents } from '@daw-browser/audio-engine/audio-scheduling'
 import { resolveTrackMidiExpressionSchedule } from '@daw-browser/audio-engine/midi-expression-scheduling'
 import { compileClipInstrumentExpression, type ExpressionNote, type InstrumentExpressionEvent } from '@daw-browser/audio-engine/midi-instrument-expression'
@@ -29,6 +30,8 @@ export type PortableFrameScheduleAdapterInput = {
   rangeEndSec: number
   tracks: readonly RuntimeTrack[]
   automationEnvelopes: readonly AutomationEnvelope[]
+  /** The instrument each track plays now: an instrument lane reaches the core only while its track still plays its instrument. */
+  instruments: ReadonlyMap<string, InstrumentIdentity>
   arpeggiators: ReadonlyMap<string, ArpParams | undefined>
   stableNoteIds?: boolean
   eventRangeStartSec?: number
@@ -111,9 +114,10 @@ const compileSinglePortableFrameSchedule = (
     playheadSec: input.timeOrigin.timelineSec,
     startLimitSec: input.eventRangeStartSec ?? input.timeOrigin.timelineSec,
     endLimitSec: input.rangeEndSec,
+    sampleRateHz: input.sampleRateHz,
   }
 
-  for (const { timelineSec, payload } of compilePortableAutomationEvents(input.automationEnvelopes, window)) {
+  for (const { timelineSec, payload } of compilePortableAutomationEvents(input.automationEnvelopes, window, input.instruments)) {
     append(timelineSec, payload)
   }
 
@@ -362,7 +366,7 @@ export const compilePortableFrameScheduleWindow = (
  */
 export const createPortableFrameScheduleWindowCompiler = (
   input: Pick<PortableFrameScheduleAdapterInput,
-    'revision' | 'transportEpoch' | 'sampleRateHz' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'arpeggiators'>,
+    'revision' | 'transportEpoch' | 'sampleRateHz' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'arpeggiators'>,
 ) => {
   const clips = new Map<RuntimeTrack['clips'][number], PreparedMidiClip>()
   const expressionTracks = new Set<RuntimeTrack>()

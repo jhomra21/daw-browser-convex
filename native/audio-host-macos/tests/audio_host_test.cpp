@@ -230,7 +230,7 @@ std::vector<std::uint8_t> GraphSnapshot(
     AppendLeU32(payload, 0);
     AppendLeU32(payload, native_node_latency > 0 ? 0 : id == 2 ? native_node_latency : 0);
     if (native_node_latency > 0) AppendLeU32(payload, id == 2 ? native_node_latency : 0);
-    for (std::size_t field = 0; field < 20; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 36; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);
@@ -300,7 +300,7 @@ std::vector<std::uint8_t> RoutedGraphSnapshot(
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, bus);
-    for (std::size_t field = 0; field < 21; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 37; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);
@@ -1036,7 +1036,7 @@ std::vector<std::uint8_t> SidechainCompressorGraph(
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, DAW_AUDIO_GRAPH_LAYOUT_STEREO);
     AppendLeU32(payload, 0);
-    for (std::size_t field = 0; field < 21; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 37; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);
@@ -1405,9 +1405,9 @@ void TestCheckpoint4ObservationHandoff(const char mode) {
   auto candidate = GraphSnapshot(2, 0.01F);
   if (mode == 'b' || mode == 'e') {
     WriteLeU32(candidate, 12 + 24, 9); // Replace source ID and its edge reference.
-    WriteLeU32(candidate, 12 + 24 + 264 + 8, 9);
+    WriteLeU32(candidate, 12 + 24 + 392 + 8, 9);
   } else {
-    std::swap_ranges(candidate.begin() + 36, candidate.begin() + 168, candidate.begin() + 168);
+    std::swap_ranges(candidate.begin() + 36, candidate.begin() + 232, candidate.begin() + 232);
   }
   if (mode == 'd') {
     render();
@@ -1901,7 +1901,7 @@ void TestSharedInstrumentResidency() {
   UploadInstrument(host, 1, SampleInstrumentPcm());
   auto graph = FanInGraphSnapshot(1, {{1, 0}, {2, 0}});
   for (const unsigned index : {1, 2}) {
-    const auto node = 12 + 24 + index * 132;
+    const auto node = 12 + 24 + index * 196;
     WriteLeU32(graph, node + 8, 2);
     WriteLeU32(graph, node + 28, DAW_AUDIO_INSTRUMENT_KIND_GRANULAR);
     WriteLeU32(graph, node + 32, 1);
@@ -2021,7 +2021,7 @@ void TestInstrumentResidencyReplacementCapacityRollback() {
   const auto graph = [](const unsigned revision) {
     auto bytes = FanInGraphSnapshot(revision, {{1, 0}, {2, 0}});
     for (const unsigned index : {1, 2}) {
-      const auto node = 12 + 24 + index * 132;
+      const auto node = 12 + 24 + index * 196;
       WriteLeU32(bytes, node + 8, 2);
       WriteLeU32(bytes, node + 28, DAW_AUDIO_INSTRUMENT_KIND_GRANULAR);
       WriteLeU32(bytes, node + 32, 1);
@@ -2100,7 +2100,7 @@ void MeasureInstrumentValidation() {
   for (unsigned node = 1; node <= 63; ++node) nodes.emplace_back(node, 0);
   auto graph = FanInGraphSnapshot(1, nodes);
   for (unsigned index = 1; index <= 63; ++index) {
-    const auto offset = 12 + 24 + index * 132;
+    const auto offset = 12 + 24 + index * 196;
     WriteLeU32(graph, offset + 8, 2); // Portable graph envelope instrument kind.
     WriteLeU32(graph, offset + 28, DAW_AUDIO_INSTRUMENT_KIND_SAMPLER);
     WriteLeU32(graph, offset + 32, 1);
@@ -2986,8 +2986,8 @@ void TestInstrumentRejectionBurstRendersValidSubset() {
     .max_frames_per_block = 128, .channel_count = 2, .revision = 1}));
   auto graph = EmptyGranularGraphSnapshot(1);
   const auto source_graph = GraphSnapshot(1, 1.0F);
-  constexpr std::size_t nodes_end = 36 + 2 * 132;
-  std::vector<std::uint8_t> source(source_graph.begin() + 36, source_graph.begin() + 168);
+  constexpr std::size_t nodes_end = 36 + 2 * 196;
+  std::vector<std::uint8_t> source(source_graph.begin() + 36, source_graph.begin() + 232);
   WriteLeU32(source, 0, 3);
   graph.insert(graph.begin() + nodes_end, source.begin(), source.end());
   std::vector<std::uint8_t> edge(source_graph.begin() + nodes_end, source_graph.end());
@@ -3196,6 +3196,138 @@ void TestInstrumentAdmissionAndVoiceStealing() {
   host.Stop();
 }
 
+// A lane's parameter set travels the scheduled window path (note-on at frame 0, one set at frame 4800) into the callback's core.
+// Each kind renders twice, with and without the set: the first sample that differs must be the set's own frame.
+constexpr std::uint32_t kLaneSetFrame = 4800;
+constexpr std::uint32_t kLaneRenderFrames = 12032; // 94 blocks of 128
+
+struct LaneRender {
+  std::vector<float> left;
+  bool accepted = false;
+};
+
+// `restart` stops the transport after the render and plays the same note again in a new epoch with no set: what the lane moved must be back.
+LaneRender RenderInstrumentLane(const std::uint32_t kind, const std::uint32_t target, const float value, const bool with_set, const bool restart = false) {
+  using namespace daw::audio_host_macos;
+  constexpr std::size_t instrument_offset = 64;
+  auto graph = kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH ? InstrumentGraphSnapshot(1) : SampleInstrumentGraph(1, kind);
+  std::vector<std::uint32_t> declared;
+  const std::uint32_t last_target = kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH ? 24 : kind == DAW_AUDIO_INSTRUMENT_KIND_SAMPLER ? 14 : 18;
+  for (std::uint32_t candidate = 1; candidate <= last_target; ++candidate)
+    if (kind != DAW_AUDIO_INSTRUMENT_KIND_SYNTH || candidate != 9) declared.push_back(candidate); // Synth 9 is retired.
+  WriteLeU32(graph, instrument_offset + 12, static_cast<std::uint32_t>(declared.size()));
+  for (std::size_t slot = 0; slot < declared.size(); ++slot) WriteLeU32(graph, instrument_offset + 16 + slot * 4, declared[slot]);
+  AudioHost host;
+  assert(host.Configure({.device_uid = "diagnostic", .sample_rate_hz = 48000,
+    .max_frames_per_block = 128, .channel_count = 2, .revision = 1}));
+  assert(host.PrepareGraphRevision(1, graph).code == GraphRevisionStatusCode::kPrepared);
+  if (kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
+    assert(host.ConfigureInstrumentStates(PackedSynthStatePayload(0.5F)));
+  } else {
+    UploadInstrument(host, 1, SampleInstrumentPcm());
+    assert(host.ConfigureInstrumentStates(SampleInstrumentPayload(kind, 1, false, 0.5F, 0.F)));
+  }
+  assert(host.PublishGraphRevision(1).code == GraphRevisionStatusCode::kPublished
+    || host.InspectGraphRevision(1).code == GraphRevisionStatusCode::kPublished);
+  assert(host.SetTransport(1, false, 0));
+  auto window = ScheduleInstrumentWindow(1, 1, 1, 0, kLaneRenderFrames, 0, 1, true, with_set ? 2 : 1);
+  // Records of 48 bytes follow the 72-byte window header: the note-on is the first, the set the second.
+  WriteLeU32(window, 72 + 40, 60);
+  const float velocity = 0.8F;
+  std::memcpy(window.data() + 72 + 44, &velocity, sizeof(velocity));
+  if (with_set) {
+    constexpr std::size_t record = 72 + 48;
+    WriteLeU32(window, record + 28, kLaneSetFrame);
+    WriteLeU32(window, record + 32, DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER);
+    WriteLeU32(window, record + 40, target);
+    std::memcpy(window.data() + record + 44, &value, sizeof(value));
+  }
+  LaneRender result;
+  result.accepted = host.QueueScheduleWindow(window);
+  if (!result.accepted) return result;
+  assert(host.StartOffline());
+  assert(host.SetTransport(1, true, 0));
+  std::array<float, 128> silence{}, left{}, right{};
+  const std::array<const float*, 2> input{silence.data(), silence.data()};
+  const std::array<float*, 2> output{left.data(), right.data()};
+  for (std::uint32_t frame = 0; frame < kLaneRenderFrames; frame += 128) {
+    assert(host.ProcessPlanar(input, output, 128));
+    result.left.insert(result.left.end(), left.begin(), left.end());
+  }
+  if (restart) {
+    assert(host.SetTransport(2, false, 0));
+    assert(host.SetTransport(2, true, 0));
+    auto again = UrgentTransportRelease(2);
+    WriteLeU32(again, 36, static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn));
+    WriteLeU32(again, 44, 60);
+    std::memcpy(again.data() + 48, &velocity, sizeof(velocity));
+    assert(host.QueueInstrumentEvents(again));
+    result.left.clear();
+    for (std::uint32_t frame = 0; frame < kLaneRenderFrames; frame += 128) {
+      assert(host.ProcessPlanar(input, output, 128));
+      result.left.insert(result.left.end(), left.begin(), left.end());
+    }
+  }
+  assert(host.diagnostics().rejected_blocks == 0);
+  host.Stop();
+  return result;
+}
+
+double LaneRms(const std::vector<float>& signal, const std::size_t from, const std::size_t to) {
+  double sum = 0;
+  for (std::size_t frame = from; frame < to; ++frame) sum += static_cast<double>(signal[frame]) * signal[frame];
+  return std::sqrt(sum / static_cast<double>(to - from));
+}
+
+void AssertLaneReachesCore(const char* name, const std::uint32_t kind, const std::uint32_t target, const float value,
+  const double expected_ratio, const double tolerance) {
+  const auto set = RenderInstrumentLane(kind, target, value, true);
+  const auto reference = RenderInstrumentLane(kind, target, value, false);
+  assert(set.accepted && reference.accepted);
+  assert(set.left.size() == kLaneRenderFrames && reference.left.size() == kLaneRenderFrames);
+  std::size_t first = 0;
+  while (first < kLaneRenderFrames && set.left[first] == reference.left[first]) ++first;
+  const auto ratio = LaneRms(set.left, 9000, 11500) / LaneRms(reference.left, 9000, 11500);
+  std::fprintf(stderr, "native lane %s: target %u value %g first changed frame %zu (set at %u) level ratio %.4f (expected %.4f)\n",
+    name, target, static_cast<double>(value), first, kLaneSetFrame, ratio, expected_ratio);
+  assert(first >= kLaneSetFrame && first < kLaneSetFrame + 128);
+  assert(std::abs(ratio - expected_ratio) <= tolerance);
+  assert(LaneRms(set.left, 1000, 4000) == LaneRms(reference.left, 1000, 4000));
+}
+
+// The lane's value is gone with the epoch it was set in: the note played after a restart renders as on an instrument no lane touched.
+void AssertRestartReturnsToTheKnob(const char* name, const std::uint32_t kind, const std::uint32_t target, const float value) {
+  const auto moved = RenderInstrumentLane(kind, target, value, true, true);
+  const auto reference = RenderInstrumentLane(kind, target, value, false, true);
+  assert(moved.accepted && reference.accepted);
+  std::size_t first = 0;
+  while (first < kLaneRenderFrames && moved.left[first] == reference.left[first]) ++first;
+  const auto ratio = LaneRms(moved.left, 4000, 11000) / LaneRms(reference.left, 4000, 11000);
+  std::fprintf(stderr, "native restart %s: target %u value %g, level after the restart over a never-automated render %.6f, first differing frame %zu of %u\n",
+    name, target, static_cast<double>(value), ratio, first, kLaneRenderFrames);
+  assert(std::abs(ratio - 1.0) < 1e-4);
+}
+
+void TestInstrumentLaneRestartReturnsToTheKnob() {
+  AssertRestartReturnsToTheKnob("synth cutoff", DAW_AUDIO_INSTRUMENT_KIND_SYNTH, DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ, 120.F);
+  AssertRestartReturnsToTheKnob("synth gain", DAW_AUDIO_INSTRUMENT_KIND_SYNTH, DAW_AUDIO_SYNTH_PARAMETER_OUTPUT_GAIN, 0.25F);
+  AssertRestartReturnsToTheKnob("sampler volume", DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 1, 0.25F);
+  AssertRestartReturnsToTheKnob("sampler pan", DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 2, 1.F);
+  AssertRestartReturnsToTheKnob("granular volume", DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 8, -12.F);
+  AssertRestartReturnsToTheKnob("granular position", DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 3, 0.1F);
+}
+
+void TestInstrumentLaneSetsReachEveryKind() {
+  AssertLaneReachesCore("synth cutoff", DAW_AUDIO_INSTRUMENT_KIND_SYNTH, DAW_AUDIO_SYNTH_PARAMETER_FILTER_CUTOFF_HZ, 120.F, 0.3347, 0.01);
+  AssertLaneReachesCore("sampler volume", DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 1, 0.5F, 0.5, 0.01);
+  AssertLaneReachesCore("granular volume", DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 8, -12.F, 0.2512, 0.02);
+  // A target the kind does not have, or a value outside its range, is refused with its window.
+  assert(!RenderInstrumentLane(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 15, 0.5F, true).accepted);
+  assert(!RenderInstrumentLane(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, 1, 99.F, true).accepted);
+  assert(!RenderInstrumentLane(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, 19, 0.5F, true).accepted);
+  assert(!RenderInstrumentLane(DAW_AUDIO_INSTRUMENT_KIND_SYNTH, 25, 0.5F, true).accepted);
+}
+
 void TestLargeFinalScheduleWindowUsesPersistentStaging() {
   daw::audio_host_macos::AudioHost host;
   assert(host.Configure({
@@ -3385,27 +3517,27 @@ void TestKeepLatencyDiagnosticReply() {
   std::vector<std::uint8_t> payload(original.begin() + 12, original.begin() + 36);
   payload[0] = DAW_AUDIO_CORE_NATIVE_GRAPH_ENVELOPE_VERSION_KEEP_LATENCY;
   for (std::size_t node = 0; node < 5; ++node) {
-    const auto begin = original.begin() + 36 + node * 132;
+    const auto begin = original.begin() + 36 + node * 196;
     payload.insert(payload.end(), begin, begin + 28);
     if (node == 4) payload[payload.size() - 3] = 8;  // 2048 intrinsic frames.
     AppendLeU32(payload, 0);
     AppendLeU32(payload, node == 1 ? 1 : 0);     // Keep Latency.
-    payload.insert(payload.end(), begin + 28, begin + 132);
+    payload.insert(payload.end(), begin + 28, begin + 196);
   }
-  payload.insert(payload.end(), original.begin() + 36 + 5 * 132, original.end());
+  payload.insert(payload.end(), original.begin() + 36 + 5 * 196, original.end());
   // Ordinary graph PDC for the short branch, before Keep Latency policy.
-  const auto delay_offset = 24 + 5 * 140 + 4 * 48 + 44;
+  const auto delay_offset = 24 + 5 * 204 + 4 * 48 + 44;
   payload[delay_offset + 1] = 8;  // 2048 little-endian.
   std::vector<std::uint8_t> graph;
   AppendBeU64(graph, 2);
   AppendBeU32(graph, static_cast<std::uint32_t>(payload.size()));
   graph.insert(graph.end(), payload.begin(), payload.end());
-  graph[36 + 3 * 140 + 8] = 3;  // Mixer wire kind, not a source.
-  graph[36 + 4 * 140 + 8] = 3;
+  graph[36 + 3 * 204 + 8] = 3;  // Mixer wire kind, not a source.
+  graph[36 + 4 * 204 + 8] = 3;
   auto initial = graph;
   initial[7] = 1;   // Framed revision.
   initial[16] = 1;  // Graph envelope revision.
-  initial[36 + 140 + 32] = 0;
+  initial[36 + 204 + 32] = 0;
   assert(host.PrepareAndPublishGraph(1, initial));
   assert(host.SetTransport(1, false, 0));
   assert(host.StartDiagnosticMode());
@@ -6830,7 +6962,7 @@ std::vector<std::uint8_t> Graph(const std::uint32_t revision, const std::array<s
     AppendLeU32(payload, 0);
     AppendLeU32(payload, 0);
     AppendLeU32(payload, latency);
-    for (std::size_t field = 0; field < 20; ++field) AppendLeU32(payload, 0);
+    for (std::size_t field = 0; field < 36; ++field) AppendLeU32(payload, 0);
     AppendLeU64(payload, 0);
     AppendLeFloat(payload, 0.0F);
     AppendLeFloat(payload, 0.0F);
@@ -7256,6 +7388,8 @@ int main(const int argc, const char* const argv[]) {
     return 0;
   }
   TestScheduledInstrumentAdmission();
+  TestInstrumentLaneSetsReachEveryKind();
+  TestInstrumentLaneRestartReturnsToTheKnob();
   for (const auto kind : {DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK,
     DAW_AUDIO_INSTRUMENT_KIND_GRANULAR}) TestPagedInstrumentOutput(kind, 0.98F, 1, true);
   TestInstrumentRejectionBurstRendersValidSubset();

@@ -429,6 +429,13 @@ export const compileNativeOfflineRenderPlan = (input: {
       }]
     }
 
+    if (event.type === 'instrument-parameter') {
+      return [{
+        nodeId: event.target.trackId, noteId: 0, sequence: event.sequence, frameOffset: event.frame,
+        type: 'parameter', channel: 0, note: event.parameterTarget, value: event.value,
+      }]
+    }
+
     if (event.type !== 'note-on' && event.type !== 'note-off') return []
 
     return [{

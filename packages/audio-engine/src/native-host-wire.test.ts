@@ -319,7 +319,7 @@ test("serializes empty sampled instruments without staged assets", () => {
   }
 
   const bytes = serializeNativeInstrumentStates([
-    { nodeId: "sampler", state: { ...base, kind: "sampler" } },
+    { nodeId: "sampler", state: { ...base, kind: "sampler", parameterTargets: [] } },
     { nodeId: "drums", state: { ...base, kind: "drum-rack" } },
     {
       nodeId: "granular",
@@ -328,6 +328,7 @@ test("serializes empty sampled instruments without staged assets", () => {
         kind: "granular",
         voiceCapacity: 2,
         outputLayout: "stereo",
+        parameterTargets: [],
         assetId: "",
         seed: 1,
         maxGrains: 2,
@@ -428,7 +429,7 @@ test("prefixes each native graph envelope with a big-endian revision and payload
   const keptView = new DataView(kept.buffer)
   expect(keptView.getUint32(12, true)).toBe(5)
   expect(keptView.getUint32(12 + 24 + 32, true)).toBe(1)
-  expect(keptView.getUint32(12 + 24 + 140 + 32, true)).toBe(0)
+  expect(keptView.getUint32(12 + 24 + 204 + 32, true)).toBe(0)
   expect(keptView.getUint32(8, false)).toBe(kept.byteLength - 12)
   // The native flag cannot leak into the portable/browser descriptor.
   expect(new DataView(encodePortableGraphEnvelope(snapshot).buffer).getUint32(0, true)).toBe(3)
@@ -495,10 +496,10 @@ test("keeps portable playback sources off the live input buses", () => {
   // The worklet's live input carries the recording microphone; a source reading
   // it would play the microphone into the mix.
   for (let index = 0; index < sourceNodes.length; index += 1) {
-    expect(view.getUint32(24 + index * 132 + 20, true)).toBe(0xffff_ffff)
+    expect(view.getUint32(24 + index * 196 + 20, true)).toBe(0xffff_ffff)
   }
 
-  expect(view.getUint32(24 + sourceNodes.length * 132 + 20, true)).toBe(0)
+  expect(view.getUint32(24 + sourceNodes.length * 196 + 20, true)).toBe(0)
 })
 
 test("serializes native playback sources as disconnected after the native frame header", () => {
@@ -538,7 +539,7 @@ test("serializes native playback sources as disconnected after the native frame 
   const view = new DataView(bytes.buffer)
 
   for (let index = 0; index < sourceNodes.length; index += 1) {
-    expect(view.getUint32(12 + 24 + index * 132 + 20, true)).toBe(0xffff_ffff)
+    expect(view.getUint32(12 + 24 + index * 196 + 20, true)).toBe(0xffff_ffff)
   }
 })
 
@@ -657,10 +658,10 @@ test("addresses a sidechain edge's target processor by its instance id in every 
     ],
   }
 
-  // The envelope is nodes of 132 bytes after a 24-byte header, then 48-byte edges; the target is the edge's fourth word.
+  // The envelope is nodes of 196 bytes after a 24-byte header, then 48-byte edges; the target is the edge's fourth word.
   const sidechainTarget = (envelope: Uint8Array) => {
     const view = new DataView(envelope.buffer, envelope.byteOffset, envelope.byteLength)
-    const sidechainEdge = 24 + 3 * 132 + 48
+    const sidechainEdge = 24 + 3 * 196 + 48
 
     expect(view.getUint32(sidechainEdge + 40, true)).toBe(1)
 

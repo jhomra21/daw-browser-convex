@@ -380,7 +380,7 @@ const graph = (
     return total + 48 + state.byteLength + (processor.parameterTargets?.length ?? 4) * 4
   }, 0)
 
-  const bytes = 24 + nodes.length * 132 + edges.length * 48 + processorBytes
+  const bytes = 24 + nodes.length * 196 + edges.length * 48 + processorBytes
   const output = new Uint8Array(bytes)
   const view = new DataView(output.buffer)
   view.setUint32(0, graphVersion, true)
@@ -409,10 +409,10 @@ const graph = (
       }
     }
 
-    view.setBigUint64(offset + 108, node.id + 100n, true)
-    view.setFloat32(offset + 116, 1, true)
-    view.setFloat32(offset + 120, 0, true)
-    offset += 132
+    view.setBigUint64(offset + 172, node.id + 100n, true)
+    view.setFloat32(offset + 180, 1, true)
+    view.setFloat32(offset + 184, 0, true)
+    offset += 196
   }
 
   for (const edge of edges) {
@@ -591,90 +591,66 @@ const sampleAsset = (generation: number, operation: 'install' | 'replace', data:
   planes: [new Float32Array(data)],
 })
 
-const sampleInstrumentState = (kind: 'sampler' | 'drum-rack', note: number, loop: boolean): AudioCoreInstrumentState => ({
-  version: 1,
-  kind,
-  voiceCapacity: 2,
-  outputLayout: 'stereo',
-  ampAttackMs: 0,
-  ampDecayMs: 0,
-  ampSustain: 1,
-  ampReleaseMs: 1,
-  filterEnabled: false,
-  filterMode: 'lowpass',
-  filterCutoffHz: 20_000,
-  filterResonance: 0.7,
-  filterEnvelopeAmount: 0,
-  filterAttackMs: 0,
-  filterDecayMs: 0,
-  filterSustain: 0,
-  filterReleaseMs: 0,
-  lfoEnabled: false,
-  lfoRateHz: 1,
-  lfoPitchCents: 0,
-  lfoFilterHz: 0,
-  lfoAmplitude: 0,
-  lfoPan: 0,
-  retrigger: true,
-  interpolation: 'normal',
-  zones: [{
-    assetId: 'fixture:1:1',
-    keyLow: note,
-    keyHigh: note,
-    velocityLow: 1,
-    velocityHigh: 127,
-    rootNote: note,
-    tuneCents: 0,
-    gain: 1,
-    pan: 0,
-    roundRobinGroup: 0,
-    roundRobinIndex: 0,
-    playbackMode: loop ? 'forward-loop' : 'one-shot',
-    startFrame: 0,
-    endFrame: 4,
-    loopStartFrame: loop ? 1 : 0,
-    loopEndFrame: loop ? 4 : 0,
-    crossfadeFrameCount: 0,
-    chokeGroup: kind === 'drum-rack' ? 1 : 0,
-    envelopeMode: 'gate',
-  }],
-})
-
 type SampleInstrumentState = AudioCoreSamplerState | AudioCoreDrumRackState
 
 const sampleState = (
   kind: SampleInstrumentState['kind'],
   zones: readonly AudioCoreSampleZone[],
   overrides: Partial<Omit<SampleInstrumentState, 'kind' | 'zones'>> = {},
-): SampleInstrumentState => ({
-  version: 1,
-  kind,
-  voiceCapacity: 2,
-  outputLayout: 'stereo',
-  ampAttackMs: 0,
-  ampDecayMs: 0,
-  ampSustain: 1,
-  ampReleaseMs: 1,
-  filterEnabled: false,
-  filterMode: 'lowpass',
-  filterCutoffHz: 20_000,
-  filterResonance: 0.7,
-  filterEnvelopeAmount: 0,
-  filterAttackMs: 0,
-  filterDecayMs: 0,
-  filterSustain: 0,
-  filterReleaseMs: 0,
-  lfoEnabled: false,
-  lfoRateHz: 1,
-  lfoPitchCents: 0,
-  lfoFilterHz: 0,
-  lfoAmplitude: 0,
-  lfoPan: 0,
-  retrigger: true,
-  interpolation: 'normal',
-  ...overrides,
-  zones,
-})
+): SampleInstrumentState => {
+  const state = {
+    version: 1,
+    voiceCapacity: 2,
+    outputLayout: 'stereo',
+    ampAttackMs: 0,
+    ampDecayMs: 0,
+    ampSustain: 1,
+    ampReleaseMs: 1,
+    filterEnabled: false,
+    filterMode: 'lowpass',
+    filterCutoffHz: 20_000,
+    filterResonance: 0.7,
+    filterEnvelopeAmount: 0,
+    filterAttackMs: 0,
+    filterDecayMs: 0,
+    filterSustain: 0,
+    filterReleaseMs: 0,
+    lfoEnabled: false,
+    lfoRateHz: 1,
+    lfoPitchCents: 0,
+    lfoFilterHz: 0,
+    lfoAmplitude: 0,
+    lfoPan: 0,
+    retrigger: true,
+    interpolation: 'normal',
+    ...overrides,
+    zones,
+  }
+
+  return kind === 'sampler' ? { ...state, kind, parameterTargets: [] } : { ...state, kind }
+}
+
+const sampleInstrumentState = (kind: 'sampler' | 'drum-rack', note: number, loop: boolean): AudioCoreInstrumentState => sampleState(kind, [{
+  assetId: 'fixture:1:1',
+  keyLow: note,
+  keyHigh: note,
+  velocityLow: 1,
+  velocityHigh: 127,
+  rootNote: note,
+  tuneCents: 0,
+  gain: 1,
+  pan: 0,
+  roundRobinGroup: 0,
+  roundRobinIndex: 0,
+  playbackMode: loop ? 'forward-loop' : 'one-shot',
+  startFrame: 0,
+  endFrame: 4,
+  loopStartFrame: loop ? 1 : 0,
+  loopEndFrame: loop ? 4 : 0,
+  crossfadeFrameCount: 0,
+  chokeGroup: kind === 'drum-rack' ? 1 : 0,
+  envelopeMode: 'gate',
+}])
 
 const sampleZone = (assetId: string, note: number, overrides: Partial<AudioCoreSampleZone> = {}): AudioCoreSampleZone => ({
   assetId,
@@ -3756,6 +3732,7 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
         kind: 'granular',
         voiceCapacity: 2,
         outputLayout: 'stereo',
+        parameterTargets: [],
         assetId: 'fixture:1:2',
         seed: 77,
         maxGrains: 2,
@@ -3793,6 +3770,7 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
         kind: 'granular',
         voiceCapacity: 2,
         outputLayout: 'stereo',
+        parameterTargets: [],
         assetId: 'fixture:1:1',
         seed: 77,
         maxGrains: 2,
@@ -3851,6 +3829,7 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
         kind: 'granular',
         voiceCapacity: 2,
         outputLayout: 'stereo',
+        parameterTargets: [],
         assetId: 'fixture:1:1',
         seed: 77,
         maxGrains: 2,

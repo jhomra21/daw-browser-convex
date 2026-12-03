@@ -14,7 +14,7 @@ export const wasmManifestPath = new URL('../../public/audio-core/daw-audio-core.
 
 const blockFrames = 128
 const processorInstanceId = 1
-const nodeBytes = 132
+const nodeBytes = 196
 const sourceBusOffset = 24 + 20
 const scratchBytes = 1 << 16
 

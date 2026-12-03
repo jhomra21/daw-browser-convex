@@ -104,6 +104,7 @@ test('granular instrument contract bounds immutable assets and grain state', () 
     kind: 'granular',
     voiceCapacity: 4,
     outputLayout: 'stereo',
+    parameterTargets: [],
     assetId: 'asset:7',
     seed: 77,
     maxGrains: 64,
@@ -125,9 +126,8 @@ test('granular instrument contract bounds immutable assets and grain state', () 
 })
 
 test('sample instrument codecs resolve asset identities only at the ABI boundary', () => {
-  const state = {
+  const base = {
     version: 1 as const,
-    kind: 'sampler' as const,
     voiceCapacity: 4,
     outputLayout: 'stereo' as const,
     ampAttackMs: 1,
@@ -158,13 +158,15 @@ test('sample instrument codecs resolve asset identities only at the ABI boundary
     }],
   }
 
+  const state = { ...base, kind: 'sampler' as const, parameterTargets: [] }
+
   expect(isAudioCoreSamplerInstrumentState(state)).toBe(true)
-  expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: [{ ...state.zones[0], keyHigh: 36, roundRobinGroup: 0 }] })).toBe(true)
-  expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack' })).toBe(false)
+  expect(isAudioCoreDrumRackState({ ...base, kind: 'drum-rack', zones: [{ ...base.zones[0], keyHigh: 36, roundRobinGroup: 0 }] })).toBe(true)
+  expect(isAudioCoreDrumRackState({ ...base, kind: 'drum-rack' })).toBe(false)
   // A rack holds a pad on each of the 128 notes; a Sampler stays at 32 zones.
-  const padZones = (count: number) => Array.from({ length: count }, (_, note) => ({ ...state.zones[0], keyLow: note % 128, keyHigh: note % 128, roundRobinGroup: 0 }))
-  expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: padZones(128) })).toBe(true)
-  expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: padZones(129) })).toBe(false)
+  const padZones = (count: number) => Array.from({ length: count }, (_, note) => ({ ...base.zones[0], keyLow: note % 128, keyHigh: note % 128, roundRobinGroup: 0 }))
+  expect(isAudioCoreDrumRackState({ ...base, kind: 'drum-rack', zones: padZones(128) })).toBe(true)
+  expect(isAudioCoreDrumRackState({ ...base, kind: 'drum-rack', zones: padZones(129) })).toBe(false)
   expect(isAudioCoreSamplerInstrumentState({ ...state, zones: padZones(32) })).toBe(true)
   expect(isAudioCoreSamplerInstrumentState({ ...state, zones: padZones(33) })).toBe(false)
   const binary = encodeAudioCoreInstrumentState(state, (assetId) => assetId === 'asset:1' ? 0x100000001n : 0n)
@@ -184,7 +186,7 @@ test('writes a zone envelope mode at byte 76 and accepts Trigger on one-shot zon
   }
 
   const sampler = (zones: readonly (typeof zone & { envelopeMode: 'trigger' | 'gate' } | { playbackMode: 'forward-loop'; loopEndFrame: number; envelopeMode: 'trigger' | 'gate' })[]) => ({
-    version: 1 as const, kind: 'sampler' as const, voiceCapacity: 1, outputLayout: 'stereo' as const,
+    version: 1 as const, kind: 'sampler' as const, voiceCapacity: 1, outputLayout: 'stereo' as const, parameterTargets: [],
     ampAttackMs: 0, ampDecayMs: 0, ampSustain: 1, ampReleaseMs: 0, filterEnabled: false, filterMode: 'lowpass' as const,
     filterCutoffHz: 20000, filterResonance: 0.7, filterEnvelopeAmount: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1,
     filterReleaseMs: 0, lfoEnabled: false, lfoRateHz: 1, lfoPitchCents: 0, lfoFilterHz: 0, lfoAmplitude: 0, lfoPan: 0,
@@ -207,6 +209,7 @@ test('accepts the shared minimum filter resonance and rejects values below it', 
     kind: 'sampler' as const,
     voiceCapacity: 1,
     outputLayout: 'stereo' as const,
+    parameterTargets: [],
     ampAttackMs: 0,
     ampDecayMs: 0,
     ampSustain: 1,
@@ -264,7 +267,7 @@ test('empty sampled instrument states use silent portable sentinels', () => {
     zones: [],
   }
 
-  const sampler = { ...base, kind: 'sampler' as const }
+  const sampler = { ...base, kind: 'sampler' as const, parameterTargets: [] }
   const drums = { ...base, kind: 'drum-rack' as const }
   expect(isAudioCoreSamplerInstrumentState(sampler)).toBe(true)
   expect(isAudioCoreDrumRackState(drums)).toBe(true)
@@ -280,6 +283,7 @@ test('empty sampled instrument states use silent portable sentinels', () => {
     kind: 'granular' as const,
     voiceCapacity: 2,
     outputLayout: 'stereo' as const,
+    parameterTargets: [],
     assetId: '',
     seed: 1,
     maxGrains: 2,

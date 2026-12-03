@@ -1,4 +1,4 @@
-import { encodeAudioCoreInstrumentState } from "../../audio-core-contract/src/index"
+import { audioCoreMaxInstrumentParameterTargets, encodeAudioCoreInstrumentState } from "../../audio-core-contract/src/index"
 import type {
   AudioAssetRef,
   AudioCoreGraphSnapshot,
@@ -20,6 +20,9 @@ import type { NativeExternalAttachmentPlan } from "@daw-browser/plugin-host-prot
 import { isStereoWideningKind, type SpectrumSettings } from "@daw-browser/shared"
 import { MASTER_ROUTE_TARGET } from "./mixer/resolve-timing"
 
+// A node record is its fixed words and mixer (68 bytes, 4 more for each of external latency and keep-latency) around one slot per
+// declarable instrument parameter target.
+const instrumentTargetSlotBytes = audioCoreMaxInstrumentParameterTargets * 4
 const graphEnvelopeVersion = 3
 const graphEnvelopeVersionExternalLatency = 4
 const graphEnvelopeVersionKeepLatency = 5
@@ -435,7 +438,7 @@ const encodeGraphEnvelope = (
   const version = hasKeepLatency ? graphEnvelopeVersionKeepLatency
     : hasExternalLatency ? graphEnvelopeVersionExternalLatency : graphEnvelopeVersion
 
-  const nodeBytes = hasKeepLatency ? 140 : hasExtendedNode ? 136 : 132
+  const nodeBytes = (hasKeepLatency ? 76 : hasExtendedNode ? 72 : 68) + instrumentTargetSlotBytes
   let byteLength = 24 + snapshot.nodes.length * nodeBytes + snapshot.edges.length * 48
 
   for (const { processor } of processors) byteLength += 48 + processor.state.byteLength + processor.parameterTargets.length * 4
@@ -466,11 +469,12 @@ const encodeGraphEnvelope = (
     view.setUint32(instrumentOffset, instrument?.kind === 'synth' ? 1 : instrument?.kind === 'sampler' ? 2 : instrument?.kind === 'drum-rack' ? 3 : instrument?.kind === 'granular' ? 4 : 0, true)
     view.setUint32(instrumentOffset + 4, instrument?.version ?? 0, true)
     view.setUint32(instrumentOffset + 8, instrument?.voiceCapacity ?? 0, true)
-    view.setUint32(instrumentOffset + 12, instrument?.kind === 'synth' ? instrument.parameterTargets.length : 0, true)
+    const parameterTargets = instrument === undefined || instrument.kind === 'drum-rack' ? [] : instrument.parameterTargets
+    view.setUint32(instrumentOffset + 12, parameterTargets.length, true)
 
-    for (let index = 0; index < 16; index++) view.setUint32(instrumentOffset + 16 + index * 4, instrument?.kind === 'synth' ? instrument.parameterTargets[index]?.target ?? 0 : 0, true)
+    for (let index = 0; index < audioCoreMaxInstrumentParameterTargets; index++) view.setUint32(instrumentOffset + 16 + index * 4, parameterTargets[index]?.target ?? 0, true)
     const mixer = node.mixer
-    const mixerOffset = instrumentOffset + 80
+    const mixerOffset = instrumentOffset + 16 + instrumentTargetSlotBytes
     view.setBigUint64(mixerOffset, BigInt(mixer?.instanceId ?? 0), true)
     view.setFloat32(mixerOffset + 8, mixer?.gain ?? 0, true)
     view.setFloat32(mixerOffset + 12, mixer?.pan ?? 0, true)
@@ -699,7 +703,7 @@ export const serializeNativeInstrumentEvents = (epoch: number, events: readonly 
 
     const expression = isPortableExpressionKind(event.type) ? event.type : undefined
 
-    if (!Number.isSafeInteger(event.noteId) || event.noteId < (expression ? 0 : 1)
+    if (!Number.isSafeInteger(event.noteId) || event.noteId < (expression || event.type === "parameter" ? 0 : 1)
       || (expression && !portableExpressionValueValid(expression, event.value))
       || !Number.isSafeInteger(event.sequence) || event.sequence <= 0
       || !Number.isSafeInteger(event.frameOffset) || event.frameOffset < 0 || event.frameOffset > 0xffff_ffff

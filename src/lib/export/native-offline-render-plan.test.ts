@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { NativeExternalAttachmentPlan } from '@daw-browser/plugin-host-protocol'
-import { createDefaultSamplerParams, createDefaultGranularParams, createDefaultDrumRackParams, createDefaultCompressorParams, createDefaultLimiterParams, externalAutomationParameterId, type AutomationEnvelope, type SamplerZone } from '@daw-browser/shared'
+import { createDefaultSamplerParams, createDefaultGranularParams, createDefaultSynthParams, createDefaultDrumRackParams, createDefaultCompressorParams, createDefaultLimiterParams, externalAutomationParameterId, type AutomationEnvelope, type SamplerZone } from '@daw-browser/shared'
 import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
 import type { PortablePreparedStretchAsset } from '@daw-browser/audio-engine/portable-stretch-preparation'
@@ -1316,11 +1316,11 @@ test('exports a sidechain route to the compressor by its instance id', () => {
     projectGeneration: 1,
   })
 
-  // After the 12-byte frame header and the 24-byte envelope header come the nodes (132 bytes), edges (48), then processors (48 + state).
+  // After the 12-byte frame header and the 24-byte envelope header come the nodes (196 bytes), edges (48), then processors (48 + state).
   const view = new DataView(plan.graph.buffer, plan.graph.byteOffset, plan.graph.byteLength)
   const nodeCount = view.getUint32(12 + 8, true)
   const edgeCount = view.getUint32(12 + 12, true)
-  const edgesAt = 12 + 24 + nodeCount * 132
+  const edgesAt = 12 + 24 + nodeCount * 196
   const processorsAt = edgesAt + edgeCount * 48
 
   const sidechainTargets = Array.from({ length: edgeCount }, (_, index) => edgesAt + index * 48)
@@ -1329,4 +1329,37 @@ test('exports a sidechain route to the compressor by its instance id', () => {
 
   expect(view.getUint32(processorsAt + 8, true)).toBe(11)
   expect(sidechainTargets).toEqual([BigInt(view.getUint32(processorsAt + 20, true))])
+})
+
+test('sends a Synth lane to the native schedule as core parameter events at their frames', () => {
+  const midiTrack: Track<AudioBuffer> = {
+    id: 'synth-track', name: 'Synth', kind: 'instrument', volume: 1,
+    clips: [{ id: 'clip', name: 'Clip', color: '#fff', startSec: 0, duration: 1, midiOffsetBeats: 0, midi: { wave: 'sine', notes: [{ id: 'n', beat: 0, length: 2, pitch: 60, velocity: 1 }] } }],
+  }
+
+  const { plan } = compileNativeOfflineRenderPlan({
+    tracks: [midiTrack],
+    fx: { trackFx: { 'synth-track': { instances: [], instrument: { kind: 'synth', instanceId: 'synth-1', params: createDefaultSynthParams() } } }, masterFxInstances: [], masterVolume: 1 },
+    automationEnvelopes: [{
+      ...automationEnvelope('synth-instrument:synth-track:synth-1:filter.frequency', [
+        { id: 'a', timeSec: 0, value: 8_000, interpolation: 'hold' },
+        { id: 'b', timeSec: 0.5, value: 300, interpolation: 'hold' },
+      ]),
+      target: { kind: 'track', trackId: 'synth-track' },
+    }],
+    sidechainRoutes: [], bpm: 120, range: { mode: 'custom', startSec: 0, endSec: 1 }, sampleRateHz: 48_000, channelCount: 2, tailFrames: 0, projectGeneration: 1,
+  })
+
+  const view = new DataView(plan.schedule.buffer, plan.schedule.byteOffset, plan.schedule.byteLength)
+
+  const records = Array.from({ length: view.getUint32(44, true) }, (_, index) => {
+    const offset = 72 + index * 48
+
+    return { type: view.getUint32(offset + 32, true), frame: view.getUint32(offset + 28, true), note: view.getUint32(offset + 40, true), value: view.getFloat32(offset + 44, true) }
+  })
+
+  expect(records.filter((record) => record.type === 5)).toEqual([
+    { type: 5, frame: 0, note: 3, value: 8_000 },
+    { type: 5, frame: 24_000, note: 3, value: 300 },
+  ])
 })

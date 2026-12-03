@@ -12074,7 +12074,7 @@ test("publishes latency-changing spectral state through live revisions, never a 
 
   if (!payload) throw new Error("Missing live graph")
   const view = new DataView(payload.buffer, payload.byteOffset)
-  const nodeBytes = view.getUint32(12, true) === 5 ? 140 : view.getUint32(12, true) === 4 ? 136 : 132
+  const nodeBytes = view.getUint32(12, true) === 5 ? 204 : view.getUint32(12, true) === 4 ? 200 : 196
   const edges = 36 + view.getUint32(20, true) * nodeBytes
   expect(view.getUint32(edges + 48 + 44, true)).toBe(4096)
   const seek = controller.seekPrepared(0)
@@ -12334,7 +12334,7 @@ for (const stamps of ["increasing", "equal"]) for (const phase of ["prepare", "p
   if (!submitted) throw new Error("Missing newest graph")
   // Both spectral processor headers carry the latest 4096-frame latency.
   const view = new DataView(submitted.buffer, submitted.byteOffset)
-  const nodeBytes = view.getUint32(12, true) === 5 ? 140 : view.getUint32(12, true) === 4 ? 136 : 132
+  const nodeBytes = view.getUint32(12, true) === 5 ? 204 : view.getUint32(12, true) === 4 ? 200 : 196
   const processorStart = 36 + view.getUint32(20, true) * nodeBytes + view.getUint32(24, true) * 48
   expect(view.getUint32(processorStart + 40, true)).toBe(4096)
 
@@ -12427,7 +12427,7 @@ test("latency coalescing rejects a processor patch below the published sequence 
 
   if (!submitted) throw new Error("Missing latency graph")
   const view = new DataView(submitted.buffer, submitted.byteOffset)
-  const nodeBytes = view.getUint32(12, true) === 5 ? 140 : view.getUint32(12, true) === 4 ? 136 : 132
+  const nodeBytes = view.getUint32(12, true) === 5 ? 204 : view.getUint32(12, true) === 4 ? 200 : 196
   const processorStart = 36 + view.getUint32(20, true) * nodeBytes + view.getUint32(24, true) * 48
   expect(view.getUint32(processorStart + 40, true)).toBe(512)
   await controller.dispose()
@@ -12503,14 +12503,14 @@ for (const phase of ["prepare", "publish", "retire"]) for (const cancellation of
       if (!recovered) throw new Error("Missing recovered graph")
       const view = new DataView(recovered.buffer, recovered.byteOffset)
       const version = view.getUint32(12, true)
-      const nodeBytes = version === 5 ? 140 : version === 4 ? 136 : 132
+      const nodeBytes = version === 5 ? 204 : version === 4 ? 200 : 196
 
       const masterIndex = Array.from({ length: view.getUint32(20, true) }, (_, index) => index)
         .find((index) => view.getUint32(36 + index * nodeBytes + 8, true) === 6)
 
       if (masterIndex === undefined) throw new Error("Missing recovered master")
       const instrumentOffset = version === 5 ? 36 : version === 4 ? 32 : 28
-      expect(view.getFloat32(36 + masterIndex * nodeBytes + instrumentOffset + 88, true)).toBe(0.25)
+      expect(view.getFloat32(36 + masterIndex * nodeBytes + instrumentOffset + 152, true)).toBe(0.25)
       const callsAfterRecovery = [...fixture.calls]
       latePublish?.(fixture.revisionReply("published"))
       await Promise.resolve()
@@ -12670,7 +12670,7 @@ test("publishes attachment latency only for the current instance generation", as
 
   if (!payload) throw new Error("Missing attachment latency graph")
   const view = new DataView(payload.buffer, payload.byteOffset)
-  const edges = 36 + view.getUint32(20, true) * 136
+  const edges = 36 + view.getUint32(20, true) * 200
   expect(view.getUint32(edges + 48 + 44, true)).toBe(2048 + 512)
   await controller.dispose()
   await expect(controller.publishAttachmentLatency({ instanceId, generation, latencyFrames: 0 }))
@@ -12706,7 +12706,7 @@ test("a latency report after a play that resumed the prepared preview counts the
 
   if (!payload) throw new Error("Missing attachment latency graph")
   const view = new DataView(payload.buffer, payload.byteOffset)
-  expect(view.getUint32(36 + view.getUint32(20, true) * 136 + 48 + 44, true)).toBe(2048 + 512)
+  expect(view.getUint32(36 + view.getUint32(20, true) * 200 + 48 + 44, true)).toBe(2048 + 512)
   await controller.dispose()
 })
 
@@ -12832,7 +12832,7 @@ const delayTailAt = (bpm: number) => {
 const graphProcessorTails = (graph: Uint8Array) => {
   const view = new DataView(graph.buffer, graph.byteOffset, graph.byteLength)
   const version = view.getUint32(12, true)
-  let offset = 36 + view.getUint32(20, true) * (version === 5 ? 140 : version === 4 ? 136 : 132) + view.getUint32(24, true) * 48
+  let offset = 36 + view.getUint32(20, true) * (version === 5 ? 204 : version === 4 ? 200 : 196) + view.getUint32(24, true) * 48
 
   return Array.from({ length: view.getUint32(28, true) }, () => {
     const tail = view.getUint32(offset + 44, true)
@@ -13284,7 +13284,7 @@ for (const capturedSequence of [10, 11]) test(`keeps changed equal-stamp latency
 
     const latencies = publishedGraphs.map((bytes) => {
       const view = new DataView(bytes.buffer, bytes.byteOffset)
-      const nodeBytes = view.getUint32(12, true) === 5 ? 140 : view.getUint32(12, true) === 4 ? 136 : 132
+      const nodeBytes = view.getUint32(12, true) === 5 ? 204 : view.getUint32(12, true) === 4 ? 200 : 196
       const processors = 36 + view.getUint32(20, true) * nodeBytes + view.getUint32(24, true) * 48
 
       return view.getUint32(processors + 40, true)
@@ -14783,7 +14783,7 @@ test("allows native reverb alongside a native VST attachment", async () => {
 
   if (!graph) throw new Error("Expected native graph payload.")
   const view = new DataView(graph.buffer)
-  const nodeBytes = view.getUint32(12, true) === 4 ? 136 : 132
+  const nodeBytes = view.getUint32(12, true) === 4 ? 200 : 196
   const processorOffset = 12 + 24 + 2 * nodeBytes + 48
   expect(view.getUint32(processorOffset + 8, true)).toBe(14)
   expect(view.getUint32(processorOffset + 16, true)).toBe(124)
@@ -16499,7 +16499,7 @@ describe("DV01 boundary witnesses, section 6.1 controller", () => {
       const view = new DataView(request.bytes.buffer, request.bytes.byteOffset, request.bytes.byteLength)
       const version = view.getUint32(12, true)
       expect([3, 4, 5]).toContain(version)
-      const nodeBytes = version === 5 ? 140 : version === 4 ? 136 : 132
+      const nodeBytes = version === 5 ? 204 : version === 4 ? 200 : 196
       let offset = 36 + view.getUint32(20, true) * nodeBytes + view.getUint32(24, true) * 48
 
       for (let index = 0; index < view.getUint32(28, true); index++) {

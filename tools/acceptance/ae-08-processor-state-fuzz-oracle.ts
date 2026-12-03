@@ -22,7 +22,7 @@ export const decodeGraph = (bytes: Uint8Array): Graph => {
   const nodes = view.getUint32(20, true)
   const edges = view.getUint32(24, true)
   const count = view.getUint32(28, true)
-  const nodeBytes = version === 5 ? 140 : version === 4 ? 136 : 132
+  const nodeBytes = version === 5 ? 204 : version === 4 ? 200 : 196
 
   const graphNodes = new Map(Array.from({ length: nodes }, (_, index) => {
     const offset = 36 + index * nodeBytes

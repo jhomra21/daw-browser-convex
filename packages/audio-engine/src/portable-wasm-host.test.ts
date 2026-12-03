@@ -1420,19 +1420,23 @@ const heldSynth: Extract<AudioCoreInstrumentState, { kind: 'synth' }> = {
   lfoPitchCents: 0, lfoFilterOctaves: 0, lfoAmplitude: 0, lfoPan: 0, outputGain: 0.8, outputPan: 0,
 }
 
-const heldSampler = (
-  kind: 'sampler' | 'drum-rack', zoneGain: number, voiceCapacity: number, filterCutoffHz = 8000, filterMode: 'lowpass' | 'highpass' = 'lowpass',
-): AudioCoreInstrumentState => ({
-  version: 1, kind, voiceCapacity, outputLayout: 'stereo', ampAttackMs: 0, ampDecayMs: 0, ampSustain: 1, ampReleaseMs: 1,
+const heldSamplerBody = (zoneGain: number, voiceCapacity: number, filterCutoffHz: number, filterMode: 'lowpass' | 'highpass') => ({
+  version: 1 as const, voiceCapacity, outputLayout: 'stereo' as const, ampAttackMs: 0, ampDecayMs: 0, ampSustain: 1, ampReleaseMs: 1,
   filterEnabled: false, filterMode, filterCutoffHz, filterResonance: 0.7, filterEnvelopeAmount: 0,
   filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1, filterReleaseMs: 0, lfoEnabled: false, lfoRateHz: 1,
-  lfoPitchCents: 0, lfoFilterHz: 0, lfoAmplitude: 0, lfoPan: 0, retrigger: false, interpolation: 'normal',
+  lfoPitchCents: 0, lfoFilterHz: 0, lfoAmplitude: 0, lfoPan: 0, retrigger: false, interpolation: 'normal' as const,
   zones: heldNoteKeys.map((key) => ({
     assetId: 'held-sine', keyLow: key, keyHigh: key, velocityLow: 1, velocityHigh: 127, rootNote: key, tuneCents: 0, gain: zoneGain, pan: 0,
-    roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'forward-loop', startFrame: 0, endFrame: sineFrames,
+    roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'forward-loop' as const, startFrame: 0, endFrame: sineFrames,
     loopStartFrame: 0, loopEndFrame: sineFrames, crossfadeFrameCount: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
   })),
 })
+
+const heldSampler = (
+  kind: 'sampler' | 'drum-rack', zoneGain: number, voiceCapacity: number, filterCutoffHz = 8000, filterMode: 'lowpass' | 'highpass' = 'lowpass',
+): AudioCoreInstrumentState => kind === 'sampler'
+  ? { ...heldSamplerBody(zoneGain, voiceCapacity, filterCutoffHz, filterMode), kind, parameterTargets: [] }
+  : { ...heldSamplerBody(zoneGain, voiceCapacity, filterCutoffHz, filterMode), kind }
 
 // Renders 20 blocks of the first configuration, adopts each later one in turn rendering `blocksPerState` blocks after each
 // (a lone configuration renders `blocksPerState` more), with `keys` held from frame 0. Returns the left channel from the first
@@ -1641,7 +1645,7 @@ const longestSilence = (signal: readonly number[]) => signal.reduce((state, samp
 }, { run: 0, longest: 0 }).longest
 
 const granularCloud = (skew: number, position = 0.5, grainSizeMs = 20, assetId = 'held-sine'): AudioCoreInstrumentState => ({
-  version: 1, kind: 'granular', voiceCapacity: 2, outputLayout: 'stereo', assetId, seed: 77, maxGrains: 16,
+  version: 1, kind: 'granular', voiceCapacity: 2, outputLayout: 'stereo', parameterTargets: [], assetId, seed: 77, maxGrains: 16,
   'shape': skew, freeze: false, grainSizeMs, densityHz: 100, position, spray: 0.3, pitchSemitones: 0,
   reverseProbability: 0, stereoSpread: 0.3,
 })

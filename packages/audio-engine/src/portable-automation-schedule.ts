@@ -1,6 +1,13 @@
 import { getAutomationParameterDescriptor, type AutomationEnvelope } from '@daw-browser/shared'
 import { getAutomationEnvelopeSchedulePlan } from './automation'
 import {
+  instrumentLaneOwner,
+  instrumentRampStepFrames,
+  resolveInstrumentLane,
+  type InstrumentIdentity,
+  type InstrumentLane,
+} from './instrument-automation'
+import {
   assertPortableFrameSchedule,
   portableEventWithFrame,
   type PortableFrameScheduleEvent,
@@ -30,17 +37,69 @@ export const portableParameterTarget = (envelope: AutomationEnvelope): PortableP
     }
 )
 
+type AutomationWindow = { playheadSec: number; startLimitSec: number; endLimitSec: number; sampleRateHz: number }
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/**
+ * An instrument lane as sets in the core's unit. The core slews every instrument value, so a linear ramp becomes sets
+ * at a fixed frame interval and the slew joins them; a discrete step is one set at its point.
+ */
+const compileInstrumentLaneEvents = (
+  envelope: AutomationEnvelope,
+  trackId: string,
+  lane: InstrumentLane,
+  window: AutomationWindow,
+): readonly PortableAutomationEvent[] => {
+  const fallback = getAutomationParameterDescriptor(envelope.parameterId)?.defaultValue ?? 0
+  const plan = getAutomationEnvelopeSchedulePlan(envelope, window, fallback)
+  const stepSec = instrumentRampStepFrames(window.sampleRateHz) / window.sampleRateHz
+
+  const set = (timelineSec: number, value: number): PortableAutomationEvent => ({
+    timelineSec,
+    payload: {
+      type: 'instrument-parameter',
+      target: { kind: 'instrument', trackId },
+      parameterTarget: lane.target,
+      value: clamp(lane.convert(value), lane.min, lane.max),
+    },
+  })
+
+  return plan.flatMap((point, index) => {
+    const previous = plan[index - 1]
+
+    if (point.kind !== 'ramp' || !previous) return [set(point.timeSec, point.value)]
+    const steps = Math.max(1, Math.ceil((point.timeSec - previous.timeSec) / stepSec - 1e-9))
+
+    return Array.from({ length: steps }, (_, step) => {
+      const timelineSec = step === steps - 1 ? point.timeSec : previous.timeSec + (step + 1) * stepSec
+
+      return set(timelineSec, previous.value + (point.value - previous.value) * (timelineSec - previous.timeSec) / (point.timeSec - previous.timeSec))
+    })
+  })
+}
+
 /**
  * The one projection from automation envelopes to portable parameter events,
  * shared by live scheduling and export so both honour the same edge semantics
  * as the legacy Web Audio scheduler (a set at the window start, then sets and
- * linear ramps between points).
+ * linear ramps between points). An instrument lane follows the instrument its
+ * track plays now, and is dropped when that is another kind or instance.
  */
 export const compilePortableAutomationEvents = (
   envelopes: readonly AutomationEnvelope[],
-  window: { playheadSec: number; startLimitSec: number; endLimitSec: number },
+  window: AutomationWindow,
+  instruments: ReadonlyMap<string, InstrumentIdentity>,
 ): readonly PortableAutomationEvent[] => envelopes.flatMap((envelope) => {
   if (!envelope.enabled) return []
+  const owner = instrumentLaneOwner(envelope.parameterId)
+
+  if (owner) {
+    const lane = resolveInstrumentLane(owner, instruments)
+
+    return lane ? compileInstrumentLaneEvents(envelope, owner.trackId, lane, window) : []
+  }
+
   const fallback = getAutomationParameterDescriptor(envelope.parameterId)?.defaultValue ?? 0
   const plan = getAutomationEnvelopeSchedulePlan(envelope, window, fallback)
   const target = portableParameterTarget(envelope)
@@ -70,6 +129,7 @@ export const compilePortableAutomationEvents = (
  */
 export const compilePortableExportAutomation = (input: {
   envelopes: readonly AutomationEnvelope[]
+  instruments: ReadonlyMap<string, InstrumentIdentity>
   startSec: number
   endSec: number
   sampleRateHz: number
@@ -83,7 +143,8 @@ export const compilePortableExportAutomation = (input: {
     playheadSec: input.startSec,
     startLimitSec: input.startSec,
     endLimitSec: input.endSec,
-  })
+    sampleRateHz: input.sampleRateHz,
+  }, input.instruments)
     .map((event, ordinal) => ({ event: portableEventWithFrame(event.payload, event.timelineSec, identity), ordinal }))
     .toSorted((left, right) => left.event.frame - right.event.frame || left.ordinal - right.ordinal)
     .map(({ event }, index) => ({ ...event, sequence: index + 1 }))

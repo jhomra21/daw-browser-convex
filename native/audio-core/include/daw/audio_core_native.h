@@ -97,6 +97,8 @@ void StopLatencyTransition(daw_audio_core_handle core) noexcept;
 // Control-thread, allocation-free admission against the selected prepared or
 // published graph and its asset table. Reuses the configure-state validators
 // without mutating configuration, runtime slots, voices, or asset ownership.
+// Whether the instrument kind has this parameter target and its range admits the value: the table the render-side setter writes through.
+[[nodiscard]] bool InstrumentParameterAccepts(std::uint32_t kind, std::uint32_t target, float value) noexcept;
 [[nodiscard]] bool ValidateInstrumentState(
   daw_audio_core_handle core, std::uint64_t node_id,
   const daw_audio_synth_state& state) noexcept;

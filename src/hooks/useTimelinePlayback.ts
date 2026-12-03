@@ -382,12 +382,13 @@ export function useTimelinePlayback(
     },
   })
 
-  const disposePortableBrowserPlayback = () => {
+  // `final` is the hook's unmount: the controller's prepared-Stretch store goes with it. Every other dispose is a session reset.
+  const disposePortableBrowserPlayback = (final = false) => {
     if (portableBrowserPlayback.isActive() || portableBrowserPlayback.isPrepared()) {
       audioEngine.onTransportPause()
     }
 
-    return portableBrowserPlayback.dispose()
+    return final ? portableBrowserPlayback.destroy() : portableBrowserPlayback.dispose()
   }
 
   const subscribeTrackLevels = (listener: Parameters<AudioEngine["subscribeTrackStereoLevels"]>[0]) => {
@@ -2013,7 +2014,7 @@ export function useTimelinePlayback(
     pendingNativeDispose = destroy.catch(() => undefined)
     void destroy.catch(() => undefined)
 
-    if (!requiresNativeAudio) disposePortableBrowserPlayback()
+    if (!requiresNativeAudio) disposePortableBrowserPlayback(true)
     setActiveBackend('idle')
   })
 

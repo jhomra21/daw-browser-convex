@@ -237,7 +237,7 @@ const failRecording = (session: PortableRecordingSession, error: Error) => {
     clearRecording(session)
   }
 
-const dispose = () => {
+  const retireSession = () => {
     playback.lifecycleGeneration += 1
     playback.transportIntent += 1
     playback.pendingStart = undefined
@@ -248,7 +248,16 @@ const dispose = () => {
     const recordingSession = playback.recording
 
     if (recordingSession) failRecording(recordingSession, new Error("Portable recording stopped with playback."))
-    const sessionCleanup = teardownSession()
+
+    return teardownSession()
+  }
+
+  // Retires the session but keeps the prepared-Stretch store: the controller starts again after a rebuild, a stop or a locate.
+  const dispose = () => { void retireSession() }
+
+  // The controller's end of life: the store is disposed for good, so nothing may start on it afterwards.
+  const destroy = () => {
+    const sessionCleanup = retireSession()
 
     if (!playback.repositoryDisposed) {
       playback.repositoryDisposed = true
@@ -259,7 +268,7 @@ const dispose = () => {
     }
   }
 
-  return { releaseExpiredPreparations, teardownSession, compileSnapshot, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releasePreparedStretchAssets, releaseRuntime, disposeAdoptionCache, prepareCandidateStretch, clearRecording, dispose }
+  return { releaseExpiredPreparations, teardownSession, compileSnapshot, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releasePreparedStretchAssets, releaseRuntime, disposeAdoptionCache, prepareCandidateStretch, clearRecording, dispose, destroy }
 }
 
 export type SessionLifecycle = ReturnType<typeof createSessionLifecycle>

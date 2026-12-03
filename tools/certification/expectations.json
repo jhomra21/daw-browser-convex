@@ -18,7 +18,7 @@
   "entries": {
    "src/lib/desktop/native-playback-controller.ts": "2d44aafa04c41d4c1ff907164189f76b17d353c339e3ed4e2f5da7a2d150b2a6",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
-   "src/hooks/useTimelinePlayback.ts": "327834147da1295290351a5faf3de380d730a8ee9b880d388da93628ebd3d703",
+   "src/hooks/useTimelinePlayback.ts": "42913107c6c783e1afb71205e2ccbf0a2113c1a5bfc53803f8bf81dcf6516ef0",
    "src/lib/desktop/native-playback-controller.test.ts": "df4e11e7473750006fccdcf596cda8cbc1c4017c346f6e657e5daa2f3a3431d6",
    "src/hooks/useTimelinePlayback.test.ts": "792449e5aab357ecaa57941ea8b0988ef0a896fb5766c976bdbead4c02ffcc52",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts": "87fc943ad3159603cc300de5797ccebf556d45eef2489b24022e540766147c6b",
@@ -40,7 +40,7 @@
    "src/components/timeline/create-persisted-effect-state.ts": "200343a8ef20a412aabdef8c0e8c057cb9e96b0b42db9487e337448de800628d",
    "src/components/timeline/create-effects-panel-state.ts": "557bf0bc1fd795ccc9c5ea2ae4fd904a9ef2e4b2656ff010bdeacf1e99da0f9b",
    "src/components/timeline/create-effects-panel-controller.ts": "7523f15a0ea100afce3ffb4f5d3bdef3e21f974bd0b70a2fb139e7f2be4b5758",
-   "src/lib/portable-browser-playback-controller.ts": "c05835633c2f0265769ccaf73e7b28bf8f0ea2fbce34cb25d9f6fb0201c0606e",
+   "src/lib/portable-browser-playback-controller.ts": "1545ceffcdec1f7da2261134eed894f3f4639e00d942a07a678c74173cb91df8",
    "src/components/effects/Sampler.tsx": "ab6d5fa4a4b17636775b9057ab339fd6a72190898a6575b2533328caefa73968",
    "src/components/effects/Granular.tsx": "4e84b6b3bc7e473d5ef92654531ac1f467a98f0a34e896a39117e6b967a2cff8",
    "src/lib/when-number.ts": "3e57f1361e8651d60c0be138c61db9577c7179f689b0b47607770536e6eb44e5",
@@ -156,7 +156,7 @@
    "src/lib/desktop/native-parameter-events.ts": "6446e1be2f6a318f5edd6307c12ebe5bbd1006d60aaff5d1e3257ab7e234d84b"
   },
   "hook": {
-   "src/hooks/useTimelinePlayback.ts": "327834147da1295290351a5faf3de380d730a8ee9b880d388da93628ebd3d703",
+   "src/hooks/useTimelinePlayback.ts": "42913107c6c783e1afb71205e2ccbf0a2113c1a5bfc53803f8bf81dcf6516ef0",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "5045900881758bd5b4452eb3ded47af4b20cafed3043c072af24404d04eb583e",
    "src/lib/desktop/native-playback-controller.ts": "2d44aafa04c41d4c1ff907164189f76b17d353c339e3ed4e2f5da7a2d150b2a6",
    "src/lib/local-effects.ts": "04c38749303e54799a90735c0e2f7568d02b5f2924f42feae81fe59fbf43982c",
@@ -4158,7 +4158,7 @@
    "b": "trace-controller-b"
   },
   "hook": {
-   "treeSha256": "6d850583bb9dc1ab228fcc3e5fbfccff795424ed01754f0bbe6f12438934da1b",
+   "treeSha256": "7062279e97aa2fc0309e854497147b1d3ba48a2524683f9c0346b39de3bd83b8",
    "files": 4459,
    "a": "trace-hook-a",
    "b": "trace-hook-b"

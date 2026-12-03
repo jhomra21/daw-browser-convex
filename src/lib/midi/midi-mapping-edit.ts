@@ -5,6 +5,7 @@ import {
   parseGranularAutomationKey,
   parseInstrumentAutomationKey,
   parseSynthAutomationKey,
+  processorHasParameter,
   type ProjectMidiMapping,
   type ProjectMidiMappingSource,
 } from '@daw-browser/shared'
@@ -100,7 +101,7 @@ export const mappingRows = (snapshot: ProjectSnapshotV2): MappingRow[] => snapsh
   const resolved = ('master' in target || track !== undefined)
     && (target.processorInstanceId === undefined
       ? 'master' in target || instrumentOnTrack(snapshot, track?.id ?? '', target.parameterId)
-      : processor !== undefined)
+      : processor !== undefined && processorHasParameter(processor.processor, target.parameterId))
 
   return {
     mapping,

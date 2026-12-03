@@ -27,11 +27,7 @@ export const MappingBrowser: Component<{ widthPx: number }> = (props) => {
       onChange={(event) => {
         const value = event.currentTarget.valueAsNumber;
 
-        const range = inputProps.endpoint === "outputMin"
-          ? { outputMin: value, outputMax: inputProps.mapping.outputMax }
-          : { outputMin: inputProps.mapping.outputMin, outputMax: value };
-
-        void (Number.isFinite(value) ? mapMode.setRange(inputProps.mapping, range) : mapMode.refresh());
+        void (Number.isFinite(value) ? mapMode.setRange(inputProps.mapping, { [inputProps.endpoint]: value }) : mapMode.refresh());
       }}
     />
   );

@@ -60,8 +60,15 @@ test('deleted-target-stays-unresolved-not-retargeted', () => expectPassed([
     'mappings-on-live-targets-stay-resolved',
 ]), 240_000)
 
+test('removing-an-unresolved-mapping-undoes-and-redoes', () => expectPassed([
+    'removing-an-unresolved-mapping-deletes-it',
+    'undo-restores-the-unresolved-record-as-it-was',
+    'the-restored-row-is-unresolved',
+    'redo-removes-the-unresolved-mapping-again',
+]), 240_000)
+
 test('the-fixture-publishes-no-unexpected-scenarios', async () => {
   const { results } = await session
 
-  expect(Object.keys(results).length).toBe(34)
+  expect(Object.keys(results).length).toBe(38)
 }, 240_000)

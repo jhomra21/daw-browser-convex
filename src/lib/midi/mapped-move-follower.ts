@@ -23,8 +23,10 @@ export const createMappedMoveFollower = (options: MappedMoveFollowerOptions) => 
   const timers = createKeyedTimers<string>({ schedule: options.scheduler.schedule, clear: options.scheduler.clear })
   const latest = new Map<string, MappedMove>()
   const saving = new Map<string, MappedMove>()
+  // The settled value waiting for the save in flight on its parameter: a parameter has one writer, so a save never overtakes an older one.
+  const queued = new Map<string, MappedMove>()
 
-  const publish = () => options.show(new Map([...saving, ...latest].map(([key, move]) => [key, move.value])))
+  const publish = () => options.show(new Map([...saving, ...queued, ...latest].map(([key, move]) => [key, move.value])))
 
   const save = async (move: MappedMove) => {
     try {
@@ -33,7 +35,16 @@ export const createMappedMoveFollower = (options: MappedMoveFollowerOptions) => 
       options.failed(cause)
     } finally {
       if (saving.get(move.targetKey) === move) {
+        const next = queued.get(move.targetKey)
+
         saving.delete(move.targetKey)
+        queued.delete(move.targetKey)
+
+        if (next) {
+          saving.set(move.targetKey, next)
+          void save(next)
+        }
+
         publish()
       }
     }
@@ -44,14 +55,20 @@ export const createMappedMoveFollower = (options: MappedMoveFollowerOptions) => 
 
     if (!move) return
     latest.delete(key)
-    saving.set(key, move)
-    void save(move)
+
+    if (saving.has(key)) queued.set(key, move)
+    else {
+      saving.set(key, move)
+      void save(move)
+    }
+
     publish()
   }
 
   const cancel = () => {
     timers.clear()
     latest.clear()
+    queued.clear()
     saving.clear()
     publish()
   }

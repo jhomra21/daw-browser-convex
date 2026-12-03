@@ -1,0 +1,88 @@
+import 'fake-indexeddb/auto'
+import { createRoot } from 'solid-js'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import type { ControlActionV1 } from '@daw-browser/control'
+import { convexApi, convexClient } from '~/lib/convex'
+import { createLocalProject } from '~/lib/local-project-db'
+import { createProjectControlClient } from '~/lib/project-control-client'
+import { commitProjectAction } from '~/lib/project-control-commit'
+import { mappingDraft } from '~/lib/midi/midi-mapping-edit'
+import type { HistoryEntry } from '~/lib/undo/types'
+import { createMidiMapMode } from './create-midi-map-mode'
+
+// Map Mode listens for its shortcut on the window; the edits under test never touch it.
+beforeAll(() => Reflect.set(globalThis, 'window', { addEventListener: () => undefined, removeEventListener: () => undefined }))
+
+afterAll(() => Reflect.deleteProperty(globalThis, 'window'))
+
+const setup = async () => {
+  const project = await createLocalProject(`Map mode ${crypto.randomUUID()}`)
+  const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
+
+  await commitProjectAction(control, project.id, (): ControlActionV1 => ({ kind: 'track.create', clientRef: 'one', trackKind: 'audio' }))
+  const track = (await control.snapshotV2()).tracks[0]
+
+  if (!track) throw new Error('Expected a track.')
+  const pushed: HistoryEntry[] = []
+
+  const map = createRoot(() => createMidiMapMode({
+    projectId: () => project.id,
+    userId: () => 'local',
+    midi: { subscribe: () => () => undefined },
+    pushHistory: (entry) => pushed.push(entry),
+    replays: () => 0,
+  }))
+
+  const add = (id: string, outputMin: number, outputMax: number) => commitProjectAction(control, project.id, (snapshot): ControlActionV1 => ({
+    kind: 'midi.mapping.add',
+    mapping: mappingDraft({ id, source: { kind: 'cc', controller: 7, channel: 1 }, target: { targetKey: track.id, parameterId: 'volume' }, outputMin, outputMax }, snapshot),
+  }))
+
+  return { project, control, map, pushed, add }
+}
+
+test('editing one endpoint keeps the other endpoint another editor just saved, and undo restores that record', async () => {
+  const { project, control, map, pushed, add } = await setup()
+  const shown = (await add('m1', 0, 1)).midiMappings[0]
+
+  if (!shown) throw new Error('Expected a mapping.')
+
+  await commitProjectAction(control, project.id, (snapshot): ControlActionV1 => ({
+    kind: 'midi.mapping.update',
+    mapping: { ...mappingDraftOf(snapshot, shown.id), outputMax: 0.4 },
+  }))
+
+  await map.setRange(shown, { outputMin: 0.2 })
+
+  const stored = (await control.snapshotV2()).midiMappings[0]
+  const entry = pushed[0]
+
+  expect({ min: stored?.outputMin, max: stored?.outputMax }).toEqual({ min: 0.2, max: 0.4 })
+  expect(entry?.type === 'midi-mapping-change' ? entry.data.before?.outputMax : undefined).toBe(0.4)
+})
+
+const mappingDraftOf = (snapshot: Awaited<ReturnType<ReturnType<typeof createProjectControlClient>['snapshotV2']>>, id: string) => {
+  const record = snapshot.midiMappings.find((mapping) => mapping.id === id)
+
+  if (!record) throw new Error('Expected the mapping.')
+
+  return mappingDraft({ ...record, target: { targetKey: 'trackId' in record.target ? record.target.trackId : 'master', parameterId: record.target.parameterId } }, snapshot)
+}
+
+test('an open Mapping Browser follows a mapping another editor adds', async () => {
+  const { map, add } = await setup()
+  map.toggle()
+  await add('m1', 0, 1)
+  await waitFor(() => map.rows().map((row) => row.mapping.id), ['m1'])
+  await add('m2', 0, 1)
+  await waitFor(() => map.rows().map((row) => row.mapping.id).sort(), ['m1', 'm2'])
+})
+
+const waitFor = async <Value>(read: () => Value, expected: Value) => {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (JSON.stringify(read()) === JSON.stringify(expected)) return
+    await Bun.sleep(5)
+  }
+
+  expect(read()).toEqual(expected)
+}

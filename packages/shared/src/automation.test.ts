@@ -251,6 +251,24 @@ describe('automation helpers', () => {
     expect(automationRatioToValue(descriptor, 0.5)).toBeCloseTo(value, 6)
   })
 
+  test('maps a log parameter that starts at zero on the knob\'s zero-aware scale', () => {
+    const descriptor = getAutomationParameterDescriptor(synthAutomationKey('t', 'i', 'amp.attack'))
+    expect(descriptor).toMatchObject({ scale: 'log', min: 0, max: 60 })
+
+    if (!descriptor) return
+
+    expect(automationValueToRatio(descriptor, 0)).toBe(0)
+    expect(automationValueToRatio(descriptor, 60)).toBe(1)
+    expect(automationValueToRatio(descriptor, 0.001)).toBeCloseTo(0.08, 6)
+    expect(automationRatioToValue(descriptor, 0)).toBe(0)
+    expect(automationRatioToValue(descriptor, 1)).toBeCloseTo(60, 6)
+    expect(automationRatioToValue(descriptor, 0.08)).toBeCloseTo(0.001, 9)
+
+    for (const ratio of [0.02, 0.2, 0.5, 0.9]) {
+      expect(automationValueToRatio(descriptor, automationRatioToValue(descriptor, ratio))).toBeCloseTo(ratio, 9)
+    }
+  })
+
   test('lists EQ automation options with real default band ids', () => {
     const options = getAutomationParameterOptions()
     expect(options.some((option) => option.id === createEqBandParameterId('b1', 'frequencyHz'))).toBe(true)

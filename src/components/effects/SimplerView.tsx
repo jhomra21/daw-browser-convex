@@ -4,6 +4,7 @@ import {
   createDefaultSamplerParams,
   MAX_SAMPLED_INSTRUMENT_VOICES,
   normalizeSamplerInterpolation,
+  type SamplerAutomationParameterId,
   type SamplerEnvelope,
   type SamplerFilterMode,
   type SamplerParams,
@@ -37,6 +38,7 @@ import { useDevicePixelRatio } from "~/lib/device-pixel-ratio";
 import { formatDeviceDb, formatDeviceFrequency, formatDevicePercent } from "~/lib/device-value-format";
 
 type SimplerViewProps = {
+  onAutomationParameterTouch?: (parameterId: SamplerAutomationParameterId) => void;
   params: SamplerParams;
   zone: SamplerZone;
   buffer: SampledInstrumentBuffer | undefined;
@@ -188,13 +190,14 @@ const AdsrKnobs: Component<{
   envelope: SamplerEnvelope;
   defaults: SamplerEnvelope;
   disabled: boolean;
+  onSelect?: (stage: "attack" | "decay" | "sustain" | "release") => void;
   onChange: (updates: Partial<SamplerEnvelope>) => void;
 }> = (props) => (
   <>
-    <Knob class="w-12" label="Attack" visibleLabel="A" ariaLabel={`${props.name} Attack`} valueLabel={formatSeconds(props.envelope.attackSec)} value={props.envelope.attackSec} resetValue={props.defaults.attackSec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={props.disabled} onValueChange={(attackSec) => props.onChange({ attackSec })} />
-    <Knob class="w-12" label="Decay" visibleLabel="D" ariaLabel={`${props.name} Decay`} valueLabel={formatSeconds(props.envelope.decaySec)} value={props.envelope.decaySec} resetValue={props.defaults.decaySec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={props.disabled} onValueChange={(decaySec) => props.onChange({ decaySec })} />
-    <Knob class="w-12" label="Sustain" visibleLabel="S" ariaLabel={`${props.name} Sustain`} valueLabel={formatDevicePercent(props.envelope.sustain)} value={props.envelope.sustain} resetValue={props.defaults.sustain} min={0} max={1} step={0.01} size={28} disabled={props.disabled} onValueChange={(sustain) => props.onChange({ sustain })} />
-    <Knob class="w-12" label="Release" visibleLabel="R" ariaLabel={`${props.name} Release`} valueLabel={formatSeconds(props.envelope.releaseSec)} value={props.envelope.releaseSec} resetValue={props.defaults.releaseSec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={props.disabled} onValueChange={(releaseSec) => props.onChange({ releaseSec })} />
+    <Knob class="w-12" label="Attack" visibleLabel="A" ariaLabel={`${props.name} Attack`} valueLabel={formatSeconds(props.envelope.attackSec)} value={props.envelope.attackSec} resetValue={props.defaults.attackSec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={props.disabled} onAutomationSelect={() => props.onSelect?.("attack")} onValueChange={(attackSec) => props.onChange({ attackSec })} />
+    <Knob class="w-12" label="Decay" visibleLabel="D" ariaLabel={`${props.name} Decay`} valueLabel={formatSeconds(props.envelope.decaySec)} value={props.envelope.decaySec} resetValue={props.defaults.decaySec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={props.disabled} onAutomationSelect={() => props.onSelect?.("decay")} onValueChange={(decaySec) => props.onChange({ decaySec })} />
+    <Knob class="w-12" label="Sustain" visibleLabel="S" ariaLabel={`${props.name} Sustain`} valueLabel={formatDevicePercent(props.envelope.sustain)} value={props.envelope.sustain} resetValue={props.defaults.sustain} min={0} max={1} step={0.01} size={28} disabled={props.disabled} onAutomationSelect={() => props.onSelect?.("sustain")} onValueChange={(sustain) => props.onChange({ sustain })} />
+    <Knob class="w-12" label="Release" visibleLabel="R" ariaLabel={`${props.name} Release`} valueLabel={formatSeconds(props.envelope.releaseSec)} value={props.envelope.releaseSec} resetValue={props.defaults.releaseSec} min={0} max={60} step={0.001} logarithmic zeroAwareLogarithmic size={28} disabled={props.disabled} onAutomationSelect={() => props.onSelect?.("release")} onValueChange={(releaseSec) => props.onChange({ releaseSec })} />
   </>
 );
 
@@ -275,9 +278,9 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
             <div class="flex w-20 flex-col gap-1 pr-1">
               <ChoiceMenu label="Filter type" choices={FILTER_MODES} value={props.params.filterMode} disabled={disabled() || !props.params.filterEnabled} onSelect={(filterMode) => props.onUpdate({ filterMode })} />
             </div>
-            <Knob class="w-14" label="Frequency" visibleLabel="Freq" valueLabel={formatDeviceFrequency(props.params.filterFrequencyHz, 1)} value={props.params.filterFrequencyHz} resetValue={defaults.filterFrequencyHz} min={20} max={20_000} step={1} logarithmic size={28} disabled={disabled() || !props.params.filterEnabled} onValueChange={(filterFrequencyHz) => props.onUpdate({ filterFrequencyHz })} />
-            <Knob class="w-12" label="Resonance" visibleLabel="Res" valueLabel={formatDevicePercent(props.params.filterResonance)} value={props.params.filterResonance} resetValue={defaults.filterResonance} min={0} max={1} step={0.01} size={28} disabled={disabled() || !props.params.filterEnabled} onValueChange={(filterResonance) => props.onUpdate({ filterResonance })} />
-            <Knob class="w-12" label="Filter envelope amount" visibleLabel="Env" valueLabel={formatDevicePercent(props.params.filterEnvelope.amount)} value={props.params.filterEnvelope.amount} resetValue={0} min={-1} max={1} step={0.01} bipolar size={28} disabled={disabled() || !props.params.filterEnabled} onValueChange={(amount) => props.onUpdate({ filterEnvelope: { ...props.params.filterEnvelope, amount } })} />
+            <Knob class="w-14" label="Frequency" visibleLabel="Freq" valueLabel={formatDeviceFrequency(props.params.filterFrequencyHz, 1)} value={props.params.filterFrequencyHz} resetValue={defaults.filterFrequencyHz} min={20} max={20_000} step={1} logarithmic size={28} disabled={disabled() || !props.params.filterEnabled} onAutomationSelect={() => props.onAutomationParameterTouch?.("filter.frequency")} onValueChange={(filterFrequencyHz) => props.onUpdate({ filterFrequencyHz })} />
+            <Knob class="w-12" label="Resonance" visibleLabel="Res" valueLabel={formatDevicePercent(props.params.filterResonance)} value={props.params.filterResonance} resetValue={defaults.filterResonance} min={0} max={1} step={0.01} size={28} disabled={disabled() || !props.params.filterEnabled} onAutomationSelect={() => props.onAutomationParameterTouch?.("filter.q")} onValueChange={(filterResonance) => props.onUpdate({ filterResonance })} />
+            <Knob class="w-12" label="Filter envelope amount" visibleLabel="Env" valueLabel={formatDevicePercent(props.params.filterEnvelope.amount)} value={props.params.filterEnvelope.amount} resetValue={0} min={-1} max={1} step={0.01} bipolar size={28} disabled={disabled() || !props.params.filterEnabled} onAutomationSelect={() => props.onAutomationParameterTouch?.("filter.envAmount")} onValueChange={(amount) => props.onUpdate({ filterEnvelope: { ...props.params.filterEnvelope, amount } })} />
           </Section>
           <Section title="Env">
             <div class="flex flex-col gap-1 pr-1">
@@ -286,7 +289,7 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
             </div>
             <Show
               when={envelopeTab() === "filter"}
-              fallback={<AdsrKnobs name="Amp" envelope={props.params.ampEnvelope} defaults={defaults.ampEnvelope} disabled={disabled()} onChange={(updates) => props.onUpdate({ ampEnvelope: { ...props.params.ampEnvelope, ...updates } })} />}
+              fallback={<AdsrKnobs name="Amp" envelope={props.params.ampEnvelope} defaults={defaults.ampEnvelope} disabled={disabled()} onSelect={(stage) => props.onAutomationParameterTouch?.(`amp.${stage}`)} onChange={(updates) => props.onUpdate({ ampEnvelope: { ...props.params.ampEnvelope, ...updates } })} />}
             >
               <AdsrKnobs name="Filter" envelope={props.params.filterEnvelope} defaults={defaults.filterEnvelope} disabled={disabled()} onChange={(updates) => props.onUpdate({ filterEnvelope: { ...props.params.filterEnvelope, ...updates } })} />
             </Show>
@@ -295,11 +298,11 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
             <div class="pr-1">
               <DeviceToggleButton label={props.params.lfo.enabled ? "On" : "Off"} ariaLabel="LFO enabled" active={props.params.lfo.enabled} disabled={disabled()} class="w-9" onClick={() => props.onUpdate({ lfo: { ...props.params.lfo, enabled: !props.params.lfo.enabled } })} />
             </div>
-            <Knob class="w-14" label="Rate" valueLabel={`${props.params.lfo.frequencyHz.toFixed(props.params.lfo.frequencyHz >= 10 ? 1 : 2)} Hz`} value={props.params.lfo.frequencyHz} resetValue={defaults.lfo.frequencyHz} min={0.01} max={100} step={0.01} logarithmic size={28} disabled={disabled() || !props.params.lfo.enabled} onValueChange={(frequencyHz) => props.onUpdate({ lfo: { ...props.params.lfo, frequencyHz } })} />
-            <Knob class="w-14" label="Pitch" valueLabel={formatSigned(props.params.lfo.pitchCents, "ct")} value={props.params.lfo.pitchCents} resetValue={0} min={-2400} max={2400} step={1} bipolar size={28} disabled={disabled() || !props.params.lfo.enabled} onValueChange={(pitchCents) => props.onUpdate({ lfo: { ...props.params.lfo, pitchCents } })} />
-            <Knob class="w-16" label="LFO filter depth" visibleLabel="Filter" valueLabel={formatSignedHz(props.params.lfo.filterHz)} value={props.params.lfo.filterHz} resetValue={0} min={-20_000} max={20_000} step={10} bipolar size={28} disabled={disabled() || !props.params.lfo.enabled} onValueChange={(filterHz) => props.onUpdate({ lfo: { ...props.params.lfo, filterHz } })} />
-            <Knob class="w-12" label="LFO amp depth" visibleLabel="Amp" valueLabel={formatDevicePercent(props.params.lfo.amp)} value={props.params.lfo.amp} resetValue={0} min={0} max={1} step={0.01} size={28} disabled={disabled() || !props.params.lfo.enabled} onValueChange={(amp) => props.onUpdate({ lfo: { ...props.params.lfo, amp } })} />
-            <Knob class="w-12" label="LFO pan depth" visibleLabel="Pan" valueLabel={formatDevicePercent(props.params.lfo.pan)} value={props.params.lfo.pan} resetValue={0} min={0} max={1} step={0.01} size={28} disabled={disabled() || !props.params.lfo.enabled} onValueChange={(pan) => props.onUpdate({ lfo: { ...props.params.lfo, pan } })} />
+            <Knob class="w-14" label="Rate" valueLabel={`${props.params.lfo.frequencyHz.toFixed(props.params.lfo.frequencyHz >= 10 ? 1 : 2)} Hz`} value={props.params.lfo.frequencyHz} resetValue={defaults.lfo.frequencyHz} min={0.01} max={100} step={0.01} logarithmic size={28} disabled={disabled() || !props.params.lfo.enabled} onAutomationSelect={() => props.onAutomationParameterTouch?.("lfo.rate")} onValueChange={(frequencyHz) => props.onUpdate({ lfo: { ...props.params.lfo, frequencyHz } })} />
+            <Knob class="w-14" label="Pitch" valueLabel={formatSigned(props.params.lfo.pitchCents, "ct")} value={props.params.lfo.pitchCents} resetValue={0} min={-2400} max={2400} step={1} bipolar size={28} disabled={disabled() || !props.params.lfo.enabled} onAutomationSelect={() => props.onAutomationParameterTouch?.("lfo.pitchDepth")} onValueChange={(pitchCents) => props.onUpdate({ lfo: { ...props.params.lfo, pitchCents } })} />
+            <Knob class="w-16" label="LFO filter depth" visibleLabel="Filter" valueLabel={formatSignedHz(props.params.lfo.filterHz)} value={props.params.lfo.filterHz} resetValue={0} min={-20_000} max={20_000} step={10} bipolar size={28} disabled={disabled() || !props.params.lfo.enabled} onAutomationSelect={() => props.onAutomationParameterTouch?.("lfo.filterDepth")} onValueChange={(filterHz) => props.onUpdate({ lfo: { ...props.params.lfo, filterHz } })} />
+            <Knob class="w-12" label="LFO amp depth" visibleLabel="Amp" valueLabel={formatDevicePercent(props.params.lfo.amp)} value={props.params.lfo.amp} resetValue={0} min={0} max={1} step={0.01} size={28} disabled={disabled() || !props.params.lfo.enabled} onAutomationSelect={() => props.onAutomationParameterTouch?.("lfo.ampDepth")} onValueChange={(amp) => props.onUpdate({ lfo: { ...props.params.lfo, amp } })} />
+            <Knob class="w-12" label="LFO pan depth" visibleLabel="Pan" valueLabel={formatDevicePercent(props.params.lfo.pan)} value={props.params.lfo.pan} resetValue={0} min={0} max={1} step={0.01} size={28} disabled={disabled() || !props.params.lfo.enabled} onAutomationSelect={() => props.onAutomationParameterTouch?.("lfo.panDepth")} onValueChange={(pan) => props.onUpdate({ lfo: { ...props.params.lfo, pan } })} />
           </Section>
         </div>
       </div>

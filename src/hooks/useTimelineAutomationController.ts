@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, untrack, type Accessor, createT
 import type { AudioEngine } from "@daw-browser/audio-engine/audio-engine";
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observer";
-import { liveParameterOfLane, type LiveProcessorControlResult } from "~/lib/live-processor-control";
+import { liveParameterOfLane, mixerTargetOfLiveInstance, type LiveProcessorControlResult } from "~/lib/live-processor-control";
 import {
   automationTargetKey,
   automationEnvelopeFromRow,
@@ -39,6 +39,7 @@ import { buildAutomationEnvelopeHistoryEntry } from "~/lib/undo/builders";
 import type { HistoryEntry } from "~/lib/undo/types";
 import { useProjectPersistedState } from "~/hooks/useProjectPersistedState";
 import { listLocalEffects } from "~/lib/local-effects";
+import { heldAfterRowUpdate, mappedValuesShown } from "~/lib/midi/mapped-lane-hold";
 import { listLocalExternalProcessors } from "~/lib/external-plugins";
 import { subscribeToLocalProjectChanges } from "~/lib/local-project-changes";
 import { readInstrumentParamsFromEffectRow } from "~/lib/effect-row-instrument-params";
@@ -105,6 +106,9 @@ type TimelineAutomationControllerOptions = {
     instanceId: string,
     parameterIds: readonly string[],
   ) => Promise<LiveProcessorControlResult>;
+  // The same re-enable for the fader lanes, which the host holds through a node's mixer rather than a processor. Without it a
+  // fader lane has nothing to release, and re-enabling it waits on no host.
+  reenableFaderAutomation?: TimelineAutomationControllerOptions["reenableProcessorAutomation"];
   mappedValues?: Accessor<ReadonlyMap<string, number>>;
   isPlaying: Accessor<boolean>;
   playheadSec: Accessor<number>;
@@ -340,6 +344,7 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
   // controller owns them as plain variables; the signals only publish them to the UI and memos.
   let currentEnvelopes: AutomationEnvelope[] = [];
   let currentOverriddenKeys: Set<string> = new Set();
+  let overridesProjectId: string | undefined;
   const [automationEnvelopes, publishAutomationEnvelopes] = createSignal(currentEnvelopes);
   const [overriddenAutomationTargetKeys, publishOverriddenKeys] = createSignal(currentOverriddenKeys);
 
@@ -606,14 +611,15 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     // Native compiles its schedule without the overridden lanes, so the lanes are released before the playback backend
     // publishes the schedule that carries them again.
     setOverriddenAutomationTargetKeys(automationTargetKeysAfterReEnable(current, reEnabledTargetKeys));
-    const reenableProcessorAutomation = options.reenableProcessorAutomation;
 
-    if (reenableProcessorAutomation) {
-      const results = await Promise.all(
-        [...byProcessor.values()].map((processor) => (
-          reenableProcessorAutomation(processor.instanceId, processor.parameterIds)
-        )),
-      );
+    const hostCalls = [...byProcessor.values()].flatMap((processor) => {
+      const reenable = mixerTargetOfLiveInstance(processor.instanceId) === undefined ? options.reenableProcessorAutomation : options.reenableFaderAutomation;
+
+      return reenable ? [reenable(processor.instanceId, processor.parameterIds)] : [];
+    });
+
+    if (options.reenableProcessorAutomation || options.reenableFaderAutomation) {
+      const results = await Promise.all(hostCalls);
 
       const owned = [...reEnabledTargetKeys].filter((targetKey) => reEnableOwners.get(targetKey) === operation);
 
@@ -794,13 +800,18 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     if (!rid) {
       setAutomationEnvelopes([]);
       setAutomationDataReady(false);
+      overridesProjectId = undefined;
       setOverriddenAutomationTargetKeys(new Set<string>());
       options.audioEngine.setAutomationEnvelopes([]);
 
       return;
     }
 
-    setOverriddenAutomationTargetKeys(new Set<string>());
+    // A lane stays held across a refresh of the project's rows; only another project starts with nothing held.
+    if (overridesProjectId !== rid) {
+      overridesProjectId = rid;
+      setOverriddenAutomationTargetKeys(new Set<string>());
+    }
 
     if (isLocalId("project", rid)) {
       setAutomationDataReady(false);
@@ -834,6 +845,7 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     });
 
     setAutomationEnvelopes(next);
+    setOverriddenAutomationTargetKeys(new Set(heldAfterRowUpdate(currentOverriddenKeys, next)));
     setAutomationDataReady(true);
     untrack(() => persistedAutomation.syncRemote(next));
   });
@@ -1038,7 +1050,7 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
   // A parameter a controller is moving shows where the controller holds it, over what automation or the project says.
   const evaluatedValuesByTargetKey = createMemo(() => new Map([
     ...evaluatedAutomationValuesByTargetKey(persistedAutomation.envelopes(), options.playheadSec(), overriddenAutomationTargetKeys()),
-    ...(options.mappedValues?.() ?? []),
+    ...mappedValuesShown(options.mappedValues?.() ?? new Map(), persistedAutomation.envelopes(), overriddenAutomationTargetKeys()),
   ]));
 
   const initialValueForTarget = (target: AutomationTarget, parameterId: string) => {

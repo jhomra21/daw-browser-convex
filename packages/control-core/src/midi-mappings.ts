@@ -1,5 +1,5 @@
 import type { ProjectMidiMapping } from '@daw-browser/shared'
-import { MAX_PROJECT_MIDI_MAPPINGS } from '@daw-browser/shared'
+import { MAX_PROJECT_MIDI_MAPPINGS, processorHasParameter } from '@daw-browser/shared'
 import { validateAutomationTarget, type PlannerProcessor } from './automation-target'
 import { same } from './canonical'
 import { planError } from './plan-error'
@@ -66,6 +66,10 @@ export const setProjectMidiMapping = (
 
   const descriptor = validateAutomationTarget(draft, target, effect, processors, actionIndex)
 
+  if (effect && !processorHasParameter(effect.processor, draft.parameterId)) {
+    planError(actionIndex, 'validation', 'MIDI mapping parameter does not exist on its effect.')
+  }
+
   if (Math.min(draft.outputMin, draft.outputMax) < descriptor.min || Math.max(draft.outputMin, draft.outputMax) > descriptor.max) {
     planError(actionIndex, 'validation', 'MIDI mapping output range is outside the parameter range.')
   }
@@ -80,6 +84,23 @@ export const setProjectMidiMapping = (
   }
 
   mappings.push(next)
+  mappings.sort(byId)
+
+  return true
+}
+
+// Puts a stored record back unchanged for history replay. Its target is not checked: the record was valid when it was stored,
+// and a track or processor deleted since leaves it unresolved, as the project keeps every mapping of a deleted target.
+export const restoreProjectMidiMapping = (snapshot: MappingSnapshot, record: ProjectMidiMapping, actionIndex: number) => {
+  const mappings = mappingsOf(snapshot, actionIndex)
+
+  if (mappings.some((mapping) => mapping.id === record.id)) planError(actionIndex, 'validation', `MIDI mapping "${record.id}" already exists.`)
+
+  if (mappings.length >= MAX_PROJECT_MIDI_MAPPINGS) {
+    planError(actionIndex, 'limit-exceeded', `A project holds at most ${MAX_PROJECT_MIDI_MAPPINGS} MIDI mappings.`)
+  }
+
+  mappings.push(structuredClone(record))
   mappings.sort(byId)
 
   return true

@@ -1,4 +1,5 @@
-import { createEffect, createSignal, type Accessor } from 'solid-js'
+import { replaceEqualDeep } from '@tanstack/solid-query'
+import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js'
 import { isLocalId, projectMidiMappingsSchema, type ProjectMidiMapping } from '@daw-browser/shared'
 import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
 import { loadLocalProjectState } from '~/lib/local-project-state'
@@ -42,5 +43,10 @@ export const useProjectMidiMappings = (
     }
   })
 
-  return () => isLocalId('project', projectId()) ? local() : cloudMappings() ?? NO_MAPPINGS
+  // A write elsewhere in the project, or the same list delivered again, is not a change to the mappings: replacing them ends the
+  // router's note toggles and the pending saves of mapped moves.
+  return createMemo(
+    () => isLocalId('project', projectId()) ? local() : cloudMappings() ?? NO_MAPPINGS,
+    { equals: (previous, next) => replaceEqualDeep(previous, next) === previous },
+  )
 }

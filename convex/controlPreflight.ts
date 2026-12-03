@@ -185,6 +185,10 @@ const actionTrackIds = (
       break;
     }
 
+    case "midi.mapping.restore":
+      if ("trackId" in action.mapping.target) trackIds.add(action.mapping.target.trackId);
+      break;
+
     case "midi.mapping.remove": {
       const stored = snapshot.midiMappings.find((mapping) => mapping.id === action.mappingId);
 

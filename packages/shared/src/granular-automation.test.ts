@@ -20,6 +20,18 @@ describe('granular automation', () => {
     expect(parseGranularAutomationKey('instrument:track-1:instrument:instance:2:unknown')).toBeUndefined()
   })
 
+  test('round-trips a local track ID that contains the key separator', () => {
+    const key = granularAutomationKey('track:7f3c', 'instrument:instance:1', 'position')
+
+    expect(parseGranularAutomationKey(key)).toEqual({
+      kind: 'instrument',
+      trackId: 'track:7f3c',
+      instanceId: 'instrument:instance:1',
+      parameterId: 'position',
+    })
+    expect(granularAutomationKey('track-1', 'instrument:instance:1', 'position')).toBe('instrument:track-1:instrument:instance:1:position')
+  })
+
   test('publishes descriptors for every continuous granular parameter', () => {
     expect(Object.keys(GRANULAR_AUTOMATION_DESCRIPTORS)).toEqual([...GRANULAR_AUTOMATION_PARAMETER_IDS])
     expect(GRANULAR_AUTOMATION_DESCRIPTORS.position).toMatchObject({ min: 0, max: 1 })

@@ -1979,6 +1979,7 @@ test("every advertised action has an authenticated preview and commit endpoint f
     { kind: "midi.mapping.add", mapping: { id: "matrix-mapping", source: { kind: "cc" as const, controller: 7 }, target: { kind: "track" as const, track: ref(audio) }, parameterId: "volume", outputMin: 0, outputMax: 1 } },
     { kind: "midi.mapping.update", mapping: { id: "matrix-mapping", source: { kind: "cc" as const, controller: 7 }, target: { kind: "track" as const, track: ref(audio) }, parameterId: "volume", outputMin: 0, outputMax: 0.5 } },
     { kind: "midi.mapping.remove", mappingId: "matrix-mapping" },
+    { kind: "midi.mapping.restore", mapping: { id: "matrix-restored", source: { kind: "cc" as const, controller: 8 }, target: { trackId: String(audio), parameterId: "volume" }, outputMin: 0, outputMax: 1 } },
     { kind: "effect.upsert", target: { kind: "track" as const, track: ref(instrument) }, clientRef: "compressor", effectKind: "compressor" },
     {
       kind: "effect.reorder",
@@ -2016,7 +2017,7 @@ test("every advertised action has an authenticated preview and commit endpoint f
     { kind: "asset.delete", asset: { source: "persisted" as const, id: "missing-asset" } },
   ];
 
-  expect(actions).toHaveLength(41);
+  expect(actions).toHaveLength(42);
   expect(actions.map((action) => action.kind).sort()).toEqual(
     controlCapabilitiesV1.actionKinds.filter((kind) => kind !== "recovery.restore").sort(),
   );

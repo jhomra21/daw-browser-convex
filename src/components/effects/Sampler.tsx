@@ -1,6 +1,6 @@
 import { takeTypedNumber } from "~/lib/when-number";
 import { createEffect, createSignal, For, Show, untrack, type Component } from "solid-js";
-import { MAX_SAMPLED_INSTRUMENT_VOICES, normalizeSamplerInterpolation, type SamplerParams, type SamplerZone } from "@daw-browser/shared";
+import { MAX_SAMPLED_INSTRUMENT_VOICES, normalizeSamplerInterpolation, type SamplerAutomationParameterId, type SamplerParams, type SamplerZone } from "@daw-browser/shared";
 import type { SampledInstrumentBuffer } from "@daw-browser/audio-engine/sampled-instrument-region";
 import EffectShell from "~/components/effects/EffectShell";
 import SimplerView from "~/components/effects/SimplerView";
@@ -9,6 +9,7 @@ import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE } from "~/lib/sample-drag-da
 import type { SamplerLoadStatus } from "~/lib/sampler-buffer-sync";
 
 type SamplerProps = {
+  onAutomationParameterTouch?: (parameterId: SamplerAutomationParameterId) => void;
   params: SamplerParams;
   status?: SamplerLoadStatus;
   canWrite: boolean;
@@ -161,6 +162,7 @@ const Sampler: Component<SamplerProps> = (props) => {
                   {(error) => <p class="px-3 pt-2 text-destructive" role="alert">{error()}</p>}
                 </Show>
                 <SimplerView
+                  onAutomationParameterTouch={props.onAutomationParameterTouch}
                   params={props.params}
                   zone={zone()}
                   buffer={zoneBuffer(zone())}

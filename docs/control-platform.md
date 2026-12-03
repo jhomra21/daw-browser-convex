@@ -34,7 +34,8 @@ A project owner binds those contracts to real state:
 Capabilities and snapshots use the V2 representation for current integrations. The existing mutation, approval, history, and recovery requests keep their V1 compatibility envelope. This keeps older callers working while new callers get the richer read model.
 
 Project MIDI mappings are durable project state. The action catalog includes
-`midi.mapping.add`, `midi.mapping.update`, and `midi.mapping.remove`; V2
+`midi.mapping.add`, `midi.mapping.update`, `midi.mapping.restore` (history replay only: it puts a stored record
+back unchanged, even with a target that is gone), and `midi.mapping.remove`; V2
 snapshots expose them in `midiMappings`. `outputMin` and `outputMax` use the
 target parameter's units, and `outputMin > outputMax` inverts the sweep.
 Mappings migrated from legacy `clip.midi.mappings` convert their old 0–1

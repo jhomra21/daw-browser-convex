@@ -107,7 +107,7 @@ export const controlCapabilitiesV1 = {
     'clip.audioWarp.set', 'clip.color.set', 'track.collapsed.set', 'track.color.set',
     'track.color.cascade', 'track.ungroup', 'instrument.remove', 'arpeggiator.remove',
     'asset.delete', 'recovery.restore',
-    'midi.mapping.add', 'midi.mapping.update', 'midi.mapping.remove',
+    'midi.mapping.add', 'midi.mapping.update', 'midi.mapping.restore', 'midi.mapping.remove',
   ],
   approvals: {
     requiredForDestructiveActions: true,

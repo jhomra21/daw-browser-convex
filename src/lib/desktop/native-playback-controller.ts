@@ -123,6 +123,7 @@ import {
   sanitizeNativeVst3DiagnosticError,
 } from "./native-host-connection-loss"
 import { createNativeParameterEvents, type ParameterReply } from "./native-parameter-events"
+import { createNativeParameterPreview } from "./native-parameter-preview"
 import { createNativeRetirement } from "./native-retirement"
 import { createNativeStatePatches } from "./native-state-patches"
 import { createNativeLiveMidi } from "./native-live-midi"
@@ -2977,23 +2978,10 @@ export const createNativePlaybackController = (input: {
       : { accepted: false, reason: "bridge-error", error: `The native schedule did not take the re-enabled lane (${outcome.status}).` }
   }
 
-  // A controller's move of one parameter: the newest value goes to native on the live parameter lane, with no edit identity.
-  // It is no registry edit and takes no part in a gesture: the value the controller settles on is saved by the project, and
-  // the row that save writes is the edit that follows it. A session still to apply its transport epoch would drop the batch.
-  const previewParameters = async (request: LiveProcessorControlRequest): Promise<LiveProcessorControlResult> => {
-    if (!prepared || !preparedGraph) return { accepted: false, reason: "unprepared" }
-
-    if (!epochApplied(transportEpoch)) return { accepted: false, reason: "stale" }
-
-    const sequence = ++nextLiveProcessorSequence
-    const result = await queueBuiltInParameterEvents({ ...request, revision: preparedGraph.revision, epoch: transportEpoch, sequence })
-
-    if (result.ok) return { accepted: true, sequence }
-
-    if (result.kind === "not-sent") return { accepted: false, reason: result.reason }
-
-    return { accepted: false, reason: "bridge-error", error: result.error }
-  }
+  const previewParameters = createNativeParameterPreview({
+    state: () => ({ prepared, graph: preparedGraph, transportEpoch }), epochApplied, queue: queueBuiltInParameterEvents,
+    nextSequence: () => ++nextLiveProcessorSequence,
+  })
 
   // Aborted when the transport domain ends, and the compile is abandoned at that moment: what it returns later is
   // dropped without a trace.

@@ -87,3 +87,53 @@ test('a failed save is reported and stops showing the value', async () => {
   expect(failures).toHaveLength(1)
   expect(h.last()?.size).toBe(0)
 })
+
+test('settled values of one parameter save one at a time, and only the newest waits behind the one in flight', async () => {
+  const saved: number[] = []
+  const lands: (() => void)[] = []
+
+  const h = harness((settled) => {
+    saved.push(settled.value)
+
+    return new Promise<void>((resolve) => { lands.push(resolve) })
+  })
+
+  h.follower.move(move(0.1))
+  h.fire()
+  h.follower.move(move(0.5))
+  h.fire()
+  h.follower.move(move(0.9))
+  h.fire()
+  expect(saved).toEqual([0.1])
+  expect(h.last()?.get('key')).toBe(0.9)
+
+  lands[0]?.()
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(saved).toEqual([0.1, 0.9])
+  lands[1]?.()
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(h.last()?.size).toBe(0)
+})
+
+test('a cancel drops the value waiting behind a save', async () => {
+  const saved: number[] = []
+  let land = () => {}
+
+  const h = harness((settled) => {
+    saved.push(settled.value)
+
+    return new Promise<void>((resolve) => { land = resolve })
+  })
+
+  h.follower.move(move(0.1))
+  h.fire()
+  h.follower.move(move(0.5))
+  h.fire()
+  h.follower.cancel()
+  land()
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(saved).toEqual([0.1])
+})

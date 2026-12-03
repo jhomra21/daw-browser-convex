@@ -76,4 +76,3 @@ export const portableFixture = async (options: { holdProcessorEvents?: Promise<v
 
   return { controller, router, processorBatches, instrumentBatches, reenabled, graph }
 }
-

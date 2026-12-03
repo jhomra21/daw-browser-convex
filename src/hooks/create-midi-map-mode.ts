@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, onCleanup, onSettled, type Accessor } from 'solid-js'
 import type { ControlActionV1 } from '@daw-browser/control'
-import type { ProjectMidiMapping } from '@daw-browser/shared'
+import { isLocalId, type ProjectMidiMapping } from '@daw-browser/shared'
 import { convexApi, convexClient } from '~/lib/convex'
 import {
   learnedMappingEdit,
@@ -11,6 +11,7 @@ import {
   type MapTarget,
   type MappingRow,
 } from '~/lib/midi/midi-mapping-edit'
+import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
 import { commitProjectAction } from '~/lib/project-control-commit'
 import type { MidiInputEvent } from '~/lib/midi/midi-input'
 import { createProjectControlClient } from '~/lib/project-control-client'
@@ -29,7 +30,8 @@ export type MidiMapMode = {
   select: (target: MapTarget) => boolean
   rows: Accessor<MappingRow[]>
   error: Accessor<string | undefined>
-  setRange: (mapping: ProjectMidiMapping, range: Pick<ProjectMidiMapping, 'outputMin' | 'outputMax'>) => Promise<void>
+  // Changes the endpoint(s) given on the stored record as it is now; the other endpoint is whatever the project holds.
+  setRange: (mapping: ProjectMidiMapping, range: Partial<Pick<ProjectMidiMapping, 'outputMin' | 'outputMax'>>) => Promise<void>
   remove: (mapping: ProjectMidiMapping) => Promise<void>
   refresh: () => Promise<void>
 }
@@ -41,6 +43,8 @@ type Options = {
   pushHistory: (entry: HistoryEntry) => void
   // Counts the undos and redos that replayed a mapping edit, so the Mapping Browser reads the stored mappings again.
   replays: Accessor<number>
+  // A cloud project's live data: it changes when a collaborator edits a mapping or deletes what one targets.
+  cloudView?: Accessor<unknown>
 }
 
 // Project-wide MIDI Map Mode: pick a control, send the next message, and the mapping is committed through project control.
@@ -68,25 +72,34 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
     deselect()
   }
 
+  let latestRefresh = 0
+
   const refresh = async () => {
     const projectId = options.projectId()
+    const current = ++latestRefresh
 
     try {
       const snapshot = await control().snapshotV2()
 
-      if (projectId === options.projectId()) setRows(mappingRows(snapshot))
+      if (projectId === options.projectId() && current === latestRefresh) setRows(mappingRows(snapshot))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The MIDI mappings could not be read.')
     }
   }
 
   // The edit and its history entry: what undo restores is the stored record from before the edit.
-  const commit = async (before: ProjectMidiMapping | null, id: string, build: Parameters<typeof commitProjectAction>[2]) => {
+  const commit = async (id: string, build: Parameters<typeof commitProjectAction>[2]) => {
     const projectId = options.projectId()
+    let before: ProjectMidiMapping | null = null
     setError(undefined)
 
     try {
-      const snapshot = await commitProjectAction(control(), projectId, build)
+      const snapshot = await commitProjectAction(control(), projectId, (fresh) => {
+        before = fresh.midiMappings.find((mapping) => mapping.id === id) ?? null
+
+        return build(fresh)
+      })
+
       const after = snapshot.midiMappings.find((mapping) => mapping.id === id) ?? null
 
       if (JSON.stringify(before) !== JSON.stringify(after)) {
@@ -100,10 +113,21 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
     }
   }
 
-  const replace = (mapping: ProjectMidiMapping, next: ProjectMidiMapping) => commit(
-    mapping,
+  const replace = (mapping: ProjectMidiMapping, range: Parameters<MidiMapMode['setRange']>[1]) => commit(
     mapping.id,
-    (snapshot): ControlActionV1 => ({ kind: 'midi.mapping.update', mapping: mappingDraft(mappingEditOf(next), snapshot) }),
+    (snapshot): ControlActionV1 | undefined => {
+      const stored = snapshot.midiMappings.find((entry) => entry.id === mapping.id)
+
+      return stored && { kind: 'midi.mapping.update', mapping: mappingDraft(mappingEditOf({ ...stored, ...range }), snapshot) }
+    },
+  )
+
+  // A local project has no live query: its own committed changes are the signal that its mappings or their targets moved.
+  const [localChanges, setLocalChanges] = createSignal(0)
+
+  createEffect(
+    () => active() && isLocalId('project', options.projectId()) ? options.projectId() : undefined,
+    (id) => id ? subscribeToLocalProjectChanges(id, () => setLocalChanges((count) => count + 1)) : undefined,
   )
 
   createEffect(
@@ -112,7 +136,7 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
   )
 
   createEffect(
-    () => active() ? [options.projectId(), options.replays()] : undefined,
+    () => active() ? [options.projectId(), options.replays(), options.cloudView?.(), localChanges()] : undefined,
     (key) => {
       if (key) void refresh()
     },
@@ -131,7 +155,7 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
       const id = crypto.randomUUID()
       const edit = learnedMappingEdit(id, source, target)
 
-      if (edit) void commit(null, id, (snapshot) => ({ kind: 'midi.mapping.add', mapping: mappingDraft(edit, snapshot) }))
+      if (edit) void commit(id, (snapshot) => ({ kind: 'midi.mapping.add', mapping: mappingDraft(edit, snapshot) }))
       else setError('This control cannot be mapped.')
     }
   }
@@ -173,8 +197,8 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
     },
     rows,
     error,
-    setRange: (mapping, range) => replace(mapping, { ...mapping, ...range }),
-    remove: (mapping) => commit(mapping, mapping.id, () => ({ kind: 'midi.mapping.remove', mappingId: mapping.id })),
+    setRange: replace,
+    remove: (mapping) => commit(mapping.id, () => ({ kind: 'midi.mapping.remove', mappingId: mapping.id })),
     refresh,
   }
 }

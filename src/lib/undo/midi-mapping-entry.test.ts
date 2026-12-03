@@ -79,3 +79,16 @@ test('mapping-history-entry-undoes-and-redoes-add-update-remove-through-project-
   await execRedo(removeEntry, deps)
   expect((await control.snapshotV2()).midiMappings).toEqual([])
 })
+
+test('mapping-history-entry-restores-a-removed-mapping-whose-target-is-gone-and-removes-it-again', async () => {
+  const { control, deps } = await setup()
+  const unresolved = { id: 'mapping-gone', source: { kind: 'cc', channel: 1, controller: 7 }, target: { trackId: 'deleted-track', parameterId: 'volume' }, outputMin: 0.2, outputMax: 0.9 } as const
+
+  // The project holds no such track: only a history replay may put this record back, exactly as it was stored.
+  const removal = buildMidiMappingHistoryEntry({ projectId: deps.projectId, before: unresolved, after: null })
+  await execUndo(removal, deps)
+  expect((await control.snapshotV2()).midiMappings).toEqual([unresolved])
+
+  await execRedo(removal, deps)
+  expect((await control.snapshotV2()).midiMappings).toEqual([])
+})

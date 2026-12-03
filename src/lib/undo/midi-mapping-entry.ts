@@ -14,6 +14,9 @@ export const applyMidiMappingEntry = async (entry: MidiMappingHistoryEntry, deps
   await commitProjectAction(control, deps.projectId, (snapshot) => {
     if (to === null) return { kind: 'midi.mapping.remove', mappingId: from?.id ?? '' }
 
-    return { kind: from === null ? 'midi.mapping.add' : 'midi.mapping.update', mapping: mappingDraft(mappingEditOf(to), snapshot) }
+    // Putting a record back, whether it was removed or never added yet, restores it as stored: its target may be gone by now.
+    if (from === null) return { kind: 'midi.mapping.restore', mapping: to }
+
+    return { kind: 'midi.mapping.update', mapping: mappingDraft(mappingEditOf(to), snapshot) }
   })
 }

@@ -76,3 +76,22 @@ test('a mapped VST parameter of another instance than the mapping names is not r
 
   expect(f.vstEvents).toEqual([])
 })
+
+test('a mapped VST parameter with no native queue starts no override, save or toggle', async () => {
+  const f = recorders()
+  const notes: ProjectMidiMapping = { ...mapping, id: 'toggle', source: { kind: 'note', pitch: 60 } }
+  const queues: (typeof f.vst)[] = []
+  const router = createProjectMidiMappingRouter({ control: () => f.control, vst: () => queues[0], moved: (move) => f.moves.push(move) })
+  router.setMappings([mapping, notes])
+
+  router.receive(cc(1, 1))
+  router.receive({ sourceId: 'in', timeStamp: 0, channel: 1, kind: 'note-on', note: 60, velocity: 1 })
+  await settle()
+  expect(f.moves).toEqual([])
+
+  // The note above was not a toggle: the first note-on once a queue exists goes to Max.
+  queues.push(f.vst)
+  router.receive({ sourceId: 'in', timeStamp: 0, channel: 1, kind: 'note-on', note: 60, velocity: 1 })
+  await settle()
+  expect(f.vstEvents.map((event) => event.value)).toEqual([0.8])
+})

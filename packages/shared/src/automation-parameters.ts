@@ -78,6 +78,7 @@ import {
 import type { AudioEffectKind, DspAudioEffectKind } from './audio-effect-registry'
 import { instrumentAutomationKey, parseInstrumentAutomationKey, SAMPLER_AUTOMATION_DESCRIPTORS, SAMPLER_AUTOMATION_PARAMETER_IDS } from './sampler-automation'
 import { GRANULAR_AUTOMATION_DESCRIPTORS, GRANULAR_AUTOMATION_PARAMETER_IDS, granularAutomationKey, parseGranularAutomationKey } from './granular-automation'
+import { usesZeroAwareLog, zeroAwareLogFraction, zeroAwareLogValue } from './zero-aware-log'
 import { parseSynthAutomationKey, SYNTH_AUTOMATION_DESCRIPTORS, SYNTH_AUTOMATION_PARAMETER_IDS, synthAutomationKey } from './synth-automation'
 
 export type AutomationParameterDescriptor = {
@@ -599,6 +600,8 @@ export const automationValueToRatio = (
   const clamped = clamp(value, descriptor.min, descriptor.max)
 
   if (descriptor.scale === 'log') {
+    if (usesZeroAwareLog(descriptor.min, descriptor.max)) return clamp(zeroAwareLogFraction(clamped, descriptor.max), 0, 1)
+
     const min = Math.max(Number.MIN_VALUE, descriptor.min)
     const max = Math.max(min, descriptor.max)
 
@@ -615,6 +618,8 @@ export const automationRatioToValue = (
   const clamped = clamp(ratio, 0, 1)
 
   if (descriptor.scale === 'log') {
+    if (usesZeroAwareLog(descriptor.min, descriptor.max)) return zeroAwareLogValue(clamped, descriptor.max)
+
     const min = Math.max(Number.MIN_VALUE, descriptor.min)
     const max = Math.max(min, descriptor.max)
 

@@ -76,6 +76,19 @@ test("legacy-midi-mappings-migrate-once-to-project: copies clip mappings, clears
   expect((await snapshotV2(t)).project.revision).toBe(after.project.revision);
 });
 
+test("a colliding maximum-length ID migrates to a valid collection the snapshot still parses", async () => {
+  const t = await setup();
+  const longId = "x".repeat(256);
+  await addClip(t, await addInstrumentTrack(t, 0), [legacy(longId)]);
+  await addClip(t, await addInstrumentTrack(t, 1), [{ ...legacy(longId), outputMax: 0.5 }]);
+
+  expect(await migrate(t)).toEqual({ status: "migrated" });
+
+  const after = await snapshotV2(t);
+  expect(after.midiMappings).toHaveLength(2);
+  expect(after.midiMappings.every((mapping) => mapping.id.length <= 256)).toBe(true);
+});
+
 test("only the project owner migrates", async () => {
   const t = await setup();
   await addClip(t, await addInstrumentTrack(t, 0), [legacy("a")]);

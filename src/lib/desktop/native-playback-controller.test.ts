@@ -8451,6 +8451,80 @@ test("re-enabling a built-in lane publishes the schedule from the current positi
   await controller.dispose()
 })
 
+// The events of one built-in parameter batch: instance, target and value of each.
+const decodeLiveParameterEvents = (payload: Uint8Array | undefined) => {
+  if (!payload) return []
+  const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength)
+  const offset = payload.byteLength === 20 + view.getUint32(0, true) * 20 ? 20 : 4
+
+  return Array.from({ length: view.getUint32(0, true) }, (_, index) => ({
+    instance: view.getBigUint64(offset + index * 20, true),
+    target: view.getUint32(offset + index * 20 + 8, true),
+    value: view.getFloat32(offset + index * 20 + 16, true),
+  }))
+}
+
+test("mapped-native-processor-edit-does-not-restart-session", async () => {
+  const fixture = createBridge()
+  const controller = createObservedController({ bridge: fixture.bridge, getProjectId: () => "project:1", compileSnapshot: async (transport) => compileLivePlaybackSnapshot({ ...utilityPlaybackInput(), transport }) })
+  await expect(controller.start(utilityPlaybackInput().transport)).resolves.toBe("started")
+  const lifecycle = fixture.calls.filter((call) => hostLifecycleCalls.includes(call))
+
+  await expect(controller.previewParameters({ instanceId: "utility:1", values: [{ parameterId: "utility.gainDb", value: -6 }] }))
+    .resolves.toMatchObject({ accepted: true })
+  await expect(controller.previewParameters({ instanceId: "mixer:track", values: [{ parameterId: "mixer.gain", value: 0.5 }] }))
+    .resolves.toMatchObject({ accepted: true })
+
+  const [processor, mixer] = fixture.builtInParameterPayloads.map(decodeLiveParameterEvents)
+  expect(processor).toHaveLength(1)
+  expect(processor?.[0]?.value).toBeCloseTo(-6)
+  expect(mixer).toEqual([{ instance: expect.any(BigInt), target: 26, value: 0.5 }])
+  expect(fixture.calls.filter((call) => hostLifecycleCalls.includes(call))).toEqual(lifecycle)
+  await controller.dispose()
+})
+
+test("a mapped move sent with no prepared session is unprepared and sends nothing", async () => {
+  const fixture = createBridge()
+  const controller = createObservedController({ bridge: fixture.bridge, getProjectId: () => "project:1", compileSnapshot: async (transport) => compileLivePlaybackSnapshot({ ...utilityPlaybackInput(), transport }) })
+
+  await expect(controller.previewParameters({ instanceId: "utility:1", values: [{ parameterId: "utility.gainDb", value: -6 }] }))
+    .resolves.toEqual({ accepted: false, reason: "unprepared" })
+  expect(fixture.builtInParameterPayloads).toEqual([])
+  await controller.dispose()
+})
+
+test("re-enabling a fader lane publishes the schedule from the current position with the lane", async () => {
+  const fixture = createBridge()
+  const target: AutomationEnvelope["target"] = { kind: "track", trackId: "track" }
+
+  const lane: AutomationEnvelope = {
+    id: "volume-lane", projectId: "project:1", target, targetKey: automationTargetKey(target, "volume"), parameterId: "volume", enabled: true, updatedAt: 1,
+    points: [{ id: "start", timeSec: 0, value: 0.25, interpolation: "linear" }, { id: "end", timeSec: 6, value: 1, interpolation: "linear" }],
+  }
+
+  let overridden = true
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    getProjectId: () => "project:1",
+    compileSnapshot: async (transport) => {
+      const base = utilityPlaybackInput()
+
+      return compileLivePlaybackSnapshot({ ...base, transport, renderState: { ...base.renderState, automationEnvelopes: overridden ? [] : [lane] } })
+    },
+  })
+
+  await expect(controller.start(utilityPlaybackInput().transport)).resolves.toBe("started")
+  expect(decodeNativeProcessorEvents(fixture.schedulePayloads)).toEqual([])
+  const sent = fixture.schedulePayloads.length
+
+  overridden = false
+  acknowledgeStagedPublication(fixture)
+  await expect(controller.reenableProcessorAutomation("mixer:track", ["mixer.gain"])).resolves.toMatchObject({ accepted: true })
+  expect(decodeNativeProcessorEvents(fixture.schedulePayloads.slice(sent)).length).toBeGreaterThan(0)
+  await controller.dispose()
+})
+
 test("deduplicates identical contextless preview requests", async () => {
   const fixture = createBridge()
   const previewGate = Promise.withResolvers<void>()

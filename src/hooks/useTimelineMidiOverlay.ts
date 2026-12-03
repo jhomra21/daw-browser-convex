@@ -12,7 +12,7 @@ import { useMidiAccess } from '~/context/midi-access'
 import { createLiveMidiRouter } from '~/lib/midi/live-midi-router'
 import { createLiveMidiExpression } from '~/lib/midi/live-midi-expression'
 import { createProjectMidiMappingRouter, type MappedMove } from '~/lib/midi/project-midi-mapping-router'
-import type { LiveProcessorControl } from '~/lib/live-processor-control'
+import type { LiveProcessorControl, LiveVstParameterSink } from '~/lib/live-processor-control'
 import { shouldUseNativeLiveMidi } from '~/lib/midi/live-midi-backend'
 import { projectMidiProjectTracks, subscribeMidiProjectProjection } from '~/lib/midi/editor-persistence'
 import { createDesktopAudioLifecycleReconciler } from '~/lib/desktop-audio-lifecycle'
@@ -40,6 +40,8 @@ type UseTimelineMidiOverlayOptions = {
   cloudMidiMappings?: Accessor<readonly ProjectMidiMapping[] | undefined>
   // The prepared browser session's live parameter path, once there is one.
   liveProcessorControl?: () => Pick<LiveProcessorControl, 'preview'> | undefined
+  // The desktop host's VST3 parameter queue while a native session is prepared to play one.
+  nativeVstParameters?: () => LiveVstParameterSink | undefined
   // A controller moved a mapped parameter. Called with or without a session: the parameter follows and saves either way.
   onMappedMove?: (move: MappedMove, details: { immediate: boolean }) => void
   // Drops the mapped moves still waiting to be saved: the project or its mappings changed under them.
@@ -433,7 +435,8 @@ export function useTimelineMidiOverlay(
 
   // Mapped controllers act on the project, not on the selected track or clip, so they bypass the note router's channel and target filters.
   const mappingRouter = createProjectMidiMappingRouter({
-    control: () => requiresNativeAudio ? undefined : options.liveProcessorControl?.(),
+    control: () => options.liveProcessorControl?.(),
+    vst: () => options.nativeVstParameters?.(),
     moved: (move, details) => options.onMappedMove?.(move, details),
   })
 

@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
-import { synthAutomationKey, type ProjectMidiMapping } from '@daw-browser/shared'
+import { externalAutomationParameterId, synthAutomationKey, type ProjectMidiMapping } from '@daw-browser/shared'
 import type { ProjectControlClient } from '~/lib/project-control-client'
-import { mappedSaveProject as localProject, readMappedSaveProject as readSettled } from '~/test-support/mapped-save-project'
+import { listLocalExternalProcessors } from '~/lib/external-plugins'
+import { addMappedSaveVst, mappedSaveProject as localProject, readMappedSaveProject as readSettled } from '~/test-support/mapped-save-project'
 import { saveMappedMove } from './mapped-processor-save'
 
 const mapped = (target: ProjectMidiMapping['target'], value: number) => ({ target, value })
@@ -27,6 +28,17 @@ test('a mapped instrument parameter is saved through the instrument\'s own param
 
   expect(after.instrument?.kind).toBe('synth')
   expect(after.instrument?.kind === 'synth' && after.instrument.params.filter.frequencyHz).toBe(800)
+})
+
+test('a mapped VST parameter is saved as the plugin parameter override', async () => {
+  const { control, trackId } = await localProject()
+  const cloudProjectId = 'cloud-project-123'
+  const instanceId = await addMappedSaveVst(cloudProjectId, trackId)
+  const target = { trackId, processorInstanceId: instanceId, parameterId: externalAutomationParameterId(instanceId, 1) }
+
+  await saveMappedMove(control, cloudProjectId, mapped(target, 0.8))
+
+  expect((await listLocalExternalProcessors(cloudProjectId))[0]?.parameterOverrides).toMatchObject({ '1': 0.8 })
 })
 
 test('a revision conflict rebuilds the save from a fresh snapshot once', async () => {

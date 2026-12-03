@@ -1268,6 +1268,12 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
         ...[...held].map((targetKey) => ({ targetKey, envelope: undefined })),
       ];
     },
+    // What a controller holds over a lane it has overridden. A mapped value over a parameter with no lane is not part of playback.
+    heldLaneValues: (): ReadonlyMap<string, number> => {
+      const lanes = builtInOverriddenAutomationTargetKeys(persistedAutomation.envelopes(), overriddenAutomationTargetKeys());
+
+      return new Map([...(options.mappedValues?.() ?? [])].filter(([key]) => lanes.has(key)));
+    },
     envelopesByTargetKey: automationEnvelopesByTargetKey,
     evaluatedValuesByTargetKey,
     applyEnvelope: applyAutomationEnvelopeState,

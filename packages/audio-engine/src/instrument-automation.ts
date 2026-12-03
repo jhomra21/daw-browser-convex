@@ -11,8 +11,8 @@ export type InstrumentIdentity = Pick<TrackInstrumentParams, 'kind' | 'instanceI
 
 type RegistryEntry = { id: string; target: number; minValue: number; maxValue: number }
 
-/** Where a lane value lands in the core: the registry target, its bounds and the unit conversion from the lane's unit. */
-export type InstrumentLane = { target: number; min: number; max: number; convert: (value: number) => number }
+/** Where a lane value lands in the core: the registry parameter and target, its bounds and the unit conversion from the lane's unit. */
+export type InstrumentLane = { id: string; target: number; min: number; max: number; convert: (value: number) => number }
 
 const identity = (value: number) => value
 const secondsToMs = (value: number) => value * 1000
@@ -25,7 +25,7 @@ const lanes = (
 
   if (!entry) throw new Error(`Instrument registry has no parameter "${registryId}".`)
 
-  return [laneId, { target: entry.target, min: entry.minValue, max: entry.maxValue, convert }]
+  return [laneId, { id: entry.id, target: entry.target, min: entry.minValue, max: entry.maxValue, convert }]
 }))
 
 // The lane's Resonance (0..1) is the Synth core's own unit and the Sampler core's filter Q after a log map.
@@ -131,10 +131,11 @@ export const resolveInstrumentLane = (
 ): InstrumentLane | undefined => {
   const current = instruments.get(owner.trackId)
 
-  return current?.kind === owner.kind && current.instanceId === owner.instanceId
-    ? lanesByKind[owner.kind].get(owner.laneId)
-    : undefined
+  return current?.kind === owner.kind && current.instanceId === owner.instanceId ? instrumentLane(owner) : undefined
 }
+
+/** The lane an owner names, before it is checked against the instrument its track plays. */
+export const instrumentLane = (owner: InstrumentLaneOwner): InstrumentLane | undefined => lanesByKind[owner.kind].get(owner.laneId)
 
 /** The instrument each track plays, from its fx entry; a track with only the legacy synth plays that synth's fallback instance. */
 export const instrumentIdentities = (

@@ -5,11 +5,14 @@ import { createStoredValue } from '~/lib/stored-value'
 import { DEFAULT_NOTE_VELOCITY } from '~/lib/midi-editor-grid'
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import type { Track } from '@daw-browser/timeline-core/types'
-import { automationTargetKey, compileMidiMappingSourceIndex, isClipKindCompatibleWithTrack, midiMappingValue, normalizeLegacyMidiClip, type MidiMappingSourceEvent, bestEffort } from '@daw-browser/shared'
+import { isClipKindCompatibleWithTrack, bestEffort, type ProjectMidiMapping } from '@daw-browser/shared'
 import { useMidiKeyboardInput } from './useMidiKeyboardInput'
+import { useProjectMidiMappings } from './useProjectMidiMappings'
 import { useMidiAccess } from '~/context/midi-access'
 import { createLiveMidiRouter } from '~/lib/midi/live-midi-router'
 import { createLiveMidiExpression } from '~/lib/midi/live-midi-expression'
+import { createProjectMidiMappingRouter } from '~/lib/midi/project-midi-mapping-router'
+import type { LiveProcessorControl } from '~/lib/live-processor-control'
 import { shouldUseNativeLiveMidi } from '~/lib/midi/live-midi-backend'
 import { projectMidiProjectTracks, subscribeMidiProjectProjection } from '~/lib/midi/editor-persistence'
 import { createDesktopAudioLifecycleReconciler } from '~/lib/desktop-audio-lifecycle'
@@ -33,6 +36,10 @@ type UseTimelineMidiOverlayOptions = {
   selection: TimelineSelectionController
   activeRecordingTargetId?: Accessor<string | null>
   dockedMidiClipId: Accessor<string | null>
+  // The mappings of a cloud project, from its timeline view; a local project's are read from its project state.
+  cloudMidiMappings?: Accessor<readonly ProjectMidiMapping[] | undefined>
+  // The prepared browser session's live parameter path, once there is one.
+  liveProcessorControl?: () => Pick<LiveProcessorControl, 'preview'> | undefined
   nativeLiveMidi?: {
     isActive: () => boolean
     isAvailable: () => boolean
@@ -84,14 +91,6 @@ export function useTimelineMidiOverlay(
   const [midiKeyboardEnabled, setMidiKeyboardEnabled] = createSignal(false)
   const [projectionRevision, setProjectionRevision] = createSignal(0)
   const activeLiveNotes = new Map<number, LiveNote>()
-
-  const activeMappingTargets = new Map<string, {
-    sourceId: string
-    trackId: string
-    target: { parameterId: string; effectInstanceId?: string }
-  }>()
-
-  let scheduledMappingTargetKeys = new Set<string>()
 
   const auditionReleaseTimers = createAuditionReleaseTimerOwnership({
     schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
@@ -166,42 +165,6 @@ export function useTimelineMidiOverlay(
   const resolveTargetTrackId = () => midiKeyboardTarget()?.id
   const midiKeyboardCanPlay = createMemo(() => Boolean(midiKeyboardTarget()))
   const midiKeyboardTargetLabel = createMemo(() => midiKeyboardTarget()?.name ?? null)
-
-  const activeMappingIndex = createMemo(() => {
-    const clipId = midiEditorClipId()
-    const clip = clipId ? trackIndex().clipEntryById.get(clipId)?.clip : undefined
-
-    return clip?.midi ? compileMidiMappingSourceIndex(normalizeLegacyMidiClip(clip.midi).mappings) : undefined
-  })
-
-  const activeMappingFingerprint = createMemo(() => {
-    const clipId = midiEditorClipId()
-    const clip = clipId ? trackIndex().clipEntryById.get(clipId)?.clip : undefined
-
-    return clip?.midi ? JSON.stringify(normalizeLegacyMidiClip(clip.midi).mappings) : ''
-  })
-
-  const activeInputChannel = createMemo(() => {
-    const clipId = midiEditorClipId()
-    const clip = clipId ? trackIndex().clipEntryById.get(clipId)?.clip : undefined
-
-    return clip?.midi?.inputChannel
-  })
-
-  const restoreLiveMappings = (sourceId?: string) => {
-    if (requiresNativeAudio) return
-
-    for (const [key, mapping] of activeMappingTargets) {
-      if (sourceId !== undefined && mapping.sourceId !== sourceId) continue
-      options.audioEngine.restoreTransientMidiMapping(
-        mapping.trackId,
-        mapping.target,
-        undefined,
-        sourceId,
-      )
-      activeMappingTargets.delete(key)
-    }
-  }
 
   const usesNativeLiveMidi = (native: UseTimelineMidiOverlayOptions['nativeLiveMidi']): native is NonNullable<typeof native> =>
     native !== undefined
@@ -461,52 +424,22 @@ export function useTimelineMidiOverlay(
     },
     applyExpression: (event) => {
       liveExpression.receive(event, options.audioEngine.midiEventTimes(event.timeStamp)?.scheduledContextTime)
-      const trackId = resolveTargetTrackId()
-      const index = activeMappingIndex()
-
-      if (!trackId || !index) return
-
-      const sourceEvent: MidiMappingSourceEvent | undefined = event.kind === 'control-change'
-        ? { kind: 'cc', controller: event.controller, channel: event.channel, value: event.value }
-        : event.kind === 'pitch-bend'
-          ? { kind: 'pitch-bend', channel: event.channel, value: event.value }
-          : event.kind === 'channel-pressure'
-            ? { kind: 'channel-pressure', channel: event.channel, value: event.pressure }
-            : event.kind === 'poly-pressure'
-              ? { kind: 'poly-pressure', channel: event.channel, pitch: event.note, value: event.pressure }
-              : undefined
-
-      if (!sourceEvent) return
-
-      if (requiresNativeAudio) return
-      const times = options.audioEngine.midiEventTimes(event.timeStamp)
-
-      for (const mapping of index.match(sourceEvent)) {
-        const value = midiMappingValue(mapping, sourceEvent)
-
-        if (value === undefined) continue
-        options.audioEngine.writeTransientMidiMapping(
-          trackId,
-          mapping.target,
-          value,
-          times?.scheduledContextTime,
-          event.sourceId,
-        )
-
-        const targetKey = automationTargetKey({
-          kind: 'track',
-          trackId,
-          effectInstanceId: mapping.target.effectInstanceId,
-        }, mapping.target.parameterId)
-
-        activeMappingTargets.set(`${event.sourceId}\u0000${targetKey}`, {
-          sourceId: event.sourceId,
-          trackId,
-          target: mapping.target,
-        })
-      }
     },
   })
+
+  // Mapped controllers act on the project, not on the selected track or clip, so they bypass the note router's channel and target filters.
+  const mappingRouter = createProjectMidiMappingRouter({
+    control: () => requiresNativeAudio ? undefined : options.liveProcessorControl?.(),
+  })
+
+  const projectMidiMappings = useProjectMidiMappings(options.projectId, () => options.cloudMidiMappings?.())
+
+  createEffect(
+    () => ({ projectId: options.projectId(), mappings: projectMidiMappings() }),
+    ({ mappings }) => {
+      mappingRouter.setMappings(mappings)
+    },
+  )
 
   const removeNativeLiveMidiReset = options.nativeLiveMidi?.subscribeReset?.(() => {
     forceStopAllLiveNotes()
@@ -527,7 +460,6 @@ export function useTimelineMidiOverlay(
 
     liveTargetKey = targetKey
     liveArpeggiator.configure()
-    restoreLiveMappings()
   })
 
   onCleanup(options.audioEngine.subscribeArpeggiator((trackId) => {
@@ -542,60 +474,21 @@ export function useTimelineMidiOverlay(
     },
   )
 
-  createTrackedEffect(() => {
-    if (requiresNativeAudio) return
-    activeMappingFingerprint()
-    const previousTargetKeys = scheduledMappingTargetKeys
-
-    if (previousTargetKeys.size > 0) {
-      options.audioEngine.cancelAutomationSchedules(previousTargetKeys)
-    }
-
-    const trackId = resolveTargetTrackId()
-    const clipId = midiEditorClipId()
-    const clip = clipId ? trackIndex().clipEntryById.get(clipId)?.clip : undefined
-    scheduledMappingTargetKeys = new Set(
-      trackId && clip?.midi
-        ? normalizeLegacyMidiClip(clip.midi).mappings.map((mapping) => automationTargetKey({
-            kind: 'track',
-            trackId,
-            effectInstanceId: mapping.target.effectInstanceId,
-          }, mapping.target.parameterId))
-        : [],
-    )
-    restoreLiveMappings()
-    const affectedTargetKeys = new Set([...previousTargetKeys, ...scheduledMappingTargetKeys])
-    const playheadSec = untrack(options.playheadSec)
-
-    if (untrack(options.isPlaying)) {
-      options.audioEngine.scheduleAutomationFromPlayhead(playheadSec, {
-        targetKeys: affectedTargetKeys,
-        tracks: projectedTracks(),
-      })
-    } else {
-      options.audioEngine.applyAutomationAtTimelineSec(playheadSec)
-    }
-  })
-
-  createEffect(
-    () => activeInputChannel(),
-    () => {
-      restoreLiveMappings()
-    },
-  )
-
   onSettled(() => {
     const unsubscribe = midiAccess.subscribe(hardwareRouter.receive)
 
     const unsubscribeReset = midiAccess.subscribeSourceReset((event) => {
       hardwareRouter.resetSource(event.sourceId)
-      restoreLiveMappings(event.sourceId)
+      mappingRouter.clearToggles()
+    })
+
+    const unsubscribeMappings = midiAccess.subscribe((event) => {
+      if (!midiSuspended) mappingRouter.receive(event)
     })
 
     const onVisibilityChange = () => {
       if (document.hidden) {
         forceStopAllLiveNotes()
-        restoreLiveMappings()
       }
     }
 
@@ -605,7 +498,6 @@ export function useTimelineMidiOverlay(
           midiSuspended = true
           nativeMidiReady = false
           forceStopAllLiveNotes()
-          restoreLiveMappings()
         } else {
           midiSuspended = false
           nativeMidiReady = lifecycle.state === "ready"
@@ -619,11 +511,12 @@ export function useTimelineMidiOverlay(
 
     return () => {
       unsubscribe()
+      unsubscribeMappings()
       unsubscribeReset()
       document.removeEventListener('visibilitychange', onVisibilityChange)
       removeAudioLifecycle?.()
       forceStopAllLiveNotes()
-      restoreLiveMappings()
+      mappingRouter.clearToggles()
     }
   })
 
@@ -631,7 +524,6 @@ export function useTimelineMidiOverlay(
     removeNativeLiveMidiReset?.()
     forceStopAllLiveNotes()
     auditionReleaseTimers.clear()
-    restoreLiveMappings()
   })
 
   return {

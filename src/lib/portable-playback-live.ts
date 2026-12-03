@@ -2,7 +2,7 @@ import { portableExpressionValueValid, type PortableExpressionKind } from "@daw-
 import type { PortableWasmInstrumentEvent } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { resolveGraphProcessor } from "@daw-browser/audio-engine/mixer/resolve-graph-processor"
 import type { LivePlaybackTransport } from "~/lib/live-playback-snapshot"
-import type { LiveProcessorControl, LiveProcessorControlRequest, LiveProcessorControlResult } from "~/lib/live-processor-control"
+import { mixerTargetOfLiveInstance, type LiveProcessorControl, type LiveProcessorControlRequest, type LiveProcessorControlResult } from "~/lib/live-processor-control"
 /* oxlint-disable eslint/no-restricted-imports -- the live-parameter rules stay in the desktop mapper until the batch that owns the certification-pinned playback files moves it */
 import { isLiveParameterChange, nativeBuiltInLiveStateCovered } from "~/lib/desktop/native-built-in-parameter-mapper"
 import { isLiveEventOnlyInstrumentChange, movedInstrumentParameters } from "@daw-browser/audio-engine/instrument-live-state"
@@ -113,11 +113,19 @@ const queueLiveProcessorControl = async (
     }
 
     if (!playback.active.queueProcessorEvents) return { accepted: false, reason: "unsupported" }
-    const processor = resolveGraphProcessor(playback.activeGraph, request.instanceId)
+    const mixerTargetId = mixerTargetOfLiveInstance(request.instanceId)
+    const mixerNodeId = mixerTargetId === "master" ? playback.activeGraph.masterNodeId : mixerTargetId
+    const mixer = mixerNodeId === undefined ? undefined : playback.activeGraph.nodes.find((node) => node.id === mixerNodeId)?.mixer
+    const processor = mixer ? undefined : resolveGraphProcessor(playback.activeGraph, request.instanceId)
 
-    if (!processor) return { accepted: false, reason: "unsupported" }
+    const live = mixer
+      ? { instanceId: mixer.instanceId, parameterTargets: new Map((mixer.parameterTargets ?? []).map((entry) => [entry.id, entry.target])) }
+      : processor && { instanceId: processor.processor.instanceId, parameterTargets: processor.parameterTargets }
+
+    if (!live) return { accepted: false, reason: "unsupported" }
 
     if (request.edit) {
+      if (!processor) return { accepted: false, reason: "unsupported" }
       const targetId = processor.node.id === playback.activeGraph.masterNodeId ? "master" : processor.node.id
 
       const installed = (targetId === "master" ? playback.activeSnapshot?.mixer.fx.masterFxInstances
@@ -134,12 +142,12 @@ const queueLiveProcessorControl = async (
     }
 
     const events = request.values.map((value) => {
-      const target = processor.parameterTargets.get(value.parameterId)
+      const target = live.parameterTargets.get(value.parameterId)
 
       return target === undefined || !Number.isFinite(value.value)
         ? undefined
         : {
-            processorInstanceId: processor.processor.instanceId,
+            processorInstanceId: live.instanceId,
             parameterTarget: target,
             frameOffset: 0,
             value: value.value,

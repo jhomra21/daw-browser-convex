@@ -11,30 +11,37 @@ export type MidiMappingSourceEvent =
   | { kind: 'channel-pressure'; channel?: number; value: number }
   | { kind: 'poly-pressure'; channel?: number; pitch: number; value: number }
 
+// A note carries no continuous value: it is a trigger.
+export type MidiMappingNoteEvent = { kind: 'note'; channel?: number; pitch: number }
+
+type MidiMappingMatchEvent = MidiMappingSourceEvent | MidiMappingNoteEvent
+
 export type MidiMappingTarget = {
   parameterId: string
   effectInstanceId?: string
 }
 
-export type CompiledMidiMappingIndex = {
-  match: (event: MidiMappingSourceEvent) => readonly MidiMapping[]
-}
-
-const sourceKey = (source: {
-  kind: MidiMapping['source']['kind']
+type MidiMappingSourceKey = {
+  kind: MidiMappingMatchEvent['kind']
   controller?: number
   channel?: number
   pitch?: number
-}) => [
+}
+
+export type CompiledMidiMappingIndex<Mapping extends { id: string }> = {
+  match: (event: MidiMappingMatchEvent) => readonly Mapping[]
+}
+
+const sourceKey = (source: MidiMappingSourceKey) => [
   source.kind,
   source.controller ?? '*',
   source.channel ?? '*',
   source.pitch ?? '*',
 ].join('\u0000')
 
-const sourceKeysForEvent = (event: MidiMappingSourceEvent) => {
+const sourceKeysForEvent = (event: MidiMappingMatchEvent) => {
   const controller = event.kind === 'cc' ? event.controller : undefined
-  const pitch = event.kind === 'poly-pressure' ? event.pitch : undefined
+  const pitch = event.kind === 'poly-pressure' || event.kind === 'note' ? event.pitch : undefined
   const channel = event.channel
 
   return [
@@ -45,10 +52,10 @@ const sourceKeysForEvent = (event: MidiMappingSourceEvent) => {
   ]
 }
 
-export const compileMidiMappingSourceIndex = (
-  mappings: readonly MidiMapping[],
-): CompiledMidiMappingIndex => {
-  const index = new Map<string, MidiMapping[]>()
+export const compileMidiMappingSourceIndex = <Mapping extends { id: string; source: MidiMappingSourceKey }>(
+  mappings: readonly Mapping[],
+): CompiledMidiMappingIndex<Mapping> => {
+  const index = new Map<string, Mapping[]>()
 
   for (const mapping of mappings) {
     const key = sourceKey(mapping.source)
@@ -60,7 +67,7 @@ export const compileMidiMappingSourceIndex = (
 
   return {
     match: (event) => {
-      const matched: MidiMapping[] = []
+      const matched: Mapping[] = []
       const seen = new Set<string>()
 
       for (const key of sourceKeysForEvent(event)) {

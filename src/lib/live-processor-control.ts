@@ -121,6 +121,16 @@ export type LiveProcessorControl = {
   reenableAutomation: (instanceId: string, parameterIds: readonly string[], revision: number, epoch: number) => Promise<LiveProcessorControlResult>
 }
 
+// A graph node's mixer (its fader) is a live parameter target beside its processors; its request identity names the track,
+// or "master", as the processor edits do.
+const MIXER_INSTANCE_PREFIX = "mixer:"
+
+export const mixerLiveInstanceId = (nodeId: string) => `${MIXER_INSTANCE_PREFIX}${nodeId}`
+
+export const mixerTargetOfLiveInstance = (instanceId: string) => (
+  instanceId.startsWith(MIXER_INSTANCE_PREFIX) ? instanceId.slice(MIXER_INSTANCE_PREFIX.length) : undefined
+)
+
 export const rejectedLiveProcessorControl = (
   reason: LiveProcessorControlRejectReason,
 ): LiveProcessorControlResult => ({ accepted: false, reason })

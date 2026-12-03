@@ -37,6 +37,7 @@ const REFUSAL_MESSAGES: Record<FreezeRefusalReason, string> = {
   'sidechain-target': 'A track that receives a sidechain cannot be frozen.',
   'unavailable-sample-assets': 'The track uses sample files that are not available, so it cannot be frozen.',
   'manual-override': 'A track with a manual plug-in override cannot be frozen.',
+  'warp-markers': 'A track with warp markers cannot be frozen yet.',
   'vst3-requires-desktop': 'Tracks with VST3 plug-ins can only be frozen in the desktop app.',
   'track-missing': 'The track to freeze no longer exists.',
   busy: 'This track is already being frozen.',

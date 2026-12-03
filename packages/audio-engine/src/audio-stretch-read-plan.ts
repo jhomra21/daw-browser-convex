@@ -112,9 +112,10 @@ export const createAudioStretchReadPlan = (input: {
       const sourceStartFrame = Math.floor(sourceStartSec * input.source.sampleRate)
       const sourceEndFrame = Math.min(input.source.frameCount, Math.ceil(sourceEndSec * input.source.sampleRate))
       const sourceFrameCount = Math.max(1, sourceEndFrame - sourceStartFrame)
-      const targetFrameCount = Math.max(1, Math.round(sourceFrameCount / map.playbackRate))
       const trimStartFrame = Math.round((map.sourceStartSec - sourceStartSec) / map.playbackRate * input.source.sampleRate)
       const timelineFrameCount = Math.max(1, Math.round(map.timelineDurationSec * input.source.sampleRate))
+      // Rounding must not leave the stretched frames one short of the clip: a clip that reads to the end of its file has no margin to spare.
+      const targetFrameCount = Math.max(1, Math.round(sourceFrameCount / map.playbackRate), trimStartFrame + timelineFrameCount)
 
       const planned = segment(
         input.source,

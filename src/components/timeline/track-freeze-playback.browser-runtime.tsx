@@ -231,9 +231,9 @@ const run = async () => {
 
     for (const { ratio, frozen: frozenRun, reference: warpedRun } of tempoRuns) {
       const key = String(ratio).replace('.', '-')
-      const expectedSpan = ratio < 1 ? bodySec : (bodySec + tailSec) / ratio
+      const expectedSpan = ratio < 1 ? bodySec + tailSec / ratio : (bodySec + tailSec) / ratio
       results[`${key}x-faults-none`] = frozenRun.faults.length === 0
-      results[`${key}x-prepares-one-stretch-per-derived-clip`] = frozenRun.stretchClips === (ratio < 1 ? 1 : 2) && frozenRun.warpedResolutions >= frozenRun.stretchClips
+      results[`${key}x-prepares-one-stretch-per-derived-clip`] = frozenRun.stretchClips === 2 && frozenRun.warpedResolutions >= frozenRun.stretchClips
       results[`${key}x-audible-span-follows-the-tempo-ratio`] = Math.abs(measure(frozenRun.pcm).audibleSec - expectedSpan) < 0.08
       // A stretched pure tone shifts in phase from one stretch to the next, so the sample null of two stretches says little; the level is what must agree.
       results[`${key}x-level-matches-the-warped-file`] = Math.abs(measure(frozenRun.pcm).rms / measure(warpedRun.pcm).rms - 1) < 0.1
@@ -258,7 +258,7 @@ const run = async () => {
     setBpm(renderedBpm)
     flush()
     const changed = measure(duringPlayback.pcm)
-    results['a-long-frozen-track-starts-at-another-tempo-without-a-fault'] = longPrepare.every((entry) => entry.faults.length === 0 && entry.preparedStretchClips === (entry.ratio < 1 ? 1 : 2))
+    results['a-long-frozen-track-starts-at-another-tempo-without-a-fault'] = longPrepare.every((entry) => entry.faults.length === 0 && entry.preparedStretchClips === 2)
     results['a-tempo-change-during-playback-adopts-without-a-fault'] = duringPlayback.faults.length === 0 && duringPlayback.compiledBpms.includes(132) && changed.peak > 0.2 && changed.longestGapSec < 0.01
 
     // Browser VST3 rules: membership of the browser and desktop compiles.

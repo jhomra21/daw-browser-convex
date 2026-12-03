@@ -153,6 +153,7 @@ const run = async () => {
     const db = await openLocalProjectDb(project.id)
     const freezes = () => listLocalTrackFreezes(project.id)
     const effectCountOf = async (trackId: string) => (await db.getAllFromIndex('entities', 'by-kind', 'effect')).filter((row) => JSON.stringify(row.value).includes(trackId)).length
+
     const loadTrack = async (id: string) => {
       const snapshot = await repository.loadSnapshot()
 
@@ -195,6 +196,7 @@ const run = async () => {
       const label = progressLabel()
 
       if (label) labels.add(label)
+
       if (badge('Long').startsWith('Frozen')) sawFrozenBadge = true
       void freezes().then((records) => { if (records.length > 0) sawFreezeRecord = true })
     })

@@ -116,7 +116,7 @@ export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string
   await deleteClipsOf(ctx, oldClips);
 
   for (const row of [...effects, ...deviceEnvelopes, ...sidechains]) await ctx.db.delete(row._id);
-  await ctx.db.patch(track._id, { kind: "audio", ...(input.name === undefined ? {} : { name: input.name }) });
+  await ctx.db.patch(track._id, { kind: "audio", name: input.name ?? track.name });
   await setAssetKinds(ctx, track.projectId, [...samples.values()].map((sample) => ({ assetKey: sample.assetKey, sourceKind: "recording" })));
 
   for (const clip of input.clips) {
@@ -182,6 +182,6 @@ export const restoreFlattenedRows = async (ctx: MutationCtx, input: { userId: st
     });
   }
 
-  await ctx.db.patch(track._id, { kind: before.trackKind, ...(before.trackName === undefined ? {} : { name: before.trackName }) });
+  await ctx.db.patch(track._id, { kind: before.trackKind, name: before.trackName ?? track.name });
   await setAssetKinds(ctx, track.projectId, before.assetKinds);
 };

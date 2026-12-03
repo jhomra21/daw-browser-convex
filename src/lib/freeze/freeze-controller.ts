@@ -164,6 +164,7 @@ export const createFreezeController = (input: {
         freezeId,
         segments: rendered.map(({ segmentId, spooled }) => ({ segmentId, file: spooled.file })),
         fetch: port.uploadFetch,
+        upload: port.upload,
         signal: entry.abort.signal,
       })
       const parts = buildFreezeRecordParts(rendered, new Map(stored.map((segment) => [segment.segmentId, segment.assetKey])), renderedBpm)

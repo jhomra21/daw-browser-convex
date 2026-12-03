@@ -107,6 +107,8 @@ export const createFreezeFileTarget = (spool: FreezeSpool) => {
 
 export type FreezeUploadFetch = Parameters<typeof uploadFreezeSegments>[0]['fetch']
 
+export type FreezeUpload = NonNullable<Parameters<typeof uploadFreezeSegments>[0]['upload']>
+
 export type FreezeWavFacts = { sampleRate: number; channelCount: 1 | 2; durationSec: number }
 
 const HEADER_BYTES = 4096

@@ -13,6 +13,8 @@ import { createFreezeController } from './freeze-controller'
 import { createOpfsFreezeSpool } from './freeze-output-targets'
 import { projectTrackFreezes } from './project-track-freezes'
 
+type BounceHooks = { onRender?: () => void | Promise<void> }
+
 export const hashOf = (wav: WavPcm) => Array.from(sha256(new Uint8Array(wav.planes.flatMap((plane) => Array.from(new Uint8Array(plane.buffer, plane.byteOffset, plane.byteLength))))), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 /**
@@ -76,7 +78,7 @@ export const createLocalBounceWorld = async (options: { sidechainTarget?: boolea
   const spool = createOpfsFreezeSpool()
   // Track ids a test marks as carrying a VST3 processor.
   const externalTargets = new Set<string>()
-  const hooks: { onRender?: () => void | Promise<void> } = {}
+  const hooks: BounceHooks = {}
   let renders = 0
 
   // Counts and observes every freeze render the controller starts; project exports go through `harness.exportProject`, which does not pass here.

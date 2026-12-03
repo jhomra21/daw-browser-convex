@@ -4,6 +4,7 @@ import type { ExternalSidechainRoute, Track } from "@daw-browser/timeline-core/t
 import { isLocalId } from "@daw-browser/shared"
 import { browserVst3Tracks } from "~/lib/browser-vst3-tracks"
 import { applyTrackFreezes } from "~/lib/freeze/apply-track-freezes"
+import type { FrozenStretchPrewarm } from "~/lib/freeze/frozen-stretch-prewarm"
 import { missingFrozenTrackIds, silenceTracks } from "~/lib/freeze/frozen-audio-availability"
 import {
   awaitCompileInstruments,
@@ -36,6 +37,10 @@ type PlaybackSnapshotCompilerInput = {
   // A browser session cannot host a VST3, so the tracks that use one are left out of its snapshot.
   browserSession: boolean
   playbackRevision: () => number
+  // A browser session starts without a frozen track whose stretch at the project tempo is still being prepared; it sounds once ready.
+  frozenStretch?: Pick<FrozenStretchPrewarm, "pendingTrackIds">
+  // Names the frozen tracks the session starts without; play again once their stretch is ready.
+  onFrozenStretchPending?: (trackIds: ReadonlySet<string>) => void
   // The values controllers hold now, by automation target key: what an instrument is compiled at while its lane is overridden.
   heldValues: Accessor<ReadonlyMap<string, number>>
 }
@@ -55,6 +60,8 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
     browserSession,
     playbackRevision,
     heldValues,
+    frozenStretch,
+    onFrozenStretchPending,
   } = input
 
   return async (
@@ -120,7 +127,10 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
         bpm: snapshotBpm,
       });
 
-      const playbackTracks = silenceTracks(frozen.tracks, await missingFrozenTrackIds(compiledProjectId, snapshotTracks));
+      const pending = browserSession ? frozenStretch?.pendingTrackIds(snapshotTracks, snapshotBpm) ?? new Set<string>() : new Set<string>();
+      if (pending.size > 0) onFrozenStretchPending?.(pending);
+      const unplayable = new Set([...await missingFrozenTrackIds(compiledProjectId, snapshotTracks), ...pending]);
+      const playbackTracks = silenceTracks(frozen.tracks, unplayable);
       const { silenced } = browserVst3Tracks(playbackTracks, browserSession ? frozen.processors : []);
 
       const result = compileLivePlaybackSnapshot({

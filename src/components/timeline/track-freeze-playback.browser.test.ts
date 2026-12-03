@@ -16,4 +16,4 @@ test('a frozen track plays from its file, follows the tempo and is a browser tra
   await writeFile(artifact, `${JSON.stringify({ ...z.record(z.string(), z.unknown()).parse(data), results }, null, 2)}\n`)
 
   expect(Object.entries(results).filter(([, passed]) => !passed).map(([name]) => name)).toEqual([])
-}, 1_200_000)
+}, 240_000)

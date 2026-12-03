@@ -15,8 +15,6 @@
 // - another tempo prepares more or fewer than one stretch per derived clip      -> prepared stretch clips equal the derived clips
 // - a faster or slower project tempo plays the file at the rendered speed       -> the audible span scales with the tempo ratio
 // - a tempo change while playing stops or glitches the session                  -> output keeps sounding across the change, no fault, compile saw both tempos
-// - play after a tempo change waits for the stretch of the frozen audio          -> prepared ahead in the background: play starts in the normal budget (60 s and 180 s tracks)
-// - play pressed while the stretch is still preparing waits for it               -> it starts at once; the frozen track is silent until its stretch is ready, then sounds
 // Browser VST3 rules
 // - a frozen VST3 track is still left out of a browser session                  -> compile membership
 // - a track routed into a frozen VST3 track is still silenced                   -> compile membership
@@ -31,7 +29,7 @@
 // - a frozen lane and its tail look like any other lane                          -> lane, clip and tail markers, none on an unfrozen lane
 // - devices of a frozen track look editable                                      -> the device lock is on the panel of a frozen track only
 import '~/index.css'
-import { createRoot, createSignal, flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/web'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/solid-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
@@ -49,8 +47,6 @@ import { createLocalExternalProcessorCache, setLocalExternalProcessor } from '~/
 import { createLocalAsset } from '~/lib/local-assets'
 import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
-import { createFrozenStretchPrewarm } from '~/lib/freeze/frozen-stretch-prewarm'
-import { createAudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
 import { setLocalTrackFreeze } from '~/lib/freeze/local-track-freeze-store'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 
@@ -173,67 +169,6 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
 }
 
 
-// Tempo change, then play: the stretch of a frozen track is prepared ahead of play, so play does not wait for it.
-const firstSoundSec = (pcm: { left: Float32Array }) => {
-  const index = pcm.left.findIndex((value) => Math.abs(value) > 0.05)
-
-  return index < 0 ? null : Math.round(index / rate * 10) / 10
-}
-
-const prewarmPhase = async (projectId: string, baselineStartMs: number, results: Record<string, boolean>, data: Record<string, JsonValue>) => {
-  const resolveSource = createAudioPcmSourceResolver({ projectId: () => projectId })
-  const report: Record<string, JsonValue> = {}
-
-  // Tempos the earlier scenarios did not use, so no stretch of theirs is in the cache.
-  for (const { audioSec, ready, inFlight, adoption } of [{ audioSec: 60, ready: 102, inFlight: 138, adoption: 114 }, { audioSec: 180, ready: 105, inFlight: 135, adoption: undefined }]) {
-    const body = audioSec - 5
-    const asset = await createLocalAsset({ projectId, file: freezeWav(body, 5), metadata: { sourceKind: 'freeze', durationSec: audioSec, sampleRate: rate, channelCount: 2 } })
-    const tracks = () => [keysTrack('keys', freezeOf('keys', asset.id, renderedBpm, body, 5), {}, body)]
-    const [tempo, setTempo] = createSignal(renderedBpm)
-    let dispose: () => void = () => undefined
-    const prewarm = createRoot((root) => { dispose = root; return createFrozenStretchPrewarm({ tracks, bpm: tempo, resolveSource }) })
-    const entry: Record<string, JsonValue> = {}
-
-    setTempo(ready)
-    flush()
-    const changedAt = performance.now()
-    await prewarm.settled()
-    entry.prepareInBackgroundMs = Math.round(performance.now() - changedAt)
-    const afterReady = await playScenario({ projectId, tracks, bpm: tempo, captureSec: 0.6, prewarm })
-    entry.startMsAfterPrewarm = Math.round(afterReady.startMs)
-    entry.peakAfterPrewarm = measure(afterReady.pcm).peak
-    entry.faultsAfterPrewarm = afterReady.faults
-
-    setTempo(inFlight)
-    flush()
-    const whilePreparing = await playScenario({ projectId, tracks, bpm: tempo, captureSec: 0.6, prewarm })
-    entry.startMsWhilePreparing = Math.round(whilePreparing.startMs)
-    entry.peakWhilePreparing = measure(whilePreparing.pcm).peak
-    entry.faultsWhilePreparing = whilePreparing.faults
-    await prewarm.settled()
-
-    if (adoption) {
-      setTempo(adoption)
-      flush()
-      const sounding = await playScenario({ projectId, tracks, bpm: tempo, captureSec: 18, prewarm })
-      entry.startMsPlayedDuringPreparation = Math.round(sounding.startMs)
-      entry.firstSoundSecAfterPlay = firstSoundSec(sounding.pcm)
-      entry.faultsPlayedDuringPreparation = sounding.faults
-    }
-
-    report[String(audioSec)] = entry
-    results[`${audioSec}s-prewarmed-track-starts-in-the-normal-budget`] = afterReady.startMs <= baselineStartMs + 1_000 && afterReady.faults.length === 0
-    results[`${audioSec}s-prewarmed-track-sounds-at-the-new-tempo`] = measure(afterReady.pcm).peak > 0.2
-    results[`${audioSec}s-play-during-preparation-does-not-wait`] = whilePreparing.startMs <= baselineStartMs + 1_000 && whilePreparing.faults.length === 0
-    results[`${audioSec}s-the-frozen-track-is-silent-until-its-stretch-is-ready`] = measure(whilePreparing.pcm).peak === 0
-
-    if (adoption) results['60s-the-frozen-track-sounds-once-its-stretch-is-ready'] = typeof entry.firstSoundSecAfterPlay === 'number' && entry.firstSoundSecAfterPlay > 1 && entry.faultsPlayedDuringPreparation instanceof Array && entry.faultsPlayedDuringPreparation.length === 0
-    dispose()
-  }
-
-  data.prewarm = { baselineStartMs: Math.round(baselineStartMs), perLength: report }
-}
-
 const run = async () => {
   const results: Record<string, boolean> = {}
   const data: Record<string, JsonValue> = {}
@@ -317,8 +252,6 @@ const run = async () => {
     const changed = measure(duringPlayback.pcm)
     results['a-long-frozen-track-starts-at-another-tempo-without-a-fault'] = longPrepare.every((entry) => entry.faults.length === 0 && entry.preparedStretchClips === (entry.ratio < 1 ? 1 : 2))
     results['a-tempo-change-during-playback-adopts-without-a-fault'] = duringPlayback.faults.length === 0 && duringPlayback.compiledBpms.includes(132) && changed.peak > 0.2 && changed.longestGapSec < 0.01
-
-    await prewarmPhase(projectId, longAtRendered.startMs, results, data)
 
     // Browser VST3 rules: membership of the browser and desktop compiles.
     await setLocalExternalProcessor(projectId, vst3('plain', crypto.randomUUID()))

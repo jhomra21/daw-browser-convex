@@ -1,0 +1,47 @@
+{
+  "prewarm": {
+    "baselineStartMs": 109,
+    "perLength": {
+      "60": {
+        "startMsWithoutPrewarm": 12110,
+        "prepareInBackgroundMs": 11906,
+        "startMsAfterPrewarm": 526,
+        "peakAfterPrewarm": 0.5,
+        "faultsAfterPrewarm": [],
+        "startMsWhilePreparing": 63,
+        "firstSoundSecWhilePreparing": null,
+        "reportedPending": [
+          "keys"
+        ],
+        "faultsWhilePreparing": []
+      },
+      "180": {
+        "prepareInBackgroundMs": 38815,
+        "startMsAfterPrewarm": 1047,
+        "peakAfterPrewarm": 0.5,
+        "faultsAfterPrewarm": [],
+        "startMsWhilePreparing": 70,
+        "firstSoundSecWhilePreparing": null,
+        "reportedPending": [
+          "keys"
+        ],
+        "faultsWhilePreparing": []
+      }
+    }
+  },
+  "recordedAt": "2026-12-03T07:00:05.586Z",
+  "sampleRate": 48000,
+  "renderedBpm": 120,
+  "results": {
+    "60s-prewarmed-track-starts-in-the-normal-budget": true,
+    "60s-prewarmed-track-sounds-at-the-new-tempo": true,
+    "60s-play-during-preparation-does-not-wait": true,
+    "60s-the-frozen-track-is-silent-until-its-stretch-is-ready": true,
+    "60s-the-silent-track-is-reported": true,
+    "180s-prewarmed-track-starts-in-the-normal-budget": true,
+    "180s-prewarmed-track-sounds-at-the-new-tempo": true,
+    "180s-play-during-preparation-does-not-wait": true,
+    "180s-the-frozen-track-is-silent-until-its-stretch-is-ready": true,
+    "180s-the-silent-track-is-reported": true
+  }
+}

@@ -190,7 +190,7 @@ export const audioTrack = (id: string, assetKey: string, extra: Partial<Track> =
 })
 
 // ---- the real compile, hooks and controller ----
-export type Run = { pcm: Pcm; faults: string[]; compiledBpms: number[]; stretchClips: number; warpedResolutions: number; startMs: number; sessionTrackNames: string[] }
+export type Run = { pcm: Pcm; faults: string[]; pending: string[]; compiledBpms: number[]; stretchClips: number; warpedResolutions: number; startMs: number; sessionTrackNames: string[] }
 
 export const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void }; captureSec?: number; disposeBeforePlay?: boolean; prewarm?: FrozenStretchPrewarm }): Promise<Run> => {
   const rig = await createRig()
@@ -198,6 +198,7 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
   const engine = new AudioEngine()
   const faults: string[] = []
   const compiledBpms: number[] = []
+  const pending: string[] = []
   let stretchClips = 0
   let warpedResolutions = 0
   let sessionTrackNames: string[] = []
@@ -217,6 +218,7 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
     sidechainRoutes: () => [], masterVolume: { volume }, effectsExportSnapshot: () => undefined, processorEdits: { sequence: () => 0 },
     localExternalProcessors: createLocalExternalProcessorCache(), browserSession: true, playbackRevision: () => ++revision, heldValues: () => new Map(),
     frozenStretch: input.prewarm,
+    onFrozenStretchPending: (trackIds) => pending.push(...trackIds),
   })
 
   const host = document.createElement('div')
@@ -281,7 +283,7 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
     await sleep(200)
     const pcm = slice(rig, fromFrame, Math.round(capture * rate))
 
-    return { pcm, faults, compiledBpms, stretchClips, warpedResolutions, startMs, sessionTrackNames }
+    return { pcm, faults, pending, compiledBpms, stretchClips, warpedResolutions, startMs, sessionTrackNames }
   } finally {
     mounted.handleStop()
     await mounted.disposePreparedBackends()

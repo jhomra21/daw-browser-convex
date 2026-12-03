@@ -1,6 +1,7 @@
 import { type Accessor, onCleanup } from 'solid-js'
 
 import type { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
+import type { PreparedStretchArtifactRepository } from '@daw-browser/audio-engine/prepared-stretch-store'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { useTimelinePlayback } from './useTimelinePlayback'
 import type { LivePlaybackCompileContext, LivePlaybackSnapshotCompilation, LivePlaybackTransport } from '~/lib/live-playback-snapshot'
@@ -43,6 +44,7 @@ type Options = {
     projectGeneration?: Accessor<number>
     compileSnapshot: (transport: LivePlaybackTransport, context?: LivePlaybackCompileContext) => Promise<LivePlaybackSnapshotCompilation>
     reportFault?: (message: string) => void
+    createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
   }
 }
 

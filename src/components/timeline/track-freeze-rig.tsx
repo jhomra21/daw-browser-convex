@@ -12,6 +12,7 @@ import { MidiAccessProvider } from '~/context/midi-access'
 import { useTimelinePlayback } from '~/hooks/useTimelinePlayback'
 import { createAudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
 import { createLocalExternalProcessorCache } from '~/lib/external-plugins'
+import type { AudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
 import type { FrozenStretchPrewarm } from '~/lib/freeze/frozen-stretch-prewarm'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
 
@@ -190,9 +191,9 @@ export const audioTrack = (id: string, assetKey: string, extra: Partial<Track> =
 })
 
 // ---- the real compile, hooks and controller ----
-export type Run = { pcm: Pcm; faults: string[]; pending: string[]; compiledBpms: number[]; stretchClips: number; warpedResolutions: number; startMs: number; sessionTrackNames: string[] }
+export type Run = { pcm: Pcm; faults: string[]; pending: string[]; renders: number; compiledBpms: number[]; stretchClips: number; warpedResolutions: number; startMs: number; sessionTrackNames: string[] }
 
-export const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void }; captureSec?: number; disposeBeforePlay?: boolean; prewarm?: FrozenStretchPrewarm }): Promise<Run> => {
+export const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void }; captureSec?: number; disposeBeforePlay?: boolean; prewarm?: FrozenStretchPrewarm; resolver?: AudioPcmSourceResolver }): Promise<Run> => {
   const rig = await createRig()
   const restore = rig.lend()
   const engine = new AudioEngine()
@@ -202,7 +203,9 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
   let stretchClips = 0
   let warpedResolutions = 0
   let sessionTrackNames: string[] = []
-  const baseResolver = createAudioPcmSourceResolver({ projectId: () => input.projectId })
+  let renders = 0
+  // The app keeps one resolver for the project, so the pre-warm's source checks serve the session too.
+  const baseResolver = input.resolver ?? createAudioPcmSourceResolver({ projectId: () => input.projectId })
 
   const resolveAudioSource: typeof baseResolver = Object.assign(async (...args: Parameters<typeof baseResolver>) => {
     if (args[0].audioWarp?.enabled === true) warpedResolutions += 1
@@ -233,7 +236,11 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
             playback = useTimelinePlayback(engine, { bpm: input.bpm, getTracks: input.tracks }, undefined, {
               reportFault: (message) => faults.push(message),
               resolveAudioSource,
-              createPreparedStretchRepository: input.prewarm?.createRepository,
+              createPreparedStretchRepository: input.prewarm && (() => {
+                const repository = input.prewarm.createRepository()
+
+                return { ...repository, begin: (artifact: Parameters<typeof repository.begin>[0]) => { renders += 1; return repository.begin(artifact) } }
+              }),
               compileSnapshot: async (transport, context) => {
                 const result = await compile(transport, context, () => [])
 
@@ -283,7 +290,7 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
     await sleep(200)
     const pcm = slice(rig, fromFrame, Math.round(capture * rate))
 
-    return { pcm, faults, pending, compiledBpms, stretchClips, warpedResolutions, startMs, sessionTrackNames }
+    return { pcm, faults, pending, renders, compiledBpms, stretchClips, warpedResolutions, startMs, sessionTrackNames }
   } finally {
     mounted.handleStop()
     await mounted.disposePreparedBackends()

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { convexTest } from "convex-test";
-import { AUDIO_EFFECT_CONTRACTS } from "@daw-browser/shared";
+import { AUDIO_EFFECT_CONTRACTS, createDefaultArpeggiatorParams } from "@daw-browser/shared";
 
 import { api } from "./_generated/api";
 import {
@@ -76,6 +76,16 @@ test("device row mutations stamp rows and advance the project once per edit", as
   const utilityParams = AUDIO_EFFECT_CONTRACTS.utility.createDefaultParams();
   const gateParams = AUDIO_EFFECT_CONTRACTS.gate.createDefaultParams();
 
+  const arpeggiatorParams: Parameters<typeof writeArpeggiatorRow>[2]["params"] = {
+    ...createDefaultArpeggiatorParams(),
+    enabled: true,
+    pattern: "up",
+    rate: "1/16",
+    steps: 3,
+    gate: 1,
+    hold: false,
+  };
+
   const utility = await t.run(async (ctx) => await upsertTrackEffectRow(ctx, {
     projectId,
     trackId,
@@ -118,14 +128,7 @@ test("device row mutations stamp rows and advance the project once per edit", as
   expect(await t.run(async (ctx) => await setArpeggiatorRow(ctx, {
     projectId,
     trackId,
-    params: {
-      enabled: true,
-      pattern: "up",
-      rate: "1/16",
-      octaves: 10,
-      gate: 2,
-      hold: false,
-    },
+    params: arpeggiatorParams,
   }))).toMatchObject({ changed: true, status: "created" });
 
   await t.run(async (ctx) => {
@@ -174,14 +177,7 @@ test("device row mutations stamp rows and advance the project once per edit", as
       sidechainCount: sidechains.length,
     };
   })).toEqual({
-    arpeggiatorParams: {
-      enabled: true,
-      pattern: "up",
-      rate: "1/16",
-      octaves: 4,
-      gate: 1,
-      hold: false,
-    },
+    arpeggiatorParams,
     gateIndex: 0,
     automationCount: 0,
     sidechainCount: 0,

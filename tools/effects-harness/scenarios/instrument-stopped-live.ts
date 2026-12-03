@@ -27,11 +27,27 @@ export const stoppedLiveInstruments: Scenario = {
       { name: 'granular', instrument: instruments.granular(asset, { grainSizeMs: 100, densityHz: 20, spray: 0 }), pitch: 60 },
     ]
 
+    const orderedNotes = await h.renderInstrument(cases[0]!.instrument, {
+      frames: 512,
+      transportRunning: false,
+      notes: [
+        { frame: 64, pitch: 64, velocity: 1, offFrame: 96 },
+        { frame: 0, pitch: 60, velocity: 1, offFrame: 112 },
+      ],
+    })
+
+    const orderedSignal = Math.max(rms(orderedNotes[0], 0, 128), rms(orderedNotes[1], 0, 128))
+
+    h.atLeast('out-of-order harness note batch sounds', orderedSignal, 0.000001, 'RMS')
+
     for (const { name, instrument, pitch } of cases) {
+      let staleNoteRejected = false
+
       const output = await h.renderInstrument(instrument, {
         frames,
         notes: [{ frame: 0, pitch, velocity: 1, offFrame: noteOff }],
         transportRunning: false,
+        staleNoteRejected: (rejected) => { staleNoteRejected = rejected },
       })
 
       const signal = Math.max(rms(output[0], 0, noteOff), rms(output[1], 0, noteOff))
@@ -41,7 +57,7 @@ export const stoppedLiveInstruments: Scenario = {
       h.atLeast(`${name} stopped transport signal RMS`, signal, 0.001, 'RMS')
       h.atLeast(`${name} stopped transport release RMS`, earlyRelease, 0.000001, 'RMS')
       h.flag(`${name} stopped transport release decays`, lateRelease < earlyRelease, 'late release RMS < early release RMS')
-      h.info(`${name} stale prior-epoch note-off rejected`, 1, 'bool', 'renderInstrument asserts host rejection without a fault.')
+      h.flag(`${name} stale prior-epoch note-off rejected`, staleNoteRejected, 'the matching old-epoch request is rejected without a fault')
     }
   },
 }

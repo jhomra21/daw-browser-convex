@@ -21,7 +21,7 @@ import {
 } from './media-pages'
 import type { AudioPcmSourceDescriptor } from '@daw-browser/shared'
 import { createAudioStretchReadPlan, type AudioStretchReadPlan } from './audio-stretch-read-plan'
-import type { PortableAssetRegistryEntry } from './portable-session-compiler'
+import type { PortableAssetRegistryEntry } from './portable-session-types'
 import { WSOLA_MAX_PIPELINE_WORKING_MEMORY_BYTES } from './audio-stretching'
 
 export type PortableStretchDiagnosticCode =

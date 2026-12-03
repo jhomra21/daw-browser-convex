@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { z } from 'zod'
 
 import { runServedBrowserFixture } from '~/test-support/browser-fixture-test-support'
+import { browserEvidencePath } from '~/test-support/browser-evidence-path'
 
 const note = z.object({
   idleSilent: z.boolean(), heard: z.boolean(), holds: z.boolean(), endsOnItsOwn: z.boolean(), silentAfterRelease: z.boolean(),
@@ -17,7 +18,7 @@ const data = z.object({
   })),
 })
 
-const outputDirectory = new URL('../../acceptance-reports/instruments-research-2026-11-27/live-notes-e2e/', import.meta.url).pathname
+const outputDirectory = `${browserEvidencePath('acceptance-reports/instruments-research-2026-11-27/live-notes-e2e')}/`
 const ms = (value: number | null) => value === null ? 'none' : value.toFixed(1)
 
 test('live notes sound and release through the real hooks, portable controller and WASM core while the transport is stopped', async () => {

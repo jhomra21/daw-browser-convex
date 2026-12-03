@@ -1,0 +1,1902 @@
+{
+ "name": "structure-ts-reanchor",
+ "sequence": 164,
+ "createdAt": "2026-12-02T00:04:17.000Z",
+ "revert": [],
+ "watched": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "anchor",
+  "reason": "The portable browser playback controller was split into src/lib/portable-playback-{state,session,seek,start,schedule,recording,live}.ts and its closure state moved into a playback object (playback.activeSnapshot, ...). The exact-text anchors of the arms that mutate it (src/lib/portable-browser-playback-controller.ts) no longer occurred once there. Each was re-pointed to the module that now holds the code, with from/to rewritten to make the same semantic change to the moved code (closure variables read through playback.*; text otherwise unchanged); every from occurs exactly once in its new file. The controller stays a target of these 33 mutants and their controls, and the module now holding the mutated code is added as a target, so an edit to it selects the row. live: ledger:441 (p1-controller, p1-audiosync), 442 (p1-controller, p1-audiosync), 474 (b6f5, portable), 484 (b6f5, matrix, playback, portable); start: ledger:458 (b6f, portable, playback); schedule: ledger:472 (b6f5, portable), 473 (b6f5, portable), 498 (step5b, portable), 499 (step5b, portable); session: ledger:476 (b6f5, portable), 488 (b6f5, portable, playback), 489 (step5b, portable), 490 (b6f5, portable, matrix), 491 (step5b, portable). No expectation or verdict changed.",
+  "expectationsSha256": "ce76431f82b43a0fcc04ba0538e5ec445c7ea92e419369a7d70452935a1a433e"
+ },
+ "changes": [
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:441:mutant:p1-controller",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:441:mutant:p1-audiosync",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:mutant:p1-controller",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:mutant:p1-audiosync",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:b6f",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-start.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:b6f",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
+   "new": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && playback.positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:b6f",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {",
+   "new": "    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-start.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
+   "new": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && playback.positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {",
+   "new": "    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:playback",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-start.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:playback",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {",
+   "new": "    // A paused session is prepared only where it stands: another playhead seeks it in place.\n    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n\n    if (keptPaused && playback.positionFrame === Math.round(transport.playheadSec * keptPaused.sampleRate)) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:playback",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "    const context = input.getAudioContext()\n    const keptPaused = active && !playing && activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {",
+   "new": "    const context = input.getAudioContext()\n    const keptPaused = playback.active && !playback.playing && playback.activeProjectGeneration === (input.getProjectGeneration?.() ?? 0) && context\n    if (keptPaused) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-schedule.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-schedule.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-schedule.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "        activeSnapshot = {\n          ...folded,\n          revision: candidate.graph.revision,\n          transport: { ...folded.transport, loopEnabled: runLoop.loopEnabled },\n        }\n",
+   "new": "        playback.activeSnapshot = {\n          ...folded,\n          revision: candidate.graph.revision,\n          transport: { ...folded.transport, loopEnabled: runLoop.loopEnabled },\n        }\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-schedule.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "        activeSnapshot = {\n          ...folded,\n          revision: candidate.graph.revision,\n          transport: { ...folded.transport, loopEnabled: runLoop.loopEnabled },\n        }\n",
+   "new": "        playback.activeSnapshot = {\n          ...folded,\n          revision: candidate.graph.revision,\n          transport: { ...folded.transport, loopEnabled: runLoop.loopEnabled },\n        }\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    // An adoption publish decides which revision the worklet plays; a send waits for its answer.\n    if (adoptionPublish) await adoptionPublish\n",
+   "new": "    // An adoption publish decides which revision the worklet plays; a send waits for its answer.\n    if (playback.adoptionPublish) await playback.adoptionPublish\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    // An adoption publish decides which revision the worklet plays; a send waits for its answer.\n    if (adoptionPublish) await adoptionPublish\n",
+   "new": "    // An adoption publish decides which revision the worklet plays; a send waits for its answer.\n    if (playback.adoptionPublish) await playback.adoptionPublish\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot || !fingerprint) return compilation\n",
+   "new": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot || !fingerprint) return compilation\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "    if (!compilation.supported || activeRevision !== undefined || !activeSnapshot || !fingerprint) return compilation\n",
+   "new": "    if (!compilation.supported || playback.activeRevision !== undefined || !playback.activeSnapshot || !fingerprint) return compilation\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot || !fingerprint) return compilation\n",
+   "new": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot || !fingerprint) return compilation\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "    if (!compilation.supported || activeRevision !== undefined || !activeSnapshot || !fingerprint) return compilation\n",
+   "new": "    if (!compilation.supported || playback.activeRevision !== undefined || !playback.activeSnapshot || !fingerprint) return compilation\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (!active && pendingStart) await pendingStart.catch(() => undefined)\n",
+   "new": "    if (!playback.active && playback.pendingStart) await playback.pendingStart.catch(() => undefined)\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:matrix",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:matrix",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (!active && pendingStart) await pendingStart.catch(() => undefined)\n",
+   "new": "    if (!playback.active && playback.pendingStart) await playback.pendingStart.catch(() => undefined)\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:playback",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:playback",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (!active && pendingStart) await pendingStart.catch(() => undefined)\n",
+   "new": "    if (!playback.active && playback.pendingStart) await playback.pendingStart.catch(() => undefined)\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-live.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (!active && pendingStart) await pendingStart.catch(() => undefined)\n",
+   "new": "    if (!playback.active && playback.pendingStart) await playback.pendingStart.catch(() => undefined)\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    return { ...compilation, snapshot: { ...next, revision: activeRevision } }\n  }\n",
+   "new": "    return { ...compilation, snapshot: { ...next, revision: playback.activeRevision } }\n  }\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    return { ...compilation, snapshot: { ...next, revision: activeRevision } }\n  }\n",
+   "new": "    return { ...compilation, snapshot: { ...next, revision: playback.activeRevision } }\n  }\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:playback",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:playback",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    return { ...compilation, snapshot: { ...next, revision: activeRevision } }\n  }\n",
+   "new": "    return { ...compilation, snapshot: { ...next, revision: playback.activeRevision } }\n  }\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {\n      return { supported: false, reasons: [\"Portable playback requires a schedule rebuild.\"] }\n    }\n",
+   "new": "    if (fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {\n      return { supported: false, reasons: [\"Portable playback requires a schedule rebuild.\"] }\n    }\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {\n      return { supported: false, reasons: [\"Portable playback requires a schedule rebuild.\"] }\n    }\n",
+   "new": "    if (fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {\n      return { supported: false, reasons: [\"Portable playback requires a schedule rebuild.\"] }\n    }\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:b6f5",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)",
+   "new": "fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)",
+   "new": "fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:matrix",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:matrix",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)",
+   "new": "fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot || !fingerprint) return compilation\n    const next = inSessionOrder(compilation.snapshot, activeSnapshot)\n\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, activeSnapshot), activeSnapshot), activeSnapshot),\n        onKeptEffects(onSharedTracks(activeSnapshot, next), next)]\n      : [next, activeSnapshot]\n\n    if (fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {",
+   "new": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot || !fingerprint) return compilation\n    const next = inSessionOrder(compilation.snapshot, playback.activeSnapshot)\n\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, playback.activeSnapshot), playback.activeSnapshot), playback.activeSnapshot),\n        onKeptEffects(onSharedTracks(playback.activeSnapshot, next), next)]\n      : [next, playback.activeSnapshot]\n\n    if (fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot) return compilation\n    const next = inSessionOrder(compilation.snapshot, activeSnapshot)\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, activeSnapshot), activeSnapshot), activeSnapshot),\n        onKeptEffects(onSharedTracks(activeSnapshot, next), next)]\n      : [next, activeSnapshot]\n    if (fingerprint && fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {",
+   "new": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot) return compilation\n    const next = inSessionOrder(compilation.snapshot, playback.activeSnapshot)\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, playback.activeSnapshot), playback.activeSnapshot), playback.activeSnapshot),\n        onKeptEffects(onSharedTracks(playback.activeSnapshot, next), next)]\n      : [next, playback.activeSnapshot]\n    if (fingerprint && fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-session.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot || !fingerprint) return compilation\n    const next = inSessionOrder(compilation.snapshot, activeSnapshot)\n\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, activeSnapshot), activeSnapshot), activeSnapshot),\n        onKeptEffects(onSharedTracks(activeSnapshot, next), next)]\n      : [next, activeSnapshot]\n\n    if (fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {",
+   "new": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot || !fingerprint) return compilation\n    const next = inSessionOrder(compilation.snapshot, playback.activeSnapshot)\n\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, playback.activeSnapshot), playback.activeSnapshot), playback.activeSnapshot),\n        onKeptEffects(onSharedTracks(playback.activeSnapshot, next), next)]\n      : [next, playback.activeSnapshot]\n\n    if (fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "    if (!compilation.supported || activeRevision === undefined || !activeSnapshot) return compilation\n    const next = inSessionOrder(compilation.snapshot, activeSnapshot)\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, activeSnapshot), activeSnapshot), activeSnapshot),\n        onKeptEffects(onSharedTracks(activeSnapshot, next), next)]\n      : [next, activeSnapshot]\n    if (fingerprint && fingerprint(withLiveContentOf(compared, activeSnapshot)) !== fingerprint(installed)) {",
+   "new": "    if (!compilation.supported || playback.activeRevision === undefined || !playback.activeSnapshot) return compilation\n    const next = inSessionOrder(compilation.snapshot, playback.activeSnapshot)\n    // An adoption installs its schedule and sources at a seam, so it also takes tempo, loop, clip and track-set edits; a\n    // refresh or a start does not: they extend the graph that plays.\n    const [compared, installed] = context?.liveAdoption\n      ? [onKeptEffects(onSharedTracks(withSeamContentOf(next, playback.activeSnapshot), playback.activeSnapshot), playback.activeSnapshot),\n        onKeptEffects(onSharedTracks(playback.activeSnapshot, next), next)]\n      : [next, playback.activeSnapshot]\n    if (fingerprint && fingerprint(withLiveContentOf(compared, playback.activeSnapshot)) !== fingerprint(installed)) {"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-schedule.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "!transport || revision === undefined || recording !== undefined) return \"unavailable\"",
+   "new": "!transport || revision === undefined || playback.recording !== undefined) return \"unavailable\""
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-schedule.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "!transport || revision === undefined || recording !== undefined) return \"unavailable\"",
+   "new": "!transport || revision === undefined || playback.recording !== undefined) return \"unavailable\""
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-schedule.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "        activeFrameSchedule = candidate.schedule\n",
+   "new": "        playback.activeFrameSchedule = candidate.schedule\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:step5b",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "        activeFrameSchedule = candidate.schedule\n        epoch += 1\n",
+   "new": "        playback.activeFrameSchedule = candidate.schedule\n        playback.epoch += 1\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "file"
+   ],
+   "old": "src/lib/portable-browser-playback-controller.ts",
+   "new": "src/lib/portable-playback-schedule.ts"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "        activeFrameSchedule = candidate.schedule\n",
+   "new": "        playback.activeFrameSchedule = candidate.schedule\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "        activeFrameSchedule = candidate.schedule\n        epoch += 1\n",
+   "new": "        playback.activeFrameSchedule = candidate.schedule\n        playback.epoch += 1\n"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:441:control:p1-controller",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:441:control:p1-audiosync",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:441:mutant:p1-controller",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:441:mutant:p1-audiosync",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:control:p1-controller",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:control:p1-audiosync",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:mutant:p1-controller",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:mutant:p1-audiosync",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:control:b6f",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-start.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-start.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:control:playback",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-start.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:b6f",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-start.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-start.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:playback",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-start.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:control:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:mutant:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:control:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:control:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:control:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:control:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:control:matrix",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:control:playback",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:matrix",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:playback",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:484:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-live.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:control:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:control:playback",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:playback",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:control:step5b",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:step5b",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:control:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:control:matrix",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:b6f5",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:matrix",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:control:step5b",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:step5b",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-session.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:control:step5b",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:step5b",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:control:step5b",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:control:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:step5b",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "targets"
+   ],
+   "old": [
+    "src/lib/portable-browser-playback-controller.ts"
+   ],
+   "new": [
+    "src/lib/portable-browser-playback-controller.ts",
+    "src/lib/portable-playback-schedule.ts"
+   ]
+  }
+ ]
+}

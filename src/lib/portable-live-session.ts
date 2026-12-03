@@ -1,7 +1,7 @@
 import {
   compilePreparedPortableSession,
-  type PortableAssetRegistryInput,
 } from '@daw-browser/audio-engine/portable-session-compiler'
+import type { PortableAssetRegistryInput } from '@daw-browser/audio-engine/portable-session-types'
 import type { PortablePreparedStretchAsset } from "@daw-browser/audio-engine/portable-stretch-preparation"
 import type { PortablePagedStretchAsset } from "@daw-browser/audio-engine/portable-stretch-paging"
 import type { LivePlaybackSnapshot } from '~/lib/live-playback-snapshot'

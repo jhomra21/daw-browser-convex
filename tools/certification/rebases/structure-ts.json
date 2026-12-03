@@ -1,0 +1,44 @@
+{
+ "name": "structure-ts",
+ "sequence": 170,
+ "createdAt": "2026-12-02T18:04:36.585Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/lib/portable-browser-playback-controller.ts",
+   "from": "9fed8b626e152eaab72cbb9c9d2903656474f1989d5184fdca42aa9a54cb88c0",
+   "to": "c05835633c2f0265769ccaf73e7b28bf8f0ea2fbce34cb25d9f6fb0201c0606e"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "e8827940d4e6ddf41f98f18fd656a9213e1744e0",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "9cfb6826ff20e5a80eb844d4598cce6f0b27e0e7205005dd0e4cecd99a2c23fc",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "9cfb6826ff20e5a80eb844d4598cce6f0b27e0e7205005dd0e4cecd99a2c23fc",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/fst-bless/live",
+   "resultSha256": "e29d03bca7fccebacf42040dbb8e6b572d252bcff022d6000e63b317f1d2b4b9",
+   "seconds": 1423.238118791,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

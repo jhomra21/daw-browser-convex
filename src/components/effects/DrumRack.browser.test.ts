@@ -2,8 +2,9 @@ import { mkdir } from 'node:fs/promises'
 import { expect, test } from 'bun:test'
 
 import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
+import { browserEvidencePath } from '~/test-support/browser-evidence-path'
 
-const artifacts = 'acceptance-reports/instruments-research-2026-11-27/drum-rack-pads'
+const artifacts = browserEvidencePath('acceptance-reports/instruments-research-2026-11-27/drum-rack-pads')
 
 // Ways the panel could fail, written before the panel: the grid shows 128 pads or fewer than 16; the default window is not notes 36 to 51;
 // the grid does not put the highest row on top as Live does; the overview lacks pads, marks the wrong ones as holding samples or does not

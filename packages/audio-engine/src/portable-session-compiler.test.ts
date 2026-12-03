@@ -23,8 +23,8 @@ import {
   compilePortableSessionInput,
   compilePortableSynthConfiguration,
   type PreparedPortableSessionInput,
-  type PortableAssetRegistryInput,
 } from './portable-session-compiler'
+import type { PortableAssetRegistryInput } from './portable-session-types'
 import { createMixerChannels } from './mixer/channels'
 import { resolveMixerGraph } from './mixer/resolve-routing'
 import type { AudioEffectRuntimeInstance } from './effects/runtime-instance'

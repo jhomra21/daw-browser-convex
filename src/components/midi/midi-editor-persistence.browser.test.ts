@@ -5,12 +5,13 @@ import { build } from 'vite'
 import solidPlugin from '@solidjs/vite-plugin'
 import { z } from 'zod'
 import { agentBrowser } from '~/test-support/agent-browser'
+import { browserEvidencePath } from '~/test-support/browser-evidence-path'
 
 // Chromium drives the real MIDI editor component. Projects, clips, and writes
 // use the production IndexedDB repository and local-control persistence path.
 const repositoryRoot = new URL('../../../', import.meta.url).pathname
 const evidenceDirectory = `/tmp/daw-midi-editor-persistence-${crypto.randomUUID()}`
-const retainedEvidenceDirectory = `${repositoryRoot}acceptance-reports/daw-experience-midi-persistence-2026-10-13`
+const retainedEvidenceDirectory = browserEvidencePath('acceptance-reports/daw-experience-midi-persistence-2026-10-13')
 const fixtureId = 'virtual:midi-persistence-fixture'
 const localControlService = `${repositoryRoot}src/lib/local-control/local-control-service.ts`
 
@@ -661,10 +662,10 @@ test('MIDI editor pointer-created notes persist in local IndexedDB and survive r
     await read(okSchema, 'midiFixture.redo((midi) => midi.notes.length === 4).then(() => ({ ok: true }))')
     deletedAgain = await read(midiSchema, 'midiFixture.read()')
     trace.push({ step: 'multi-note-delete', detail: `Selected ${selectedBeforeDelete.selectedNoteCount} notes; Delete left ${deletedSelection.notes.length}; undo restored ${restoredSelection.notes.length}; redo left ${deletedAgain.notes.length}.` })
-    await run('screenshot', `${repositoryRoot}acceptance-reports/daw-experience-midi-velocity-2026-10-15.png`)
+    await run('screenshot', browserEvidencePath('acceptance-reports/daw-experience-midi-velocity-2026-10-15.png'))
 
     await run('screenshot', `${retainedEvidenceDirectory}/midi-editor.png`)
-    await run('screenshot', `${repositoryRoot}acceptance-reports/daw-experience-midi-docked-2026-10-15.png`)
+    await run('screenshot', browserEvidencePath('acceptance-reports/daw-experience-midi-docked-2026-10-15.png'))
   } finally {
     const result = {
       identity,

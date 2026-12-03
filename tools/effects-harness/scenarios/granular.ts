@@ -1,6 +1,7 @@
 // Acceptance tests G1 to G10 (f) from instruments-research-2026-11-27/granular.md, rendered through the production wasm core:
-// level across grain size and density, the note-off cut, key follow, the Gaussian window edge, the grain read and its alias, jittered
-// onsets, density changes and Spray in seconds, the scan and the source end, stereo sources and Spread, and the window table.
+// level across grain size, density and Shape, the note-off cut, key follow, the window's ends and asymmetry across Shape, the grain
+// read and its alias, jittered onsets, density changes and Spray in seconds, the scan and the source end, stereo sources and Spread,
+// and the window tables.
 import { peakFrequencyHz, stepRatio } from '../instrument-dsp'
 import { correlation, maxStep, peakAbs, rmsDb } from '../dsp'
 import { instruments, sampleAsset } from '../instruments'
@@ -10,6 +11,29 @@ import type { GranularParams } from '../../../packages/shared/src/granular-param
 import { constant, linearToDb, noise, ramp, silence, sine } from '../signals'
 
 const rates = [48000] as const
+
+// The grain window of a Shape, from its definition (Granulator III's Classic grain): the Hann crossfaded into a sharp attack with an
+// exponential decay as Shape leaves 0.5 towards 0, mirrored above it. Zero at both ends.
+const sharpWindow = (phase: number) => {
+  const edge = Math.exp(-5)
+
+  return (phase < 0.03 ? 0.5 - 0.5 * Math.cos(Math.PI * phase / 0.03) : 1) * (Math.exp(-5 * phase) - edge) / (1 - edge)
+}
+
+const windowOf = (skew: number, phase: number) => {
+  const mirrored = skew > 0.5
+  const x = mirrored ? 1 - phase : phase
+  const crossfade = 2 * (mirrored ? 1 - skew : skew)
+
+  return (0.5 - 0.5 * Math.cos(2 * Math.PI * x)) * crossfade + sharpWindow(x) * (1 - crossfade)
+}
+
+// The mean of the squared window: the power a grain carries, which the core's level normalisation divides by.
+const windowPower = (skew: number) => {
+  const steps = 4096
+
+  return Array.from({ length: steps }, (_, step) => windowOf(skew, (step + 0.5) / steps) ** 2).reduce((sum, value) => sum + value, 0) / steps
+}
 
 // The research asked for "spread across all 9 <= 3 dB", which contradicts its own 1/sqrt(max(1, overlap)) formula: a cloud that
 // does not overlap (density x grain < 1) is silent between grains, so its time-averaged RMS is lower by design. The core never
@@ -24,29 +48,35 @@ const levelSpread: Scenario = {
     const source = noise(4 * h.rate, 0.5, 5)
     const asset = sampleAsset('noise', h.rate, source)
     const sourcePeak = peakAbs(source)
-    const overlapping: number[] = []
-    let sparsePeakAboveSource = -Infinity
 
-    for (const grainSizeMs of [20, 100, 1000]) {
-      for (const densityHz of [2, 20, 200]) {
-        const granular = instruments.granular(asset, { grainSizeMs, densityHz })
-        const output = await h.renderInstrument(granular, { frames: 3 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }] })
-        const level = rmsDb(output[0], h.rate, 3 * h.rate)
-        const peakAboveSource = linearToDb(peakAbs(output[0]) / sourcePeak)
-        const overlaps = densityHz * grainSizeMs / 1000 >= 1
+    // A cloud overlaps when the power of its grains reaches the core's floor of 0.5 (kGranularMinimumCloudPower); a sparser one is
+    // quieter than the source by design, and its window's power is what Shape changes.
+    for (const skew of [0, 0.5, 1]) {
+      const power = windowPower(skew)
+      const overlapping: number[] = []
+      let sparsePeakAboveSource = -Infinity
 
-        if (overlaps) overlapping.push(level)
-        else sparsePeakAboveSource = Math.max(sparsePeakAboveSource, peakAboveSource)
+      for (const grainSizeMs of [20, 100, 1000]) {
+        for (const densityHz of [2, 20, 200]) {
+          const granular = instruments.granular(asset, { grainSizeMs, densityHz, 'shape': skew })
+          const output = await h.renderInstrument(granular, { frames: 3 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }] })
+          const level = rmsDb(output[0], h.rate, 3 * h.rate)
+          const peakAboveSource = linearToDb(peakAbs(output[0]) / sourcePeak)
+          const overlaps = densityHz * grainSizeMs / 1000 * power >= 0.5
 
-        h.info(`RMS, grain ${grainSizeMs} ms, density ${densityHz} Hz`, level, 'dBFS')
-        h.info(`Peak above the source, grain ${grainSizeMs} ms, density ${densityHz} Hz`, peakAboveSource, 'dB')
+          if (overlaps) overlapping.push(level)
+          else sparsePeakAboveSource = Math.max(sparsePeakAboveSource, peakAboveSource)
 
-        if (grainSizeMs === 20 && densityHz === 2) await h.wav('quietest', output)
+          h.info(`RMS, Shape ${skew}, grain ${grainSizeMs} ms, density ${densityHz} Hz`, level, 'dBFS')
+          h.info(`Peak above the source, Shape ${skew}, grain ${grainSizeMs} ms, density ${densityHz} Hz`, peakAboveSource, 'dB')
+
+          if (skew === 0.5 && grainSizeMs === 20 && densityHz === 2) await h.wav('quietest', output)
+        }
       }
-    }
 
-    h.atMost('RMS spread across the settings whose clouds overlap', Math.max(...overlapping) - Math.min(...overlapping), 3, 'dB', 'G1; report: 31 dB swing (D1), default 64-grain cap')
-    h.atMost('output peak above the source peak, worst of the settings whose clouds do not overlap', sparsePeakAboveSource, 1.5, 'dB', 'G1: no boost (up to +15 dB before); the Hermite read overshoots the peaks of white noise by about +1.3 dB')
+      h.atMost(`RMS spread across the settings whose clouds overlap, Shape ${skew}`, Math.max(...overlapping) - Math.min(...overlapping), 3, 'dB', 'G1; report: 31 dB swing (D1), default 64-grain cap')
+      h.atMost(`output peak above the source peak, worst of the settings whose clouds do not overlap, Shape ${skew}`, sparsePeakAboveSource, 1.5, 'dB', 'G1: no boost (up to +15 dB before); the Hermite read overshoots the peaks of white noise by about +1.3 dB')
+    }
   },
 }
 
@@ -95,24 +125,58 @@ const keyFollow: Scenario = {
   },
 }
 
-// A DC source makes the grain window the whole signal: a window that does not reach zero shows as a step at the grain edge.
-const windowEdge: Scenario = {
+// A DC source makes the grain window the whole signal. The second grain of a 2 Hz cloud starts at 0.5 s, the note's attack long over,
+// and 100 ms (4800 frames) later it ends.
+const skewedGrain = async (h: Harness, skew: number) => {
+  const dc = sampleAsset('dc', h.rate, constant(2 * h.rate, 0.5))
+  const length = grainOf(h, 100)
+  const start = h.rate / 2
+
+  const output = (await h.renderInstrument(instruments.granular(dc, { 'shape': skew, grainSizeMs: 100, densityHz: 2, spray: 0, stereoSpread: 0 }),
+    { frames: start + length + 64, notes: [{ frame: 0, pitch: 60, velocity: 1 }] }))[0]
+
+  return { length, start, output, grain: output.subarray(start, start + length + 2) }
+}
+
+// G4 (f): the window is zero at both ends at every Shape, and Shape moves the energy: the attack is sharp and the decay exponential
+// at 0, the grain symmetric at 0.5, and the mirror of 0 at 1.
+const windowSkew: Scenario = {
   effect: 'granular',
-  name: 'g4-window-edge',
+  name: 'g4-window-shape',
   rates,
   run: async (h) => {
-    const asset = sampleAsset('dc', h.rate, constant(2 * h.rate, 0.5))
+    const centroids: number[] = []
 
-    const edgeStep = async (grainWindow: 'hann' | 'gaussian') => {
-      const granular = instruments.granular(asset, { 'windowShape': grainWindow, grainSizeMs: 100, densityHz: 2, spray: 0, stereoSpread: 0 })
-      const output = await h.renderInstrument(granular, { frames: 2 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }] })
+    for (const skew of [0, 0.5, 1]) {
+      const { length, start, output, grain } = await skewedGrain(h, skew)
+      const peak = peakAbs(grain)
+      const ends = Math.max(...[start - 2, start - 1, start, start + length - 3, start + length - 2, start + length - 1, start + length, start + length + 1].map((frame) => Math.abs(output[frame])))
+      let [energy, moment] = [0, 0]
 
-      return maxStep(output[0], h.rate / 4, 2 * h.rate)
+      grain.forEach((value, frame) => {
+        energy += value ** 2
+        moment += value ** 2 * frame / length
+      })
+
+      centroids.push(moment / energy)
+      h.atMost(`Shape ${skew}: largest level within 2 frames of either end of a grain, against its peak`, ends / peak, 1e-3, '', 'G4; the Gaussian before ended at 0.0211 (D2). A sharp end is a 3% raised-cosine ramp, 2 frames of it is 2.4e-4 and the table read adds its own error')
+      h.info(`Shape ${skew}: energy centroid of the grain, 0 its start and 1 its end`, moment / energy, '')
+      await h.wav(`shape-${skew}`, [output, output])
     }
 
-    const [hann, gaussian] = await Promise.all([edgeStep('hann'), edgeStep('gaussian')])
-    h.info('Hann grains on a DC source: largest step', hann, '')
-    h.atMost('Gaussian grains on a DC source: largest step / Hann\'s', gaussian / hann, 2, '', 'G4; engine before: edge value 0.0211 (D2)')
+    h.atMost('Shape 0: energy centroid (sharp attack, exponential decay)', centroids[0], 0.15, '', 'G4; the exponential alone has 0.1')
+    h.within('Shape 0.5: energy centroid (symmetric)', centroids[1], 0.5, 0.01, '', 'G4')
+    h.atLeast('Shape 1: energy centroid (exponential attack, abrupt end)', centroids[2], 0.85, '', 'G4')
+    h.within('Shape 0 against Shape 1: centroids mirror each other', centroids[0] + centroids[2], 1, 0.01, '', 'G4')
+
+    // The decay of Shape 0 is exponential: a quarter of a grain later it is e^-1.25 of what it was.
+    const { grain, length } = await skewedGrain(h, 0)
+    h.within('Shape 0: level at the middle of the grain / at a quarter of it', Math.abs(grain[Math.round(length / 2)] / grain[Math.round(length / 4)]), 0.2865, 0.02, '', 'G4: exp(-5 * 0.25) with a rate of 5 per grain')
+
+    // And its attack is sharp: it reaches 90% of its peak within 5% of the grain.
+    const peak = peakAbs(grain)
+    const rise = grain.findIndex((value) => Math.abs(value) >= 0.9 * peak)
+    h.atMost('Shape 0: frames to 90% of the peak, as a part of the grain', rise / length, 0.05, '', 'G4')
   },
 }
 
@@ -346,21 +410,16 @@ const windowTable: Scenario = {
   run: async (h) => {
     const length = grainOf(h, 100)
     const dc = sampleAsset('dc', h.rate, constant(2 * h.rate, 0.5))
-    const sigma = 0.18
-    const edge = Math.exp(-0.5 * (0.5 / sigma) ** 2)
 
-    const closed = {
-      hann: (phase: number) => 0.5 - 0.5 * Math.cos(2 * Math.PI * phase),
-      tukey: (phase: number) => phase < 0.25 ? 0.5 - 0.5 * Math.cos(4 * Math.PI * phase) : phase > 0.75 ? 0.5 - 0.5 * Math.cos(4 * Math.PI * (1 - phase)) : 1,
-      gaussian: (phase: number) => Math.max(0, (Math.exp(-0.5 * ((phase - 0.5) / sigma) ** 2) - edge) / (1 - edge)),
-    } as const
-
-    for (const grainWindow of ['hann', 'tukey', 'gaussian'] as const) {
-      const out = (await h.renderInstrument(instruments.granular(dc, { 'windowShape': grainWindow, grainSizeMs: 100, densityHz: 2, spray: 0, stereoSpread: 0 }),
+    // The Hann (0.5) reads the table of the closed form within 1e-5. The 3% raised-cosine attack of the sharp window is the steepest part
+    // of any shape (its second derivative bounds the linear table read at about 6e-4). A grain reads the table row nearest to its Shape
+    // (32 steps, 0.4 is 0.00625 from its row), so a Shape between rows is the window of its row: off by up to a step's change.
+    for (const skew of [0, 0.25, 0.4, 0.5, 0.75, 1]) {
+      const out = (await h.renderInstrument(instruments.granular(dc, { 'shape': skew, grainSizeMs: 100, densityHz: 2, spray: 0, stereoSpread: 0 }),
         { frames: length + 64, notes: [{ frame: 0, pitch: 60, velocity: 1 }] }))[0]
 
       const worst = [0, 1, 2].map((start) => {
-        const ideal = Array.from({ length: length + 64 }, (_, frame) => frame - start < 0 || frame - start >= length ? 0 : closed[grainWindow]((frame - start) / (length - 1)))
+        const ideal = Array.from({ length: length + 64 }, (_, frame) => frame - start < 0 || frame - start >= length ? 0 : windowOf(skew, (frame - start) / (length - 1)))
         let [cross, power] = [0, 0]
 
         for (let frame = 100; frame < length - 100; frame += 1) {
@@ -373,7 +432,7 @@ const windowTable: Scenario = {
         return Math.max(...ideal.slice(100, length - 100).map((value, index) => Math.abs(out[index + 100] / gain - value)))
       }).reduce((best, candidate) => Math.min(best, candidate))
 
-      h.atMost(`${grainWindow} window: largest difference from the closed form`, worst, 1e-5, '', 'G10')
+      h.atMost(`Shape ${skew} window: largest difference from the closed form`, worst, skew === 0.5 ? 1e-5 : skew === 0.4 ? 0.02 : 1e-3, '', 'G10')
     }
 
     // 64 grains sounding (200 Hz, 320 ms) against the same render with one 5 ms grain a note: the difference over the grain-samples.
@@ -406,8 +465,8 @@ const windowTable: Scenario = {
 }
 
 export const granular: Family = {
-  scenarios: [levelSpread, noteOff, keyFollow, windowEdge, interpolation, jitter, scan, stereo, windowTable],
+  scenarios: [levelSpread, noteOff, keyFollow, windowSkew, interpolation, jitter, scan, stereo, windowTable],
   notEncoded: [
-    'G4 window values for Tukey and sidelobe levels; G5 backend parity.',
+    'G4 window sidelobe levels; G5 backend parity.',
   ],
 }

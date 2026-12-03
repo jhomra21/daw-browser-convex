@@ -331,7 +331,7 @@ test("serializes empty sampled instruments without staged assets", () => {
         assetId: "",
         seed: 1,
         maxGrains: 2,
-        'windowShape': "hann",
+        'shape': 0.5,
         freeze: false,
         grainSizeMs: 5,
         densityHz: 1,

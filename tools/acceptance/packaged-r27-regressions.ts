@@ -579,7 +579,7 @@ const hasEditedDeviceValue = (kind: "sampler" | "drum-rack" | "granular", params
 
 const verifyEditedUiValue = async (s: Session, kind: "sampler" | "drum-rack" | "granular", prefix: string) => {
   const controls = z.array(z.object({ label: z.string(), value: z.string() })).parse(JSON.parse(String(await evaluate(s.cdp, `JSON.stringify([...document.querySelectorAll('input,select,[role="slider"]')].map(element=>({label:element.getAttribute('aria-label')??element.closest('label')?.firstChild?.textContent?.trim()??'',value:element instanceof HTMLInputElement||element instanceof HTMLSelectElement?element.value:element.getAttribute('aria-valuenow')??''})))`))))
-  const label = kind === "sampler" ? "Voices" : kind === "granular" ? "Grain ms" : "Gain"
+  const label = kind === "sampler" ? "Voices" : kind === "granular" ? "Grain size" : "Gain"
   const expectedValue = kind === "sampler" ? 31 : kind === "granular" ? 100 : 0.7
   const actual = controls.find((item) => item.label === label)
   const value = Number(actual?.value)

@@ -1640,15 +1640,15 @@ const longestSilence = (signal: readonly number[]) => signal.reduce((state, samp
   return { run, longest: Math.max(state.longest, run) }
 }, { run: 0, longest: 0 }).longest
 
-const granularCloud = (grainWindow: 'hann' | 'tukey', position = 0.5, grainSizeMs = 20, assetId = 'held-sine'): AudioCoreInstrumentState => ({
+const granularCloud = (skew: number, position = 0.5, grainSizeMs = 20, assetId = 'held-sine'): AudioCoreInstrumentState => ({
   version: 1, kind: 'granular', voiceCapacity: 2, outputLayout: 'stereo', assetId, seed: 77, maxGrains: 16,
-  'windowShape': grainWindow, freeze: false, grainSizeMs, densityHz: 100, position, spray: 0.3, pitchSemitones: 0,
+  'shape': skew, freeze: false, grainSizeMs, densityHz: 100, position, spray: 0.3, pitchSemitones: 0,
   reverseProbability: 0, stereoSpread: 0.3,
 })
 
 test('B6f5 phase 6i a granular cloud configures through the host and keeps sounding through a non-live edit on the built core', async () => {
-  const edited = await playHeldNotes([granularCloud('hann'), granularCloud('tukey')], [60], true)
-  const reference = await playHeldNotes([granularCloud('hann'), granularCloud('tukey')], [60], false)
+  const edited = await playHeldNotes([granularCloud(0.5), granularCloud(0.2)], [60], true)
+  const reference = await playHeldNotes([granularCloud(0.5), granularCloud(0.2)], [60], false)
   expect([peakOf(edited) > 0.05, longestSilence(edited) <= longestSilence(reference)]).toEqual([true, true])
 })
 
@@ -1657,8 +1657,8 @@ test('B6f5 phase 6i a granular cloud configures through the host and keeps sound
 // a configuration compared by bytes would see a changed instrument, replace it and crossfade.
 test('B6f5 phase 6i a granular or sampler drag keeps its instrument whatever bytes the heap held in the padding on the built core', async () => {
   const drags: ReadonlyArray<readonly [string, ReadonlyArray<AudioCoreInstrumentState>]> = [
-    ['granular position', [0.2, 0.35, 0.5, 0.65, 0.8, 0.8, 0.8, 0.8, 0.8].map((position) => granularCloud('hann', position))],
-    ['granular grain size', [20, 30, 40, 50, 60, 60, 60, 60, 60].map((size) => granularCloud('hann', 0.5, size))],
+    ['granular position', [0.2, 0.35, 0.5, 0.65, 0.8, 0.8, 0.8, 0.8, 0.8].map((position) => granularCloud(0.5, position))],
+    ['granular grain size', [20, 30, 40, 50, 60, 60, 60, 60, 60].map((size) => granularCloud(0.5, 0.5, size))],
     ['sampler zone gain', [1, 0.8, 0.6, 0.4, 0.2, 0.2, 0.2, 0.2, 0.2].map((gain) => heldSampler('sampler', gain, 8))],
   ]
 
@@ -2652,7 +2652,7 @@ test('W-C9-inst-3 a Synth replaced by a Sampler at the seam keeps rendering as i
 })
 
 test('W-C9-asset-7 a Granular cloud whose sample changes at the seam plays the new sample from the spanning note-on', async () => {
-  const { rendered, adoption } = await playInstrumentRun(granularCloud('hann'), 0, granularCloud('hann', 0.5, 20, 'held-sine-fast'))
+  const { rendered, adoption } = await playInstrumentRun(granularCloud(0.5), 0, granularCloud(0.5, 0.5, 20, 'held-sine-fast'))
   const before = rendered.slice(noteSeam - 1280, noteSeam)
   const after = rendered.slice(-1280)
   expect({ adoption, audible: peakOf(rendered.slice(noteSeam + blendFrames, noteSeam + blendFrames + 1280)) > 0.02, faster: zeroCrossings(after) > 1.5 * zeroCrossings(before) })

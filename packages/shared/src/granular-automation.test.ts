@@ -5,6 +5,7 @@ import {
   granularAutomationKey,
   parseGranularAutomationKey,
 } from './granular-automation'
+import { createDefaultGranularParams } from './granular-params'
 
 describe('granular automation', () => {
   test('uses strict track and instrument instance identity keys', () => {
@@ -22,5 +23,21 @@ describe('granular automation', () => {
     expect(Object.keys(GRANULAR_AUTOMATION_DESCRIPTORS)).toEqual([...GRANULAR_AUTOMATION_PARAMETER_IDS])
     expect(GRANULAR_AUTOMATION_DESCRIPTORS.position).toMatchObject({ min: 0, max: 1 })
     expect(GRANULAR_AUTOMATION_DESCRIPTORS.pitch).toMatchObject({ min: -48, max: 48 })
+  })
+
+  test('every panel knob has a target whose key round-trips and whose default is the param default', () => {
+    const panelTargets = ['volume', 'attack', 'decay', 'sustain', 'release', 'keyFollow', 'velocityToVolume', 'jitter', 'scanSpeed', 'scanDistance', 'shape'] as const
+    const defaults = createDefaultGranularParams()
+
+    for (const parameterId of panelTargets) {
+      expect(GRANULAR_AUTOMATION_PARAMETER_IDS).toContain(parameterId)
+      expect(parseGranularAutomationKey(granularAutomationKey('t', 'instrument:i', parameterId))?.parameterId).toBe(parameterId)
+      const { min, max, defaultValue } = GRANULAR_AUTOMATION_DESCRIPTORS[parameterId]
+      expect(defaultValue).toBeGreaterThanOrEqual(min)
+      expect(defaultValue).toBeLessThanOrEqual(max)
+    }
+
+    expect(GRANULAR_AUTOMATION_DESCRIPTORS['shape'].defaultValue).toBe(defaults['shape'])
+    expect(GRANULAR_AUTOMATION_DESCRIPTORS.volume.defaultValue).toBe(defaults.volumeDb)
   })
 })

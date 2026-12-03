@@ -461,7 +461,7 @@ test('compiles fixture-proven granular controls and rejects stale assets', () =>
     zone: samplerZone,
     seed: 77,
     maxGrains: 2,
-    'windowShape': 'gaussian',
+    'shape': 0.5,
     freeze: true,
     grainSizeMs: 5,
     densityHz: 200,
@@ -477,7 +477,7 @@ test('compiles fixture-proven granular controls and rejects stale assets', () =>
     assetId: 'asset:kick:7',
     seed: 77,
     maxGrains: 2,
-    'windowShape': 'gaussian',
+    'shape': 0.5,
     freeze: true,
     pitchSemitones: 12,
   })

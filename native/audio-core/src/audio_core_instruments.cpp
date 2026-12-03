@@ -46,11 +46,6 @@ float next_granular_random(InstrumentNodeState &instrument) {
   return static_cast<float>(instrument.granular_random_state) / 4294967296.0F;
 }
 
-// The mean of the squared window over the grain: how much power a grain carries, for the level normalisation.
-float granular_window_power(uint32_t shape) {
-  return shape == DAW_AUDIO_GRANULAR_WINDOW_TUKEY ? 0.6875F : shape == DAW_AUDIO_GRANULAR_WINDOW_GAUSSIAN ? 0.313616F : 0.375F;
-}
-
 float midi_frequency(uint32_t note) {
   return 440.0F * std::pow(2.0F, (static_cast<float>(note) - 69.0F) / 12.0F);
 }
@@ -582,6 +577,7 @@ void spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, con
     .length = length,
     .voice = voice_index,
     .window_step = static_cast<float>(dsp::kGranularWindowSize) / static_cast<float>(std::max(1U, length - 1)),
+    .window_row = dsp::granular_shape_row(state.shape),
     .gain_left = asset.channel_count > 1 ? std::fmin(1.0F, 1.0F - pan) : std::sqrt((1.0F - pan) * 0.5F),
     .gain_right = asset.channel_count > 1 ? std::fmin(1.0F, 1.0F + pan) : std::sqrt((1.0F + pan) * 0.5F),
     .split = state.stereo_spread > 0.0F,
@@ -926,7 +922,6 @@ void render_granular_instrument_frame(
     .last = static_cast<int64_t>(asset->frame_count) - 1,
     .kernel = &core.sinc_kernels.granular,
   };
-  const auto &window = core.granular_windows.tables[state.window_shape];
   for (uint32_t index = 0; index < state.max_grains; ++index) {
     GranularGrain &grain = instrument.grains[index];
     if (!grain.active) continue;
@@ -936,7 +931,7 @@ void render_granular_instrument_frame(
     }
     float sample[2];
     read_grain(source, grain, sample);
-    const float gain = dsp::read_granular_window(window, static_cast<float>(grain.age) * grain.window_step) * voice_gain[grain.voice];
+    const float gain = dsp::read_granular_window(core.granular_windows.tables[grain.window_row], static_cast<float>(grain.age) * grain.window_step) * voice_gain[grain.voice];
     left += sample[0] * gain * grain.gain_left;
     right += sample[1] * gain * grain.gain_right;
     const double last = static_cast<double>(source.last);
@@ -948,7 +943,7 @@ void render_granular_instrument_frame(
   }
   const float overlap = std::fmin(state.density_hz * state.grain_size_ms * 0.001F, static_cast<float>(state.max_grains));
   const float level = std::exp2(state.volume_db * kDecibelsToOctaves)
-    / std::sqrt(2.0F * std::fmax(overlap * granular_window_power(state.window_shape), kGranularMinimumCloudPower));
+    / std::sqrt(2.0F * std::fmax(overlap * dsp::granular_window_power(core.granular_windows, state.shape), kGranularMinimumCloudPower));
   *left_output = std::isfinite(left) ? left * level : 0.0F;
   *right_output = std::isfinite(right) ? right * level : 0.0F;
 }

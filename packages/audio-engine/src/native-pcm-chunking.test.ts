@@ -156,7 +156,7 @@ test('rejects oversized instrument-owned PCM because state has one asset identit
     assetId: 'source',
     seed: 1,
     maxGrains: 1,
-    'windowShape': 'hann',
+    'shape': 0.5,
     freeze: false,
     grainSizeMs: 5,
     densityHz: 1,

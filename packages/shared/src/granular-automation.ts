@@ -8,6 +8,17 @@ export const GRANULAR_AUTOMATION_PARAMETER_IDS = [
   'pitch',
   'reverseProbability',
   'stereoSpread',
+  'volume',
+  'attack',
+  'decay',
+  'sustain',
+  'release',
+  'keyFollow',
+  'velocityToVolume',
+  'jitter',
+  'scanSpeed',
+  'scanDistance',
+  'shape',
 ] as const
 
 export type GranularAutomationParameterId = typeof GRANULAR_AUTOMATION_PARAMETER_IDS[number]
@@ -22,11 +33,22 @@ export const GRANULAR_AUTOMATION_DESCRIPTORS = {
   pitch: { defaultValue: defaults.pitchSemitones, min: -48, max: 48, unit: 'semitones' },
   reverseProbability: { defaultValue: defaults.reverseProbability, min: 0, max: 1, unit: 'ratio' },
   stereoSpread: { defaultValue: defaults.stereoSpread, min: 0, max: 1, unit: 'ratio' },
+  volume: { defaultValue: defaults.volumeDb, min: -60, max: 12, unit: 'db' },
+  attack: { defaultValue: defaults.ampEnvelope.attackSec, min: 0, max: 60, unit: 'seconds' },
+  decay: { defaultValue: defaults.ampEnvelope.decaySec, min: 0, max: 60, unit: 'seconds' },
+  sustain: { defaultValue: defaults.ampEnvelope.sustain, min: 0, max: 1, unit: 'ratio' },
+  release: { defaultValue: defaults.ampEnvelope.releaseSec, min: 0, max: 60, unit: 'seconds' },
+  keyFollow: { defaultValue: defaults.keyFollow, min: 0, max: 1, unit: 'ratio' },
+  velocityToVolume: { defaultValue: defaults.velocityToVolume, min: 0, max: 1, unit: 'ratio' },
+  jitter: { defaultValue: defaults.jitter, min: 0, max: 1, unit: 'ratio' },
+  scanSpeed: { defaultValue: defaults.scanSpeed, min: 0, max: 4, unit: 'ratio' },
+  scanDistance: { defaultValue: defaults.scanDistance, min: 0, max: 1, unit: 'ratio' },
+  'shape': { defaultValue: defaults['shape'], min: 0, max: 1, unit: 'ratio' },
 } satisfies Readonly<Record<GranularAutomationParameterId, {
   defaultValue: number
   min: number
   max: number
-  unit: 'milliseconds' | 'seconds' | 'hz' | 'ratio' | 'semitones'
+  unit: 'milliseconds' | 'seconds' | 'hz' | 'ratio' | 'semitones' | 'db'
 }>>
 
 const isGranularAutomationParameterId = (value: string): value is GranularAutomationParameterId => (

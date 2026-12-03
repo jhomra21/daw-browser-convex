@@ -316,7 +316,7 @@ std::vector<std::uint8_t> GranularState() {
   AppendLeU32(payload, 1); AppendLeU64(payload, 17); AppendLeU32(payload, 4);
   AppendLeU32(payload, 112); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
   AppendLeU32(payload, 1); AppendLeU64(payload, (1ULL << 32) | 1);
-  AppendLeU32(payload, 1); AppendLeU32(payload, 16); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
+  AppendLeU32(payload, 1); AppendLeU32(payload, 16); AppendLeFloat(payload, 0.5F); AppendLeU32(payload, 0);
   for (const float value : {100.0F, 10.0F, 0.5F, 0.1F, 0.0F, 1.0F, 0.5F})
     AppendLeFloat(payload, value);
   AppendLeU32(payload, 60);
@@ -524,7 +524,7 @@ void TestOfflineInstrumentPages(const char* executable, const std::uint32_t kind
   assert(daw_audio_core_prepare_graph_bytes(reference, graph.data() + 12, graph.size() - 12) == DAW_AUDIO_CORE_OK);
   if (kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
     const daw_audio_granular_state decoded{.version = 1, .asset = asset, .seed = 1, .max_grains = 16,
-      .window_shape = 0, .freeze = 0, .grain_size_ms = 100, .density_hz = 10,
+      .shape = 0.5F, .freeze = 0, .grain_size_ms = 100, .density_hz = 10,
       .position = 0.5F, .spray = 0.1F, .pitch_semitones = 0, .reverse_probability = 1, .stereo_spread = 0.5F,
       .root_note = 60, .amp_attack_ms = 1, .amp_sustain = 1, .amp_release_ms = 50, .key_follow = 1, .velocity_to_volume = 1};
     assert(daw_audio_core_configure_granular(reference, 17, &decoded) == DAW_AUDIO_CORE_OK);

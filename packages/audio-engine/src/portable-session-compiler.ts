@@ -411,7 +411,7 @@ export const compilePortableGranularConfiguration = (
       assetId: asset?.portableAssetId ?? '',
       seed: params.seed,
       maxGrains: params.maxGrains,
-      'windowShape': params['windowShape'],
+      'shape': params['shape'],
       freeze: params.freeze,
       grainSizeMs: params.grainSizeMs,
       densityHz: params.densityHz,

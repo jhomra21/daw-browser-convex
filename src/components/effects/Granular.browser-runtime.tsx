@@ -14,8 +14,14 @@ const run = async () => {
   const [params, setParams] = createSignal(current)
   const host = document.createElement('div')
   host.id = 'granular-host'
-  host.style.cssText = 'width:704px;height:300px;display:flex'
+  host.style.cssText = 'width:704px;display:flex'
   document.body.append(host)
+
+  // A second panel nobody touches: the screenshot of the default state is taken from it, after the scenarios ran on the first.
+  const pristine = document.createElement('div')
+  pristine.id = 'granular-default-host'
+  pristine.style.cssText = 'width:704px;display:flex;margin-top:8px'
+  document.body.append(pristine)
 
   render(() => (
     <ColorModeProvider>
@@ -34,6 +40,14 @@ const run = async () => {
       </AppPreferencesProvider>
     </ColorModeProvider>
   ), host)
+
+  render(() => (
+    <ColorModeProvider>
+      <AppPreferencesProvider initialPreferences={defaultAppPreferences}>
+        <Granular params={createDefaultGranularParams()} canWrite onReset={() => undefined} onRetry={() => undefined} onUpdate={() => undefined} />
+      </AppPreferencesProvider>
+    </ColorModeProvider>
+  ), pristine)
   await settle()
 
   const knob = (name: string) => {
@@ -89,21 +103,67 @@ const run = async () => {
   scenarios['scan-distance-end-writes-100-percent-only'] = distance.after.scanDistance === 1
     && only(distance.before, distance.after, { scanDistance: 1 }) && distance.writes === 1
 
-  const scanBox = [...host.querySelectorAll<HTMLLabelElement>('label')].find((label) => label.textContent?.trim() === 'Scan')?.querySelector('input')
-  const writesBeforeScan = writes.length
-  scanBox?.click()
-  await settle()
-  scenarios['scan-checkbox-writes-scan-only'] = current.scan === true && writes.length === writesBeforeScan + 1
-    && Object.keys(writes[writes.length - 1] ?? {}).join() === 'scan'
+  // Every other continuous knob, each driven to a limit.
+  const limits: [string, string, Partial<GranularParams>][] = [
+    ['grain-size-end-writes-1000-ms-only', 'Grain size', { grainSizeMs: 1000 }],
+    ['density-end-writes-200-hz-only', 'Density', { densityHz: 200 }],
+    ['position-end-writes-1-only', 'Position', { position: 1 }],
+    ['spray-end-writes-2-s-only', 'Spray', { spray: 2 }],
+    ['transpose-end-writes-48-st-only', 'Transpose', { pitchSemitones: 48 }],
+    ['spread-end-writes-100-percent-only', 'Spread', { stereoSpread: 1 }],
+    ['reverse-end-writes-100-percent-only', 'Reverse', { reverseProbability: 1 }],
+    ['shape-end-writes-1-only', 'Shape', { 'shape': 1 }],
+  ]
 
-  // Hi-Quality starts on and one click writes it off, alone.
-  const qualityBox = [...host.querySelectorAll<HTMLLabelElement>('label')].find((label) => label.textContent?.trim() === 'Hi-Quality')?.querySelector('input')
+  for (const [name, label, changed] of limits) {
+    const result = await press(label, 'End')
+    scenarios[name] = only(result.before, result.after, changed) && result.writes === 1 && JSON.stringify(result.after) !== JSON.stringify(result.before)
+  }
+
+  const skewHome = await press('Shape', 'Home')
+  scenarios['shape-home-writes-0-only'] = skewHome.after['shape'] === 0 && only(skewHome.before, skewHome.after, { 'shape': 0 }) && skewHome.writes === 1
+
+  const decay = await press('Decay', 'End')
+  scenarios['decay-end-writes-60-s-only'] = decay.after.ampEnvelope.decaySec === 60
+    && only(decay.before, decay.after, { ampEnvelope: { ...decay.before.ampEnvelope, decaySec: 60 } }) && decay.writes === 1
+
+  const sustain = await press('Sustain', 'Home')
+  scenarios['sustain-home-writes-0-only'] = sustain.after.ampEnvelope.sustain === 0
+    && only(sustain.before, sustain.after, { ampEnvelope: { ...sustain.before.ampEnvelope, sustain: 0 } }) && sustain.writes === 1
+
+  const button = (name: string) => {
+    const element = host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+
+    if (!element) throw new Error(`The panel has no button named "${name}".`)
+
+    return element
+  }
+
+  const toggle = async (name: string, field: keyof GranularParams) => {
+    const writesBefore = writes.length
+    const before = current[field]
+    button(name).click()
+    await settle()
+
+    return writes.length === writesBefore + 1 && Object.keys(writes[writes.length - 1] ?? {}).join() === field && current[field] === !before
+  }
+
+  scenarios['scan-button-writes-scan-only'] = await toggle('Scan', 'scan')
+  scenarios['scan-loop-button-writes-scanLoop-only'] = await toggle('Scan loop', 'scanLoop')
+  scenarios['freeze-button-writes-freeze-only'] = await toggle('Freeze', 'freeze')
+
+  // Hi-Quality lives in the device title bar (the HQ button), starts on, and one click writes it off, alone. The old checkbox is gone.
+  const quality = host.querySelector<HTMLButtonElement>('button[aria-label^="Hi-Quality"]')
   const writesBeforeQuality = writes.length
-  const qualityStartedOn = qualityBox?.checked === true
-  qualityBox?.click()
+  const qualityStartedOn = quality?.getAttribute('aria-pressed') === 'true'
+  const firstKnobTop = host.querySelector<HTMLElement>('[role="slider"]')?.getBoundingClientRect().top ?? 0
+  const qualityAboveKnobs = (quality?.getBoundingClientRect().bottom ?? Infinity) <= firstKnobTop
+  quality?.click()
   await settle()
-  scenarios['hi-quality-starts-on-and-checkbox-writes-it-alone'] = qualityStartedOn && current.hiQuality === false && writes.length === writesBeforeQuality + 1
-    && Object.keys(writes[writes.length - 1] ?? {}).join() === 'hiQuality'
+  scenarios['hi-quality-hq-button-in-title-bar-starts-on-and-writes-it-alone'] = qualityStartedOn && qualityAboveKnobs && current.hiQuality === false
+    && writes.length === writesBeforeQuality + 1 && Object.keys(writes[writes.length - 1] ?? {}).join() === 'hiQuality'
+    && quality?.getAttribute('aria-pressed') === 'false'
+  scenarios['hi-quality-checkbox-and-window-select-are-gone'] = host.querySelector('input[type="checkbox"]') === null && host.querySelector('select') === null
 
   // The knobs show the values the params hold.
   scenarios['knobs-show-the-written-values'] = knob('Volume').getAttribute('aria-valuenow') === '12'
@@ -112,12 +172,11 @@ const run = async () => {
   const sliders = [...host.querySelectorAll<HTMLElement>('[role="slider"]')]
   const hostBox = host.getBoundingClientRect()
 
-  scenarios['knobs-stay-inside-the-device-and-do-not-overlap'] = sliders.every((slider, index) => {
-    const box = slider.getBoundingClientRect()
-    const next = sliders[index + 1]?.getBoundingClientRect()
+  const boxes = sliders.map((slider) => slider.getBoundingClientRect())
+  const overlap = (a: DOMRect, b: DOMRect) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
 
-    return box.left >= hostBox.left && box.right <= hostBox.right && (next === undefined || box.right <= next.left + 0.5)
-  })
+  scenarios['knobs-stay-inside-the-device-and-do-not-overlap'] = boxes.every((box, index) =>
+    box.left >= hostBox.left && box.right <= hostBox.right && box.bottom <= hostBox.bottom && boxes.slice(index + 1).every((other) => !overlap(box, other)))
 
   scenarios['no-label-is-clipped'] = [...host.querySelectorAll<HTMLElement>('div.text-xs')].every((label) => label.scrollWidth <= label.clientWidth + 1)
 

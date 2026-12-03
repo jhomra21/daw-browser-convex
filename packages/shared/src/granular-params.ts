@@ -4,8 +4,6 @@ import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonValue
 const GRANULAR_STATE_VERSION = 3
 export const GRANULAR_MAX_GRAINS = 128
 
-export type GranularWindowKind = 'hann' | 'tukey' | 'gaussian'
-
 export type GranularEnvelope = {
   attackSec: number
   decaySec: number
@@ -32,7 +30,8 @@ export type GranularParams = {
   hiQuality: boolean
   pitchSemitones: number
   reverseProbability: number
-  'windowShape': GranularWindowKind
+  /** The grain window: 0 is a sharp attack with an exponential decay, 0.5 a smooth symmetric crossfade (Hann), 1 an exponential attack with an abrupt end. */
+  'shape': number
   /** How far the left and right grain playback differ in pitch, start and pan. */
   stereoSpread: number
   freeze: boolean
@@ -69,7 +68,7 @@ export function createDefaultGranularParams(): GranularParams {
     hiQuality: true,
     pitchSemitones: 0,
     reverseProbability: 0,
-    'windowShape': 'hann',
+    'shape': 0.5,
     stereoSpread: 0.5,
     freeze: false,
     seed: 1,
@@ -113,12 +112,18 @@ export const sprayFractionToSeconds = (fraction: number, params?: JsonValue) => 
   return durationSec === undefined ? fraction : clamp(fraction * durationSec, 0, MAX_SPRAY_SEC)
 }
 
+/** The window kind (hann, tukey, gaussian) the single Shape knob replaced: every kind was a symmetric crossfade, so Shape starts at its middle, the Hann. */
+const withoutWindowKind = (params: Record<string, JsonValue | undefined>) => Object.fromEntries(
+  Object.entries(params).filter(([key]) => key !== 'windowShape'),
+)
+
 /** The v1 -> v2 step: the new fields start at their defaults (Key follows the keyboard at 100%). */
 export const migrateGranularParamsV1 = (params: JsonValue): JsonValue => {
   if (!isJsonObject(params)) return params
-  const { volumeDb, ampEnvelope, keyFollow, velocityToVolume } = createDefaultGranularParams()
+  const defaults = createDefaultGranularParams()
+  const { volumeDb, ampEnvelope, keyFollow, velocityToVolume } = defaults
 
-  return { volumeDb, ampEnvelope, keyFollow, velocityToVolume, ...params, version: GRANULAR_STATE_VERSION }
+  return { volumeDb, ampEnvelope, keyFollow, velocityToVolume, ...withoutWindowKind(params), 'shape': defaults['shape'], version: GRANULAR_STATE_VERSION }
 }
 
 /** The v2 -> v3 step: Spray is seconds, and the onset jitter and the scan start at their defaults (off). */
@@ -129,7 +134,7 @@ export const migrateGranularParamsV2 = (params: JsonValue): JsonValue => {
 
   const { jitter, scan, scanSpeed, scanDistance, scanLoop, hiQuality } = defaults
 
-  return { jitter, scan, scanSpeed, scanDistance, scanLoop, hiQuality, ...params, spray: spray ?? defaults.spray, version: GRANULAR_STATE_VERSION }
+  return { jitter, scan, scanSpeed, scanDistance, scanLoop, hiQuality, ...withoutWindowKind(params), 'shape': defaults['shape'], spray: spray ?? defaults.spray, version: GRANULAR_STATE_VERSION }
 }
 
 const isZone = (value: JsonValue | undefined): value is SamplerZone => {
@@ -159,7 +164,7 @@ export function normalizeGranularParams(input: GranularParamsInput): GranularPar
     hiQuality: isJsonBoolean(value.hiQuality) ? value.hiQuality : defaults.hiQuality,
     pitchSemitones: clamp(finite(value.pitchSemitones, defaults.pitchSemitones), -48, 48),
     reverseProbability: clamp(finite(value.reverseProbability, defaults.reverseProbability), 0, 1),
-    'windowShape': value['windowShape'] === 'tukey' || value['windowShape'] === 'gaussian' ? value['windowShape'] : 'hann',
+    'shape': clamp(finite(value['shape'], defaults['shape']), 0, 1),
     stereoSpread: clamp(finite(value.stereoSpread, defaults.stereoSpread), 0, 1),
     freeze: isJsonBoolean(value.freeze) && value.freeze,
     seed: Math.round(clamp(finite(value.seed, defaults.seed), 1, 0x7fffffff)),

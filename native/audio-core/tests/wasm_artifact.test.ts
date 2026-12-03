@@ -657,7 +657,7 @@ test('the structs the browser host writes at literal offsets have the wasm32 lay
     92, 4, 24, 32, 64, 84, 88,
     // sample zone: size, key_low, tune_cents, round_robin_group, choke_group, envelope_mode, attack_ms, velocity_floor, reverse, ahd
     104, 8, 28, 40, 72, 76, 80, 92, 96, 100,
-    // granular: size, asset, seed, max_grains, window_shape, freeze, grain_size_ms, stereo_spread
+    // granular: size, asset, seed, max_grains, shape, freeze, grain_size_ms, stereo_spread
     120, 8, 16, 20, 24, 28, 32, 56,
     // synth LFO and matrix: lfo_sync, velocity_floor, mod_source, mod_destination, mod_amount
     208, 220, 224, 236, 248,

@@ -928,8 +928,9 @@ const browserPhase = async (handoff: Handoff) => {
     const desktopOnlyCount = (text.match(/Desktop only/g) ?? []).length
     await screenshot(cdp, "04-browser-restored-frozen-track.png")
     const badge = text.match(/Frozen · [\d.]+ BPM/)?.[0] ?? null
+    const badgeSeen = text.match(/Frozen[^\n]*(\n[^\n]*){0,2}/)?.[0].replaceAll("\n", " ") ?? null
     await writeFile(path.join(scratch, "browser-button-labels.json"), String(await evaluate(cdp, `JSON.stringify([...document.querySelectorAll('button')].map(b=>b.getAttribute('aria-label')||b.textContent?.trim()).filter(Boolean))`)))
-    await record("5b-browser-restore", desktopOnlyCount === 0 && badge !== null, { restoredProjectId: first.restoredProjectId, desktopOnlyCount, frozenBadge: badge, tracksShown: [...text.matchAll(/(Freeze Lead|Plain Pad)/g)].map((match) => match[0]) })
+    await record("5b-browser-restore", desktopOnlyCount === 0 && badge !== null, { restoredProjectId: first.restoredProjectId, desktopOnlyCount, frozenBadge: badge, badgeTextSeen: badgeSeen, tracksShown: [...text.matchAll(/(Freeze Lead|Plain Pad)/g)].map((match) => match[0]) })
 
     const mix = await playAndCapture(cdp, playSeconds, "05-browser-playing-frozen-track.png")
     const mixReport = tapReport(mix)
@@ -949,7 +950,9 @@ const browserPhase = async (handoff: Handoff) => {
     const stretchedReport = tapReport(stretched)
     const dialog = stretched.dialog
     const expectedRatio = handoff.renderedBpm / newBpm
-    await record("6a-browser-tempo-change-after-playing", dialog === "" && stretchedReport.peak > 0.01, {
+    const expectedEndSec = frozenSegmentSeconds * expectedRatio
+    await record("6a-browser-tempo-change-after-playing", dialog === "" && stretchedReport.peak > 0.01 && stretchedReport.lastAudibleFrameAfterOnsetSec >= expectedEndSec - 1, {
+      expectedFrozenAudioEndsAtSec: round(expectedEndSec, 2),
       renderedBpm: handoff.renderedBpm, projectBpm: newBpm, expectedStretchRatio: round(expectedRatio, 4), playbackDialog: dialog || null,
       baselineStartDelayMs: mixReport.startDelayMsFromSpaceKey, stretched: stretchedReport,
       lastAudibleRatioStretchedOverBaseline: round(stretchedReport.lastAudibleFrameAfterOnsetSec / mixReport.lastAudibleFrameAfterOnsetSec, 4),
@@ -966,7 +969,10 @@ const browserPhase = async (handoff: Handoff) => {
       const report = tapReport(capture)
       const failure = capture.dialog
 
-      await record(`${step}-browser-tempo-change-${note}`, failure === "" && report.peak > 0.01, {
+      const expectedEndSec = frozenSegmentSeconds * handoff.renderedBpm / bpm
+
+      await record(`${step}-browser-tempo-change-${note}`, failure === "" && report.peak > 0.01 && report.lastAudibleFrameAfterOnsetSec >= expectedEndSec - 1, {
+        expectedFrozenAudioEndsAtSec: round(expectedEndSec, 2),
         projectBpm: bpm, expectedStretchRatio: round(handoff.renderedBpm / bpm, 4), playbackDialog: failure || null, played: report,
         startDelayMs: report.startDelayMsFromSpaceKey, startDelayMsAtRenderedTempo: mixReport.startDelayMsFromSpaceKey,
       }, [`Isolation run (${note}).`])
@@ -1049,13 +1055,19 @@ const bouncePhase = async (handoff: Handoff) => {
 
     // Export after Bounce against export A over the rendered range, as in step 4.
     const wavC = path.join(scratch, "export-C-bounced.wav")
-    const pcmC = await exportJob(profile, wavC, exportSeconds)
-    const inRange = nullTest(sliceSeconds(pcmA, 0, frozenSegmentSeconds), sliceSeconds(pcmC, 0, frozenSegmentSeconds))
-    const pastA = stats(sliceSeconds(pcmA, frozenSegmentSeconds, exportSeconds).samples)
-    const pastC = stats(sliceSeconds(pcmC, frozenSegmentSeconds, exportSeconds).samples)
-    await record("7c-export-after-bounce-null-test", inRange.lagZero.residualRmsDb < -60 && pastC.rms < pastA.rms / 10, {
-      file: "export-C-bounced.wav (kept locally)", sha256: await sha256(wavC), nullWindowSeconds: [0, frozenSegmentSeconds], inRange, pastRangeA: pastA, pastRangeC: pastC,
-    }, ["Same criteria as step 4: bit-level null over the rendered range; past it the live render keeps ringing and the bounced audio ends."])
+
+    try {
+      const pcmC = await exportJob(profile, wavC, exportSeconds)
+      const inRange = nullTest(sliceSeconds(pcmA, 0, frozenSegmentSeconds), sliceSeconds(pcmC, 0, frozenSegmentSeconds))
+      const pastA = stats(sliceSeconds(pcmA, frozenSegmentSeconds, exportSeconds).samples)
+      const pastC = stats(sliceSeconds(pcmC, frozenSegmentSeconds, exportSeconds).samples)
+
+      await record("7c-export-after-bounce-null-test", inRange.lagZero.residualRmsDb < -60 && pastC.rms < pastA.rms / 10, {
+        file: "export-C-bounced.wav (kept locally)", sha256: await sha256(wavC), nullWindowSeconds: [0, frozenSegmentSeconds], inRange, pastRangeA: pastA, pastRangeC: pastC,
+      }, ["Same criteria as step 4: bit-level null over the rendered range; past it the live render keeps ringing and the bounced audio ends."])
+    } catch (error) {
+      await record("7c-export-after-bounce-null-test", false, { error: error instanceof Error ? error.message : String(error) })
+    }
 
     // Undo: Cmd+Z on the page, the device and the MIDI clip come back.
     await Bun.sleep(500)
@@ -1090,6 +1102,13 @@ const main = async () => {
   logPath = path.join(scratch, "harness.log")
   results.build = await buildIdentity()
   await log(`run ${runId}; scratch ${scratch}`)
+
+  // DAW_FREEZE_BOUNCE_ONLY (a path to an export A) runs step 7 alone.
+  if (process.env.DAW_FREEZE_BOUNCE_ONLY) {
+    await bouncePhase({ archivePath: "", wavA: process.env.DAW_FREEZE_BOUNCE_ONLY, wavB: "", renderedBpm: 120 })
+
+    return
+  }
 
   // DAW_FREEZE_ARCHIVE and DAW_FREEZE_B_WAV rerun the browser phase alone on the files of an earlier desktop phase.
   const handoff = process.env.DAW_FREEZE_ARCHIVE

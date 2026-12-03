@@ -1,8 +1,8 @@
 # Packaged Track Freeze campaign: real VST3 (ValhallaSupermassive)
 
-**Overall:** FAIL (6a-browser-tempo-change-after-playing, 6b-browser-tempo-change-fresh-session, 6c-browser-tempo-change-after-page-reload, 6d-browser-tempo-change-faster-fresh-session)
+**Overall:** FAIL (5b-browser-restore, 6a-browser-tempo-change-after-playing, 6b-browser-tempo-change-fresh-session, 6c-browser-tempo-change-after-page-reload, 6d-browser-tempo-change-faster-fresh-session, 7c-export-after-bounce-null-test)
 
-Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a26dd50545e0dd551f9bd00","asarBytes":7332026,"asarMtime":"2026-12-03T04:43:51.196Z","asarSha256":"ac9eb673135b1ae5f7659cdd3948df48f1d16f3e8969fa7f38c8e5a7a1617645","nativeHostBytes":1419160,"nativeHostSha256":"7ec21720ee299adae9cc94f77425c714173db88b5bf688783c18251891936d37","pluginBundle":"/Library/Audio/Plug-Ins/VST3/ValhallaSupermassive.vst3","pluginInfoPlist":"34a107b34204743a55c68a4919bab398ded607593da52e30fbbc5875fa730cec"}`
+Run `2026-12-03T16-04-00.928Z-2c2adf5f`. Build: `{"gitHead":"b43216c4aa03d3fb357e447d3579ea31265b24d7","asarBytes":7361191,"asarMtime":"2026-12-03T16:00:10.879Z","asarSha256":"ad406639ed41455904a36a9e069cf2c9470b989449b7ff66c1f0f47d2d737cb2","nativeHostBytes":1419160,"nativeHostSha256":"7ec21720ee299adae9cc94f77425c714173db88b5bf688783c18251891936d37","pluginBundle":"/Library/Audio/Plug-Ins/VST3/ValhallaSupermassive.vst3","pluginInfoPlist":"34a107b34204743a55c68a4919bab398ded607593da52e30fbbc5875fa730cec"}`
 
 | Step | Result |
 |---|---|
@@ -12,22 +12,26 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 | 3-freeze | PASS |
 | 4-export-B-frozen-null-test | PASS |
 | 5a-backup-archive | PASS |
-| 5b-browser-restore | PASS |
+| 5b-browser-restore | FAIL |
 | 5c-browser-plays-frozen-track | PASS |
 | 5d-browser-frozen-track-alone-vs-frozen-file | PASS |
 | 6a-browser-tempo-change-after-playing | FAIL |
 | 6b-browser-tempo-change-fresh-session | FAIL |
 | 6c-browser-tempo-change-after-page-reload | FAIL |
 | 6d-browser-tempo-change-faster-fresh-session | FAIL |
+| 7a-fresh-copy-matches-export-A | PASS |
+| 7b-bounce-track-in-place | PASS |
+| 7c-export-after-bounce-null-test | FAIL |
+| 7d-undo-restores-device | PASS |
 
 ## 1-project-and-plugin: PASS
 
 ```json
 {
-  "projectId": "project:cc0bc478-7a02-489e-a182-664c595a5cc7",
-  "leadTrackId": "track:0e521616-7ef9-4e9e-96b3-8440a2d51e32",
-  "processorId": "external-plugin:f6c63c8a-eaf5-4ab4-bbd0-dfad3ffccb5f",
-  "instanceId": "f6c63c8a-eaf5-4ab4-bbd0-dfad3ffccb5f",
+  "projectId": "project:5ddd7c28-bb17-449d-8f56-a76d2f9f2897",
+  "leadTrackId": "track:a67ed5c7-f30d-4a24-a65e-55de4c149ccb",
+  "processorId": "external-plugin:9fd056f5-8211-4712-8d64-0cd4dd8d43dc",
+  "instanceId": "9fd056f5-8211-4712-8d64-0cd4dd8d43dc",
   "parameterCount": 19
 }
 ```
@@ -80,21 +84,21 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 
 ```json
 {
-  "freezeSeconds": 1.688,
+  "freezeSeconds": 2.161,
   "renderedBpm": 120,
   "segments": [
     {
-      "assetKey": "asset:959f0c7c-81be-41ee-8418-f0e3da6ed3da",
+      "assetKey": "asset:6027d367-e67a-4aac-9f53-6ec5a21e1997",
       "startSec": 0,
       "durationSec": 12,
       "sampleRate": 48000,
       "channelCount": 2,
-      "id": "de95553e-1c94-4302-ac0d-aa70a3454272"
+      "id": "59901801-f1cf-454e-9ea0-ad66d5d0d7d9"
     }
   ],
   "vst3": [
     {
-      "instanceId": "f6c63c8a-eaf5-4ab4-bbd0-dfad3ffccb5f",
+      "instanceId": "9fd056f5-8211-4712-8d64-0cd4dd8d43dc",
       "pluginId": "565354734D617376616C68616C6C6173",
       "bundleFingerprint": "0db70288522e217dd5a3c3690e3d9da2416a0019aa2def7e956e938af35a0a16"
     }
@@ -159,7 +163,7 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 ```json
 {
   "archiveBytes": 4621196,
-  "archiveSha256": "3254bc330fadf8f21e0742cf140a8bde4f7599ca84f049376340bbfb181327e3",
+  "archiveSha256": "a705aeb8e82a581861670a94b027d652e19bb9b13b49cb427439cb5d06776cb1",
   "entityKinds": [
     "clip",
     "effect",
@@ -170,7 +174,7 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
   "hasTrackFreezeEntity": true,
   "freezeAssetsInManifest": [
     {
-      "id": "asset:959f0c7c-81be-41ee-8418-f0e3da6ed3da",
+      "id": "asset:6027d367-e67a-4aac-9f53-6ec5a21e1997",
       "sourceKind": "freeze"
     }
   ],
@@ -179,13 +183,14 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 ```
 
 
-## 5b-browser-restore: PASS
+## 5b-browser-restore: FAIL
 
 ```json
 {
-  "restoredProjectId": "project:ca32a550-da4c-4634-84fc-ccf389780480",
+  "restoredProjectId": "project:ba3bc478-15c3-4fb2-bad3-dcc31f8a2cec",
   "desktopOnlyCount": 0,
-  "frozenBadge": "Frozen · 120 BPM",
+  "frozenBadge": null,
+  "badgeTextSeen": "Frozen · needs refreeze Master Master",
   "tracksShown": [
     "Freeze Lead",
     "Plain Pad"
@@ -200,13 +205,13 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 {
   "mix": {
     "sampleRate": 48000,
-    "capturedFrames": 695296,
-    "peak": 0.8987823724746704,
-    "rms": 0.10675030059375415,
-    "startDelayMsFromSpaceKey": 102.6,
+    "capturedFrames": 696320,
+    "peak": 0.8671760559082031,
+    "rms": 0.10657425492568778,
+    "startDelayMsFromSpaceKey": 156.1,
     "startDelayResolutionMs": 2.7,
-    "firstAudibleFrame": 257,
-    "lastAudibleFrameAfterOnsetSec": 12.037
+    "firstAudibleFrame": 513,
+    "lastAudibleFrameAfterOnsetSec": 12.112
   },
   "note": "Both tracks: the frozen Valhalla track and the live built-in synth track (the browser renders that synth itself, so the mix is not compared to the native export)."
 }
@@ -220,12 +225,12 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
   "soloed": true,
   "lead": {
     "sampleRate": 48000,
-    "capturedFrames": 696320,
+    "capturedFrames": 703232,
     "peak": 0.7637700438499451,
-    "rms": 0.08884319605402961,
-    "startDelayMsFromSpaceKey": 127.3,
+    "rms": 0.08840550225151605,
+    "startDelayMsFromSpaceKey": 344.2,
     "startDelayResolutionMs": 2.7,
-    "firstAudibleFrame": 5888,
+    "firstAudibleFrame": 16896,
     "lastAudibleFrameAfterOnsetSec": 12
   },
   "versusFrozenAssetFirstEightSeconds": {
@@ -270,22 +275,23 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 
 ```json
 {
+  "expectedFrozenAudioEndsAtSec": 13.33,
   "renderedBpm": 120,
   "projectBpm": 108,
   "expectedStretchRatio": 1.1111,
-  "playbackDialog": "Playback unavailable Prepared Stretch artifact repository is disposed. OK Close",
-  "baselineStartDelayMs": 102.6,
+  "playbackDialog": null,
+  "baselineStartDelayMs": 156.1,
   "stretched": {
     "sampleRate": 48000,
-    "capturedFrames": 844032,
-    "peak": 0,
-    "rms": 0,
-    "startDelayMsFromSpaceKey": null,
+    "capturedFrames": 852736,
+    "peak": 0.704986572265625,
+    "rms": 0.04917773049203962,
+    "startDelayMsFromSpaceKey": 1373.3,
     "startDelayResolutionMs": 2.7,
-    "firstAudibleFrame": -1,
-    "lastAudibleFrameAfterOnsetSec": 0
+    "firstAudibleFrame": 65792,
+    "lastAudibleFrameAfterOnsetSec": 2
   },
-  "lastAudibleRatioStretchedOverBaseline": 0
+  "lastAudibleRatioStretchedOverBaseline": 0.1651
 }
 ```
 - Sequence of the brief: play at the frozen tempo, stop, change the tempo, play again, in one session.
@@ -294,20 +300,22 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 
 ```json
 {
+  "expectedFrozenAudioEndsAtSec": 13.33,
   "projectBpm": 108,
   "expectedStretchRatio": 1.1111,
-  "playbackDialog": "Playback unavailable Prepared Stretch artifact repository is disposed. OK Close",
+  "playbackDialog": null,
   "played": {
     "sampleRate": 48000,
-    "capturedFrames": 840448,
-    "peak": 0,
-    "rms": 0,
-    "startDelayMsFromSpaceKey": null,
+    "capturedFrames": 843264,
+    "peak": 0.87650066614151,
+    "rms": 0.07475038511033771,
+    "startDelayMsFromSpaceKey": 1261.2,
     "startDelayResolutionMs": 2.7,
-    "firstAudibleFrame": -1,
-    "lastAudibleFrameAfterOnsetSec": 0
+    "firstAudibleFrame": 49153,
+    "lastAudibleFrameAfterOnsetSec": 2.133
   },
-  "startDelayMsAtRenderedTempo": 102.6
+  "startDelayMs": 1261.2,
+  "startDelayMsAtRenderedTempo": 156.1
 }
 ```
 - Isolation run (fresh-session).
@@ -316,20 +324,22 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 
 ```json
 {
+  "expectedFrozenAudioEndsAtSec": 13.33,
   "projectBpm": 108,
   "expectedStretchRatio": 1.1111,
-  "playbackDialog": "Playback unavailable Prepared Stretch artifact repository is disposed. OK Close",
+  "playbackDialog": null,
   "played": {
     "sampleRate": 48000,
-    "capturedFrames": 837888,
-    "peak": 0,
-    "rms": 0,
-    "startDelayMsFromSpaceKey": null,
+    "capturedFrames": 838400,
+    "peak": 0.8830560445785522,
+    "rms": 0.07566673448329829,
+    "startDelayMsFromSpaceKey": 1075.5,
     "startDelayResolutionMs": 2.7,
-    "firstAudibleFrame": -1,
-    "lastAudibleFrameAfterOnsetSec": 0
+    "firstAudibleFrame": 42497,
+    "lastAudibleFrameAfterOnsetSec": 2.101
   },
-  "startDelayMsAtRenderedTempo": 102.6
+  "startDelayMs": 1075.5,
+  "startDelayMsAtRenderedTempo": 156.1
 }
 ```
 - Isolation run (after-page-reload).
@@ -338,23 +348,173 @@ Run `2026-12-03T05-04-30.774Z-9f8b15c8`. Build: `{"gitHead":"4e7d1a6f7b0e99fa7a2
 
 ```json
 {
+  "expectedFrozenAudioEndsAtSec": 10.91,
   "projectBpm": 132,
   "expectedStretchRatio": 0.9091,
-  "playbackDialog": "Playback unavailable Prepared Stretch artifact repository is disposed. OK Close",
+  "playbackDialog": null,
   "played": {
     "sampleRate": 48000,
-    "capturedFrames": 693504,
-    "peak": 0,
-    "rms": 0,
-    "startDelayMsFromSpaceKey": null,
+    "capturedFrames": 689408,
+    "peak": 0.9211623668670654,
+    "rms": 0.10431689881491323,
+    "startDelayMsFromSpaceKey": 5116.9,
     "startDelayResolutionMs": 2.7,
-    "firstAudibleFrame": -1,
-    "lastAudibleFrameAfterOnsetSec": 0
+    "firstAudibleFrame": 232449,
+    "lastAudibleFrameAfterOnsetSec": 8.992
   },
-  "startDelayMsAtRenderedTempo": 102.6
+  "startDelayMs": 5116.9,
+  "startDelayMsAtRenderedTempo": 156.1
 }
 ```
 - Isolation run (faster-fresh-session).
+
+## 7a-fresh-copy-matches-export-A: PASS
+
+```json
+{
+  "before": {
+    "name": "Freeze Lead",
+    "kind": "instrument",
+    "processorKinds": [
+      "external-vst3",
+      "instrument"
+    ],
+    "clips": [
+      {
+        "name": "Lead phrase",
+        "startSec": 0,
+        "duration": 2,
+        "hasMidi": true
+      }
+    ]
+  },
+  "versusExportA": {
+    "a": {
+      "peak": 0.9471898674964905,
+      "rms": 0.11642357434813758,
+      "frames": 576000,
+      "sampleRate": 48000,
+      "channels": 2
+    },
+    "b": {
+      "peak": 0.9471898674964905,
+      "rms": 0.11642357434813758,
+      "frames": 576000
+    },
+    "lagZero": {
+      "residualRmsDb": -999,
+      "residualPeak": 0,
+      "frames": 576000
+    },
+    "bestLagWithinFiftyMs": {
+      "lagFrames": 0,
+      "residualRmsDb": -999
+    },
+    "firstAudibleFrameA": 0,
+    "firstAudibleFrameB": 0,
+    "lastAudibleFrameA": 575999,
+    "lastAudibleFrameB": 575999
+  },
+  "note": "The fresh unfrozen project is rebuilt the same way as the frozen one (same notes, synth, Valhalla and tail settings), so its live export must match export A."
+}
+```
+
+
+## 7b-bounce-track-in-place: PASS
+
+```json
+{
+  "bounceSeconds": 2.44,
+  "trackIdKept": true,
+  "before": {
+    "name": "Freeze Lead",
+    "kind": "instrument",
+    "processorKinds": [
+      "external-vst3",
+      "instrument"
+    ],
+    "clips": [
+      {
+        "name": "Lead phrase",
+        "startSec": 0,
+        "duration": 2,
+        "hasMidi": true
+      }
+    ]
+  },
+  "after": {
+    "name": "Freeze Lead (Bounce)",
+    "kind": "audio",
+    "processorKinds": [],
+    "clips": [
+      {
+        "name": "Lead phrase",
+        "startSec": 0,
+        "duration": 2,
+        "hasMidi": false
+      },
+      {
+        "name": "Lead phrase",
+        "startSec": 2,
+        "duration": 10,
+        "hasMidi": false
+      }
+    ]
+  },
+  "clipsEndSec": 12,
+  "freezeRecordsLeft": 0
+}
+```
+
+
+## 7c-export-after-bounce-null-test: FAIL
+
+```json
+{
+  "error": "Native export did not complete: {\"status\":\"failed\",\"job\":{\"id\":\"export-217efcd9-4ca8-4fa2-8b9b-2ddfb7779022\",\"error\":\"Native export mapped source \\\"asset:dad7f1fd-b42a-4ed3-bc97-7f9fb8cd536a\\\" resolves inconsistently.\",\"errorOwner\":\"export\",\"outputs\":[]}}"
+}
+```
+
+
+## 7d-undo-restores-device: PASS
+
+```json
+{
+  "restored": {
+    "name": "Freeze Lead",
+    "kind": "instrument",
+    "processorKinds": [
+      "external-vst3",
+      "instrument"
+    ],
+    "clips": [
+      {
+        "name": "Lead phrase",
+        "startSec": 0,
+        "duration": 2,
+        "hasMidi": true
+      }
+    ]
+  },
+  "before": {
+    "name": "Freeze Lead",
+    "kind": "instrument",
+    "processorKinds": [
+      "external-vst3",
+      "instrument"
+    ],
+    "clips": [
+      {
+        "name": "Lead phrase",
+        "startSec": 0,
+        "duration": 2,
+        "hasMidi": true
+      }
+    ]
+  }
+}
+```
+
 
 ## Bugs
 
@@ -369,3 +529,7 @@ None recorded.
 - `05-browser-playing-frozen-track.png`
 - `06-browser-tempo-changed-playing.png`
 - `07-browser-tempo-changed-fresh-session.png`
+- `01-plugin-trust-and-scan.png`
+- `08-bounce-track-menu.png`
+- `09-bounced-track.png`
+- `10-bounce-undone.png`

@@ -892,7 +892,6 @@ struct AudioHost::Impl {
     attachment->offline_started = false;
     attachment->offline_parameters_applied = false;
     attachment->realtime_started = false;
-    attachment->missed_callbacks.fill(0);
     attachment->missed_frames.fill(0);
     const auto& metadata = attachment->metadata;
     const auto initial_state = metadata.initial_state_sha256.empty()
@@ -1131,7 +1130,6 @@ struct AudioHost::Impl {
       attachment->offline_parameters_applied = false;
       attachment->pending_sequences.fill(0);
       attachment->pending_frames.fill(0);
-      attachment->missed_callbacks.fill(0);
       attachment->missed_frames.fill(0);
       attachment->realtime_started = false;
       attachment->completed_output_read = 0;

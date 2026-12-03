@@ -92,18 +92,19 @@ constexpr bool NativeVstWatchdogShouldMiss(
   const bool realtime_started,
   const std::uint32_t sample_rate_hz,
   const std::uint32_t frame_count,
-  std::uint64_t& missed_frames,
-  std::uint32_t& missed_callbacks
+  std::uint64_t& missed_frames
 ) noexcept {
-  if (realtime_started) {
-    constexpr std::uint32_t kNativeVstMissLimit = 3;
-    ++missed_callbacks;
-    return missed_callbacks >= kNativeVstMissLimit;
-  }
-  const auto half_sample_rate = sample_rate_hz / 2;
-  const auto startup_grace_frames = half_sample_rate == 0 ? 1U : half_sample_rate;
+  // Callbacks are paced by wall time, so missed frames are elapsed time: a live plug-in that is late keeps
+  // yielding silence and is only given up on after a quarter second (half a second before the first block).
+  const auto limit_frames = realtime_started ? sample_rate_hz / 4 : sample_rate_hz / 2;
   missed_frames += frame_count;
-  return missed_frames >= startup_grace_frames;
+  return missed_frames >= (limit_frames == 0 ? 1U : limit_frames);
+}
+
+// A block is queued for playback only if it completed within one block of its due callback. A later block is
+// still worker progress (it frees its slot and restarts the watchdog) but would play up to the watchdog limit late.
+constexpr bool NativeVstBlockIsPlayable(const std::uint64_t missed_frames, const std::uint64_t block_frames) noexcept {
+  return missed_frames <= block_frames;
 }
 
 }  // namespace detail
@@ -453,6 +454,7 @@ class AudioHost;
 #if defined(DAW_AUDIO_HOST_TEST_PATCH_CLAIM) && DAW_AUDIO_HOST_TEST_PATCH_CLAIM == 1
 }  // namespace daw::audio_host_macos
 namespace daw::plugin_host { struct WorkerDiagnostic; }
+namespace daw::audio_core { struct NativeGraphNodeRender; }
 namespace daw::audio_host_macos {
 // Private test copy only: drives attached workers that run without a plug-in.
 struct AudioHostTestAccess {
@@ -467,6 +469,12 @@ struct AudioHostTestAccess {
     const daw::plugin_host::WorkerDiagnostic& diagnostic);
   static std::uint64_t WorkerGeneration(AudioHost& host, std::string_view instance_id);
   static int WorkerProcessGroup(AudioHost& host, std::string_view instance_id);
+  // Runs one realtime callback block through the attachment, as the graph would.
+  static void ProcessWorkerBlock(AudioHost& host, std::string_view instance_id,
+    const daw::audio_core::NativeGraphNodeRender& render);
+  static std::uint64_t WatchdogMisses(AudioHost& host, std::string_view instance_id);
+  // Whether every block the attachment has submitted has been completed by its worker.
+  static bool AllSubmittedBlocksCompleted(AudioHost& host, std::string_view instance_id);
 };
 #endif
 class RecordingInputDevice {

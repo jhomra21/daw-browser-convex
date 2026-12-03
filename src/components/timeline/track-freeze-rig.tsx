@@ -257,6 +257,7 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
     await rig.context.resume()
     await sleep(300)
     const fromFrame = Math.round(rig.context.currentTime * rate)
+
     // What a stop, a playhead move or a paused-preview rebuild does to the prepared backends before the next play.
     if (input.disposeBeforePlay) await mounted.disposePreparedBackends()
 

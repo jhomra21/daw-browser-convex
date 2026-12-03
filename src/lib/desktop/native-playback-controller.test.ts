@@ -9912,6 +9912,49 @@ test("B6a2 first parameter dispatch and refusal resend retain the allocated edit
   } finally { await controller.dispose() }
 })
 
+test("a refusal during a latency publication waits for its terminal instead of resending on the stale stamp and ending refused", async () => {
+  const fixture = createBridge()
+  const registry = createProcessorEditRegistry(() => 120)
+  const allocated = registry.allocate(utilityCommit("utility:1", createDefaultUtilityParams(), { ...createDefaultUtilityParams(), gainDb: -6 }))
+
+  if (!allocated) throw new Error("Missing allocated utility edit")
+  let keepLatency = new Set(["track"])
+
+  const controller = createObservedController({
+    bridge: fixture.bridge, getKeepLatencyNodeIds: () => keepLatency,
+    getProjectId: () => "local_project",
+    compileSnapshot: async () => compileLivePlaybackSnapshot(utilityPlaybackInput()),
+  })
+
+  try {
+    expect(await controller.ensureLivePreview(0)).toBe("started")
+    const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+    const prepare = fixture.bridge.session.revisions.prepare
+
+    fixture.bridge.session.revisions.prepare = async request => {
+      entered.resolve(); await release.promise
+
+      return prepare(request)
+    }
+
+    const queue = fixture.bridge.session.queueParameterEvents
+    let sends = 0
+    fixture.bridge.session.queueParameterEvents = bytes => ++sends === 1
+      ? Promise.resolve({ ok: false, kind: "refused", error: "stale revision stamp" })
+      : queue(bytes)
+    keepLatency = new Set()
+    const latency = controller.updateKeepLatency()
+    await entered.promise
+    const answer = controller.deliverProcessor({ ...allocated, content: { params: allocated.content.params, values: { "utility.gainDb": -6 } } }).settled
+
+    for (let turn = 0; turn < 60; turn++) await Promise.resolve()
+    expect(sends).toBe(1)
+    release.resolve()
+    await latency
+    expect(await answer).not.toEqual({ state: "refused", reason: "native-refused" })
+  } finally { await controller.dispose() }
+})
+
 test("B6d2 a prepare does not learn installed values from a registry edit its projection does not hold", async () => {
   const fixture = createBridge()
   const base = utilityPlaybackInput()

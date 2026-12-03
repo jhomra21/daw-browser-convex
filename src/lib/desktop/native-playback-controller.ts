@@ -2699,9 +2699,9 @@ export const createNativePlaybackController = (input: {
 
   type ParameterFailure = Extract<ParameterReply, { ok: false }>
 
-  // A prepare, a publication or a staged candidate this controller has outstanding names the event that offers a send
-  // native refused over it again; with none, the refusal is definite.
-  const outstandingOperation = () => processorState.compiling() || processorState.adoptionRunning()
+  // A prepare, a publication (a latency one has no adoption attempt) or a staged candidate this controller has outstanding
+  // names the event that offers a send native refused over it again; with none, the refusal is definite.
+  const outstandingOperation = () => processorState.compiling() || processorState.adoptionRunning() || processorState.publication() !== undefined
 
   const resendRequest = (execution: DispatchExecution): LiveProcessorControlRequest => ({
     instanceId: execution.key,

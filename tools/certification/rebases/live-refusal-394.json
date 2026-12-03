@@ -1,0 +1,44 @@
+{
+ "name": "live-refusal-394",
+ "sequence": 176,
+ "createdAt": "2026-12-03T17:20:00.000Z",
+ "revert": [],
+ "evidence": {
+  "mode": "anchor",
+  "reason": "Live-refusal oracle fix (a9a297db6, tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts): a waiter created while an earlier pause or seek waiter is unsettled now settles in the ending-transport domain. rc2:394:0:mutant (drops the flush/preview ending-incarnation clause) is still killed on hook seed 206: its control passes with no rejection and the mutant ends in a live flush rejection at command id 209, which the B6 rejection gate counts. The rejections at ids 200 and 204 were flushes behind an unanswered pause; with the oracle fix they settle as ending-transport-domain cancellations, which carry no class, so the gate no longer lists them. Measured by the --full bless run /tmp/fast-cert/lr-bless (live-measure.json, arm:rc2:394:0:mutant).",
+  "expectationsSha256": "71cc5951b3b7aee7a410982952970ac58606bbac7c97630de44311fd36265470"
+ },
+ "watched": [],
+ "changes": [
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "expect",
+    "rejection"
+   ],
+   "old": [
+    [
+     206,
+     200
+    ],
+    [
+     206,
+     204
+    ],
+    [
+     206,
+     209
+    ]
+   ],
+   "new": [
+    [
+     206,
+     209
+    ]
+   ]
+  }
+ ],
+ "seedRecordChanges": []
+}

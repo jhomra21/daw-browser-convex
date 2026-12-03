@@ -1,10 +1,10 @@
 # Native VST3 architecture
 
-**Last updated: 2026-08-26**
+**Last updated: 2026-12-03**
 
 VST3 runs only in the Electron desktop app. Browser and cloud targets never load native plugin binaries.
 
-In a browser session, a track with an enabled VST3 effect insert or a VST3 instrument is disabled for that view only: the playback compile leaves it out, together with any track that outputs into it and any sidechain route that touches it, and its header reads "Desktop only". Nothing is written to the project, so a desktop collaborator hears the track normally. Browser export already refuses a project with a live VST3.
+In a browser session, a track with an enabled VST3 effect insert or a VST3 instrument is disabled for that view only: the playback compile leaves it out, together with any track that outputs into it and any sidechain route that touches it, and its header reads "Desktop only". Nothing is written to the project, so a desktop collaborator hears the track normally. Browser export already refuses a project with a live VST3. A **frozen** VST3 track is the exception: it plays its freeze file as plain audio, so it is not disabled, not marked "Desktop only", and does not silence the tracks that output into it (see [Freeze](#freeze)).
 
 ## Trust model
 
@@ -206,6 +206,8 @@ Freeze Track on desktop renders a track with VST3 plug-ins through this same nat
 
 The freeze record keeps each plug-in's class, bundle fingerprint and captured state hash, and the freeze fingerprint covers them. The freeze is refused with the host's own reason when the host rejects a plug-in before it renders (stale or untrusted, failed preflight), when state capture fails, or while a VST3 automation lane is held by hand. A worker failure after rendering began, or a cancel, writes no asset and does not stop the next freeze in the queue. Faked-host evidence is in `acceptance-reports/track-freeze-desktop/`; there is no packaged run of Freeze yet.
 
+A browser session plays a frozen VST3 track from its freeze file: the playback compile substitutes the file for the track's plug-ins before it decides which tracks to disable. A browser still cannot freeze a VST3 track (the command is refused with "Tracks with VST3 plug-ins can only be frozen in the desktop app.") and cannot play one that is not frozen. Freeze renders a one-track mixdown, not a stem, so it does not change the stem-export limit below. User-facing behaviour is in [track-freeze.md](track-freeze.md).
+
 ## Packaged acceptance
 
 ValhallaSupermassive 5.0.0 arm64 was the real installed plugin used for the merge gate.
@@ -240,5 +242,5 @@ That 2026-08-20 packaged campaign certified re-enable only with stopped transpor
 - Native Phase A mixdown has packaged real-VST evidence for VST3, track mixer, and built-in processor automation; unsupported targets fail closed.
 - Live-running real-VST re-enable has source/test support but remains pending packaged runtime certification.
 - Live graph edits are certified on the AE-08 test plug-in. Real third-party plug-ins join and retire through the same path, but each plug-in's own startup time and latency reports decide how long **Starting…** lasts.
-- Native stem export with VST3 remains outside the current native offline mixdown path.
+- Native stem export with VST3 remains outside the current native offline mixdown path. Freeze does not lift this: it uses the mixdown path with one track.
 - VST worker processes do not sandbox malicious plugin code.

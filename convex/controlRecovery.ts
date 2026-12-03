@@ -37,6 +37,7 @@ import {
   sidechainEligibilityError,
   synthAutomationKey,
 } from "@daw-browser/shared";
+import type { WithoutSystemFields } from "convex/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { ControlDomainError } from "./controlPreflight";
@@ -45,6 +46,7 @@ import { currentEffectRow } from "./effectRowParams";
 import type { ProjectEdit } from "./projectRows";
 import { readProjectControlSnapshotV2 } from "./controlSnapshot";
 import { findSampleRow } from "./sampleRows";
+import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenDeviceAutomation, guardFrozenDevices } from "./trackFreezeGuards";
 import { recoveryRetention } from "./retention";
 
 const { lifetimeMs: recoveryLifetimeMs, maxPerProject: maxRecoveriesPerProject, maxPerActorProject: maxRecoveriesPerActorProject } = recoveryRetention;
@@ -214,8 +216,9 @@ const postDeleteTrackState = (
   },
 });
 
-const clipPayload = (row: Doc<"clips">) => ({
+const clipPayload = (row: Doc<"clips">, freezeWindowId?: string) => ({
   projectId: row.projectId,
+  freezeWindowId,
   trackId: String(row.trackId),
   historyRef: row.historyRef,
   startSec: row.startSec,
@@ -400,7 +403,7 @@ export const captureRecoveryPayload = async (
       const clipOwnership = await ctx.db.query("ownerships").withIndex("by_clip", (q) => q.eq("clipId", clip._id)).unique();
 
       return clipOwnership
-        ? { id: entry.clipId, clip: clipPayload(clip), ownership: ownershipPayload(clipOwnership) }
+        ? { id: entry.clipId, clip: clipPayload(clip, await frozenWindowOfClip(ctx, clip)), ownership: ownershipPayload(clipOwnership) }
         : null;
     }));
 
@@ -534,9 +537,9 @@ export const captureRecoveryPayload = async (
 
         return { id: String(track._id), track: trackStatePayload(track), ownership: ownershipPayload(ownership) };
       }),
-      clips: clips.map((clip, index) => ({
-        id: String(clip._id), clip: clipPayload(clip), ownership: ownershipPayload(clipOwnerships[index]!),
-      })),
+      clips: await Promise.all(clips.map(async (clip, index) => ({
+        id: String(clip._id), clip: clipPayload(clip, await frozenWindowOfClip(ctx, clip)), ownership: ownershipPayload(clipOwnerships[index]!),
+      }))),
       effects: effects.map((effect) => ({ id: String(effect._id), effect: effectPayload(effect) })),
       automation: automation.map((row) => ({ id: String(row._id), automation: automationPayload(row) })),
       sidechains: sidechains.map((row) => ({ id: String(row._id), sidechain: sidechainPayload(row) })),
@@ -603,7 +606,7 @@ export const captureRecoveryPayload = async (
       ? await ctx.db.query("ownerships").withIndex("by_clip", (q) => q.eq("clipId", clipId)).unique()
       : null;
 
-    return clip && ownership ? { clip: clipPayload(clip), clipId: String(clip._id), ownership: ownershipPayload(ownership) } : null;
+    return clip && ownership ? { clip: clipPayload(clip, await frozenWindowOfClip(ctx, clip)), clipId: String(clip._id), ownership: ownershipPayload(ownership) } : null;
   }
 
   if (action.kind === "asset.delete") {
@@ -855,6 +858,7 @@ const restoreEffectBundle = async (
     const type = instrument ? "instrument" : item.effect.processor.kind;
     const params = instrument ?? item.effect.processor.params;
     edit.stamp();
+    await guardFrozenDevices(ctx, target.track?._id);
 
     const id = await ctx.db.insert("effects", {
       projectId: item.effect.projectId,
@@ -875,6 +879,7 @@ const restoreEffectBundle = async (
   for (const item of data.automation) {
     const automation = item.automation;
     const track = automation.trackId === undefined ? undefined : await requireTrack(ctx, projectId, automation.trackId, actionIndex);
+    await guardFrozenDeviceAutomation(ctx, track?._id, automation.parameterId);
 
     const existing = await ctx.db.query("automationEnvelopes").withIndex("by_project_target_key", (q) => (
       q.eq("projectId", projectId).eq("targetKey", automation.targetKey)
@@ -902,6 +907,7 @@ const restoreEffectBundle = async (
     const sidechain = item.sidechain;
     const sourceTrack = await requireTrack(ctx, projectId, sidechain.sourceTrackId, actionIndex);
     const targetTrack = await requireTrack(ctx, projectId, sidechain.targetTrackId, actionIndex);
+    await guardFrozenDevices(ctx, targetTrack._id);
 
     const targetEffect = (await ctx.db.query("effects").withIndex("by_track", (q) => q.eq("trackId", targetTrack._id)).collect())
       .find((effect) => effect.projectId === projectId && effect.instanceId === sidechain.effectInstanceId);
@@ -1118,6 +1124,7 @@ const restoreTrackBundle = async (
     const type = instrument ? "instrument" : effect.processor.kind;
     const params = instrument ?? effect.processor.params;
     edit.stamp();
+    await guardFrozenDevices(ctx, trackId);
 
     const id = await ctx.db.insert("effects", {
       projectId: effect.projectId, targetType: effect.target.kind, trackId,
@@ -1135,9 +1142,9 @@ const restoreTrackBundle = async (
     const trackId = resolve(clip.trackId);
 
     if (!trackId) throw new ControlDomainError("not-found", "Recovery clip target is unavailable.", input.actionIndex);
-    const normalizedClip = clip.midi === undefined ? clip : { ...clip, midi: normalizeLegacyMidiClip(clip.midi) };
+    const { freezeWindowId, ...clipRow } = clip.midi === undefined ? clip : { ...clip, midi: normalizeLegacyMidiClip(clip.midi) };
     const source = await authoritativeClipSourceFields(ctx, input.projectId, clip);
-    const id = await ctx.db.insert("clips", { ...normalizedClip, ...source, trackId });
+    const id = await insertRestoredClip(ctx, trackId, freezeWindowId, { ...clipRow, ...source, trackId });
     const ownership = requireCloudRecoveryOwnership(item.ownership, input.actionIndex);
     await ctx.db.insert("ownerships", {
       projectId: ownership.projectId,
@@ -1168,6 +1175,8 @@ const restoreTrackBundle = async (
     const existing = await ctx.db.query("automationEnvelopes").withIndex("by_project_target_key", (q) => q.eq("projectId", input.projectId).eq("targetKey", targetKey)).unique();
 
     if (existing) throw new ControlDomainError("validation", "Recovery automation target collides with current state.", input.actionIndex);
+
+    await guardFrozenDeviceAutomation(ctx, trackId, parameterId);
 
     const id = await ctx.db.insert("automationEnvelopes", {
       projectId: automation.projectId, targetKind: automation.targetKind, trackId,
@@ -1203,6 +1212,7 @@ const restoreTrackBundle = async (
     )).unique();
 
     if (existing) throw new ControlDomainError("validation", "Recovery sidechain target collides with current state.", input.actionIndex);
+    await guardFrozenDevices(ctx, targetTrackId);
     const id = await ctx.db.insert("sidechainRoutes", { projectId: sidechain.projectId, sourceTrackId, targetTrackId, effectInstanceId: sidechain.effectInstanceId });
     mappings.push({ entity: "sidechain", sourceId: item.id, restoredId: String(id) });
   }
@@ -1259,6 +1269,21 @@ const authoritativeClipSourceFields = async (
     sourceChannelCount: clip.sourceChannelCount,
     sampleUrl: clip.sampleUrl,
   };
+};
+
+// A clip restored onto a frozen track keeps the window it played; one without a window is refused.
+const insertRestoredClip = async (
+  ctx: RecoveryCtx,
+  trackId: Id<"tracks">,
+  windowId: string | undefined,
+  row: WithoutSystemFields<Doc<"clips">>,
+) => {
+  const freezeWindowId = await frozenWindowForNewClip(ctx, trackId, { windowId });
+  const id = await ctx.db.insert("clips", row);
+
+  if (freezeWindowId) await assignClipWindow(ctx, trackId, id, freezeWindowId);
+
+  return id;
 };
 
 const restoredClipFields = async (
@@ -1377,7 +1402,7 @@ const restoreTimelineRange = async (
       throw new ControlDomainError("validation", "Local recovery ownership cannot be restored to cloud.", input.actionIndex);
     }
 
-    const id = await ctx.db.insert("clips", await restoredClipFields(ctx, input.projectId, deletion.before, track._id));
+    const id = await insertRestoredClip(ctx, track._id, deletion.before.freezeWindowId, await restoredClipFields(ctx, input.projectId, deletion.before, track._id));
     await ctx.db.insert("ownerships", {
       projectId: ownership.projectId,
       ownerUserId: ownership.ownerUserId,
@@ -1456,7 +1481,7 @@ export const restoreRecovery = async (
     const midi = data.clip.midi === undefined ? undefined : normalizeLegacyMidiClip(data.clip.midi);
     const source = await authoritativeClipSourceFields(ctx, input.projectId, data.clip);
 
-    const id = await ctx.db.insert("clips", {
+    const id = await insertRestoredClip(ctx, track._id, data.clip.freezeWindowId, {
       projectId: data.clip.projectId,
       trackId: track._id,
       startSec: data.clip.startSec,
@@ -1530,6 +1555,8 @@ export const restoreRecovery = async (
 
     if (existing) throw new ControlDomainError("validation", "Recovery automation target collides with current state.", input.actionIndex);
 
+    await guardFrozenDeviceAutomation(ctx, track?._id, data.automation.parameterId);
+
     const id = await ctx.db.insert("automationEnvelopes", {
       projectId: data.automation.projectId,
       targetKind: data.automation.targetKind,
@@ -1554,6 +1581,8 @@ export const restoreRecovery = async (
     )).unique();
 
     if (existing) throw new ControlDomainError("validation", "Recovery sidechain target collides with current state.", input.actionIndex);
+
+    await guardFrozenDevices(ctx, targetTrack._id);
 
     const id = await ctx.db.insert("sidechainRoutes", {
       projectId: data.sidechain.projectId,

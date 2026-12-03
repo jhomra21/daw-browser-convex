@@ -383,6 +383,8 @@ export type RecoveryPayloadV1 = z.infer<typeof recoveryPayloadSchemaV1>
 
 const recoveryClipSchemaV2 = recoveryClipSchemaV1.extend({
   historyRef: stableIdSchema.optional(),
+  // The frozen window the clip played; a restore onto a frozen track needs it.
+  freezeWindowId: stableIdSchema.optional(),
   midi: midiClipSchema.optional(),
 }).strict()
 
@@ -499,6 +501,7 @@ export type RecoveryPayloadV2 = z.infer<typeof recoveryPayloadSchemaV2>
 
 const recoveryCapturedClipSchemaV2 = recoveryClipSchemaV1.extend({
   historyRef: stableIdSchema.optional(),
+  freezeWindowId: stableIdSchema.optional(),
   midi: midiClipReadSchema.optional(),
 }).strict()
 

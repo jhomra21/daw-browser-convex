@@ -1,6 +1,6 @@
 import { classifyFrozenEdit, type FrozenEdit } from "@daw-browser/control-core";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { DatabaseReader, MutationCtx } from "./_generated/server";
+import type { DatabaseReader, DatabaseWriter, MutationCtx } from "./_generated/server";
 import { fail } from "./errors";
 
 type FreezeReadCtx = { db: DatabaseReader };
@@ -79,7 +79,7 @@ export const frozenWindowForNewClip = async (ctx: FreezeReadCtx, trackId: Id<"tr
 /** The key a freeze stores a clip under. It matches the client's trackFreezeClipKey, so a restore that keeps the historyRef keeps the window. */
 export const clipFreezeKey = (clip: Pick<Doc<"clips">, "_id" | "historyRef">) => clip.historyRef ?? String(clip._id);
 
-export const assignClipWindow = async (ctx: MutationCtx, trackId: Id<"tracks">, clipId: Id<"clips">, windowId: string) => {
+export const assignClipWindow = async (ctx: { db: DatabaseWriter }, trackId: Id<"tracks">, clipId: Id<"clips">, windowId: string) => {
   const freeze = await readActiveTrackFreeze(ctx, trackId);
   const clip = freeze && await ctx.db.get(clipId);
 

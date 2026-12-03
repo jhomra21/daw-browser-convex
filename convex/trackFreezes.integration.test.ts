@@ -514,3 +514,61 @@ test("history-ref-keys: a control range delete copies the window of a clip that 
   expect(rows.filter((row) => row.trackId === audio).length).toBeGreaterThanOrEqual(3);
   expect(rows.filter((row) => row.trackId === audio).every((row) => freeze?.clipWindows?.some((entry) => entry.clipKey === (row.historyRef ?? String(row._id))))).toBe(true);
 });
+
+test("recovery-restore: a control recovery cannot put devices or windowless clips back on a frozen track", async () => {
+  const world = await setup();
+  const { t, user, audio, clips } = world;
+  const rows = (await state(world)).freezes;
+  let key = 0;
+
+  const ref = (id: Id<"tracks"> | Id<"clips"> | Id<"effects">) => ({ source: "persisted" as const, id: String(id) });
+
+  // Recoveries are captured while the track is not frozen, so a clip recovery carries no window.
+  await t.run(async (ctx) => { for (const row of rows) await ctx.db.delete(row._id); });
+  const effectId = (instanceId: string) => t.run(async (ctx) => (await ctx.db.query("effects").collect()).find((row) => row.instanceId === instanceId)?._id);
+  const gateId = await effectId("gate-1");
+  const utilityId = await effectId("utility-1");
+
+  if (!gateId || !utilityId) throw new Error("Expected the gate and utility effects.");
+
+  const destroy = async (action: ControlActionV1) => {
+    const actions = [action];
+    const approval = await user.mutation(api.control.requestApprovalV1, { request: { version: "v1", projectId, actions } });
+
+    const committed = await user.mutation(api.control.commitV1, {
+      request: { version: "v1", projectId, idempotencyKey: `recovery-delete-${key++}`, actions, approvalToken: approval.approvalToken },
+    });
+
+    const recovery = committed.recoveries[0];
+
+    if (!recovery) throw new Error("Expected a recovery.");
+
+    return recovery.id;
+  };
+
+  const restore = (id: string) => user.mutation(api.control.commitV1, {
+    request: { version: "v1", projectId, idempotencyKey: `recovery-restore-${key++}`, actions: [{ kind: "recovery.restore", recovery: { id } }] },
+  });
+
+  const sidechain = await destroy({ kind: "sidechain.remove", target: ref(audio), effect: ref(gateId) });
+  const envelope = await destroy({ kind: "automation.delete", target: { kind: "track", track: ref(audio) }, effect: ref(gateId), parameterId: "gate.thresholdDb" });
+  const effect = await destroy({ kind: "effect.remove", target: { kind: "track", track: ref(audio) }, effect: ref(utilityId), effectKind: "utility" });
+  const windowless = await destroy({ kind: "clip.delete", clip: ref(clips.a2) });
+
+  await t.run(async (ctx) => { for (const { _id, _creationTime, ...row } of rows) await ctx.db.insert("trackFreezes", row); });
+
+  const windowed = await destroy({ kind: "clip.delete", clip: ref(clips.a1) });
+
+  await expectRefused(world, "recovery-restore", "recovery.restore sidechain.remove", () => restore(sidechain));
+  await expectRefused(world, "recovery-restore", "recovery.restore automation.delete", () => restore(envelope));
+  await expectRefused(world, "recovery-restore", "recovery.restore effect.remove", () => restore(effect));
+  await expectRefused(world, "recovery-restore", "recovery.restore clip.delete without a window", () => restore(windowless));
+
+  await expectAccepted("recovery-restore", "recovery.restore clip.delete that carries its window", () => restore(windowed));
+
+  const after = await state(world);
+  const freeze = after.freezes.find((row) => row.trackId === audio);
+  const restoredA1 = after.clips.find((row) => row.trackId === audio && row.startSec === 0);
+
+  expect(restoredA1 && freeze?.clipWindows?.find((entry) => entry.clipKey === (restoredA1.historyRef ?? String(restoredA1._id)))?.windowId).toBe("w-a1");
+});

@@ -5,7 +5,7 @@ import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import { createLocalProjectEntityRow, openLocalProjectDb, type LocalProjectEntityRow, type LocalProjectStoredValue } from '~/lib/local-project-db'
 import { AUTOMATION_ROW_KIND, TRACK_FREEZE_ROW_KIND } from '~/lib/local-project-rows'
 import type { TimelineClipRow, UpdateClipInput } from '~/lib/timeline-repository/types'
-import { classifyFrozenEdit, type FrozenEdit, type FrozenEditVerdict } from './frozen-edit-guard'
+import { classifyFrozenEdit, type FrozenEdit, type FrozenEditVerdict } from '@daw-browser/control-core'
 import { readTrackFreezes } from './local-track-freeze-store'
 import { parseTrackFreeze } from './track-freeze-schema'
 

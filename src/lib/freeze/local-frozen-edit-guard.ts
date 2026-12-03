@@ -5,25 +5,18 @@ import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import { createLocalProjectEntityRow, openLocalProjectDb, type LocalProjectEntityRow, type LocalProjectStoredValue } from '~/lib/local-project-db'
 import { AUTOMATION_ROW_KIND, TRACK_FREEZE_ROW_KIND } from '~/lib/local-project-rows'
 import type { TimelineClipRow, UpdateClipInput } from '~/lib/timeline-repository/types'
-import { classifyFrozenEdit, type FrozenEdit, type FrozenEditVerdict } from '@daw-browser/control-core'
+import { classifyFrozenEdit, frozenEditRefusalMessages, type FrozenEdit, type FrozenEditVerdict } from '@daw-browser/control-core'
 import { readTrackFreezes } from './local-track-freeze-store'
 import { parseTrackFreeze } from './track-freeze-schema'
 
 export type FrozenEditRefusalReason = Extract<FrozenEditVerdict, { outcome: 'refused' }>['reason'] | 'asset-referenced'
-
-const refusalMessages = {
-  'locked-device': 'This track is frozen. Unfreeze it to change its devices.',
-  'locked-clip-setting': 'This track is frozen. Unfreeze it to change clip settings.',
-  'windowless-clip': 'This track is frozen. Only copies of its own clips can be added to it.',
-  'asset-referenced': 'This audio holds a frozen track. Unfreeze the track first.',
-} satisfies Record<FrozenEditRefusalReason, string>
 
 // Thrown by the local write layer; control and the UI turn it into their own refusal.
 export class FrozenEditRefusedError extends Error {
   readonly reason: FrozenEditRefusalReason
 
   constructor(reason: FrozenEditRefusalReason) {
-    super(refusalMessages[reason])
+    super(frozenEditRefusalMessages[reason])
     this.name = 'FrozenEditRefusedError'
     this.reason = reason
   }

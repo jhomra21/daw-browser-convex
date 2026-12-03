@@ -293,3 +293,44 @@ describe('applyTrackFreezes', () => {
     expect(applyTrackFreezes(source).tracks).toEqual(source.tracks)
   })
 })
+
+describe('frozen clip edge fades', () => {
+  const edge = { fadeInSec: 0.002, fadeOutSec: 0, fadeInCurve: 0, fadeOutCurve: 0 }
+  const edgeOut = { fadeInSec: 0, fadeOutSec: 0.002, fadeInCurve: 0, fadeOutCurve: 0 }
+
+  it('fades out a clip trimmed to end inside the rendered body', () => {
+    expect(derive([makeMidiClip('c1', 2, 3)]).get('c1')?.fades).toEqual(edgeOut)
+  })
+
+  it('fades in a clip trimmed to start inside the rendered content', () => {
+    expect(derive([makeMidiClip('c1', 3, 3, { midiOffsetBeats: 2 })]).get('c1')?.fades).toEqual(edge)
+  })
+
+  it('leaves an untouched clip and its tail start unfaded, and fades only where the tail is cut short', () => {
+    const derived = derive([makeMidiClip('c1', 2, 4)])
+
+    expect(derived.get('c1')?.fades).toBeUndefined()
+    expect(derived.get(tailId)?.fades).toBeUndefined()
+    expect(derive([makeMidiClip('c1', 2, 4), makeMidiClip('next', 7, 1)], { clipWindowIds: { c1: 'w1' } }).get(tailId)?.fades).toEqual(edgeOut)
+  })
+
+  it('does not fade the seam between the two halves of a split', () => {
+    const derived = derive(
+      [makeMidiClip('c1', 2, 2), makeMidiClip('c1b', 4, 2, { historyRef: 'h-right', midiOffsetBeats: 4 })],
+      { clipWindowIds: { c1: 'w1', 'h-right': 'w1' } },
+    )
+
+    expect(derived.get('c1')?.fades).toBeUndefined()
+    expect(derived.get('c1b')?.fades).toBeUndefined()
+  })
+
+  it('fades a split half whose neighbour was moved away', () => {
+    const derived = derive(
+      [makeMidiClip('c1', 2, 2), makeMidiClip('c1b', 9, 2, { historyRef: 'h-right', midiOffsetBeats: 4 })],
+      { clipWindowIds: { c1: 'w1', 'h-right': 'w1' } },
+    )
+
+    expect(derived.get('c1')?.fades).toEqual(edgeOut)
+    expect(derived.get('c1b')?.fades).toEqual(edge)
+  })
+})

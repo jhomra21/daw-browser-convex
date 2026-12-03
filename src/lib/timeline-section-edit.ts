@@ -1,5 +1,6 @@
 import { automationTargetKey, valueAtAutomationTime, type AutomationEnvelope, type AutomationInterpolation, type AutomationTarget, type ClipCreateSnapshot } from '@daw-browser/shared'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
+import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
 import { clipFadesForFragment } from '@daw-browser/timeline-core/clip-fades'
 import { calculateAudioTimelineTrimOffsets } from '~/lib/audio-left-resize-timing'
 import { buildClipCreateSnapshot } from '~/lib/clip-create'
@@ -12,6 +13,8 @@ type TimelineSection = {
 
 export type SectionClipFragment = {
   sourceClipId: string
+  // Where a frozen track finds the window the pasted clip plays.
+  freezeSourceClipKey: string
   sourceTrackId: Track['id']
   targetTrackId: Track['id']
   startOffsetSec: number
@@ -129,6 +132,7 @@ export const buildSectionClipFragments = (input: {
 
       return [{
         sourceClipId: clip.id,
+        freezeSourceClipKey: trackFreezeClipKey(clip),
         sourceTrackId: track.id,
         targetTrackId: track.id,
         startOffsetSec: snapshot.startSec - input.section.range.startSec,

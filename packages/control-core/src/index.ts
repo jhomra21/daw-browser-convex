@@ -25,7 +25,7 @@ export {
 
 export { buildTimelineRangeDeletePatchV1 } from './timeline-range-delete'
 
-export { classifyFrozenEdit } from './frozen-edit-guard'
+export { classifyFrozenEdit, frozenEditRefusalMessages } from './frozen-edit-guard'
 
 export type { FrozenClipTimingPatch, FrozenEdit, FrozenEditVerdict } from './frozen-edit-guard'
 

@@ -3,6 +3,8 @@ import { assertDefined } from '@daw-browser/shared'
 
 import type { convexApi, convexClient } from '~/lib/convex'
 import { commitDuplicatedClipDrag, commitMovedClipDrag } from '~/lib/clip-drag-commit'
+import { frozenRefusalOf } from '~/lib/freeze/frozen-edit-refusal'
+import { frozenMoveRefusal } from '~/lib/freeze/frozen-clip-moves'
 import { createClipDragPersistence } from '~/lib/clip-drag-persistence'
 import {
   buildClipDragStart,
@@ -622,8 +624,12 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
         })
 
         if (!created.some((item) => item.trackId === addedTrackId)) cleanupUnusedAddedTrack(addedTrackId, owner)
-      } catch {
+      } catch (error) {
         cleanupUnusedAddedTrack(addedTrackId, owner)
+
+        const refusal = error instanceof Error ? frozenRefusalOf(error) : undefined
+
+        if (refusal) options.notify?.('Duplicate refused', refusal)
       }
 
       if (owner === gesture) resetDragState()
@@ -688,6 +694,15 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
 
     // A plain selection click must not persist a move or rebuild playback.
     if (plannedMoves.length === 0) {
+      resetDragState()
+
+      return
+    }
+
+    const frozenRefusal = frozenMoveRefusal(finalTracks, plannedMoves, prePositions)
+
+    if (frozenRefusal) {
+      options.notify?.('Move refused', frozenRefusal)
       resetDragState()
 
       return

@@ -2,6 +2,7 @@ import { getPersistableAudioSourceMetadata } from "~/lib/audio-source";
 import type { ClipMediaCache } from "~/lib/clip-buffer-cache";
 import type { BatchClipCreateItem } from "~/lib/clip-create";
 import type { DuplicatedClipPlacement, MultiDragSnapshot } from "~/lib/clip-drag-placement";
+import { trackFreezeClipKey } from "@daw-browser/timeline-core/track-freeze";
 import { createTimelineTrackIndex, type TimelineTrackIndex } from "@daw-browser/timeline-core/track-index";
 import { quantizeSecToGrid } from "~/lib/timeline-utils";
 import { trackLayoutDropIndexAtClientY, type TimelineTrackLayoutRow } from "~/lib/timeline-track-layout";
@@ -137,6 +138,7 @@ export const buildDuplicateClipCreateItems = (
   audioBufferCache: ClipMediaCache,
 ): BatchClipCreateItem[] => placements.map((placement) => ({
   trackId: placement.trackId,
+  freezeSourceClipKey: trackFreezeClipKey(placement.originalClip),
   buffer: placement.originalClip.buffer ?? audioBufferCache.getBuffer(placement.originalClip.id) ?? null,
   clip: {
     startSec: placement.startSec,

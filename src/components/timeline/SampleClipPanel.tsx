@@ -13,6 +13,8 @@ type SampleClipPanelProps = {
     bpmDetection: BpmDetectionService
     ensureClipBuffer: (clipId: string, sampleUrl?: string) => Promise<void>
     canWrite: boolean
+    // Why the panel cannot edit this clip, when its track is frozen.
+    lockedReason?: string
     onWarpChange: (clip: Clip, audioWarp: AudioWarp) => Promise<boolean> | boolean | void
     onGainChange: (gain: number) => Promise<boolean> | boolean | void
   }
@@ -113,7 +115,10 @@ const SampleClipPanel: Component<SampleClipPanelProps> = (props) => {
   }
 
   return (
-    <section class="flex h-full min-w-72 flex-col gap-1.5 bg-background px-3 py-2 text-foreground">
+    <section class={["flex h-full min-w-72 flex-col gap-1.5 bg-background px-3 py-2 text-foreground", props.sample.lockedReason && "opacity-60"]}>
+      {props.sample.lockedReason && (
+        <div data-frozen-clip-lock class="text-xs text-muted-foreground">{props.sample.lockedReason}</div>
+      )}
       <div class="flex items-center justify-between gap-3">
         <div>
           <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sample</div>

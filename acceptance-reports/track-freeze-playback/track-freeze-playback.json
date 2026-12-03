@@ -1,31 +1,31 @@
 {
-  "recordedAt": "2026-12-03T04:01:26.536Z",
+  "recordedAt": "2026-12-03T04:13:41.718Z",
   "sampleRate": 48000,
   "renderedBpm": 120,
   "perTrack": {
     "frozen": {
       "peak": 0.5,
       "rms": 0.26028308309169035,
-      "first": 29633,
+      "first": 28353,
       "audibleSec": 2.4985625,
       "longestGapSec": 0.0003333333333333333,
       "nullResidualDbVsReference": -342.1,
       "preparedStretchClips": 0,
       "warpedResolutions": 0,
-      "startMs": 122
+      "startMs": 95
     },
     "reference": {
       "peak": 0.5,
       "rms": 0.26028308309169035,
-      "first": 27073,
+      "first": 26817,
       "audibleSec": 2.4985625,
       "longestGapSec": 0.0003333333333333333,
-      "startMs": 67
+      "startMs": 63
     },
     "frozenAtHalfVolume": {
       "peak": 0.25,
       "rms": 0.1301719336665781,
-      "first": 26561,
+      "first": 26817,
       "audibleSec": 2.4973958333333335,
       "longestGapSec": 0.0004583333333333333
     },
@@ -40,7 +40,7 @@
     "duringTempoChange": {
       "peak": 0.5,
       "rms": 0.26028308309169035,
-      "first": 26305,
+      "first": 26561,
       "audibleSec": 2.4985625,
       "longestGapSec": 0.0003333333333333333,
       "compiledBpms": [
@@ -56,10 +56,10 @@
       "bpm": 108,
       "preparedStretchClips": 1,
       "warpedResolutions": 1,
-      "audibleSec": 1.9999791666666666,
+      "audibleSec": 1.9999166666666666,
       "nullResidualDbVsWarpedFile": -8,
-      "startMs": 432,
-      "prepareMsPerAudioMinute": 7457
+      "startMs": 428,
+      "prepareMsPerAudioMinute": 7997
     },
     {
       "ratio": 1.1,
@@ -68,25 +68,25 @@
       "warpedResolutions": 2,
       "audibleSec": 2.2727083333333336,
       "nullResidualDbVsWarpedFile": -10.1,
-      "startMs": 515,
-      "prepareMsPerAudioMinute": 9427
+      "startMs": 514,
+      "prepareMsPerAudioMinute": 10063
     }
   ],
   "prepareCost": {
     "audioSec": 60,
-    "startMsAtRenderedTempo": 201,
+    "startMsAtRenderedTempo": 165,
     "atOtherTempos": [
       {
         "ratio": 0.9,
-        "startMs": 10804,
-        "prepareMsPerAudioMinute": 10603,
+        "startMs": 9836,
+        "prepareMsPerAudioMinute": 9671,
         "preparedStretchClips": 1,
         "faults": []
       },
       {
         "ratio": 1.1,
-        "startMs": 12820,
-        "prepareMsPerAudioMinute": 12618,
+        "startMs": 10455,
+        "prepareMsPerAudioMinute": 10290,
         "preparedStretchClips": 2,
         "faults": []
       }

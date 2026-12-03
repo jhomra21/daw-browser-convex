@@ -1,19 +1,19 @@
 {
   "edits": {
     "unedited": {
-      "nullResidualDb": -342.1,
+      "nullResidualDb": -340.1,
       "peak": 0.5,
-      "rms": 0.26028308309169035,
-      "first": 26561,
-      "audibleSec": 2.4985625,
-      "longestGapSec": 0.0003333333333333333,
+      "rms": 0.2795183358530646,
+      "first": 107969,
+      "audibleSec": 1.3506458333333333,
+      "longestGapSec": 0.000020833333333333333,
       "faults": []
     },
     "move": {
       "nullResidualDb": -342.1,
       "peak": 0.5,
       "rms": 0.26028308309169035,
-      "first": 49537,
+      "first": 51585,
       "audibleSec": 2.4985625,
       "longestGapSec": 0.0003333333333333333,
       "faults": []
@@ -22,7 +22,7 @@
       "nullResidualDb": -338.7,
       "peak": 0.5,
       "rms": 0.2793259686672941,
-      "first": 25281,
+      "first": 29889,
       "audibleSec": 1.0005416666666667,
       "longestGapSec": 0.000020833333333333333,
       "faults": []
@@ -31,7 +31,7 @@
       "nullResidualDb": -339.4,
       "peak": 0.5,
       "rms": 0.24648173066863283,
-      "first": 50306,
+      "first": 56450,
       "audibleSec": 1.4985416666666667,
       "longestGapSec": 0.0003333333333333333,
       "faults": []
@@ -49,7 +49,7 @@
       "nullResidualDb": -342.1,
       "peak": 0.5,
       "rms": 0.26028308309169035,
-      "first": 26049,
+      "first": 25793,
       "audibleSec": 2.4985625,
       "longestGapSec": 0.0003333333333333333,
       "faults": []
@@ -58,7 +58,7 @@
       "nullResidualDb": -345.1,
       "peak": 0.5,
       "rms": 0.2551904478825985,
-      "first": 27073,
+      "first": 26305,
       "audibleSec": 5.1985625,
       "longestGapSec": 0.2014375,
       "faults": []
@@ -83,9 +83,9 @@
   },
   "repositoryEdits": {
     "windows": {
-      "clip:46eab69d-961e-4227-b88a-d042b6b94f8d": "w",
-      "clip:1433107c-2cad-426b-aba0-e92fef1939a3": "w",
-      "clip:4205a573-ce44-44b6-9114-1fd0b40ceeeb": "w"
+      "clip:8a5052ee-5f5a-46a4-83f9-03c4da15f6bc": "w",
+      "clip:5ff7a128-7975-4736-9fe1-c2a07acc32f9": "w",
+      "clip:382191db-ba73-4502-aac9-d02c187b4f25": "w"
     },
     "refused": "This track is frozen. Only copies of its own clips can be added to it.",
     "gainRefused": "This track is frozen. Unfreeze it to change clip gain, fades, warp, MIDI notes or source."

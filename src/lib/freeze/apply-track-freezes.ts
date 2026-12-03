@@ -89,7 +89,8 @@ export const deriveFrozenTrackClips = (track: Track<unknown>, freeze: TrackFreez
     const isMidi = clip.midi !== undefined
     const leftPadSec = isMidi ? 0 : Math.max(0, clip.leftPadSec ?? 0)
 
-    const bufferOffsetSec = window.contentOriginFileSec + clipContentOffsetFileSec(clip, freeze.renderedBpm)
+    const contentOffsetFileSec = clipContentOffsetFileSec(clip, freeze.renderedBpm)
+    const bufferOffsetSec = window.contentOriginFileSec + contentOffsetFileSec
     // Clips stay fixed in seconds, so at another tempo the clip reads (duration * ratio) seconds of the file.
     const reachesBodyEnd = bufferOffsetSec + (clip.duration - leftPadSec) * ratio >= window.bodyEndFileSec - EPSILON_SEC
 

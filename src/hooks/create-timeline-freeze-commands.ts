@@ -26,7 +26,7 @@ export type TimelineFreezeCommands = {
 }
 
 const cloudPort = (projectId: string): CloudFreezePort => ({
-  begin: async (input) => { await convexClient.mutation(convexApi.trackFreezes.begin, { projectId, ...input }) },
+  begin: (input) => convexClient.mutation(convexApi.trackFreezes.begin, { projectId, ...input }),
   commit: async (input) => { await convexClient.mutation(convexApi.trackFreezes.commit, { projectId, ...input }) },
   cancel: async (input) => { await convexClient.mutation(convexApi.trackFreezes.cancel, { projectId, ...input }) },
   unfreeze: async (input) => { await convexClient.mutation(convexApi.trackFreezes.unfreeze, { projectId, ...input }) },

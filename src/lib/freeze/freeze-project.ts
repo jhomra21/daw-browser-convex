@@ -3,7 +3,7 @@ import type { FreezeUploadFetch } from './freeze-output-targets'
 
 // The Convex side of a freeze, as the controller of one project sees it. The app binds these to the trackFreezes mutations.
 export type CloudFreezePort = {
-  begin: (input: { trackId: string; freezeId: string; renderedBpm: number; renderedWith: TrackFreezeRenderedWith }) => Promise<void>
+  begin: (input: { trackId: string; freezeId: string; renderedBpm: number; renderedWith: TrackFreezeRenderedWith }) => Promise<{ lockedInputsFingerprint: string; clipsFingerprint: string }>
   commit: (input: {
     trackId: string
     freezeId: string

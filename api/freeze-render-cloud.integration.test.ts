@@ -94,7 +94,7 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
   const store = createBucket(bucketOptions)
 
   const port: CloudFreezePort = {
-    begin: async (input) => { await a.mutation(api.trackFreezes.begin, { projectId, ...input }) },
+    begin: (input) => a.mutation(api.trackFreezes.begin, { projectId, ...input }),
     commit: async (input) => { await a.mutation(api.trackFreezes.commit, { projectId, ...input }) },
     cancel: async (input) => { await a.mutation(api.trackFreezes.cancel, { projectId, ...input }) },
     unfreeze: async (input) => { await a.mutation(api.trackFreezes.unfreeze, { projectId, ...input }) },

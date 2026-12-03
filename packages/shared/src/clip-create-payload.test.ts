@@ -13,7 +13,7 @@ const audioClip = {
   source: { durationSec: 2, sampleRate: 48_000, channelCount: 2 },
 }
 
-const wire = (payload: object) => {
+const wire = (payload: ReturnType<typeof buildClipCreatePayload>) => {
   const value = parseJsonValue(JSON.parse(JSON.stringify(payload)))
 
   if (value === undefined) throw new Error('The payload is not JSON')

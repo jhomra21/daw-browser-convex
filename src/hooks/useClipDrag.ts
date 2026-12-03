@@ -627,7 +627,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
       } catch (error) {
         cleanupUnusedAddedTrack(addedTrackId, owner)
 
-        const refusal = frozenRefusalOf(error)
+        const refusal = error instanceof Error ? frozenRefusalOf(error) : undefined
 
         if (refusal) options.notify?.('Duplicate refused', refusal)
       }

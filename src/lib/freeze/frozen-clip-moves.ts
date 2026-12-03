@@ -9,7 +9,7 @@ export const frozenMoveRefusal = (
   moves: readonly ClipMove[],
   previous: ReadonlyMap<string, Pick<ClipMove, 'trackId'>>,
 ) => {
-  const frozenTrackIds = new Set(tracks.filter((track) => track.freeze).map((track) => track.id))
+  const frozenTrackIds = new Set(tracks.flatMap((track) => track.freeze ? [track.id] : []))
 
   return moves.some((move) => frozenTrackIds.has(move.trackId) && previous.get(move.clipId)?.trackId !== move.trackId)
     ? frozenEditRefusalMessages['windowless-clip']

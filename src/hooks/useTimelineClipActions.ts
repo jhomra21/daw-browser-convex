@@ -126,7 +126,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
   const sectionClipboard = createTimelineSectionClipboard()
 
   // A write a frozen track refuses is told to the user; any other failure stays an error.
-  const refuseFrozenEdit = (title: string) => (error: unknown): undefined => {
+  const refuseFrozenEdit = (title: string) => (error: Error): undefined => {
     const message = frozenRefusalOf(error)
 
     if (!message) throw error

@@ -115,7 +115,8 @@ const nativeAssets = (snapshot: Extract<PortableExportSnapshot, { supported: tru
       continue
     }
 
-    const sourceAssetKey = entry.sourceAssetKey
+    // A prepared Stretch artifact is its own source: clips of one source asset prepare different artifacts.
+    const sourceAssetKey = entry.preparedStretchArtifactId ?? entry.sourceAssetKey
 
     if (!sourceAssetKey) throw new Error(`Native export mapped asset "${asset.assetId}" is missing its source identity.`)
 

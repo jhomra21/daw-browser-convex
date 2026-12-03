@@ -4,6 +4,7 @@ import type { ClipCreateSnapshot } from '@daw-browser/shared'
 import type { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
 import type { ClipBuffers } from '~/lib/clip-buffer-cache'
 import { isLocalId } from '@daw-browser/shared'
+import { frozenEditRefusalMessages } from '@daw-browser/control-core'
 import { canTrackReceiveAudioClip, getTrackChannelRole } from '@daw-browser/timeline-core/track-routing'
 import type { OptimisticGrantScope } from '~/lib/optimistic-grant-scope'
 import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, type SampleDragData } from '~/lib/sample-drag-data'
@@ -92,6 +93,13 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
   } = options
 
   const requireAudioTrack = (track: Track | undefined, message = '[Import] Cannot insert audio into this track') => {
+    // Nothing is frozen for imported audio to play, so a frozen track takes none.
+    if (track?.freeze) {
+      notify('Import refused', frozenEditRefusalMessages['windowless-clip'])
+
+      return null
+    }
+
     if (!track || !canTrackReceiveAudioClip(track)) {
       console.warn(message)
 
@@ -149,7 +157,7 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
     if (selectedId) {
       const track = tracks().find((item) => item.id === selectedId)
 
-      if (track && (getTrackChannelRole(track) !== 'track' || !canTrackReceiveAudioClip(track))) {
+      if (track && (getTrackChannelRole(track) !== 'track' || !canTrackReceiveAudioClip(track) || track.freeze)) {
         const created = await createAudioTrack()
 
         return created ? { track: created, autoCreated: true } : null

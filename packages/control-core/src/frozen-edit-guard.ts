@@ -31,6 +31,15 @@ export type FrozenEditVerdict =
   | { outcome: 'needs-window'; sourceKey: string }
   | { outcome: 'refused'; reason: 'locked-device' | 'locked-clip-setting' | 'windowless-clip' }
 
+// The one wording of every refusal: the UI, the local store and the server all say it this way.
+export const frozenEditRefusalMessages = {
+  'locked-device': 'This track is frozen. Unfreeze it to change its devices.',
+  'locked-clip-setting': 'This track is frozen. Unfreeze it to change clip gain, fades, warp, MIDI notes or source.',
+  'windowless-clip': 'This track is frozen. Only copies of its own clips can be added to it.',
+  'asset-referenced': 'This audio holds a frozen track. Unfreeze the track first.',
+  rendering: 'This track is being frozen. Wait for the freeze to finish.',
+} as const satisfies Record<string, string>
+
 const allowed = { outcome: 'allowed' } satisfies FrozenEditVerdict
 const lockedClipSetting = { outcome: 'refused', reason: 'locked-clip-setting' } satisfies FrozenEditVerdict
 const windowless = { outcome: 'refused', reason: 'windowless-clip' } satisfies FrozenEditVerdict

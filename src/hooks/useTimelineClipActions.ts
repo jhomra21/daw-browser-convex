@@ -17,6 +17,8 @@ import { createTimelineClipWriteAdapter } from '~/lib/timeline-clip-write-adapte
 import { createTimelineAutomationWriteAdapter } from '~/lib/timeline-automation-write-adapter'
 import { createTimelineSectionClipboard, type TimelineSectionClipboard } from '~/lib/timeline-section-clipboard'
 import { flushMidiProjectWrites } from '~/lib/midi/editor-persistence'
+import { frozenRefusalOf } from '~/lib/freeze/frozen-edit-refusal'
+import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
 import {
   buildAutomationFragment,
   buildSectionClipFragments,
@@ -122,6 +124,14 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
   } = options
 
   const sectionClipboard = createTimelineSectionClipboard()
+
+  // A write a frozen track refuses is told to the user; any other failure stays an error.
+  const refuseFrozenEdit = (title: string) => (error: unknown): undefined => {
+    const message = frozenRefusalOf(error)
+
+    if (!message) throw error
+    notify(title, message)
+  }
 
   const onClipPointerUp = (trackId: Track['id'], clipId: string, event: PointerEvent) => {
     event.stopPropagation()
@@ -255,6 +265,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
 
         pending.push({
           trackId,
+          freezeSourceClipKey: trackFreezeClipKey(clip),
           buffer: clip.buffer ?? audioBufferCache.getBuffer(clip.id) ?? null,
           clip: {
             ...buildClipCreateSnapshot(clip, { preserveHistoryRef: false }),
@@ -275,8 +286,9 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
         removeLocalClips,
         audioBufferCache: audioBufferCache.writer,
         canProject: () => projectId() === rid,
-      })
+      }).catch(refuseFrozenEdit('Duplicate refused'))
 
+      if (!created) return
       const nextSelection = buildCreatedClipSelection(created)
 
       if (nextSelection) {
@@ -313,7 +325,9 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
       audioBufferCache: audioBufferCache.writer,
       grantClipWrites,
       grantScope: { projectId: rid, userId: uid },
-    })
+    }).catch(refuseFrozenEdit('Duplicate refused'))
+
+    if (!created) return
 
     for (const item of created) {
       pushClipCreateHistory({
@@ -422,6 +436,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
 
     const pending: BatchClipCreateItem[] = clipboard.clips.map((fragment) => ({
       trackId: fragment.targetTrackId,
+      freezeSourceClipKey: fragment.freezeSourceClipKey,
       buffer: fragment.buffer,
       clip: {
         ...fragment.clip,
@@ -434,16 +449,19 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     const uid = userId()
 
     if (isLocalId('project', rid)) {
-      created = await createProjectedLocalClips({
+      const local = await createProjectedLocalClips({
         projectId: rid,
         items: pending,
         insertLocalClip,
         removeLocalClips,
         audioBufferCache: audioBufferCache.writer,
         canProject: () => projectId() === rid,
-      })
+      }).catch(refuseFrozenEdit('Paste refused'))
+
+      if (!local) return
+      created = local
     } else if (uid) {
-      created = await createProjectedClips({
+      const cloud = await createProjectedClips({
         projectId: rid,
         items: pending,
         createMany: async (items, operationId) => {
@@ -455,7 +473,10 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
         audioBufferCache: audioBufferCache.writer,
         grantClipWrites,
         grantScope: { projectId: rid, userId: uid },
-      })
+      }).catch(refuseFrozenEdit('Paste refused'))
+
+      if (!cloud) return
+      created = cloud
     }
 
     for (const item of created) {
@@ -489,7 +510,8 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
         updatedAt,
       })
 
-      if (await automationWriter.setEnvelope(next)) {
+      // Device lanes of a frozen track refuse; its clips are already pasted and its volume lane passes.
+      if (await automationWriter.setEnvelope(next).catch(refuseFrozenEdit('Automation paste refused'))) {
         historyEntries.push(buildAutomationEnvelopeHistoryEntry({ projectId: rid, before: existing ?? null, after: next }))
         applyAutomationEnvelope(next, next.targetKey)
       }

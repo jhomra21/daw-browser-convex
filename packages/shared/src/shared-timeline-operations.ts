@@ -100,6 +100,8 @@ export type SharedTimelineClipCreatePayload = {
   midi?: LegacyMidiClip
   clipKind?: string
   operationId?: string
+  // The clip being split or copied: a clip created on a frozen track plays the frozen window of that clip.
+  freezeSourceClipKey?: string
 }
 
 type SharedReverbParams = Required<Pick<ReverbParamsInput, 'enabled' | 'wet' | 'decaySec' | 'preDelayMs'>> & Omit<ReverbParamsInput, 'enabled' | 'wet' | 'decaySec' | 'preDelayMs'>
@@ -419,6 +421,7 @@ export const readSharedTimelineClipCreatePayload = (
     midi,
     clipKind: readOptionalString(value.clipKind),
     operationId: readOptionalString(value.operationId),
+    freezeSourceClipKey: readOptionalString(value.freezeSourceClipKey),
   }
 }
 

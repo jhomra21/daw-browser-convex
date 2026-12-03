@@ -83,6 +83,8 @@ export type BatchClipCreateItem = {
   trackId: TrackId
   clip: ClipCreateSnapshot
   buffer?: AudioBuffer | null
+  // The clip this one copies. On a frozen track the new clip plays that clip's window; without a window it is refused.
+  freezeSourceClipKey?: string
 }
 
 const sanitizeNewClipCreateItem = (item: BatchClipCreateItem): BatchClipCreateItem => ({
@@ -359,6 +361,7 @@ async function createManyClips(input: {
     projectId: input.projectId,
     trackId: item.trackId,
     clip: item.clip,
+    freezeSourceClipKey: item.freezeSourceClipKey,
   }))
 
   const clipIds = await input.createMany(payloadItems, operationId)
@@ -456,6 +459,7 @@ export async function createProjectedLocalClips(input: {
         sampleUrl: item.clip.sampleUrl,
         midi: item.clip.midi,
         midiOffsetBeats: item.clip.timing?.midiOffsetBeats,
+        freezeSourceClipKey: item.freezeSourceClipKey,
       })
 
       if (input.canProject && !input.canProject()) {

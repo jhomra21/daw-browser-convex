@@ -13,6 +13,7 @@ import SampleDetailPanel from '~/components/timeline/SampleDetailPanel'
 import TimelineBottomPanelFooter from '~/components/timeline/TimelineBottomPanelFooter'
 import TimelineBottomPanelShell, { type TimelineBottomPanelShellControls } from '~/components/timeline/TimelineBottomPanelShell'
 import ExportDialog from '~/components/timeline/ExportDialog'
+import { frozenClipLockReason } from '~/lib/freeze/frozen-clip-lock'
 import type { OptimisticGrantWrite } from '~/lib/optimistic-grant-scope'
 import type { EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from '~/lib/undo/types'
 import type { NativeBuiltInParameterPayload } from '~/lib/processor-edit-semantics'
@@ -263,6 +264,7 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
             ensureClipBuffer={panels().sampleDetailPanel.ensureClipBuffer}
             resolveAudioSource={panels().sampleDetailPanel.resolveAudioSource}
             canWriteClip={panels().sampleDetailPanel.canWriteClip}
+            lockedReason={frozenClipLockReason(panels().effectsPanel.tracks, clip().id)}
             onWarpChange={panels().sampleDetailPanel.onChange}
             onGainChange={panels().sampleDetailPanel.onGainChange}
             onMarkerDragStateChange={panels().sampleDetailPanel.onMarkerDragStateChange}
@@ -287,23 +289,32 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
               />
             }
           >
-            <MidiClipEditor
-              clipId={clip().id}
-              clipName={clip().name || 'Clip'}
-              bpm={panels().midiClipPanel.bpm}
-              gridDenominator={panels().midiClipPanel.gridDenominator}
-              clipDurationSec={clip().duration}
-              midi={clip().midi}
-              userId={panels().midiClipPanel.userId}
-              projectId={panels().midiClipPanel.projectId}
-              canWrite={panels().midiClipPanel.canWriteClip(clip().id)}
-              onAuditionNote={panels().midiClipPanel.onAuditionNote}
-              midiKeyboard={panels().midiClipPanel.midiKeyboard}
-              onLocalMidiSaved={panels().midiClipPanel.onLocalMidiSaved}
-              onNotesEdited={panels().midiClipPanel.onNotesEdited}
-              onNoteDragStateChange={panels().midiClipPanel.onNoteDragStateChange}
-              trackId={panels().midiClipPanel.trackId}
-            />
+            <Show
+              when={frozenClipLockReason(panels().effectsPanel.tracks, clip().id)}
+              fallback={
+                <MidiClipEditor
+                  clipId={clip().id}
+                  clipName={clip().name || 'Clip'}
+                  bpm={panels().midiClipPanel.bpm}
+                  gridDenominator={panels().midiClipPanel.gridDenominator}
+                  clipDurationSec={clip().duration}
+                  midi={clip().midi}
+                  userId={panels().midiClipPanel.userId}
+                  projectId={panels().midiClipPanel.projectId}
+                  canWrite={panels().midiClipPanel.canWriteClip(clip().id)}
+                  onAuditionNote={panels().midiClipPanel.onAuditionNote}
+                  midiKeyboard={panels().midiClipPanel.midiKeyboard}
+                  onLocalMidiSaved={panels().midiClipPanel.onLocalMidiSaved}
+                  onNotesEdited={panels().midiClipPanel.onNotesEdited}
+                  onNoteDragStateChange={panels().midiClipPanel.onNoteDragStateChange}
+                  trackId={panels().midiClipPanel.trackId}
+                />
+              }
+            >
+              {(reason) => (
+                <div data-frozen-clip-lock class="flex h-full items-center justify-center bg-timeline-background/70 px-3 text-xs text-muted-foreground">{reason()}</div>
+              )}
+            </Show>
           </TimelineBottomPanelShell>
         )}
       </Show>

@@ -1,4 +1,4 @@
-import { classifyFrozenEdit, type FrozenEdit } from "@daw-browser/control-core";
+import { classifyFrozenEdit, frozenEditRefusalMessages, type FrozenEdit } from "@daw-browser/control-core";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter, MutationCtx } from "./_generated/server";
 import { fail } from "./errors";
@@ -7,11 +7,6 @@ type FreezeReadCtx = { db: DatabaseReader };
 
 /** Where the window of a clip created on a frozen track comes from: a clip being split or copied, or a window of a deleted clip being restored. */
 export type FrozenWindowSource = { clipKey?: string; windowId?: string };
-
-const renderingMessage = "This track is being frozen. Wait for the freeze to finish.";
-const deviceMessage = "This track is frozen. Unfreeze it to edit its devices.";
-const clipSettingMessage = "This track is frozen. Unfreeze it to change clip gain, fades, warp, source or MIDI notes.";
-const windowlessMessage = "This track is frozen. Only copies of its own clips can be added to it.";
 
 /** The freeze that locks a track now: a frozen track, or a render whose lease has not run out. */
 export const readActiveTrackFreeze = async (ctx: FreezeReadCtx, trackId: Id<"tracks">) => {
@@ -28,7 +23,7 @@ const clipWindowIds = (row: Doc<"trackFreezes">) => Object.fromEntries((row.clip
 export const guardFrozenDevices = async (ctx: FreezeReadCtx, trackId: Id<"tracks"> | undefined) => {
   const freeze = trackId && await readActiveTrackFreeze(ctx, trackId);
 
-  if (freeze) fail("validation", freeze.state === "rendering" ? renderingMessage : deviceMessage);
+  if (freeze) fail("validation", freeze.state === "rendering" ? frozenEditRefusalMessages.rendering : frozenEditRefusalMessages['locked-device']);
 };
 
 /** Mixer-owned automation (volume) stays editable on a frozen track; every other lane belongs to a device. */
@@ -42,7 +37,7 @@ export const guardFrozenClipEdit = async (ctx: FreezeReadCtx, trackId: Id<"track
 
   if (!freeze) return undefined;
 
-  if (freeze.state === "rendering") return edit.kind === "clip-cosmetic" || edit.kind === "mixer" ? undefined : fail("validation", renderingMessage);
+  if (freeze.state === "rendering") return edit.kind === "clip-cosmetic" || edit.kind === "mixer" ? undefined : fail("validation", frozenEditRefusalMessages.rendering);
 
   const verdict = classifyFrozenEdit({ clipWindowIds: clipWindowIds(freeze) }, edit);
 
@@ -50,7 +45,7 @@ export const guardFrozenClipEdit = async (ctx: FreezeReadCtx, trackId: Id<"track
 
   if (verdict.outcome === "needs-window") return clipWindowIds(freeze)[verdict.sourceKey];
 
-  return fail("validation", verdict.reason === "locked-device" ? deviceMessage : verdict.reason === "locked-clip-setting" ? clipSettingMessage : windowlessMessage);
+  return fail("validation", frozenEditRefusalMessages[verdict.reason]);
 };
 
 /** A clip moving between tracks: it may leave a frozen track, and may not enter one. */
@@ -68,9 +63,9 @@ export const frozenWindowForNewClip = async (ctx: FreezeReadCtx, trackId: Id<"tr
 
     if (!freeze) return undefined;
 
-    if (freeze.state === "rendering") return fail("validation", renderingMessage);
+    if (freeze.state === "rendering") return fail("validation", frozenEditRefusalMessages.rendering);
 
-    return (freeze.windows ?? []).some((window) => window.id === source.windowId) ? source.windowId : fail("validation", windowlessMessage);
+    return (freeze.windows ?? []).some((window) => window.id === source.windowId) ? source.windowId : fail("validation", frozenEditRefusalMessages['windowless-clip']);
   }
 
   return await guardFrozenClipEdit(ctx, trackId, { kind: "clip-create", freezeSourceClipKey: source.clipKey });
@@ -99,7 +94,7 @@ export const assertAssetNotFrozen = async (ctx: FreezeReadCtx, projectId: string
   const freezes = await ctx.db.query("trackFreezes").withIndex("by_room", (query) => query.eq("projectId", projectId)).collect();
 
   if (freezes.some((freeze) => freeze.segments?.some((segment) => segment.assetKey === assetKey))) {
-    fail("validation", "Assets used by a frozen track cannot be deleted. Unfreeze the track first.");
+    fail("validation", frozenEditRefusalMessages['asset-referenced']);
   }
 };
 

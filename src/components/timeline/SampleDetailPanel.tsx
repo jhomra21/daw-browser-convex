@@ -16,6 +16,8 @@ type SampleDetailPanelProps = {
   ensureClipBuffer: (clipId: string, sampleUrl?: string) => Promise<void>;
   resolveAudioSource: AudioPcmSourceResolver;
   canWriteClip: (clipId: string) => boolean;
+  // Why the clip cannot be edited, when its track is frozen.
+  lockedReason?: string;
   onWarpChange: (clip: Clip, audioWarp: AudioWarp) => Promise<boolean> | boolean | void;
   onGainChange: (clip: Clip, gain: number) => Promise<boolean> | boolean | void;
   onMarkerDragStateChange?: (dragging: boolean) => void;
@@ -25,7 +27,7 @@ type SampleDetailPanelProps = {
 };
 
 const SampleDetailPanel: Component<SampleDetailPanelProps> = (props) => {
-  const canWrite = createMemo(() => props.canWriteClip(props.clip.id));
+  const canWrite = createMemo(() => !props.lockedReason && props.canWriteClip(props.clip.id));
 
   return (
     <TimelineBottomPanelShell
@@ -57,6 +59,7 @@ const SampleDetailPanel: Component<SampleDetailPanelProps> = (props) => {
             bpmDetection: props.bpmDetection,
             ensureClipBuffer: props.ensureClipBuffer,
             canWrite: canWrite(),
+            lockedReason: props.lockedReason,
             onWarpChange: (clip, audioWarp) => props.onWarpChange(clip, audioWarp),
             onGainChange: (gain) => props.onGainChange(props.clip, gain),
           }}

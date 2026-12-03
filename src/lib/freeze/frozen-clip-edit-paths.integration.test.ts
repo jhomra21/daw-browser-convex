@@ -16,7 +16,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { frozenEditRefusalMessages } from '@daw-browser/control-core'
 import { createProjectedLocalClips } from '~/lib/clip-create'
 import { buildDuplicateClipCreateItems } from '~/lib/clip-drag-session'
-import { openLocalProjectDb } from '~/lib/local-project-db'
+import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { buildSectionClipFragments } from '~/lib/timeline-section-edit'
 import { createTimelineClipWriteAdapter } from '~/lib/timeline-clip-write-adapter'
 import { clearLocalTrackFreeze, listLocalTrackFreezes } from './local-track-freeze-store'
@@ -43,8 +43,7 @@ const create = (projectId: string, items: Parameters<typeof createProjectedLocal
 })
 
 const clipRows = async (projectId: string, trackId: string) => (
-  (await (await openLocalProjectDb(projectId)).getAllFromIndex('entities', 'by-kind', 'clip'))
-    .filter((row) => row.value && typeof row.value === 'object' && !Array.isArray(row.value) && row.value.trackId === trackId)
+  (await createLocalTimelineRepository(projectId).loadSnapshot()).clips.filter((clip) => clip.trackId === trackId)
 )
 
 test('one message table words every refusal, for the UI, the local store and the server', async () => {
@@ -110,11 +109,10 @@ test('a drag-duplicate item names the clip it copies: onto its own frozen track 
 test('section fragments carry their source clip, so a section pasted on the frozen track keeps the windows', async () => {
   const seeded = await seedFrozenProject()
   const snapshot = await seeded.repository.loadSnapshot()
-  const keys = snapshot.tracks.find((track) => track.id === seeded.keys.id)
-  if (!keys) throw new Error('missing track')
+  const keys = makeTrack(seeded.keys.id, snapshot.clips.filter((clip) => clip.trackId === seeded.keys.id).map((clip) => ({ ...clip, buffer: null })))
 
   const fragments = buildSectionClipFragments({
-    tracks: [{ ...keys, clips: keys.clips.map((clip) => ({ ...clip, buffer: null })) }],
+    tracks: [keys],
     section: { range: { startSec: 0, endSec: 8 }, trackIds: [keys.id] },
     bpm: 120,
   })
@@ -160,7 +158,7 @@ test('a trim that carries changed fades or warp is refused while the same trim w
   await expect(clips.updateClipTiming({ clipId: seeded.clipA.id, startSec: 3, duration: 3, audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 90 } })).rejects.toThrow(frozenEditRefusalMessages['locked-clip-setting'])
   await clips.updateClipTiming({ clipId: seeded.clipA.id, startSec: 3, duration: 3 })
 
-  const row = await seeded.repository.loadSnapshot().then((snapshot) => snapshot.tracks.flatMap((track) => track.clips).find((clip) => clip.id === seeded.clipA.id))
+  const row = await seeded.repository.loadSnapshot().then((snapshot) => snapshot.clips.find((clip) => clip.id === seeded.clipA.id))
   expect(row).toMatchObject({ startSec: 3, duration: 3 })
   report.record('trim/fades-or-warp-refused-timing-passes', 'locked-clip-setting/accepted')
 })

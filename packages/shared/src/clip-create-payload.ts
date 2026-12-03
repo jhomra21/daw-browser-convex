@@ -33,6 +33,8 @@ type BuildClipCreatePayloadInput<TTrackId extends string = string> = {
   projectId: string
   trackId: TTrackId
   clip: ClipCreateSnapshot
+  // The clip a split, duplicate or paste copies. A frozen track plays the window of that clip; nothing stores the key on the clip.
+  freezeSourceClipKey?: string
 }
 
 type CompleteAudioClipCreateSnapshot = ClipCreateSnapshot & {
@@ -117,17 +119,20 @@ export function buildClipCreatePayload<TTrackId extends string>(
   input: BuildClipCreatePayloadInput<TTrackId>,
 ): ClipCreatePayload<TTrackId> {
   const { projectId, trackId, clip } = input
+  const freezeSource = input.freezeSourceClipKey === undefined ? {} : { freezeSourceClipKey: input.freezeSourceClipKey }
 
   if (!clip.midi) {
     return {
       projectId,
       ...buildAudioClipCreatePayloadFields(input),
+      ...freezeSource,
       trackId,
     }
   }
 
   return {
     projectId,
+    ...freezeSource,
     trackId,
     startSec: clip.startSec,
     duration: clip.duration,

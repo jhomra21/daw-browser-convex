@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js'
 
 import { createLocalAudioClip, createUploadedAudioClip, pushClipCreateHistory } from '~/lib/clip-create'
+import { frozenEditRefusalMessages } from '@daw-browser/control-core'
 import type { ClipCreateSnapshot } from '@daw-browser/shared'
 import type { ClipBufferWriter } from '~/lib/clip-buffer-cache'
 import { createAudioAssetKey } from '~/lib/audio-source'
@@ -345,6 +346,13 @@ export function useTrackRecording(options: UseTrackRecordingOptions): UseTrackRe
     if (!canTrackReceiveAudioClip(targetTrack) && !isClipKindCompatibleWithTrack(targetTrack, 'midi')) return
 
     if (targetTrack?.lockedBy && targetTrack.lockedBy !== uid) return
+
+    if (targetTrack?.freeze) {
+      emit(frozenEditRefusalMessages['windowless-clip'])
+
+      return
+    }
+
     setRecordArmTrackId((current) => current === trackId ? null : trackId)
   }
 
@@ -355,7 +363,7 @@ export function useTrackRecording(options: UseTrackRecordingOptions): UseTrackRe
     const uid = userId()
     const availableTrack = nextTracks.find((track) => track.id === armedTrackId)
 
-    if (!availableTrack || (!canTrackReceiveAudioClip(availableTrack) && !isClipKindCompatibleWithTrack(availableTrack, 'midi')) || (availableTrack.lockedBy && availableTrack.lockedBy !== uid)) {
+    if (!availableTrack || (!canTrackReceiveAudioClip(availableTrack) && !isClipKindCompatibleWithTrack(availableTrack, 'midi')) || (availableTrack.lockedBy && availableTrack.lockedBy !== uid) || availableTrack.freeze) {
       setRecordArmTrackId(null)
     }
   }

@@ -5,6 +5,8 @@ import type { ExternalSidechainRoute, Track, TrackKind, TrackRouting } from '@da
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import { midiNotesEqual, type MidiEditorNote } from '~/lib/midi-editor-grid'
+import type { FlattenSnapshot } from '../../../convex/trackFlatten'
+import type { FlattenWireClip } from '~/lib/freeze/flatten-track'
 
 import { buildTrackRoutingHistorySnapshot, getClipHistoryRef, getTrackHistoryRef } from './refs'
 import type {
@@ -17,6 +19,7 @@ import type {
   TrackAutomationSnapshot,
   TrackEffectSnapshot,
   SidechainRouteHistorySnapshot,
+  TrackFlattenCloudHistoryEntry,
   TrackFlattenHistoryEntry,
   TrackFlattenState,
   TrackFreezeHistoryEntry,
@@ -449,6 +452,16 @@ export function buildTrackFlattenHistoryEntry(input: {
   after: TrackFlattenState
 }): TrackFlattenHistoryEntry {
   return { type: 'track-flatten', projectId: input.projectId, data: { trackRef: input.trackRef, before: input.before, after: input.after } }
+}
+
+export function buildTrackFlattenCloudHistoryEntry(input: {
+  projectId: string
+  trackRef: TrackRef
+  freezeId: string
+  clips: FlattenWireClip[]
+  before: FlattenSnapshot
+}): TrackFlattenCloudHistoryEntry {
+  return { type: 'track-flatten-cloud', projectId: input.projectId, data: { trackRef: input.trackRef, freezeId: input.freezeId, clips: input.clips, before: input.before } }
 }
 
 export function buildTrackFreezeHistoryEntry(input: {

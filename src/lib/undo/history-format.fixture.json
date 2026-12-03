@@ -583,6 +583,64 @@
       }
     },
     {
+      "type": "track-flatten-cloud",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "freezeId": "freeze-1",
+        "clips": [
+          {
+            "id": "clip-1",
+            "name": "Keys",
+            "color": "clip-midi",
+            "startSec": 0,
+            "duration": 4,
+            "bufferOffsetSec": 2,
+            "sourceAssetKey": "asset-1",
+            "audioWarp": {
+              "enabled": true,
+              "mode": "stretch",
+              "sourceBpm": 120
+            }
+          }
+        ],
+        "before": {
+          "trackKind": "instrument",
+          "freeze": {
+            "freezeId": "freeze-1",
+            "startedBy": "user",
+            "createdAt": 1,
+            "clipWindows": [
+              {
+                "clipKey": "clip-1",
+                "windowId": "w1"
+              }
+            ]
+          },
+          "clips": [
+            {
+              "oldId": "clip-1",
+              "ownerUserId": "user",
+              "row": {
+                "projectId": "project:history-format",
+                "startSec": 0,
+                "duration": 4
+              }
+            }
+          ],
+          "effects": [],
+          "envelopes": [],
+          "sidechains": [],
+          "assetKinds": [
+            {
+              "assetKey": "asset-1",
+              "sourceKind": "freeze"
+            }
+          ]
+        }
+      }
+    },
+    {
       "type": "track-flatten",
       "projectId": "project:history-format",
       "data": {
@@ -665,6 +723,64 @@
             {
               "id": "asset-1",
               "sourceKind": "recording"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "track-flatten-cloud",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "freezeId": "freeze-1",
+        "clips": [
+          {
+            "id": "clip-1",
+            "name": "Keys",
+            "color": "clip-midi",
+            "startSec": 0,
+            "duration": 4,
+            "bufferOffsetSec": 2,
+            "sourceAssetKey": "asset-1",
+            "audioWarp": {
+              "enabled": true,
+              "mode": "stretch",
+              "sourceBpm": 120
+            }
+          }
+        ],
+        "before": {
+          "trackKind": "instrument",
+          "freeze": {
+            "freezeId": "freeze-1",
+            "startedBy": "user",
+            "createdAt": 1,
+            "clipWindows": [
+              {
+                "clipKey": "clip-1",
+                "windowId": "w1"
+              }
+            ]
+          },
+          "clips": [
+            {
+              "oldId": "clip-1",
+              "ownerUserId": "user",
+              "row": {
+                "projectId": "project:history-format",
+                "startSec": 0,
+                "duration": 4
+              }
+            }
+          ],
+          "effects": [],
+          "envelopes": [],
+          "sidechains": [],
+          "assetKinds": [
+            {
+              "assetKey": "asset-1",
+              "sourceKind": "freeze"
             }
           ]
         }

@@ -24,7 +24,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { parseJsonValue } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { convexApi, convexClient } from '~/lib/convex'
-import { openLocalProjectDb } from '~/lib/local-project-db'
+import { openLocalProjectDb, type LocalProjectStoredValue } from '~/lib/local-project-db'
 import { buildTrackDeleteHistoryEntry } from '~/lib/undo/builders'
 import { execRedo, execUndo, type Deps } from '~/lib/undo/exec'
 import { isHistoryEntryValue } from '~/lib/undo/history-entry-format'
@@ -85,7 +85,7 @@ const flatten = async (seeded: Awaited<ReturnType<typeof seedFlattenableProject>
   return { outcome, history }
 }
 
-const fieldOf = (row: { value: unknown }, field: string): unknown => isLocalProjectStoredObject(row.value) ? row.value[field] : undefined
+const fieldOf = (row: { value: LocalProjectStoredValue }, field: string): unknown => isLocalProjectStoredObject(row.value) ? row.value[field] : undefined
 
 const rowsOfTrack = async (projectId: string, trackId: string) => {
   const rows = (await snapshotProjectRows(projectId)).entities
@@ -151,7 +151,7 @@ test('replaces clips with the frozen playback clips and removes every device, ke
   expect(flattened?.freeze).toBeUndefined()
 
   // Same audio clips, with the tails as clips of their own.
-  const byStart = (clips: { startSec: number }[]) => [...clips].sort((left, right) => left.startSec - right.startSec)
+  const byStart = <Item extends { startSec: number }>(clips: Item[]) => [...clips].sort((left, right) => left.startSec - right.startSec)
 
   expect(byStart(flattened?.clips ?? []).map((clip) => ({ startSec: clip.startSec, duration: clip.duration, bufferOffsetSec: clip.bufferOffsetSec, sourceAssetKey: clip.sourceAssetKey, midi: clip.midi, audioWarp: clip.audioWarp?.sourceBpm })))
     .toEqual(byStart(played).map((clip) => ({ startSec: clip.startSec, duration: clip.duration, bufferOffsetSec: clip.bufferOffsetSec, sourceAssetKey: clip.sourceAssetKey, midi: undefined, audioWarp: clip.audioWarp?.sourceBpm })))
@@ -222,7 +222,7 @@ test('the persisted entry is valid after a JSON round trip and still replays', a
   const parsed = parseJsonValue(JSON.parse(JSON.stringify(history[0])))
 
   expect(parsed !== undefined && isHistoryEntryValue(parsed, false, 1)).toBe(true)
-  expect(parsed !== undefined && isHistoryEntryValue({ ...parsed, data: { trackRef: 7 } }, false, 1)).toBe(false)
+  expect(parsed !== undefined && isHistoryEntryValue({ type: 'track-flatten', projectId: seeded.projectId, data: { trackRef: 7 } }, false, 1)).toBe(false)
 
   const replayed = JSON.parse(JSON.stringify(history[0]))
   await execUndo(replayed, depsFor(seeded.projectId, [{ id: seeded.keys.id, historyRef: seeded.keys.historyRef, name: 'Keys', volume: 0.4, clips: [], kind: 'audio', channelRole: 'track', sends: [] }]))

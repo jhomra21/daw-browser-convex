@@ -340,6 +340,9 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
       && (data.after === null || projectMidiMappingSchema.safeParse(data.after).success)
       && (data.before !== null || data.after !== null),
   },
+  'track-flatten-cloud': {
+    validate: (data) => isString(data.trackRef) && isString(data.freezeId) && Array.isArray(data.clips) && data.clips.every(isJsonObject) && isJsonObject(data.before),
+  },
   'track-flatten': {
     validate: (data) => isString(data.trackRef) && isTrackFlattenState(data.before) && isTrackFlattenState(data.after),
   },

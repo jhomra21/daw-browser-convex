@@ -8,7 +8,7 @@ import { AUDIO_EFFECT_CONTRACTS, createDefaultSynthParams } from "@daw-browser/s
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
-import { flattenTrackClips } from "../src/lib/freeze/flatten-track";
+import { flattenTrackClips, toFlattenWireClip } from "../src/lib/freeze/flatten-track";
 import { convexTrackFreezes } from "../src/lib/freeze/convex-track-freezes";
 import { readTrackFreezeFingerprints } from "./trackFreezeFingerprints";
 
@@ -105,7 +105,10 @@ const setup = async (options: { frozen?: boolean } = {}) => {
   const fingerprints = await t.run(async (ctx) => {
     const track = await ctx.db.get(keys);
 
-    return readTrackFreezeFingerprints(ctx, track ?? (() => { throw new Error("Keys is missing."); })(), render);
+    if (!track) throw new Error("Keys is missing.");
+    const { lockedInputsFingerprint, clipsFingerprint } = await readTrackFreezeFingerprints(ctx, track, render);
+
+    return { lockedInputsFingerprint, clipsFingerprint };
   });
 
   const freezeId = "freeze-keys";
@@ -141,7 +144,7 @@ const flattenInput = async (world: World, bpm = 120) => {
   const clips = flattenTrackClips({
     id: String(world.keys), name: "Keys", volume: 0.6, kind: "instrument",
     clips: rows.clips.map((row) => ({ id: String(row._id), historyRef: row.historyRef, name: row.name ?? "", color: row.color ?? "", startSec: row.startSec, duration: row.duration, midi: row.midi })),
-  }, freeze, bpm);
+  }, freeze, bpm).map(toFlattenWireClip);
 
   return { projectId, trackId: String(world.keys), freezeId: world.freezeId, clips };
 };
@@ -239,11 +242,13 @@ test("undo puts back clips, devices, automation, sidechain, freeze and asset kin
   await world.user.mutation(api.trackFreezes.unflatten, { projectId, trackId: input.trackId, before: snapshot });
   const restored = await rowsOf(world);
   const ofKeys = <Row extends { trackId?: Id<"tracks"> }>(rows: Row[]) => rows.filter((row) => row.trackId === world.keys);
-  const stripIds = (rows: object[]) => rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "_id" && key !== "_creationTime" && key !== "clipId" && key !== "trackId")));
+  const sortedRows = (rows: object[]) => rows
+    .map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "_id" && key !== "_creationTime" && key !== "clipId" && key !== "trackId" && key !== "revision")))
+    .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
 
-  expect(stripIds(ofKeys(restored.clips)).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))).toEqual(stripIds(ofKeys(before.clips)).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
-  expect(stripIds(restored.effects)).toEqual(stripIds(before.effects));
-  expect(stripIds(restored.automation)).toEqual(stripIds(before.automation));
+  expect(sortedRows(ofKeys(restored.clips))).toEqual(sortedRows(ofKeys(before.clips)));
+  expect(sortedRows(restored.effects)).toEqual(sortedRows(before.effects));
+  expect(sortedRows(restored.automation)).toEqual(sortedRows(before.automation));
   expect(restored.sidechains.map((row) => [row.sourceTrackId, row.targetTrackId, row.effectInstanceId]).sort()).toEqual(before.sidechains.map((row) => [row.sourceTrackId, row.targetTrackId, row.effectInstanceId]).sort());
   expect(restored.tracks.find((track) => track._id === world.keys)?.kind).toBe("instrument");
   expect(restored.samples.find((row) => row.assetKey === "freeze-asset-1")?.sourceKind).toBe("freeze");

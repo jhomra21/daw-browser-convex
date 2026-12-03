@@ -45,6 +45,7 @@ import type * as shareInvites from "../shareInvites.js";
 import type * as sharedChat from "../sharedChat.js";
 import type * as sharedOperationResults from "../sharedOperationResults.js";
 import type * as timeline from "../timeline.js";
+import type * as trackFlatten from "../trackFlatten.js";
 import type * as trackFreezeFingerprints from "../trackFreezeFingerprints.js";
 import type * as trackFreezeGuards from "../trackFreezeGuards.js";
 import type * as trackFreezes from "../trackFreezes.js";
@@ -97,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   sharedChat: typeof sharedChat;
   sharedOperationResults: typeof sharedOperationResults;
   timeline: typeof timeline;
+  trackFlatten: typeof trackFlatten;
   trackFreezeFingerprints: typeof trackFreezeFingerprints;
   trackFreezeGuards: typeof trackFreezeGuards;
   trackFreezes: typeof trackFreezes;

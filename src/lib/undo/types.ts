@@ -5,6 +5,8 @@ import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { MidiEditorNote } from '~/lib/midi-editor-grid'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
+import type { FlattenSnapshot } from '../../../convex/trackFlatten'
+import type { FlattenWireClip } from '~/lib/freeze/flatten-track'
 import type { LocalProjectEntityRow } from '~/lib/local-project-db'
 
 export type TrackRef = string
@@ -186,6 +188,13 @@ export type TrackFlattenHistoryEntry = {
   type: 'track-flatten'
   projectId: string
   data: { trackRef: TrackRef; before: TrackFlattenState; after: TrackFlattenState }
+}
+
+// A cloud Flatten: the server returns what it removed, and undo hands that back to it. A redo flattens again with the same clips.
+export type TrackFlattenCloudHistoryEntry = {
+  type: 'track-flatten-cloud'
+  projectId: string
+  data: { trackRef: TrackRef; freezeId: string; clips: FlattenWireClip[]; before: FlattenSnapshot }
 }
 
 export type HistoryEntry =
@@ -420,6 +429,7 @@ export type HistoryEntry =
   | MidiMappingHistoryEntry
   | TrackFreezeHistoryEntry
   | TrackFlattenHistoryEntry
+  | TrackFlattenCloudHistoryEntry
 
 export type MergeKey = string
 

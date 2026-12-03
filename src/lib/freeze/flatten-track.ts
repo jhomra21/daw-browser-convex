@@ -1,7 +1,7 @@
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
-import type { Clip, Track } from '@daw-browser/timeline-core/types'
+import type { AudioWarp, Clip, Track } from '@daw-browser/timeline-core/types'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
-import { buildTrackFlattenHistoryEntry } from '~/lib/undo/builders'
+import { buildTrackFlattenCloudHistoryEntry, buildTrackFlattenHistoryEntry } from '~/lib/undo/builders'
 import { getTrackHistoryRef } from '~/lib/undo/refs'
 import type { HistoryEntry } from '~/lib/undo/types'
 import { deriveFrozenTrackClips } from './apply-track-freezes'
@@ -38,6 +38,13 @@ export const flattenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bp
   deriveFrozenTrackClips(track, freeze, bpm).map((clip) => ({ ...clip, audioWarp: { enabled: true, mode: 'stretch', sourceBpm: freeze.renderedBpm } }))
 )
 
+/** The fields of a flattened clip the server stores: it reads the source's length, rate and channels from the asset itself. */
+export type FlattenWireClip = Pick<Clip, 'id' | 'name' | 'color' | 'startSec' | 'duration' | 'historyRef' | 'leftPadSec' | 'bufferOffsetSec' | 'fades'> & { sourceAssetKey: string; audioWarp: AudioWarp }
+
+export const toFlattenWireClip = ({ id, historyRef, name, color, startSec, duration, leftPadSec, bufferOffsetSec, sourceAssetKey, audioWarp, fades }: Clip): FlattenWireClip => ({
+  id, historyRef, name, color, startSec, duration, leftPadSec, bufferOffsetSec, sourceAssetKey: sourceAssetKey ?? '', audioWarp: audioWarp ?? { enabled: false, mode: 'stretch' as const }, fades,
+})
+
 const refused = (reason: FlattenRefusal): FlattenOutcome => ({ type: 'refused', reason, message: flattenRefusalMessage(reason) })
 
 /**
@@ -61,7 +68,10 @@ export const flattenTrack = async (input: {
 
   try {
     if (input.project.kind === 'cloud') {
-      await input.project.port.flatten({ trackId: track.id, freezeId: freeze.id, clips: flattenTrackClips(frozenTrack, freeze, input.bpm) })
+      const clips = flattenTrackClips(frozenTrack, freeze, input.bpm).map(toFlattenWireClip)
+      const { before } = await input.project.port.flatten({ trackId: track.id, freezeId: freeze.id, clips })
+
+      input.pushHistory(buildTrackFlattenCloudHistoryEntry({ projectId: input.projectId, trackRef: getTrackHistoryRef(track), freezeId: freeze.id, clips, before }))
 
       return { type: 'flattened' }
     }

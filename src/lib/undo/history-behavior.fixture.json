@@ -203,6 +203,12 @@
       "redo",
       "The track's devices changed since this freeze was rendered. Freeze the track again."
     ],
+    "track-flatten-cloud": [
+      "undo",
+      "Track not found for track-flatten-cloud history entry",
+      "redo",
+      "Track not found for track-flatten-cloud history entry"
+    ],
     "track-flatten": [
       "undo",
       "ok",
@@ -237,6 +243,7 @@
     "automation-envelope-change": 2,
     "midi-mapping-change": 2,
     "track-freeze-change": 2,
+    "track-flatten-cloud": 2,
     "track-flatten": 2,
     "effect-params other instance": 2
   },

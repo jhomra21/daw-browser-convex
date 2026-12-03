@@ -16,6 +16,8 @@ export type {
 
 export { projectMidiMappingFromDraft } from './midi-mappings'
 
+export { planLegacyMidiMappingMigration } from './midi-mapping-migration'
+
 export {
   normalizeControlMidiActionV1,
   resolveControlMidiActionV1,

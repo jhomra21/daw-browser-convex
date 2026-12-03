@@ -32,10 +32,11 @@ export const flattenRefusalMessage = (reason: FlattenRefusal) => {
 
 /**
  * The audio clips a Flatten leaves on the track: exactly what the frozen track plays at this tempo, tails as clips of their own.
- * Their stretch is on only when the tempo differs from the freeze tempo, and always names the freeze tempo as the source tempo, so
- * the user can warp them again. A stretch switched on at the freeze tempo itself froze the page in the browser E2E, so it stays off there.
+ * Their stretch is always on and names the freeze tempo as the source tempo, so the clips follow later tempo changes the way a
+ * warped clip does in Live.
  */
-export const flattenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bpm: number): Clip[] => deriveFrozenTrackClips(track, freeze, bpm)
+export const flattenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bpm: number): Clip[] =>
+  deriveFrozenTrackClips(track, freeze, bpm).map((clip) => ({ ...clip, audioWarp: { enabled: true, mode: 'stretch', sourceBpm: freeze.renderedBpm } }))
 
 /** The fields of a flattened clip the server stores: it reads the source's length, rate and channels from the asset itself. */
 export type FlattenWireClip = Pick<Clip, 'id' | 'name' | 'color' | 'startSec' | 'duration' | 'historyRef' | 'leftPadSec' | 'bufferOffsetSec' | 'fades'> & { sourceAssetKey: string; audioWarp: AudioWarp }

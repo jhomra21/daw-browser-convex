@@ -1,8 +1,11 @@
 // How the clips a Flatten writes could differ from what the frozen track plays, and the case that catches each.
 import { describe, expect, it } from 'bun:test'
+import type { Clip } from '~/types/timeline'
 import { deriveFrozenTrackClips, freezeTailClipId } from './apply-track-freezes'
 import { flattenRefusal, flattenRefusalMessage, flattenTrackClips } from './flatten-track'
 import { makeFreeze, makeMidiClip, makeTrack, RENDERED_BPM } from './freeze-test-fixtures'
+
+const withoutWarp = (clips: Clip[]) => clips.map((clip) => ({ ...clip, audioWarp: undefined }))
 
 const track = (clips = [makeMidiClip('c1', 2, 4)]) => makeTrack('t1', clips)
 
@@ -11,7 +14,7 @@ describe('flattened clips', () => {
     const flattened = flattenTrackClips(track(), makeFreeze(), RENDERED_BPM)
     const played = deriveFrozenTrackClips(track(), makeFreeze(), RENDERED_BPM)
 
-    expect(flattened).toEqual(played)
+    expect(withoutWarp(flattened)).toEqual(withoutWarp(played))
     expect(flattened.map((clip) => clip.id)).toEqual(['c1', freezeTailClipId('c1')])
   })
 
@@ -19,10 +22,10 @@ describe('flattened clips', () => {
     expect(flattenTrackClips(track(), makeFreeze(), 90)).toEqual(deriveFrozenTrackClips(track(), makeFreeze(), 90))
   })
 
-  it('name the freeze tempo as their source tempo, and stretch only when the project is at another tempo', () => {
-    for (const clip of flattenTrackClips(track(), makeFreeze(), RENDERED_BPM)) expect(clip.audioWarp).toEqual({ enabled: false, mode: 'stretch', sourceBpm: RENDERED_BPM })
-
-    for (const clip of flattenTrackClips(track(), makeFreeze(), 90)) expect(clip.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: RENDERED_BPM })
+  it('keep stretch on at every tempo, with the freeze tempo as their source tempo', () => {
+    for (const bpm of [RENDERED_BPM, 90]) {
+      for (const clip of flattenTrackClips(track(), makeFreeze(), bpm)) expect(clip.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: RENDERED_BPM })
+    }
   })
 
   it('carry no MIDI, gain or device state', () => {

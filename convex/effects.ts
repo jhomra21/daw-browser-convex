@@ -28,6 +28,7 @@ import {
   isJsonObject,
   isJsonString,
   type AudioEffectKind,
+  type ArpeggiatorParams,
   type InstrumentKind,
   type JsonValue,
 } from "@daw-browser/shared";
@@ -237,13 +238,9 @@ const effectWriteOutcome = (result: EffectRowWriteResult): EffectWriteOutcome =>
   result.status === 'invalid' ? { status: 'invalid' } : { status: 'applied', effectId: result.effectId, revision: result.revision }
 )
 
-const sanitizeArpParams = (params: {
-  enabled: boolean
-  pattern: 'up' | 'down' | 'updown' | 'random'
-  rate: '1/4' | '1/8' | '1/16' | '1/32'
-  octaves: number
-  gate: number
-  hold: boolean
+const sanitizeArpParams = (params: Partial<ArpeggiatorParams> & Pick<ArpeggiatorParams, 'enabled' | 'gate' | 'hold'> & {
+  pattern?: ArpeggiatorParams['pattern'] | 'random'
+  octaves?: number
 }) => normalizeArpeggiatorParams(params)
 
 const isAudioEffectPersistenceType = (type: SharedAudioEffectType): type is AudioEffectKind => isAudioEffectKind(type)

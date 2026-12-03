@@ -1861,21 +1861,72 @@ export const AUDIO_EFFECT_CONTRACTS = {
   spectrum: { kind: 'spectrum', masterKind: 'master-spectrum', createDefaultParams: () => ({ version: 1, state: createDefaultSpectrumParams() }), normalizeParams: normalizeSpectrumParamsEnvelope, serializeParams: (params: SpectrumParamsEnvelope) => JSON.stringify(normalizeSpectrumParamsEnvelope(params)) },
 } satisfies AudioEffectContractByKind
 
-export const normalizeArpeggiatorParams = (params: {
+export const ARPEGGIATOR_PATTERNS = [
+  'up', 'down', 'updown', 'downup', 'up-and-down', 'down-and-up', 'converge', 'diverge',
+  'con-and-diverge', 'pinky-up', 'pinky-updown', 'thumb-up', 'thumb-updown',
+  'play-order', 'chord-trigger', 'random', 'random-other', 'random-once',
+] as const
+
+export const ARPEGGIATOR_RATES = [
+  '1/1', '1/1d', '1/1t', '1/2', '1/2d', '1/2t', '1/4', '1/4d', '1/4t',
+  '1/8', '1/8d', '1/8t', '1/16', '1/16d', '1/16t', '1/32', '1/32d', '1/32t',
+  '1/64', '1/64d', '1/64t',
+] as const
+
+export type ArpeggiatorPattern = typeof ARPEGGIATOR_PATTERNS[number]
+
+export type ArpeggiatorRate = typeof ARPEGGIATOR_RATES[number]
+
+export type ArpeggiatorParams = {
   enabled: boolean
-  pattern: 'up' | 'down' | 'updown' | 'random'
-  rate: '1/4' | '1/8' | '1/16' | '1/32'
-  octaves: number
+  pattern: ArpeggiatorPattern
+  rate: ArpeggiatorRate
+  rateMode?: 'sync' | 'free'
+  freeMs?: number
+  distance?: number
+  steps?: number
+  patternOffset?: number
   gate: number
   hold: boolean
-}) => ({
-  enabled: params.enabled,
-  pattern: params.pattern,
-  rate: params.rate,
-  octaves: clamp(Math.round(params.octaves) || 1, 1, 4),
-  gate: clamp(Math.round(params.gate * 100) / 100 || 0.8, 0.1, 1),
-  hold: params.hold,
-})
+  retrigger?: 'off' | 'note' | 'beat'
+  interval?: number
+  repeats?: number | null
+  velocityEnabled?: boolean
+  velocityDecay?: number
+  velocityTarget?: number
+  octaves?: number
+}
+
+export type NormalizedArpeggiatorParams = Omit<Required<ArpeggiatorParams>, 'octaves'>
+
+export function normalizeArpeggiatorParams(params: Partial<ArpeggiatorParams> & {
+  octaves?: number
+  pattern?: ArpeggiatorPattern | 'random'
+  rate?: ArpeggiatorRate
+}): NormalizedArpeggiatorParams {
+  const distance = params.distance ?? 12
+  const steps = params.steps ?? Math.max(0, (params.octaves ?? 1) - 1)
+  const pattern = params.pattern === 'random' ? 'random-once' : params.pattern ?? 'up'
+
+  return {
+    enabled: params.enabled ?? true,
+    pattern,
+    rate: params.rate ?? '1/16',
+    rateMode: params.rateMode ?? 'sync',
+    freeMs: clamp(params.freeMs ?? 125, 1, 10000),
+    distance: clamp(Math.round(distance), -48, 48),
+    steps: clamp(Math.round(steps), 0, 32),
+    patternOffset: Math.round(params.patternOffset ?? 0),
+    gate: clamp(Math.round((params.gate ?? 0.8) * 100) / 100, 0.01, 2),
+    hold: params.hold ?? false,
+    retrigger: params.retrigger ?? 'off',
+    interval: clamp(params.interval ?? 1, 0.25, 16),
+    repeats: params.repeats ?? null,
+    velocityEnabled: params.velocityEnabled ?? false,
+    velocityDecay: clamp(params.velocityDecay ?? 0, 0, 32),
+    velocityTarget: clamp(params.velocityTarget ?? 0, 0, 1),
+  }
+}
 
 export function normalizeAudioEffectOrder(order: readonly JsonValue[], enabled: readonly AudioEffectKind[]): AudioEffectKind[] {
   const enabledSet = new Set(enabled)
@@ -1966,29 +2017,26 @@ export function areAudioEffectInstanceOrdersEqual(
   ))
 }
 
-export type ArpeggiatorPattern = 'up' | 'down' | 'updown' | 'random'
-
-export type ArpeggiatorRate = '1/4' | '1/8' | '1/16' | '1/32'
-
-export type ArpeggiatorParams = {
-  enabled: boolean
-  pattern: ArpeggiatorPattern
-  rate: ArpeggiatorRate
-  octaves: number
-  gate: number
-  hold: boolean
-}
-
 export type ArpParams = ArpeggiatorParams
 
-export function createDefaultArpeggiatorParams(): ArpeggiatorParams {
+export function createDefaultArpeggiatorParams(): NormalizedArpeggiatorParams {
   return {
     enabled: true,
     pattern: 'up',
     rate: '1/16',
-    octaves: 1,
+    rateMode: 'sync',
+    freeMs: 125,
+    distance: 12,
+    steps: 0,
+    patternOffset: 0,
     gate: 0.8,
     hold: false,
+    retrigger: 'off',
+    interval: 1,
+    repeats: null,
+    velocityEnabled: false,
+    velocityDecay: 0,
+    velocityTarget: 0,
   }
 }
 

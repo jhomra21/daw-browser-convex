@@ -257,19 +257,21 @@ export function useTimelineMidiOverlay(
   // The channel each hardware note came in on, for the member channel's expression to forget when the note ends.
   const hardwareNoteChannels = new Map<number, { sourceId: string; channel: number }>()
 
-  const liveArpeggiator = createLiveMidiArpeggiator<LiveBackendHandle>({
+  const createTrackArpeggiator = (trackId: () => string | undefined) => createLiveMidiArpeggiator<LiveBackendHandle>({
     ...liveNoteBackend,
     clock: liveClock,
     getConfig: () => {
-      const trackId = resolveTargetTrackId()
+      const targetId = trackId()
 
       return {
-        trackId,
-        params: trackId ? options.audioEngine.instruments.getTrackArpeggiator(trackId) : undefined,
+        trackId: targetId,
+        params: targetId ? options.audioEngine.instruments.getTrackArpeggiator(targetId) : undefined,
         bpm: options.bpm(),
       }
     },
   })
+
+  const liveArpeggiator = createTrackArpeggiator(resolveTargetTrackId)
 
   const stopLiveNote = (pitch: number, force = false) => {
     try {
@@ -302,15 +304,7 @@ export function useTimelineMidiOverlay(
     try {
       if (!isPlayableMidiTrack(trackIndex().trackById.get(trackId))) return
 
-      const auditionArpeggiator = createLiveMidiArpeggiator<LiveBackendHandle>({
-        ...liveNoteBackend,
-        clock: liveClock,
-        getConfig: () => ({
-          trackId,
-          params: options.audioEngine.instruments.getTrackArpeggiator(trackId),
-          bpm: options.bpm(),
-        }),
-      })
+      const auditionArpeggiator = createTrackArpeggiator(() => trackId)
 
       stopLiveNote(pitch, true)
 

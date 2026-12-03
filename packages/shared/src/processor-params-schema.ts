@@ -265,8 +265,12 @@ const drumRack = z.object({
 }).strict()
 
 export const arpeggiatorParamsSchema = z.object({
-  enabled: z.boolean(), pattern: z.enum(['up', 'down', 'updown', 'random']),
-  rate: z.enum(['1/4', '1/8', '1/16', '1/32']), octaves: finiteNumber, gate: finiteNumber, hold: z.boolean(),
+  enabled: z.boolean(), pattern: z.enum(['up', 'down', 'updown', 'downup', 'up-and-down', 'down-and-up', 'converge', 'diverge', 'con-and-diverge', 'pinky-up', 'pinky-updown', 'thumb-up', 'thumb-updown', 'play-order', 'chord-trigger', 'random', 'random-other', 'random-once']),
+  rate: z.enum(['1/1', '1/1d', '1/1t', '1/2', '1/2d', '1/2t', '1/4', '1/4d', '1/4t', '1/8', '1/8d', '1/8t', '1/16', '1/16d', '1/16t', '1/32', '1/32d', '1/32t', '1/64', '1/64d', '1/64t']),
+  rateMode: z.enum(['sync', 'free']).optional(), freeMs: finiteNumber.optional(), distance: finiteNumber.optional(), steps: finiteNumber.optional(),
+  patternOffset: finiteNumber.optional(), gate: finiteNumber, hold: z.boolean(), retrigger: z.enum(['off', 'note', 'beat']).optional(),
+  interval: finiteNumber.optional(), repeats: finiteNumber.nullable().optional(), velocityEnabled: z.boolean().optional(), velocityDecay: finiteNumber.optional(), velocityTarget: finiteNumber.optional(),
+  octaves: finiteNumber.optional(),
 }).strict()
 
 export const audioEffectAddPayloadSchema = z.discriminatedUnion('effectKind', [

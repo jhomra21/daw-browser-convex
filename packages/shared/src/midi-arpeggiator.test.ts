@@ -3,15 +3,18 @@ import { describe, expect, test } from 'bun:test'
 import {
   arpeggiateClipNotes,
   arpeggiatorParamsEqual,
+  arpeggiatorStepBeats,
+  arpeggiatorStepSeconds,
   arpeggiatorSequence,
   arpeggiatorSteps,
 } from './midi-arpeggiator'
+import { ARPEGGIATOR_PATTERNS, ARPEGGIATOR_RATES, createDefaultArpeggiatorParams } from './effects-params'
 
 const params = {
+  ...createDefaultArpeggiatorParams(),
   enabled: true,
   pattern: 'up' as const,
   rate: '1/8' as const,
-  octaves: 1,
   gate: 0.5,
   hold: true,
 }
@@ -33,7 +36,7 @@ describe('arpeggiatorSequence', () => {
   const held = [{ pitch: 67, velocity: 1 }, { pitch: 60, velocity: 1 }, { pitch: 64, velocity: 1 }]
 
   test('keeps the up, down and updown orders over octaves, whatever the press order', () => {
-    const two = { ...params, octaves: 2 }
+    const two = { ...params, steps: 1 }
     expect(pitches(arpeggiatorSequence(held, { ...two, pattern: 'up' }))).toEqual([60, 64, 67, 72, 76, 79])
     expect(pitches(arpeggiatorSequence(held, { ...two, pattern: 'down' }))).toEqual([79, 76, 72, 67, 64, 60])
     expect(pitches(arpeggiatorSequence(held, { ...two, pattern: 'updown' }))).toEqual([60, 64, 67, 72, 76, 79, 76, 72, 67, 64, 60])
@@ -41,15 +44,80 @@ describe('arpeggiatorSequence', () => {
   })
 
   test('random is a deterministic shuffle of the up sequence', () => {
-    const random = { ...params, pattern: 'random' as const, octaves: 2 }
+    const random = { ...params, pattern: 'random-once' as const, steps: 1 }
     const first = pitches(arpeggiatorSequence(held, random))
     expect(first).toEqual(pitches(arpeggiatorSequence(held.toReversed(), random)))
     expect(first.toSorted((left, right) => left - right)).toEqual([60, 64, 67, 72, 76, 79])
   })
 
+  test('single notes repeat once and two-note variants keep finite non-empty cycles', () => {
+    for (const pattern of ARPEGGIATOR_PATTERNS) {
+      expect(pitches(arpeggiatorSequence([{ pitch: 60, velocity: 1 }], { pattern })), pattern).toEqual([60])
+      expect(arpeggiatorSequence([{ pitch: 60, velocity: 1 }, { pitch: 62, velocity: 1 }], { pattern }).length, pattern).toBeGreaterThan(0)
+    }
+  })
+
   test('carries each source velocity to its octave copies and merges equal pitches to the loudest', () => {
-    const sequence = arpeggiatorSequence([...chord, { pitch: 60, velocity: 0.9 }], { ...params, octaves: 2 })
+    const sequence = arpeggiatorSequence([...chord, { pitch: 60, velocity: 0.9 }], { ...params, steps: 1 })
     expect(sequence.map((entry) => [entry.pitch, entry.velocity])).toEqual([[60, 0.9], [64, 1], [67, 0.2], [72, 0.9], [76, 1], [79, 0.2]])
+  })
+
+  test('has exact golden index lists for every style with 3, 4 and 5 notes', () => {
+    const expected = {
+      3: [[0, 1, 2], [2, 1, 0], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2], [0, 1, 2, 2, 1, 0], [2, 1, 0, 0, 1, 2], [0, 2, 1], [1, 2, 0], [0, 2, 1, 2], [0, 2, 1, 2], [0, 2, 1, 2], [0, 1, 0, 2], [0, 1, 0, 2], [0, 1, 2], [0, 1, 2], [1, 2, 0], [1, 2, 0], [1, 2, 0]],
+      4: [[0, 1, 2, 3], [3, 2, 1, 0], [0, 1, 2, 3, 2, 1, 0], [3, 2, 1, 0, 1, 2, 3], [0, 1, 2, 3, 3, 2, 1, 0], [3, 2, 1, 0, 0, 1, 2, 3], [0, 3, 1, 2], [2, 1, 3, 0], [0, 3, 1, 2, 1, 3], [0, 3, 1, 3, 2, 3], [0, 3, 1, 3, 2, 3, 1, 3], [0, 1, 0, 2, 0, 3], [0, 1, 0, 2, 0, 3, 0, 2], [0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2, 3]],
+      5: [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0], [0, 1, 2, 3, 4, 3, 2, 1, 0], [4, 3, 2, 1, 0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 4, 3, 2, 1, 0], [4, 3, 2, 1, 0, 0, 1, 2, 3, 4], [0, 4, 1, 3, 2], [2, 3, 1, 4, 0], [0, 4, 1, 3, 2, 3, 1, 4], [0, 4, 1, 4, 2, 4, 3, 4], [0, 4, 1, 4, 2, 4, 3, 4, 2, 4, 1, 4], [0, 1, 0, 2, 0, 3, 0, 4], [0, 1, 0, 2, 0, 3, 0, 4, 0, 3, 0, 2], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4]],
+    } satisfies Record<number, readonly number[][]>
+
+    const expectedByCount = new Map([[3, expected[3]], [4, expected[4]], [5, expected[5]]])
+
+    for (const count of [3, 4, 5]) {
+      const source = Array.from({ length: count }, (_, index) => ({ pitch: 60 + index * 2, velocity: 1 }))
+      const styleOrders = expectedByCount.get(count)
+
+      if (!styleOrders) throw new Error(`Missing ${count}-note arp style fixtures.`)
+
+      for (const [index, pattern] of ARPEGGIATOR_PATTERNS.entries()) {
+        const indices = pitches(arpeggiatorSequence(source, { pattern, distance: 12, steps: 0, patternOffset: 0 }))
+          .map((pitch) => source.findIndex((note) => note.pitch === pitch))
+
+        const expectedOrder = styleOrders[index]
+
+        if (!expectedOrder) throw new Error(`Missing ${count}-note fixture for ${pattern}.`)
+
+        expect(indices, `${count} notes, ${pattern}`).toEqual(expectedOrder)
+      }
+    }
+  })
+})
+
+describe('rate, gate and step modifiers', () => {
+  test('synced divisions and free rate have exact step durations at 60-200 bpm', () => {
+    for (const rate of ARPEGGIATOR_RATES) {
+      const params = { rate, rateMode: 'sync' as const, freeMs: 125 }
+
+      for (const bpm of [60, 90, 120, 200]) {
+        const expectedSeconds = arpeggiatorStepBeats(rate) * 60 / bpm
+        expect(Math.abs(arpeggiatorStepSeconds(params, bpm) - expectedSeconds) * 48_000).toBeLessThanOrEqual(1)
+      }
+    }
+
+    expect(arpeggiatorStepSeconds({ rate: '1/16', rateMode: 'free', freeMs: 37.5 }, 120)).toBe(0.0375)
+  })
+
+  test('Gate overlaps up to 200%, repeats stop after one cycle, and velocity decays per step', () => {
+    const overlapping = arpeggiatorSteps(chord, { ...quarter, gate: 2 }, 0, 2)
+    expect(overlapping[0]?.length).toBe(2)
+    const once = arpeggiatorSteps(chord, { ...quarter, repeats: 1 }, 0, 6)
+    expect(pitches(once)).toEqual([60, 64, 67])
+    const delayedOnce = arpeggiatorSteps(chord, { ...quarter, repeats: 1 }, 4, 10, 120, 0, 4)
+    expect(pitches(delayedOnce)).toEqual([64, 67, 60])
+
+    const ramp = arpeggiatorSteps(chord.slice(0, 1), {
+      ...quarter, velocityEnabled: true, velocityDecay: 2, velocityTarget: 0.2,
+    }, 0, 4)
+
+    expect(ramp.map((step) => step.velocity)).toEqual([0.5, 0.35, 0.2, 0.2])
   })
 })
 
@@ -72,8 +140,8 @@ describe('arpeggiatorSteps', () => {
   })
 
   test('consecutive ranges equal one range, so stepping in slices never restarts the pattern', () => {
-    const whole = arpeggiatorSteps(chord, { ...params, pattern: 'updown', octaves: 2 }, 0, 9)
-    const sliced = [[0, 0.3], [0.3, 2.2], [2.2, 2.2], [2.2, 9]].flatMap(([from, to]) => arpeggiatorSteps(chord, { ...params, pattern: 'updown', octaves: 2 }, from, to))
+    const whole = arpeggiatorSteps(chord, { ...params, pattern: 'updown', steps: 1 }, 0, 9)
+    const sliced = [[0, 0.3], [0.3, 2.2], [2.2, 2.2], [2.2, 9]].flatMap(([from, to]) => arpeggiatorSteps(chord, { ...params, pattern: 'updown', steps: 1 }, from, to))
     expect(sliced).toEqual(whole)
   })
 

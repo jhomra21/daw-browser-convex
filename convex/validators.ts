@@ -237,11 +237,22 @@ export const automationPointValidator = v.object({
 
 export const arpeggiatorParamsValidator = v.object({
   enabled: v.boolean(),
-  pattern: v.union(v.literal("up"), v.literal("down"), v.literal("updown"), v.literal("random")),
-  rate: v.union(v.literal("1/4"), v.literal("1/8"), v.literal("1/16"), v.literal("1/32")),
-  octaves: v.number(),
+  pattern: v.union(v.literal("up"), v.literal("down"), v.literal("updown"), v.literal("downup"), v.literal("up-and-down"), v.literal("down-and-up"), v.literal("converge"), v.literal("diverge"), v.literal("con-and-diverge"), v.literal("pinky-up"), v.literal("pinky-updown"), v.literal("thumb-up"), v.literal("thumb-updown"), v.literal("play-order"), v.literal("chord-trigger"), v.literal("random"), v.literal("random-other"), v.literal("random-once")),
+  rate: v.union(v.literal("1/1"), v.literal("1/1d"), v.literal("1/1t"), v.literal("1/2"), v.literal("1/2d"), v.literal("1/2t"), v.literal("1/4"), v.literal("1/4d"), v.literal("1/4t"), v.literal("1/8"), v.literal("1/8d"), v.literal("1/8t"), v.literal("1/16"), v.literal("1/16d"), v.literal("1/16t"), v.literal("1/32"), v.literal("1/32d"), v.literal("1/32t"), v.literal("1/64"), v.literal("1/64d"), v.literal("1/64t")),
+  rateMode: v.optional(v.union(v.literal("sync"), v.literal("free"))),
+  freeMs: v.optional(v.number()),
+  distance: v.optional(v.number()),
+  steps: v.optional(v.number()),
+  patternOffset: v.optional(v.number()),
   gate: v.number(),
   hold: v.boolean(),
+  retrigger: v.optional(v.union(v.literal("off"), v.literal("note"), v.literal("beat"))),
+  interval: v.optional(v.number()),
+  repeats: v.optional(v.union(v.number(), v.null())),
+  velocityEnabled: v.optional(v.boolean()),
+  velocityDecay: v.optional(v.number()),
+  velocityTarget: v.optional(v.number()),
+  octaves: v.optional(v.number()),
 });
 
 export type SendTap = Infer<typeof sendTapValidator>;

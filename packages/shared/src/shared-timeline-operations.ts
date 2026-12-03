@@ -637,11 +637,17 @@ const readDelayParams = (value: JsonValue): DelayParams | null => {
 const readSynthParams = (value: JsonValue): SynthParams | null => parseStrictSynthParams(value) ?? null
 
 const readArpPattern = (value: JsonValue): ArpeggiatorParams['pattern'] | null => (
-  value === 'up' || value === 'down' || value === 'updown' || value === 'random' ? value : null
+  value === 'up' || value === 'down' || value === 'updown' || value === 'downup' || value === 'up-and-down'
+    || value === 'down-and-up' || value === 'converge' || value === 'diverge' || value === 'con-and-diverge'
+    || value === 'pinky-up' || value === 'pinky-updown' || value === 'thumb-up' || value === 'thumb-updown'
+    || value === 'play-order' || value === 'chord-trigger' || value === 'random' || value === 'random-other' || value === 'random-once' ? value : null
 )
 
 const readArpRate = (value: JsonValue): ArpeggiatorParams['rate'] | null => (
-  value === '1/4' || value === '1/8' || value === '1/16' || value === '1/32' ? value : null
+  value === '1/1' || value === '1/1d' || value === '1/1t' || value === '1/2' || value === '1/2d' || value === '1/2t'
+    || value === '1/4' || value === '1/4d' || value === '1/4t' || value === '1/8' || value === '1/8d' || value === '1/8t'
+    || value === '1/16' || value === '1/16d' || value === '1/16t' || value === '1/32' || value === '1/32d' || value === '1/32t'
+    || value === '1/64' || value === '1/64d' || value === '1/64t' ? value : null
 )
 
 const readArpeggiatorParams = (value: JsonValue): ArpeggiatorParams | null => {
@@ -649,9 +655,19 @@ const readArpeggiatorParams = (value: JsonValue): ArpeggiatorParams | null => {
   const pattern = readArpPattern(value.pattern)
   const rate = readArpRate(value.rate)
 
-  if (!pattern || !rate || !isJsonBoolean(value.enabled) || !isJsonNumber(value.octaves) || !isJsonNumber(value.gate) || !isJsonBoolean(value.hold)) return null
+  if (!pattern || !rate || !isJsonBoolean(value.enabled) || !isJsonNumber(value.distance) || !isJsonNumber(value.steps)
+    || !isJsonNumber(value.patternOffset) || !isJsonNumber(value.freeMs) || !isJsonNumber(value.gate) || !isJsonBoolean(value.hold)
+    || !isJsonBoolean(value.velocityEnabled) || !isJsonNumber(value.velocityDecay) || !isJsonNumber(value.velocityTarget)
+    || !isJsonNumber(value.interval) || !(value.repeats === null || isJsonNumber(value.repeats))
+    || (value.rateMode !== 'sync' && value.rateMode !== 'free')
+    || (value.retrigger !== 'off' && value.retrigger !== 'note' && value.retrigger !== 'beat')) return null
 
-  return { enabled: value.enabled, pattern, rate, octaves: value.octaves, gate: value.gate, hold: value.hold }
+  return {
+    enabled: value.enabled, pattern, rate, rateMode: value.rateMode, freeMs: value.freeMs, distance: value.distance,
+    steps: value.steps, patternOffset: value.patternOffset, gate: value.gate, hold: value.hold, retrigger: value.retrigger,
+    interval: value.interval, repeats: value.repeats, velocityEnabled: value.velocityEnabled,
+    velocityDecay: value.velocityDecay, velocityTarget: value.velocityTarget,
+  }
 }
 
 const readTrackIdTargets = (payload: JsonValue) => isJsonObject(payload) && isJsonString(payload.trackId)

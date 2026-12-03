@@ -17,7 +17,7 @@ export const INSTRUMENT_PARAMS_VERSION: Readonly<Record<VersionedInstrumentKind,
   sampler: 4,
   'drum-rack': 5,
   granular: 3,
-  arpeggiator: 1,
+  arpeggiator: 2,
 }
 
 export type InstrumentParamsVersioning = ParamsVersioning<VersionedInstrumentKind>
@@ -30,6 +30,28 @@ export const INSTRUMENT_PARAMS_VERSIONING: InstrumentParamsVersioning = {
     sampler: { 1: migrateSamplerParamsV1, 2: migrateSamplerParamsV2, 3: migrateSamplerParamsV3 },
     'drum-rack': { 1: migrateDrumRackParamsV1, 2: migrateDrumRackParamsV2, 3: migrateDrumRackParamsV3, 4: migrateDrumRackParamsV4 },
     synth: { 1: migrateSynthParamsV1, 2: migrateSynthParamsV2, 3: migrateSynthParamsV3, 4: migrateSynthParamsV4, 5: migrateSynthParamsV5, 6: migrateSynthParamsV6 },
+    arpeggiator: {
+      1: (params) => {
+        if (!isJsonObject(params)) return params
+        const { octaves, ...current } = params
+
+        return {
+          ...current,
+          pattern: current.pattern === 'random' ? 'random-once' : current.pattern,
+          rateMode: 'sync',
+          freeMs: 125,
+          distance: 12,
+          steps: isJsonNumber(octaves) ? Math.max(0, octaves - 1) : 0,
+          patternOffset: 0,
+          retrigger: 'off',
+          interval: 1,
+          repeats: null,
+          velocityEnabled: false,
+          velocityDecay: 0,
+          velocityTarget: 0,
+        }
+      },
+    },
   },
   // Lanes of the old Q (the id stays 'filter.q', it now carries Resonance) move to the knob with the same peak.
   parameterValues: {

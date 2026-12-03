@@ -4,22 +4,26 @@ import {
   type LiveMidiArpeggiatorRelease,
   type LiveMidiArpeggiatorScheduler,
 } from './live-midi-arpeggiator'
+import { normalizeArpeggiatorParams, type ArpeggiatorParams } from '@daw-browser/shared'
 
 const params = (overrides: Partial<{
   enabled: boolean
-  pattern: 'up' | 'down' | 'updown' | 'random'
+  pattern: ArpeggiatorParams['pattern'] | 'random'
   rate: '1/4' | '1/8' | '1/16' | '1/32'
-  octaves: number
+  steps: number
   gate: number
   hold: boolean
 }> = {}) => ({
+  ...normalizeArpeggiatorParams({
   enabled: true,
   pattern: 'up' as const,
   rate: '1/4' as const,
-  octaves: 1,
   gate: 0.5,
   hold: true,
   ...overrides,
+  distance: 12,
+  steps: overrides.steps ?? 0,
+  }),
 })
 
 type HarnessOptions = {
@@ -112,7 +116,7 @@ const createHarness = (initialParams = params(), harnessOptions: HarnessOptions 
 
 describe('live MIDI arpeggiator', () => {
   test('sequences held notes with rate, octave, pattern, and gate timing', () => {
-    const harness = createHarness(params({ octaves: 2, rate: '1/8', gate: 0.5 }))
+    const harness = createHarness(params({ steps: 1, rate: '1/8', gate: 0.5 }))
     const first = harness.arp.noteOn(60, 0.7)
     harness.arp.noteOn(64, 0.9)
     expect(first).toBe(1)
@@ -238,8 +242,8 @@ describe('live MIDI arpeggiator', () => {
   })
 
   test('covers directional, random, octave, and rate sequencing', () => {
-    for (const pattern of ['up', 'down', 'updown', 'random'] as const) {
-      const harness = createHarness(params({ pattern, octaves: 2, rate: '1/16', gate: 1 }))
+    for (const pattern of ['up', 'down', 'updown', 'random-once'] as const) {
+      const harness = createHarness(params({ pattern, steps: 1, rate: '1/16', gate: 1 }))
       harness.arp.noteOn(64, 1)
       harness.arp.noteOn(60, 1)
       harness.advance(0)

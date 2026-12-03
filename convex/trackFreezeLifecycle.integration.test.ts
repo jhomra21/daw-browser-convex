@@ -223,7 +223,8 @@ test("commit-publishes-one-project-edit: frozen row, windows, clip windows, revi
 
   const after = await snapshot(world);
   expect(after.revision).toBe((before.revision ?? 0) + 1);
-  expect(after.freezes[0]).toMatchObject({ state: "frozen", leaseExpiresAt: undefined, renderedBpm: 120, segments: [{ assetKey: "freeze-asset-1" }], windows: [{ id: "w-1" }, { id: "w-2" }] });
+  expect(after.freezes[0]?.leaseExpiresAt).toBeUndefined();
+  expect(after.freezes[0]).toMatchObject({ state: "frozen", renderedBpm: 120, segments: [{ assetKey: "freeze-asset-1" }], windows: [{ id: "w-1" }, { id: "w-2" }] });
   expect(after.freezes[0]?.clipWindows).toHaveLength(2);
 
   const view = await world.viewerUser.query(api.timeline.fullView, { projectId });

@@ -1,13 +1,227 @@
 import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
-import type { DatabaseReader } from "./_generated/server";
+import type { DatabaseReader, MutationCtx } from "./_generated/server";
+import { fail } from "./errors";
 import { requireAuthenticatedUserId } from "./identity";
+import { normalizeMixerLockState } from "./mixerChannels";
 import { requireProjectRole } from "./projectAccess";
-import { editProject } from "./projectRows";
+import { editProject, requireProjectRow } from "./projectRows";
+import { enqueueR2DeleteRows } from "./r2Deletes";
+import { deleteSampleRow, findSampleRow } from "./sampleRows";
+import { readTrackFreezeFingerprints } from "./trackFreezeFingerprints";
+import { clipFreezeKey } from "./trackFreezeGuards";
+import { trackFreezeRenderedWithValidator, trackFreezeSegmentValidator, trackFreezeWindowValidator } from "./validators";
+
+/** A render that outlives its lease can still commit while nobody has replaced its row; a new begin may replace it. */
+const leaseMs = 15 * 60_000;
+const maxSegments = 64;
 
 export const listProjectTrackFreezes = async (ctx: { db: DatabaseReader }, projectId: string) => (
   await ctx.db.query("trackFreezes").withIndex("by_room", (query) => query.eq("projectId", projectId)).collect()
 );
+
+const isLive = (row: Doc<"trackFreezes">) => row.state === "frozen" || (row.leaseExpiresAt ?? 0) > Date.now();
+
+const readTrackRow = async (ctx: { db: DatabaseReader }, projectId: string, trackId: string) => {
+  const normalized = ctx.db.normalizeId("tracks", trackId);
+  const track = normalized && await ctx.db.get(normalized);
+
+  if (!track || track.projectId !== projectId) fail("not-found", "Track not found.");
+
+  return track;
+};
+
+const readFreezeRow = (ctx: { db: DatabaseReader }, trackId: Id<"tracks">) => (
+  ctx.db.query("trackFreezes").withIndex("by_track", (query) => query.eq("trackId", trackId)).unique()
+);
+
+/** Freeze assets nobody references: uploaded by this render's user since it began, in no committed freeze. */
+const unreferencedFreezeAssets = async (ctx: { db: DatabaseReader }, row: Doc<"trackFreezes">) => {
+  const freezes = await listProjectTrackFreezes(ctx, row.projectId);
+
+  // Another live render by the same user could own those uploads, so nothing can be attributed.
+  if (freezes.some((other) => other._id !== row._id && other.state === "rendering" && other.startedBy === row.startedBy && isLive(other))) return [];
+
+  const referenced = new Set(freezes.flatMap((freeze) => freeze.segments?.map((segment) => segment.assetKey) ?? []));
+
+  return (await ctx.db.query("samples").withIndex("by_room", (query) => query.eq("projectId", row.projectId)).take(1_000))
+    .filter((sample) => sample.sourceKind === "freeze" && sample.ownerUserId === row.startedBy && sample.createdAt >= row.createdAt && !referenced.has(sample.assetKey));
+};
+
+const deleteFreezeAssets = async (ctx: MutationCtx, projectId: string, assets: readonly Doc<"samples">[]) => {
+  const { storageNamespace } = await requireProjectRow(ctx, projectId);
+
+  for (const asset of assets) await deleteSampleRow(ctx, { projectId, assetKey: asset.assetKey });
+  await enqueueR2DeleteRows(ctx, { projectId, storageNamespace, keys: assets.map((asset) => asset.r2Key), kind: "sample" });
+};
+
+const beginResult = (row: Doc<"trackFreezes">) => ({
+  freezeId: row.freezeId,
+  leaseExpiresAt: row.leaseExpiresAt ?? 0,
+  lockedInputsFingerprint: row.lockedInputsFingerprint ?? "",
+  clipsFingerprint: row.clipsFingerprintAtFreeze ?? "",
+});
+
+/**
+ * Starts a render: a leased "rendering" row that refuses other users' device and clip edits on the track.
+ * The server fingerprints the inputs now and compares them again at commit. A repeat of the same freezeId returns the same lease.
+ */
+export const begin = mutation({
+  args: { projectId: v.string(), trackId: v.string(), freezeId: v.string(), renderedBpm: v.number(), renderedWith: trackFreezeRenderedWithValidator },
+  handler: async (ctx, { projectId, trackId, freezeId, renderedBpm, renderedWith }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
+    const track = await readTrackRow(ctx, projectId, trackId);
+    const existing = await readFreezeRow(ctx, track._id);
+
+    if (existing?.state === "frozen") fail("validation", "This track is already frozen.");
+
+    if (existing && isLive(existing)) {
+      if (existing.startedBy === userId && existing.freezeId === freezeId) return beginResult(existing);
+
+      fail("validation", "This track is being frozen. Wait for the freeze to finish.");
+    }
+
+    const channel = await ctx.db.query("mixerChannels").withIndex("by_track", (query) => query.eq("trackId", track._id)).unique();
+    const lock = normalizeMixerLockState(channel?.lockedBy, channel?.lockedAt);
+
+    if (channel && channel.channelRole !== "track") fail("validation", "Only tracks can be frozen, not groups or returns.");
+
+    if (lock.isLocked && lock.lockedBy !== userId) fail("validation", "This track is locked by another user.");
+
+    if (!await ctx.db.query("clips").withIndex("by_track", (query) => query.eq("trackId", track._id)).first()) fail("validation", "This track has no clips to freeze.");
+
+    if (await ctx.db.query("sidechainRoutes").withIndex("by_target", (query) => query.eq("targetTrackId", track._id)).first()) {
+      fail("validation", "A track that receives a sidechain cannot be frozen.");
+    }
+
+    if (!Number.isFinite(renderedBpm) || renderedBpm <= 0) fail("invalid-request", "The rendered tempo is invalid.");
+
+    const fingerprints = await readTrackFreezeFingerprints(ctx, track, { sampleRate: renderedWith.sampleRate, tail: renderedWith.tail });
+    const now = Date.now();
+
+    if (existing) {
+      await deleteFreezeAssets(ctx, projectId, await unreferencedFreezeAssets(ctx, existing));
+      await ctx.db.delete(existing._id);
+    }
+
+    const id = await ctx.db.insert("trackFreezes", {
+      projectId, trackId: track._id, freezeId, state: "rendering", startedBy: userId, leaseExpiresAt: now + leaseMs,
+      renderedBpm, renderedWith, lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: fingerprints.clipsFingerprint, createdAt: now,
+    });
+
+    const row = await ctx.db.get(id);
+
+    if (!row) throw new Error("Freeze row was not written.");
+
+    return beginResult(row);
+  },
+});
+
+const assertSegmentAssets = async (ctx: MutationCtx, row: Doc<"trackFreezes">, segments: readonly { assetKey: string }[]) => {
+  const inUse = new Set((await listProjectTrackFreezes(ctx, row.projectId)).flatMap((freeze) => freeze._id === row._id ? [] : freeze.segments?.map((segment) => segment.assetKey) ?? []));
+
+  for (const { assetKey } of segments) {
+    const sample = await findSampleRow(ctx, { projectId: row.projectId, assetKey });
+
+    if (!sample) fail("validation", `Freeze asset ${assetKey} was not uploaded to this project.`);
+
+    if (sample.sourceKind !== "freeze") fail("validation", `Segment asset ${assetKey} is not a freeze asset.`);
+
+    if (inUse.has(assetKey)) fail("validation", `Freeze asset ${assetKey} is in use by another freeze.`);
+  }
+};
+
+/**
+ * Publishes a finished render in one project edit. The freezeId is the idempotency key: committing it again changes nothing.
+ * Refused when another begin replaced the row, or when the track's locked inputs or clips changed since begin.
+ */
+export const commit = mutation({
+  args: {
+    projectId: v.string(), trackId: v.string(), freezeId: v.string(),
+    segments: v.array(trackFreezeSegmentValidator), windows: v.array(trackFreezeWindowValidator),
+    clipWindows: v.array(v.object({ clipKey: v.string(), windowId: v.string() })),
+  },
+  handler: async (ctx, { projectId, trackId, freezeId, segments, windows, clipWindows }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
+    const track = await readTrackRow(ctx, projectId, trackId);
+    const row = await readFreezeRow(ctx, track._id);
+
+    if (!row || row.freezeId !== freezeId || row.startedBy !== userId) fail("validation", "This freeze was replaced or cancelled. Start it again.");
+
+    if (row.state === "frozen") return { status: "replay" as const };
+
+    const segmentIds = new Set(segments.map((segment) => segment.id));
+    const windowIds = new Set(windows.map((window) => window.id));
+
+    if (segments.length < 1 || segments.length > maxSegments || segmentIds.size !== segments.length) fail("validation", `A freeze holds 1 to ${maxSegments} distinct segments.`);
+
+    if (windowIds.size !== windows.length || windows.some((window) => !segmentIds.has(window.segmentId))) fail("validation", "Every window must belong to one segment.");
+
+    await assertSegmentAssets(ctx, row, segments);
+
+    if (!row.renderedWith) throw new Error("Rendering freeze row has no render settings.");
+
+    const fingerprints = await readTrackFreezeFingerprints(ctx, track, { sampleRate: row.renderedWith.sampleRate, tail: row.renderedWith.tail });
+
+    if (fingerprints.lockedInputsFingerprint !== row.lockedInputsFingerprint || fingerprints.clipsFingerprint !== row.clipsFingerprintAtFreeze) {
+      fail("revision-conflict", "The track changed while it was being frozen. Freeze it again.");
+    }
+
+    if (clipWindows.some((entry) => !fingerprints.clipKeys.has(entry.clipKey) || !windowIds.has(entry.windowId))) fail("validation", "Every clip must point at a window of this freeze.");
+
+    await editProject(ctx, projectId, async () => {
+      await ctx.db.patch(row._id, { state: "frozen", leaseExpiresAt: undefined, segments, windows, clipWindows });
+
+      return { changed: true };
+    });
+
+    return { status: "committed" as const };
+  },
+});
+
+/**
+ * Drops the caller's render and queues R2 deletes for its uploads: the keys it names plus any freeze upload of
+ * this render that finished late. A committed freeze is not cancelled, it is unfrozen.
+ */
+export const cancel = mutation({
+  args: { projectId: v.string(), trackId: v.string(), freezeId: v.string(), assetKeys: v.array(v.string()) },
+  handler: async (ctx, { projectId, trackId, freezeId, assetKeys }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
+    const track = await readTrackRow(ctx, projectId, trackId);
+    const row = await readFreezeRow(ctx, track._id);
+
+    if (!row || row.freezeId !== freezeId) return { cancelled: false, deletedAssets: 0 };
+
+    if (row.state === "frozen") fail("validation", "A committed freeze cannot be cancelled. Unfreeze the track instead.");
+
+    if (row.startedBy !== userId) fail("validation", "Only the user who started this freeze can cancel it.");
+
+    const referenced = new Set((await listProjectTrackFreezes(ctx, projectId)).flatMap((freeze) => freeze.segments?.map((segment) => segment.assetKey) ?? []));
+    const named: Doc<"samples">[] = [];
+
+    for (const assetKey of assetKeys) {
+      const sample = await findSampleRow(ctx, { projectId, assetKey });
+
+      if (!sample) continue;
+
+      if (sample.sourceKind !== "freeze" || sample.ownerUserId !== userId) fail("validation", `Asset ${assetKey} is not a freeze upload of yours.`);
+
+      if (referenced.has(assetKey)) fail("validation", `Freeze asset ${assetKey} is in use by a freeze.`);
+      named.push(sample);
+    }
+
+    const assets = new Map([...named, ...await unreferencedFreezeAssets(ctx, row)].map((sample) => [sample.assetKey, sample]));
+
+    await deleteFreezeAssets(ctx, projectId, [...assets.values()]);
+    await ctx.db.delete(row._id);
+
+    return { cancelled: true, deletedAssets: assets.size };
+  },
+});
 
 /** Any owner or editor may unfreeze, whoever froze the track. The segment assets stay until nothing references them. */
 export const unfreeze = mutation({
@@ -19,7 +233,7 @@ export const unfreeze = mutation({
 
     if (!normalizedTrackId) return { unfrozen: false };
 
-    const row = await ctx.db.query("trackFreezes").withIndex("by_track", (query) => query.eq("trackId", normalizedTrackId)).unique();
+    const row = await readFreezeRow(ctx, normalizedTrackId);
 
     if (!row || row.projectId !== projectId) return { unfrozen: false };
 

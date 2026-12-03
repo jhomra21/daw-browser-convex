@@ -10,6 +10,8 @@
 // - a time signature change reaches the status                                   -> the status has no such input, nothing changes
 // - a missing freeze file is read as stale or frozen                             -> asset-missing, ahead of stale
 // - a refreeze keeps the old flags                                               -> the new record clears stale and edited
+// - a frozen VST3 track reads as changed the moment it is frozen                -> its fingerprint is read with the plug-in records the freeze stored
+// - a plug-in changed after the freeze is not noticed                           -> stale
 import 'fake-indexeddb/auto'
 import { afterAll, expect, test } from 'bun:test'
 import { clipsFingerprint } from '@daw-browser/control-core'
@@ -17,11 +19,39 @@ import { automationTargetKey, createAutomationTarget, type AutomationEnvelope } 
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import { setLocalAutomationEnvelope } from '~/lib/local-automation'
 import { setLocalEffect } from '~/lib/local-effects'
+import { setLocalExternalProcessor } from '~/lib/external-plugins'
 import { openLocalProjectDb } from '~/lib/local-project-db'
 import { createScenarioReport, freezeAssetRow, seedFrozenProject } from './local-freeze-test-support'
+import { readLocalTrackFreezeFingerprints, readLocalTrackVst3 } from './local-track-freeze-fingerprints'
 import { clearLocalTrackFreeze, setLocalTrackFreeze } from './local-track-freeze-store'
 import { freezeChanges, frozenTrackStatus } from './frozen-track-status'
 import { readLocalFrozenTrack, readLocalFrozenFingerprints, readLocalTrackFingerprints } from './read-local-frozen-tracks'
+
+const vst3Processor = (targetId: string) => ({
+  instanceId: crypto.randomUUID(),
+  targetId,
+  index: 0,
+  manifest: {
+    identity: { format: 'vst3' as const, classId: 'fixture-class', vendor: 'Fixture Vendor', name: 'Fixture VST3', version: '1', architecture: 'arm64' as const, binaryFingerprint: 'a'.repeat(64) },
+    role: 'effect' as const,
+    audioInputs: [{ name: 'Input', channels: 2, enabled: true }],
+    audioOutputs: [{ name: 'Output', channels: 2, enabled: true }],
+    sidechainInputs: [],
+    parameters: [],
+    latencyFrames: 0,
+    tailFrames: 0,
+    supportsBypass: true,
+    supportsEditor: false,
+    supportsState: false,
+  },
+  launchReference: { version: 1 as const, classId: 'fixture-class', vendorId: 'fixture-vendor', architecture: 'arm64' as const, bundleFingerprint: 'b'.repeat(64), binaryFingerprint: 'a'.repeat(64), scannerCatalogVersion: 1 },
+  parameterOverrides: {},
+  latencyFrames: 0,
+  tailFrames: 0,
+  bypassed: false,
+  health: { state: 'ready' as const, updatedAt: 1 },
+  updatedAt: 1,
+})
 
 const report = createScenarioReport('status-transitions')
 
@@ -110,6 +140,32 @@ test('each input toggled gives the status of the plan', async () => {
   expect(await at('device automation added by an older app')).toMatchObject({ state: 'stale' })
 
   report.record('sidechain source freeze changed', 'not applicable: a sidechain target cannot be frozen')
+})
+
+// The freeze stores the fingerprint it computed with the plug-in records of its render, as the controller does at commit.
+const seedFrozenVst3 = async () => {
+  const seeded = await seedFrozenProject()
+  const { projectId, keys } = seeded
+  await clearLocalTrackFreeze(projectId, keys.id)
+  const processor = await setLocalExternalProcessor(projectId, vst3Processor(keys.id))
+  const track = await readLocalFrozenTrack(projectId, keys.id)
+
+  if (!track) throw new Error('The seeded track is missing.')
+  const vst3 = await readLocalTrackVst3(projectId, keys.id)
+  const fingerprints = await readLocalTrackFreezeFingerprints(projectId, track, vst3)
+  const freeze: TrackFreeze = { ...seeded.freeze, vst3, lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track.clips) }
+  await setLocalTrackFreeze(projectId, freeze)
+
+  return { ...seeded, freeze, processor }
+}
+
+test('a frozen VST3 track is not stale until its plug-in changes', async () => {
+  const { projectId, keys, processor } = await seedFrozenVst3()
+
+  expect(await statusOf(projectId, keys.id, 120, 'frozen VST3 track, nothing changed')).toMatchObject({ state: 'frozen', edited: false })
+
+  await setLocalExternalProcessor(projectId, { ...processor, bypassed: true })
+  expect(await statusOf(projectId, keys.id, 120, 'frozen VST3 track, plug-in bypassed after the freeze')).toMatchObject({ state: 'stale' })
 })
 
 test('a missing file wins over stale, and a new record clears stale and edited', async () => {

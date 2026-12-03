@@ -204,7 +204,7 @@ export const projectManifestValidator = v.object({
     originalFileName: v.optional(v.string()),
     originalLastModified: v.optional(v.number()),
     contentHash: v.optional(v.string()),
-    sourceKind: v.optional(v.union(v.literal("upload"), v.literal("url"), v.literal("recording"))),
+    sourceKind: v.optional(v.union(v.literal("upload"), v.literal("url"), v.literal("recording"), v.literal("freeze"))),
     durationSec: v.optional(v.number()),
     sampleRate: v.optional(v.number()),
     channelCount: v.optional(v.number()),

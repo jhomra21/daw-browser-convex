@@ -2,6 +2,7 @@ import type { AudioSourceKind } from '~/lib/audio-source'
 import type { AutomationEnvelope, MidiClip } from '@daw-browser/shared'
 import type { AudioWarp, ExternalSidechainRoute, TrackChannelRole, TrackId, TrackKind } from '@daw-browser/timeline-core/types'
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
+import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 
 export type TimelineTrackId = TrackId
 
@@ -60,6 +61,7 @@ export type TimelineSnapshot = {
   tracks: TimelineTrackRow[]
   clips: TimelineClipRow[]
   sidechainRoutes?: ExternalSidechainRoute[]
+  freezes?: TrackFreeze[]
 }
 
 export type CreateTrackInput = {
@@ -101,6 +103,8 @@ export type CreateClipInput = {
   sampleUrl?: string
   midi?: TimelineClipRow['midi']
   midiOffsetBeats?: number
+  // Split, duplicate and paste on a frozen track name the clip they copy; it is not stored on the clip.
+  freezeSourceClipKey?: string
 }
 
 export type RestoreHistoryClipInput = CreateClipInput & {

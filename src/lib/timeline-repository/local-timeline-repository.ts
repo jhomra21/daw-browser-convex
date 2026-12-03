@@ -42,7 +42,9 @@ import {
 } from '~/lib/external-plugins'
 import { z } from 'zod'
 import { getLocalAsset } from '~/lib/local-assets'
-import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, EFFECT_ROW_KIND, isLocalProjectStoredObject, SIDECHAIN_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, EFFECT_ROW_KIND, isLocalProjectStoredObject, SIDECHAIN_ROW_KIND, TRACK_FREEZE_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { assertFrozenClipMoves, assertFrozenClipUpdate, assertLocalSidechainEditable, putGuardedClipRow } from '~/lib/freeze/local-frozen-edit-guard'
+import { readTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
 
 const pendingLocalTimelineFlushers = new Map<string, Set<() => Promise<void>>>()
 const pendingRepositoryWritesByProject = new Map<string, Set<Promise<unknown>>>()
@@ -489,17 +491,18 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
     // One transaction: each separate read waits for its own transaction slot, which is the cost of a reload after a commit.
     const kinds = db.transaction('entities', 'readonly').store.index('by-kind')
 
-    const [trackRows, clipRows, sidechainRows] = await Promise.all([
+    const [trackRows, clipRows, sidechainRows, freezeRows] = await Promise.all([
       kinds.getAll(TRACK_ROW_KIND),
       kinds.getAll(CLIP_ROW_KIND),
       kinds.getAll(SIDECHAIN_ROW_KIND),
+      kinds.getAll(TRACK_FREEZE_ROW_KIND),
     ])
 
     const tracks = trackValues(trackRows).sort((left, right) => left.index - right.index)
     const clips = clipValues(clipRows).sort((left, right) => left.startSec - right.startSec)
     const sidechainRoutes = sidechainRows.flatMap((row) => isSidechainRoute(row.value) ? [row.value] : [])
 
-    return { projectId, tracks, clips, sidechainRoutes }
+    return { projectId, tracks, clips, sidechainRoutes, freezes: readTrackFreezes(freezeRows) }
   }
 
   const createTrack = async (input: CreateTrackInput): Promise<TimelineTrackRow> => {
@@ -556,6 +559,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
   const createClipRow = async (
     input: CreateClipInput,
     normalizeMidi: (midi: NonNullable<CreateClipInput['midi']>) => NonNullable<CreateClipInput['midi']>,
+    freezeSourceClipKey: string | undefined,
   ): Promise<TimelineClipRow> => {
     await flushScheduledLocalTimelineWrites(projectId)
     const db = await openLocalProjectDb(projectId)
@@ -608,18 +612,19 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
       updatedAt: timestamp,
     }
 
-    await db.put('entities', toEntityRow(CLIP_ROW_KIND, clip.id, clip, timestamp))
+    await putGuardedClipRow(db, toEntityRow(CLIP_ROW_KIND, clip.id, clip, timestamp), clip, freezeSourceClipKey)
     markChanged()
 
     return clip
   }
 
   const createClip = async (input: CreateClipInput) => (
-    await createClipRow(input, normalizeMidiClip)
+    await createClipRow(input, normalizeMidiClip, input.freezeSourceClipKey)
   )
 
+  // A restored clip is its own source: it keeps the window its history ref already maps to.
   const restoreHistoryClip = async (input: RestoreHistoryClipInput) => (
-    await createClipRow(input, normalizeLegacyMidiClip)
+    await createClipRow(input, normalizeLegacyMidiClip, input.historyRef ?? input.id)
   )
 
   const updateTrack = async (input: UpdateTrackInput): Promise<TimelineTrackRow | null> => {
@@ -693,6 +698,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
       const remainingTracks = trackValues(trackRows).filter((row) => row.id !== trackId)
       await Promise.all([
         entities.delete([TRACK_ROW_KIND, trackId]),
+        entities.delete([TRACK_FREEZE_ROW_KIND, trackId]),
         ...clipRows
           .filter((row) => isClipRow(row.value) && row.value.trackId === trackId)
           .map((row) => entities.delete([row.kind, row.id])),
@@ -771,6 +777,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
     const tracks = trackValues(await readEntityRowsByKind(projectId, TRACK_ROW_KIND))
     requireTrackIds(moves.map((move) => move.trackId), tracks)
     const rows = await Promise.all(moves.map((move) => readEntityRow(projectId, CLIP_ROW_KIND, move.clipId)))
+    await assertFrozenClipMoves(projectId, moves, rows)
 
     const updates = rows.flatMap((row, index) => {
       const current = row ? normalizeClipRow(row.value) : null
@@ -812,6 +819,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
     if (!current) return null
 
     if (input.trackId) requireTrackIds([input.trackId], tracks)
+    await assertFrozenClipUpdate(projectId, current, input)
     const targetAssetKey = input.sourceAssetKey ?? current.sourceAssetKey
 
     const localAsset = targetAssetKey && isLocalProjectAssetKey(targetAssetKey)
@@ -1177,6 +1185,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
 
   const setSidechainRoute = async (route: ExternalSidechainRoute): Promise<void> => {
     if (route.sourceTrackId === route.targetTrackId) throw new Error('A compressor cannot sidechain from its own track.')
+    await assertLocalSidechainEditable(projectId, route.targetTrackId)
     await flushScheduledLocalTimelineWrites(projectId)
     const db = await openLocalProjectDb(projectId)
     const tx = db.transaction('entities', 'readwrite')

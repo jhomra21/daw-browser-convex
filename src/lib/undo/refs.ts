@@ -2,7 +2,7 @@ import type { Clip, Track, TrackRouting } from '@daw-browser/timeline-core/types
 
 import type { ClipRef, HistoryEntry, TrackRef, TrackRoutingHistorySnapshot } from './types'
 
-type HistoryRefIndex = {
+export type HistoryRefIndex = {
   trackIdByRef: Map<TrackRef, Track['id']>
   clipIdByRef: Map<ClipRef, string>
 }

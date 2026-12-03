@@ -509,6 +509,9 @@ export function useProjectSamples(options: UseProjectSamplesArgs): UseProjectSam
         const items: ProjectSampleListItem[] = []
 
         for (const asset of assets) {
+          // A freeze render is internal audio of its track, not a sample the user browses.
+          if (asset.sourceKind === 'freeze') continue
+
           if (maxSamples && maxSamples > 0 && items.length >= maxSamples) break
           const source = readAudioSourceMetadata(asset)
 

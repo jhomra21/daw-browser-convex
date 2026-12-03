@@ -528,9 +528,115 @@
           "outputMax": 0
         }
       }
+    },
+    {
+      "type": "track-freeze-change",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "before": null,
+        "after": {
+          "version": 1,
+          "id": "freeze-1",
+          "trackId": "track-1",
+          "renderedBpm": 120,
+          "renderedWith": {
+            "runtime": "browser",
+            "timeSignature": {
+              "numerator": 4,
+              "denominator": 4
+            },
+            "sampleRate": 48000,
+            "tail": {
+              "thresholdDbfs": -60,
+              "holdSec": 1,
+              "maximumSec": 10
+            }
+          },
+          "segments": [
+            {
+              "id": "seg-1",
+              "assetKey": "freeze-asset-1",
+              "startSec": 0,
+              "durationSec": 20,
+              "sampleRate": 48000,
+              "channelCount": 2
+            }
+          ],
+          "windows": [
+            {
+              "id": "w1",
+              "segmentId": "seg-1",
+              "contentOriginFileSec": 2,
+              "bodyEndFileSec": 6,
+              "tailEndFileSec": 9
+            }
+          ],
+          "clipWindowIds": {
+            "c1": "w1"
+          },
+          "lockedInputsFingerprint": "locked",
+          "clipsFingerprintAtFreeze": "clips",
+          "vst3": [],
+          "createdAt": 1
+        }
+      }
     }
   ],
   "redo": [
+    {
+      "type": "track-freeze-change",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "before": null,
+        "after": {
+          "version": 1,
+          "id": "freeze-1",
+          "trackId": "track-1",
+          "renderedBpm": 120,
+          "renderedWith": {
+            "runtime": "browser",
+            "timeSignature": {
+              "numerator": 4,
+              "denominator": 4
+            },
+            "sampleRate": 48000,
+            "tail": {
+              "thresholdDbfs": -60,
+              "holdSec": 1,
+              "maximumSec": 10
+            }
+          },
+          "segments": [
+            {
+              "id": "seg-1",
+              "assetKey": "freeze-asset-1",
+              "startSec": 0,
+              "durationSec": 20,
+              "sampleRate": 48000,
+              "channelCount": 2
+            }
+          ],
+          "windows": [
+            {
+              "id": "w1",
+              "segmentId": "seg-1",
+              "contentOriginFileSec": 2,
+              "bodyEndFileSec": 6,
+              "tailEndFileSec": 9
+            }
+          ],
+          "clipWindowIds": {
+            "c1": "w1"
+          },
+          "lockedInputsFingerprint": "locked",
+          "clipsFingerprintAtFreeze": "clips",
+          "vst3": [],
+          "createdAt": 1
+        }
+      }
+    },
     {
       "type": "midi-mapping-change",
       "projectId": "project:history-format",

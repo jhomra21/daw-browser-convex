@@ -196,6 +196,12 @@
       "Control client is unavailable for MIDI mapping history.",
       "redo",
       "Control client is unavailable for MIDI mapping history."
+    ],
+    "track-freeze-change": [
+      "undo",
+      "ok",
+      "redo",
+      "A frozen segment has no freeze asset."
     ]
   },
   "merge": {
@@ -224,6 +230,7 @@
     "effect-params": 1,
     "automation-envelope-change": 2,
     "midi-mapping-change": 2,
+    "track-freeze-change": 2,
     "effect-params other instance": 2
   },
   "legacyV6": {

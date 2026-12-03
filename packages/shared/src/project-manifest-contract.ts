@@ -23,7 +23,7 @@ export type ProjectManifestAsset = {
   originalFileName?: string;
   originalLastModified?: number;
   contentHash?: string;
-  sourceKind?: "upload" | "url" | "recording";
+  sourceKind?: "upload" | "url" | "recording" | "freeze";
   durationSec?: number;
   sampleRate?: number;
   channelCount?: number;
@@ -94,7 +94,7 @@ const readOptionalString = (value: JsonValue) => isJsonString(value) && value ? 
 const readOptionalNumber = (value: JsonValue) => isJsonNumber(value) && Number.isFinite(value) ? value : undefined;
 
 const readOptionalSourceKind = (value: JsonValue): ProjectManifestAsset["sourceKind"] => (
-  value === "upload" || value === "url" || value === "recording" ? value : undefined
+  value === "upload" || value === "url" || value === "recording" || value === "freeze" ? value : undefined
 );
 
 const readPluginArtifact = (value: JsonValue): ProjectManifestPluginArtifact => {

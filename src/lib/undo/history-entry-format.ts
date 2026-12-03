@@ -11,6 +11,7 @@ import {
   type JsonValue,
 } from '@daw-browser/shared'
 import type { EffectType, HistoryEntry } from '~/lib/undo/types'
+import { parseTrackFreeze } from '~/lib/freeze/track-freeze-schema'
 
 const EFFECT_TYPES: ReadonlySet<string> = new Set([
   ...AUDIO_EFFECT_KINDS,
@@ -329,6 +330,12 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
   'midi-mapping-change': {
     validate: (data) => (data.before === null || projectMidiMappingSchema.safeParse(data.before).success)
       && (data.after === null || projectMidiMappingSchema.safeParse(data.after).success)
+      && (data.before !== null || data.after !== null),
+  },
+  'track-freeze-change': {
+    validate: (data) => isString(data.trackRef)
+      && (data.before === null || parseTrackFreeze(data.before) !== undefined)
+      && (data.after === null || parseTrackFreeze(data.after) !== undefined)
       && (data.before !== null || data.after !== null),
   },
 }

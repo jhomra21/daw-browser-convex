@@ -3,6 +3,7 @@ import type { AutomationEnvelope, ClipCreateSnapshot, ProjectMidiMapping } from 
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import type { ExternalSidechainRoute, Track, TrackKind, TrackRouting } from '@daw-browser/timeline-core/types'
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
+import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import { midiNotesEqual, type MidiEditorNote } from '~/lib/midi-editor-grid'
 
 import { buildTrackRoutingHistorySnapshot, getClipHistoryRef, getTrackHistoryRef } from './refs'
@@ -16,6 +17,8 @@ import type {
   TrackAutomationSnapshot,
   TrackEffectSnapshot,
   SidechainRouteHistorySnapshot,
+  TrackFreezeHistoryEntry,
+  TrackRef,
 } from './types'
 
 export function buildControlRangeDeleteHistoryEntry(input: {
@@ -434,6 +437,15 @@ export function buildMidiMappingHistoryEntry(input: {
   after: ProjectMidiMapping | null
 }): MidiMappingHistoryEntry {
   return { type: 'midi-mapping-change', projectId: input.projectId, data: { before: input.before, after: input.after } }
+}
+
+export function buildTrackFreezeHistoryEntry(input: {
+  projectId: string
+  trackRef: TrackRef
+  before: TrackFreeze | null
+  after: TrackFreeze | null
+}): TrackFreezeHistoryEntry {
+  return { type: 'track-freeze-change', projectId: input.projectId, data: { trackRef: input.trackRef, before: input.before, after: input.after } }
 }
 
 export function buildClipDeleteHistoryEntry(input: {

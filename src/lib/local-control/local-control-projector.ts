@@ -156,7 +156,7 @@ const completeAssets = (
   assets: readonly LocalProjectAssetRow[],
   schema: typeof assetSnapshotSchemaV1 | typeof assetSnapshotSchemaV2,
 ) => assets.flatMap((asset) => {
-  if (asset.missing || !asset.sourceKind || !asset.contentHash) return []
+  if (asset.missing || !asset.sourceKind || asset.sourceKind === 'freeze' || !asset.contentHash) return []
 
   const result = schema.safeParse({
     id: asset.id,

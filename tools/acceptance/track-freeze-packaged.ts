@@ -516,6 +516,19 @@ const phraseSeconds = 2
 const frozenSegmentSeconds = phraseSeconds + 10
 const exportSeconds = frozenSegmentSeconds + 4
 
+// Clips stay fixed in seconds (docs/track-freeze.md, Tempo): below the freeze tempo the phrase clip reads less than its body and ends
+// mid-file, so it plays no tail; at or above it the clip reaches its body end and the tail plays, stretched.
+const expectedFrozenEndSec = (renderedBpm: number, bpm: number) => bpm < renderedBpm ? phraseSeconds : frozenSegmentSeconds * renderedBpm / bpm
+
+// The capture must outlast the load-dependent wait for the stretch (seen up to 5 s) plus the audio itself.
+const stretchedCaptureSeconds = (renderedBpm: number, bpm: number) => Math.ceil(expectedFrozenEndSec(renderedBpm, bpm)) + 9
+
+const endsAtExpected = (lastAudibleSec: number, renderedBpm: number, bpm: number) => {
+  const expected = expectedFrozenEndSec(renderedBpm, bpm)
+
+  return lastAudibleSec >= expected - 1 && (bpm >= renderedBpm || lastAudibleSec <= expected + 1)
+}
+
 const createValhallaProject = async (app: App, recordSteps: boolean) => {
   const { cdp, profile } = app
   const projectId = await clickProjectDashboardNewProject(cdp)
@@ -946,12 +959,12 @@ const browserPhase = async (handoff: Handoff) => {
 
     await soloLead(cdp)
     await setProjectTempo(cdp, newBpm)
-    const stretched = await playAndCapture(cdp, Math.ceil(playSeconds * handoff.renderedBpm / newBpm) + 1, "06-browser-tempo-changed-playing.png")
+    const stretched = await playAndCapture(cdp, stretchedCaptureSeconds(handoff.renderedBpm, newBpm), "06-browser-tempo-changed-playing.png")
     const stretchedReport = tapReport(stretched)
     const dialog = stretched.dialog
     const expectedRatio = handoff.renderedBpm / newBpm
-    const expectedEndSec = frozenSegmentSeconds * expectedRatio
-    await record("6a-browser-tempo-change-after-playing", dialog === "" && stretchedReport.peak > 0.01 && stretchedReport.lastAudibleFrameAfterOnsetSec >= expectedEndSec - 1, {
+    const expectedEndSec = expectedFrozenEndSec(handoff.renderedBpm, newBpm)
+    await record("6a-browser-tempo-change-after-playing", dialog === "" && stretchedReport.peak > 0.01 && endsAtExpected(stretchedReport.lastAudibleFrameAfterOnsetSec, handoff.renderedBpm, newBpm), {
       expectedFrozenAudioEndsAtSec: round(expectedEndSec, 2),
       renderedBpm: handoff.renderedBpm, projectBpm: newBpm, expectedStretchRatio: round(expectedRatio, 4), playbackDialog: dialog || null,
       baselineStartDelayMs: mixReport.startDelayMsFromSpaceKey, stretched: stretchedReport,
@@ -965,13 +978,13 @@ const browserPhase = async (handoff: Handoff) => {
 
       if (reloadFirst) await reload(session.browser.cdp)
       await setProjectTempo(session.browser.cdp, bpm)
-      const capture = await playAndCapture(session.browser.cdp, Math.ceil(playSeconds * handoff.renderedBpm / bpm) + 1, step === "6b" ? "07-browser-tempo-changed-fresh-session.png" : undefined)
+      const capture = await playAndCapture(session.browser.cdp, stretchedCaptureSeconds(handoff.renderedBpm, bpm), step === "6b" ? "07-browser-tempo-changed-fresh-session.png" : undefined)
       const report = tapReport(capture)
       const failure = capture.dialog
 
-      const expectedEndSec = frozenSegmentSeconds * handoff.renderedBpm / bpm
+      const expectedEndSec = expectedFrozenEndSec(handoff.renderedBpm, bpm)
 
-      await record(`${step}-browser-tempo-change-${note}`, failure === "" && report.peak > 0.01 && report.lastAudibleFrameAfterOnsetSec >= expectedEndSec - 1, {
+      await record(`${step}-browser-tempo-change-${note}`, failure === "" && report.peak > 0.01 && endsAtExpected(report.lastAudibleFrameAfterOnsetSec, handoff.renderedBpm, bpm), {
         expectedFrozenAudioEndsAtSec: round(expectedEndSec, 2),
         projectBpm: bpm, expectedStretchRatio: round(handoff.renderedBpm / bpm, 4), playbackDialog: failure || null, played: report,
         startDelayMs: report.startDelayMsFromSpaceKey, startDelayMsAtRenderedTempo: mixReport.startDelayMsFromSpaceKey,

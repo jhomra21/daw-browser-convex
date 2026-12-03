@@ -466,7 +466,7 @@ test("history-ref-keys: Convex keys clip windows the way the client does, by his
   const track = {
     id: String(audio), name: "Frozen audio", volume: 0.8, kind: "audio" as const,
     clips: view.clips.filter((row) => row.trackId === audio).map((row) => ({
-      id: String(row._id), historyRef: row.historyRef, name: row.name, startSec: row.startSec, duration: row.duration, color: "#888888",
+      id: String(row._id), historyRef: row.historyRef, name: row.name ?? "clip", startSec: row.startSec, duration: row.duration, color: "#888888",
     })),
   };
 

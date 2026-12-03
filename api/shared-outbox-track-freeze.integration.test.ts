@@ -2,22 +2,22 @@ import { expect, test } from 'bun:test'
 import { convexTest } from 'convex-test'
 import 'fake-indexeddb/auto'
 import { AUDIO_EFFECT_CONTRACTS, parseSharedTimelineOperation } from '@daw-browser/shared'
-import { api } from '../../convex/_generated/api'
-import schema from '../../convex/schema'
-import { executeTimelineOperation, timelineOperationFailure } from '../../api/timeline-operation-executor'
-import { installFetch } from '~/test-support/install-fetch'
-import { openLocalProjectDb } from './local-project-db'
-import { flushSharedOutbox } from './shared-outbox'
+import { api } from '../convex/_generated/api'
+import schema from '../convex/schema'
+import { executeTimelineOperation, timelineOperationFailure } from './timeline-operation-executor'
+import { installFetch } from '../src/test-support/install-fetch'
+import { openLocalProjectDb } from '../src/lib/local-project-db'
+import { flushSharedOutbox } from '../src/lib/shared-outbox'
 
 // A collaborator's edit of a frozen surface must end as a dead letter, never as a retry loop.
 const modules = {
-  '../../convex/_generated/api.ts': () => import('../../convex/_generated/api'),
-  '../../convex/clips.ts': () => import('../../convex/clips'),
-  '../../convex/effects.ts': () => import('../../convex/effects'),
-  '../../convex/projects.ts': () => import('../../convex/projects'),
-  '../../convex/timeline.ts': () => import('../../convex/timeline'),
-  '../../convex/trackFreezes.ts': () => import('../../convex/trackFreezes'),
-  '../../convex/tracks.ts': () => import('../../convex/tracks'),
+  '../convex/_generated/api.ts': () => import('../convex/_generated/api'),
+  '../convex/clips.ts': () => import('../convex/clips'),
+  '../convex/effects.ts': () => import('../convex/effects'),
+  '../convex/projects.ts': () => import('../convex/projects'),
+  '../convex/timeline.ts': () => import('../convex/timeline'),
+  '../convex/trackFreezes.ts': () => import('../convex/trackFreezes'),
+  '../convex/tracks.ts': () => import('../convex/tracks'),
 }
 
 const owner = 'freeze-owner'
@@ -91,7 +91,8 @@ test('frozen-surface edits dead-letter on the first attempt, the rest of the que
     calls.push(operation.kind)
 
     try {
-      // convex-test's client mirrors ConvexHttpClient at runtime but not in its generic signatures.
+      // convex-test's client mirrors ConvexHttpClient at runtime but its generic query/mutation signatures are not assignable
+      // to ConvexHttpClient's (checked: an adapter with the same generics fails on FunctionReference_future too).
       // @ts-expect-error
       return Response.json(await executeTimelineOperation({ convex: editor, projectId }, operation))
     } catch (error) {

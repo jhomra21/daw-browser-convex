@@ -191,7 +191,7 @@ export const audioTrack = (id: string, assetKey: string, extra: Partial<Track> =
 // ---- the real compile, hooks and controller ----
 export type Run = { pcm: Pcm; faults: string[]; compiledBpms: number[]; stretchClips: number; warpedResolutions: number; startMs: number; sessionTrackNames: string[] }
 
-export const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void }; captureSec?: number }): Promise<Run> => {
+export const playScenario = async (input: { projectId: string; tracks: () => Track[]; bpm: () => number; changeBpmAfterSec?: { after: number; to: (value: number) => void }; captureSec?: number; disposeBeforePlay?: boolean }): Promise<Run> => {
   const rig = await createRig()
   const restore = rig.lend()
   const engine = new AudioEngine()
@@ -257,6 +257,9 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
     await rig.context.resume()
     await sleep(300)
     const fromFrame = Math.round(rig.context.currentTime * rate)
+    // What a stop, a playhead move or a paused-preview rebuild does to the prepared backends before the next play.
+    if (input.disposeBeforePlay) await mounted.disposePreparedBackends()
+
     const started = performance.now()
     await mounted.handlePlay(input.tracks())
     const startMs = performance.now() - started

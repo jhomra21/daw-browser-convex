@@ -25,6 +25,7 @@ import { parseJsonValue } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { convexApi, convexClient } from '~/lib/convex'
 import { openLocalProjectDb } from '~/lib/local-project-db'
+import { buildTrackDeleteHistoryEntry } from '~/lib/undo/builders'
 import { execRedo, execUndo, type Deps } from '~/lib/undo/exec'
 import { isHistoryEntryValue } from '~/lib/undo/history-entry-format'
 import type { HistoryEntry } from '~/lib/undo/types'
@@ -32,6 +33,8 @@ import { installFakeOpfs } from '~/test-support/fake-opfs'
 import { deriveFrozenTrackClips } from './apply-track-freezes'
 import { flattenTrack } from './flatten-track'
 import { FLATTEN_BPM, readFlattenTrack, seedFlattenableProject, snapshotProjectRows } from './local-flatten-test-support'
+import { externalPluginEntityKind } from '@daw-browser/external-plugins'
+import { isLocalProjectStoredObject, TRACK_FREEZE_ROW_KIND } from '~/lib/local-project-rows'
 import { listLocalTrackFreezes, setLocalTrackFreeze } from './local-track-freeze-store'
 import { createScenarioReport } from './local-freeze-test-support'
 
@@ -47,6 +50,7 @@ afterAll(() => {
 })
 
 const noop = () => {}
+const failTest = (message: string): never => { throw new Error(message) }
 
 const depsFor = (projectId: string, tracks: Track[]): Deps => ({
   convexClient,
@@ -81,14 +85,17 @@ const flatten = async (seeded: Awaited<ReturnType<typeof seedFlattenableProject>
   return { outcome, history }
 }
 
+const fieldOf = (row: { value: unknown }, field: string): unknown => isLocalProjectStoredObject(row.value) ? row.value[field] : undefined
+
 const rowsOfTrack = async (projectId: string, trackId: string) => {
   const rows = (await snapshotProjectRows(projectId)).entities
+  const own = (kind: string, field: string) => rows.filter((row) => row.kind === kind && fieldOf(row, field) === trackId)
 
   return {
-    clips: rows.filter((row) => row.kind === 'clip' && (row.value as { trackId?: string }).trackId === trackId),
-    effects: rows.filter((row) => row.kind === 'effect' && (row.value as { targetId?: string }).targetId === trackId),
-    processors: rows.filter((row) => row.kind === 'external-plugin' && (row.value as { targetId?: string }).targetId === trackId),
-    automation: rows.filter((row) => row.kind === 'automation-envelope' && (row.value as { target?: { trackId?: string } }).target?.trackId === trackId),
+    clips: own('clip', 'trackId'),
+    effects: own('effect', 'targetId'),
+    processors: own(externalPluginEntityKind, 'targetId'),
+    automation: rows.filter((row) => row.kind === 'automation-envelope' && isLocalProjectStoredObject(row.value) && isLocalProjectStoredObject(row.value.target) && row.value.target.trackId === trackId),
     sidechains: rows.filter((row) => row.kind === 'sidechain-route'),
     freeze: rows.filter((row) => row.kind === 'track-freeze'),
   }
@@ -101,13 +108,13 @@ test('refuses a track that is not frozen, a stale freeze and a missing freeze fi
   const notFrozen = await flattenTrack({ projectId: seeded.projectId, project: { kind: 'local' }, trackId: seeded.drums.id, bpm: FLATTEN_BPM, readTrack: (id) => readFlattenTrack(seeded.projectId, id), pushHistory: () => { throw new Error('no entry for a refusal') } })
   expect(notFrozen).toMatchObject({ type: 'refused', reason: 'not-frozen' })
 
+  const db = await openLocalProjectDb(seeded.projectId)
+  const freezeRow = await db.get('entities', [TRACK_FREEZE_ROW_KIND, seeded.keys.id])
   await setLocalTrackFreeze(seeded.projectId, { ...seeded.freeze, lockedInputsFingerprint: 'changed-since-freeze' })
   const stale = await flatten(seeded)
   expect(stale.outcome).toMatchObject({ type: 'refused', reason: 'stale' })
   expect(stale.history).toEqual([])
-  await setLocalTrackFreeze(seeded.projectId, seeded.freeze)
-
-  const db = await openLocalProjectDb(seeded.projectId)
+  if (freezeRow) await db.put('entities', freezeRow)
   const assetRow = await db.get('assets', seeded.asset.id)
   await db.delete('assets', seeded.asset.id)
   const missing = await flatten(seeded)
@@ -136,11 +143,11 @@ test('replaces clips with the frozen playback clips and removes every device, ke
   expect(await listLocalTrackFreezes(seeded.projectId)).toEqual([])
 
   // Device automation and the sidechain route into Keys are gone; volume automation and Keys as a sidechain source stay.
-  expect(rows.automation.map((row) => (row.value as { parameterId: string }).parameterId)).toEqual(['volume'])
-  expect(rows.sidechains.map((row) => (row.value as { sourceTrackId: string }).sourceTrackId)).toEqual([seeded.keys.id])
+  expect(rows.automation.map((row) => fieldOf(row, 'parameterId'))).toEqual(['volume'])
+  expect(rows.sidechains.map((row) => fieldOf(row, 'sourceTrackId'))).toEqual([seeded.keys.id])
 
   const flattened = await readFlattenTrack(seeded.projectId, seeded.keys.id)
-  expect(flattened).toMatchObject({ kind: 'audio', volume: 0.4, muted: true, soloed: true, color: '#ff8800', sends: [{ targetId: seeded.drums.id, amount: 0.5 }] })
+  expect(flattened).toMatchObject({ kind: 'audio', volume: 0.4, muted: true, soloed: true, color: '#ff8800', sends: [{ targetId: seeded.aux.id, amount: 0.5 }] })
   expect(flattened?.freeze).toBeUndefined()
 
   // Same audio clips, with the tails as clips of their own.
@@ -228,4 +235,21 @@ test('a second Flatten of the same track is refused', async () => {
   expect((await flatten(seeded)).outcome).toEqual({ type: 'flattened' })
   expect((await flatten(seeded)).outcome).toMatchObject({ type: 'refused', reason: 'not-frozen' })
   report.record('flatten/twice', 'refused')
+}, 60_000)
+
+// PR 2 left this out: deleting a frozen track dropped its freeze record and undo brought back a track that was no longer frozen.
+test('undoing a delete of a frozen track restores its freeze record', async () => {
+  const seeded = await seedFlattenableProject()
+  const frozen = await readFlattenTrack(seeded.projectId, seeded.keys.id)
+  const entry = buildTrackDeleteHistoryEntry({ projectId: seeded.projectId, track: frozen ?? failTest('Keys is missing.'), tracks: frozen ? [frozen] : [] })
+
+  await seeded.repository.deleteTrack(seeded.keys.id)
+  expect(await listLocalTrackFreezes(seeded.projectId)).toEqual([])
+
+  await execUndo(JSON.parse(JSON.stringify(entry)), depsFor(seeded.projectId, []))
+
+  const restored = await listLocalTrackFreezes(seeded.projectId)
+  expect(restored).toEqual([{ ...seeded.freeze, trackId: seeded.keys.id }])
+  expect((await readFlattenTrack(seeded.projectId, seeded.keys.id))?.freeze?.id).toBe(seeded.freeze.id)
+  report.record('history/track-delete', 'freeze record restored')
 }, 60_000)

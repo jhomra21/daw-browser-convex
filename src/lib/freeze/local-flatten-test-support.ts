@@ -60,6 +60,7 @@ export const seedFlattenableProject = async () => {
   const projectId = project.id
   const repository = createLocalTimelineRepository(projectId)
   const drums = await repository.createTrack({ kind: 'audio', name: 'Drums' })
+  const aux = await repository.createTrack({ kind: 'audio', name: 'Aux', channelRole: 'return' })
   const keys = await repository.createTrack({ kind: 'instrument', name: 'Keys', color: '#ff8800' })
   const midi = { wave: 'sine' as const, notes: chord }
   const clipA = await repository.createClip({ trackId: keys.id, startSec: 2, duration: 4, name: 'A', midi })
@@ -100,7 +101,7 @@ export const seedFlattenableProject = async () => {
   const stateHash = Array.from(sha256(stateBytes), (byte) => byte.toString(16).padStart(2, '0')).join('')
   await persistLocalExternalProcessorState(projectId, processor.instanceId, { bytes: stateBytes, sha256: stateHash })
 
-  await repository.updateTrack({ trackId: keys.id, volume: 0.4, muted: true, soloed: true, sends: [{ targetId: drums.id, amount: 0.5 }] })
+  await repository.updateTrack({ trackId: keys.id, volume: 0.4, muted: true, soloed: true, sends: [{ targetId: aux.id, amount: 0.5 }] })
 
   const asset = await createLocalAsset({
     projectId,
@@ -128,7 +129,7 @@ export const seedFlattenableProject = async () => {
 
   await setLocalTrackFreeze(projectId, freeze)
 
-  return { projectId, repository, keys, drums, clipA, clipB, drumsClip, asset, freeze, processor, deviceEnvelope, volumeEnvelope, keysCompressorId, drumsCompressorId }
+  return { projectId, repository, keys, drums, aux, clipA, clipB, drumsClip, asset, freeze, processor, deviceEnvelope, volumeEnvelope, keysCompressorId, drumsCompressorId }
 }
 
 // Every stored row of the project, in a stable order, so two states compare with toEqual.

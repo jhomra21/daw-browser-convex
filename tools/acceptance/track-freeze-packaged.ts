@@ -10,7 +10,7 @@
 // DAW_FREEZE_ARCHIVE + DAW_FREEZE_B_WAV (run the browser phase alone on the files of an earlier desktop phase).
 import { spawn } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
-import { appendFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises"
+import { appendFile, mkdir, readFile, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 import asar from "@electron/asar"
 import { z } from "zod"
@@ -35,22 +35,28 @@ const pluginBundle = "/Library/Audio/Plug-Ins/VST3/ValhallaSupermassive.vst3"
 
 const reportDirectory = path.join(root, "acceptance-reports/track-freeze-desktop/packaged")
 const runId = `${new Date().toISOString().replaceAll(":", "-")}-${randomUUID().slice(0, 8)}`
+
 // Large WAVs, the archive and logs stay out of the report directory.
 const scratch = process.env.DAW_FREEZE_SCRATCH ?? path.join("/tmp/freeze-campaign", runId)
 const stopAfter = process.env.DAW_FREEZE_STOP_AFTER
 const globalDeadline = Date.now() + 40 * 60_000
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
+
 type Cdp = { call: (method: string, params?: { [key: string]: Json }) => Promise<Json>; close: () => void }
+
 type Step = { step: string; pass: boolean; metrics: Record<string, Json>; notes: string[] }
 
-const results: { runId: string; steps: Step[]; build?: Json; bugs: string[]; overall?: string } = { runId, steps: [], bugs: [] }
+type Results = { runId: string; steps: Step[]; build?: Json; bugs: string[]; overall?: string }
+
+const results: Results = { runId, steps: [], bugs: [] }
 const evidenceFiles: string[] = []
 let logPath = ""
 
 const log = async (message: string) => {
   const line = `[${new Date().toISOString()}] ${message}`
   console.log(line)
+
   if (logPath) await appendFile(logPath, `${line}\n`, { mode: 0o600 })
 }
 
@@ -72,7 +78,10 @@ const waitFor = async (condition: () => Promise<boolean>, timeoutMs: number, lab
   await log(`wait ${label}`)
 
   while (Date.now() < deadline) {
-    if (await condition()) { await log(`ready ${label}`); return }
+    if (await condition()) { await log(`ready ${label}`);
+
+ return }
+
     await Bun.sleep(250)
   }
 
@@ -83,6 +92,7 @@ const unwrap = (value: Json) => z.object({ data: z.json() }).passthrough().parse
 
 const command = async (profile: string, args: string[], input?: Json) => {
   const label = `daw-control ${args.join(" ")}`
+
   const child = Bun.spawn(["bun", path.join(root, "packages/control-cli/dist/daw-control.js"), ...args], {
     cwd: root,
     env: { ...process.env, DAW_DESKTOP_USER_DATA: profile, DAW_CONTROL_AUTH_PATH: path.join(profile, "control-auth.json") },
@@ -90,10 +100,12 @@ const command = async (profile: string, args: string[], input?: Json) => {
   })
 
   if (input !== undefined && child.stdin) { child.stdin.write(`${JSON.stringify(input)}\n`); child.stdin.end() }
+
   const finished = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
 
   try {
     const [stdout, stderr, exitCode] = await withTimeout(finished, remaining(60_000), label)
+
     if (exitCode !== 0) throw new Error(`${label} failed: ${stderr.slice(0, 700)}`)
 
     return unwrap(JSON.parse(stdout))
@@ -131,10 +143,13 @@ const cdpConnect = (endpoint: string, targetId: string) => new Promise<Cdp>((res
     }
 
     const request = pending.get(parsed.id)
+
     if (!request) return
     pending.delete(parsed.id)
 
-    if (parsed.error) { request.reject(new Error(parsed.error.message ?? "CDP request failed")); return }
+    if (parsed.error) { request.reject(new Error(parsed.error.message ?? "CDP request failed"));
+
+ return }
 
     if (!sessionId) {
       sessionId = z.object({ sessionId: z.string() }).parse(parsed.result).sessionId
@@ -172,6 +187,7 @@ const evaluate = async (cdp: Cdp, expression: string) => {
 const screenshot = async (cdp: Cdp, name: string, directory = reportDirectory) => {
   const response = z.object({ data: z.string() }).parse(await cdp.call("Page.captureScreenshot", { format: "png", fromSurface: true }))
   await writeFile(path.join(directory, name), Buffer.from(response.data, "base64"))
+
   if (directory === reportDirectory) evidenceFiles.push(name)
   await log(`screenshot ${name}`)
 }
@@ -181,6 +197,7 @@ const pressKey = async (cdp: Cdp, key: string, code: string, keyCode: number, mo
   await cdp.call("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: keyCode, modifiers })
   await cdp.call("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode, modifiers })
 }
+
 const modifier = { alt: 1, ctrl: 2, meta: 4, shift: 8 }
 
 const clickProjectDashboardNewProject = async (cdp: Cdp) => {
@@ -202,6 +219,7 @@ const clickProjectDashboardNewProject = async (cdp: Cdp) => {
   }, 90_000, "new project")
 
   const projectId = new URL(String(await evaluate(cdp, "location.href"))).searchParams.get("projectId")
+
   if (!projectId) throw new Error("New project id missing")
 
   return projectId
@@ -266,6 +284,7 @@ const sliceSeconds = (pcm: Pcm, fromSec: number, toSec: number): Pcm => ({
 const nullTest = (a: Pcm, b: Pcm) => {
   const lagZero = residual(a, b, 0)
   let best = { lag: 0, ...lagZero }
+
   if (lagZero.residualRmsDb < -100) return finishNull(a, b, lagZero, best)
 
   // Alignment search of +-50 ms on the first second only, to keep the brute force small.
@@ -274,6 +293,7 @@ const nullTest = (a: Pcm, b: Pcm) => {
 
   for (let lag = -search; lag <= search; lag += 1) {
     const candidate = residual(head(a), head(b), lag)
+
     if (candidate.residualRmsDb < best.residualRmsDb) best = { lag, ...candidate }
   }
 
@@ -318,6 +338,7 @@ const launchApp = async (): Promise<App> => {
   const runDirectory = await createPrivateRunDirectory("/tmp")
   const profile = path.join(runDirectory, "profile")
   await mkdir(profile, { mode: 0o700 })
+
   const app = spawn(executable, ["--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", `--user-data-dir=${profile}`], {
     cwd: root, detached: true, stdio: ["ignore", "ignore", "ignore"],
     env: { ...process.env, DAW_DESKTOP_USER_DATA: profile, DAW_AE08_EVIDENCE_DIR: nativeEvents },
@@ -335,6 +356,7 @@ const launchApp = async (): Promise<App> => {
       const list = await (await fetch(endpoint.replace("ws://", "http://").replace(/\/devtools\/browser\/.*$/, "/json/list"))).json()
       const targets = z.array(z.object({ id: z.string(), type: z.string(), url: z.string() }).passthrough()).parse(list)
       const targetId = targets.find((item) => item.type === "page" && item.url.startsWith("daw://app/"))?.id
+
       if (targetId) owned = { endpoint, targetId }
     } catch { /* the app is still starting */ }
 
@@ -353,6 +375,7 @@ const launchApp = async (): Promise<App> => {
 
       // Only the process this harness started.
       if (app.exitCode === null && app.signalCode === null) { app.kill("SIGTERM"); await Promise.race([closed, Bun.sleep(5_000)]) }
+
       await cleanupOwnedRunDirectory(runDirectory, [])
       await log("app quit")
     },
@@ -388,8 +411,11 @@ const exportJob = async (profile: string, file: string, endSec: number) => {
   const status = async () => z.object({ status: z.json().optional(), job: z.object({ id: z.string() }).passthrough().optional() }).passthrough().parse(await command(profile, ["host", "export-status"]))
 
   if (jobId) {
-    await waitFor(async () => { const s = await status(); return s.job?.id === jobId && ["completed", "failed", "canceled"].includes(String(s.status)) }, 300_000, `export ${path.basename(file)}`)
+    await waitFor(async () => { const s = await status();
+
+ return s.job?.id === jobId && ["completed", "failed", "canceled"].includes(String(s.status)) }, 300_000, `export ${path.basename(file)}`)
     const final = await status()
+
     if (final.status !== "completed") throw new Error(`Native export did not complete: ${JSON.stringify(final)}`)
   }
 
@@ -454,6 +480,7 @@ const pullBase64Chunks = async (cdp: Cdp, expression: string, totalBytes: number
 
 const record = (step: string, pass: boolean, metrics: Record<string, Json>, notes: string[] = []) => {
   results.steps.push({ step, pass, metrics, notes })
+
   return log(`${pass ? "PASS" : "FAIL"} ${step} ${JSON.stringify(metrics).slice(0, 600)}`)
 }
 
@@ -479,6 +506,7 @@ const dump = async (name: string, value: Json) => {
 const leadName = "Freeze Lead"
 const plainName = "Plain Pad"
 const phraseSeconds = 2
+
 // The freeze keeps a tail of at most 10 s past the clip, so the frozen segment is 12 s long. The exports run 4 s past it: the live
 // render keeps ringing there and the frozen one must not.
 const frozenSegmentSeconds = phraseSeconds + 10
@@ -494,6 +522,7 @@ const desktopPhase = async (): Promise<Handoff | undefined> => {
     const capabilities = controlCapabilitiesSchemaV2.parse(await command(profile, ["capabilities-v2", "--target", "host"]))
     const required = ["track.create", "instrument.set", "clip.midi.create", "track.mix.set", "external-plugin.parameters.set"]
     const missing = required.filter((kind) => !capabilities.actionKinds.includes(kind))
+
     if (missing.length) throw new Error(`Project control does not advertise: ${missing.join(", ")}`)
 
     // Step 1: project with a synth MIDI track, a plain synth track, then ValhallaSupermassive through the product UI.
@@ -511,6 +540,7 @@ const desktopPhase = async (): Promise<Handoff | undefined> => {
     ])
 
     const trackIndex = (await snapshotOf(profile, projectId)).tracks.findIndex((track) => track.name === leadName)
+
     if (trackIndex < 0) throw new Error("Lead track missing from the snapshot")
     await reload(cdp)
     await insertValhalla(cdp, trackIndex, leadName)
@@ -519,16 +549,19 @@ const desktopPhase = async (): Promise<Handoff | undefined> => {
     await dump("snapshot-after-insert.json", afterInsert)
     const lead = afterInsert.tracks.find((track) => track.name === leadName)
     const processor = afterInsert.processors.find((entry) => entry.processor.kind === "external-vst3" && "trackId" in entry.target && entry.target.trackId === lead?.id)
+
     if (!lead || !processor || processor.processor.kind !== "external-vst3") throw new Error("ValhallaSupermassive is not in the snapshot on the lead track")
 
     const instances = await command(profile, ["host", "vst-instances", projectId])
     await dump("vst-instances.json", instances)
     const instanceId = z.object({ instances: z.array(z.object({ instanceId: z.string() }).passthrough()) }).passthrough().parse(instances).instances[0]?.instanceId
+
     if (!instanceId) throw new Error("host.vst.instances lists no instance")
     const parameters = await command(profile, ["host", "vst-parameters", projectId, instanceId])
     await dump("vst-parameters.json", parameters)
     await record("1-project-and-plugin", true, { projectId, leadTrackId: lead.id, processorId: processor.id, instanceId, parameterCount: processor.processor.params.parameters.length })
     await screenshot(cdp, "02-project-with-valhalla.png")
+
     if (stopHere("params-discovery")) return
 
     handoff = await finishCampaign(app, projectId, lead.id, processor.id, trackIndex)
@@ -566,6 +599,7 @@ const freezeTrackThroughShortcut = async (cdp: Cdp, projectId: string, trackInde
   await waitFor(async () => {
     if ((await freezeRecord(cdp, projectId)).length > 0) return true
     const text = await uiText(cdp)
+
     if (/Freeze Track/.test(text) && /refused|cannot|could not|failed/i.test(text)) throw new Error(`Freeze reported a problem in the UI: ${text.slice(0, 400)}`)
 
     return false
@@ -585,6 +619,7 @@ const finishCampaign = async (app: App, projectId: string, leadId: string, proce
   await dump("snapshot-after-params.json", afterParams)
   const overrides = afterParams.processors.find((entry) => entry.id === processorId)?.processor
   await record("1b-long-tail-settings", overrides?.kind === "external-vst3" && Object.keys(overrides.params.parameterOverrides).length >= 3, { parameterOverrides: overrides?.kind === "external-vst3" ? overrides.params.parameterOverrides : null, settings: tailSettings })
+
   if (stopHere("params")) return
 
   // Step 2: live (unfrozen) native export.
@@ -592,6 +627,7 @@ const finishCampaign = async (app: App, projectId: string, leadId: string, proce
   const pcmA = await exportJob(profile, wavA, exportSeconds)
   const tailStats = stats(pcmA.samples.subarray(Math.round(pcmA.sampleRate * (phraseSeconds + 2)) * pcmA.channels))
   await record("2-export-A-live", pcmA.samples.some((s) => s !== 0), { file: "export-A-live.wav (kept locally)", sha256: await sha256(wavA), frames: pcmA.samples.length / pcmA.channels, ...stats(pcmA.samples), tailRmsAfterPhraseAnd2s: tailStats.rms, tailPeakAfterPhraseAnd2s: tailStats.peak, tailAudible: tailStats.rms > 1e-4 })
+
   if (stopHere("export-a")) return
 
   // Step 3: Freeze through the app's own shortcut.
@@ -602,6 +638,7 @@ const finishCampaign = async (app: App, projectId: string, leadId: string, proce
   await selectTrack(cdp, trackIndex, leadName)
   await waitFor(async () => (await evaluate(cdp, `Boolean(document.querySelector('[data-frozen-device-lock]'))`)) === true, 30_000, "device panel lock")
   await screenshot(cdp, "03-frozen-track-device-locked.png")
+
   if (stopHere("freeze")) return
 
   // Step 4: frozen export and null test.
@@ -616,11 +653,13 @@ const finishCampaign = async (app: App, projectId: string, leadId: string, proce
     file: "export-B-frozen.wav (kept locally)", sha256: await sha256(wavB), identicalBytesToA: (await sha256(wavA)) === (await sha256(wavB)),
     nullWindowSeconds: [0, frozenSegmentSeconds], inSegment, pastSegmentA, pastSegmentB, fromFrozenFile,
   }, ["Valhalla modulation was left at its default (ModDepth 0.5); the in-segment residual is the measure of whether it is time-invariant across the live and the frozen render."])
+
   if (stopHere("export-b")) return
 
   // Step 5a: the project backup, written by the product's own archive exporter (the File > Export .dawproject... function). The
   // native menu cannot be driven over CDP and its save panel is a native dialog, so the exporter module is called in the renderer.
   const chunk = asar.listPackage(path.join(resources, "app.asar"), { isPack: false }).map((entry) => entry.replaceAll("\\", "/")).find((entry) => /\/assets\/project-archive-[^/]+\.js$/.test(entry))
+
   if (!chunk) throw new Error("The packaged renderer has no project-archive chunk")
   const bytes = Number(await evaluate(cdp, `(async()=>{const m=await import('daw://app/assets/${path.basename(chunk)}');window.__archive=await m.exportDawProjectArchive(${JSON.stringify(projectId)});return window.__archive.size})()`))
   const archive = await pullBase64Chunks(cdp, "(o,e)=>new Promise((r)=>{const reader=new FileReader();reader.onload=()=>r(String(reader.result).split(',')[1]);reader.readAsDataURL(window.__archive.slice(o,e))})", bytes)
@@ -675,6 +714,7 @@ const tapScript = `(()=>{
     return result;
   };
 })()`
+
 const startStaticServer = () => Bun.serve({
   port: 0, hostname: "127.0.0.1",
   fetch: async (request) => {
@@ -709,6 +749,7 @@ const launchBrowser = async (origin: string): Promise<Browser> => {
   while (!endpoint && Date.now() < deadline) {
     try {
       const [port, capability] = (await readFile(path.join(profile, "DevToolsActivePort"), "utf8")).trim().split(/\r?\n/)
+
       if (port && capability) endpoint = `ws://127.0.0.1:${port}${capability}`
     } catch { /* not written yet */ }
 
@@ -718,6 +759,7 @@ const launchBrowser = async (origin: string): Promise<Browser> => {
   if (!endpoint) throw new Error("Chromium debugging endpoint did not appear")
   const targets = z.array(z.object({ id: z.string(), type: z.string() }).passthrough()).parse(await (await fetch(endpoint.replace("ws://", "http://").replace(/\/devtools\/browser\/.*$/, "/json/list"))).json())
   const targetId = targets.find((target) => target.type === "page")?.id
+
   if (!targetId) throw new Error("Chromium has no page target")
   const cdp = await cdpConnect(endpoint, targetId)
   await cdp.call("Page.addScriptToEvaluateOnNewDocument", { source: tapScript })
@@ -729,7 +771,9 @@ const launchBrowser = async (origin: string): Promise<Browser> => {
       await cdp.call("Browser.close").catch(() => undefined)
       cdp.close()
       await Promise.race([closed, Bun.sleep(10_000)])
+
       if (browser.exitCode === null && browser.signalCode === null) { browser.kill("SIGTERM"); await Promise.race([closed, Bun.sleep(5_000)]) }
+
       await cleanupOwnedRunDirectory(runDirectory, [])
     },
   }
@@ -763,6 +807,7 @@ const playAndCapture = async (cdp: Cdp, seconds: number, midPlayShot?: string) =
   await pressKey(cdp, " ", "Space", 32)
   await Bun.sleep(3_000)
   const dialog = await playbackDialogText(cdp)
+
   if (midPlayShot) await screenshot(cdp, midPlayShot)
   await Bun.sleep(Math.max(0, seconds * 1000 - 3_000))
 
@@ -796,6 +841,7 @@ const fitGain = (a: Pcm, b: Pcm) => {
   let bb = 0
 
   for (let i = 0; i < length; i++) { ab += (a.samples[i] ?? 0) * (b.samples[i] ?? 0); bb += (b.samples[i] ?? 0) ** 2 }
+
   const gain = bb > 0 ? ab / bb : 0
   const diff = new Float32Array(length)
   const reference = new Float32Array(length)
@@ -813,6 +859,7 @@ const restoreInBrowser = async (handoff: Handoff, origin: string) => {
   // The product's own .dawproject import: the hidden archive input behind File > Import .dawproject...
   const root = z.object({ root: z.object({ nodeId: z.number() }) }).parse(await cdp.call("DOM.getDocument", {}))
   const input = z.object({ nodeId: z.number() }).parse(await cdp.call("DOM.querySelector", { nodeId: root.root.nodeId, selector: "input[type=file][accept*=dawproject]" }))
+
   if (input.nodeId === 0) throw new Error("The archive file input is missing")
   await cdp.call("DOM.setFileInputFiles", { files: [handoff.archivePath], nodeId: input.nodeId })
 
@@ -842,6 +889,7 @@ const soloLead = async (cdp: Cdp) => evaluate(cdp, `(()=>{const button=document.
 const frozenAssetWav = async (archivePath: string) => {
   const manifest = z.object({ assets: z.array(z.object({ id: z.string(), storagePath: z.string(), sourceKind: z.string().optional() }).passthrough()) }).passthrough().parse(JSON.parse(Bun.spawnSync(["unzip", "-p", archivePath, "manifest.json"]).stdout.toString()))
   const asset = manifest.assets.find((entry) => entry.sourceKind === "freeze")
+
   if (!asset) throw new Error("The archive has no freeze asset")
   const file = path.join(scratch, "frozen-asset.wav")
   await writeFile(file, Bun.spawnSync(["unzip", "-p", archivePath, `assets/${asset.id}/${asset.storagePath}`]).stdout, { mode: 0o600 })
@@ -897,6 +945,7 @@ const browserPhase = async (handoff: Handoff) => {
     const isolate = async (step: string, bpm: number, note: string, reloadFirst: boolean) => {
       const session = await restoreInBrowser(handoff, origin)
       sessions.push(session.browser)
+
       if (reloadFirst) await reload(session.browser.cdp)
       await setProjectTempo(session.browser.cdp, bpm)
       const capture = await playAndCapture(session.browser.cdp, Math.ceil(playSeconds * handoff.renderedBpm / bpm) + 1, step === "6b" ? "07-browser-tempo-changed-fresh-session.png" : undefined)
@@ -914,6 +963,7 @@ const browserPhase = async (handoff: Handoff) => {
     await isolate("6d", Math.round(handoff.renderedBpm * 1.1), "faster-fresh-session", false)
   } catch (error) {
     const active = sessions.at(-1)
+
     if (active) {
       await screenshot(active.cdp, "browser-failure.png", scratch).catch(() => undefined)
       await writeFile(path.join(scratch, "browser-failure-ui.txt"), await uiText(active.cdp).catch(() => "UI text unavailable"))

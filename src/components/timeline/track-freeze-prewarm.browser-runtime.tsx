@@ -29,11 +29,13 @@ const prewarmPhase = async (projectId: string, baselineStartMs: number, results:
     const tracks = () => [keysTrack('keys', freezeOf('keys', asset.id, renderedBpm, body, 5), {}, body)]
     const [tempo, setTempo] = createSignal(renderedBpm)
     let dispose: () => void = () => undefined
+
     const prewarm = createRoot((root) => {
       dispose = root
 
       return createFrozenStretchPrewarm({ tracks, bpm: tempo, resolveSource })
     })
+
     const entry: Record<string, JsonValue> = {}
 
     if (measureWithout) {

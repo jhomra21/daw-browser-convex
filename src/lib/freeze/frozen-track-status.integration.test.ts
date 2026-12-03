@@ -160,11 +160,11 @@ const seedFrozenVst3 = async () => {
 }
 
 test('a frozen VST3 track is not stale until its plug-in changes', async () => {
-  const { projectId, keys, processor } = await seedFrozenVst3()
+  const { projectId, keys, processor, freeze } = await seedFrozenVst3()
 
   expect(await statusOf(projectId, keys.id, 120, 'frozen VST3 track, nothing changed')).toMatchObject({ state: 'frozen', edited: false })
 
-  await setLocalExternalProcessor(projectId, { ...processor, bypassed: true })
+  await bypassingGuard(projectId, keys.id, freeze, () => setLocalExternalProcessor(projectId, { ...processor, bypassed: true }))
   expect(await statusOf(projectId, keys.id, 120, 'frozen VST3 track, plug-in bypassed after the freeze')).toMatchObject({ state: 'stale' })
 })
 

@@ -9,7 +9,7 @@ import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { keysReverb, keysSynth, chord } from '~/test-support/freeze-render-harness'
-import { readLocalTrackFreezeFingerprints } from './local-track-freeze-fingerprints'
+import { readLocalFrozenTrackFingerprints } from './local-track-freeze-fingerprints'
 import { createFloat32WavFile } from './freeze-wav-fixture'
 import { projectTrackFreezes } from './project-track-freezes'
 import { setLocalTrackFreeze } from './local-track-freeze-store'
@@ -112,7 +112,7 @@ export const seedFlattenableProject = async () => {
   const unfrozenKeys = await readFlattenTrack(projectId, keys.id)
 
   if (!unfrozenKeys) throw new Error('Keys is missing.')
-  const fingerprints = await readLocalTrackFreezeFingerprints(projectId, unfrozenKeys)
+  const fingerprints = await readLocalFrozenTrackFingerprints(projectId, unfrozenKeys)
 
   const freeze = makeFreeze({
     trackId: keys.id,

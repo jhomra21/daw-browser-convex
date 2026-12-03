@@ -494,7 +494,6 @@ const Timeline: Component<TimelineProps> = (props) => {
     playbackRevision: () => nativePlaybackRevision,
     heldValues: midiMapping.heldValues,
     frozenStretch,
-    onFrozenStretchPending: (trackIds) => notify("Frozen track preparing", `${renderTracks().filter((track) => trackIds.has(track.id)).map((track) => track.name).join(", ")} stays silent until its stretch at this tempo is ready. Play again in a moment.`),
   });
 
   const browserVst3Tracks = createBrowserVst3DisabledTracks({ projectId, tracks: renderTracks, browserSession: !requiresNativeAudio });

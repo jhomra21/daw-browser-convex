@@ -37,10 +37,8 @@ type PlaybackSnapshotCompilerInput = {
   // A browser session cannot host a VST3, so the tracks that use one are left out of its snapshot.
   browserSession: boolean
   playbackRevision: () => number
-  // A browser session starts without a frozen track whose stretch at the project tempo is still being prepared; it sounds once ready.
-  frozenStretch?: Pick<FrozenStretchPrewarm, "pendingTrackIds">
-  // Names the frozen tracks the session starts without; play again once their stretch is ready.
-  onFrozenStretchPending?: (trackIds: ReadonlySet<string>) => void
+  // A browser session waits for the stretch of frozen tracks that is still being prepared ahead of it.
+  frozenStretch?: Pick<FrozenStretchPrewarm, "settled">
   // The values controllers hold now, by automation target key: what an instrument is compiled at while its lane is overridden.
   heldValues: Accessor<ReadonlyMap<string, number>>
 }
@@ -61,7 +59,6 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
     playbackRevision,
     heldValues,
     frozenStretch,
-    onFrozenStretchPending,
   } = input
 
   return async (
@@ -127,11 +124,9 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
         bpm: snapshotBpm,
       });
 
-      const pending = browserSession ? frozenStretch?.pendingTrackIds(snapshotTracks, snapshotBpm) ?? new Set<string>() : new Set<string>();
+      if (browserSession) await frozenStretch?.settled();
 
-      if (pending.size > 0) onFrozenStretchPending?.(pending);
-      const unplayable = new Set([...await missingFrozenTrackIds(compiledProjectId, snapshotTracks), ...pending]);
-      const playbackTracks = silenceTracks(frozen.tracks, unplayable);
+      const playbackTracks = silenceTracks(frozen.tracks, await missingFrozenTrackIds(compiledProjectId, snapshotTracks));
       const { silenced } = browserVst3Tracks(playbackTracks, browserSession ? frozen.processors : []);
 
       const result = compileLivePlaybackSnapshot({

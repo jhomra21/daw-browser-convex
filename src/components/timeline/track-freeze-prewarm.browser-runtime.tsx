@@ -3,6 +3,7 @@
 // - play after a tempo change waits for the stretch of the frozen audio          -> prepared ahead in the background: play starts in the normal budget (60 s and 180 s tracks)
 // - play pressed while the stretch is still preparing starts a second preparation or drops the track -> it joins the running one, waits for what is left and sounds (60 s track, play 2 s in; no render at play)
 // - the pre-warm is not what makes it fast                                       -> the same play without it waits for the whole stretch (the "before" numbers)
+// - the 180 s track starts slower than the normal budget after pre-warm            -> its start is within 1 s of the unfrozen start (it is about 0.2 s)
 import { createRoot, createSignal, flush } from 'solid-js'
 import type { JsonValue } from '@daw-browser/shared'
 import { createLocalAsset } from '~/lib/local-assets'
@@ -12,7 +13,8 @@ import { createAudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
 import { rate, renderedBpm, sleep, freezeWav, measure, freezeOf, keysTrack, playScenario } from '~/components/timeline/track-freeze-rig'
 
 // Tempo change, then play: the stretch of a frozen track is prepared ahead of play, so play does not wait for it.
-// Slack over the normal start for a long track: its paged sources open from a larger artifact.
+// Slack over the normal start. A 180 s track measured 0.12-0.22 s after pre-warm, so this leaves five times the headroom. It was
+// 0.9-1.2 s while each session built its own source resolver and verified the 69 MB file again; the app shares one per project.
 const LONG_START_MARGIN_MS = 1_000
 
 const prewarmPhase = async (projectId: string, baselineStartMs: number, results: Record<string, boolean>, data: Record<string, JsonValue>) => {
@@ -57,15 +59,20 @@ const prewarmPhase = async (projectId: string, baselineStartMs: number, results:
     if (measureWithout) {
       setTempo(inFlight)
       flush()
+      const pressedAt = performance.now() + 2_000
+      let preparedAt = 0
+      void prewarm.settled().then(() => { preparedAt = performance.now() })
       await sleep(2_000)
       const joined = await playScenario({ projectId, tracks, bpm: tempo, captureSec: 2, prewarm, resolver })
       entry.playPressedMsIntoPreparation = 2_000
       entry.startMsWhenJoiningPreparation = Math.round(joined.startMs)
+      entry.preparationFinishedMsAfterPress = Math.round(preparedAt - pressedAt)
+      entry.sessionStartedMsAfterPreparationFinished = Math.round(joined.startedAt - preparedAt)
       entry.peakWhenJoiningPreparation = measure(joined.pcm).peak
       entry.rendersAtPlayWhenJoining = joined.renders
       entry.faultsWhenJoiningPreparation = joined.faults
-      // The wait is what is left of the preparation, not a second one: the play ends no later than the preparation would have.
-      results['60s-play-during-preparation-waits-for-the-remaining-preparation'] = joined.startMs > 1_000 && joined.startMs < (entry.prepareInBackgroundMs as number) - 1_000
+      // The wait is what is left of the preparation, not a second one: the session starts within the normal margin of the preparation finishing.
+      results['60s-play-during-preparation-waits-for-the-remaining-preparation'] = joined.startMs > 1_000 && joined.startedAt - preparedAt < LONG_START_MARGIN_MS
       results['60s-play-during-preparation-is-audible'] = measure(joined.pcm).peak > 0.2 && joined.faults.length === 0
       results['60s-play-during-preparation-starts-no-second-preparation'] = joined.renders === 0
       await prewarm.settled()

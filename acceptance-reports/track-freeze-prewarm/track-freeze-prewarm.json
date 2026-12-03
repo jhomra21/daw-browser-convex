@@ -1,47 +1,41 @@
 {
   "prewarm": {
-    "baselineStartMs": 109,
+    "baselineStartMs": 870,
     "perLength": {
       "60": {
-        "startMsWithoutPrewarm": 12110,
-        "prepareInBackgroundMs": 11906,
-        "startMsAfterPrewarm": 526,
+        "startMsWithoutPrewarm": 10145,
+        "prepareInBackgroundMs": 9713,
+        "startMsAfterPrewarm": 210,
         "peakAfterPrewarm": 0.5,
         "faultsAfterPrewarm": [],
-        "startMsWhilePreparing": 63,
-        "firstSoundSecWhilePreparing": null,
-        "reportedPending": [
-          "keys"
-        ],
-        "faultsWhilePreparing": []
+        "rendersAtPlayAfterPrewarm": 0,
+        "playPressedMsIntoPreparation": 2000,
+        "startMsWhenJoiningPreparation": 7975,
+        "preparationFinishedMsAfterPress": 8106,
+        "sessionStartedMsAfterPreparationFinished": 182,
+        "peakWhenJoiningPreparation": 0.5,
+        "rendersAtPlayWhenJoining": 0,
+        "faultsWhenJoiningPreparation": []
       },
       "180": {
-        "prepareInBackgroundMs": 38815,
-        "startMsAfterPrewarm": 1047,
+        "prepareInBackgroundMs": 36666,
+        "startMsAfterPrewarm": 162,
         "peakAfterPrewarm": 0.5,
         "faultsAfterPrewarm": [],
-        "startMsWhilePreparing": 70,
-        "firstSoundSecWhilePreparing": null,
-        "reportedPending": [
-          "keys"
-        ],
-        "faultsWhilePreparing": []
+        "rendersAtPlayAfterPrewarm": 0
       }
     }
   },
-  "recordedAt": "2026-12-03T07:00:05.586Z",
+  "recordedAt": "2026-12-03T07:48:32.093Z",
   "sampleRate": 48000,
   "renderedBpm": 120,
   "results": {
     "60s-prewarmed-track-starts-in-the-normal-budget": true,
     "60s-prewarmed-track-sounds-at-the-new-tempo": true,
-    "60s-play-during-preparation-does-not-wait": true,
-    "60s-the-frozen-track-is-silent-until-its-stretch-is-ready": true,
-    "60s-the-silent-track-is-reported": true,
+    "60s-play-during-preparation-waits-for-the-remaining-preparation": true,
+    "60s-play-during-preparation-is-audible": true,
+    "60s-play-during-preparation-starts-no-second-preparation": true,
     "180s-prewarmed-track-starts-in-the-normal-budget": true,
-    "180s-prewarmed-track-sounds-at-the-new-tempo": true,
-    "180s-play-during-preparation-does-not-wait": true,
-    "180s-the-frozen-track-is-silent-until-its-stretch-is-ready": true,
-    "180s-the-silent-track-is-reported": true
+    "180s-prewarmed-track-sounds-at-the-new-tempo": true
   }
 }

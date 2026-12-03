@@ -5,7 +5,7 @@ import type { Clip, Track } from '@daw-browser/timeline-core/types'
 import type { AudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
 import { deriveFrozenTrackClips } from './apply-track-freezes'
 
-type StretchJob = { trackId: string; key: string; bpm: number; clips: Clip[] }
+type StretchJob = { key: string; bpm: number; clips: Clip[] }
 
 // The frozen tracks whose audio the project tempo stretches, with the stretched clips each one plays. The key names what the
 // stretch depends on: another freeze, tempo or clip placement is another job.
@@ -17,7 +17,7 @@ export const frozenStretchJobs = (tracks: readonly Track<unknown>[], bpm: number
 
   const identities = clips.map(({ id, startSec, duration, bufferOffsetSec, leftPadSec, sourceAssetKey, audioWarp }) => [id, startSec, duration, bufferOffsetSec, leftPadSec, sourceAssetKey, audioWarp])
 
-  return [{ trackId: track.id, bpm, clips, key: JSON.stringify([track.freeze.id, bpm, identities]) }]
+  return [{ bpm, clips, key: JSON.stringify([track.freeze.id, bpm, identities]) }]
 })
 
 export type FrozenStretchPrewarm = ReturnType<typeof createFrozenStretchPrewarm>
@@ -27,7 +27,7 @@ export type FrozenStretchPrewarm = ReturnType<typeof createFrozenStretchPrewarm>
  * track was frozen at does not wait for it (about 11 s per audio minute). A change of tempo, freeze or clip placement starts the
  * work and drops what it superseded. The result goes to the same artifact store the playback sessions read: sessions made by
  * `createRepository` share this prewarm's session id, which a cloud project's artifacts (not persistable) need.
- * Call inside a reactive owner; its cleanup drops the artifacts of the session.
+ * A play pressed while it runs waits for it through `settled`, as it waits for any warped clip. Call inside a reactive owner; its cleanup drops the artifacts of the session.
  */
 export const createFrozenStretchPrewarm = (input: {
   tracks: Accessor<Track<unknown>[]>
@@ -37,7 +37,7 @@ export const createFrozenStretchPrewarm = (input: {
   const sessionId = `frozen-stretch-prewarm:${crypto.randomUUID()}`
   const createRepository = () => createPreparedStretchArtifactRepository({ sessionId })
   const repository = createRepository()
-  // Prepared or failed: a failed job is not waited for, so playback tries it itself and reports why it cannot.
+  // Prepared or failed: a failed job is not retried here, so playback tries it itself and reports why it cannot.
   const finished = new Set<string>()
   let latest: Promise<void> = Promise.resolve()
 
@@ -70,11 +70,8 @@ export const createFrozenStretchPrewarm = (input: {
 
   return {
     createRepository,
-    // Frozen tracks whose stretch at this tempo is not ready: a session built now would wait for it.
-    pendingTrackIds: (tracks: readonly Track<unknown>[], bpm: number): ReadonlySet<string> => new Set(
-      frozenStretchJobs(tracks, bpm).filter((job) => !finished.has(job.key)).map((job) => job.trackId),
-    ),
-    // Resolves when the work started so far, and whatever superseded it, is done.
+    // Resolves when the work started so far, and whatever superseded it, is done: a play pressed meanwhile joins it, so the
+    // session finds the artifacts in the store instead of preparing them a second time.
     settled: async () => {
       let seen: Promise<void>
 

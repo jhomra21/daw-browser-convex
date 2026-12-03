@@ -539,6 +539,7 @@ extern "C" daw_audio_core_result daw_audio_core_configure_sampler(
     || (node.instrument.kind != DAW_AUDIO_INSTRUMENT_KIND_SAMPLER && node.instrument.kind != DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK)) {
     return DAW_AUDIO_CORE_INVALID_ARGUMENT;
   }
+  if (!valid_sampled_zone_count(node.instrument.kind, state->zone_count)) return DAW_AUDIO_CORE_INVALID_ARGUMENT;
   for (uint32_t index = 0; index < state->zone_count; ++index) {
     if (!valid_sample_zone(*core, zones[index])) return DAW_AUDIO_CORE_INVALID_ARGUMENT;
     if (node.instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK

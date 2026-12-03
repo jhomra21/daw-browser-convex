@@ -462,7 +462,10 @@ export type AudioCoreGranularState = {
 }
 
 const audioCoreMaxGranularGrains = 128
-const audioCoreMaxSampleZones = 32
+
+// A Drum Rack holds a zone per pad (128 notes); a Sampler holds fewer.
+export const audioCoreMaxSamplerZones = 32
+export const audioCoreMaxDrumRackZones = 128
 
 export type AudioCoreSampleZone = {
   assetId: string
@@ -483,6 +486,12 @@ export type AudioCoreSampleZone = {
   loopEndFrame: number
   crossfadeFrameCount: number
   chokeGroup: number
+  envelopeMode: 'trigger' | 'gate'
+  // A Drum Rack pad's own envelope in place of the instrument's amp envelope; a null Hold is infinite.
+  padEnvelope?: { attackMs: number; holdMs: number | null; decayMs: number }
+  // The share of the gain that does not follow velocity (1 minus Vel > Vol).
+  velocityFloor?: number
+  reverse?: boolean
 }
 
 export type AudioCoreSamplerState = {
@@ -510,6 +519,7 @@ export type AudioCoreSamplerState = {
   lfoAmplitude: number
   lfoPan: number
   retrigger: boolean
+  interpolation: 'normal' | 'good' | 'best'
   zones: readonly AudioCoreSampleZone[]
 }
 
@@ -525,14 +535,14 @@ const isNonnegativeSafeInteger = (value: JsonValue): value is number =>
 
 const isAudioCoreSampleZone = <Value>(value: Value, drumRack: boolean): value is Value & AudioCoreSampleZone =>
   isRecord(value)
-  && hasOnlyKeys(value, ['assetId', 'keyLow', 'keyHigh', 'velocityLow', 'velocityHigh', 'rootNote', 'tuneCents', 'gain', 'pan', 'roundRobinGroup', 'roundRobinIndex', 'playbackMode', 'startFrame', 'endFrame', 'loopStartFrame', 'loopEndFrame', 'crossfadeFrameCount', 'chokeGroup'])
+  && hasOnlyKeys(value, ['assetId', 'keyLow', 'keyHigh', 'velocityLow', 'velocityHigh', 'rootNote', 'tuneCents', 'gain', 'pan', 'roundRobinGroup', 'roundRobinIndex', 'playbackMode', 'startFrame', 'endFrame', 'loopStartFrame', 'loopEndFrame', 'crossfadeFrameCount', 'chokeGroup', 'envelopeMode', 'padEnvelope', 'velocityFloor', 'reverse'])
   && isJsonString(value.assetId) && value.assetId.length > 0
   && isFiniteNumber(value.keyLow) && Number.isInteger(value.keyLow) && value.keyLow >= 0 && value.keyLow <= 127
   && isFiniteNumber(value.keyHigh) && Number.isInteger(value.keyHigh) && value.keyHigh >= value.keyLow && value.keyHigh <= 127
   && isFiniteNumber(value.velocityLow) && Number.isInteger(value.velocityLow) && value.velocityLow >= 1 && value.velocityLow <= 127
   && isFiniteNumber(value.velocityHigh) && Number.isInteger(value.velocityHigh) && value.velocityHigh >= value.velocityLow && value.velocityHigh <= 127
   && isFiniteNumber(value.rootNote) && Number.isInteger(value.rootNote) && value.rootNote >= 0 && value.rootNote <= 127
-  && isBoundedFloat(value.tuneCents, -4800, 4800) && isBoundedFloat(value.gain, 0, 4) && isBoundedFloat(value.pan, -1, 1)
+  && isBoundedFloat(value.tuneCents, -4850, 4850) && isBoundedFloat(value.gain, 0, 16) && isBoundedFloat(value.pan, -1, 1)
   && isNonnegativeSafeInteger(value.roundRobinGroup)
   && isNonnegativeSafeInteger(value.roundRobinIndex)
   && (value.playbackMode === 'one-shot' || value.playbackMode === 'forward-loop' || value.playbackMode === 'crossfade-loop')
@@ -543,6 +553,12 @@ const isAudioCoreSampleZone = <Value>(value: Value, drumRack: boolean): value is
   && isNonnegativeSafeInteger(value.crossfadeFrameCount)
   && value.crossfadeFrameCount <= Math.floor((value.loopEndFrame - value.loopStartFrame) / 2)
   && isNonnegativeSafeInteger(value.chokeGroup)
+  && (value.envelopeMode === 'gate' || (value.envelopeMode === 'trigger' && value.playbackMode === 'one-shot'))
+  && (value.padEnvelope === undefined || (isRecord(value.padEnvelope) && hasOnlyKeys(value.padEnvelope, ['attackMs', 'holdMs', 'decayMs'])
+    && isBoundedFloat(value.padEnvelope.attackMs, 0, 60_000) && isBoundedFloat(value.padEnvelope.decayMs, 0, 60_000)
+    && (value.padEnvelope.holdMs === null || (isFiniteNumber(value.padEnvelope.holdMs) && value.padEnvelope.holdMs >= 0))))
+  && (value.velocityFloor === undefined || isBoundedFloat(value.velocityFloor, 0, 1))
+  && (value.reverse === undefined || (isJsonBoolean(value.reverse) && (!value.reverse || value.playbackMode === 'one-shot')))
   && (!drumRack || (value.keyLow === value.keyHigh && value.roundRobinGroup === 0))
 
 const isAudioCoreSamplerState = <Value>(
@@ -550,7 +566,7 @@ const isAudioCoreSamplerState = <Value>(
   kind: 'sampler' | 'drum-rack',
 ): value is Value & (AudioCoreSamplerState | AudioCoreDrumRackState) =>
   isRecord(value)
-  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'filterEnabled', 'filterMode', 'filterCutoffHz', 'filterResonance', 'filterEnvelopeAmount', 'filterAttackMs', 'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'lfoEnabled', 'lfoRateHz', 'lfoPitchCents', 'lfoFilterHz', 'lfoAmplitude', 'lfoPan', 'retrigger', 'zones'])
+  && hasOnlyKeys(value, ['version', 'kind', 'voiceCapacity', 'outputLayout', 'ampAttackMs', 'ampDecayMs', 'ampSustain', 'ampReleaseMs', 'filterEnabled', 'filterMode', 'filterCutoffHz', 'filterResonance', 'filterEnvelopeAmount', 'filterAttackMs', 'filterDecayMs', 'filterSustain', 'filterReleaseMs', 'lfoEnabled', 'lfoRateHz', 'lfoPitchCents', 'lfoFilterHz', 'lfoAmplitude', 'lfoPan', 'retrigger', 'interpolation', 'zones'])
   && value.version === audioCoreContractVersion && value.kind === kind
   && isPositiveSafeInteger(value.voiceCapacity) && value.voiceCapacity <= audioCoreMaxInstrumentVoices
   && value.outputLayout === 'stereo'
@@ -569,8 +585,9 @@ const isAudioCoreSamplerState = <Value>(
   && isBoundedFloat(value.lfoFilterHz, -20000, 20000)
   && isBoundedFloat(value.lfoAmplitude, 0, 1)
   && isBoundedFloat(value.lfoPan, 0, 1)
-  && isJsonBoolean(value.retrigger) && Array.isArray(value.zones)
-  && value.zones.length <= audioCoreMaxSampleZones && value.zones.every((zone) => isAudioCoreSampleZone(zone, kind === 'drum-rack'))
+  && isJsonBoolean(value.retrigger) && (value.interpolation === 'normal' || value.interpolation === 'good' || value.interpolation === 'best')
+  && Array.isArray(value.zones)
+  && value.zones.length <= (kind === 'drum-rack' ? audioCoreMaxDrumRackZones : audioCoreMaxSamplerZones) && value.zones.every((zone) => isAudioCoreSampleZone(zone, kind === 'drum-rack'))
 
 export const isAudioCoreSamplerInstrumentState = <Value>(value: Value): value is Value & AudioCoreSamplerState =>
   isAudioCoreSamplerState(value, 'sampler')
@@ -690,7 +707,7 @@ export const encodeAudioCoreInstrumentState = (
     return { state: output }
   }
 
-  const binaryState = new Uint8Array(88)
+  const binaryState = new Uint8Array(92)
   const stateView = new DataView(binaryState.buffer)
   stateView.setUint32(0, state.version, true)
   stateView.setUint32(4, state.zones.length, true)
@@ -711,10 +728,11 @@ export const encodeAudioCoreInstrumentState = (
   stateView.setFloat32(76, state.lfoAmplitude, true)
   stateView.setFloat32(80, state.lfoPan, true)
   stateView.setUint32(84, state.retrigger ? 1 : 0, true)
-  const zones = new Uint8Array(state.zones.length * 80)
+  stateView.setUint32(88, state.interpolation === 'normal' ? 0 : state.interpolation === 'good' ? 1 : 2, true)
+  const zones = new Uint8Array(state.zones.length * 104)
   const zoneView = new DataView(zones.buffer)
   state.zones.forEach((zone, index) => {
-    const offset = index * 80
+    const offset = index * 104
     zoneView.setBigUint64(offset, resolveAssetHandle(zone.assetId), true)
     const integers = [zone.keyLow, zone.keyHigh, zone.velocityLow, zone.velocityHigh, zone.rootNote]
     integers.forEach((value, integerIndex) => zoneView.setUint32(offset + 8 + integerIndex * 4, value, true))
@@ -723,6 +741,15 @@ export const encodeAudioCoreInstrumentState = (
     zoneView.setFloat32(offset + 36, zone.pan, true)
     const tail = [zone.roundRobinGroup, zone.roundRobinIndex, zone.playbackMode === 'one-shot' ? 0 : zone.playbackMode === 'forward-loop' ? 1 : 2, zone.startFrame, zone.endFrame, zone.loopStartFrame, zone.loopEndFrame, zone.crossfadeFrameCount, zone.chokeGroup]
     tail.forEach((value, integerIndex) => zoneView.setUint32(offset + 40 + integerIndex * 4, value, true))
+    zoneView.setUint32(offset + 76, zone.envelopeMode === 'trigger' ? 1 : 0, true)
+    // A pad's own envelope (an infinite Hold is +Infinity), then Vel > Vol as a floor, Reverse and the AHD flag.
+    const envelope = zone.padEnvelope
+    zoneView.setFloat32(offset + 80, envelope?.attackMs ?? 0, true)
+    zoneView.setFloat32(offset + 84, envelope === undefined ? 0 : envelope.holdMs ?? Infinity, true)
+    zoneView.setFloat32(offset + 88, envelope?.decayMs ?? 0, true)
+    zoneView.setFloat32(offset + 92, zone.velocityFloor ?? 0, true)
+    zoneView.setUint32(offset + 96, zone.reverse ? 1 : 0, true)
+    zoneView.setUint32(offset + 100, envelope === undefined ? 0 : 1, true)
   })
 
   return { state: binaryState, zones }

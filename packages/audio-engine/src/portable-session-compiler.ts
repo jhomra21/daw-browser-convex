@@ -1,5 +1,7 @@
 import {
   audioCoreContractVersion,
+  audioCoreMaxDrumRackZones,
+  audioCoreMaxSamplerZones,
   type AudioAssetRef,
   type AudioCoreGraphSnapshot,
   type AudioCoreDrumRackState,
@@ -10,9 +12,11 @@ import {
   type AudioCoreSynthState,
 } from '../../audio-core-contract/src/index'
 import {
+  drumRackGainFromDb,
   normalizeDrumRackParams,
   normalizeGranularParams,
   normalizeSamplerParams,
+  samplerFilterQFromResonance,
   MAX_SAMPLED_INSTRUMENT_VOICES,
   parseSynthAutomationKey,
   type AutomationEnvelope,
@@ -234,8 +238,14 @@ const samplerZone = (
       )
       : 0,
     chokeGroup: zone.chokeGroup,
+    envelopeMode: zone.envelopeMode,
   }
 }
+
+const compileOneShotZone = (zone: AudioCoreSampleZone): AudioCoreSampleZone => ({
+  ...zone,
+  playbackMode: 'one-shot',
+})
 
 export const compilePortableSamplerConfiguration = (
   nodeId: string,
@@ -248,7 +258,7 @@ export const compilePortableSamplerConfiguration = (
 
   if (params.zones.length > 0 && registry.errors.length > 0) throw new Error(registry.errors.join(' '))
 
-  if (params.zones.length > 32) throw new Error('Sampler exceeds the portable zone limit.')
+  if (params.zones.length > audioCoreMaxSamplerZones) throw new Error('Sampler exceeds the portable zone limit.')
 
   return {
     nodeId,
@@ -256,16 +266,16 @@ export const compilePortableSamplerConfiguration = (
     state: {
       version: audioCoreContractVersion,
       kind: 'sampler',
-      voiceCapacity: Math.min(MAX_SAMPLED_INSTRUMENT_VOICES, params.polyphony),
+      voiceCapacity: params.playback === 'one-shot' ? 1 : Math.min(MAX_SAMPLED_INSTRUMENT_VOICES, params.polyphony),
       outputLayout: 'stereo',
       ampAttackMs: params.ampEnvelope.attackSec * 1000,
       ampDecayMs: params.ampEnvelope.decaySec * 1000,
       ampSustain: params.ampEnvelope.sustain,
       ampReleaseMs: params.ampEnvelope.releaseSec * 1000,
-      filterEnabled: true,
+      filterEnabled: params.filterEnabled,
       filterMode: params.filterMode,
       filterCutoffHz: params.filterFrequencyHz,
-      filterResonance: params.filterQ,
+      filterResonance: samplerFilterQFromResonance(params.filterResonance),
       filterEnvelopeAmount: params.filterEnvelope.amount,
       filterAttackMs: params.filterEnvelope.attackSec * 1000,
       filterDecayMs: params.filterEnvelope.decaySec * 1000,
@@ -278,10 +288,11 @@ export const compilePortableSamplerConfiguration = (
       lfoAmplitude: params.lfo.amp,
       lfoPan: params.lfo.pan,
       retrigger: params.retrigger,
+      interpolation: params.interpolation,
       zones: params.zones.flatMap((zone) => {
         const compiled = samplerZone(zone, registry)
 
-        return compiled ? [compiled] : []
+        return compiled ? [params.playback === 'one-shot' ? compileOneShotZone(compiled) : compiled] : []
       }),
     },
   }
@@ -305,8 +316,10 @@ export const compilePortableDrumRackConfiguration = (
     return asset ? [{ pad, sample: pad.sample, asset }] : []
   })
 
+  const anySolo = params.pads.some((pad) => pad.solo)
+
   const zones: AudioCoreSampleZone[] = validatedPads.flatMap(({ pad, sample, asset }) => {
-    if (pad.mute) return []
+    if (pad.mute || (anySolo && !pad.solo)) return []
     const startFrame = frameAt(pad.startSec, asset.decoded.sampleRateHz)
     const endFrame = Math.min(asset.decoded.frameCount, frameAt(pad.endSec ?? sample.source.durationSec, asset.decoded.sampleRateHz))
 
@@ -319,8 +332,11 @@ export const compilePortableDrumRackConfiguration = (
       velocityLow: 1,
       velocityHigh: 127,
       rootNote: pad.note,
-      tuneCents: pad.transpose * 100,
-      gain: pad.gain,
+      tuneCents: pad.transpose * 100 + pad.detuneCents,
+      gain: drumRackGainFromDb(pad.gainDb),
+      padEnvelope: { attackMs: pad.attackMs, holdMs: pad.holdMs ?? null, decayMs: pad.decayMs },
+      velocityFloor: 1 - pad.velocityToVolume,
+      reverse: pad.reverse,
       pan: pad.pan,
       roundRobinGroup: 0,
       roundRobinIndex: 0,
@@ -331,10 +347,11 @@ export const compilePortableDrumRackConfiguration = (
       loopEndFrame: startFrame,
       crossfadeFrameCount: 0,
       chokeGroup: pad.chokeGroup,
+      envelopeMode: pad.envelopeMode,
     }]
   })
 
-  if (zones.length > 32) throw new Error('Drum rack exceeds the portable zone limit.')
+  if (zones.length > audioCoreMaxDrumRackZones) throw new Error('Drum rack exceeds the portable zone limit.')
 
   return {
     nodeId,
@@ -363,7 +380,9 @@ export const compilePortableDrumRackConfiguration = (
       lfoFilterHz: 0,
       lfoAmplitude: 0,
       lfoPan: 0,
-      retrigger: false,
+      // A pad is one voice: hitting it again fades its previous hit over the retrigger fade.
+      retrigger: true,
+      interpolation: params.interpolation,
       zones,
     },
   }

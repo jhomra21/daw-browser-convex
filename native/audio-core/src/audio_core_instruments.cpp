@@ -164,22 +164,10 @@ const PanGains &equal_power_pan(PanGains &cached, float pan) {
   return cached;
 }
 
-// Flushes denormal filter memory, and clears memory that is not finite (returns false:
-// the sample that produced it is dropped).
-bool settle_filter(BiquadHistory &history) {
-  if (!std::isfinite(history.x1) || !std::isfinite(history.x2) || !std::isfinite(history.y1) || !std::isfinite(history.y2)) {
-    history = {};
-    return false;
-  }
-  history.x1 = dsp::flushDenormal(history.x1);
-  history.x2 = dsp::flushDenormal(history.x2);
-  history.y1 = dsp::flushDenormal(history.y1);
-  history.y2 = dsp::flushDenormal(history.y2);
-  return true;
-}
-
 // The filter reads its modulation sources and redesigns this often: 16 samples is 0.33 ms at 48 kHz, well inside the 5 ms parameter slew.
 constexpr uint32_t kFilterControlInterval = 16;
+// A sampler voice's low-pass at or above this, with nothing moving its cutoff, passes the audible band untouched, so the voice skips it.
+constexpr float kFlatFilterCutoffHz = 18000.0F;
 
 dsp::SvfMode synth_filter_mode(uint32_t mode) {
   return mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS ? dsp::SvfMode::HighPass
@@ -513,7 +501,7 @@ void follow_sample_zone(
     voice.increment = sample_voice_increment(core, asset, voice.note, zone);
   }
   if (voice.start_frame != zone.start_frame) {
-    voice.position += static_cast<double>(zone.start_frame) - static_cast<double>(voice.start_frame);
+    if (!voice.reverse) voice.position += static_cast<double>(zone.start_frame) - static_cast<double>(voice.start_frame);
     voice.start_frame = zone.start_frame;
   }
 }
@@ -533,79 +521,132 @@ void render_sample_instrument_frame(
   const uint32_t sample_rate_hz = core.config.sample_rate_hz;
   const EnvelopeFrames filter_frames = envelope_frames(state.filter_attack_ms, state.filter_decay_ms, state.filter_release_ms, sample_rate_hz);
   const bool pitch_modulated = state.lfo_enabled != 0 && state.lfo_pitch_cents != 0.0F;
+  const dsp::SincKernel *kernel = state.interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD ? &core.sinc_kernels.good
+    : state.interpolation == DAW_AUDIO_SAMPLE_INTERPOLATION_BEST ? &core.sinc_kernels.best : nullptr;
+  // A flat filter is skipped: a low-pass at or above the audible band with no envelope or LFO moving its cutoff.
+  const bool filter_flat = state.filter_enabled == 0
+    || (state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_LOWPASS && state.filter_cutoff_hz >= kFlatFilterCutoffHz && state.filter_envelope_amount == 0.0F
+      && (state.lfo_enabled == 0 || state.lfo_filter_hz == 0.0F));
+  const dsp::SvfMode filter_mode = synth_filter_mode(state.filter_mode);
+  const float highest_cutoff_hz = static_cast<float>(sample_rate_hz) * 0.45F;
   const auto render_voice = [&](SampleVoice &voice) {
+    const daw_audio_sample_zone &zone = instrument.applied.zones[voice.zone];
+    const bool pad = zone.ahd != 0;
     const float release_ms = voice.forced_release_ms > 0.0F ? voice.forced_release_ms : state.amp_release_ms;
     voice.amp_level = envelope_step(voice.amp_level, &voice.amp_stage, &voice.amp_release_level, voice.released,
-      envelope_frames(state.amp_attack_ms, state.amp_decay_ms, release_ms, sample_rate_hz), instrument.sampler.amp_sustain);
+      pad ? envelope_frames(zone.attack_ms, 0.0F, release_ms, sample_rate_hz) : envelope_frames(state.amp_attack_ms, state.amp_decay_ms, release_ms, sample_rate_hz),
+      pad ? 1.0F : instrument.sampler.amp_sustain);
     voice.filter_level = envelope_step(voice.filter_level, &voice.filter_stage, &voice.filter_release_level, voice.released, filter_frames, instrument.sampler.filter_sustain);
-    const daw_audio_sample_zone &zone = instrument.applied.zones[voice.zone];
     AssetSlot *asset = find_asset(&core, zone.asset);
     if (asset == nullptr || (voice.amp_level <= 0.0F && voice.released)) {
       voice = {};
       return;
     }
+    if (pad && voice.amp_stage == 2) {
+      // The attack is over: the pad holds, then its level falls linearly to silence over Decay and the voice ends.
+      if (voice.hold_left > 0.0F) {
+        voice.hold_left -= 1.0F;
+      } else {
+        voice.pad_level -= 1.0F / std::fmax(1.0F, zone.decay_ms * static_cast<float>(sample_rate_hz) / 1000.0F);
+        if (voice.pad_level <= 0.0F) {
+          voice = {};
+          return;
+        }
+      }
+    }
     follow_sample_zone(core, voice, zone, *asset);
     const bool one_shot = zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT;
-    if (voice.position >= static_cast<double>(zone.end_frame)) {
+    const double loop_start = static_cast<double>(zone.loop_start_frame);
+    const double loop_end = static_cast<double>(zone.loop_end_frame);
+    const double fade_frames = zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP ? static_cast<double>(zone.crossfade_frame_count) : 0.0;
+    if (one_shot ? (voice.reverse ? voice.position < static_cast<double>(zone.start_frame) : voice.position >= static_cast<double>(zone.end_frame)) : voice.position >= loop_end) {
       if (one_shot) {
         voice = {};
         return;
       }
-      const double loop_length = static_cast<double>(zone.loop_end_frame - zone.loop_start_frame);
-      voice.position = static_cast<double>(zone.loop_start_frame) + std::fmod(
-        voice.position - static_cast<double>(zone.loop_start_frame), loop_length);
-    }
-    const auto sample_at = [&core, asset](double position, uint32_t channel) {
-      return asset_sample(core, *asset, nullptr, position, channel);
-    };
-    const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
-    float sample_left = sample_at(voice.position, 0);
-    float sample_right = sample_at(voice.position, right_channel);
-    if (zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP
-      && zone.crossfade_frame_count > 0
-      && voice.position >= static_cast<double>(zone.loop_end_frame - zone.crossfade_frame_count)) {
-      const double fade = (voice.position - static_cast<double>(zone.loop_end_frame - zone.crossfade_frame_count))
-        / static_cast<double>(zone.crossfade_frame_count);
-      const double loop_position = static_cast<double>(zone.loop_start_frame)
-        + (voice.position - static_cast<double>(zone.loop_end_frame - zone.crossfade_frame_count));
-      sample_left = sample_left * static_cast<float>(1.0 - fade) + sample_at(loop_position, 0) * static_cast<float>(fade);
-      sample_right = sample_right * static_cast<float>(1.0 - fade) + sample_at(loop_position, right_channel) * static_cast<float>(fade);
+      // A crossfade loop has already played loop_start + fade_frames as the last of its fade, so each pass after the first starts there.
+      const double cycle_start = loop_start + fade_frames;
+      voice.position = cycle_start + std::fmod(voice.position - cycle_start, loop_end - cycle_start);
+      voice.wrapped = true;
     }
     voice.lfo_phase += state.lfo_rate_hz / static_cast<float>(sample_rate_hz);
     voice.lfo_phase -= std::floor(voice.lfo_phase);
     const float lfo = state.lfo_enabled == 0 ? 0.0F : std::sin(6.2831853071795864769F * voice.lfo_phase);
+    const double increment = pitch_modulated
+      ? voice.increment * std::pow(2.0, static_cast<double>(lfo * state.lfo_pitch_cents) / 1200.0)
+      : voice.increment;
+    // The frame after the last loop frame is the loop start, so interpolation never reads past the loop.
+    const auto sample_at = [&core, asset, one_shot, loop_start, loop_end](double position, uint32_t channel) {
+      if (one_shot) return asset_sample(core, *asset, nullptr, position, channel);
+      const double frame = std::floor(position);
+      const double next = frame + 1.0 < loop_end ? frame + 1.0 : loop_start;
+      const float first = asset_sample(core, *asset, nullptr, frame, channel);
+      return first + (asset_sample(core, *asset, nullptr, next, channel) - first) * static_cast<float>(position - frame);
+    };
+    const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
+    const float *const planes[2]{asset->planes[0], asset->planes[right_channel]};
+    const dsp::SincRegion region{
+      .start = zone.start_frame, .end = zone.end_frame, .loop_start = zone.loop_start_frame, .loop_end = zone.loop_end_frame,
+      .loops = !one_shot, .wrapped = voice.wrapped};
+    // `second` is the read of the audio the crossfade brings in from the loop start, which is what the voice plays on from after the wrap.
+    const auto read = [&](double position, bool second, float *pair) {
+      if (kernel != nullptr) {
+        dsp::SincRegion read_region = region;
+        read_region.wrapped = region.wrapped || second;
+        dsp::read_sinc(*kernel, planes, asset->channel_count > 1 ? 2 : 1, position, increment, read_region, pair);
+      } else if (second) {
+        pair[0] = asset_sample(core, *asset, nullptr, position, 0);
+        pair[1] = asset_sample(core, *asset, nullptr, position, right_channel);
+      } else {
+        pair[0] = sample_at(position, 0);
+        pair[1] = sample_at(position, right_channel);
+      }
+    };
+    float pair[2];
+    read(voice.position, false, pair);
+    float sample_left = pair[0];
+    float sample_right = pair[1];
+    if (fade_frames > 0.0 && voice.position >= loop_end - fade_frames) {
+      // Constant power, Ableton's default: the tail fades out as the audio from the loop start fades in.
+      const double into_fade = voice.position - (loop_end - fade_frames);
+      const double angle = 1.5707963267948966192 * into_fade / fade_frames;
+      read(loop_start + into_fade, true, pair);
+      sample_left = sample_left * static_cast<float>(std::cos(angle)) + pair[0] * static_cast<float>(std::sin(angle));
+      sample_right = sample_right * static_cast<float>(std::cos(angle)) + pair[1] * static_cast<float>(std::sin(angle));
+    }
     float filtered_left = sample_left;
     float filtered_right = sample_right;
-    if (state.filter_enabled != 0) {
-      const float cutoff = std::fmax(20.0F, std::fmin(
-        state.filter_cutoff_hz + state.filter_envelope_amount * 20000.0F * voice.filter_level + lfo * state.lfo_filter_hz,
-        static_cast<float>(sample_rate_hz) * 0.45F));
-      const uint32_t filter_type = state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_HIGHPASS
-        ? DAW_AUDIO_EQ_BAND_HIGHPASS
-        : state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_BANDPASS
-          ? DAW_AUDIO_EQ_BAND_BANDPASS
-          : state.filter_mode == DAW_AUDIO_SYNTH_FILTER_MODE_NOTCH
-            ? DAW_AUDIO_EQ_BAND_NOTCH
-            : DAW_AUDIO_EQ_BAND_LOWPASS;
-      const BiquadCoefficients coefficients = rbj_coefficients(filter_type, cutoff, state.filter_resonance, 0.0F, sample_rate_hz);
-      filtered_left = process_biquad(sample_left, coefficients, voice.filter_history[0]);
-      filtered_right = process_biquad(sample_right, coefficients, voice.filter_history[1]);
-      if (!settle_filter(voice.filter_history[0])) filtered_left = 0.0F;
-      if (!settle_filter(voice.filter_history[1])) filtered_right = 0.0F;
+    if (filter_flat) {
+      voice.filter_active = false;
+    } else {
+      if (!voice.filter_active) {
+        // Switched in under a sounding signal (or at the first frame): start from it, not from silence.
+        voice.filter_active = true;
+        voice.filter_countdown = 0;
+        voice.filter[0].settle(sample_left);
+        voice.filter[1].settle(sample_right);
+      }
+      if (voice.filter_countdown == 0) {
+        voice.filter_countdown = kFilterControlInterval;
+        const float cutoff = std::fmax(20.0F, std::fmin(
+          state.filter_cutoff_hz + state.filter_envelope_amount * 20000.0F * voice.filter_level + lfo * state.lfo_filter_hz, highest_cutoff_hz));
+        voice.filter_design = dsp::designSvf(filter_mode, cutoff, sample_rate_hz, state.filter_resonance);
+      }
+      --voice.filter_countdown;
+      // The filter resets itself on a non-finite output, which is dropped as silence.
+      filtered_left = static_cast<float>(voice.filter[0].process(sample_left, voice.filter_design));
+      filtered_right = static_cast<float>(voice.filter[1].process(sample_right, voice.filter_design));
     }
     // A one-shot ends in a short fade, so a region that stops off zero does not click.
-    const float end_fade = one_shot
-      ? static_cast<float>(std::fmin(1.0, (static_cast<double>(zone.end_frame) - voice.position) / (kSampleEndFadeFrames * voice.increment)))
-      : 1.0F;
-    const float gain = zone.gain * voice.velocity * voice.amp_level * voice.fade_gain * end_fade
-      * std::fmax(0.0F, 1.0F - lfo * state.lfo_amplitude);
+    const double to_region_end = voice.reverse ? voice.position - static_cast<double>(zone.start_frame) : static_cast<double>(zone.end_frame) - voice.position;
+    const float end_fade = one_shot ? static_cast<float>(std::fmin(1.0, to_region_end / (kSampleEndFadeFrames * voice.increment))) : 1.0F;
+    const float gain = zone.gain * (zone.velocity_floor + (1.0F - zone.velocity_floor) * voice.velocity) * voice.amp_level * voice.pad_level
+      * voice.fade_gain * end_fade * std::fmax(0.0F, 1.0F - lfo * state.lfo_amplitude);
     const PanGains &pan = equal_power_pan(
       voice.pan_gains, std::fmax(-1.0F, std::fmin(1.0F, zone.pan + lfo * state.lfo_pan)));
     left += filtered_left * gain * pan.left;
     right += filtered_right * gain * pan.right;
-    voice.position += pitch_modulated
-      ? voice.increment * std::pow(2.0, static_cast<double>(lfo * state.lfo_pitch_cents) / 1200.0)
-      : voice.increment;
+    voice.position += voice.reverse ? -increment : increment;
   };
   for (uint32_t index = 0; index < descriptor.voice_capacity; ++index) {
     if (instrument.sample_voices[index].active) render_voice(instrument.sample_voices[index]);
@@ -749,45 +790,49 @@ bool apply_sample_instrument_event(
   const daw_audio_instrument_event &event) {
   const std::uint32_t type = portable_instrument_event_type(event.type);
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF) {
-    for (SampleVoice &voice : instrument.sample_voices) if (voice.active && voice.note_id == event.note_id) voice.released = true;
+    for (SampleVoice &voice : instrument.sample_voices) {
+      if (!voice.active || voice.note_id != event.note_id) continue;
+      const daw_audio_sample_zone &zone = instrument.zones[voice.zone];
+      const bool trigger = zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT && zone.envelope_mode == DAW_AUDIO_SAMPLE_ENVELOPE_TRIGGER;
+      if (!trigger) voice.released = true;
+    }
     return true;
   }
   if (type != DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON) return type != DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER;
   const daw_audio_sample_zone *selected = nullptr;
   uint32_t matching_group = 0;
   uint32_t *round_robin_cursor = nullptr;
+  // Velocity is the MIDI integer (1 to 127) the value rounds to, so zones that share a boundary leave no gap.
+  const uint32_t velocity = std::max(1U, static_cast<uint32_t>(std::lround(event.value * 127.0F)));
+  const auto matches = [&](const daw_audio_sample_zone &zone) {
+    return event.note >= zone.key_low && event.note <= zone.key_high && velocity >= zone.velocity_low && velocity <= zone.velocity_high;
+  };
   for (uint32_t index = 0; index < instrument.sampler.zone_count; ++index) {
     const daw_audio_sample_zone &zone = instrument.zones[index];
-    if (event.note >= zone.key_low && event.note <= zone.key_high
-      && event.value * 127.0F >= zone.velocity_low && event.value * 127.0F <= zone.velocity_high) {
+    if (matches(zone)) {
       matching_group = zone.round_robin_group;
       if (matching_group == 0) {
         selected = &zone;
         break;
       }
-      round_robin_cursor = &instrument.round_robin_cursors[matching_group % DAW_AUDIO_CORE_MAX_SAMPLE_ZONES];
+      // A group keeps its place in the slot of its first zone, so no two groups share one.
+      uint32_t first_of_group = 0;
+      while (instrument.zones[first_of_group].round_robin_group != matching_group) ++first_of_group;
+      round_robin_cursor = &instrument.round_robin_cursors[first_of_group];
       const uint32_t cursor = *round_robin_cursor;
       uint32_t group_count = 0;
       for (uint32_t group_index = 0; group_index < instrument.sampler.zone_count; ++group_index) {
         const daw_audio_sample_zone &candidate = instrument.zones[group_index];
-        if (candidate.round_robin_group == matching_group
-          && event.note >= candidate.key_low && event.note <= candidate.key_high
-          && event.value * 127.0F >= candidate.velocity_low && event.value * 127.0F <= candidate.velocity_high) {
-          ++group_count;
-        }
+        if (candidate.round_robin_group == matching_group && matches(candidate)) ++group_count;
       }
       const uint32_t selected_rank = cursor % group_count;
       for (uint32_t group_index = 0; group_index < instrument.sampler.zone_count; ++group_index) {
         const daw_audio_sample_zone &candidate = instrument.zones[group_index];
-        if (candidate.round_robin_group != matching_group
-          || event.note < candidate.key_low || event.note > candidate.key_high
-          || event.value * 127.0F < candidate.velocity_low || event.value * 127.0F > candidate.velocity_high) continue;
+        if (candidate.round_robin_group != matching_group || !matches(candidate)) continue;
         uint32_t rank = 0;
         for (uint32_t other_index = 0; other_index < instrument.sampler.zone_count; ++other_index) {
           const daw_audio_sample_zone &other = instrument.zones[other_index];
-          if (other.round_robin_group == matching_group
-            && event.note >= other.key_low && event.note <= other.key_high
-            && event.value * 127.0F >= other.velocity_low && event.value * 127.0F <= other.velocity_high
+          if (other.round_robin_group == matching_group && matches(other)
             && (other.round_robin_index < candidate.round_robin_index
               || (other.round_robin_index == candidate.round_robin_index && other_index < group_index))) {
             ++rank;
@@ -835,8 +880,9 @@ bool apply_sample_instrument_event(
   }
   *voice = {.note_id = event.note_id, .note = event.note, .zone = static_cast<uint32_t>(selected - instrument.zones.data()),
     .velocity = event.value, .asset = selected->asset, .start_frame = selected->start_frame, .root_note = selected->root_note,
-    .tune_cents = selected->tune_cents, .position = static_cast<double>(selected->start_frame),
-    .increment = sample_voice_increment(core, *asset, event.note, *selected), .age = instrument.next_age++, .active = true};
+    .tune_cents = selected->tune_cents, .position = static_cast<double>(selected->reverse != 0 ? selected->end_frame - 1 : selected->start_frame),
+    .increment = sample_voice_increment(core, *asset, event.note, *selected), .age = instrument.next_age++, .active = true,
+    .hold_left = selected->hold_ms * static_cast<float>(core.config.sample_rate_hz) / 1000.0F, .reverse = selected->reverse != 0};
   return true;
 }
 

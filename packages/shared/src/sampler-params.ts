@@ -1,14 +1,35 @@
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, type JsonObject, type JsonValue } from './json-value'
 import type { DrumRackPadSample } from './drum-rack-params'
 
-const SAMPLER_STATE_VERSION = 1
+const SAMPLER_STATE_VERSION = 4
 export const MAX_SAMPLED_INSTRUMENT_VOICES = 32
+const MIN_FILTER_Q = 0.5
+const MAX_FILTER_Q = 30
+const FILTER_Q_RANGE = MAX_FILTER_Q / MIN_FILTER_Q
 
 export type SamplerPlaybackMode = 'one-shot' | 'forward-loop' | 'crossfade-loop'
 
+// Gate releases at note-off; Trigger plays a one-shot zone out (Ableton's One-Shot and Drum Sampler envelope modes). A loop always releases.
+export type SamplerEnvelopeMode = 'trigger' | 'gate'
+
+// How a voice reads between source frames (Ableton's Interpolation): Normal is linear, Good and Best are 16 and 32 tap windowed sinc.
+export type SamplerInterpolation = 'normal' | 'good' | 'best'
+
+export const normalizeSamplerInterpolation = (value: JsonValue | undefined): SamplerInterpolation => (
+  value === 'normal' || value === 'best' ? value : 'good'
+)
+
 export type SamplerFilterMode = 'lowpass' | 'highpass' | 'bandpass' | 'notch'
 
-export type SamplerCachePolicy = 'preload' | 'lazy'
+export type SamplerPlayback = 'classic' | 'one-shot'
+
+export const samplerFilterQFromResonance = (resonance: number): number => (
+  MIN_FILTER_Q * FILTER_Q_RANGE ** clamp(resonance, 0, 1)
+)
+
+export const samplerResonanceFromFilterQ = (q: number): number => (
+  clamp(Math.log(q / MIN_FILTER_Q) / Math.log(FILTER_Q_RANGE), 0, 1)
+)
 
 export type SamplerEnvelope = {
   attackSec: number
@@ -47,20 +68,23 @@ export type SamplerZone = {
   loopEndSec?: number
   crossfadeSec: number
   chokeGroup: number
+  envelopeMode: SamplerEnvelopeMode
 }
 
 export type SamplerParams = {
   version: typeof SAMPLER_STATE_VERSION
+  playback: SamplerPlayback
   zones: readonly SamplerZone[]
   ampEnvelope: SamplerEnvelope
   filterEnvelope: SamplerEnvelope
   filterMode: SamplerFilterMode
   filterFrequencyHz: number
-  filterQ: number
+  filterResonance: number
+  filterEnabled: boolean
   lfo: SamplerLfo
   polyphony: number
   retrigger: boolean
-  cachePolicy: SamplerCachePolicy
+  interpolation: SamplerInterpolation
   maxDecodedBytes: number
 }
 
@@ -76,16 +100,18 @@ const record = (value: JsonValue): value is JsonObject => isJsonObject(value)
 export function createDefaultSamplerParams(): SamplerParams {
   return {
     version: SAMPLER_STATE_VERSION,
+    playback: 'classic',
     zones: [],
     ampEnvelope: { attackSec: 0.005, decaySec: 0.1, sustain: 1, releaseSec: 0.12, amount: 1 },
     filterEnvelope: { attackSec: 0.005, decaySec: 0.15, sustain: 0, releaseSec: 0.15, amount: 0 },
     filterMode: 'lowpass',
     filterFrequencyHz: 20_000,
-    filterQ: 0.7,
+    filterResonance: samplerResonanceFromFilterQ(0.7071),
+    filterEnabled: true,
     lfo: { enabled: false, frequencyHz: 5, pitchCents: 0, filterHz: 0, amp: 0, pan: 0 },
     polyphony: 32,
     retrigger: true,
-    cachePolicy: 'preload',
+    interpolation: 'good',
     maxDecodedBytes: 256 * 1024 * 1024,
   }
 }
@@ -143,6 +169,7 @@ const normalizeZone = (value: JsonValue, index: number): SamplerZone | undefined
     loopEndSec: mode === 'one-shot' ? undefined : loopEndSec,
     crossfadeSec: mode === 'crossfade-loop' ? clamp(finite(value.crossfadeSec, 0.01), 0, maxCrossfade) : 0,
     chokeGroup: Math.round(clamp(finite(value.chokeGroup, 0), 0, 128)),
+    envelopeMode: mode === 'one-shot' && value.envelopeMode !== 'gate' ? 'trigger' : 'gate',
   }
 }
 
@@ -171,12 +198,14 @@ export function normalizeSamplerParams(input: SamplerParamsInput): SamplerParams
 
   return {
     version: SAMPLER_STATE_VERSION,
+    playback: input.playback === 'one-shot' ? 'one-shot' : 'classic',
     zones,
     ampEnvelope: normalizeEnvelope(input.ampEnvelope, defaults.ampEnvelope),
     filterEnvelope: normalizeEnvelope(input.filterEnvelope, defaults.filterEnvelope),
     filterMode,
     filterFrequencyHz: clamp(finite(input.filterFrequencyHz, defaults.filterFrequencyHz), 20, 20_000),
-    filterQ: clamp(finite(input.filterQ, defaults.filterQ), 0.05, 30),
+    filterResonance: clamp(finite(input.filterResonance, defaults.filterResonance), 0, 1),
+    filterEnabled: isJsonBoolean(input.filterEnabled) ? input.filterEnabled : defaults.filterEnabled,
     lfo: {
       enabled: isJsonBoolean(input.lfo?.enabled) ? input.lfo.enabled : defaults.lfo.enabled,
       frequencyHz: clamp(finite(input.lfo?.frequencyHz, defaults.lfo.frequencyHz), 0.01, 100),
@@ -187,8 +216,42 @@ export function normalizeSamplerParams(input: SamplerParamsInput): SamplerParams
     },
     polyphony: Math.round(clamp(finite(input.polyphony, defaults.polyphony), 1, MAX_SAMPLED_INSTRUMENT_VOICES)),
     retrigger: isJsonBoolean(input.retrigger) ? input.retrigger : defaults.retrigger,
-    cachePolicy: input.cachePolicy === 'lazy' ? 'lazy' : 'preload',
+    interpolation: normalizeSamplerInterpolation(input.interpolation),
     maxDecodedBytes: Math.round(clamp(finite(input.maxDecodedBytes, defaults.maxDecodedBytes), 1024 * 1024, 2 * 1024 * 1024 * 1024)),
+  }
+}
+
+/** The v1 -> v2 step: one-shot zones play out (Trigger), loop zones keep releasing at note-off (Gate). */
+export const migrateSamplerParamsV1 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) && Array.isArray(params.zones)
+    ? {
+      ...params,
+      version: 2,
+      zones: params.zones.map((zone) => (
+        isJsonObject(zone) ? { envelopeMode: zone.playbackMode === 'forward-loop' || zone.playbackMode === 'crossfade-loop' ? 'gate' : 'trigger', ...zone } : zone
+      )),
+    }
+    : params
+)
+
+/** The v2 -> v3 step: voices read with Good interpolation, the new default. */
+export const migrateSamplerParamsV2 = (params: JsonValue): JsonValue => (
+  isJsonObject(params) ? { interpolation: 'good', ...params, version: 3 } : params
+)
+
+/** The v3 -> v4 step keeps the existing Q curve, enables the existing filter, and starts in Classic mode. */
+export const migrateSamplerParamsV3 = (params: JsonValue): JsonValue => {
+  if (!isJsonObject(params)) return params
+
+  const { filterQ, cachePolicy: _cachePolicy, ...rest } = params
+  const q = isJsonNumber(filterQ) && Number.isFinite(filterQ) ? clamp(filterQ, 0.05, 30) : 0.7071
+
+  return {
+    ...rest,
+    playback: 'classic',
+    filterResonance: samplerResonanceFromFilterQ(q),
+    filterEnabled: true,
+    version: SAMPLER_STATE_VERSION,
   }
 }
 

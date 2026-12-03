@@ -8,11 +8,15 @@ import { agentBrowser } from '~/test-support/agent-browser'
 // Bundles a browser-runtime fixture, opens it in an isolated Chromium session and returns the scenario results the
 // fixture publishes as window.__browserFixtureResults (or fails with the error it published). A fixture that checks layout
 // passes `styled` and imports ~/index.css, so its classes resolve to the app's real Tailwind rules.
-export const runBrowserFixture = async (runtime: URL, options: { screenshot?: string; styled?: boolean } = {}) =>
+export const runBrowserFixture = async (runtime: URL, options: Omit<FixtureOptions, 'served'> = {}) =>
   (await runFixture(runtime, options)).results
 
 type FixtureOptions = {
   screenshot?: string
+  // Element screenshots taken once the results are published: output path -> CSS selector of the element to capture.
+  screenshots?: Record<string, string>
+  // A wider or taller page than the browser's default, for a fixture whose panels are wider than it.
+  viewport?: { width: number; height: number }
   styled?: boolean
   // Serves the page over http with the app's `public/` files at their product paths (the AudioWorklet and the WASM core load from
   // there) and lets the context start without a gesture. The fixture may also publish window.__browserFixtureData.
@@ -88,6 +92,7 @@ const runFixture = async (runtime: URL, options: FixtureOptions) => {
       await browser('open', `file://${directory}/index.html`)
     }
 
+    if (options.viewport) await browser('set', 'viewport', String(options.viewport.width), String(options.viewport.height))
     await browser('wait', '--fn', '!!window.__browserFixtureResults || !!window.__browserFixtureError')
 
     if (options.screenshot) await browser('screenshot', options.screenshot)
@@ -114,6 +119,8 @@ const runFixture = async (runtime: URL, options: FixtureOptions) => {
         await browser('screenshot', options.shots.selector, `${options.shots.directory}/${section}.png`)
       }
     }
+
+    for (const [path, selector] of Object.entries(options.screenshots ?? {})) await browser('screenshot', selector, path)
 
     return { results, data }
   } finally {

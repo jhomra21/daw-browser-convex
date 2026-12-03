@@ -999,7 +999,7 @@ test("instrument export reuses leased buffers at the exact cap and reserves only
     playbackMode: "one-shot" as const,
     startSec: 0,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const secondZone = { ...firstZone, id: "zone-missing", sample: secondSample }
@@ -1137,7 +1137,7 @@ test("granular export charges its decoded buffer and worklet PCM mirror at the e
     playbackMode: "one-shot" as const,
     startSec: 0,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const buffer = new TestDecodedAudioBuffer(48_000, 48_000, 2)
@@ -1184,7 +1184,7 @@ test("native export accounts shared live PCM plus distinct offline mappings and 
   const zone: SamplerZone = {
     id: 'zone', sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127, rootNote: 60,
     tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-    playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0,
+    playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const identity = sampledInstrumentRegionIdentity(sample, sampledInstrumentRegion(sample.source, 0, 8))
@@ -1275,7 +1275,7 @@ test("shared sampler and granular export consumers charge one physical region at
     playbackMode: "one-shot" as const,
     startSec: 0,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const buffer = new TestDecodedAudioBuffer(48_000, 48_000, 2)

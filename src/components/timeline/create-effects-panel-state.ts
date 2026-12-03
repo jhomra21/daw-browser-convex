@@ -133,10 +133,13 @@ type EffectsPanelInstrumentDevice = {
     readForTarget: (targetId: string) => DrumRackParams | undefined;
     reset: () => void;
     updatePad: (padId: string, updates: Partial<DrumRackParams["pads"][number]>) => void;
+    updateInterpolation: (interpolation: DrumRackParams["interpolation"]) => void;
   };
   sampler: {
     params: Accessor<SamplerParams | undefined>;
     status: Accessor<SamplerLoadStatus | undefined>;
+    subscribeBuffers: (listener: () => void) => () => void;
+    buffers: (targetId: string, params: SamplerParams) => ReadonlyMap<string, SampledInstrumentBuffer> | undefined;
     retryZone: (zoneId: string) => void;
     reset: () => void;
     update: (updates: Partial<SamplerParams>) => void;
@@ -544,6 +547,17 @@ export function createEffectsPanelInstrumentDevice(
     });
   }
 
+  function updateCurrentDrumRackInterpolation(interpolation: DrumRackParams["interpolation"]): void {
+    const targetId = getTrackTargetId();
+
+    if (!targetId) return;
+    instrumentState.updateForTarget(targetId, (prev) => ({
+      kind: "drum-rack",
+      instanceId: prev.kind === "drum-rack" ? prev.instanceId : createInstrumentInstanceId(),
+      params: { ...(prev.kind === "drum-rack" ? prev.params : INSTRUMENT_CONTRACTS["drum-rack"].createDefaultParams()), interpolation },
+    }));
+  }
+
   function switchInstrumentForTarget(targetId: Track["id"], kind: InstrumentKind): boolean {
     const track = getTrackByTargetId(targetId);
 
@@ -800,10 +814,19 @@ export function createEffectsPanelInstrumentDevice(
         instrumentState.updateForTarget(targetId, (previous) => ({ kind: "drum-rack", instanceId: previous.kind === "drum-rack" ? previous.instanceId : createInstrumentInstanceId(), params: createDefaultDrumRackParams() }));
       },
       updatePad: updateCurrentDrumRackPad,
+      updateInterpolation: updateCurrentDrumRackInterpolation,
     },
     sampler: {
       params: samplerParams,
       status: samplerStatus,
+      subscribeBuffers: samplerBufferSync.subscribe,
+      buffers: (targetId, params) => {
+        const instrument = instrumentState.readForTarget(targetId);
+
+        return instrument?.kind === "sampler"
+          ? samplerBufferSync.snapshotSamplerBuffers(targetId, { kind: "sampler", instanceId: instrument.instanceId, params })
+          : undefined;
+      },
       retryZone: (zoneId) => {
         const targetId = getTrackTargetId();
 

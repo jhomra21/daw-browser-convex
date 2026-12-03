@@ -302,7 +302,7 @@ test.each(["announce", "unsupported", "announce+sample"])("3B1 r2 actual playbac
               source: { durationSec: buffer.duration, sampleRate: buffer.sampleRate, channelCount: 1 } },
               keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127, rootNote: 60,
               tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-              playbackMode: "one-shot", startSec: 0, crossfadeSec: 0, chokeGroup: 0 }],
+              playbackMode: "one-shot", startSec: 0, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const }],
           }, "held"))
           await enteredDecode
         }

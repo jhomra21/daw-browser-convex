@@ -177,7 +177,12 @@ typedef enum daw_audio_instrument_kind {
   DAW_AUDIO_INSTRUMENT_KIND_GRANULAR = 4
 } daw_audio_instrument_kind;
 
-#define DAW_AUDIO_CORE_MAX_SAMPLE_ZONES 32u
+/* Zone storage per instrument node: a Drum Rack holds one zone per pad, 128 pads. A Sampler keeps its own, lower limit. */
+#define DAW_AUDIO_CORE_MAX_SAMPLE_ZONES 128u
+#define DAW_AUDIO_CORE_MAX_SAMPLER_ZONES 32u
+/* Asset slots per core: one per Drum Rack pad plus the project's clip assets. A slot is a few dozen bytes; the samples are not
+ * counted here (they live where the caller registered them). */
+#define DAW_AUDIO_CORE_MAX_ASSETS 256u
 #define DAW_AUDIO_CORE_MAX_GRANULAR_GRAINS 128u
 
 typedef enum daw_audio_sample_playback_mode {
@@ -185,6 +190,13 @@ typedef enum daw_audio_sample_playback_mode {
   DAW_AUDIO_SAMPLE_PLAYBACK_FORWARD_LOOP = 1,
   DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP = 2
 } daw_audio_sample_playback_mode;
+
+/* Gate releases a voice at its note-off. Trigger ignores note-off and plays the
+ * region out; only a one-shot zone may be Trigger (a loop would never end). */
+typedef enum daw_audio_sample_envelope_mode {
+  DAW_AUDIO_SAMPLE_ENVELOPE_GATE = 0,
+  DAW_AUDIO_SAMPLE_ENVELOPE_TRIGGER = 1
+} daw_audio_sample_envelope_mode;
 
 /* Sample zones are copied at configuration time. Their asset handles must
  * remain live until the configuration is replaced and all voices finish. */
@@ -207,7 +219,28 @@ typedef struct daw_audio_sample_zone {
   uint32_t loop_end_frame;
   uint32_t crossfade_frame_count;
   uint32_t choke_group;
+  uint32_t envelope_mode;
+  /* A Drum Rack pad's own envelope, used when `ahd` is 1 in place of the instrument's amp envelope: the level climbs over attack_ms
+   * (at least 1 ms), holds for hold_ms (infinity holds to the end of the region, or to the release), then falls to silence over
+   * decay_ms, which ends the voice. A Sampler zone leaves `ahd` 0. */
+  float attack_ms;
+  float hold_ms;
+  float decay_ms;
+  /* The share of the gain that does not follow velocity: 0 is a gain that follows it fully (velocity times gain), 1 a gain of
+   * its own whatever the velocity (Live's Vel > Vol of 100% and 0%). */
+  float velocity_floor;
+  /* 1 plays the region backwards from its last frame; only a one-shot zone may. */
+  uint32_t reverse;
+  uint32_t ahd;
 } daw_audio_sample_zone;
+
+/* How a sampler or drum rack voice reads between source frames (Ableton's Interpolation). Normal is a
+ * two-point linear read; Good and Best are windowed-sinc readers of 16 and 32 taps. */
+typedef enum daw_audio_sample_interpolation {
+  DAW_AUDIO_SAMPLE_INTERPOLATION_NORMAL = 0,
+  DAW_AUDIO_SAMPLE_INTERPOLATION_GOOD = 1,
+  DAW_AUDIO_SAMPLE_INTERPOLATION_BEST = 2
+} daw_audio_sample_interpolation;
 
 typedef struct daw_audio_sampler_state {
   uint32_t version;
@@ -232,6 +265,7 @@ typedef struct daw_audio_sampler_state {
   float lfo_amplitude;
   float lfo_pan;
   uint32_t retrigger;
+  uint32_t interpolation;
 } daw_audio_sampler_state;
 
 /* Granular state is deliberately a fixed-size, asset-handle based ABI. The

@@ -9,3 +9,8 @@ add_executable(synth16-cpu synth16-cpu.cpp)
 target_compile_features(synth16-cpu PRIVATE cxx_std_20)
 target_compile_options(synth16-cpu PRIVATE -O3 -DNDEBUG -Wall -Wextra -Werror)
 target_link_libraries(synth16-cpu PRIVATE daw-audio-core)
+
+add_executable(sampler32-cpu sampler32-cpu.cpp)
+target_compile_features(sampler32-cpu PRIVATE cxx_std_20)
+target_compile_options(sampler32-cpu PRIVATE -O3 -DNDEBUG -Wall -Wextra -Werror)
+target_link_libraries(sampler32-cpu PRIVATE daw-audio-core)

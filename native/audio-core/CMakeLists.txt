@@ -90,6 +90,25 @@ if(BUILD_TESTING)
   foreach(group steal mono glide unison drift retrigger publication wire)
     add_test(NAME daw-synth-voice-modes-${group} COMMAND daw-synth-voice-modes-test ${group})
   endforeach()
+  # Sampler and Drum Rack playback (SMP-1, SMP-4, DRM-2): one ctest per group, through the public C API.
+  add_executable(daw-sampler-playback-test tests/sampler_playback_test.cpp)
+  target_compile_features(daw-sampler-playback-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-sampler-playback-test PRIVATE daw-audio-core)
+  foreach(group loop-end loop-interpolation crossfade velocity round-robin pad trigger-gate choke validation
+    interpolation-sweep interpolation-alias interpolation-level interpolation-onset interpolation-loop interpolation-region
+    interpolation-channels interpolation-realtime interpolation-validation
+    smp6-flat smp6-response smp6-moving smp6-switch drm1-attack drm1-hold-decay drm1-reverse drm1-velocity drm1-validation)
+    # (the harness runs the "energy" group itself and reads its output)
+    add_test(NAME daw-sampler-playback-${group} COMMAND daw-sampler-playback-test ${group})
+  endforeach()
+  # Drum Rack with 128 pads (zone and asset limits, every note, empty pads): one ctest per group, through the public C API.
+  add_executable(daw-drum-rack-pads-test tests/drum_rack_pads_test.cpp)
+  target_compile_features(daw-drum-rack-pads-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-drum-rack-pads-test PRIVATE daw-audio-core)
+  foreach(group every-note empty-pads limits realtime)
+    # (the harness runs the "levels" group itself and reads its output)
+    add_test(NAME daw-drum-rack-pads-${group} COMMAND daw-drum-rack-pads-test ${group})
+  endforeach()
   # Synth modulation and velocity (S7, S9): one ctest per group, through the public C API.
   add_executable(daw-synth-modulation-test tests/synth_modulation_test.cpp)
   target_compile_features(daw-synth-modulation-test PRIVATE cxx_std_20)

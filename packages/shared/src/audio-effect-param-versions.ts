@@ -10,6 +10,7 @@ import { migrateSpectralGateThresholdV1, migrateSpectralParamsV1, storedSpectral
 import { migrateReverbParamsV1, migrateReverbStereoWidthV1 } from './reverb-params-migration'
 import { migrateAutoFilterEnvelopeAmountV1, migrateAutoFilterParamsV1, migrateAutoFilterResonanceV1 } from './auto-filter-params-migration'
 import { getAutomationParameterDescriptor } from './automation-parameters'
+import { parseInstrumentAutomationKey } from './sampler-automation'
 import { isAudioEffectKind, type AudioEffectKind } from './audio-effect-registry'
 import { INSTRUMENT_PARAMS_VERSION, INSTRUMENT_PARAMS_VERSIONING } from './instrument-param-versions'
 import { isInstrumentKind } from './instrument-params'
@@ -157,7 +158,13 @@ export const migrateAutomationPointValues = <Point extends { value: number }>(
   if (isAudioEffectKind(owner)) return migrateAutomationValuesStepwise(versioning, owner, parameterId, points, storedVersion, ownerParams)
 
   // A synth lane's id carries its track and instance; its parameter table is keyed by the bare parameter.
-  if (isInstrumentKind(owner)) return migrateAutomationValuesStepwise(INSTRUMENT_PARAMS_VERSIONING, owner, parseSynthAutomationKey(parameterId)?.parameterId ?? parameterId, points, storedVersion, ownerParams)
+  if (isInstrumentKind(owner)) {
+    const bareParameterId = parseSynthAutomationKey(parameterId)?.parameterId
+      ?? parseInstrumentAutomationKey(parameterId)?.parameterId
+      ?? parameterId
+
+    return migrateAutomationValuesStepwise(INSTRUMENT_PARAMS_VERSIONING, owner, bareParameterId, points, storedVersion, ownerParams)
+  }
 
   return points
 }

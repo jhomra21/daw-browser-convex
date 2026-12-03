@@ -10081,17 +10081,14 @@ void test_phase6i_continuous_edits_do_not_replace_the_instrument(const uint32_t 
     "the output left the finite range", peak_after(rig.heard[0], 0), 10.0F);
 }
 
-// The padding of a state (a 64-bit handle sits on an 8-byte boundary, so the granular state and each sample zone carry some)
-// is whatever the caller's memory held. Overwrites it, in the rig's granular state and zones, with `byte`.
+// The padding of a state (a 64-bit handle sits on an 8-byte boundary, so the granular state carries some; a sample zone fills its
+// 104 bytes with fields) is whatever the caller's memory held. Overwrites it, in the rig's granular state, with `byte`.
 void fill_padding(HeldRig &rig, const unsigned char byte) {
   const auto fill = [byte](auto &state, const size_t from, const size_t to) {
     std::memset(reinterpret_cast<unsigned char *>(&state) + from, byte, to - from);
   };
   fill(rig.granular, offsetof(daw_audio_granular_state, version) + sizeof(uint32_t), offsetof(daw_audio_granular_state, asset));
   fill(rig.granular, offsetof(daw_audio_granular_state, stereo_spread) + sizeof(float), sizeof(daw_audio_granular_state));
-  for (daw_audio_sample_zone &zone : rig.zones) {
-    fill(zone, offsetof(daw_audio_sample_zone, choke_group) + sizeof(uint32_t), sizeof(daw_audio_sample_zone));
-  }
 }
 
 // A drag of one continuous value keeps the instrument and slews, whatever the padding of each published state holds: the

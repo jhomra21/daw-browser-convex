@@ -361,7 +361,7 @@ export const createSchedulePublication = (tx: PublicationTransaction, facts: Sch
         tx.checked(staging)
       }
 
-      // The host table holds 64 assets, the installed ones, this graph's and the residents. It reclaims a release only
+      // The host table holds nativeAudioHostMaximumInstalledAssets: the installed ones, this graph's and the residents. It reclaims a release only
       // while no bank is prepared and after one more render epoch, which a progress report announces and an inspect
       // acts on: the residents that would crowd this graph out are released and reclaimed before the prepare.
       const hostIdentity = host.preparedHostIdentity
@@ -736,7 +736,7 @@ export const createSchedulePublication = (tx: PublicationTransaction, facts: Sch
           return true
         })
 
-        // The host table holds 64 assets; resident samples keep the installed ones within half of it.
+        // The host table holds nativeAudioHostMaximumInstalledAssets; resident samples keep the installed ones within half of it.
         for (const [id, hold] of residents) {
           if (residentBytes <= host.residentInstrumentBytesCap
             && nextIds.size + residentCount <= nativeAudioHostMaximumInstalledAssets / 2) break

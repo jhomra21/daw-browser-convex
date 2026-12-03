@@ -84,7 +84,7 @@ const zone = {
   playbackMode: "one-shot" as const,
   startSec: 0,
   crossfadeSec: 0,
-  chokeGroup: 0,
+  chokeGroup: 0, envelopeMode: 'gate' as const,
 };
 
 const originalFetch = globalThis.fetch;
@@ -1503,7 +1503,7 @@ test("3B1 r5 Retry must replace a stale missing error with the fresh decode erro
   const buffer = new TestAudioBuffer(), engine = createEngine(buffer);
   let restored = false;
   const localSample = { ...sample, url: "local-asset:asset-runtime", name: "Kick" };
-  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: localSample }] };
+  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: localSample }] };
   const failure = new Error("fresh restored-file decode failure");
 
   const sync = createDrumRackBufferSync({
@@ -1526,7 +1526,7 @@ test("3B1 r5 Retry must replace a stale missing error with the fresh decode erro
 
 test("3B1 r5 native preparation errors retry with the cached decode", async () => {
   const buffer = new TestAudioBuffer(), engine = createEngine(buffer);
-  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample }] };
+  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample }] };
   let decodes = 0, calls = 0;
 
   const sync = createDrumRackBufferSync({
@@ -1559,7 +1559,7 @@ test("3B1 r5 cached same-key content is not refreshed by Retry", async () => {
   const localSample = { ...sample, url: "local-asset:asset-runtime" };
 
   const instrument: Extract<TrackInstrumentParams, { kind: "drum-rack" }> = { kind: "drum-rack", instanceId: "drum",
-    params: { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: localSample }] } };
+    params: { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: localSample }] } };
 
   let content = 1, reads = 0, decodedContent = 0;
 
@@ -1612,10 +1612,10 @@ test("3B1 r5 hydration input identities cover loader descriptors and mapping", (
   const granular: Extract<TrackInstrumentParams, { kind: "granular" }> = { kind: "granular", instanceId: "granular",
     params: { ...createDefaultGranularParams(), zone } };
 
-  const pad = { ...createDefaultDrumRackParams().pads[0]!, sample };
+  const pad = { ...createDefaultDrumRackParams().pads[36]!, sample };
 
   const drumInstrument: Extract<TrackInstrumentParams, { kind: "drum-rack" }> = { kind: "drum-rack", instanceId: "drum",
-    params: { pads: [pad] } };
+    params: { ...createDefaultDrumRackParams(), pads: [pad] } };
 
   const samplerKey = JSON.stringify(sampler.hydrationInputs(sampledInstrument));
   const granularKey = JSON.stringify(sampler.hydrationInputs(granular));
@@ -1627,14 +1627,14 @@ test("3B1 r5 hydration input identities cover loader descriptors and mapping", (
         zones: [{ ...zone, sample: variant }] } }))).not.toBe(samplerKey);
       expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params,
         zone: { ...zone, sample: variant } } }))).not.toBe(granularKey);
-      expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { pads: [{ ...pad, sample: variant }] } }))).not.toBe(drumKey);
+      expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, sample: variant }] } }))).not.toBe(drumKey);
     }
 
     for (const patch of [{ id: "renamed" }, { startSec: 0.1 }, { endSec: 0.9 }]) {
       expect(JSON.stringify(sampler.hydrationInputs({ ...sampledInstrument, params: { ...sampledInstrument.params,
         zones: [{ ...zone, ...patch }] } }))).not.toBe(samplerKey);
       expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params, zone: { ...zone, ...patch } } }))).not.toBe(granularKey);
-      expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { pads: [{ ...pad, ...patch }] } }))).not.toBe(drumKey);
+      expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, ...patch }] } }))).not.toBe(drumKey);
     }
 
     expect(JSON.stringify(sampler.hydrationInputs({ ...sampledInstrument, instanceId: "new" }))).not.toBe(samplerKey);
@@ -1645,8 +1645,8 @@ test("3B1 r5 hydration input identities cover loader descriptors and mapping", (
     expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params,
       maxDecodedBytes: granular.params.maxDecodedBytes / 2 } }))).not.toBe(granularKey);
     expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params, zone: undefined } }))).not.toBe(granularKey);
-    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { pads: [{ ...pad, sample: undefined }] } }))).not.toBe(drumKey);
-    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { pads: [{ ...pad, transpose: 12, gain: 0.5 }] } }))).toBe(drumKey);
+    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, sample: undefined }] } }))).not.toBe(drumKey);
+    expect(JSON.stringify(drum.hydrationInputs({ ...drumInstrument, params: { ...createDefaultDrumRackParams(), pads: [{ ...pad, transpose: 12, gainDb: -6 }] } }))).toBe(drumKey);
     expect(JSON.stringify(sampler.hydrationInputs({ ...granular, params: { ...granular.params, grainSizeMs: 200 } }))).toBe(granularKey);
   } finally { sampler.dispose(); drum.dispose(); }
 });
@@ -1656,7 +1656,7 @@ test.each(["project", "replacement", "clear"])("3B1 r5 native Retry guard reject
   let project = "project:review-guards", armed = false, calls = 0;
   const entered = Promise.withResolvers<void>(), finish = Promise.withResolvers<LocalAssetBytesResult>();
   const localSample = { ...sample, url: "local-asset:asset-runtime" };
-  const params = { pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: localSample }] };
+  const params = { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: localSample }] };
 
   const sync = createDrumRackBufferSync({
     nativeAudio: () => true, projectId: () => project,
@@ -1673,7 +1673,7 @@ test.each(["project", "replacement", "clear"])("3B1 r5 native Retry guard reject
     await entered.promise;
 
     if (cause === "project") project = "project:other";
-    else if (cause === "replacement") await sync.syncTrack(engine, "track", { pads: [] }, "replacement");
+    else if (cause === "replacement") await sync.syncTrack(engine, "track", { ...createDefaultDrumRackParams(), pads: [] }, "replacement");
     else sync.clearTrack("track");
     finish.resolve({ status: "ready", file: new File(["sample"], "sample.wav") });
     await retry;
@@ -1708,7 +1708,7 @@ test("3B1 r5 real float-WAV rejects non-finite PCM before caching and Retry prep
   let file = wav(NaN), reads = 0;
 
   const instrument: Extract<TrackInstrumentParams, { kind: "drum-rack" }> = { kind: "drum-rack", instanceId: "drum",
-    params: { pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: { ...sample, url: "local-asset:asset-runtime" } }] } };
+    params: { ...createDefaultDrumRackParams(), pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: { ...sample, url: "local-asset:asset-runtime" } }] } };
 
   const engine = createEngine(new TestAudioBuffer());
 
@@ -3320,8 +3320,8 @@ test("counts reusable Drum Rack regions in the complete resulting budget", async
   const source = { durationSec: frames, sampleRate: 1, channelCount: 1 };
   const firstSample = { ...sample, assetKey: "drum-budget-a", source };
   const secondSample = { ...sample, assetKey: "drum-budget-b", source };
-  const firstPad = { ...createDefaultDrumRackParams().pads[0]!, sample: firstSample };
-  const secondPad = { ...createDefaultDrumRackParams().pads[1]!, sample: secondSample };
+  const firstPad = { ...createDefaultDrumRackParams().pads[36]!, sample: firstSample };
+  const secondPad = { ...createDefaultDrumRackParams().pads[37]!, sample: secondSample };
 
   const firstParams = {
     ...createDefaultDrumRackParams(),
@@ -3808,7 +3808,7 @@ test("native Drum Rack retry reuses loaded regions and requests guarded native p
   });
 
   const engine = createEngine(buffer);
-  const pad = { ...createDefaultDrumRackParams().pads[0]!, sample };
+  const pad = { ...createDefaultDrumRackParams().pads[36]!, sample };
   const params = { ...createDefaultDrumRackParams(), pads: [pad] };
   await sync.syncTrack(engine, "native-drum-retry", params, "drum-instance");
   sync.setNativePreparation("native-drum-retry", {
@@ -3847,7 +3847,7 @@ test("native-only decoded ceilings admit three-minute regions while portable gra
   const granular = { ...createDefaultGranularParams(), zone: longZone };
 
   const drums = { ...createDefaultDrumRackParams(),
-    pads: [{ ...createDefaultDrumRackParams().pads[0]!, sample: longSample, endSec: 180 }] };
+    pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: longSample, endSec: 180 }] };
 
   const options = { decodePages: decodeTestPages, createBuffer: () => buffer };
   const engine = createEngine(buffer);
@@ -3891,7 +3891,7 @@ test("does not reuse a Drum Rack snapshot when only the sampled region changes",
   const secondBuffer = regionBuffer(24_000);
 
   const firstPad = {
-    ...createDefaultDrumRackParams().pads[0]!,
+    ...createDefaultDrumRackParams().pads[36]!,
     sample,
     startSec: 0,
     endSec: 0.5,
@@ -4311,7 +4311,7 @@ test("an equal sampler sync joins a failing load and the next equal sync loads a
   };
 
   const sync = createSamplerBufferSync({ decodePages, createBuffer: () => buffer });
-  const params = { ...createDefaultSamplerParams(), cachePolicy: "preload" as const, zones: [zone] };
+  const params = { ...createDefaultSamplerParams(), zones: [zone] };
 
   const first = sync.syncTrack(engine, "sampler-failure-join", params, "sampler-instance");
   const second = sync.syncTrack(engine, "sampler-failure-join", { ...params }, "sampler-instance");
@@ -4337,7 +4337,7 @@ test("joined sampler syncs settle superseded when a replacement loads", async ()
 });
 
 // Two one-byte regions under a one-region aggregate budget: loading the second evicts the first.
-const createEvictionFixture = (cachePolicy: SamplerParams["cachePolicy"]) => {
+const createEvictionFixture = () => {
   const source = { durationSec: 2, sampleRate: 1, channelCount: 1 };
   const firstZone = { ...zone, id: "evicted-first", sample: { ...sample, assetKey: "evicted-first", source }, startSec: 0, endSec: 1 };
   const secondZone = { ...zone, id: "evicted-second", sample: { ...sample, assetKey: "evicted-second", source }, startSec: 1, endSec: 2 };
@@ -4363,21 +4363,18 @@ const createEvictionFixture = (cachePolicy: SamplerParams["cachePolicy"]) => {
 
   const engine = createEngine(new TestAudioBuffer());
   const sync = createSamplerBufferSync({ aggregateBudget: createSampledInstrumentRegionBudget(4), decodePages, createBuffer });
-  const firstParams = { ...createDefaultSamplerParams(), cachePolicy, maxDecodedBytes: 4, zones: [firstZone] };
-  const secondParams = { ...createDefaultSamplerParams(), cachePolicy, maxDecodedBytes: 4, zones: [secondZone] };
+  const firstParams = { ...createDefaultSamplerParams(), maxDecodedBytes: 4, zones: [firstZone] };
+  const secondParams = { ...createDefaultSamplerParams(), maxDecodedBytes: 4, zones: [secondZone] };
 
-  // A lazy track loads a region only when asked to.
   const load = async (trackId: string, params: SamplerParams, instanceId: string) => {
     await sync.syncTrack(engine, trackId, params, instanceId);
-
-    if (cachePolicy === "lazy") await sync.retryZone(engine, trackId, params.zones[0].id);
   };
 
   return { engine, sync, firstZone, firstParams, secondParams, load };
 };
 
 test("applies an equal preload sync again after another track evicted its regions", async () => {
-  const { engine, sync, firstZone, firstParams, secondParams } = createEvictionFixture("preload");
+  const { engine, sync, firstZone, firstParams, secondParams } = createEvictionFixture();
   await sync.syncTrack(engine, "evicted-track-a", firstParams, "instance-a");
   await sync.syncTrack(engine, "evicted-track-b", secondParams, "instance-b");
   expect(engine.samplerBufferIds("evicted-track-a")).toEqual([]);
@@ -4388,9 +4385,8 @@ test("applies an equal preload sync again after another track evicted its region
   sync.dispose();
 });
 
-for (const cachePolicy of ["preload", "lazy"] satisfies SamplerParams["cachePolicy"][]) {
-  test(`a ${cachePolicy} region evicted after a parameter-only sync leaves neither the proof nor the engine buffer`, async () => {
-    const { engine, sync, firstZone, firstParams, secondParams, load } = createEvictionFixture(cachePolicy);
+test("a region evicted after a parameter-only sync leaves neither the proof nor the engine buffer", async () => {
+    const { engine, sync, firstZone, firstParams, secondParams, load } = createEvictionFixture();
     await load("evicted-track-a", firstParams, "instance-a");
     const changed = { ...firstParams, zones: [{ ...firstZone, gain: 0.5 }] };
     await sync.syncTrack(engine, "evicted-track-a", changed, "instance-a");
@@ -4403,13 +4399,12 @@ for (const cachePolicy of ["preload", "lazy"] satisfies SamplerParams["cachePoli
     expect(await sync.syncTrack(engine, "evicted-track-a", { ...changed }, "instance-a")).toBe("applied");
     sync.dispose();
   });
-}
 
 test("a cached sampler load joined by an equal request resolves superseded for both when the track is cleared", async () => {
   const buffer = new TestAudioBuffer();
   const engine = createEngine(buffer);
   const sync = createSamplerBufferSync({ decodePages: decodeTestPages, createBuffer: () => buffer });
-  const params: SamplerParams = { ...createDefaultSamplerParams(), cachePolicy: "preload", zones: [zone] };
+  const params: SamplerParams = { ...createDefaultSamplerParams(), zones: [zone] };
   await sync.syncTrack(engine, "sampler-cached-join-cleared", params, "sampler-instance");
   const changed: SamplerParams = { ...params, zones: [{ ...zone, gain: 0.5 }] };
 

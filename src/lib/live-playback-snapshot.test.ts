@@ -170,7 +170,7 @@ test("registers hydrated sampler assets with live portable playback", () => {
     playbackMode: "one-shot" as const,
     startSec: 0,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const result = compileLivePlaybackSnapshot({
@@ -233,7 +233,7 @@ test("registers distinct bounded sampler regions and localizes their configurati
     startSec: 1,
     endSec: 1.5,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const secondZone = { ...firstZone, id: "second-region", keyLow: 64, keyHigh: 127, startSec: 2, endSec: 3 }
@@ -360,7 +360,7 @@ test("registers hydrated drum-rack and granular assets with live portable playba
       playbackMode: "one-shot" as const,
       startSec: 0,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     },
   }
 
@@ -448,7 +448,7 @@ test("clones hydrated instrument buffers without cloning AudioBuffer objects", (
     playbackMode: "one-shot" as const,
     startSec: 0,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const drumParams = createDefaultDrumRackParams()
@@ -583,7 +583,7 @@ test("rejects a configured sampler zone without its authoritative buffer", () =>
     playbackMode: "one-shot" as const,
     startSec: 0,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const result = compileLivePlaybackSnapshot({
@@ -673,7 +673,7 @@ test("rejects a configured Granular zone without its authoritative buffer", () =
     playbackMode: "one-shot" as const,
     startSec: 0,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const result = compileLivePlaybackSnapshot({

@@ -1,6 +1,8 @@
 import type { InstrumentKind } from './instrument-params'
 import type { JsonValue } from './json-value'
 import { migrateParamsStepwise, type ParamsVersioning } from './params-versioning'
+import { migrateDrumRackParamsV1, migrateDrumRackParamsV2, migrateDrumRackParamsV3, migrateDrumRackParamsV4 } from './drum-rack-params'
+import { migrateSamplerParamsV1, migrateSamplerParamsV2, migrateSamplerParamsV3, samplerResonanceFromFilterQ } from './sampler-params'
 import { synthResonanceForOldQ } from './synth-filter'
 import { migrateSynthParamsV1, migrateSynthParamsV2, migrateSynthParamsV3, migrateSynthParamsV4, migrateSynthParamsV5, migrateSynthParamsV6 } from './synth-params'
 
@@ -11,8 +13,8 @@ export type VersionedInstrumentKind = InstrumentKind | 'arpeggiator'
 
 export const INSTRUMENT_PARAMS_VERSION: Readonly<Record<VersionedInstrumentKind, number>> = {
   synth: 7,
-  sampler: 1,
-  'drum-rack': 1,
+  sampler: 4,
+  'drum-rack': 5,
   granular: 1,
   arpeggiator: 1,
 }
@@ -23,10 +25,15 @@ export const INSTRUMENT_PARAMS_VERSIONING: InstrumentParamsVersioning = {
   current: INSTRUMENT_PARAMS_VERSION,
   migrations: {
     // Synth v1 is the wave1/wave2/attackMs/releaseMs morph; rows written before versions existed hold either morph, so the step tells them apart.
+    sampler: { 1: migrateSamplerParamsV1, 2: migrateSamplerParamsV2, 3: migrateSamplerParamsV3 },
+    'drum-rack': { 1: migrateDrumRackParamsV1, 2: migrateDrumRackParamsV2, 3: migrateDrumRackParamsV3, 4: migrateDrumRackParamsV4 },
     synth: { 1: migrateSynthParamsV1, 2: migrateSynthParamsV2, 3: migrateSynthParamsV3, 4: migrateSynthParamsV4, 5: migrateSynthParamsV5, 6: migrateSynthParamsV6 },
   },
   // Lanes of the old Q (the id stays 'filter.q', it now carries Resonance) move to the knob with the same peak.
-  parameterValues: { synth: { 2: { 'filter.q': synthResonanceForOldQ } } },
+  parameterValues: {
+    synth: { 2: { 'filter.q': synthResonanceForOldQ } },
+    sampler: { 3: { 'filter.q': samplerResonanceFromFilterQ } },
+  },
 }
 
 /** Upgrades stored instrument or arpeggiator params to the current version; see migrateParamsStepwise. */

@@ -77,7 +77,7 @@ const zone: SamplerZone = {
   playbackMode: 'one-shot',
   startSec: 0,
   crossfadeSec: 0,
-  chokeGroup: 0,
+  chokeGroup: 0, envelopeMode: 'gate' as const,
 }
 
 const samplerParams = (zones: readonly SamplerZone[]) => {
@@ -307,4 +307,30 @@ test('sampler and drum rack tracks exported through the portable export entry so
       unavailableSampleSelectsPortableCore: unavailable !== undefined,
     },
   }, null, 2)}\n`)
+}, 120_000)
+
+// Instruments Phase 2 step 2c, through the shipped export entry (the product compiler and the Wasm core): a rack with a distinct pad on
+// each of the 128 notes answers a clip note outside C1 to D#2 with its own pad.
+test('a 128-pad drum rack exported through the portable export entry plays the pad of every clip note, including those outside C1 to D#2', async () => {
+  const padHz = (note: number) => 200 + 10 * note
+  const buffers = Array.from({ length: 128 }, (_, note) => burst(padHz(note)))
+  const defaults = createDefaultDrumRackParams()
+  const pitches = [0, 20, 52, 100, 127]
+
+  const fx = {
+    instrument: { kind: 'drum-rack', instanceId: 'drums:128', params: { ...defaults, pads: defaults.pads.map((pad) => ({ ...pad, sample: sampleOf(`pad-${pad.note}`, buffers[pad.note] ?? rootBuffer) })) } },
+    drumRackBuffers: new Map(buffers.map((buffer, note) => [`pad-${note}`, { buffer, sourceStartFrame: 0 }])),
+  } as const
+
+  const render = await renderWithBrowserEnvironment(noteTrack('drum-rack', pitches.map((pitch, index) => ({ beat: 1.5 * index, pitch }))), fx)
+
+  if (!render) throw new Error('The portable export entry did not select the portable core for a 128-pad drum rack.')
+
+  const found = onsets(render.left)
+
+  expect(found).toHaveLength(pitches.length)
+  expect(Math.max(...errorFrames(found, render.noteFrames).map(Math.abs))).toBeLessThan(blockFrames)
+  pitches.forEach((pitch, index) => {
+    expect(Math.abs(frequencyAfter(render.left, found[index] ?? 0) - padHz(pitch))).toBeLessThan(padHz(pitch) * 0.01)
+  })
 }, 120_000)

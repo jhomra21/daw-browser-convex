@@ -116,7 +116,7 @@ bool daw::audio_core::ValidateInstrumentState(
   auto* core = to_core(handle);
   if (core == nullptr || (kind != DAW_AUDIO_INSTRUMENT_KIND_SAMPLER && kind != DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK)
     || !configuration_instrument_matches(*core, node_id, kind)
-    || !valid_sampler_state(state) || zones.size() != state.zone_count) return false;
+    || !valid_sampler_state(state) || !valid_sampled_zone_count(kind, state.zone_count) || zones.size() != state.zone_count) return false;
   for (const auto& zone : zones) {
     if (!valid_sample_zone(*core, zone)
       || (kind == DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK

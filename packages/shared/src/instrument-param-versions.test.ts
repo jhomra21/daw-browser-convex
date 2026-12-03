@@ -12,9 +12,10 @@ import {
   type VersionedInstrumentKind,
 } from './instrument-param-versions'
 import { granularAutomationKey } from './granular-automation'
-import { isJsonObject, type JsonValue } from './json-value'
+import { isJsonNumber, isJsonObject, type JsonValue } from './json-value'
 import { instrumentAutomationKey } from './sampler-automation'
-import { createDefaultSamplerParams } from './sampler-params'
+import { createDefaultSamplerParams, samplerFilterQFromResonance } from './sampler-params'
+import { persistedProcessorSnapshotSchema } from './processor-params-schema'
 import { synthResonanceForOldQ } from './synth-filter'
 import { createDefaultSynthParams, normalizeSynthParams } from './synth-params'
 import { synthAutomationKey } from './synth-automation'
@@ -33,7 +34,8 @@ const legacySynth = { wave1: 'square', wave2: 'sine', gain: 0.5, attackMs: 40, r
 
 describe('instrument parameter versions', () => {
   it('loads an unversioned saved params object of every kind as the same value', () => {
-    for (const kind of kinds) {
+    // (An unversioned rack holds the 16-pad v1 shape, which the v4 step moves; its own tests are below.)
+    for (const kind of kinds.filter((kind) => kind !== 'drum-rack')) {
       expect(migrateInstrumentParams(kind, defaults[kind], undefined)).toEqual(defaults[kind])
     }
   })
@@ -251,10 +253,141 @@ describe('synth v6 to v7 (Transpose, Note PB, PB Range)', () => {
   })
 })
 
+describe('sampler and drum rack params v2', () => {
+  const zone = (playbackMode: string) => ({ id: playbackMode, playbackMode, chokeGroup: 0 })
+
+  it('plays one-shot zones out (Trigger) and keeps loop zones releasing at note-off (Gate)', () => {
+    const migrated = migrateInstrumentParams('sampler', { version: 1, zones: [zone('one-shot'), zone('forward-loop'), zone('crossfade-loop')] }, 1)
+
+    expect(migrated).toMatchObject({
+      version: 4,
+      interpolation: 'good',
+      zones: [{ envelopeMode: 'trigger' }, { envelopeMode: 'gate' }, { envelopeMode: 'gate' }],
+    })
+  })
+
+  it('keeps an envelope mode a row already holds', () => {
+    expect(migrateInstrumentParams('sampler', { version: 1, zones: [{ ...zone('one-shot'), envelopeMode: 'gate' }] }, 1)).toMatchObject({ zones: [{ envelopeMode: 'gate' }] })
+    expect(migrateInstrumentParams('drum-rack', { pads: [{ id: 'a', envelopeMode: 'gate' }] }, 1)).toMatchObject({ pads: expect.arrayContaining([{ id: 'a', envelopeMode: 'gate' }]) })
+  })
+
+  it('makes every drum pad Trigger', () => {
+    const migrated = migrateInstrumentParams('drum-rack', { pads: [{ id: 'a' }, { id: 'b' }], selectedPadId: 'a' }, 1)
+
+    expect(migrated).toMatchObject({ interpolation: 'good', selectedPadId: 'a' })
+    expect(isJsonObject(migrated) && Array.isArray(migrated.pads) && migrated.pads.slice(36)).toEqual([{ envelopeMode: 'trigger', id: 'a' }, { envelopeMode: 'trigger', id: 'b' }])
+  })
+
+  it('passes params it cannot read through', () => {
+    expect(migrateInstrumentParams('sampler', 'nothing', 1)).toBe('nothing')
+    expect(migrateInstrumentParams('drum-rack', { pads: 3 }, 1)).toEqual({ interpolation: 'good', pads: 3 })
+  })
+})
+
+describe('sampler and drum rack params v3 (Interpolation)', () => {
+  it('reads a v2 sampler or rack with Good, the new default', () => {
+    expect(migrateInstrumentParams('sampler', { version: 2, zones: [] }, 2)).toEqual({
+      version: 4,
+      interpolation: 'good',
+      playback: 'classic',
+      filterResonance: Math.log(0.7071 / 0.5) / Math.log(60),
+      filterEnabled: true,
+      zones: [],
+    })
+    expect(migrateInstrumentParams('drum-rack', { pads: [] }, 2)).toMatchObject({ interpolation: 'good' })
+  })
+
+  it('keeps a choice a row already holds', () => {
+    expect(migrateInstrumentParams('sampler', { version: 2, interpolation: 'best', zones: [] }, 2)).toMatchObject({ interpolation: 'best' })
+    expect(migrateInstrumentParams('drum-rack', { interpolation: 'normal', pads: [] }, 2)).toMatchObject({ interpolation: 'normal' })
+  })
+})
+
+describe('sampler params v4 (playback, filter resonance, and filter enable)', () => {
+  it('migrates v3 Q and removes cachePolicy without changing the filter sound', () => {
+    const migrated = migrateInstrumentParams('sampler', {
+      version: 3,
+      zones: [],
+      filterQ: 0.7,
+      cachePolicy: 'lazy',
+      polyphony: 24,
+    }, 3)
+
+    const resonance = Math.log(0.7 / 0.5) / Math.log(60)
+
+    expect(INSTRUMENT_PARAMS_VERSION.sampler).toBe(4)
+    expect(migrated).toMatchObject({
+      version: 4,
+      playback: 'classic',
+      filterResonance: resonance,
+      filterEnabled: true,
+      polyphony: 24,
+    })
+    expect(migrated).not.toHaveProperty('filterQ')
+    expect(migrated).not.toHaveProperty('cachePolicy')
+    expect(isJsonObject(migrated) && isJsonNumber(migrated.filterResonance) ? samplerFilterQFromResonance(migrated.filterResonance) : undefined).toBeCloseTo(0.7, 12)
+    expect(migrateAutomationPointValues(
+      instrumentAutomationKey('track', 'sampler', 'filter.q'),
+      [{ value: 0.7 }],
+      3,
+    )).toEqual([{ value: resonance }])
+  })
+
+  it('migrates a stored v3 sampler before the strict persisted-row schema sees it', () => {
+    const v3Row = {
+      kind: 'sampler',
+      instanceId: 'sampler:old',
+      params: { ...createDefaultSamplerParams(), version: 3, filterQ: 0.7, cachePolicy: 'lazy' },
+    }
+
+    expect(persistedProcessorSnapshotSchema.safeParse({ kind: 'instrument', params: v3Row }).success).toBe(false)
+
+    const migrated = migrateEffectRowParams('instrument', v3Row, 3)
+
+    expect(migrated).not.toBeNull()
+    expect(persistedProcessorSnapshotSchema.safeParse({
+      kind: 'instrument',
+      params: migrated,
+    }).success).toBe(true)
+  })
+
+  it('always starts a migrated sampler in Classic with its filter enabled', () => {
+    expect(migrateInstrumentParams('sampler', {
+      version: 3,
+      zones: [],
+      playback: 'one-shot',
+      filterResonance: 0.4,
+      filterEnabled: false,
+    }, 3)).toMatchObject({
+      version: 4,
+      playback: 'classic',
+      filterEnabled: true,
+    })
+  })
+})
+
+describe('drum rack params v4 (128 pads)', () => {
+  it('moves the 16 stored pads onto their notes', () => {
+    const pads = Array.from({ length: 16 }, (_, index) => ({ id: `pad-${36 + index}`, note: 36 + index, gain: 0.5 }))
+    const migrated = migrateInstrumentParams('drum-rack', { interpolation: 'good', selectedPadId: 'pad-40', pads }, 3)
+
+    expect(migrated).toMatchObject({ selectedPadId: 'pad-40', interpolation: 'good' })
+    expect(isJsonObject(migrated) && Array.isArray(migrated.pads) && migrated.pads.length).toBe(52)
+    expect(isJsonObject(migrated) && Array.isArray(migrated.pads) && migrated.pads.slice(36)).toEqual(pads.map(({ gain, ...pad }) => ({ ...pad, gainDb: 20 * Math.log10(gain) })))
+  })
+})
+
+describe('drum rack params v5 (dB gain)', () => {
+  it('is the current version and replaces a pad\'s linear gain with dB', () => {
+    expect(INSTRUMENT_PARAMS_VERSION['drum-rack']).toBe(5)
+    expect(migrateInstrumentParams('drum-rack', { pads: [{ id: 'a', gain: 1 }] }, 4)).toEqual({ pads: [{ id: 'a', gainDb: 0 }] })
+  })
+})
+
 describe('instrument automation value versions', () => {
   const lanes = [
     ['synth', synthAutomationKey('t', 'i', 'output.gain'), 7],
-    ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 1],
+    ['sampler', instrumentAutomationKey('t', 'i', 'output.gain'), 4],
     ['granular', granularAutomationKey('t', 'i', 'position'), 1],
   ] as const
 

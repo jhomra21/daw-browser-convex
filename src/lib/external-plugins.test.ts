@@ -87,7 +87,7 @@ test('persists and restores normalized Sampler and Drum Rack instruments', async
         loopStartSec: undefined,
         loopEndSec: undefined,
         crossfadeSec: 0,
-        chokeGroup: 0,
+        chokeGroup: 0, envelopeMode: 'gate' as const,
       }],
     },
   }
@@ -152,7 +152,7 @@ test('normalizes nested Granular zone metadata through save, reload, and restore
         playbackMode: 'one-shot',
         startSec: 0,
         crossfadeSec: 0,
-        chokeGroup: 0,
+        chokeGroup: 0, envelopeMode: 'gate' as const,
       },
     },
   })
@@ -221,7 +221,7 @@ test('round-trips nested undefined instrument fields through edits and chain res
         startSec: 0,
         endSec: undefined,
         crossfadeSec: 0,
-        chokeGroup: 0,
+        chokeGroup: 0, envelopeMode: 'gate' as const,
       }],
     },
   }
@@ -252,7 +252,7 @@ test('round-trips nested undefined instrument fields through edits and chain res
     startSec: 0,
     endSec: undefined,
     crossfadeSec: 0,
-    chokeGroup: 0,
+    chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const granular: TrackInstrumentParams = {

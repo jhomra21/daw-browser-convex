@@ -150,22 +150,55 @@ test('sample instrument codecs resolve asset identities only at the ABI boundary
     lfoAmplitude: 0,
     lfoPan: 0,
     retrigger: true,
+    interpolation: 'good',
     zones: [{
       assetId: 'asset:1', keyLow: 36, keyHigh: 60, velocityLow: 1, velocityHigh: 127, rootNote: 48,
       tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 1, roundRobinIndex: 0, playbackMode: 'forward-loop' as const,
-      startFrame: 0, endFrame: 128, loopStartFrame: 8, loopEndFrame: 120, crossfadeFrameCount: 0, chokeGroup: 2,
+      startFrame: 0, endFrame: 128, loopStartFrame: 8, loopEndFrame: 120, crossfadeFrameCount: 0, chokeGroup: 2, envelopeMode: 'gate' as const,
     }],
   }
 
   expect(isAudioCoreSamplerInstrumentState(state)).toBe(true)
   expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: [{ ...state.zones[0], keyHigh: 36, roundRobinGroup: 0 }] })).toBe(true)
   expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack' })).toBe(false)
+  // A rack holds a pad on each of the 128 notes; a Sampler stays at 32 zones.
+  const padZones = (count: number) => Array.from({ length: count }, (_, note) => ({ ...state.zones[0], keyLow: note % 128, keyHigh: note % 128, roundRobinGroup: 0 }))
+  expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: padZones(128) })).toBe(true)
+  expect(isAudioCoreDrumRackState({ ...state, kind: 'drum-rack', zones: padZones(129) })).toBe(false)
+  expect(isAudioCoreSamplerInstrumentState({ ...state, zones: padZones(32) })).toBe(true)
+  expect(isAudioCoreSamplerInstrumentState({ ...state, zones: padZones(33) })).toBe(false)
   const binary = encodeAudioCoreInstrumentState(state, (assetId) => assetId === 'asset:1' ? 0x100000001n : 0n)
-  expect(binary.state.byteLength).toBe(88)
+  expect(binary.state.byteLength).toBe(92)
+  expect(new DataView(binary.state.buffer).getUint32(88, true)).toBe(1)
   expect(binary.zones?.byteLength).toBe(80)
 
   if (!binary.zones) throw new Error('Sampler state did not encode zones.')
   expect(new DataView(binary.zones.buffer).getBigUint64(0, true)).toBe(0x100000001n)
+})
+
+test('writes a zone envelope mode at byte 76 and accepts Trigger on one-shot zones only', () => {
+  const zone = {
+    assetId: 'asset:1', keyLow: 36, keyHigh: 36, velocityLow: 1, velocityHigh: 127, rootNote: 36,
+    tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot' as const,
+    startFrame: 0, endFrame: 128, loopStartFrame: 0, loopEndFrame: 0, crossfadeFrameCount: 0, chokeGroup: 0,
+  }
+
+  const sampler = (zones: readonly (typeof zone & { envelopeMode: 'trigger' | 'gate' } | { playbackMode: 'forward-loop'; loopEndFrame: number; envelopeMode: 'trigger' | 'gate' })[]) => ({
+    version: 1 as const, kind: 'sampler' as const, voiceCapacity: 1, outputLayout: 'stereo' as const,
+    ampAttackMs: 0, ampDecayMs: 0, ampSustain: 1, ampReleaseMs: 0, filterEnabled: false, filterMode: 'lowpass' as const,
+    filterCutoffHz: 20000, filterResonance: 0.7, filterEnvelopeAmount: 0, filterAttackMs: 0, filterDecayMs: 0, filterSustain: 1,
+    filterReleaseMs: 0, lfoEnabled: false, lfoRateHz: 1, lfoPitchCents: 0, lfoFilterHz: 0, lfoAmplitude: 0, lfoPan: 0,
+    retrigger: true, interpolation: 'good' as const, zones: zones.map((entry) => ({ ...zone, ...entry })),
+  })
+
+  const trigger = sampler([{ ...zone, envelopeMode: 'trigger' }])
+  const gate = sampler([{ ...zone, envelopeMode: 'gate' }])
+  const read = (state: typeof trigger) => new DataView((encodeAudioCoreInstrumentState(state, () => 1n).zones ?? new Uint8Array(0)).buffer).getUint32(76, true)
+
+  expect([read(trigger), read(gate)]).toEqual([1, 0])
+  expect(isAudioCoreSamplerInstrumentState(trigger)).toBe(true)
+  expect(isAudioCoreSamplerInstrumentState(sampler([{ playbackMode: 'forward-loop', loopEndFrame: 128, envelopeMode: 'trigger' }]))).toBe(false)
+  expect(isAudioCoreSamplerInstrumentState(sampler([{ playbackMode: 'forward-loop', loopEndFrame: 128, envelopeMode: 'gate' }]))).toBe(true)
 })
 
 test('accepts the shared minimum filter resonance and rejects values below it', () => {
@@ -194,6 +227,7 @@ test('accepts the shared minimum filter resonance and rejects values below it', 
     lfoAmplitude: 0,
     lfoPan: 0,
     retrigger: true,
+    interpolation: 'good',
     zones: [],
   }
 
@@ -226,6 +260,7 @@ test('empty sampled instrument states use silent portable sentinels', () => {
     lfoAmplitude: 0,
     lfoPan: 0,
     retrigger: true,
+    interpolation: 'good',
     zones: [],
   }
 

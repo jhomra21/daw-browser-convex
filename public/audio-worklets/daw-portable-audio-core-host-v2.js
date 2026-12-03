@@ -900,7 +900,7 @@ export class DawPortableAudioCoreHost {
       const planeCount = MAX_INPUT_BUSES * CHANNEL_COUNT + CHANNEL_COUNT
       const scratch = exports.malloc(planeCount * planeBytes + planeCount * Uint32Array.BYTES_PER_ELEMENT)
 
-      if (!scratch || exports.daw_audio_core_wasm_graph_initialize_planar(this.sampleRate, message.maxFramesPerBlock, MAX_INPUT_BUSES, CHANNEL_COUNT, 64) !== 0) {
+      if (!scratch || exports.daw_audio_core_wasm_graph_initialize_planar(this.sampleRate, message.maxFramesPerBlock, MAX_INPUT_BUSES, CHANNEL_COUNT, 256) !== 0) {
         this.fault('initialization-failed')
 
         return false
@@ -1870,13 +1870,13 @@ export class DawPortableAudioCoreHost {
       return result
     }
 
-    if (!this.samplerConfigure || !Array.isArray(state.zones) || state.zones.length > 32) return false
-    const allocation = this.malloc(88 + state.zones.length * 80)
+    if (!this.samplerConfigure || !Array.isArray(state.zones) || state.zones.length > (state.kind === 'drum-rack' ? 128 : 32)) return false
+    // The 92-byte state is followed by 4 bytes of padding, so the 104-byte zones start 8-byte aligned.
+    const allocation = this.malloc(96 + state.zones.length * 104)
 
     if (!allocation) return false
-    // Each 80-byte zone ends in 4 bytes of padding after its 8-byte-aligned handle.
-    new Uint8Array(this.memory.buffer, allocation, 88 + state.zones.length * 80).fill(0)
-    const view = new DataView(this.memory.buffer, allocation, 88 + state.zones.length * 80)
+    new Uint8Array(this.memory.buffer, allocation, 96 + state.zones.length * 104).fill(0)
+    const view = new DataView(this.memory.buffer, allocation, 96 + state.zones.length * 104)
     view.setUint32(0, 1, true)
     view.setUint32(4, state.zones.length, true)
     ;[state.ampAttackMs, state.ampDecayMs, state.ampSustain, state.ampReleaseMs].forEach((value, index) => view.setFloat32(8 + index * 4, value, true))
@@ -1896,6 +1896,7 @@ export class DawPortableAudioCoreHost {
     view.setFloat32(76, state.lfoAmplitude, true)
     view.setFloat32(80, state.lfoPan, true)
     view.setUint32(84, state.retrigger ? 1 : 0, true)
+    view.setUint32(88, state.interpolation === 'normal' ? 0 : state.interpolation === 'good' ? 1 : 2, true)
 
     for (let index = 0; index < state.zones.length; index += 1) {
       const zone = state.zones[index]
@@ -1907,7 +1908,7 @@ export class DawPortableAudioCoreHost {
         return false
       }
 
-      const offset = allocation + 88 + index * 80
+      const offset = allocation + 96 + index * 104
       view.setBigUint64(offset - allocation, asset.handle.value, true)
       ;[zone.keyLow, zone.keyHigh, zone.velocityLow, zone.velocityHigh, zone.rootNote].forEach((value, integerIndex) => view.setUint32(offset - allocation + 8 + integerIndex * 4, value, true))
       view.setFloat32(offset - allocation + 28, zone.tuneCents, true)
@@ -1915,9 +1916,18 @@ export class DawPortableAudioCoreHost {
       view.setFloat32(offset - allocation + 36, zone.pan, true)
       ;[zone.roundRobinGroup, zone.roundRobinIndex, zone.playbackMode === 'one-shot' ? 0 : zone.playbackMode === 'forward-loop' ? 1 : 2, zone.startFrame, zone.endFrame, zone.loopStartFrame, zone.loopEndFrame, zone.crossfadeFrameCount, zone.chokeGroup]
         .forEach((value, integerIndex) => view.setUint32(offset - allocation + 40 + integerIndex * 4, value, true))
+      view.setUint32(offset - allocation + 76, zone.envelopeMode === 'trigger' ? 1 : 0, true)
+      // A pad's own envelope (a null Hold is infinite), the velocity floor, Reverse and the AHD flag.
+      const envelope = zone.padEnvelope
+      view.setFloat32(offset - allocation + 80, envelope?.attackMs ?? 0, true)
+      view.setFloat32(offset - allocation + 84, envelope === undefined ? 0 : envelope.holdMs ?? Infinity, true)
+      view.setFloat32(offset - allocation + 88, envelope?.decayMs ?? 0, true)
+      view.setFloat32(offset - allocation + 92, zone.velocityFloor ?? 0, true)
+      view.setUint32(offset - allocation + 96, zone.reverse ? 1 : 0, true)
+      view.setUint32(offset - allocation + 100, envelope === undefined ? 0 : 1, true)
     }
 
-    const result = this.samplerConfigure(node, allocation, allocation + 88) === 0
+    const result = this.samplerConfigure(node, allocation, allocation + 96) === 0
     this.free(allocation)
 
     return result

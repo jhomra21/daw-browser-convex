@@ -204,7 +204,7 @@ const readInstrumentParameterValue = (instrument: TrackInstrumentParams, paramet
 
     if (sampler.parameterId === "filter.frequency") return samplerParams.filterFrequencyHz;
 
-    if (sampler.parameterId === "filter.q") return samplerParams.filterQ;
+    if (sampler.parameterId === "filter.q") return samplerParams.filterResonance;
 
     if (sampler.parameterId.startsWith("filter.env")) return samplerParams.filterEnvelope.amount;
 

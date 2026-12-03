@@ -4,6 +4,7 @@ import {
   createDefaultGranularParams,
   createDefaultSamplerParams,
   duplicateTrackInstrumentParams,
+  normalizeSamplerParams,
   normalizeTrackInstrumentParams,
   type SamplerZone,
 } from './index'
@@ -54,7 +55,7 @@ describe('instrument identity', () => {
         startSec: 0,
         endSec: 3,
         crossfadeSec: 0,
-        chokeGroup: 0,
+        chokeGroup: 0, envelopeMode: 'gate' as const,
       },
     }
 
@@ -66,6 +67,24 @@ describe('instrument identity', () => {
       version: 1,
       zone: { id: 'zone', sample: { assetKey: 'asset:granular' }, endSec: 3 },
     })
+  })
+
+  test('a one-shot zone plays out (Trigger) unless set to Gate, and a loop zone always releases (Gate)', () => {
+    const zone = {
+      id: 'zone',
+      sample: { assetKey: 'asset:sampler', url: '/sample.wav', sourceKind: 'upload', source: { durationSec: 3, sampleRate: 48000, channelCount: 2 } },
+    }
+
+    const modes = normalizeSamplerParams({
+      zones: [
+        { ...zone, playbackMode: 'one-shot' },
+        { ...zone, playbackMode: 'one-shot', envelopeMode: 'gate' },
+        { ...zone, playbackMode: 'forward-loop', envelopeMode: 'trigger' },
+        { ...zone, playbackMode: 'crossfade-loop' },
+      ],
+    }).zones.map((entry) => entry.envelopeMode)
+
+    expect(modes).toEqual(['trigger', 'gate', 'gate', 'gate'])
   })
 
   test('editing one zone range bound clamps it to the other bound instead of dropping the zone', () => {
@@ -91,7 +110,7 @@ describe('instrument identity', () => {
       startSec: 0,
       endSec: 3,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     }
 
     expect(applySamplerZoneEdit(zone, { keyLow: 90 })).toMatchObject({ keyLow: 60, keyHigh: 60 })

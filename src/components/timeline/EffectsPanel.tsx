@@ -252,6 +252,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
               onRetry={props.instrument.state.drumRack.retry}
               onReset={props.instrument.state.drumRack.reset}
               onUpdatePad={props.instrument.state.drumRack.updatePad}
+              onUpdateInterpolation={props.instrument.state.drumRack.updateInterpolation}
             />
           </ParameterGestureProvider>
         </EffectsPanelDeviceBoundary>
@@ -272,6 +273,8 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
             <Sampler
               params={params()}
               status={props.instrument.state.sampler.status()}
+              buffers={() => props.instrument.state.sampler.buffers(props.targetId, params())}
+              subscribeBuffers={props.instrument.state.sampler.subscribeBuffers}
               canWrite={props.instrument.canWrite}
               onAddZone={props.instrument.state.sampler.addZone}
               onRemoveZone={props.instrument.state.sampler.removeZone}

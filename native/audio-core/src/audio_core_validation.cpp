@@ -71,7 +71,11 @@ bool valid_sampler_state(const daw_audio_sampler_state &state) {
     && std::isfinite(state.lfo_filter_hz) && state.lfo_filter_hz >= -20000.0F && state.lfo_filter_hz <= 20000.0F
     && std::isfinite(state.lfo_amplitude) && state.lfo_amplitude >= 0.0F && state.lfo_amplitude <= 1.0F
     && std::isfinite(state.lfo_pan) && state.lfo_pan >= 0.0F && state.lfo_pan <= 1.0F
-    && state.retrigger <= 1;
+    && state.retrigger <= 1 && state.interpolation <= DAW_AUDIO_SAMPLE_INTERPOLATION_BEST;
+}
+
+bool valid_sampled_zone_count(uint32_t instrument_kind, uint32_t zone_count) {
+  return zone_count <= (instrument_kind == DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK ? DAW_AUDIO_CORE_MAX_SAMPLE_ZONES : DAW_AUDIO_CORE_MAX_SAMPLER_ZONES);
 }
 
 bool valid_granular_state(Core &core, const daw_audio_granular_state &state) {
@@ -92,11 +96,17 @@ bool valid_sample_zone(Core &core, const daw_audio_sample_zone &zone) {
   AssetSlot *asset = find_asset(&core, zone.asset);
   return asset != nullptr && !asset->paged && zone.key_low <= zone.key_high && zone.key_high <= 127
     && zone.velocity_low > 0 && zone.velocity_low <= zone.velocity_high && zone.velocity_high <= 127
-    && zone.root_note <= 127 && std::isfinite(zone.tune_cents) && zone.tune_cents >= -4800.0F && zone.tune_cents <= 4800.0F
-    && std::isfinite(zone.gain) && zone.gain >= 0.0F && zone.gain <= 4.0F
+    && zone.root_note <= 127 && std::isfinite(zone.tune_cents) && zone.tune_cents >= -4850.0F && zone.tune_cents <= 4850.0F
+    && std::isfinite(zone.gain) && zone.gain >= 0.0F && zone.gain <= 16.0F
     && std::isfinite(zone.pan) && zone.pan >= -1.0F && zone.pan <= 1.0F
     && zone.playback_mode <= DAW_AUDIO_SAMPLE_PLAYBACK_CROSSFADE_LOOP
+    && zone.envelope_mode <= DAW_AUDIO_SAMPLE_ENVELOPE_TRIGGER
+    && (zone.envelope_mode == DAW_AUDIO_SAMPLE_ENVELOPE_GATE || zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT)
     && zone.start_frame < zone.end_frame && zone.end_frame <= asset->frame_count
+    && zone.ahd <= 1 && std::isfinite(zone.attack_ms) && zone.attack_ms >= 0.0F && zone.attack_ms <= 60000.0F
+    && !std::isnan(zone.hold_ms) && zone.hold_ms >= 0.0F && std::isfinite(zone.decay_ms) && zone.decay_ms >= 0.0F && zone.decay_ms <= 60000.0F
+    && std::isfinite(zone.velocity_floor) && zone.velocity_floor >= 0.0F && zone.velocity_floor <= 1.0F
+    && zone.reverse <= 1 && (zone.reverse == 0 || zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT)
     && (zone.playback_mode == DAW_AUDIO_SAMPLE_PLAYBACK_ONE_SHOT
       || (zone.loop_start_frame >= zone.start_frame && zone.loop_start_frame < zone.loop_end_frame && zone.loop_end_frame <= zone.end_frame
         && zone.crossfade_frame_count <= (zone.loop_end_frame - zone.loop_start_frame) / 2));

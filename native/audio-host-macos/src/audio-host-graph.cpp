@@ -323,7 +323,8 @@ bool AudioHost::ConfigureInstrumentStates(const std::span<const std::uint8_t> pa
         auto& zones = candidate.zones;
         if (!daw::audio_core_wire::DecodeSamplerState(
           std::span<const std::uint8_t>(state_bytes, state_size), &state)
-          || state.zone_count > DAW_AUDIO_CORE_MAX_SAMPLE_ZONES
+          || state.zone_count > (kind == DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK
+            ? DAW_AUDIO_CORE_MAX_SAMPLE_ZONES : DAW_AUDIO_CORE_MAX_SAMPLER_ZONES)
           || zones_size != static_cast<std::size_t>(state.zone_count)
             * daw::audio_core_wire::kSampleZoneBytes) {
           return false;

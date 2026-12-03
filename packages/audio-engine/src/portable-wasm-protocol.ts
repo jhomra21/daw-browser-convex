@@ -19,7 +19,9 @@ export const portableWasmMaxPendingEvents = 256
 export const portableWasmMaxInstrumentEvents = 256
 export const portableWasmMaxGraphNodes = 64
 export const portableWasmMaxGraphEdges = 256
-export const portableWasmMaxAssets = 64
+
+// One slot per Drum Rack pad (128) plus the project's clip assets; the core's DAW_AUDIO_CORE_MAX_ASSETS.
+export const portableWasmMaxAssets = 256
 const portableWasmMaxScheduleEvents = 256
 export const portableWasmPagedPageFrames = defaultDecodedAudioPageFrames
 export const portableWasmPagedMaxChannels = 2

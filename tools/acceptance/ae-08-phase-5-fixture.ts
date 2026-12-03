@@ -59,7 +59,7 @@ export const sampledInstrumentParams = (kind: "sampler" | "drum-rack" | "granula
     source: { durationSec: asset.durationSec, sampleRate: asset.sampleRate, channelCount: asset.channelCount } }
 
   const zone = { id: "held-zone", sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127, rootNote: 60, tuneCents: 0, gain: change.gain ?? 1, pan: 0,
-    roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: "one-shot", startSec: 0, endSec: asset.durationSec, crossfadeSec: 0, chokeGroup: 0 }
+    roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: "one-shot", startSec: 0, endSec: asset.durationSec, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const }
 
   if (kind === "sampler") return { ...createDefaultSamplerParams(), zones: [zone] }
 
@@ -67,7 +67,7 @@ export const sampledInstrumentParams = (kind: "sampler" | "drum-rack" | "granula
   if (kind === "granular") return { ...createDefaultGranularParams(), position: 0.5, spray: 0, reverseProbability: 0, freeze: true, densityHz: change.densityHz ?? 40, zone }
   const rack = assignSampleToDrumRackPad(createDefaultDrumRackParams(), "pad-36", sample)
 
-  return { ...rack, pads: rack.pads.map((pad) => pad.id === "pad-36" ? { ...pad, startSec: 0, endSec: asset.durationSec, gain: change.gain ?? 1 } : pad) }
+  return { ...rack, pads: rack.pads.map((pad) => pad.id === "pad-36" ? { ...pad, startSec: 0, endSec: asset.durationSec, gainDb: 20 * Math.log10(change.gain ?? 1) } : pad) }
 }
 
 // What the UI helpers use of the context.

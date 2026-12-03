@@ -11,8 +11,8 @@
 namespace daw::audio_core_wire {
 
 inline constexpr std::size_t kSynthStateBytes = 272;
-inline constexpr std::size_t kSamplerStateBytes = 88;
-inline constexpr std::size_t kSampleZoneBytes = 80;
+inline constexpr std::size_t kSamplerStateBytes = 92;
+inline constexpr std::size_t kSampleZoneBytes = 104;
 
 inline std::uint32_t ReadU32(const std::uint8_t* bytes) {
   return static_cast<std::uint32_t>(bytes[0])
@@ -144,6 +144,7 @@ inline bool DecodeSamplerState(
     .lfo_amplitude = ReadFloat(bytes.data() + 76),
     .lfo_pan = ReadFloat(bytes.data() + 80),
     .retrigger = ReadU32(bytes.data() + 84),
+    .interpolation = ReadU32(bytes.data() + 88),
   };
   *output = state;
   return true;
@@ -173,6 +174,13 @@ inline bool DecodeSampleZone(
     .loop_end_frame = ReadU32(bytes.data() + 64),
     .crossfade_frame_count = ReadU32(bytes.data() + 68),
     .choke_group = ReadU32(bytes.data() + 72),
+    .envelope_mode = ReadU32(bytes.data() + 76),
+    .attack_ms = ReadFloat(bytes.data() + 80),
+    .hold_ms = ReadFloat(bytes.data() + 84),
+    .decay_ms = ReadFloat(bytes.data() + 88),
+    .velocity_floor = ReadFloat(bytes.data() + 92),
+    .reverse = ReadU32(bytes.data() + 96),
+    .ahd = ReadU32(bytes.data() + 100),
   };
   return true;
 }

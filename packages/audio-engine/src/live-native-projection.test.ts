@@ -114,10 +114,11 @@ test('r3 multi-track shared-sample projection preserves fixed pre-r2 output and 
 
   const zone: SamplerZone = { id: 'zone', sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,
     rootNote: 60, tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-    playbackMode: 'one-shot', startSec: 0, endSec: 0.1, crossfadeSec: 0, chokeGroup: 0 }
+    playbackMode: 'one-shot', startSec: 0, endSec: 0.1, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const }
 
   const secondZone = { ...zone, sample: { ...sample, assetKey: 'second', url: '/second.wav' } }
-  const pad = { ...createDefaultDrumRackParams().pads[0]!, sample, endSec: 0.1 }
+  const pad = { ...createDefaultDrumRackParams().pads[36]!, sample, endSec: 0.1 }
+  const rack = { ...createDefaultDrumRackParams(), pads: createDefaultDrumRackParams().pads.map((candidate) => candidate.id === pad.id ? pad : candidate) }
 
   const fx: ExportFx = {
     masterVolume: 1, masterFxInstances: [], trackFx: {
@@ -125,7 +126,7 @@ test('r3 multi-track shared-sample projection preserves fixed pre-r2 output and 
         samplerBuffers: new Map([['zone', { buffer: shared, sourceStartFrame: 0 }]]) },
       g1: { instances: [], instrument: { kind: 'granular', instanceId: 'g1', params: { ...createDefaultGranularParams(), zone } },
         granularBuffer: { buffer: shared, sourceStartFrame: 0, assetKey: sampledInstrumentRegionIdentity(sample, { sourceStartFrame: 0, sourceEndFrame: 4800 }) } },
-      d1: { instances: [], instrument: { kind: 'drum-rack', instanceId: 'd1', params: { ...createDefaultDrumRackParams(), pads: [pad] } },
+      d1: { instances: [], instrument: { kind: 'drum-rack', instanceId: 'd1', params: rack },
         drumRackBuffers: new Map([[pad.id, { buffer: shared, sourceStartFrame: 0 }]]) },
       s2: { instances: [], instrument: { kind: 'sampler', instanceId: 's2', params: { ...createDefaultSamplerParams(), zones: [secondZone] } },
         samplerBuffers: new Map([['zone', { buffer: shared, sourceStartFrame: 0 }]]) },
@@ -138,7 +139,10 @@ test('r3 multi-track shared-sample projection preserves fixed pre-r2 output and 
       midi: { wave: 'sawtooth', notes: [{ pitch: 60, beat: 0, length: 0.5, velocity: 0.8 }] } }],
   }))]
 
-  // Golden output is captured from the reviewer's exact pre-r2 compiler, not another implementation in this test.
+  // Golden output is captured from the reviewer's exact pre-r2 compiler, not another implementation in this test. The one change since:
+  // the two one-shot sampler zones carry the Trigger envelope mode (byte 76 of their zones, 0 to 1), and the sampler and drum rack
+  // states grew from 88 to 92 bytes with Good interpolation (offset 88, 0 to 1); the two samplers' default filter Q is 0.7071 (a
+  // Butterworth low-pass, the Resonance default since params v4) in place of 0.7; the asset hash is unchanged.
   for (const mode of [undefined, 'metadata'] satisfies readonly (undefined | 'metadata')[]) {
     const result = compileLiveNativeProjection({ tracks, fx: localizeInstrumentFx(fx), bpm: 120, sampleRateHz: 48000,
       revision: 1, epoch: 1, firstSequence: 1, instrumentRegionMode: mode })
@@ -149,11 +153,11 @@ test('r3 multi-track shared-sample projection preserves fixed pre-r2 output and 
     const nativeBytes = serializeNativeInstrumentStates(configurations, assets)
     expect(configurations).toHaveLength(5)
     expect(result.assets).toHaveLength(3)
-    expect(nativeBytes.byteLength).toBe(960)
+    expect(nativeBytes.byteLength).toBe(1044)
     expect(new Bun.CryptoHasher('sha256').update(JSON.stringify(result)).digest('hex')).toBe(mode === 'metadata'
-      ? 'e6d0ba8451b14f8cf044d55ea7b0870e62fbc1fb737ff2d57e0bf0b9f17a7ef9'
-      : '68adbd54d119123587059ceb433f417255cd092e7cd850555a32a186677a0f82')
-    expect(Buffer.from(nativeBytes).toString('base64')).toBe('BQAAAEnReLUH/9gIAgAAAFgAAABQAAAAAAAAAAEAAAABAAAAAACgQAAAyEIAAIA/AADwQgEAAAAAAAAAAECcRjMzMz8AAAAAAACgQAAAFkMAAAAAAAAWQwAAAAAAAKBAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAAQAAAAAAAAB/AAAAAQAAAH8AAAA8AAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAMASAAAAAAAAAAAAAAAAAAAAAAAAAAAAABUSP7UHB5UIBAAAADwAAAAAAAAAAAAAAAEAAAABAAAAAQAAAAEAAABAAAAAAAAAAAAAAAAAAKBCAABAQQAAAD/NzMw9AAAAAAAAAAAAAAA/AAAAACb1O7UHf5EIAwAAAFgAAABQAAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAIA/AADAQAAAAAAAAAAAAECcRjMzMz8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAQAAACQAAAAkAAAAAQAAAH8AAAAkAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAMASAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDMeLUH/NgIAgAAAFgAAABQAAAAAAAAAAEAAAABAAAAAACgQAAAyEIAAIA/AADwQgEAAAAAAAAAAECcRjMzMz8AAAAAAACgQAAAFkMAAAAAAAAWQwAAAAAAAKBAAAAAAAAAAAAAAAAAAAAAAAEAAAACAAAAAQAAAAAAAAB/AAAAAQAAAH8AAAA8AAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAMASAAAAAAAAAAAAAAAAAAAAAAAAAAAAALlAKTXXUqN/AQAAABABAAAAAAAAAAAAAAEAAABsMUGjAQAAAAIAAAAzMzM/AAAAAAAAAAAAAODAAQAAAAIAAABmZuY+AAAAAAAAAAAAAOBAAAAAAAAAgD4BAAAAAAAAAACAO0YAAAAAAAAAAAAAAAAAAKBAAAAWQwAAAAAAABZDAACgQAAAyELNzEw/AADwQgAAAAAAAAAAAACgQAAAAAAAAAAAAAAAAAAAAADNzEw/AAAAAAAAAAAAAKBBAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AAAA/AAAAPwAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAEAAAAAAAAA')
+      ? '019316cbc93d00181fee470be513ecf631015389a73f02769a35918fe6c0230f'
+      : 'a51fe6346c93dcb417a18ea12b3b8073aa69839e8152edc9d7a830166c6bc741')
+    expect(Buffer.from(nativeBytes).toString('base64')).toBe('BQAAAEnReLUH/9gIAgAAAFwAAABoAAAAAAAAAAEAAAABAAAAAACgQAAAyEIAAIA/AADwQgEAAAAAAAAAAECcRoEENT8AAAAAAACgQAAAFkMAAAAAAAAWQwAAAAAAAKBAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAAQAAAAEAAAAAAAAAfwAAAAEAAAB/AAAAPAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAADAEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVEj+1BweVCAQAAAA8AAAAAAAAAAAAAAABAAAAAQAAAAEAAAABAAAAQAAAAAAAAAAAAAAAAACgQgAAQEEAAAA/zczMPQAAAAAAAAAAAAAAPwAAAAAm9Tu1B3+RCAMAAABcAAAAaAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAACAPwAAwEAAAAAAAAAAAABAnEYzMzM/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAABAAAAAQAAAAEAAAABAAAAJAAAACQAAAABAAAAfwAAACQAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAwBIAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAgH8AAJZDAAAAAAAAAAABAAAAMMx4tQf82AgCAAAAXAAAAGgAAAAAAAAAAQAAAAEAAAAAAKBAAADIQgAAgD8AAPBCAQAAAAAAAAAAQJxGgQQ1PwAAAAAAAKBAAAAWQwAAAAAAABZDAAAAAAAAoEAAAAAAAAAAAAAAAAAAAAAAAQAAAAEAAAACAAAAAQAAAAAAAAB/AAAAAQAAAH8AAAA8AAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAMASAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALlAKTXXUqN/AQAAABABAAAAAAAAAAAAAAEAAABsMUGjAQAAAAIAAAAzMzM/AAAAAAAAAAAAAODAAQAAAAIAAABmZuY+AAAAAAAAAAAAAOBAAAAAAAAAgD4BAAAAAAAAAACAO0YAAAAAAAAAAAAAAAAAAKBAAAAWQwAAAAAAABZDAACgQAAAyELNzEw/AADwQgAAAAAAAAAAAACgQAAAAAAAAAAAAAAAAAAAAADNzEw/AAAAAAAAAAAAAKBBAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AAAA/AAAAPwAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAEAAAAAAAAA')
     expect(new Bun.CryptoHasher('sha256').update(JSON.stringify(assets)).digest('hex')).toBe('cab941814c37c6af6fffd2a9c187bce1aa4dd245fa62760aac42b8421ed25778')
   }
 })
@@ -425,7 +429,7 @@ test('localizes bounded sampler regions for native MIDI playback', () => {
       startSec: 0.5,
       endSec: 1,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     }],
   }
 
@@ -490,7 +494,7 @@ test('exposes localized instrument buffers in opt-in metadata mode without timel
       startSec: 0,
       endSec: 1,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     }, {
       id: 'zone-2',
       sample,
@@ -508,7 +512,7 @@ test('exposes localized instrument buffers in opt-in metadata mode without timel
       startSec: 0,
       endSec: 1,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     }, {
       id: 'zone-3',
       sample,
@@ -528,7 +532,7 @@ test('exposes localized instrument buffers in opt-in metadata mode without timel
       loopStartSec: 0.75,
       loopEndSec: 1.25,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     }],
   }
 
@@ -597,8 +601,8 @@ test('exposes localized drum-rack and granular buffers in metadata mode', () => 
 
   const drumParams: DrumRackParams = {
     ...createDefaultDrumRackParams(),
-    pads: createDefaultDrumRackParams().pads.map((pad, index) => index < 2
-      ? { ...pad, sample, startSec: index * 0.5, endSec: (index + 1) * 0.5 }
+    pads: createDefaultDrumRackParams().pads.map((pad) => pad.note === 36 || pad.note === 37
+      ? { ...pad, sample, startSec: (pad.note - 36) * 0.5, endSec: (pad.note - 35) * 0.5 }
       : pad),
   }
 
@@ -663,7 +667,7 @@ test('exposes localized drum-rack and granular buffers in metadata mode', () => 
       startSec: 0.25,
       endSec: 0.75,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     },
   }
 
@@ -721,17 +725,15 @@ test('projects the available Drum Rack pad when another sample is missing', () =
   }
 
   const params = createDefaultDrumRackParams()
-  const firstPad = params.pads[0]
-  const secondPad = params.pads[1]
+  const firstPad = params.pads[36]
+  const secondPad = params.pads[37]
 
   if (!firstPad || !secondPad) throw new Error('Expected default drum pads.')
 
   const drumParams: DrumRackParams = {
     ...params,
-    pads: [
-      { ...firstPad, sample: { ...sample, assetKey: 'missing-pad' } },
-      { ...secondPad, sample },
-    ],
+    pads: params.pads.map((pad) => pad.id === firstPad.id ? { ...firstPad, sample: { ...sample, assetKey: 'missing-pad' } }
+      : pad.id === secondPad.id ? { ...secondPad, sample } : pad),
   }
 
   const fx = localizeInstrumentFx({
@@ -792,7 +794,7 @@ test('rejects inconsistent dimensions for a shared instrument-region identity', 
       startSec: 0,
       endSec: 1,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     })),
   }
 
@@ -930,7 +932,7 @@ test('routes eight-second stereo sampler regions through explicit native metadat
       startSec: 0,
       endSec: 8,
       crossfadeSec: 0,
-      chokeGroup: 0,
+      chokeGroup: 0, envelopeMode: 'gate' as const,
     }],
   }
 

@@ -13,6 +13,7 @@
 #include "dsp/lfo.h"
 #include "dsp/parameter_smoother.h"
 #include "dsp/polyphase_iir_half_band.h"
+#include "dsp/sinc_reader.h"
 #include "dsp/synth_filter.h"
 #include "dsp/synth_oscillator.h"
 
@@ -56,7 +57,7 @@ namespace dsp = ::daw::audio_core::dsp;
 
 constexpr uint32_t kMaximumFramesPerBlock = 8192;
 constexpr uint32_t kMaximumChannels = 64;
-constexpr uint32_t kMaximumAssets = 64;
+constexpr uint32_t kMaximumAssets = DAW_AUDIO_CORE_MAX_ASSETS;
 constexpr uint32_t kMaximumSampleSources = 256;
 // The upper half holds the sources a seam fades out beside the live ones.
 constexpr uint32_t kSampleSourceSlots = kMaximumSampleSources * 2;
@@ -378,13 +379,6 @@ using ProcessorRenderer = void (*)(
   float *output_left,
   float *output_right);
 
-struct BiquadHistory {
-  float x1 = 0.0F;
-  float x2 = 0.0F;
-  float y1 = 0.0F;
-  float y2 = 0.0F;
-};
-
 struct UtilityHistory {
   daw::audio_core::UtilityKernel kernel;
   daw::audio_core::UtilityValues values;
@@ -563,12 +557,23 @@ struct SampleVoice {
   PanGains pan_gains{};
   uint32_t filter_stage = 0;
   float lfo_phase = 0.0F;
-  BiquadHistory filter_history[2]{};
+  // The voice filter, one memory per channel; a flat filter is skipped (`filter_active` false) and starts from the signal when it comes on.
+  dsp::Svf<double> filter[2]{};
+  dsp::SvfCoefficients filter_design{};
+  uint32_t filter_countdown = 0;
+  bool filter_active = false;
   float forced_release_ms = 0.0F;
   uint32_t amp_stage = 0;
   uint64_t age = 0;
   bool active = false;
   bool released = false;
+  // A looping voice that has gone round its loop at least once: the audio before the loop is behind it for good.
+  bool wrapped = false;
+  // A pad's own envelope (zone.ahd): the frames of Hold left once its attack is over (infinity never ends), then the level it decays from 1 to 0.
+  float hold_left = 0.0F;
+  float pad_level = 1.0F;
+  // A reversed one-shot plays its region from the last frame down to the first.
+  bool reverse = false;
 };
 
 struct GranularGrain {
@@ -769,6 +774,8 @@ struct Core {
   daw_audio_utility_state utility{};
   UtilityHistory utility_history{};
   bool utility_configured = false;
+  // The Good and Best interpolation tables of the sample voices, built when the core is created.
+  daw::audio_core::dsp::SincKernels sinc_kernels{};
   std::array<AssetSlot, kMaximumAssets> assets{};
 #if defined(DAW_AUDIO_CORE_ENABLE_NATIVE_GRAPH_HOOKS)
   // 0 open, 1 awaiting final callback readers, 2 quiescent. Fixed capacity,
@@ -1131,6 +1138,8 @@ bool initialize_paged_storage(Core &core, const daw_audio_paged_asset_config &co
 bool paged_asset_is_referenced(const Core &core, daw_audio_asset_handle asset);
 bool valid_synth_state(const daw_audio_synth_state &state);
 bool valid_sampler_state(const daw_audio_sampler_state &state);
+// A Drum Rack holds a zone per pad; a Sampler holds fewer.
+bool valid_sampled_zone_count(uint32_t instrument_kind, uint32_t zone_count);
 bool valid_granular_state(Core &core, const daw_audio_granular_state &state);
 bool valid_sample_zone(Core &core, const daw_audio_sample_zone &zone);
 bool valid_instrument_descriptor(const daw_audio_graph_node_descriptor &node);
@@ -1336,7 +1345,8 @@ bool mark_replaced_node(const Core &core, const GraphRevision &current, GraphRev
 inline bool initialize_core_storage(Core &core) {
   core.staged_processor_state_patches.reset(new (std::nothrow) Core::StagedProcessorStatePatch[2]);
   core.graph_prepare_scratch.reset(new (std::nothrow) GraphRevision[2]);
-  return core.staged_processor_state_patches != nullptr && core.graph_prepare_scratch != nullptr;
+  return core.staged_processor_state_patches != nullptr && core.graph_prepare_scratch != nullptr
+    && daw::audio_core::dsp::build_sinc_kernels(core.sinc_kernels);
 }
 
 inline Core *to_core(daw_audio_core_handle handle) {
@@ -1535,13 +1545,6 @@ inline float bypass_mix(float processed, float dry, float level) {
   if (level <= 0.0F) return processed;
   if (level >= 1.0F) return dry;
   return processed + (dry - processed) * level;
-}
-
-inline float process_biquad(float input, const BiquadCoefficients &coefficients, BiquadHistory &history) {
-  const float output = coefficients.b0 * input + coefficients.b1 * history.x1 + coefficients.b2 * history.x2
-    - coefficients.a1 * history.y1 - coefficients.a2 * history.y2;
-  history.x2 = history.x1; history.x1 = input; history.y2 = history.y1; history.y1 = output;
-  return output;
 }
 
 inline void reset_spectral_history(SpectralHistory &history, const daw_audio_spectral_state &state) {
@@ -1930,7 +1933,8 @@ inline bool same_zone(const daw_audio_sample_zone &left, const daw_audio_sample_
     && left.round_robin_index == right.round_robin_index && left.playback_mode == right.playback_mode
     && left.start_frame == right.start_frame && left.end_frame == right.end_frame
     && left.loop_start_frame == right.loop_start_frame && left.loop_end_frame == right.loop_end_frame
-    && left.crossfade_frame_count == right.crossfade_frame_count && left.choke_group == right.choke_group;
+    && left.crossfade_frame_count == right.crossfade_frame_count && left.choke_group == right.choke_group
+    && left.envelope_mode == right.envelope_mode;
 }
 
 inline bool same_granular(const daw_audio_granular_state &left, const daw_audio_granular_state &right) {

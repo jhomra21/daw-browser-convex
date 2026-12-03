@@ -427,7 +427,7 @@ const deviceParams = (kind: "sampler" | "drum-rack" | "granular", asset: { id: s
   const zone = {
     id: `r27-${kind}-zone`, sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,
     rootNote: 60, tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-    playbackMode: "one-shot", startSec: 0, endSec: asset.durationSec, crossfadeSec: 0, chokeGroup: 0,
+    playbackMode: "one-shot", startSec: 0, endSec: asset.durationSec, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   if (kind === "sampler") return { ...createDefaultSamplerParams(), maxDecodedBytes: 1_073_741_824, zones: [zone] }
@@ -562,7 +562,7 @@ const editDevice = (kind: "sampler" | "drum-rack" | "granular", params: Json): J
 
   const pads = z.array(z.record(z.string(), z.json())).parse(object.pads)
 
-  return { ...object, pads: pads.map((pad) => pad.id === "pad-36" ? { ...pad, gain: 0.7 } : pad) }
+  return { ...object, pads: pads.map((pad) => pad.id === "pad-36" ? { ...pad, gainDb: -3 } : pad) }
 }
 
 const hasEditedDeviceValue = (kind: "sampler" | "drum-rack" | "granular", params: Json | undefined) => {
@@ -574,7 +574,7 @@ const hasEditedDeviceValue = (kind: "sampler" | "drum-rack" | "granular", params
   if (kind === "sampler") return object.polyphony === 31
   const pad = z.array(z.record(z.string(), z.json())).parse(object.pads).find((item) => item.id === "pad-36")
 
-  return pad?.gain === 0.7
+  return pad?.gainDb === -3
 }
 
 const verifyEditedUiValue = async (s: Session, kind: "sampler" | "drum-rack" | "granular", prefix: string) => {

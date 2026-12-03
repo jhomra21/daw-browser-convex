@@ -639,7 +639,7 @@ test('maps complete instrument-only regions without changing portable PCM defaul
       source: { durationSec: 8, sampleRate: 48_000, channelCount: 2 } },
     keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127, rootNote: 60,
     tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
-    playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0,
+    playbackMode: 'one-shot', startSec: 0, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'gate' as const,
   }
 
   const drum = createDefaultDrumRackParams()

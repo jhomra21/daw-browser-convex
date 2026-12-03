@@ -3,15 +3,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { convexTest } from 'convex-test'
-import { Hono } from 'hono'
 import { readControlErrorV1 } from '@daw-browser/control'
 import { AUDIO_EFFECT_CONTRACTS } from '@daw-browser/shared'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import schema from '../convex/schema'
-import type { ApiBindings } from './app-types'
-import { inspectControlUploadAudioMetadata } from './control-upload-audio-metadata'
-import { registerResumableUploadRoutes } from './routes/resumable-uploads'
+import { createBucket, createUploadFetch, modules, worker } from './freeze-cloud-test-support'
 import { createFloat32WavFile } from '../src/lib/freeze/freeze-wav-fixture'
 import { FreezeUploadError, uploadFreezeSegments } from '../src/lib/freeze/freeze-cloud-upload'
 
@@ -19,23 +16,10 @@ import { FreezeUploadError, uploadFreezeSegments } from '../src/lib/freeze/freez
 
 // Two users, a real Convex lifecycle, the real resumable routes over an in-memory R2 bucket, and real 32-bit float WAVs
 // checked by the server's MediaBunny metadata inspection.
-const modules = {
-  '../convex/_generated/api.ts': () => import('../convex/_generated/api'),
-  '../convex/assets.ts': () => import('../convex/assets'),
-  '../convex/clips.ts': () => import('../convex/clips'),
-  '../convex/effects.ts': () => import('../convex/effects'),
-  '../convex/projects.ts': () => import('../convex/projects'),
-  '../convex/r2Deletes.ts': () => import('../convex/r2Deletes'),
-  '../convex/resumableAssetUploads.ts': () => import('../convex/resumableAssetUploads'),
-  '../convex/timeline.ts': () => import('../convex/timeline'),
-  '../convex/trackFreezes.ts': () => import('../convex/trackFreezes'),
-  '../convex/tracks.ts': () => import('../convex/tracks'),
-}
 
 const projectId = 'freeze-cloud-project'
 const userA = 'freeze-user-a'
 const userB = 'freeze-user-b'
-const worker = { subject: 'maintenance-worker', dawWorker: true, tokenIdentifier: 'worker-freeze-cloud' }
 const renderedWith = { runtime: 'browser' as const, timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 0.5, maximumSec: 10 } }
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 
@@ -48,69 +32,6 @@ afterAll(async () => {
   await mkdir(directory, { recursive: true })
   await writeFile(`${directory}cloud-upload.json`, `${JSON.stringify({ suite: 'api/freeze-cloud-upload.integration.test.ts', entries, segments: segmentReports, facts }, null, 2)}\n`)
 })
-
-type Part = { etag: string; bytes: Uint8Array }
-
-// A minimal multipart object store: enough of R2's surface for the resumable routes.
-const createBucket = (options: { failPart?: (key: string, partNumber: number) => boolean } = {}) => {
-  const objects = new Map<string, Uint8Array>()
-  const uploads = new Map<string, { key: string; parts: Map<number, Part> }>()
-  let nextUpload = 0
-
-  const handle = (uploadId: string) => ({
-    uploadId,
-    uploadPart: async (partNumber: number, value: Uint8Array) => {
-      const upload = uploads.get(uploadId)
-
-      if (!upload) throw new Error('unknown multipart upload')
-
-      if (options.failPart?.(upload.key, partNumber)) throw new Error('R2 part upload failed')
-      const etag = `etag-${uploadId}-${partNumber}`
-      upload.parts.set(partNumber, { etag, bytes: value })
-
-      return { etag }
-    },
-    complete: async (parts: Array<{ partNumber: number; etag: string }>) => {
-      const upload = uploads.get(uploadId)
-
-      if (!upload) throw new Error('unknown multipart upload')
-      const chunks = parts.map((part) => upload.parts.get(part.partNumber)?.bytes ?? new Uint8Array())
-      const whole = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0))
-      let offset = 0
-
-      for (const chunk of chunks) {
-        whole.set(chunk, offset)
-        offset += chunk.byteLength
-      }
-
-      objects.set(upload.key, whole)
-    },
-    abort: async () => { uploads.delete(uploadId) },
-  })
-
-  const bucket = {
-    createMultipartUpload: async (key: string) => {
-      nextUpload += 1
-      const uploadId = `multipart-${nextUpload}`
-      uploads.set(uploadId, { key, parts: new Map() })
-
-      return handle(uploadId)
-    },
-    resumeMultipartUpload: (_key: string, uploadId: string) => handle(uploadId),
-    get: async (key: string, getOptions?: { range?: { offset: number; length: number } }) => {
-      const bytes = objects.get(key)
-
-      if (!bytes) return null
-      const slice = getOptions?.range ? bytes.slice(getOptions.range.offset, getOptions.range.offset + getOptions.range.length) : bytes
-
-      return { size: bytes.byteLength, body: new ReadableStream<Uint8Array>({ start: (controller) => { controller.enqueue(slice); controller.close() } }) }
-    },
-    head: async (key: string) => objects.has(key) ? { size: objects.get(key)?.byteLength ?? 0 } : null,
-    delete: async (key: string) => { objects.delete(key) },
-  }
-
-  return { bucket, objects, uploads }
-}
 
 const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => {
   const t = convexTest(schema, modules)
@@ -141,24 +62,7 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
 
   const store = createBucket(bucketOptions)
 
-  const uploadApp = (actor: ReturnType<typeof t.withIdentity>) => {
-    const app = new Hono<ApiBindings>()
-
-    registerResumableUploadRoutes(app, {
-      requireProjectRoleContext: async () => ({ user: { id: userA }, convex: actor }),
-      createWorkerConvexClient: async () => t.withIdentity(worker),
-      bucket: () => store.bucket,
-      inspectR2Metadata: async ({ bucket, key, declaredMimeType }) => {
-        const object = await bucket.get(key)
-
-        if (!object) throw new Error('missing object')
-
-        return await inspectControlUploadAudioMetadata({ file: new File([await new Response(object.body).arrayBuffer()], 'object.wav'), declaredMimeType })
-      },
-    })
-
-    return (input: RequestInfo | URL, init?: RequestInit) => app.request(String(input), init)
-  }
+  const uploadApp = (actor: ReturnType<typeof t.withIdentity>) => createUploadFetch({ t, actor, userId: userA, store })
 
   return { t, a, b, frozen, failing, store, fetchAs: uploadApp(a) }
 }

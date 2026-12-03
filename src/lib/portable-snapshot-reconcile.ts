@@ -1,20 +1,33 @@
 import type { PreparedPortableSession } from "@daw-browser/audio-engine/portable-session-compiler"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 /* oxlint-disable eslint/no-restricted-imports -- the live-parameter rules stay in the desktop mapper until the batch that owns the certification-pinned playback files moves it */
-import { isLiveEventOnlyInstrumentChange, isLiveParameterChange } from "~/lib/desktop/native-built-in-parameter-mapper"
+import { isLiveParameterChange } from "~/lib/desktop/native-built-in-parameter-mapper"
 /* oxlint-enable eslint/no-restricted-imports */
-import { mergeSynthParams, type TrackInstrumentParams } from "@daw-browser/shared"
+import { isLiveEventOnlyInstrumentChange } from "@daw-browser/audio-engine/instrument-live-state"
+import { isJsonObject, normalizeTrackInstrumentParams, parseJsonValue, type JsonValue, type TrackInstrumentParams } from "@daw-browser/shared"
 import type { AudioEffectRuntimeInstance } from "@daw-browser/audio-engine/audio-engine"
 import { runtimeInstanceKey } from "@daw-browser/audio-engine/effects/runtime-instance"
 import { createAudioEffectParameterPayload } from "~/lib/audio-effect-parameter-payload"
-import { movedSynthLiveFields } from "~/lib/processor-edit-semantics"
 
 type PortableSchedule = Extract<PreparedPortableSession, { supported: true }>["schedule"]
+
+// `compiled` with every leaf `now` moved away from `before` set to `now`'s value; what the edit did not move is left alone.
+const withMovedLeaves = (compiled: JsonValue | undefined, before: JsonValue | undefined, now: JsonValue | undefined): JsonValue | undefined => {
+  if (isJsonObject(compiled) && isJsonObject(before) && isJsonObject(now)) {
+    return Object.fromEntries(Object.entries(now).flatMap(([key, value]) => {
+      const moved = withMovedLeaves(compiled[key], before[key], value)
+
+      return moved === undefined ? [] : [[key, moved]]
+    }))
+  }
+
+  return JSON.stringify(before) === JSON.stringify(now) ? compiled : now
+}
 
 // A compile reads the project, which a knob drag only reaches on release,
 // so the values the session accepted since `since` are laid over it; a field the accepted instrument did not move
 // keeps what the compile read.
-export const withAcceptedLiveSynthValues = (
+export const withAcceptedLiveInstrumentValues = (
   snapshot: LivePlaybackSnapshot, since: LivePlaybackSnapshot, accepted: LivePlaybackSnapshot,
 ): LivePlaybackSnapshot => {
   const fx = snapshot.mixer.fx
@@ -24,11 +37,13 @@ export const withAcceptedLiveSynthValues = (
     const before = since.mixer.fx.trackFx?.[id]?.instrument
     const compiled = entry.instrument
 
-    if (now?.kind !== "synth" || before?.kind !== "synth" || compiled?.kind !== "synth"
-      || now.instanceId !== before.instanceId || now.instanceId !== compiled.instanceId) return [id, entry]
-    const update = movedSynthLiveFields(before.params, now.params)
+    if (!now || !before || !compiled || now.kind !== before.kind || now.kind !== compiled.kind
+      || now.instanceId !== before.instanceId || now.instanceId !== compiled.instanceId
+      || JSON.stringify(now) === JSON.stringify(before)) return [id, entry]
+    const merged = withMovedLeaves(parseJsonValue(compiled), parseJsonValue(before), parseJsonValue(now))
+    const instrument = merged === undefined ? undefined : normalizeTrackInstrumentParams(merged)
 
-    return [id, { ...entry, instrument: { ...compiled, params: mergeSynthParams(compiled.params, update) } }]
+    return [id, instrument ? { ...entry, instrument } : entry]
   }))
 
   return { ...snapshot, mixer: { ...snapshot.mixer, fx: { ...fx, trackFx } } }
@@ -209,7 +224,7 @@ export const inSessionOrder = (next: LivePlaybackSnapshot, previous: LivePlaybac
 // A Synth moves the eight fields its live events carry without replacing its slot.
 export const keepsInstrumentVoices = (before: TrackInstrumentParams | undefined, after: TrackInstrumentParams | undefined) =>
   before !== undefined && after !== undefined && before.instanceId === after.instanceId && before.kind === after.kind
-  && (before.kind === "synth" && after.kind === "synth" ? isLiveEventOnlyInstrumentChange(before, after) : JSON.stringify(before) === JSON.stringify(after))
+  && isLiveEventOnlyInstrumentChange(before, after)
 
 export const reconcileAtSeam = (input: {
   previous: PortableSchedule

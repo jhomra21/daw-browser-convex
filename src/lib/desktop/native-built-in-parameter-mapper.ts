@@ -1,4 +1,4 @@
-import { assertNever, createEqBandParameterId, normalizeDelayParams, normalizeReverbParams, parseJsonValue, type EqParams, type TrackInstrumentParams } from '@daw-browser/shared'
+import { assertNever, createEqBandParameterId, normalizeDelayParams, normalizeReverbParams, parseJsonValue, type EqParams } from '@daw-browser/shared'
 import { createAudioEffectChange } from '~/lib/audio-effect-parameter-payload'
 import type { EffectTimingInput } from '@daw-browser/audio-engine/effects/timing'
 import type { EffectParamsCommitPayload } from '~/lib/undo/types'
@@ -22,8 +22,8 @@ import {
   encodeTremoloProcessorState,
   encodeUtilityProcessorState,
 } from '@daw-browser/audio-core-contract'
-import { compilePortableSynthState } from '@daw-browser/audio-engine/mixer/graph-contract'
-import { SYNTH_LIVE_FIELDS, type EffectChange, type NativeBuiltInParameterPayload } from '~/lib/processor-edit-semantics'
+import { instrumentLiveState, instrumentLiveValues } from '@daw-browser/audio-engine/instrument-live-state'
+import type { EffectChange, NativeBuiltInParameterPayload } from '~/lib/processor-edit-semantics'
 
 type NativeBuiltInParameterValue = {
   parameterId: string
@@ -154,35 +154,20 @@ const instanceIdOf = (payload: EffectParamsCommitPayload) =>
   payload.effect === 'instrument' ? payload.to.instanceId
     : payload.instanceId && payload.instanceId.length > 0 ? payload.instanceId : undefined
 
-// Compilation normalizes every live target to SYNTH_PARAMETER_LIMITS,
-// matching native set_synth_parameter, including cutoff >= 20 and Q > 0.
-const splitSynthLiveFields = (params: Extract<TrackInstrumentParams, { kind: 'synth' }>['params']) => {
-  const {
-    outputGain, outputPan, filterCutoffHz, filterResonance, ampAttackMs, ampDecayMs, ampSustain, ampReleaseMs, ...state
-  } = compilePortableSynthState(params)
-
-  return { live: { outputGain, outputPan, filterCutoffHz, filterResonance, ampAttackMs, ampDecayMs, ampSustain, ampReleaseMs }, state }
-}
-
-// True when an edit changes only what the live events carry: the session then plays it as it stands, with no
-// published configuration to follow.
-export const isLiveEventOnlyInstrumentChange = (from: TrackInstrumentParams, to: TrackInstrumentParams) =>
-  from.kind === 'synth' && to.kind === 'synth' && from.instanceId === to.instanceId
-  && JSON.stringify(splitSynthLiveFields(from.params).state) === JSON.stringify(splitSynthLiveFields(to.params).state)
-
 const mapInstrument = (payload: EffectChange<'instrument'>) => {
   if (payload.from.kind !== payload.to.kind || payload.from.instanceId !== payload.to.instanceId) return undefined
 
-  // Only the eight synth fields below have live event targets. Every other change to the same instrument travels in
-  // the published configuration: the core slews continuous values and replaces the slot, seeded, for discrete ones.
-  if (payload.from.kind !== 'synth' || payload.to.kind !== 'synth') return []
-  const from = splitSynthLiveFields(payload.from.params).live
-  const to = splitSynthLiveFields(payload.to.params).live
+  // Every continuous parameter the core has a setter for travels as a live event, in the core's units after the
+  // compile's normalisation. Every other change to the same instrument travels in the published configuration:
+  // the core slews continuous values and replaces the slot, seeded, for discrete ones.
+  const from = instrumentLiveState(payload.from)
+  const to = instrumentLiveState(payload.to)
 
-  return SYNTH_LIVE_FIELDS.map((field) => ({
-    parameterId: field.parameterId,
-    from: from[field.nativeField] ?? field.nativeDefault,
-    to: to[field.nativeField] ?? field.nativeDefault,
+  if (!from || !to) return []
+  const before = instrumentLiveValues(from)
+
+  return Object.entries(instrumentLiveValues(to)).map(([parameterId, value]) => ({
+    parameterId, from: before[parameterId] ?? value, to: value,
   }))
 }
 

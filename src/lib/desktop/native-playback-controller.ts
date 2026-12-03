@@ -15,7 +15,6 @@ import {
   serializeNativeVstParameterEvents,
 } from "@daw-browser/audio-engine/native-host-wire"
 import { resolveGraphProcessor } from "@daw-browser/audio-engine/mixer/resolve-graph-processor"
-import { compilePortableSynthState } from "@daw-browser/audio-engine/mixer/graph-contract"
 import { resolveLiveMixerGraph } from "@daw-browser/audio-engine/live-mixer-runtime"
 import { type AudioPcmSourceDescriptor, type TrackInstrumentParams, parseExternalAutomationParameterId, parseJsonValue } from "@daw-browser/shared"
 import { createAudioEffectParameterPayload } from "~/lib/audio-effect-parameter-payload"
@@ -38,7 +37,7 @@ import type {
   NativeSessionAsset,
   NativeScheduleProgress,
 } from "@daw-browser/audio-engine/native-host-wire"
-import type { AudioCoreGraphSnapshot, AudioCoreSynthState } from "@daw-browser/audio-core-contract"
+import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import { encodeNativeExternalAttachmentPlan, maxVst3WorkerFrames } from "@daw-browser/plugin-host-protocol"
 import type {
   LivePlaybackCompileContext,
@@ -52,10 +51,10 @@ import type { DesktopBridge } from "~/types/desktop-bridge"
 import { clearInstanceLimits, clearVstInstanceFailures, markVstInstanceFailed, setInstanceLimits } from "./vst-instance-failures"
 import { nativeVst3LaunchAuthorizationRequiredMessage } from "~/lib/external-plugin-ui"
 import type { AudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
-import { SYNTH_KIND_ID } from "~/lib/processor-edit-semantics"
+import { instrumentKindId } from "~/lib/processor-edit-semantics"
+import { instrumentLiveState, instrumentLiveValues, withInstrumentLiveValues, type AudioCoreLiveInstrumentState } from "@daw-browser/audio-engine/instrument-live-state"
 import {
   nativeInstrumentContentKey,
-  nativeSynthValues,
   type DeliveryRegistration,
   type DesiredInstrument,
   type LiveProcessorControlRequest,
@@ -103,7 +102,7 @@ import {
   processorMembership,
   sampledInstrumentTrackIds,
   sampledKindId,
-  synthNodes,
+  liveInstrumentNodes,
   targetKinds,
 } from "./native-graph-targets"
 import {
@@ -464,20 +463,23 @@ export const createNativePlaybackController = (input: {
     }
 
     if (projected?.instruments) for (const [nodeId, instrument] of projected.instruments) {
-      if (instrument.kind !== "synth") continue
+      const live = instrument.state
+
+      if (!live) continue
       const identity = input.getProcessorTarget?.(nodeId, instrument.instanceId)
       const edit = identity?.latest
+      const kindId = instrumentKindId(live.kind)
 
-      if (!edit || identity.kindId !== SYNTH_KIND_ID || edit.target.nodeId !== nodeId
-        || edit.target.instanceId !== instrument.instanceId || edit.target.kindId !== SYNTH_KIND_ID
+      if (!edit || identity.kindId !== kindId || edit.target.nodeId !== nodeId
+        || edit.target.instanceId !== instrument.instanceId || edit.target.kindId !== kindId
         || edit.target.incarnation !== identity.incarnation) continue
       processorState.submit({
         id: edit.id,
         order: edit.order,
         target: edit.target,
-        // Synths have no processor-state bytes; their compiled instrument is the complete native content.
-        content: { state: new Uint8Array(), instrument: { state: instrument.state, incarnation: identity.incarnation },
-          values: nativeSynthValues(instrument.state), params: edit.content.params },
+        // Instruments have no processor-state bytes; their compiled instrument is the complete native content.
+        content: { state: new Uint8Array(), instrument: { state: live, incarnation: identity.incarnation },
+          values: instrumentLiveValues(live), params: edit.content.params },
         bypassed: false, tailFrames: 0,
       })
     }
@@ -522,12 +524,16 @@ export const createNativePlaybackController = (input: {
     })
 
     const instrument = snapshot?.mixer.fx.trackFx?.[node.id]?.instrument
-    const desired = instrument?.kind === "synth" ? ledger.get(instrument.instanceId) : undefined
+    const desired = instrument && instrumentKindId(instrument.kind) !== undefined ? ledger.get(instrument.instanceId) : undefined
+    const nodeInstrument = node.instrument
 
-    const winner = node.instrument?.kind === "synth" && desired?.content.instrument
-      && desired.order > floor && desired.target.nodeId === node.id && desired.target.kindId === SYNTH_KIND_ID
+    // A Synth takes the ledger's whole content; a Sampler or Granular takes its knob values, never its samples.
+    const winner = nodeInstrument && nodeInstrument.kind !== "drum-rack" && desired?.content.instrument
+      && desired.order > floor && desired.target.nodeId === node.id && desired.target.kindId === instrumentKindId(nodeInstrument.kind)
       && desired.target.incarnation === instrumentIncarnations.get(desired.target.instanceId)
-      ? desired.content.instrument.state : node.instrument
+      ? nodeInstrument.kind === "synth" ? desired.content.instrument.state
+        : withInstrumentLiveValues(nodeInstrument, instrumentLiveValues(desired.content.instrument.state))
+      : nodeInstrument
 
     return { ...node, processorOrder, latencyFrames, ...(winner && { instrument: winner }) }
   }) })
@@ -571,9 +577,9 @@ export const createNativePlaybackController = (input: {
 
       return [[instrument.instanceId, {
         nodeId: node.id,
-        kindId: instrument.kind === "synth" ? SYNTH_KIND_ID : sampledKindId(instrument.kind),
-        ...(instrumentState.kind === "synth" && {
-          instrument: instrumentState, values: nativeSynthValues(instrumentState),
+        kindId: instrumentKindId(instrument.kind) ?? sampledKindId("drum-rack"),
+        ...(instrumentState.kind !== "drum-rack" && {
+          instrument: instrumentState, values: instrumentLiveValues(instrumentState),
           incarnation: instrumentIncarnations.get(instrument.instanceId),
         }),
         contentKey: nativeInstrumentContentKey(instrumentState),
@@ -601,7 +607,7 @@ export const createNativePlaybackController = (input: {
 
   // Capture registry identity while the configuration is built, before any asynchronous native preparation.
   const captureInstrumentIncarnations = (snapshot: LivePlaybackSnapshot) => new Map(
-    [...synthNodes(snapshot)].flatMap(([instanceId, nodeId]): [string, number][] => {
+    [...liveInstrumentNodes(snapshot)].flatMap(([instanceId, nodeId]): [string, number][] => {
       const identity = input.getProcessorTarget?.(nodeId, instanceId)
 
       return identity ? [[instanceId, identity.incarnation]] : []
@@ -907,6 +913,7 @@ export const createNativePlaybackController = (input: {
     projectGeneration?: number
     startFrame: number
     graph?: AudioCoreGraphSnapshot
+    liveGraph?: AudioCoreGraphSnapshot
   }) => {
     const bridge = input.bridge
 
@@ -927,6 +934,7 @@ export const createNativePlaybackController = (input: {
       },
       snapshot: { ...options.snapshot, revision: options.graph?.revision ?? options.snapshot.revision },
       graph: options.graph,
+      liveGraph: options.liveGraph,
       acceptsLiveMidi: true,
       epoch: options.epoch,
       sampleRateHz: options.sampleRateHz,
@@ -2361,6 +2369,20 @@ export const createNativePlaybackController = (input: {
     return destroyPromise
   }
 
+  // The prepared graph with the knob values live events set since it was published.
+  const liveInstrumentGraph = (): AudioCoreGraphSnapshot | undefined => {
+    if (!preparedGraph || !preparedSnapshot) return undefined
+    const instances = new Map([...liveInstrumentNodes(preparedSnapshot)].map(([instanceId, nodeId]) => [nodeId, instanceId]))
+
+    return { ...preparedGraph, nodes: preparedGraph.nodes.map((node) => {
+      const instanceId = instances.get(node.id)
+      const values = instanceId === undefined ? {} : processorState.liveValues(instanceId)
+
+      return node.instrument && node.instrument.kind !== "drum-rack" && Object.keys(values).length > 0
+        ? { ...node, instrument: withInstrumentLiveValues(node.instrument, values) } : node
+    }) }
+  }
+
   const transitionPreparedTransport = async (
     playheadSec: number,
     releaseTransportNotes: boolean,
@@ -2398,6 +2420,7 @@ export const createNativePlaybackController = (input: {
           : safePreparedProjectGeneration(preparedProjectGeneration),
         startFrame: frame,
         graph: preparedGraph,
+        liveGraph: liveInstrumentGraph(),
       })
       : undefined
 
@@ -2477,7 +2500,7 @@ export const createNativePlaybackController = (input: {
           nativePcmChunkDescriptors: nativePcmChunkDescriptorsForSession,
           projectGeneration: preparedProjectGeneration === undefined ? undefined
             : safePreparedProjectGeneration(preparedProjectGeneration),
-          startFrame: frame, graph: preparedGraph,
+          startFrame: frame, graph: preparedGraph, liveGraph: liveInstrumentGraph(),
         })
         scheduleCoordinator = nextCoordinator
         nextCoordinator.install()
@@ -2487,6 +2510,10 @@ export const createNativePlaybackController = (input: {
 
       if (!ownsTransition()) return false
       await nextCoordinator?.waitForTransition(transitionId, false)
+
+      if (!ownsTransition()) return false
+      // The core returned every knob to its published value with the epoch: the ones live edits moved are set again.
+      await nextCoordinator?.queueInitialSynthState(frame)
 
       if (!ownsTransition()) return false
       // Reset the progress floor on backward seeks before resuming callbacks.
@@ -2666,7 +2693,8 @@ export const createNativePlaybackController = (input: {
 
   // The instrument edit's params are typed at the registry as `object`.
   const isInstrumentParams = (params: LiveProcessorEditIdentity["content"]["params"] | undefined): params is TrackInstrumentParams =>
-    params !== undefined && "kind" in params && params.kind === "synth" && "instanceId" in params && typeof params.instanceId === "string"
+    params !== undefined && "kind" in params && typeof params.kind === "string" && instrumentKindId(params.kind) !== undefined
+    && "instanceId" in params && typeof params.instanceId === "string"
 
   type ParameterFailure = Extract<ParameterReply, { ok: false }>
 
@@ -2720,7 +2748,7 @@ export const createNativePlaybackController = (input: {
     const revision = preparedGraph?.revision ?? 0
     const epoch = transportEpoch
     // An instrument's events take consecutive urgent sequences when they are built.
-    const urgent = synthNodes(preparedSnapshot).has(request.instanceId)
+    const urgent = liveInstrumentNodes(preparedSnapshot).has(request.instanceId)
     const binding = { epoch, revision }
     let execution: DispatchExecution | undefined
 
@@ -2772,7 +2800,7 @@ export const createNativePlaybackController = (input: {
     values: Readonly<Record<string, number>>
     desired?: ProcessorDesired
     edit: LiveProcessorEditIdentity
-    instrument?: AudioCoreSynthState
+    instrument?: AudioCoreLiveInstrumentState
     preparedInstrument?: boolean
   }
 
@@ -2840,14 +2868,18 @@ export const createNativePlaybackController = (input: {
     applyGesture(edit.target.instanceId, edit.target.incarnation, gesture)
     const instrument = isInstrumentParams(edit.content.params) ? edit.content.params : undefined
 
-    const synth = edit.target.kindId === SYNTH_KIND_ID && instrument?.kind === "synth"
-      ? compilePortableSynthState(instrument.params) : undefined
+    const edited = instrument && instrumentKindId(instrument.kind) === edit.target.kindId ? instrumentLiveState(instrument) : undefined
+    const installed = preparedGraph?.nodes.find(node => node.id === edit.target.nodeId)?.instrument
+
+    // A Sampler or Granular delivery carries knob values only: it is the installed instrument, samples and all, at those values.
+    const compiled = edited && edited.kind !== "synth" && installed?.kind === edited.kind
+      ? withInstrumentLiveValues(installed, instrumentLiveValues(edited)) : edited
 
     return deliverContent({
       instanceId: edit.target.instanceId, editId: edit.id, order: edit.order, kindId: edit.target.kindId,
       incarnation: edit.target.incarnation, state: edit.content.state, values: edit.content.values ?? {},
       desired: editDesired(edit), edit,
-      ...(synth && { instrument: synth, preparedInstrument: preparedSnapshot?.mixer.fx.trackFx?.[edit.target.nodeId]?.instrument?.instanceId === edit.target.instanceId }),
+      ...(compiled && { instrument: compiled, preparedInstrument: preparedSnapshot?.mixer.fx.trackFx?.[edit.target.nodeId]?.instrument?.instanceId === edit.target.instanceId }),
     }).registration
   }
 

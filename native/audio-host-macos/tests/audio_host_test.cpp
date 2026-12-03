@@ -2979,6 +2979,60 @@ void TestPermanentInstrumentRejectionRecovers() {
   TestMixedInstrumentSequenceDomains(false, true);
 }
 
+// A Sampler's or Granular's continuous knob is one live parameter event, as a Synth's is: the held note's level through the host
+// follows it with no republish of the graph or its states.
+void TestSampledInstrumentLiveParameter(
+  const std::uint32_t kind, const std::uint32_t target, const float value, const double expected_ratio, const char* const name
+) {
+  daw::audio_host_macos::AudioHost host;
+  assert(host.Configure({.device_uid = "diagnostic", .sample_rate_hz = 48000,
+    .max_frames_per_block = 128, .channel_count = 2, .revision = 1}));
+  UploadInstrument(host, 1, SampleInstrumentPcm());
+  assert(host.PrepareMappedAssetRange(1, 0, kInstrumentFixtureFrames));
+  auto graph = SampleInstrumentGraph(1, kind);
+  WriteLeU32(graph, 64 + 12, 1);
+  WriteLeU32(graph, 64 + 16, target);
+  assert(host.PrepareAndPublishGraph(1, graph));
+  assert(host.ConfigureInstrumentStates(SampleInstrumentPayload(kind, 1)));
+  assert(host.SetTransport(1, false, 0));
+  auto note = UrgentTransportRelease(1);
+  WriteLeU32(note, 36, static_cast<std::uint32_t>(daw::audio_core::NativeInstrumentEventType::kLiveNoteOn));
+  WriteLeU32(note, 44, 60);
+  const float velocity = 0.8F;
+  std::memcpy(note.data() + 48, &velocity, sizeof(velocity));
+  assert(host.QueueInstrumentEvents(note));
+  assert(host.StartOffline());
+  assert(host.SetTransport(1, true, 0));
+  std::array<float, 128> silence{}, left{}, right{};
+  const std::array<const float*, 2> input{silence.data(), silence.data()};
+  const std::array<float*, 2> output{left.data(), right.data()};
+  const auto energy = [&](const unsigned blocks) {
+    double sum = 0;
+    for (unsigned block = 0; block < blocks; ++block) {
+      assert(host.ProcessPlanar(input, output, 128));
+      for (unsigned frame = 0; frame < 128; ++frame) sum += std::abs(left[frame]) + std::abs(right[frame]);
+    }
+    return sum;
+  };
+  energy(100);
+  const double before = energy(200);
+  auto live = UrgentTransportRelease(1);
+  for (std::size_t index = 0; index < 8; ++index) live[20 + index] = static_cast<std::uint8_t>(2ULL >> (8 * index));
+  WriteLeU32(live, 36, DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER);
+  WriteLeU32(live, 44, target);
+  std::memcpy(live.data() + 48, &value, sizeof(value));
+  assert(host.QueueInstrumentEvents(live));
+  energy(100);
+  const double after = energy(200);
+  const double ratio = after / before;
+  std::fprintf(stderr, "sampled live parameter %s: before=%.4f after=%.4f ratio=%.4f expected=%.4f urgent=%llu\n", name, before, after,
+    ratio, expected_ratio, static_cast<unsigned long long>(host.appliedUrgentSequence()));
+  assert(before > 0);
+  assert(host.appliedUrgentSequence() == 2);
+  assert(std::abs(ratio / expected_ratio - 1.0) < 0.15);
+  host.Stop();
+}
+
 // A full live burst must not stall unrelated source audio or a release.
 void TestInstrumentRejectionBurstRendersValidSubset() {
   daw::audio_host_macos::AudioHost host;
@@ -7398,6 +7452,8 @@ int main(const int argc, const char* const argv[]) {
   TestPermanentInstrumentRejectionRecovers();
   TestMixedInstrumentSequenceDomains();
   TestMixedInstrumentSequenceDomains(true);
+  TestSampledInstrumentLiveParameter(DAW_AUDIO_INSTRUMENT_KIND_SAMPLER, DAW_AUDIO_SAMPLER_PARAMETER_OUTPUT_GAIN, 0.5F, 0.5, "sampler output gain 1 -> 0.5");
+  TestSampledInstrumentLiveParameter(DAW_AUDIO_INSTRUMENT_KIND_GRANULAR, DAW_AUDIO_GRANULAR_PARAMETER_VOLUME_DB, -12.0F, 0.2512, "granular volume 0 -> -12 dB");
   {
     // A device may halt after claiming the request but before acknowledging.
     // Exercise the exact production wait helper without blocking an audio thread.

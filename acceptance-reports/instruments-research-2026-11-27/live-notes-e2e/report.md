@@ -9,10 +9,10 @@ Latency is note-on call to the first non-zero output block, as render ms / wall 
 
 | Instrument | Cold: first note | Cold: second note | Prepared: first note | Prepared: second note |
 | --- | --- | --- | --- | --- |
-| synth | 32.0 / 38.2 | 0.0 / 5.6 | 0.0 / 1.0 | 0.0 / 5.4 |
-| sampler | 26.7 / 32.7 | 0.0 / 5.4 | 0.0 / 5.6 | 0.0 / 5.5 |
-| drum-rack | 21.3 / 27.3 | 0.0 / 5.4 | 5.3 / 5.8 | 0.0 / 5.4 |
-| granular | 21.3 / 27.2 | 0.0 / 5.4 | 0.0 / 5.5 | 0.0 / 5.6 |
+| synth | 32.0 / 38.1 | 2.7 / 5.5 | 0.0 / 5.7 | 2.7 / 5.4 |
+| sampler | 32.0 / 38.0 | 0.0 / 5.4 | 0.0 / 5.7 | 2.7 / 5.5 |
+| drum-rack | 21.3 / 27.3 | 0.0 / 5.5 | 0.0 / 5.6 | 0.0 / 5.6 |
+| granular | 21.3 / 27.1 | 2.7 / 5.7 | 0.0 / 5.6 | 2.7 / 5.6 |
 
 Cold: nothing prepared, the note carries the transport and waits for the session. Prepared: the instrument panel opened first and the paused session was ready before the note.
 

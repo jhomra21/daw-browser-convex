@@ -1,0 +1,67 @@
+{
+ "name": "branch-live-edits-reanchor",
+ "sequence": 159,
+ "createdAt": "2026-12-01T02:25:52.586Z",
+ "revert": [],
+ "evidence": {
+  "mode": "anchor",
+  "reason": "The instruments-live-sampled-edits branch generalised the Synth-only projected-instrument ingest in src/lib/desktop/native-playback-controller.ts to Sampler and Granular: SYNTH_KIND_ID became instrumentKindId(live.kind), instrument.state became live, nativeSynthValues became instrumentLiveValues, and the pending-content type reads AudioCoreLiveInstrumentState instead of AudioCoreSynthState. The exact from/to anchors of rc2:264:0:mutant (drop the edit-identity checks and synthesise an id/order/target when the edit is missing) and rc2:267:0:mutant (the type-only optional-edit equivalent mutant) no longer occurred once. Each anchor is the same text with those renamed expressions, and the mutant changes the same lines the same way. Every other mutation anchor was counted against the branch tree and against 9a8c983ae; only these two differ. Hand-edited and recorded here; no run measured the record itself, the re-run jobs are the evidence.",
+  "expectationsSha256": "0c2532d14607f5bc2da1bab4118b4bd92d80234f982b3d92788469d05e0c310f"
+ },
+ "watched": [],
+ "changes": [
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:264:0:mutant",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "      const edit = identity?.latest\n\n      if (!edit || identity.kindId !== SYNTH_KIND_ID || edit.target.nodeId !== nodeId\n        || edit.target.instanceId !== instrument.instanceId || edit.target.kindId !== SYNTH_KIND_ID\n        || edit.target.incarnation !== identity.incarnation) continue\n      processorState.submit({\n        id: edit.id,\n        order: edit.order,\n        target: edit.target,\n        // Synths have no processor-state bytes; their compiled instrument is the complete native content.\n        content: { state: new Uint8Array(), instrument: { state: instrument.state, incarnation: identity.incarnation },\n          values: nativeSynthValues(instrument.state), params: edit.content.params },",
+   "new": "      const edit = identity?.latest\n      const kindId = instrumentKindId(live.kind)\n\n      if (!edit || identity.kindId !== kindId || edit.target.nodeId !== nodeId\n        || edit.target.instanceId !== instrument.instanceId || edit.target.kindId !== kindId\n        || edit.target.incarnation !== identity.incarnation) continue\n      processorState.submit({\n        id: edit.id,\n        order: edit.order,\n        target: edit.target,\n        // Instruments have no processor-state bytes; their compiled instrument is the complete native content.\n        content: { state: new Uint8Array(), instrument: { state: live, incarnation: identity.incarnation },\n          values: instrumentLiveValues(live), params: edit.content.params },"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:264:0:mutant",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "      if (!identity) continue\n      const edit = identity.latest\n      processorState.submit({\n        id: edit?.id ?? `${instrument.instanceId}:${projected.sequence}`,\n        order: edit?.order ?? projected.sequence,\n        target: { nodeId, instanceId: instrument.instanceId, kindId: SYNTH_KIND_ID, incarnation: identity.incarnation },\n        // Synths have no processor-state bytes; their compiled instrument is the complete native content.\n        content: { state: new Uint8Array(), instrument: { state: instrument.state, incarnation: identity.incarnation },\n          values: nativeSynthValues(instrument.state), params: edit?.content.params },",
+   "new": "      const kindId = instrumentKindId(live.kind)\n\n      if (!identity) continue\n      const edit = identity.latest\n      processorState.submit({\n        id: edit?.id ?? `${instrument.instanceId}:${projected.sequence}`,\n        order: edit?.order ?? projected.sequence,\n        target: { nodeId, instanceId: instrument.instanceId, kindId, incarnation: identity.incarnation },\n        // Instruments have no processor-state bytes; their compiled instrument is the complete native content.\n        content: { state: new Uint8Array(), instrument: { state: live, incarnation: identity.incarnation },\n          values: instrumentLiveValues(live), params: edit?.content.params },"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:267:0:mutant",
+    "spec",
+    "changes",
+    "#0",
+    "from"
+   ],
+   "old": "    state?: Uint8Array\n    values: Readonly<Record<string, number>>\n    desired?: ProcessorDesired\n    edit: LiveProcessorEditIdentity\n    instrument?: AudioCoreSynthState\n    preparedInstrument?: boolean\n  }",
+   "new": "    state?: Uint8Array\n    values: Readonly<Record<string, number>>\n    desired?: ProcessorDesired\n    edit: LiveProcessorEditIdentity\n    instrument?: AudioCoreLiveInstrumentState\n    preparedInstrument?: boolean\n  }"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:267:0:mutant",
+    "spec",
+    "changes",
+    "#0",
+    "to"
+   ],
+   "old": "    state?: Uint8Array\n    values: Readonly<Record<string, number>>\n    desired?: ProcessorDesired\n    edit?: LiveProcessorEditIdentity\n    instrument?: AudioCoreSynthState\n    preparedInstrument?: boolean\n  }",
+   "new": "    state?: Uint8Array\n    values: Readonly<Record<string, number>>\n    desired?: ProcessorDesired\n    edit?: LiveProcessorEditIdentity\n    instrument?: AudioCoreLiveInstrumentState\n    preparedInstrument?: boolean\n  }"
+  }
+ ],
+ "seedRecordChanges": []
+}

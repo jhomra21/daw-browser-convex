@@ -1,6 +1,6 @@
 import type { EffectTimingInput } from "@daw-browser/audio-engine/effects/timing"
-import type { AudioCoreInstrumentState, AudioCoreSynthState } from "@daw-browser/audio-core-contract"
-import { SYNTH_LIVE_FIELDS } from "~/lib/processor-edit-semantics"
+import type { AudioCoreInstrumentState } from "@daw-browser/audio-core-contract"
+import type { AudioCoreLiveInstrumentState } from "@daw-browser/audio-engine/instrument-live-state"
 
 export type LiveProcessorParameterValue = {
   parameterId: string
@@ -31,6 +31,8 @@ export type LiveProcessorEditIdentity = {
     values?: Readonly<Record<string, number>>
     // `params` is untyped here; the allocator knows its effect, so it captures the timing input beside it.
     timing?: ProcessorTiming
+    // An instrument edit that moved only what live parameter events carry: nothing needs publishing for it.
+    liveOnly?: true
   }
 }
 
@@ -70,24 +72,18 @@ export type PublicationJoin = {
 export type DesiredInstrument = {
   kind: "synth"
   instanceId: string
-  state: AudioCoreSynthState
+  state: AudioCoreLiveInstrumentState
 } | {
   kind: "sampled"
   instanceId: string
   contentKey: string
+  // The Sampler's or Granular's compiled state, whose knob values the live events carry; a Drum Rack has none.
+  state?: AudioCoreLiveInstrumentState
 }
 
 // All three boundaries key the compiled native configuration, never browser-only params or a request identity.
 export const nativeInstrumentContentKey = (state: AudioCoreInstrumentState): string => JSON.stringify(
   Object.fromEntries(Object.entries(state).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)))
-
-export const nativeSynthValues = (state: AudioCoreSynthState): Record<string, number> => Object.fromEntries(
-  SYNTH_LIVE_FIELDS.map((field) => [field.parameterId, state[field.nativeField] ?? field.nativeDefault]))
-
-export const nativeSynthStructureKey = (state: AudioCoreSynthState): string => nativeInstrumentContentKey({
-  ...state, outputGain: 0, outputPan: 0, filterCutoffHz: 0, filterResonance: 0,
-  ampAttackMs: 0, ampDecayMs: 0, ampSustain: 0, ampReleaseMs: 0,
-})
 
 export type LiveProcessorControlRequest = {
   instanceId: string

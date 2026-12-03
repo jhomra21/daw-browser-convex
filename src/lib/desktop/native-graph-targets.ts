@@ -1,13 +1,13 @@
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
-import { SYNTH_KIND_ID } from "~/lib/processor-edit-semantics"
+import { instrumentKindId } from "~/lib/processor-edit-semantics"
 import type { ExecutionRetention } from "./native-processor-state-owner"
 
-// The track node of every synth instance of a snapshot: owner targets for a
-// synth are keyed by its instance id, like its edit identity and its requests.
-export const synthNodes = (snapshot: LivePlaybackSnapshot | undefined) => new Map(
+// The track node of every Synth, Sampler and Granular instance of a snapshot: owner targets for them are keyed by
+// their instance id, like their edit identity and their requests.
+export const liveInstrumentNodes = (snapshot: LivePlaybackSnapshot | undefined) => new Map(
   Object.entries(snapshot?.mixer.fx.trackFx ?? {}).flatMap(([nodeId, fx]): [string, string][] =>
-    fx.instrument?.kind === "synth" ? [[fx.instrument.instanceId, nodeId]] : []))
+    fx.instrument && instrumentKindId(fx.instrument.kind) !== undefined ? [[fx.instrument.instanceId, nodeId]] : []))
 
 export const sampledKindId = (kind: "sampler" | "granular" | "drum-rack") =>
   kind === "sampler" ? 19 : kind === "granular" ? 20 : 21
@@ -19,14 +19,15 @@ export const targetKinds = (graph: AudioCoreGraphSnapshot, snapshot: LivePlaybac
 
   return new Map<string, number>([
     ...graph.nodes.flatMap((node) => node.processorOrder.map((processor): [string, number] => [processor.id, processor.kindId])),
-    ...[...synthNodes(snapshot)].flatMap(([instanceId, nodeId]): [string, number][] =>
-      instrumentNodes.has(nodeId) ? [[instanceId, SYNTH_KIND_ID]] : []),
+    ...[...liveInstrumentNodes(snapshot)].flatMap(([instanceId, nodeId]): [string, number][] => {
+      const kindId = instrumentKindId(snapshot?.mixer.fx.trackFx?.[nodeId]?.instrument?.kind)
+
+      return kindId !== undefined && instrumentNodes.has(nodeId) ? [[instanceId, kindId]] : []
+    }),
     ...graph.nodes.flatMap((node): [string, number][] => {
       const instrument = snapshot?.mixer.fx.trackFx?.[node.id]?.instrument
 
-      return instrument && instrument.kind !== "synth" && node.instrument
-        ? [[instrument.instanceId, sampledKindId(instrument.kind)]]
-        : []
+      return instrument?.kind === "drum-rack" && node.instrument ? [[instrument.instanceId, sampledKindId(instrument.kind)]] : []
     }),
   ])
 }
@@ -74,8 +75,8 @@ export const scheduledRetention = (
 ): ExecutionRetention => {
   const before = new Map(previous.nodes.map((node) => [node.id, node]))
   const after = new Map(next.nodes.map((node) => [node.id, node]))
-  const nodesBefore = synthNodes(synths.before)
-  const nodesAfter = synthNodes(synths.after)
+  const nodesBefore = liveInstrumentNodes(synths.before)
+  const nodesAfter = liveInstrumentNodes(synths.after)
   let processors: { before: ReturnType<typeof processorIndex>; after: ReturnType<typeof processorIndex> } | undefined
 
   return (key, parameterIds) => {

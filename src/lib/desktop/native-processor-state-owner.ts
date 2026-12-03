@@ -1,12 +1,13 @@
-import type { AudioCoreGraphSnapshot, AudioCoreSynthState } from "@daw-browser/audio-core-contract"
+import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
+import { instrumentLiveValues, instrumentStructureKey, type AudioCoreLiveInstrumentState } from "@daw-browser/audio-engine/instrument-live-state"
 import type { NativeProcessorPatchRefusal, NativeScheduleProgress } from "@daw-browser/audio-engine/native-host-wire"
 import { getEffectTiming } from "@daw-browser/audio-engine/effects/timing"
 import type { LivePlaybackCompileContext, LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import type {
   LiveProcessorEditIdentity, ProcessorDeliveryOutcome, ProcessorRefusal, ProcessorTiming, ReceiptHandle,
 } from "~/lib/live-processor-control"
-import { SYNTH_KIND_ID } from "~/lib/processor-edit-semantics"
-import { nativeInstrumentContentKey, nativeSynthStructureKey, nativeSynthValues } from "~/lib/live-processor-control"
+import { isInstrumentKindId, SYNTH_KIND_ID } from "~/lib/processor-edit-semantics"
+import { nativeInstrumentContentKey } from "~/lib/live-processor-control"
 import { NativePlaybackAbortError } from "./native-playback-abort"
 import { nativeBuiltInLiveStateCovered } from "./native-built-in-parameter-mapper"
 import type { NativeRevisionReply, NativeRevisionRequest } from "@daw-browser/desktop-protocol/native-revision"
@@ -86,7 +87,7 @@ export const timedProcessorDesired = (desired: ProcessorDesired, sampleRateHz: n
 export type ContentSpec = {
   state?: string
   timing?: ProcessorTiming
-  instrument?: { state: AudioCoreSynthState; incarnation: number }
+  instrument?: { state: AudioCoreLiveInstrumentState; incarnation: number }
   values: Readonly<Record<string, number>>
 }
 
@@ -217,7 +218,7 @@ type TargetExecutions = {
   incarnation: number
   registryIncarnation?: number
   installedIncarnation?: number
-  instrument?: AudioCoreSynthState
+  instrument?: AudioCoreLiveInstrumentState
   kindId?: number
   latest?: DispatchExecution
   // The latest dispatch carrying each parameter. A gesture's previews each send only the fields they
@@ -262,7 +263,7 @@ export type InstalledContent = {
   values?: Readonly<Record<string, number>>
   contentKey?: string
   incarnation?: number
-  instrument?: AudioCoreSynthState
+  instrument?: AudioCoreLiveInstrumentState
 }
 
 // Whether native keeps a queued batch across one publication, for a target key
@@ -305,7 +306,7 @@ type DeliverInput = {
   // A processor's desired content, which becomes the target's desired when it is the newest. A synth has none.
   desired?: ProcessorDesired
   edit?: LiveProcessorEditIdentity
-  instrument?: AudioCoreSynthState
+  instrument?: AudioCoreLiveInstrumentState
   preparedInstrument?: boolean
 }
 
@@ -544,7 +545,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
 
   const proves = (target: TargetExecutions, spec: ContentSpec) => sameStructure(target, spec)
     && (!spec.instrument || (target.instrument !== undefined && target.installedIncarnation === spec.instrument.incarnation
-      && nativeSynthStructureKey(target.instrument) === nativeSynthStructureKey(spec.instrument.state)))
+      && instrumentStructureKey(target.instrument) === instrumentStructureKey(spec.instrument.state)))
     && !unknownOverrides(target, spec)
     && Object.entries(spec.values).every(([id, value]) => resolved(target, id) === value)
 
@@ -768,7 +769,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
       if (receipt.join || receipt.carrier || !spec.instrument || !target.instrument
         || target.installedIncarnation !== receipt.incarnation
         || spec.instrument.incarnation !== receipt.incarnation
-        || nativeSynthStructureKey(target.instrument) !== nativeSynthStructureKey(spec.instrument.state)) continue
+        || instrumentStructureKey(target.instrument) !== instrumentStructureKey(spec.instrument.state)) continue
 
       if (target.inflight.size > 0 || target.queuedPatch || target.patch && unsettled(target.patch)) {
         target.deferredFollowers = true
@@ -780,7 +781,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
       const content = edit?.content.params ? { ...edit.content, params: edit.content.params } : undefined
 
       const execution: DispatchExecution = { key: receipt.key, editId: edit?.id ?? receipt.key, order,
-        kindId: SYNTH_KIND_ID, epoch: 0, revision: 0, sequence: 0, attempt: ++attempts, sent: false,
+        kindId: target.kindId ?? SYNTH_KIND_ID, epoch: 0, revision: 0, sequence: 0, attempt: ++attempts, sent: false,
         strategy: { kind: "urgent", sequence: 0 }, values: new Map(Object.entries(spec.values)),
         state: "refused", spec, contentKey: contentKeyOf(spec),
         content, receipts: [receipt] }
@@ -952,7 +953,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
     if (unknownOverrides(target, spec)) return { kind: "dispatch" }
 
     if (spec.instrument && (!target.instrument || target.installedIncarnation !== spec.instrument.incarnation
-      || nativeSynthStructureKey(target.instrument) !== nativeSynthStructureKey(spec.instrument.state))) return { kind: "dispatch" }
+      || instrumentStructureKey(target.instrument) !== instrumentStructureKey(spec.instrument.state))) return { kind: "dispatch" }
     let newest: Execution | undefined
 
     for (const [id, value] of Object.entries(spec.values)) {
@@ -970,7 +971,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
   // L4: the one selector of a whole content's carrier. A synth is urgent; a pending patch orders everything behind
   // it; a state that differs with every value already in force is structural, so a patch; otherwise the values.
   const carrierFor = (target: TargetExecutions, spec: ContentSpec, kindId: number | undefined): "parameters" | "urgent" | "patch" => {
-    if (kindId === SYNTH_KIND_ID) return "urgent"
+    if (kindId !== undefined && isInstrumentKindId(kindId)) return "urgent"
 
     if ([target.queuedPatch, target.patch].some((patch) => patch !== undefined && unsettled(patch))) return "patch"
 
@@ -1049,7 +1050,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
 
     // Live values cannot establish a different synth structure or registry incarnation. Only a publication can.
     if (spec.instrument && (!target.instrument || target.installedIncarnation !== spec.instrument.incarnation
-      || nativeSynthStructureKey(target.instrument) !== nativeSynthStructureKey(spec.instrument.state)
+      || instrumentStructureKey(target.instrument) !== instrumentStructureKey(spec.instrument.state)
       || [...target.receipts].some(receipt => receipt.join))) return undefined
 
     if (carrierFor(target, spec, desired.target.kindId) === "patch") {
@@ -1374,7 +1375,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
     for (const target of targets.values()) for (const receipt of target.receipts)
       if (receipt.join && !receipt.publication && receipt.spec.instrument && target.instrument
         && target.installedIncarnation === receipt.incarnation
-        && nativeSynthStructureKey(receipt.spec.instrument.state) === nativeSynthStructureKey(target.instrument))
+        && instrumentStructureKey(receipt.spec.instrument.state) === instrumentStructureKey(target.instrument))
         receipt.join = undefined
     record.resolve(outcome)
     record.wake?.()
@@ -1552,6 +1553,9 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
       for (const [key, installedContent] of content) setInstalled(key, installedContent)
     },
     includedOrder: () => includedThrough,
+    // The values live events hold over what the published graph carries for this target.
+    liveValues: (key: string): Readonly<Record<string, number>> => Object.fromEntries(
+      [...targets.get(key)?.live ?? []].flatMap(([id, value]) => value === undefined ? [] : [[id, value]])),
     hasQueuedPatch: () => [...targets.values()].some((target) => target.queuedPatch),
     capture: (): ReadonlyMap<string, ProcessorDesired> =>
       new Map([...entries].map(([instanceId, entry]) => [instanceId, entry.desired])),
@@ -1561,7 +1565,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
     // and anything else gets the one carrier that fits the whole content. The edit id is lineage and decides nothing.
     deliver: (input: DeliverInput): Delivery => {
       const spec: ContentSpec = input.instrument
-        ? { instrument: { state: input.instrument, incarnation: input.incarnation }, values: nativeSynthValues(input.instrument) }
+        ? { instrument: { state: input.instrument, incarnation: input.incarnation }, values: instrumentLiveValues(input.instrument) }
         : processorContentSpec({ state: input.state, timing: input.edit?.content.timing, values: input.values })
 
       const contentKey = contentKeyOf(spec)
@@ -1615,7 +1619,7 @@ export const createNativeProcessorStateOwner = <Candidate extends Disposable = D
       // non-live state or a different prepared identity; the publication carries this edit's incarnation and key.
       if (spec.instrument && (!input.preparedInstrument || !target.instrument
         || target.installedIncarnation !== input.incarnation
-        || nativeSynthStructureKey(target.instrument) !== nativeSynthStructureKey(spec.instrument.state))) {
+        || instrumentStructureKey(target.instrument) !== instrumentStructureKey(spec.instrument.state))) {
         receipt.join = true
 
         if (publication) attachPublication(publication, receipt)

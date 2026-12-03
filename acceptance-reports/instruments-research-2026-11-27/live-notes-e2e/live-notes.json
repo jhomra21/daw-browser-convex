@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-30T17:33:33.516Z",
+  "recordedAt": "2026-11-30T22:21:58.052Z",
   "note": "Latencies are provisional: they were measured on a shared machine. renderMs is the render-clock distance from the note-on call to the first output block above the sound threshold (128-frame blocks); wallMs is the main-thread distance to that block's arrival.",
   "auditionSec": 0.6,
   "soundThreshold": 0.0001,
@@ -17,8 +17,8 @@
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
         "renderMs": 32,
-        "wallMs": 38.200000047683716,
-        "preparedAfterMs": 33.5,
+        "wallMs": 38.10000002384186,
+        "preparedAfterMs": 34.39999997615814,
         "lastSoundMs": 650.6666666666666,
         "peak": 1.0175460577011108
       },
@@ -28,10 +28,10 @@
         "holds": true,
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
-        "renderMs": 0,
-        "wallMs": 5.599999964237213,
+        "renderMs": 2.6666666666666665,
+        "wallMs": 5.5,
         "preparedAfterMs": null,
-        "lastSoundMs": 645.3333333333333,
+        "lastSoundMs": 648,
         "peak": 1.0044018030166626
       },
       "faults": []
@@ -48,9 +48,9 @@
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
         "renderMs": 0,
-        "wallMs": 1,
+        "wallMs": 5.699999988079071,
         "preparedAfterMs": null,
-        "lastSoundMs": 650.6666666666666,
+        "lastSoundMs": 645.3333333333333,
         "peak": 1.0175460577011108
       },
       "second": {
@@ -59,10 +59,10 @@
         "holds": true,
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
-        "renderMs": 0,
+        "renderMs": 2.6666666666666665,
         "wallMs": 5.399999976158142,
         "preparedAfterMs": null,
-        "lastSoundMs": 645.3333333333333,
+        "lastSoundMs": 648,
         "peak": 1.0044018030166626
       },
       "faults": []
@@ -78,9 +78,9 @@
         "holds": true,
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
-        "renderMs": 26.666666666666668,
-        "wallMs": 32.69999998807907,
-        "preparedAfterMs": 29.30000001192093,
+        "renderMs": 32,
+        "wallMs": 38,
+        "preparedAfterMs": 35.89999997615814,
         "lastSoundMs": 645.3333333333333,
         "peak": 0.4999999701976776
       },
@@ -91,7 +91,7 @@
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
         "renderMs": 0,
-        "wallMs": 5.399999976158142,
+        "wallMs": 5.400000035762787,
         "preparedAfterMs": null,
         "lastSoundMs": 645.3333333333333,
         "peak": 0.5000073909759521
@@ -110,7 +110,7 @@
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
         "renderMs": 0,
-        "wallMs": 5.600000023841858,
+        "wallMs": 5.699999988079071,
         "preparedAfterMs": null,
         "lastSoundMs": 645.3333333333333,
         "peak": 0.4999999701976776
@@ -121,10 +121,10 @@
         "holds": true,
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
-        "renderMs": 0,
+        "renderMs": 2.6666666666666665,
         "wallMs": 5.5,
         "preparedAfterMs": null,
-        "lastSoundMs": 645.3333333333333,
+        "lastSoundMs": 648,
         "peak": 0.5000073909759521
       },
       "faults": []
@@ -141,8 +141,8 @@
         "endsOnItsOwn": true,
         "silentAfterRelease": true,
         "renderMs": 21.333333333333332,
-        "wallMs": 27.299999952316284,
-        "preparedAfterMs": 26.599999964237213,
+        "wallMs": 27.30000001192093,
+        "preparedAfterMs": 25.30000001192093,
         "lastSoundMs": 170.66666666666666,
         "peak": 0.4916939437389374
       },
@@ -153,7 +153,7 @@
         "endsOnItsOwn": true,
         "silentAfterRelease": true,
         "renderMs": 0,
-        "wallMs": 5.400000035762787,
+        "wallMs": 5.5,
         "preparedAfterMs": null,
         "lastSoundMs": 149.33333333333334,
         "peak": 0.4916939437389374
@@ -171,10 +171,10 @@
         "holds": false,
         "endsOnItsOwn": true,
         "silentAfterRelease": true,
-        "renderMs": 5.333333333333333,
-        "wallMs": 5.799999952316284,
+        "renderMs": 0,
+        "wallMs": 5.600000023841858,
         "preparedAfterMs": null,
-        "lastSoundMs": 154.66666666666669,
+        "lastSoundMs": 149.33333333333334,
         "peak": 0.4916939437389374
       },
       "second": {
@@ -184,7 +184,7 @@
         "endsOnItsOwn": true,
         "silentAfterRelease": true,
         "renderMs": 0,
-        "wallMs": 5.400000035762787,
+        "wallMs": 5.599999964237213,
         "preparedAfterMs": null,
         "lastSoundMs": 149.33333333333334,
         "peak": 0.4916939437389374
@@ -203,8 +203,8 @@
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
         "renderMs": 21.333333333333332,
-        "wallMs": 27.200000047683716,
-        "preparedAfterMs": 24.30000001192093,
+        "wallMs": 27.100000023841858,
+        "preparedAfterMs": 24.19999998807907,
         "lastSoundMs": 645.3333333333333,
         "peak": 0.43051499128341675
       },
@@ -214,11 +214,11 @@
         "holds": true,
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
-        "renderMs": 0,
-        "wallMs": 5.400000035762787,
+        "renderMs": 2.6666666666666665,
+        "wallMs": 5.699999988079071,
         "preparedAfterMs": null,
-        "lastSoundMs": 645.3333333333333,
-        "peak": 0.4325413107872009
+        "lastSoundMs": 648,
+        "peak": 0.4325433075428009
       },
       "faults": []
     },
@@ -234,7 +234,7 @@
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
         "renderMs": 0,
-        "wallMs": 5.5,
+        "wallMs": 5.599999964237213,
         "preparedAfterMs": null,
         "lastSoundMs": 645.3333333333333,
         "peak": 0.43051499128341675
@@ -245,11 +245,11 @@
         "holds": true,
         "endsOnItsOwn": false,
         "silentAfterRelease": true,
-        "renderMs": 0,
-        "wallMs": 5.600000023841858,
+        "renderMs": 2.6666666666666665,
+        "wallMs": 5.599999964237213,
         "preparedAfterMs": null,
-        "lastSoundMs": 645.3333333333333,
-        "peak": 0.4325413107872009
+        "lastSoundMs": 648,
+        "peak": 0.4325433075428009
       },
       "faults": []
     }

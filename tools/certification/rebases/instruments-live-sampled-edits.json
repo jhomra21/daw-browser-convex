@@ -1,0 +1,971 @@
+{
+ "name": "instruments-live-sampled-edits",
+ "sequence": 160,
+ "createdAt": "2026-12-01T02:53:46.247Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "native/audio-host-macos/tests/audio_host_test.cpp",
+   "from": "63f0f98b91489ea6479afc7f34f1de0c13adfa814d7e79a78b7a90dafda50ed2",
+   "to": "f409dc88b3daadf734c77409a07bfb06524573dbd1bd8c694f8f802c6c869347"
+  },
+  {
+   "file": "packages/audio-engine/src/portable-wasm-host.test.ts",
+   "from": "c88fbcd56f478b514b58e9f685362ff46b476a4afdf1e6e35fc7ae2ee7024965",
+   "to": "8fd512b06cd2c0cd463545b0248d370367c6bebcff5dda2b85778edeac781ccc"
+  },
+  {
+   "file": "src/components/timeline/create-effects-panel-state.ts",
+   "from": "758417d18dd9c607c74156dc30780836ff76ecbc60f742992107b6e87243a0dc",
+   "to": "f1990bb6bded6a7427950613105b139416d9ed55e98115f72b9858799359595d"
+  },
+  {
+   "file": "src/components/timeline/create-processor-edit-registry.ts",
+   "from": "0229c145500f6d6bda9c7b388a43447981ffddf64e6537e06fd40836041c22bc",
+   "to": "ff4af667e62f5d5943c73449ab6557efb228353f71b76213c3492409cc769866"
+  },
+  {
+   "file": "src/hooks/useTimelinePlayback.test.ts",
+   "from": "3b2389e99d3afe3accb82b04ca36efb663f546aea6741e8201e85d7ffb091522",
+   "to": "c559bff746cb73dc9e2e4ad6266d08f8a638cc471da3c8a41de5a65fca76fb36"
+  },
+  {
+   "file": "src/lib/desktop/native-built-in-parameter-mapper.ts",
+   "from": "5097dc7842fcc781ced571a903904cd2a2809557f5baef801ff3de6511decd10",
+   "to": "290b96c145acc9cd9c312268379531e571fb8e15ffbf7e73dab4732f456e0774"
+  },
+  {
+   "file": "src/lib/desktop/native-graph-targets.ts",
+   "from": "6b7afba1a1004b28a5d147ed20af9f8449b155b0ad6e7498d471d0530a8cda2e",
+   "to": "b565a0ae5bfde95f9eaea61ebebdfb9a731e4769d0e1b2bdca2f7d6c19f4ec5c"
+  },
+  {
+   "file": "src/lib/desktop/native-parameter-events.ts",
+   "from": "3b0e5ba2345cc66458b9e220f82fcadf13f958d941dcac63161f10e84cdb9f37",
+   "to": "f2873310e20628f65a551ae9aa19eb783c0446645f1a4f596f8f63fd637d645c"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-controller.test.ts",
+   "from": "89f543b7675ecad21c2ac1a1442169e1bd4be23e5ae5df0a98fb37a003d69699",
+   "to": "ac018589acef27bc657a08efb2c3b909d18ca2000df3cc8d9371f673e4d2a2ea"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-controller.ts",
+   "from": "ada42ad085b551414531b3904121af98583dcf9176459f69a4fc27af8ace1c0e",
+   "to": "5d96cbe786f76a9f5fb1f7f86b38cd71f3852ed55c7610563674ce43ed3814fa"
+  },
+  {
+   "file": "src/lib/desktop/native-processor-state-owner.ts",
+   "from": "35a4b4f16192a5460bb790954df9f398ce7a82e678713ff05dafe9f7c4c0c4cd",
+   "to": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea"
+  },
+  {
+   "file": "src/lib/desktop/native-schedule-coordinator.ts",
+   "from": "0342141d14a035b856e8a4bd405311ae5ead77b572dfa8680e831225b0a60d2f",
+   "to": "6d8203d389caee579822757160c2c4a54e4ecc9a18d704828350e3da2bd44bca"
+  },
+  {
+   "file": "src/lib/desktop/native-schedule-publication.ts",
+   "from": "73f85db5b548a7ef83eb1e141a96009ec6ff6e7db0f3fdbf179bba1169213764",
+   "to": "212f3b1a7cf680d58f77cfde650e8def2569c7cbc0b8f158a3c1c5910fa0941b"
+  },
+  {
+   "file": "src/lib/instrument-buffer-sync.test.ts",
+   "from": "2cf49e76058bdaddcff76314c502c20328e2fee5986dde762afe5bbb3cbc8ce8",
+   "to": "f6d47e9c69982429e13e4adf7d30398be42ec676c0a04c6591712a7312bcdd42"
+  },
+  {
+   "file": "src/lib/live-playback-snapshot.ts",
+   "from": "392a4d0fb1f00a50397d276728c81ff40aa6de78cf046e70447e0e1e537301b9",
+   "to": "579f4dbc9e4bd8320497c9d825ca04a68fa77c68fc60a83a8a806f74d12c24e9"
+  },
+  {
+   "file": "src/lib/live-processor-control.ts",
+   "from": "eb8d15eca27b7e851424b5049bd865168d8b222a611d395a02386fd366dc237a",
+   "to": "fae53155f260ac3e65d03336e5c5ec5166631b53cf99b7f5f653943b3d483a28"
+  },
+  {
+   "file": "src/lib/portable-browser-playback-controller.test.ts",
+   "from": "c9eff9a985d5c97caea523d7bb997f119f747bb64f7e25d240074622420dafef",
+   "to": "6350dce9b7bbc4eda7d5900f629aa62dbef738d6f25dbd2ffeb2281c1ddd9daf"
+  },
+  {
+   "file": "src/lib/portable-browser-playback-controller.ts",
+   "from": "64bfb604a7311832d5658c9cc38540dc2936ee0aade6429f22137c62b3e89b48",
+   "to": "34917a0c56fb75c3afd6b708947f7809a2fd2fe176456a671ca430e4c4ddff33"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 817,
+   "new": 832
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 717,
+   "new": 732
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "traces",
+    "controller",
+    "treeSha256"
+   ],
+   "old": "ccaddb38b5a6c2076c7ab24e5c99bb68d72d55df30e2f731a0dc0a791bf92d34",
+   "new": "dcb6e756a1975065d4047ab536dc660713eb0de9e4da07ed09f135dc39112aaa"
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-controller",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 717,
+   "new": 732
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-controller",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 751,
+   "new": 766
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 716,
+   "new": 731
+  },
+  {
+   "path": [
+    "traces",
+    "hook",
+    "treeSha256"
+   ],
+   "old": "8143a3297ff8a48d086ab349366973afc9a20ab9e422e4d81d2861194902811d",
+   "new": "6fffa0f5807c75f0022561e62848ac3a7eaf0126e71ca90fb80f341b9346c910"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 819,
+   "new": 834
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 818,
+   "new": 833
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 450,
+   "new": 466
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-portable",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 125,
+   "new": 141
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 167,
+   "new": 183
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 152,
+   "new": 168
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 162,
+   "new": 178
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 168,
+   "new": 184
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 167,
+   "new": 183
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 164,
+   "new": 180
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 163,
+   "new": 179
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 166,
+   "new": 182
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 151,
+   "new": 165
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:portable",
+    "expect",
+    "counts",
+    "fail"
+   ],
+   "old": 18,
+   "new": 20
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:portable",
+    "expect",
+    "fails"
+   ],
+   "old": [
+    "B6f5 a playing portable session adopts a mixer edit on the same session and follows it",
+    "B6f5 m1 a live synth value accepted during an adoption compile is in the configuration the adoption publishes",
+    "P1 a Drum Rack edit while playing is adopted as a published configuration, never rebuilt",
+    "P1 a Granular edit while playing is adopted as a published configuration, never rebuilt",
+    "P1 a Sampler edit while playing is adopted as a published configuration, never rebuilt",
+    "P1 a Sampler zone edit and a sample swap with real buffers are adopted on the same session, never rebuilt",
+    "P1 live then non-live Synth edits in one gesture keep the last live state and release adopts once",
+    "W-C9-clip-R an audio clip move during a take is adopted and the take refresh schedules the moved clip once",
+    "W-C9-track-6 a track added and then deleted on a paused session is adopted in place with the seam at the position",
+    "W-C9-track-R a track added and deleted during a take is adopted and the take goes on",
+    "W-E3-8 a seek with the loop on after a wrap and a loop adoption resets the position map to the target",
+    "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
+    "W-R11 Play on a paused session with its loop on resumes the same session and plays the paused edit",
+    "W-R7 an adoption that shortens the window while recording does not make the refresh schedule a source twice",
+    "W-UD7p-1 a note edit on a paused prepared session is adopted in place",
+    "W-UD7p-4 a paused tempo edit and a paused loop edit are adopted in place and a locate seeks the edited schedule",
+    "W-UD7p-5 Play after a paused structural edit resumes the same session with no prepare or publish",
+    "W-UD7p-6 a seek after a paused edit compiles the edited notes on the same session"
+   ],
+   "new": [
+    "B6f5 a playing portable session adopts a mixer edit on the same session and follows it",
+    "B6f5 m1 a live synth value accepted during an adoption compile is in the configuration the adoption publishes",
+    "P1 a Drum Rack edit while playing is adopted as a published configuration, never rebuilt",
+    "P1 a Granular drag followed by a published configuration does not snap back to the older value",
+    "P1 a Granular edit while playing is adopted as a published configuration, never rebuilt",
+    "P1 a Sampler drag followed by a published configuration does not snap back to the older value",
+    "P1 a Sampler edit while playing is adopted as a published configuration, never rebuilt",
+    "P1 a Sampler zone edit and a sample swap with real buffers are adopted on the same session, never rebuilt",
+    "P1 live then non-live Synth edits in one gesture keep the last live state and release adopts once",
+    "W-C9-clip-R an audio clip move during a take is adopted and the take refresh schedules the moved clip once",
+    "W-C9-track-6 a track added and then deleted on a paused session is adopted in place with the seam at the position",
+    "W-C9-track-R a track added and deleted during a take is adopted and the take goes on",
+    "W-E3-8 a seek with the loop on after a wrap and a loop adoption resets the position map to the target",
+    "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
+    "W-R11 Play on a paused session with its loop on resumes the same session and plays the paused edit",
+    "W-R7 an adoption that shortens the window while recording does not make the refresh schedule a source twice",
+    "W-UD7p-1 a note edit on a paused prepared session is adopted in place",
+    "W-UD7p-4 a paused tempo edit and a paused loop edit are adopted in place and a locate seeks the edited schedule",
+    "W-UD7p-5 Play after a paused structural edit resumes the same session with no prepare or publish",
+    "W-UD7p-6 a seek after a paused edit compiles the edited notes on the same session"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 169,
+   "new": 185
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 154,
+   "new": 170
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:444:control:p1-controller",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 15,
+   "new": 31
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:control:p1-controller",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 15,
+   "new": 31
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:441:control:p1-controller",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 15,
+   "new": 31
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:444:mutant:p1-controller",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 14,
+   "new": 30
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:441:mutant:p1-controller",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 13,
+   "new": 29
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:mutant:p1-controller",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 12,
+   "new": 20
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:mutant:p1-controller",
+    "expect",
+    "counts",
+    "fail"
+   ],
+   "old": 3,
+   "new": 11
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:442:mutant:p1-controller",
+    "expect",
+    "fails"
+   ],
+   "old": [
+    "P1 a live Synth drag is heard once per frame and its release does not rebuild",
+    "P1 a live Synth edit is accepted and the prepared portable snapshot follows it",
+    "P1 live then non-live Synth edits in one gesture keep the last live state and release adopts once"
+   ],
+   "new": [
+    "P1 a Granular drag is heard once per frame, its release neither rebuilds nor republishes",
+    "P1 a Sampler drag is heard once per frame, its release neither rebuilds nor republishes",
+    "P1 a collaborator's Granular edit between two local drag frames is applied in order and the last value is the prepared one",
+    "P1 a collaborator's Sampler edit between two local drag frames is applied in order and the last value is the prepared one",
+    "P1 a live Granular knob is one parameter event, with no rebuild or republish, and the prepared snapshot follows",
+    "P1 a live Sampler knob is one parameter event, with no rebuild or republish, and the prepared snapshot follows",
+    "P1 a live Synth drag is heard once per frame and its release does not rebuild",
+    "P1 a live Synth edit is accepted and the prepared portable snapshot follows it",
+    "P1 live then non-live Synth edits in one gesture keep the last live state and release adopts once",
+    "P1 undo and redo of a Granular drag are live events that land on the right values",
+    "P1 undo and redo of a Sampler drag are live events that land on the right values"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:278:1:mutant",
+    "expect",
+    "fuzz",
+    "failures",
+    "#0",
+    "step"
+   ],
+   "old": 264,
+   "new": 262
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:278:1:mutant",
+    "expect",
+    "fuzz",
+    "failures",
+    "#1",
+    "step"
+   ],
+   "old": 264,
+   "new": 262
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:278:1:mutant",
+    "expect",
+    "fuzz",
+    "failures",
+    "#2",
+    "step"
+   ],
+   "old": 264,
+   "new": 262
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-portable-wasm",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 113,
+   "new": 115
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-host.test.ts",
+    "pass"
+   ],
+   "old": 88,
+   "new": 90
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-host.test.ts",
+    "pass"
+   ],
+   "old": 88,
+   "new": 90
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "69293b65c863bfac70936c2c1f80968f664234de",
+   "gitStatusSha256": "924d6c5fe5e9030997a8e36f0f19b8305897b31bc2844060e9d0b2b1ceee8cce",
+   "expectationsSha256": "3a4be2dce64464d0d2c38820ad393e955735cfdcc06c874f663b45409d6fd843",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "3a4be2dce64464d0d2c38820ad393e955735cfdcc06c874f663b45409d6fd843",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/ile-bless/live",
+   "resultSha256": "dd283302d8a2e9048402d93c9c30c0d54c6ae8ecfb830d12c7998c035d6aa1fd",
+   "seconds": 1471.374888459,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

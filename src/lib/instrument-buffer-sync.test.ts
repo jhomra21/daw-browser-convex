@@ -1242,7 +1242,7 @@ const b5c3ChangedInstrument = (instrument: TrackInstrumentParams): TrackInstrume
   if (instrument.kind === "sampler") return { ...instrument, params: { ...instrument.params,
     zones: instrument.params.zones.map(entry => ({ ...entry, rootNote: 72 })) } };
 
-  if (instrument.kind === "granular") return { ...instrument, params: { ...instrument.params, position: 0.25 } };
+  if (instrument.kind === "granular") return { ...instrument, params: { ...instrument.params, freeze: !instrument.params.freeze } };
 
   return { ...instrument, params: { ...instrument.params,
     pads: instrument.params.pads.map(pad => pad.id === "pad-36" ? { ...pad, transpose: 12 } : pad) } };

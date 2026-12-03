@@ -20,7 +20,7 @@ type NativeParameterEventsHost = {
   // The controller's prepared session as it stands now.
   state: () => { prepared: boolean; graph: AudioCoreGraphSnapshot | undefined; snapshot: LivePlaybackSnapshot | undefined; transportEpoch: number }
   observeControl: <T>(operation: Promise<T>) => Promise<T>
-  // Synth parameters travel as instrument events, which share one sequence counter with live MIDI.
+  // Synth, Sampler and Granular parameters travel as instrument events, which share one sequence counter with live MIDI.
   nextEventSequence: () => number
   lastEventSequence: () => number
   // Names the record behind each processor parameter batch for acceptance attribution.
@@ -53,7 +53,7 @@ export const createNativeParameterEvents = (host: NativeParameterEventsHost) => 
     if (instrumentEntry) {
       const node = graph.nodes.find((entry) => entry.id === instrumentEntry[0])
 
-      if (node?.instrument?.kind !== "synth") return { ok: false, kind: "not-sent", reason: "unsupported" }
+      if (!node?.instrument || node.instrument.kind === "drum-rack") return { ok: false, kind: "not-sent", reason: "unsupported" }
       const targets = new Map(node.instrument.parameterTargets.map((entry) => [entry.id, entry.target]))
       const parameters: { target: number; value: number }[] = []
 

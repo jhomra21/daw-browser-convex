@@ -790,6 +790,7 @@ const coordinatorFor = (
   onHostLoss?: () => void,
   acceptsLiveMidi = false,
   pageManager?: Parameters<typeof createNativeScheduleCoordinator>[0]["pageManager"],
+  liveGraph?: ReturnType<typeof nativeGraphFor>,
 ) => {
   fixture.setFailureCount(failureCount)
 
@@ -799,6 +800,7 @@ const coordinatorFor = (
       bridge: fixture.bridge,
       snapshot,
       graph: nativeGraphFor(snapshot),
+      liveGraph,
       acceptsLiveMidi,
       epoch: 1,
       sampleRateHz: 48_000,
@@ -1289,11 +1291,14 @@ test("assigns strictly increasing initialization sequences across synth tracks",
     }],
   }
 
-  const { fixture, coordinator } = coordinatorFor(snapshotForTracks([instrumentTrack, secondTrack]))
+  // The graph publishes the defaults; the knobs have since moved, so each track's two moved values are sent again.
+  const tracks = [instrumentTrack, secondTrack]
+  const moved = nativeGraphFor(snapshotForTracks(tracks, 0, { ...createDefaultSynthParams(), gain: 0.5, pan: 0.3 }))
+  const { fixture, coordinator } = coordinatorFor(snapshotForTracks(tracks), 0, undefined, undefined, false, undefined, moved)
   await coordinator.queueInitialSynthState(0)
   expect(fixture.instrumentPayloads).toHaveLength(1)
   expect(initialInstrumentSequencesFrom(fixture.instrumentPayloads[0]!)).toEqual(
-    Array.from({ length: 16 }, (_, index) => BigInt(index + 1)),
+    Array.from({ length: 4 }, (_, index) => BigInt(index + 1)),
   )
 })
 
@@ -1658,12 +1663,14 @@ test("preflight rejects native instrument capacity including initialization", ()
     ...instrumentTrack, id: `instrument-${index}`,
     clips: [{
       ...instrumentTrack.clips[0]!, id: `midi-${index}`,
-      midi: { wave: "sawtooth", notes: Array.from({ length: 22 }, (_, pitch) => ({ pitch, beat: 0, length: 1 })) },
+      midi: { wave: "sawtooth", notes: Array.from({ length: 28 }, (_, pitch) => ({ pitch, beat: 0, length: 1 })) },
     }],
   }))
 
   const snapshot = snapshotForTracks(tracks)
-  expect(() => coordinatorFor(snapshot).coordinator.preflight(nativeGraphFor(snapshot))).toThrow(/270 instrument events/)
+  const moved = nativeGraphFor(snapshotForTracks(tracks, 0, { ...createDefaultSynthParams(), gain: 0.5, pan: 0.3 }))
+  const { coordinator } = coordinatorFor(snapshot, 0, undefined, undefined, false, undefined, moved)
+  expect(() => coordinator.preflight(nativeGraphFor(snapshot))).toThrow(/270 instrument events/)
 })
 
 test("preflight rejects source capacity without queuing native data", () => {

@@ -265,7 +265,10 @@ export const compileDesiredNativeProcessorState = (
     configuration.nodeId,
     configuration.state.kind === "synth"
       ? { kind: "synth", instanceId: configuration.instanceId, state: configuration.state }
-      : { kind: "sampled", instanceId: configuration.instanceId, contentKey: nativeInstrumentContentKey(configuration.state) },
+      : {
+          kind: "sampled", instanceId: configuration.instanceId, contentKey: nativeInstrumentContentKey(configuration.state),
+          ...(configuration.state.kind !== "drum-rack" && { state: configuration.state }),
+        },
   ]))
 
   return {

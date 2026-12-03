@@ -1,12 +1,12 @@
 import type { ExportFx } from "@daw-browser/audio-engine/export-mixdown";
 import { createSignal } from "solid-js";
 import { normalizeTrackInstrumentParams, parseJsonValue } from "@daw-browser/shared";
-import { processorEditKindId, SYNTH_KIND_ID, type NativeBuiltInParameterPayload } from "~/lib/processor-edit-semantics";
+import { instrumentKindId, processorEditKindId, type NativeBuiltInParameterPayload } from "~/lib/processor-edit-semantics";
+import { isLiveEventOnlyInstrumentChange } from "@daw-browser/audio-engine/instrument-live-state";
 import {
   captureNativeBuiltInParameterValues,
   encodeNativeBuiltInStateCommit,
   nativeBuiltInPatchTiming,
-  isLiveEventOnlyInstrumentChange,
   isLiveParameterChange,
 } from "~/lib/desktop/native-built-in-parameter-mapper";
 import type { LiveProcessorEditIdentity } from "~/lib/live-processor-control";
@@ -23,7 +23,9 @@ type Member = {
 
 const targetOf = (payload: NativeBuiltInParameterPayload) => {
   if (payload.effect === "instrument") {
-    return payload.to.kind === "synth" ? { instanceId: payload.to.instanceId, kindId: SYNTH_KIND_ID } : undefined;
+    const kindId = instrumentKindId(payload.to.kind);
+
+    return kindId === undefined ? undefined : { instanceId: payload.to.instanceId, kindId };
   }
 
   const kindId = processorEditKindId(payload.effect);
@@ -89,7 +91,10 @@ export const createProcessorEditRegistry = (readBpm: () => number) => {
       order: ++order,
       ...(rollback && { rollback }),
       target: { nodeId: payload.targetId, instanceId: target.instanceId, kindId: target.kindId, incarnation: member.incarnation },
-      content: { params: payload.to, timing: nativeBuiltInPatchTiming(payload), ...(state && { state }), ...(values && { values }) },
+      content: {
+        params: payload.to, timing: nativeBuiltInPatchTiming(payload), ...(state && { state }), ...(values && { values }),
+        ...(payload.effect === "instrument" && isLiveChange(member.latest, payload) && { liveOnly: true }),
+      },
     };
 
     return { member, edit };
@@ -205,7 +210,7 @@ export const createProcessorEditRegistry = (readBpm: () => number) => {
 
       const nextSignature = JSON.stringify([instances(fx.masterFxInstances),
         Object.entries(fx.trackFx ?? {}).sort(([left], [right]) => left.localeCompare(right)).map(([id, entry]) => [
-          id, instances(entry.instances), entry.instrument?.kind === "synth"
+          id, instances(entry.instances), entry.instrument && instrumentKindId(entry.instrument.kind) !== undefined
             ? [entry.instrument.kind, entry.instrument.instanceId] : entry.instrument, entry.arp, entry.synth,
         ])]);
 
@@ -231,7 +236,7 @@ export const createProcessorEditRegistry = (readBpm: () => number) => {
         effectsOf(trackId, entry.instances);
         const instrument = entry.instrument;
 
-        if (instrument?.kind === "synth") {
+        if (instrument && instrumentKindId(instrument.kind) !== undefined) {
           observeInstance({ targetId: trackId, effect: "instrument", from: instrument, to: instrument }, live);
         }
       }

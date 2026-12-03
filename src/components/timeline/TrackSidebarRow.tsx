@@ -283,6 +283,8 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
       isGroupTrack ? defaultGroupColorInput() : defaultTrackColorInput(),
     );
 
+  const freezeCommand = () => sidebar().freeze.forTrack(track.id);
+
   const trackContextMenuItems = (): TimelineContextMenuItem[] => [
     { kind: "label", label: displayTrackName(track) },
     ...(recordingLocked()
@@ -371,6 +373,15 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
       disabled: recordDisabled,
       onSelect: () => sidebar().onToggleRecordArm(track.id),
     },
+    { kind: "separator" },
+    {
+      kind: "item",
+      label: freezeCommand().label,
+      shortcut: "Ctrl/Cmd + Alt + Shift + F",
+      disabled: freezeCommand().reason !== undefined,
+      onSelect: freezeCommand().run,
+    },
+    ...(freezeCommand().reason ? [{ kind: "label" as const, label: freezeCommand().reason ?? "" }] : []),
     { kind: "separator" },
     {
       kind: "item",

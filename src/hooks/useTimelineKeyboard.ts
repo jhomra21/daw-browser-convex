@@ -23,6 +23,7 @@ type KeyboardHandlers = {
   onUngroupSelectedTrack: () => void;
   onAddInstrumentTrack: () => void;
   onOpenExport: () => void;
+  onFreezeTrack: () => void;
   onToggleFollow: () => void;
   onToggleLoop: () => void;
   onLocateStart: () => void;
@@ -81,6 +82,15 @@ const consume = (e: TimelineKeyboardEvent) => {
 
 // The first matching shortcut owns the event, whether or not it acts on it. Order is part of the contract.
 const timelineShortcuts: readonly TimelineShortcut[] = [
+  {
+    id: "freeze-track",
+    // Option changes the character on macOS, so the physical key identifies it.
+    matches: (e) => mod(e) && e.altKey && e.shiftKey && e.code === "KeyF",
+    run: ({ e, handlers }) => {
+      consume(e);
+      handlers.onFreezeTrack();
+    },
+  },
   {
     id: "toggle-follow",
     matches: (e) =>

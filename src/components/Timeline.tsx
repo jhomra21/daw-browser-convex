@@ -16,6 +16,7 @@ import { getAudioEngine } from "~/lib/audio-engine-singleton";
 import { TIMELINE_HEADER_HEIGHT, timelineDurationSec } from "~/lib/timeline-utils";
 import { useTimelineViewport } from "~/hooks/useTimelineViewport";
 import { useTimelineKeyboard } from "~/hooks/useTimelineKeyboard";
+import { createTimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
 import { createClipNavigator, keepNudgedClipFocus } from "~/lib/clip-keyboard-navigation";
 import { useNavigate } from "@tanstack/solid-router";
 import { replaceEqualDeep } from "@tanstack/solid-query";
@@ -1702,8 +1703,14 @@ const Timeline: Component<TimelineProps> = (props) => {
     revealTime: timelineViewport.setVisibleStart,
   });
 
+  const freezeCommands = createTimelineFreezeCommands({
+    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, notify,
+    timeSignature: () => ({ numerator: fullView.data?.project.timeSignatureNumerator ?? 4, denominator: fullView.data?.project.timeSignatureDenominator ?? 4 }),
+  });
+
   useTimelineKeyboard({
     enabled: () => props.dashboardView() === null,
+    onFreezeTrack: () => freezeCommands.forTrack(selection.selectedTrackId() || undefined).run(),
     onSpace: recordingTransport.space,
     onDelete: () => {
       // Recording settlement already reported any failure before rejecting.
@@ -2379,6 +2386,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         pasteTimelineSelection();
       },
       onSelectAllClips: selectAllTimelineClips,
+      freeze: freezeCommands.forTrack(selection.selectedTrackId() || undefined),
     },
   });
 
@@ -2779,6 +2787,7 @@ const Timeline: Component<TimelineProps> = (props) => {
             selection.selectTrackTarget(id, { clearClipSelection: true });
           },
           browserVst3Tracks,
+          freeze: freezeCommands,
           canWriteTrackRouting: canWriteTrack,
           onTrackSendsChange: updateTrackSends,
           onTrackOutputTargetChange: updateTrackOutputTargetId,

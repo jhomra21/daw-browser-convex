@@ -43,6 +43,8 @@ const REFUSAL_MESSAGES: Record<FreezeRefusalReason, string> = {
   busy: 'This track is already being frozen.',
 }
 
+export const freezeRefusalMessage = (reason: FreezeRefusalReason) => REFUSAL_MESSAGES[reason]
+
 type ActiveFreeze = { abort: AbortController; jobId: string | undefined; state: 'queued' | 'rendering' }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by construction; this is where it is parsed

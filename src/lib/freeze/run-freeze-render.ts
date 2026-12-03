@@ -95,7 +95,7 @@ export const renderFreezeGroups = async (input: {
       let prepared: PreparedTimelineExport
 
       try {
-        prepared = await exportService.prepareTimelineExport(exportInput(group, track.name), narrowToGroup(track.id, group))
+        prepared = await exportService.prepareTimelineExport(exportInput(group, `Freeze ${track.name}`), { trackId: track.id, narrow: narrowToGroup(track.id, group) })
       } catch (error) {
         throw error instanceof FreezeRenderError ? error : new FreezeRenderError('render-failed', error instanceof Error ? error.message : 'The freeze could not be prepared.', { cause: error })
       }

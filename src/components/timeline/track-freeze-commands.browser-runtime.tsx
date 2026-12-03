@@ -78,6 +78,7 @@ const createTap = async () => {
 
   const node = new AudioWorkletNode(context, 'freeze-commands-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })
   node.port.onmessage = (event: MessageEvent<[number, number][]>) => { blocks.push(...event.data) }
+
   node.connect(context.destination)
   Object.defineProperty(context, 'destination', { value: node })
   Object.defineProperty(window, 'AudioContext', { configurable: true, writable: true, value: function lent() { return context } })
@@ -87,7 +88,7 @@ const createTap = async () => {
     const from = Math.round(context.currentTime * context.sampleRate)
     await sleep(seconds * 1000)
 
-    return Math.max(0, ...blocks.filter(([frame]) => frame >= from).map(([, peak]) => peak))
+    return Math.max(0, ...blocks.flatMap(([frame, peak]) => (frame >= from ? [peak] : [])))
   } }
 }
 
@@ -97,6 +98,18 @@ const lane = (trackId: string) => document.querySelector(`[data-timeline-track-l
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
 const menuItem = (label: string) => menuItems().find((item) => item.textContent?.startsWith(label))
 const isDisabled = (item: HTMLElement | undefined) => item?.hasAttribute('data-disabled') === true || item?.getAttribute('aria-disabled') === 'true'
+
+// Kobalte selects a menu item on pointer up, not on a bare click event.
+const activate = (item: HTMLElement | undefined) => {
+  if (!item) throw new Error('The menu item is missing.')
+
+  const init = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }
+
+  item.dispatchEvent(new PointerEvent('pointerdown', init))
+  item.dispatchEvent(new PointerEvent('pointerup', init))
+  item.click()
+}
+
 const menuText = () => document.querySelector('[role="menu"]')?.textContent ?? ''
 
 const badge = (name: string) => nameButton(name)?.parentElement?.querySelector('[role="status"][title]')?.textContent ?? ''
@@ -105,7 +118,7 @@ const key = (init: KeyboardEventInit) => document.body.dispatchEvent(new Keyboar
 const pressUndo = () => key({ key: 'z', code: 'KeyZ', ctrlKey: true })
 const pressRedo = () => key({ key: 'y', code: 'KeyY', ctrlKey: true })
 const pressFreeze = () => key({ key: 'F', code: 'KeyF', ctrlKey: true, altKey: true, shiftKey: true })
-const pressSpace = () => key({ key: ' ', code: 'Space' })
+const transportButton = (label: 'Play' | 'Pause') => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)
 const closeMenus = async () => { key({ key: 'Escape', code: 'Escape' }); await sleep(250) }
 
 const openTrackMenu = async (name: string) => {
@@ -124,8 +137,10 @@ const openEditMenu = async () => {
   await closeMenus()
   const trigger = [...document.querySelectorAll<HTMLElement>('[role="menubar"] button, [role="menubar"] [role="menuitem"]')].find((candidate) => candidate.textContent === 'Edit')
 
-  trigger?.click()
-  await until(() => menuItem('Undo') !== undefined, 'The Edit menu')
+  if (!trigger) throw new Error(`The Edit trigger is missing. Menubar: ${document.querySelector('[role="menubar"]')?.outerHTML.slice(0, 600) ?? 'none'}`)
+  // Kobalte opens a menubar trigger on pointer down.
+  trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }))
+  await until(() => menuItem('Undo') !== undefined, 'The Edit menu', 40)
 }
 
 const progressLabel = () => document.querySelector('.fixed.bottom-4.right-4')?.textContent ?? ''
@@ -140,10 +155,13 @@ const run = async () => {
     const repository = createLocalTimelineRepository(project.id)
     const midi = { wave: 'sine' as const, notes: chord }
 
-    const instrument = async (name: string, startsSec: number[]) => {
+    const instrument = async (name: string, startsSec: number[], devices = true) => {
       const track = await repository.createTrack({ name, kind: 'instrument' })
-      await setLocalEffect(project.id, track.id, 'instrument', { kind: 'synth', instanceId: `synth:${track.id}`, params: createDefaultSynthParams() })
-      await setLocalEffectInstance(project.id, track.id, 'reverb', createDefaultReverbParams(), { instanceId: createAudioEffectInstanceId() })
+
+      if (devices) {
+        await setLocalEffect(project.id, track.id, 'instrument', { kind: 'synth', instanceId: `synth:${track.id}`, params: createDefaultSynthParams() })
+        await setLocalEffectInstance(project.id, track.id, 'reverb', createDefaultReverbParams(), { instanceId: createAudioEffectInstanceId() })
+      }
 
       for (const startSec of startsSec) await repository.createClip({ trackId: track.id, startSec, duration: 1, name, midi })
 
@@ -155,7 +173,7 @@ const run = async () => {
     await instrument('Long', [1, 30, 60, 90, 120, 150])
     await repository.createTrack({ name: 'Bus', kind: 'audio', channelRole: 'group' })
     await repository.createTrack({ name: 'Empty', kind: 'audio' })
-    const plug = await instrument('Plug', [1])
+    const plug = await instrument('Plug', [1], false)
     await setLocalExternalProcessor(project.id, vst3(plug.id))
 
     history.replaceState(null, '', `?timeline&projectId=${project.id}`)
@@ -177,6 +195,21 @@ const run = async () => {
     render(() => <RouterProvider router={createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) })} />, document.body)
     await until(() => nameButton('Empty') !== undefined, 'The track headers')
     await sleep(1_000)
+
+    // Plays from the start through the real engine and returns the loudest output block while it plays.
+    const play = async (seconds: number) => {
+      transportButton('Play')?.click()
+      await until(() => transportButton('Pause') !== null || document.querySelector('[role="dialog"]') !== null, 'The transport to start', 300).catch(() => undefined)
+
+      if (!transportButton('Pause')) throw new Error(`Playback did not start. Dialog: ${document.querySelector('[role="dialog"]')?.textContent ?? 'none'}. Play button: ${transportButton('Play')?.outerHTML.slice(0, 300)}`)
+      const peak = await tap.peakAfter(seconds)
+      transportButton('Pause')?.click()
+      await until(() => transportButton('Play') !== null, 'The transport to pause')
+      document.querySelector<HTMLElement>('[aria-label="Stop"]')?.click()
+      await sleep(300)
+
+      return peak
+    }
 
     const freezes = () => listLocalTrackFreezes(project.id)
     const freezeAssets = async () => (await (await openLocalProjectDb(project.id)).getAll('assets')).filter((asset) => asset.sourceKind === 'freeze')
@@ -211,12 +244,23 @@ const run = async () => {
 
     // Freeze from the track menu, watching the export progress overlay while it renders.
     const labels = new Set<string>()
-    const observer = new MutationObserver(() => { const label = progressLabel(); if (label) labels.add(label) })
+
+    const observer = new MutationObserver(() => {
+      const label = progressLabel()
+
+      if (label) labels.add(label)
+    })
+
     observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+
     await openTrackMenu('Synth')
     const startedAt = performance.now()
-    menuItem('Freeze Track')?.click()
-    await until(() => badge('Synth') === 'Frozen at 120 BPM', 'The frozen badge', 1_200)
+
+    activate(menuItem('Freeze Track'))
+    await until(() => badge('Synth') === 'Frozen at 120 BPM' || document.querySelector('[role="dialog"]') !== null, 'The frozen badge', 1_200).catch(() => undefined)
+
+    if (badge('Synth') !== 'Frozen at 120 BPM') throw new Error(`The freeze reported: ${document.querySelector('[role="dialog"]')?.textContent ?? 'nothing'}. Progress: ${[...labels].join(' | ')}. Records: ${(await freezes()).length}, files: ${(await freezeAssets()).length}, badge: ${badge('Synth')}, lane frozen: ${lane(synth.id)?.hasAttribute('data-frozen-lane')}, header: ${nameButton('Synth')?.parentElement?.outerHTML.slice(0, 700)}`)
+
     const freezeMs = Math.round(performance.now() - startedAt)
     observer.disconnect()
 
@@ -225,25 +269,26 @@ const run = async () => {
     results['the-header-says-frozen-at-the-project-tempo'] = badge('Synth') === 'Frozen at 120 BPM'
     results['the-frozen-lane-is-hatched-and-has-a-tail'] = lane(synth.id)?.hasAttribute('data-frozen-lane') === true && (lane(synth.id)?.querySelectorAll('[data-frozen-tail]').length ?? 0) > 0
     results['the-project-holds-one-record-and-its-files'] = (await freezes()).length === 1 && (await freezeAssets()).length === (record?.segments.length ?? -1) && (record?.segments.length ?? 0) > 0
-    results['the-menu-now-offers-unfreeze-track'] = await (async () => { await openTrackMenu('Synth'); const offered = menuItem('Unfreeze Track') !== undefined && menuItem('Freeze Track') === undefined; await closeMenus(); return offered })()
+    results['the-menu-now-offers-unfreeze-track'] = await (async () => {
+      await openTrackMenu('Synth')
+ 
+      const offered = menuItem('Unfreeze Track') !== undefined && menuItem('Freeze Track') === undefined
+      await closeMenus()
+
+      return offered
+    })()
 
     // Play the frozen track through the real engine.
-    pressSpace()
-    const playedFrozen = await tap.peakAfter(2.5)
-    pressSpace()
-    await sleep(500)
+    const playedFrozen = await play(2.5)
     results['a-frozen-track-plays'] = playedFrozen > 0.02
 
     // Unfreeze from the track menu, then undo it and undo the freeze.
     await openTrackMenu('Synth')
-    menuItem('Unfreeze Track')?.click()
+    activate(menuItem('Unfreeze Track'))
     await until(() => badge('Synth') === '', 'The unfrozen header')
     results['unfreeze-removes-the-badge-the-lane-marks-and-the-record'] = lane(synth.id)?.hasAttribute('data-frozen-lane') === false && (await freezes()).length === 0
     results['unfreeze-keeps-the-files-for-undo'] = (await freezeAssets()).length === (record?.segments.length ?? -1)
-    pressSpace()
-    const playedUnfrozen = await tap.peakAfter(2.5)
-    pressSpace()
-    await sleep(500)
+    const playedUnfrozen = await play(2.5)
     results['the-unfrozen-track-plays-again'] = playedUnfrozen > 0.02
 
     pressUndo()
@@ -270,12 +315,12 @@ const run = async () => {
     // Screenshots: the driver asks for each section once the results are published; each puts the page in that state.
     const dismissMessage = async () => { document.querySelector<HTMLElement>('[role="dialog"] button')?.click(); await sleep(300) }
 
-    const sections: Record<string, () => Promise<void>> = {
+    const sections = {
       menu: async () => { await selectTrack('Synth'); await openTrackMenu('Synth') },
       refusal: async () => { await selectTrack('Bus'); await openTrackMenu('Bus') },
       'refusal-notice': async () => { await closeMenus(); await selectTrack('Bus'); pressFreeze(); await until(() => document.querySelector('[role="dialog"]') !== null, 'The message dialog') },
       frozen: async () => { await dismissMessage(); await closeMenus(); pressRedo(); await until(() => badge('Synth') === 'Frozen at 120 BPM', 'The redone freeze'); await sleep(500) },
-      progress: async () => { await closeMenus(); await openTrackMenu('Long'); menuItem('Freeze Track')?.click(); await until(() => progressLabel().includes('Freeze Long'), 'The progress overlay') },
+      progress: async () => { await closeMenus(); await openTrackMenu('Long'); activate(menuItem('Freeze Track')); await until(() => progressLabel().includes('Freeze Long'), 'The progress overlay') },
     }
 
     Object.defineProperty(window, '__showFixtureSection', { value: async (name: string) => {

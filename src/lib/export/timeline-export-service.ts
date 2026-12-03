@@ -182,8 +182,8 @@ export type TimelineExportService = {
   enqueueStemExport: (input: TimelineStemExportInput, outputTargets: ExportOutputTargetFactory) => Promise<ExportOutcome>
   submitTimelineExport: (input: TimelineExportInput, outputTargets: ExportOutputTargetFactory) => Promise<SubmittedExport>
   submitStemExport: (input: TimelineStemExportInput, outputTargets: ExportOutputTargetFactory) => Promise<SubmittedExport>
-  // `narrow` reshapes the captured snapshot before it is frozen into the prepared export, for a render of part of the project.
-  prepareTimelineExport: (input: TimelineExportInput, narrow?: (snapshot: ExportRequestSnapshot) => ExportRequestSnapshot) => Promise<PreparedTimelineExport>
+  // A `scope` renders one track: the plug-ins of the other tracks are not part of the export, and `narrow` reshapes the captured snapshot before it is frozen into the prepared export.
+  prepareTimelineExport: (input: TimelineExportInput, scope?: { trackId: string; narrow: (snapshot: ExportRequestSnapshot) => ExportRequestSnapshot }) => Promise<PreparedTimelineExport>
   prepareStemExport: (input: TimelineStemExportInput) => Promise<PreparedStemExport>
   submitPreparedTimelineExport: (prepared: PreparedTimelineExport, outputTargets: ExportOutputTargetFactory) => SubmittedExport
   submitPreparedStemExport: (prepared: PreparedStemExport, outputTargets: ExportOutputTargetFactory) => SubmittedExport
@@ -255,7 +255,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
     }
   }
 
-  const snapshotRequest = async (settings: ExportSettings) => {
+  const snapshotRequest = async (settings: ExportSettings, onlyTrackId?: string) => {
     let preparedScope: SampledInstrumentRegionBudgetScope | undefined
 
     try {
@@ -330,7 +330,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
       cloudRows,
       effectsProjection,
       automationPatches,
-      frozenTrackIds: new Set(liveTracks.flatMap((track) => track.freeze ? [track.id] : [])),
+      unrenderedTrackIds: new Set(liveTracks.flatMap((track) => track.freeze || (onlyTrackId !== undefined && track.id !== onlyTrackId) ? [track.id] : [])),
     }))
 
     const hydratedRenderStateSnapshot = effectsSnapshot?.hydrateInstrumentBuffers?.(renderStateSnapshot) ?? renderStateSnapshot
@@ -535,16 +535,16 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
 
   const prepareTimelineExport = async (
     input: TimelineExportInput,
-    narrow?: (snapshot: ExportRequestSnapshot) => ExportRequestSnapshot,
+    scope?: { trackId: string; narrow: (snapshot: ExportRequestSnapshot) => ExportRequestSnapshot },
   ): Promise<PreparedTimelineExport> => {
     assertNativeMixdownAvailable()
-    const captured = await snapshotRequest(input)
+    const captured = await snapshotRequest(input, scope?.trackId)
 
     try {
       const prepared: PreparedTimelineExport = {
         kind: "timeline",
         name: input.name ?? "Timeline mixdown",
-        snapshot: narrow ? narrow(captured.snapshot) : captured.snapshot,
+        snapshot: scope ? scope.narrow(captured.snapshot) : captured.snapshot,
       }
 
       if (captured.scope) preparedScopes.set(prepared, captured.scope)

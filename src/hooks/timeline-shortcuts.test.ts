@@ -59,6 +59,7 @@ const press = (chord: Chord, options: PressOptions = {}) => {
       onUngroupSelectedTrack: record("ungroup"),
       onAddInstrumentTrack: record("add-instrument"),
       onOpenExport: record("export"),
+      onFreezeTrack: record("freeze"),
       onToggleFollow: record("follow"),
       onToggleLoop: record("loop"),
       onLocateStart: record("locate-start"),

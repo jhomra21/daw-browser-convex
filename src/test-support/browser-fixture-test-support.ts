@@ -19,7 +19,7 @@ type FixtureOptions = {
   viewport?: { width: number; height: number }
   styled?: boolean
   // Serves the page over http with the app's `public/` files at their product paths (the AudioWorklet and the WASM core load from
-  // there) and lets the context start without a gesture. The fixture may also publish window.__browserFixtureData.
+  // there; the export Worker too) and lets the context start without a gesture. The fixture may also publish window.__browserFixtureData.
   served?: boolean
   // After the results are published, shows each named section through window.__showFixtureSection (which sets window.__browserFixtureShown
   // to the name once it is on screen) and saves a PNG of the element matching `selector` as `<directory>/<name>.png`.
@@ -83,7 +83,7 @@ const runFixture = async (runtime: URL, options: FixtureOptions) => {
 
         if (path === '/') return new Response(page, { headers: { 'content-type': 'text/html' } })
 
-        if (path.startsWith('/audio-worklets/') || path.startsWith('/audio-core/')) return new Response(Bun.file(`${repositoryRoot}public${path}`))
+        if (path.startsWith('/audio-worklets/') || path.startsWith('/audio-workers/') || path.startsWith('/audio-core/')) return new Response(Bun.file(`${repositoryRoot}public${path}`))
 
         return new Response('not found', { status: 404 })
       } })

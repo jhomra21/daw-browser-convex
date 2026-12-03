@@ -1,0 +1,74 @@
+{
+  "recordedAt": "2026-12-03T03:50:11.295Z",
+  "freezeMs": 700,
+  "progressLabels": [
+    "Freeze Synth: Preparing...Cancel",
+    "Freeze Synth: Rendering...",
+    "Freeze Synth: Encoding WAV...Cancel",
+    "Freeze Synth: Encoding WAV... 256 KB writtenCancel",
+    "Freeze Synth: Encoding WAV... 512 KB writtenCancel",
+    "Freeze Synth: Encoding WAV... 768 KB writtenCancel",
+    "Freeze Synth: Encoding WAV... 1.0 MB writtenCancel",
+    "Freeze Synth: Encoding WAV... 1.3 MB writtenCancel",
+    "Freeze Synth: Saving WAV...Cancel"
+  ],
+  "peaks": {
+    "frozen": 2.328463315963745,
+    "unfrozen": 2.328463315963745
+  },
+  "menus": {
+    "onSynth": {
+      "enabled": true,
+      "text": "SynthOpen effectsGroup trackNo groupUngroup tracksSelect all clips in groupTrack colorReset track colorAssign track color to clipsReset clip colorsMute trackSolo trackArm for recordingFreeze TrackCtrl/Cmd + Alt + Shift + FShow automation laneAdd automation laneDelete track⌫",
+      "shortcut": "Freeze TrackCtrl/Cmd + Alt + Shift + F"
+    },
+    "onBus": {
+      "enabled": false,
+      "text": "BusOpen effectsCollapse groupNo groupUngroup tracksSelect all clips in groupTrack colorReset track colorAssign group colors to clipsReset group clip colorsMute trackSolo trackArm for recordingFreeze TrackCtrl/Cmd + Alt + Shift + FOnly tracks can be frozen, not groups or returns.Show automation laneAdd automation laneDelete track⌫",
+      "shortcut": "Freeze TrackCtrl/Cmd + Alt + Shift + F"
+    },
+    "onEmpty": {
+      "enabled": false,
+      "text": "EmptyOpen effectsGroup trackNo groupUngroup tracksSelect all clips in groupTrack colorReset track colorAssign track color to clipsReset clip colorsMute trackSolo trackArm for recordingFreeze TrackCtrl/Cmd + Alt + Shift + FThis track has no clips to freeze.Show automation laneAdd automation laneDelete track⌫",
+      "shortcut": "Freeze TrackCtrl/Cmd + Alt + Shift + F"
+    },
+    "onPlug": {
+      "enabled": false,
+      "text": "PlugOpen effectsGroup trackNo groupUngroup tracksSelect all clips in groupTrack colorReset track colorAssign track color to clipsReset clip colorsMute trackSolo trackArm for recordingFreeze TrackCtrl/Cmd + Alt + Shift + FTracks with VST3 plug-ins can only be frozen in the desktop app.Show automation laneAdd automation laneDelete track⌫",
+      "shortcut": "Freeze TrackCtrl/Cmd + Alt + Shift + F"
+    }
+  },
+  "record": {
+    "renderedBpm": 120,
+    "segments": [
+      {
+        "startSec": 1,
+        "durationSec": 3.6672291666666665,
+        "sampleRate": 48000,
+        "channelCount": 2
+      }
+    ],
+    "windows": 1
+  },
+  "results": {
+    "the-track-menu-offers-freeze-track-on-a-synth-track": true,
+    "the-track-menu-shows-the-shortcut": true,
+    "a-group-track-cannot-be-frozen-and-says-why": true,
+    "an-empty-track-cannot-be-frozen-and-says-why": true,
+    "a-vst3-track-cannot-be-frozen-in-the-browser-and-says-why": true,
+    "the-edit-menu-offers-freeze-track-for-the-selected-track": true,
+    "the-edit-menu-disables-freeze-track-for-a-group": true,
+    "the-freeze-shows-progress-named-after-the-track": true,
+    "the-header-says-frozen-at-the-project-tempo": true,
+    "the-frozen-lane-is-hatched-and-has-a-tail": true,
+    "the-project-holds-one-record-and-its-files": true,
+    "the-menu-now-offers-unfreeze-track": true,
+    "a-frozen-track-plays": true,
+    "unfreeze-removes-the-badge-the-lane-marks-and-the-record": true,
+    "unfreeze-keeps-the-files-for-undo": true,
+    "the-unfrozen-track-plays-again": true,
+    "undo-of-unfreeze-brings-the-freeze-back": true,
+    "undo-of-freeze-removes-it-again": true,
+    "the-shortcut-on-a-group-shows-the-refusal-reason": true
+  }
+}

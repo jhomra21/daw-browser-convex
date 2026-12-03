@@ -382,6 +382,9 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
       onSelect: freezeCommand().run,
     },
     ...(freezeCommand().reason ? [{ kind: "label" as const, label: freezeCommand().reason ?? "" }] : []),
+    ...(freezeCommand().refreeze
+      ? [{ kind: "item" as const, label: "Refreeze Track", disabled: freezeCommand().refreeze?.reason !== undefined, onSelect: () => freezeCommand().refreeze?.run() }]
+      : []),
     { kind: "separator" },
     {
       kind: "item",

@@ -67,7 +67,7 @@ const seedFrozenSampler = async () => {
 }
 
 // An edit the guard would refuse, as an older app or a collaborator could still write it: the record leaves while it lands.
-const bypassingGuard = async (projectId: string, trackId: string, freeze: TrackFreeze, write: () => Promise<unknown>) => {
+const bypassingGuard = async (projectId: string, trackId: string, freeze: TrackFreeze, write: () => Promise<object>) => {
   await clearLocalTrackFreeze(projectId, trackId)
   await write()
   await setLocalTrackFreeze(projectId, freeze)

@@ -5,7 +5,6 @@ import { convexTest } from "convex-test";
 import { AUDIO_EFFECT_CONTRACTS } from "@daw-browser/shared";
 
 import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 
 // Failure modes for the live status of a Convex freeze (PR 11). The query is what a client subscribes to, so a collaborator's

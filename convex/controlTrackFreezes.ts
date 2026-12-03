@@ -1,5 +1,5 @@
 import type { ControlActionV1, SnapshotTrackFreeze } from "@daw-browser/control";
-import { projectTrackFreezeRow } from "@daw-browser/control-core";
+import { LOCKED_INPUTS_CHANGED_MESSAGE, projectTrackFreezeRow } from "@daw-browser/control-core";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter } from "./_generated/server";
 import { fail } from "./errors";
@@ -35,7 +35,8 @@ const rowContent = (freeze: SnapshotTrackFreeze, clips: readonly Doc<"clips">[])
 
 /**
  * Why a `track.freeze.set` cannot commit against the rows as they are now, or undefined when it can: the assets must be unused freeze
- * assets of this project and both fingerprints must match what the server computes for the track.
+ * assets of this project and the locked inputs must match what the server computes for the track. Clip edits are legal on a frozen
+ * track, so the clips fingerprint is kept for the edited flag and not compared.
  * A track the project does not have is left for the planner to report.
  */
 export const trackFreezeSetProblem = async (ctx: ReadCtx, projectId: string, action: FreezeSetAction) => {
@@ -54,11 +55,7 @@ export const trackFreezeSetProblem = async (ctx: ReadCtx, projectId: string, act
   const { renderedWith } = action;
   const fingerprints = await readTrackFreezeFingerprints(ctx, track, { sampleRate: renderedWith.sampleRate, tail: renderedWith.tail });
 
-  if (fingerprints.lockedInputsFingerprint !== action.fingerprints.lockedInputs || fingerprints.clipsFingerprint !== action.fingerprints.clips) {
-    return "The track changed since this freeze was rendered. Render it again from a fresh snapshot.";
-  }
-
-  return undefined;
+  return fingerprints.lockedInputsFingerprint === action.fingerprints.lockedInputs ? undefined : LOCKED_INPUTS_CHANGED_MESSAGE;
 };
 
 const replaceRow = async (ctx: WriteCtx, trackId: Id<"tracks">, doc: Omit<Doc<"trackFreezes">, "_id" | "_creationTime">) => {

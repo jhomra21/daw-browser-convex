@@ -102,7 +102,6 @@ test('preview rejects every freeze that cannot be committed, and writes nothing'
     ['missing-asset', { segments: [{ id: 'seg-1', asset: ref('nope'), startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }] }],
     ['non-freeze-asset', { segments: [{ id: 'seg-1', asset: ref('upload-1'), startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }] }],
     ['wrong-locked-fingerprint', { fingerprints: { ...good, lockedInputs: '0'.repeat(64) } }],
-    ['wrong-clips-fingerprint', { fingerprints: { ...good, clips: '0'.repeat(64) } }],
     ['window-without-segment', { windows: [{ id: 'w1', segmentId: 'seg-9', contentOriginFileSec: 0, bodyEndFileSec: 1, tailEndFileSec: 2 }] }],
     ['clip-window-without-window', { clipWindowIds: { [world.clip]: 'w9' } }],
     ['clip-key-of-no-clip-on-track', { clipWindowIds: { 'not-a-clip': 'w1' } }],

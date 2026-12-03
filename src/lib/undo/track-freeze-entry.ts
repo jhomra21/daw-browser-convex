@@ -1,6 +1,8 @@
 import type { ControlActionV1 } from '@daw-browser/control'
+import { LOCKED_INPUTS_CHANGED_MESSAGE } from '@daw-browser/control-core'
 import { trackFreezeClipKey, type TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { Track } from '@daw-browser/timeline-core/types'
+import { readLocalTrackFreezeFingerprints } from '~/lib/freeze/local-track-freeze-fingerprints'
 import { clearLocalTrackFreeze, setLocalTrackFreeze } from '~/lib/freeze/local-track-freeze-store'
 import { commitProjectAction } from '~/lib/project-control-commit'
 import type { Deps } from './exec'
@@ -48,16 +50,28 @@ export const applyTrackFreezeEntry = async (
   if (!trackId) throw new Error('Track not found for track-freeze history entry')
 
   const target: TrackFreeze | null = direction === 'undo' ? entry.data.before : entry.data.after
+  const track = deps.getTracks().find((candidate) => candidate.id === trackId)
 
   if (isLocalHistoryProject(deps)) {
-    if (target === null) await clearLocalTrackFreeze(deps.projectId, trackId)
-    else await setLocalTrackFreeze(deps.projectId, { ...target, trackId })
+    if (target === null) {
+      await clearLocalTrackFreeze(deps.projectId, trackId)
+
+      return
+    }
+
+    // Clip edits are legal on a frozen track, but changed devices would make the stored audio wrong. The cloud path checks the same on the server.
+    if (!track) throw new Error('Track not found for track-freeze history entry')
+
+    if ((await readLocalTrackFreezeFingerprints(deps.projectId, track)).lockedInputsFingerprint !== target.lockedInputsFingerprint) {
+      throw new Error(LOCKED_INPUTS_CHANGED_MESSAGE)
+    }
+
+    await setLocalTrackFreeze(deps.projectId, { ...target, trackId })
 
     return
   }
 
   const control = deps.controlClient
-  const track = deps.getTracks().find((candidate) => candidate.id === trackId)
 
   if (!control) throw new Error('Control client is unavailable for track freeze history.')
 

@@ -29,7 +29,7 @@ export { classifyFrozenEdit, frozenEditRefusalMessages } from './frozen-edit-gua
 
 export type { FrozenClipTimingPatch, FrozenEdit, FrozenEditVerdict } from './frozen-edit-guard'
 
-export { clipsFingerprint, lockedInputsFingerprint } from './track-freeze-fingerprint'
+export { clipsFingerprint, LOCKED_INPUTS_CHANGED_MESSAGE, lockedInputsFingerprint } from './track-freeze-fingerprint'
 
 export type { LockedInputsFingerprintInput } from './track-freeze-fingerprint'
 

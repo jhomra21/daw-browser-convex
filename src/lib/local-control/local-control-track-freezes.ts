@@ -1,4 +1,4 @@
-import { clipsFingerprint, lockedInputsFingerprint } from '@daw-browser/control-core'
+import { clipsFingerprint, LOCKED_INPUTS_CHANGED_MESSAGE, lockedInputsFingerprint } from '@daw-browser/control-core'
 import type { ControlActionV1, ProjectSnapshotV2, RecoveryPayload, SnapshotTrackFreeze } from '@daw-browser/control'
 import { effectParamsByInstanceId } from '@daw-browser/shared'
 import { isFreezeAssetRow, readTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
@@ -55,7 +55,7 @@ export const localControlTrackFreezeFingerprints = (
 
 /**
  * Why a `track.freeze.set` cannot commit against the stored rows, or undefined when it can: the assets must be unused
- * freeze assets of this project and both fingerprints must match the track. The planner reports missing tracks.
+ * freeze assets of this project and the locked inputs must match the track. Clip edits are legal on a frozen track, so the clips fingerprint is not compared. The planner reports missing tracks.
  */
 export const localTrackFreezeSetProblem = (rows: LocalRows, action: FreezeSetAction) => {
   if (action.track.source !== 'persisted') return undefined
@@ -78,11 +78,7 @@ export const localTrackFreezeSetProblem = (rows: LocalRows, action: FreezeSetAct
     if (usedElsewhere.has(asset.id)) return `Freeze asset ${asset.id} is in use by another freeze.`
   }
 
-  if (fingerprints.lockedInputs !== action.fingerprints.lockedInputs || fingerprints.clips !== action.fingerprints.clips) {
-    return 'The track changed since this freeze was rendered. Render it again from a fresh snapshot.'
-  }
-
-  return undefined
+  return fingerprints.lockedInputs === action.fingerprints.lockedInputs ? undefined : LOCKED_INPUTS_CHANGED_MESSAGE
 }
 
 export const assertLocalTrackFreezes = (rows: LocalRows, actions: readonly ControlActionV1[]) => {

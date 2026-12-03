@@ -48,11 +48,12 @@ export { mergeRecoveryTrackOrderV1 } from './recovery-track-order'
 
 export {
   compareControlSnapshotText,
+  projectTrackFreezeRow,
   projectControlSnapshotCoreV1,
   projectControlSnapshotCoreV2,
 } from './projection'
 
-export type { ControlProjectSnapshotInput } from './projection'
+export type { ControlProjectSnapshotInput, ProjectedTrackFreezeRow } from './projection'
 
 import {
   projectControlSnapshotCoreV1,

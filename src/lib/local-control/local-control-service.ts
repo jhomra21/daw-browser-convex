@@ -55,6 +55,7 @@ import {
   validateLocalProjectExternalRecoveryBytes,
 } from './local-control-recovery'
 import { parseLocalControlRecoveryRow } from './local-control-rows'
+import { assertLocalTrackFreezes } from './local-control-track-freezes'
 import {
   LocalControlTransactionError,
   type LocalControlTransactionResult,
@@ -669,6 +670,8 @@ export const createLocalControlService = (input: {
       if (request.expectedRevision !== undefined && request.expectedRevision !== context.snapshot.project.revision) {
         fail('revision-conflict', 'Project revision does not match the expected revision.')
       }
+
+      assertLocalTrackFreezes(context.rows, request.actions)
 
       const controlPlan = plan(context.snapshot, request, loadedRecoveries(
         context.rows.recoveries, request.projectId, request.actions, Date.now(),

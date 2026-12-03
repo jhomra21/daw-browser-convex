@@ -42,7 +42,9 @@ import {
 import type { TimelineClipRow, TimelineTrackRow } from '~/lib/timeline-repository/types'
 import { parseExternalPluginJsonValue } from '~/lib/external-plugin-json'
 import { localMidiMappingsRow, LOCAL_MIDI_MAPPINGS_KEY } from './local-control-midi-mappings'
-import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, EFFECT_ROW_KIND, isLocalProjectStoredObject, SIDECHAIN_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { localTrackFreezeRecord } from './local-control-track-freeze-record'
+import { readTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
+import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, EFFECT_ROW_KIND, isLocalProjectStoredObject, SIDECHAIN_ROW_KIND, TRACK_FREEZE_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
 
 const isStoredString = (value: LocalProjectStoredValue): value is string => typeof value === 'string'
 const isStoredBoolean = (value: LocalProjectStoredValue): value is boolean => typeof value === 'boolean'
@@ -199,6 +201,7 @@ export const materializeLocalControlSnapshot = (
     [SIDECHAIN_ROW_KIND, new Set(snapshot.sidechains.map((item) => (
       localSidechainRouteRowId(item.targetTrackId, item.effectInstanceId)
     )))],
+    [TRACK_FREEZE_ROW_KIND, new Set(snapshot.trackFreezes.map((item) => item.trackId))],
   ])
 
   const replaceableEntities = model.entities.filter((row) => (
@@ -234,6 +237,8 @@ export const materializeLocalControlSnapshot = (
 
     entities.push(createLocalProjectEntityRow(TRACK_ROW_KIND, row.id, row, timestamp))
   }
+
+  const clipKeyById = new Map<string, string>()
 
   for (const item of snapshot.clips) {
     const existingValue = clips.get(item.id)?.value
@@ -287,6 +292,18 @@ export const materializeLocalControlSnapshot = (
     }
 
     entities.push(createLocalProjectEntityRow(CLIP_ROW_KIND, row.id, row, timestamp))
+    clipKeyById.set(row.id, row.historyRef)
+  }
+
+  const freezes = new Map(readTrackFreezes(model.entities.filter((row) => row.kind === TRACK_FREEZE_ROW_KIND)).map((freeze) => [freeze.trackId, freeze]))
+
+  for (const item of snapshot.trackFreezes) {
+    entities.push(createLocalProjectEntityRow(
+      TRACK_FREEZE_ROW_KIND,
+      item.trackId,
+      localTrackFreezeRecord(item, clipKeyById, freezes.get(item.trackId), timestamp),
+      timestamp,
+    ))
   }
 
   for (const item of snapshot.processors) {

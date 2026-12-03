@@ -366,6 +366,8 @@ export default defineSchema({
       v.literal("track.delete"),
       v.literal("track.ungroup"),
       v.literal("timeline.range.delete"),
+      v.literal("track.freeze.set"),
+      v.literal("track.freeze.clear"),
     ),
     payload: v.string(),
     payloadHash: v.string(),

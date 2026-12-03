@@ -16,11 +16,11 @@ const setAction = {
   kind: 'track.freeze.set',
   track: { source: 'persisted', id: 'track-1' },
   freezeId: 'freeze-1',
-  segments: [{ id: 'seg-1', asset: { source: 'persisted', id: 'freeze-asset-1' }, startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }],
+  segments: [{ id: 'seg-1', asset: { source: 'persisted', id: 'freeze-asset-1' }, startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 as const }],
   windows: [{ id: 'w1', segmentId: 'seg-1', contentOriginFileSec: 2, bodyEndFileSec: 6, tailEndFileSec: 9 }],
   clipWindowIds: { 'clip-1': 'w1' },
   renderedBpm: 120,
-  renderedWith: { runtime: 'browser', timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 1, maximumSec: 10 } },
+  renderedWith: { runtime: 'browser' as const, timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 1, maximumSec: 10 } },
   fingerprints: { lockedInputs: 'locked', clips: 'clips' },
 }
 
@@ -29,7 +29,7 @@ const snapshotFreeze = {
   trackId: 'track-1',
   renderedBpm: 120,
   renderedWith: setAction.renderedWith,
-  segments: [{ id: 'seg-1', assetId: 'freeze-asset-1', startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }],
+  segments: [{ id: 'seg-1', assetId: 'freeze-asset-1', startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 as const }],
   windows: setAction.windows,
   clipWindowIds: setAction.clipWindowIds,
   fingerprints: setAction.fingerprints,

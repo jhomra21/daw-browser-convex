@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { convexTest } from "convex-test";
-import { readControlErrorV1 } from "@daw-browser/control";
+import { readControlErrorV1, type ControlActionV1 } from "@daw-browser/control";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -94,7 +94,9 @@ const fingerprintsOf = (world: World, trackId: Id<"tracks">) => world.t.run(asyn
 
 const ref = (id: string) => ({ source: "persisted" as const, id });
 
-const setAction = async (world: World, overrides: Record<string, unknown> = {}) => ({
+type FreezeSetAction = Extract<ControlActionV1, { kind: "track.freeze.set" }>;
+
+const setAction = async (world: World, overrides: Partial<FreezeSetAction> = {}): Promise<FreezeSetAction> => ({
   kind: "track.freeze.set",
   track: ref(String(world.audio)),
   freezeId: "freeze-1",
@@ -107,10 +109,10 @@ const setAction = async (world: World, overrides: Record<string, unknown> = {}) 
   ...overrides,
 });
 
-const preview = (world: World, actions: unknown[]) => world.user.query(api.control.previewV1, { request: { version: "v1", projectId, actions } });
+const preview = (world: World, actions: ControlActionV1[]) => world.user.query(api.control.previewV1, { request: { version: "v1", projectId, actions } });
 
 const commit = (world: World, actions: unknown[], idempotencyKey: string, expectedRevision?: number) => world.user.mutation(api.control.commitV1, {
-  request: { version: "v1", projectId, idempotencyKey, actions, ...(expectedRevision === undefined ? {} : { expectedRevision }) },
+  request: { version: "v1", projectId, idempotencyKey, actions, expectedRevision },
 });
 
 const refused = async (promise: Promise<unknown>) => {
@@ -130,7 +132,7 @@ test("preview rejects every freeze that cannot be committed, and writes nothing"
   const world = await setup();
   const before = (await snapshot(world)).project.revision;
 
-  const cases: Array<[string, Record<string, unknown>]> = [
+  const cases: Array<[string, Partial<FreezeSetAction>]> = [
     ["group-track", { track: ref(String(world.group)) }],
     ["empty-track", { track: ref(String(world.empty)) }],
     ["missing-asset", { segments: [{ id: "seg-1", asset: ref("nope"), startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }] }],

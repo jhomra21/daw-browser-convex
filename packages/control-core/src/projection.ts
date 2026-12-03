@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { SnapshotTrackFreeze } from "@daw-browser/control";
 import {
   normalizeLegacyMidiClip,
   type LegacyMidiClip,
@@ -43,6 +44,7 @@ export type ControlProjectSnapshotInput = {
   clips: Array<{
     _id: unknown;
     trackId: unknown;
+    historyRef?: string;
     name?: string;
     sourceAssetKey?: string;
     startSec: number;
@@ -132,6 +134,45 @@ export type ControlProjectSnapshotInput = {
     updatedAt: number;
   }>;
   midiMappings?: readonly ProjectMidiMapping[];
+  trackFreezes?: readonly ProjectedTrackFreezeRow[];
+};
+
+// A frozen row of the Convex `trackFreezes` table. Its clip windows are keyed by `historyRef ?? clip id`.
+export type ProjectedTrackFreezeRow = {
+  trackId: unknown;
+  freezeId: string;
+  renderedBpm: number;
+  renderedWith: SnapshotTrackFreeze["renderedWith"];
+  segments: Array<Omit<SnapshotTrackFreeze["segments"][number], "assetId"> & { assetKey: string }>;
+  windows: SnapshotTrackFreeze["windows"];
+  clipWindows: Array<{ clipKey: string; windowId: string }>;
+  lockedInputsFingerprint: string;
+  clipsFingerprintAtFreeze: string;
+  vst3?: readonly SnapshotTrackFreeze["vst3"][number][];
+};
+
+// The snapshot form of a frozen row. Its clip windows are keyed by clip ID instead of the stored `historyRef ?? clip id`.
+export const projectTrackFreezeRow = (
+  freeze: ProjectedTrackFreezeRow,
+  clips: ReadonlyArray<{ _id: unknown; trackId: unknown; historyRef?: string }>,
+): SnapshotTrackFreeze => {
+  const windowByKey = new Map(freeze.clipWindows.map((entry) => [entry.clipKey, entry.windowId]));
+
+  return {
+    id: freeze.freezeId,
+    trackId: String(freeze.trackId),
+    renderedBpm: freeze.renderedBpm,
+    renderedWith: freeze.renderedWith,
+    segments: freeze.segments.map(({ assetKey, ...segment }) => ({ ...segment, assetId: assetKey })),
+    windows: freeze.windows,
+    clipWindowIds: Object.fromEntries(clips.flatMap((clip) => {
+      const windowId = String(clip.trackId) === String(freeze.trackId) ? windowByKey.get(clip.historyRef ?? String(clip._id)) : undefined;
+
+      return windowId === undefined ? [] : [[String(clip._id), windowId]];
+    })),
+    fingerprints: { lockedInputs: freeze.lockedInputsFingerprint, clips: freeze.clipsFingerprintAtFreeze },
+    vst3: [...freeze.vst3 ?? []],
+  };
 };
 
 type ProjectedLegacyMidi = {
@@ -402,7 +443,11 @@ const projectControlSnapshotCore = <Snapshot>(
   // The V1 snapshot schema is strict, so only V2 carries the mappings.
   const midiMappings = [...(input.midiMappings ?? [])].sort((left, right) => compareControlSnapshotText(left.id, right.id));
 
-  return parseSnapshot.parse(version === "v2" ? { ...projected, midiMappings } : projected);
+  const trackFreezes = (input.trackFreezes ?? [])
+    .map((freeze) => projectTrackFreezeRow(freeze, input.clips))
+    .sort((left, right) => compareControlSnapshotText(left.trackId, right.trackId));
+
+  return parseSnapshot.parse(version === "v2" ? { ...projected, midiMappings, trackFreezes } : projected);
 };
 
 export const projectControlSnapshotCoreV1 = <Snapshot>(

@@ -41,7 +41,8 @@ import {
   parseLocalAssetFolderRow,
 } from '~/lib/local-asset-folders'
 import { normalizeLocalAutomationEnvelopes } from '~/lib/local-automation'
-import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, SIDECHAIN_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { readTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
+import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, SIDECHAIN_ROW_KIND, TRACK_FREEZE_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
 import { parseExternalPluginJsonValue } from '~/lib/external-plugin-json'
 import { parseLocalProjectStoredJsonValue } from './local-control-model'
 import { LOCAL_MIDI_MAPPINGS_KEY } from './local-control-midi-mappings'
@@ -72,7 +73,7 @@ const projectMetadata = (
   }
 }
 
-const valueOfKind = <Value extends JsonValue>(
+export const valueOfKind = <Value extends JsonValue>(
   rows: readonly LocalProjectEntityRow[],
   kind: string,
   accepts: (value: JsonValue) => value is Value,
@@ -98,7 +99,7 @@ const isTrackSend = (value: JsonValue) => (
   )
 )
 
-const isTrack = (value: JsonValue): value is TimelineTrackRow => (
+export const isTrack = (value: JsonValue): value is TimelineTrackRow => (
   isJsonObject(value)
   && isJsonString(value.id)
   && stableIdSchemaV1.safeParse(value.id).success
@@ -118,7 +119,7 @@ const isTrack = (value: JsonValue): value is TimelineTrackRow => (
   && (value.channelRole === 'track' || value.channelRole === 'group' || value.channelRole === 'return')
 )
 
-const isClip = (value: JsonValue): value is TimelineClipRow => (
+export const isClip = (value: JsonValue): value is TimelineClipRow => (
   isJsonObject(value)
   && isJsonString(value.id)
   && isJsonString(value.trackId)
@@ -132,7 +133,7 @@ const isExternalProcessor = (value: JsonValue): value is ExternalProcessor => (
   parseExternalProcessorValue(parseExternalPluginJsonValue(value)).success
 )
 
-const isAutomation = (value: JsonValue): value is AutomationEnvelope => (
+export const isAutomation = (value: JsonValue): value is AutomationEnvelope => (
   isJsonObject(value)
   && isJsonString(value.id)
   && isJsonObject(value.target)
@@ -260,6 +261,7 @@ const projectLocalControlSnapshot = <Snapshot>(
     clips: valueOfKind(input.entities, CLIP_ROW_KIND, isClip).map((clip) => ({
       _id: clip.id,
       trackId: clip.trackId,
+      historyRef: clip.historyRef,
       name: clip.name,
       sourceAssetKey: clip.sourceAssetKey ?? clip.sourceAssetId,
       startSec: clip.startSec,
@@ -322,6 +324,11 @@ const projectLocalControlSnapshot = <Snapshot>(
     sidechainRoutes: valueOfKind(input.entities, SIDECHAIN_ROW_KIND, isSidechain),
     assets: completeAssets(input.assets, assetSchema),
     midiMappings: localMidiMappings(input.projectState),
+    trackFreezes: readTrackFreezes(input.entities.filter((row) => row.kind === TRACK_FREEZE_ROW_KIND)).map(({ id, clipWindowIds, ...freeze }) => ({
+      ...freeze,
+      freezeId: id,
+      clipWindows: Object.entries(clipWindowIds).map(([clipKey, windowId]) => ({ clipKey, windowId })),
+    })),
     assetFolders: input.projectState.flatMap((row) => {
       if (!row.key.startsWith(LOCAL_ASSET_FOLDER_KEY_PREFIX)) return []
       const value = parseLocalProjectStoredJsonValue(row.value)

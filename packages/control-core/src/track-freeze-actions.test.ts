@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
+import { z } from 'zod'
 import { projectSnapshotSchemaV2, type ControlActionV1, type ProjectSnapshotV2 } from '@daw-browser/control'
 import { controlApprovalRequirementV1, planControlRequestV1 } from './planner'
 
 const persisted = (id: string) => ({ source: 'persisted', id }) satisfies { source: 'persisted'; id: string }
 
-const track = (id: string, index: number, overrides: Record<string, unknown> = {}) => ({
+const track = (id: string, index: number, overrides: { channelRole?: 'group' | 'return' } = {}) => ({
   id, name: id, index, kind: 'audio', channelRole: 'track', volume: 0.8, muted: false, soloed: false, sends: [], collapsed: false, ...overrides,
 })
 
@@ -14,7 +15,7 @@ const frozenRecord = {
   id: 'freeze-0',
   trackId: 'track-2',
   renderedBpm: 100,
-  renderedWith: { runtime: 'browser', timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 1, maximumSec: 10 } },
+  renderedWith: { runtime: 'browser' as const, timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 1, maximumSec: 10 } },
   segments: [{ id: 'seg-0', assetId: 'freeze-asset-0', startSec: 0, durationSec: 8, sampleRate: 48_000, channelCount: 2 }],
   windows: [{ id: 'w0', segmentId: 'seg-0', contentOriginFileSec: 0, bodyEndFileSec: 4, tailEndFileSec: 5 }],
   clipWindowIds: { 'clip-2': 'w0' },
@@ -42,7 +43,9 @@ const base = (trackFreezes: unknown[] = []): ProjectSnapshotV2 => projectSnapsho
   trackFreezes,
 })
 
-const setAction = (overrides: Record<string, unknown> = {}) => ({
+type FreezeSetAction = Extract<ControlActionV1, { kind: 'track.freeze.set' }>
+
+const setAction = (overrides: Partial<FreezeSetAction> = {}): FreezeSetAction => ({
   kind: 'track.freeze.set',
   track: persisted('track-1'),
   freezeId: 'freeze-1',
@@ -53,15 +56,15 @@ const setAction = (overrides: Record<string, unknown> = {}) => ({
   renderedWith: frozenRecord.renderedWith,
   fingerprints: { lockedInputs: 'locked', clips: 'clips' },
   ...overrides,
-}) satisfies Record<string, unknown>
+})
 
-const plan = (snapshot: ProjectSnapshotV2, ...actions: unknown[]) => planControlRequestV1(snapshot, { projectId: 'project-1', actions: actions as ControlActionV1[] })
+const plan = (snapshot: ProjectSnapshotV2, ...actions: ControlActionV1[]) => planControlRequestV1(snapshot, { projectId: 'project-1', actions })
 
-const failure = (run: () => unknown) => {
+const failure = (run: () => void) => {
   try {
     run()
   } catch (error) {
-    return error
+    return z.looseObject({ code: z.string() }).parse(error)
   }
 
   return undefined

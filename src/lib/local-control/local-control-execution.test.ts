@@ -19,6 +19,9 @@ import {
 import { z } from 'zod'
 import { listLocalExternalProcessors, persistLocalExternalProcessorState, setLocalExternalProcessor } from '~/lib/external-plugins'
 import { sha256 } from '@noble/hashes/sha2.js'
+import { listLocalTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
+import { freezeAssetRow } from '~/lib/freeze/local-freeze-test-support'
+import { localControlTrackFreezeFingerprints } from './local-control-track-freezes'
 import { projectLocalControlSnapshotV1, projectLocalControlSnapshotV2 } from './local-control-projector'
 import { executeLocalControlRequestV1 } from './local-control-execution'
 import { withLocalControlTransaction } from './local-control-state'
@@ -644,9 +647,44 @@ test('rejects duplicate recovery restores before a local plan is executed', asyn
 })
 
 type ActionFixture = {
-  action: (ids: Record<string, string>) => ControlActionV1
-  assert: (current: Awaited<ReturnType<typeof snapshot>>, ids: Record<string, string>) => void
+  prepare?: (ids: Record<string, string>) => Promise<void>
+  action: (ids: Record<string, string>) => ControlActionV1 | Promise<ControlActionV1>
+  assert: (current: Awaited<ReturnType<typeof snapshot>>, ids: Record<string, string>) => void | Promise<void>
 }
+
+const freezeRenderSettings = {
+  runtime: 'browser' as const,
+  timeSignature: { numerator: 4, denominator: 4 },
+  sampleRate: 48_000,
+  tail: { thresholdDbfs: -60, holdSec: 1, maximumSec: 10 },
+}
+
+// A freeze of the fixture audio track whose fingerprints match its stored rows now.
+const freezeAudioAction = async (ids: Record<string, string>, freezeId: string, assetId: string): Promise<ControlActionV1> => {
+  const db = await openLocalProjectDb(ids.projectId!)
+  await db.put('assets', freezeAssetRow(assetId))
+  const fingerprints = localControlTrackFreezeFingerprints({ entities: await db.getAll('entities'), assets: await db.getAll('assets') }, ids.audio!, freezeRenderSettings)
+
+  if (!fingerprints) throw new Error('Expected the fixture audio track.')
+
+  return {
+    kind: 'track.freeze.set',
+    track: { source: 'persisted', id: ids.audio! },
+    freezeId,
+    segments: [{ id: `seg-${freezeId}`, asset: { source: 'persisted', id: assetId }, startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }],
+    windows: [{ id: `w-${freezeId}`, segmentId: `seg-${freezeId}`, contentOriginFileSec: 0, bodyEndFileSec: 1, tailEndFileSec: 2 }],
+    clipWindowIds: { [ids['audio-clip']!]: `w-${freezeId}` },
+    renderedBpm: 120,
+    renderedWith: freezeRenderSettings,
+    fingerprints,
+  }
+}
+
+const freezeAudio = async (ids: Record<string, string>) => {
+  await executeLocalControlRequestV1({ projectId: ids.projectId!, actions: [await freezeAudioAction(ids, 'freeze-1', 'freeze-asset-1')] })
+}
+
+const frozenIds = async (ids: Record<string, string>) => (await listLocalTrackFreezes(ids.projectId!)).map((freeze) => freeze.id)
 
 const seedActionFixture = async (includeExternal = true) => {
   const project = await createLocalProject(`Action fixture ${crypto.randomUUID()}`)
@@ -789,6 +827,8 @@ const seedActionFixture = async (includeExternal = true) => {
 
   for (const [index, track] of (await snapshot(project.id)).tracks.entries()) ids[`reorder-${index}`] = track.id
 
+  ids.projectId = project.id
+
   return { projectId: project.id, ids }
 }
 
@@ -849,16 +889,18 @@ const actionFixtures = {
   'midi.mapping.update': { action: (ids) => ({ kind: 'midi.mapping.update', mapping: { ...fixtureMapping(ids.target!), outputMax: 0.5 } }), assert: () => undefined },
   'midi.mapping.restore': { action: (ids) => ({ kind: 'midi.mapping.restore', mapping: { id: 'fixture-mapping', source: { kind: 'cc', controller: 7 }, target: { trackId: ids.target!, parameterId: 'volume' }, outputMin: 0, outputMax: 1 } }), assert: () => undefined },
   'midi.mapping.remove': { action: () => ({ kind: 'midi.mapping.remove', mappingId: 'fixture-mapping' }), assert: () => undefined },
+  'track.freeze.set': { action: (ids) => freezeAudioAction(ids, 'freeze-1', 'freeze-asset-1'), assert: async (_current, ids) => expect(await frozenIds(ids)).toEqual(['freeze-1']) },
+  'track.freeze.clear': { prepare: freezeAudio, action: (ids) => ({ kind: 'track.freeze.clear', track: persisted(ids.audio!) }), assert: async (_current, ids) => expect(await frozenIds(ids)).toEqual([]) },
   'recovery.restore': { action: (ids) => ({ kind: 'recovery.restore', recovery: { id: ids.recovery! } }), assert: (current) => expect(current.clips.some((clip) => clip.midi !== undefined)).toBe(true) },
 } satisfies Record<ControlActionV1['kind'], ActionFixture>
 
-// This exhaustive fixture creates and validates all 44 advertised actions and
+// This exhaustive fixture creates and validates all 46 advertised actions and
 // uses the same 15-second budget as the configured full-suite acceptance run.
 test('exhaustively executes all advertised local control action fixtures', async () => {
   expect(Object.keys(actionFixtures).sort()).toEqual([...localControlCapabilitiesV1.actionKinds].sort())
-  expect(Object.keys(actionFixtures)).toHaveLength(44)
+  expect(Object.keys(actionFixtures)).toHaveLength(46)
 
-  for (const [kind, fixture] of Object.entries(actionFixtures)) {
+  for (const [kind, fixture] of Object.entries<ActionFixture>(actionFixtures)) {
     const { projectId, ids } = await seedActionFixture()
 
     if (kind === 'recovery.restore') {
@@ -874,12 +916,13 @@ test('exhaustively executes all advertised local control action fixtures', async
       await executeLocalControlRequestV1({ projectId, actions: [{ kind: 'midi.mapping.add', mapping: fixtureMapping(ids.target!) }] })
     }
 
+    await fixture.prepare?.(ids)
     const before = await snapshot(projectId)
-    await executeLocalControlRequestV1({ projectId, actions: [fixture.action(ids)] })
+    await executeLocalControlRequestV1({ projectId, actions: [await fixture.action(ids)] })
     const current = await snapshot(projectId)
 
     try {
-      fixture.assert(current, ids)
+      await fixture.assert(current, ids)
     } catch (error) {
       throw new Error(`${kind} fixture failed: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -898,6 +941,7 @@ type RecoveryKind = Extract<ControlActionV1['kind'],
   'track.delete' | 'track.ungroup' | 'clip.delete' | 'effect.remove'
   | 'instrument.remove' | 'arpeggiator.remove' | 'automation.delete'
   | 'sidechain.remove' | 'asset.delete' | 'timeline.range.delete'
+  | 'track.freeze.set' | 'track.freeze.clear'
 >
 
 const recoveryKindSchema: z.ZodType<RecoveryKind> = z.enum([
@@ -911,7 +955,15 @@ const recoveryKindSchema: z.ZodType<RecoveryKind> = z.enum([
   'sidechain.remove',
   'asset.delete',
   'timeline.range.delete',
+  'track.freeze.set',
+  'track.freeze.clear',
 ])
+
+type RecoveryFixture = {
+  prepare?: (ids: Record<string, string>) => Promise<void>
+  action: (ids: Record<string, string>) => ControlActionV1 | Promise<ControlActionV1>
+  assertDestroyed: (current: Awaited<ReturnType<typeof snapshot>>, ids: Record<string, string>) => void | Promise<void>
+}
 
 const recoveryFixtures = {
   'clip.delete': {
@@ -963,6 +1015,16 @@ const recoveryFixtures = {
       expect(current.sidechains).toEqual([])
     },
   },
+  'track.freeze.clear': {
+    prepare: freezeAudio,
+    action: (ids) => ({ kind: 'track.freeze.clear', track: persisted(ids.audio!) }),
+    assertDestroyed: async (_current, ids) => expect(await frozenIds(ids)).toEqual([]),
+  },
+  'track.freeze.set': {
+    prepare: freezeAudio,
+    action: (ids) => freezeAudioAction(ids, 'freeze-2', 'freeze-asset-2'),
+    assertDestroyed: async (_current, ids) => expect(await frozenIds(ids)).toEqual(['freeze-2']),
+  },
   'track.ungroup': {
     action: (ids) => ({ kind: 'track.ungroup', group: persisted(ids.group!) }),
     assertDestroyed: (current, ids) => {
@@ -971,15 +1033,14 @@ const recoveryFixtures = {
       expect(current.sidechains.some((entry) => entry.sourceTrackId === ids.group)).toBe(false)
     },
   },
-} satisfies Record<RecoveryKind, {
-  action: (ids: Record<string, string>) => ControlActionV1
-  assertDestroyed: (current: Awaited<ReturnType<typeof snapshot>>, ids: Record<string, string>) => void
-}>
+} satisfies Record<RecoveryKind, RecoveryFixture>
 
 const recoveryPayloadSources = (payload: ReturnType<typeof parseRecoveryPayload>) => {
   if (payload.kind === 'clip.delete') return [{ entity: 'clip', sourceId: payload.data.clipId }]
 
   if (payload.kind === 'asset.delete') return [{ entity: 'asset', sourceId: payload.data.assetId }]
+
+  if (payload.kind === 'track.freeze.set' || payload.kind === 'track.freeze.clear') return []
 
   if (payload.kind === 'automation.delete') return [{ entity: 'automation', sourceId: payload.data.automationId }]
 
@@ -1005,16 +1066,17 @@ const recoveryPayloadSources = (payload: ReturnType<typeof parseRecoveryPayload>
   ]
 }
 
-test('exhaustively restores all 10 local recovery kinds with canonical payloads and exact mappings', async () => {
+test('exhaustively restores all 12 local recovery kinds with canonical payloads and exact mappings', async () => {
   expect(Object.keys(recoveryFixtures).sort()).toEqual([...controlCapabilitiesV1.recovery.supportedKinds].sort())
-  expect(Object.keys(recoveryFixtures)).toHaveLength(10)
+  expect(Object.keys(recoveryFixtures)).toHaveLength(12)
 
   for (const supportedKind of controlCapabilitiesV1.recovery.supportedKinds) {
     const kind = recoveryKindSchema.parse(supportedKind)
-    const fixture = recoveryFixtures[kind]
+    const fixture: RecoveryFixture = recoveryFixtures[kind]
     const { projectId, ids } = await seedActionFixture(false)
+    await fixture.prepare?.(ids)
     const before = await snapshot(projectId)
-    const deleted = await executeLocalControlRequestV1({ projectId, actions: [fixture.action(ids)] })
+    const deleted = await executeLocalControlRequestV1({ projectId, actions: [await fixture.action(ids)] })
     const recovery = deleted.recoveries[0]
 
     if (!recovery) throw new Error(`${kind} did not create a recovery row.`)
@@ -1035,7 +1097,7 @@ test('exhaustively restores all 10 local recovery kinds with canonical payloads 
       expect(payload.data.createdClips.every((entry) => !entry.id.startsWith('control:'))).toBe(true)
     }
 
-    fixture.assertDestroyed(await snapshot(projectId), ids)
+    await fixture.assertDestroyed(await snapshot(projectId), ids)
 
     const restored = await executeLocalControlRequestV1({
       projectId,

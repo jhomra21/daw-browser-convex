@@ -4,6 +4,7 @@ import {
   persistedProcessorSnapshotSchema,
   projectMidiMappingsSchema,
 } from '@daw-browser/shared'
+import { snapshotTrackFreezeSchema } from './track-freezes'
 import { CONTROL_API_VERSION_V1, CONTROL_API_VERSION_V2, controlLimitsV1 } from './versions'
 import {
   audioWarpSchema,
@@ -209,6 +210,7 @@ export const projectSnapshotSchemaV2 = projectSnapshotSchemaV1.extend({
   clips: z.array(snapshotClipSchemaV2),
   assets: z.array(assetSnapshotSchemaV2).max(controlLimitsV1.maxAssetsPerSnapshot),
   midiMappings: projectMidiMappingsSchema.default([]),
+  trackFreezes: z.array(snapshotTrackFreezeSchema).default([]),
 }).strict()
 
 export const canonicalProjectSnapshotSchema = projectSnapshotSchemaV2
@@ -216,7 +218,7 @@ export const canonicalProjectSnapshotSchema = projectSnapshotSchemaV2
 export const projectCanonicalProjectSnapshotV1 = (
   snapshot: ProjectSnapshotV2,
 ): ProjectSnapshotV1 => {
-  const { midiMappings: _midiMappings, ...snapshotV1 } = snapshot
+  const { midiMappings: _midiMappings, trackFreezes: _trackFreezes, ...snapshotV1 } = snapshot
 
   return projectSnapshotSchemaV1.parse({
     ...snapshotV1,

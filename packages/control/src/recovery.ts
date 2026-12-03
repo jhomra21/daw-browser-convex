@@ -13,6 +13,7 @@ import {
   type NormalizedLegacyMidiClip,
   type NormalizedMidiClip,
 } from '@daw-browser/shared'
+import { snapshotTrackFreezeSchema } from './track-freezes'
 import { controlLimitsV1 } from './versions'
 import {
   clipColorSchema,
@@ -476,6 +477,14 @@ const recoveryRangeDataSchemaV2 = z.object({
   }).strict()).max(controlLimitsV1.maxRecoveryEntities),
 }).strict().superRefine(validateRecoveryRangeDataV2)
 
+// `clear` captures the removed record. `set` captures the record it replaced, and `replacedBy` names the freeze that must still be
+// in place for the restore to put the old one back.
+const recoveryTrackFreezeSchemaV2 = z.object({
+  trackId: stableIdSchema,
+  freeze: snapshotTrackFreezeSchema,
+  replacedBy: stableIdSchema.optional(),
+}).strict()
+
 export const recoveryPayloadSchemaV2 = z.discriminatedUnion('kind', [
   z.object({ version: z.literal(2), kind: z.literal('clip.delete'), data: z.object({
     clip: recoveryClipSchemaV2, clipId: stableIdSchema, ownership: recoveryOwnershipSchemaV1,
@@ -495,6 +504,8 @@ export const recoveryPayloadSchemaV2 = z.discriminatedUnion('kind', [
   z.object({ version: z.literal(2), kind: z.literal('track.delete'), data: recoveryTrackDeleteSchemaV2 }).strict(),
   z.object({ version: z.literal(2), kind: z.literal('track.ungroup'), data: recoveryUngroupSchemaV2 }).strict(),
   z.object({ version: z.literal(2), kind: z.literal('timeline.range.delete'), data: recoveryRangeDataSchemaV2 }).strict(),
+  z.object({ version: z.literal(2), kind: z.literal('track.freeze.clear'), data: recoveryTrackFreezeSchemaV2 }).strict(),
+  z.object({ version: z.literal(2), kind: z.literal('track.freeze.set'), data: recoveryTrackFreezeSchemaV2 }).strict(),
 ])
 
 export type RecoveryPayloadV2 = z.infer<typeof recoveryPayloadSchemaV2>
@@ -629,6 +640,8 @@ export const recoveryCapturedPayloadSchemaV2 = z.discriminatedUnion('kind', [
   z.object({ version: z.literal(2), kind: z.literal('track.delete'), data: recoveryCapturedTrackDeleteSchemaV2 }).strict(),
   z.object({ version: z.literal(2), kind: z.literal('track.ungroup'), data: recoveryCapturedUngroupSchemaV2 }).strict(),
   z.object({ version: z.literal(2), kind: z.literal('timeline.range.delete'), data: recoveryCapturedRangeDataSchemaV2 }).strict(),
+  z.object({ version: z.literal(2), kind: z.literal('track.freeze.clear'), data: recoveryTrackFreezeSchemaV2 }).strict(),
+  z.object({ version: z.literal(2), kind: z.literal('track.freeze.set'), data: recoveryTrackFreezeSchemaV2 }).strict(),
 ])
 
 export type CapturedRecoveryPayloadV2 = z.infer<typeof recoveryCapturedPayloadSchemaV2>

@@ -2019,7 +2019,8 @@ test("every advertised action has an authenticated preview and commit endpoint f
 
   expect(actions).toHaveLength(42);
   expect(actions.map((action) => action.kind).sort()).toEqual(
-    controlCapabilitiesV1.actionKinds.filter((kind) => kind !== "recovery.restore").sort(),
+    // Freeze actions need rendered assets and fingerprints; trackFreezeControl.integration.test.ts drives them end to end.
+    controlCapabilitiesV1.actionKinds.filter((kind) => kind !== "recovery.restore" && !kind.startsWith("track.freeze.")).sort(),
   );
   const previewRequest = { version: "v1" as const, projectId, actions };
   expect(() => parseControlPreviewRequestV1(previewRequest)).not.toThrow();

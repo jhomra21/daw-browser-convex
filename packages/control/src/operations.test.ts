@@ -40,6 +40,7 @@ const snapshot = {
   assets: [],
   assetFolders: [],
   midiMappings: [],
+  trackFreezes: [],
 } satisfies ControlOutput<'control.snapshot'>
 
 const handlers = {

@@ -5,7 +5,7 @@ import { projectSnapshotSchemaV1, projectSnapshotSchemaV2, type ControlActionV1 
 import { createLocalProject, openLocalProjectDb, type LocalProjectAssetRow } from '~/lib/local-project-db'
 import { listLocalTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
 import { freezeAssetRow } from '~/lib/freeze/local-freeze-test-support'
-import { localControlTrackFreezeFingerprints } from './local-control-freeze-fingerprints'
+import { localControlTrackFreezeFingerprints } from './local-control-track-freezes'
 import { createLocalControlService } from './local-control-service'
 
 // Failure modes for the track.freeze.set and track.freeze.clear control actions on a local project. Written before the implementation.
@@ -20,7 +20,11 @@ afterAll(() => Bun.write(
   `${JSON.stringify({ suite: 'src/lib/local-control/track-freeze-control.test.ts', scenarios: report }, null, 2)}\n`,
 ))
 
-const wire = (value: object) => z.json().parse(JSON.parse(JSON.stringify(value)))
+type FreezeSetAction = Extract<ControlActionV1, { kind: 'track.freeze.set' }>
+
+type RequestBody = { version: 'v1'; projectId: string; actions: ControlActionV1[]; idempotencyKey?: string; expectedRevision?: number; approvalToken?: string }
+
+const wire = (value: RequestBody) => z.json().parse(JSON.parse(JSON.stringify(value)))
 const ref = (id: string) => ({ source: 'persisted' as const, id })
 
 const uploadAssetRow = (): LocalProjectAssetRow => ({ ...freezeAssetRow('upload-1'), sourceKind: 'upload', name: 'Loop' })
@@ -30,11 +34,11 @@ const setup = async () => {
   const service = createLocalControlService({ actor })
   let key = 0
 
-  const commit = (actions: object[], expectedRevision?: number) => service.commit(wire({
+  const commit = (actions: ControlActionV1[], expectedRevision?: number) => service.commit(wire({
     version: 'v1', projectId: project.id, idempotencyKey: `freeze-commit-${key++}`, expectedRevision, actions,
   }))
 
-  const preview = (actions: object[]) => service.preview(wire({ version: 'v1', projectId: project.id, actions }))
+  const preview = (actions: ControlActionV1[]) => service.preview(wire({ version: 'v1', projectId: project.id, actions }))
   const snapshot = async () => projectSnapshotSchemaV2.parse(await service.snapshotV2({ projectId: project.id }))
 
   const created = await commit([
@@ -45,18 +49,22 @@ const setup = async () => {
   ])
 
   const idOf = (clientRef: string) => created.resolvedRefs.find((entry) => entry.clientRef === clientRef)?.id ?? ''
-  const clipCreated = await commit([{ kind: 'clip.midi.create', clientRef: 'clip', track: ref(idOf('keys')), startSec: 2, duration: 4, notes: [] }])
+  const clipCreated = await commit([{ kind: 'clip.midi.create', clientRef: 'clip', track: ref(idOf('keys')), startSec: 2, duration: 4, wave: 'sine', notes: [] }])
   const clip = clipCreated.resolvedRefs.find((entry) => entry.clientRef === 'clip')?.id ?? ''
   const db = await openLocalProjectDb(project.id)
   await db.put('assets', freezeAssetRow('freeze-asset-1'))
   await db.put('assets', freezeAssetRow('freeze-asset-2'))
   await db.put('assets', uploadAssetRow())
 
-  const fingerprints = async (trackId: string) => localControlTrackFreezeFingerprints(
-    { entities: await db.getAll('entities'), assets: await db.getAll('assets') }, trackId, renderedWith,
-  )
+  const fingerprints = async (trackId: string) => {
+    const value = localControlTrackFreezeFingerprints({ entities: await db.getAll('entities'), assets: await db.getAll('assets') }, trackId, renderedWith)
 
-  const setAction = async (overrides: Record<string, unknown> = {}) => ({
+    if (!value) throw new Error('Expected the track to exist.')
+
+    return value
+  }
+
+  const setAction = async (overrides: Partial<FreezeSetAction> = {}): Promise<FreezeSetAction> => ({
     kind: 'track.freeze.set',
     track: ref(idOf('keys')),
     freezeId: 'freeze-1',
@@ -87,7 +95,7 @@ test('preview rejects every freeze that cannot be committed, and writes nothing'
   const before = (await world.snapshot()).project.revision
   const good = await world.fingerprints(world.idOf('keys'))
 
-  const cases: Array<[string, Record<string, unknown>]> = [
+  const cases: Array<[string, Partial<FreezeSetAction>]> = [
     ['group-track', { track: ref(world.idOf('group')) }],
     ['return-track', { track: ref(world.idOf('return')) }],
     ['empty-track', { track: ref(world.idOf('empty')) }],
@@ -113,6 +121,7 @@ test('preview rejects every freeze that cannot be committed, and writes nothing'
 test('commit stores one record, is idempotent by key and by content, and the snapshot shows it with the asset hidden', async () => {
   const world = await setup()
   const action = await world.setAction()
+  const { fingerprints } = action
   const planned = await world.preview([action])
   expect(planned.approval?.required).toBe(false)
   expect(await listLocalTrackFreezes(world.project.id)).toEqual([])
@@ -124,7 +133,7 @@ test('commit stores one record, is idempotent by key and by content, and the sna
   expect(stored[0]).toMatchObject({
     version: 1, id: 'freeze-1', trackId: world.idOf('keys'), renderedBpm: 120, renderedWith,
     segments: [{ id: 'seg-1', assetKey: 'freeze-asset-1', startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }],
-    lockedInputsFingerprint: action.fingerprints.lockedInputs, clipsFingerprintAtFreeze: action.fingerprints.clips, vst3: [],
+    lockedInputsFingerprint: fingerprints.lockedInputs, clipsFingerprintAtFreeze: fingerprints.clips, vst3: [],
   })
 
   const again = await world.commit([action])
@@ -135,11 +144,11 @@ test('commit stores one record, is idempotent by key and by content, and the sna
   expect(view.trackFreezes).toEqual([{
     id: 'freeze-1', trackId: world.idOf('keys'), renderedBpm: 120, renderedWith,
     segments: [{ id: 'seg-1', assetId: 'freeze-asset-1', startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }],
-    windows: action.windows, clipWindowIds: { [world.clip]: 'w1' }, fingerprints: action.fingerprints, vst3: [],
+    windows: action.windows, clipWindowIds: { [world.clip]: 'w1' }, fingerprints, vst3: [],
   }])
 
   expect(view.assets.map((asset) => asset.id)).not.toContain('freeze-asset-1')
-  expect('trackFreezes' in projectSnapshotSchemaV1.parse(await world.service.snapshotV1({ projectId: world.project.id }))).toBe(false)
+  expect('trackFreezes' in projectSnapshotSchemaV1.parse(await world.service.snapshot({ projectId: world.project.id }))).toBe(false)
   report['commit'] = 'frozen record, no-op by content'
 })
 
@@ -218,7 +227,9 @@ test('set over an existing freeze captures the previous one and recovery.restore
 test('deleting a frozen track drops its record', async () => {
   const world = await setup()
   await world.commit([await world.setAction()])
-  await world.commit([{ kind: 'track.delete', track: ref(world.idOf('keys')) }])
+  const actions: ControlActionV1[] = [{ kind: 'track.delete', track: ref(world.idOf('keys')) }]
+  const approval = await world.service.requestApproval(wire({ version: 'v1', projectId: world.project.id, actions }))
+  await world.service.commit(wire({ version: 'v1', projectId: world.project.id, idempotencyKey: 'delete-keys', actions, approvalToken: approval.approvalToken }))
   expect(await listLocalTrackFreezes(world.project.id)).toEqual([])
   expect((await world.snapshot()).trackFreezes).toEqual([])
 })

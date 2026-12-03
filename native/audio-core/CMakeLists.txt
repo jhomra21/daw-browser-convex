@@ -2,6 +2,47 @@ cmake_minimum_required(VERSION 3.20)
 project(daw_audio_core LANGUAGES C CXX)
 include(CTest)
 
+# Keep this recursive directory/extension scan aligned with portable-wasm-source-hash.ts.
+file(GLOB_RECURSE DAW_AUDIO_CORE_SOURCE_HASH_INPUTS CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.hpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.inc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/*.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/*.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/*.inc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/generated/*.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/generated/*.hpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/generated/*.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/generated/*.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/generated/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/generated/*.inc"
+)
+list(APPEND DAW_AUDIO_CORE_SOURCE_HASH_INPUTS
+  "${CMAKE_SOURCE_DIR}/CMakeLists.txt"
+  "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt"
+)
+
+# Writes <runner>.source-hash.txt only after the runner links, naming the sources and the binary it was built from.
+# Inputs that are not compiled into the runner (CMake files, the hash script) still relink it, so the stamp follows them.
+function(add_fixture_runner_source_hash_stamp target runner)
+  set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS
+    ${DAW_AUDIO_CORE_SOURCE_HASH_INPUTS}
+    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/portable-wasm-source-hash.ts"
+  )
+  add_custom_command(TARGET ${target} POST_BUILD
+    COMMAND bun "${CMAKE_CURRENT_SOURCE_DIR}/scripts/portable-wasm-source-hash.ts"
+      --runner ${runner} --binary "$<TARGET_FILE:${target}>" "$<TARGET_FILE:${target}>.source-hash.txt"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/.."
+    VERBATIM
+  )
+endfunction()
+
 option(DAW_AUDIO_CORE_BUILD_WASM "Build the optimized production Emscripten audio core." OFF)
 option(DAW_AUDIO_CORE_BUILD_WASM_HARNESS "Build the Emscripten-compatible audio-core fixture harness." OFF)
 
@@ -237,6 +278,7 @@ if(BUILD_TESTING)
   add_executable(daw-audio-core-graph-fixture tests/graph_fixture_cli.cpp tests/graph_fixture.cpp)
   target_compile_features(daw-audio-core-graph-fixture PRIVATE cxx_std_20)
   target_link_libraries(daw-audio-core-graph-fixture PRIVATE daw-audio-core)
+  add_fixture_runner_source_hash_stamp(daw-audio-core-graph-fixture native)
   # Reverb kernel (src/reverb_kernel.h). One ctest per measurement group; the executable prints each value.
   add_executable(daw-reverb-test tests/reverb_test.cpp)
   target_compile_features(daw-reverb-test PRIVATE cxx_std_20)
@@ -399,4 +441,5 @@ if(DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
     _daw_audio_core_run_graph_fixture
   )
   configure_audio_core_wasm_target(daw-audio-core-wasm-harness "${DAW_AUDIO_CORE_WASM_HARNESS_EXPORTS}")
+  add_fixture_runner_source_hash_stamp(daw-audio-core-wasm-harness wasm)
 endif()

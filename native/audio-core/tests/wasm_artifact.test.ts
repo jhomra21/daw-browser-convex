@@ -15,10 +15,16 @@ import {
   type PortableDynamicsKind,
   type PortableModulationKind,
 } from './graph-parity-fixtures'
+import { assertFixtureRunnerStamp } from './fixture-stamp'
 import type { ReverbProcessorState } from '../../../packages/audio-core-contract/src/index'
 import { portableWasmCapabilityMatrix } from '../../../packages/audio-engine/src/backends/portable-wasm-capabilities'
 import type { JsonValue } from '../../../packages/shared/src/json-value'
-import { computePortableWasmSourceHash } from '../scripts/portable-wasm-source-hash'
+import {
+  computePortableWasmSourceHash,
+  portableWasmBuildInputDirectories,
+  portableWasmBuildInputExtensions,
+  portableWasmBuildInputPaths,
+} from '../scripts/portable-wasm-source-hash'
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../../..')
 const artifactUrl = new URL('../../build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm', import.meta.url)
@@ -27,11 +33,29 @@ const manifestUrl = new URL('../../build/audio-core-wasm/audio-core/daw-audio-co
 const publicArtifactUrl = new URL('../../../public/audio-core/daw-audio-core.wasm', import.meta.url)
 const publicManifestUrl = new URL('../../../public/audio-core/daw-audio-core.manifest.json', import.meta.url)
 const nativeFixtureRunnerUrl = new URL('../../build/audio-core-debug/audio-core/daw-audio-core-graph-fixture', import.meta.url)
+const wasmFixtureRunnerUrl = new URL('../../build/audio-core-wasm/audio-core/daw-audio-core-wasm-harness.wasm', import.meta.url)
 const legacyModulationWorkletUrl = new URL('../../../public/audio-worklets/daw-modulation-processor-v1.js', import.meta.url)
 const legacySaturatorWorkletUrl = new URL('../../../public/audio-worklets/daw-saturator-processor-v1.js', import.meta.url)
 const legacyDelayWorkletUrl = new URL('../../../public/audio-worklets/daw-delay-processor-v1.js', import.meta.url)
 const legacyReverbWorkletUrl = new URL('../../../public/audio-worklets/daw-reverb-processor-v1.js', import.meta.url)
 const legacySpectralWorkletUrl = new URL('../../../public/audio-worklets/daw-spectral-processor-v1.js', import.meta.url)
+
+test('the Wasm source hash and CMake stamp scan the same source inputs', async () => {
+  const cmakeLists = await Bun.file(path.join(repositoryRoot, 'native/audio-core/CMakeLists.txt')).text()
+  const sourcePaths = portableWasmBuildInputPaths(repositoryRoot)
+
+  for (const directory of portableWasmBuildInputDirectories) {
+    const cmakeDirectory = directory.replace('native/audio-core/', '')
+
+    for (const extension of portableWasmBuildInputExtensions) {
+      expect(cmakeLists).toContain(`\${CMAKE_CURRENT_SOURCE_DIR}/${cmakeDirectory}/*${extension}`)
+    }
+  }
+
+  expect(sourcePaths).toContain('native/audio-core/src/dsp/svf.h')
+  expect(sourcePaths).toContain('native/audio-core/generated/processor_kind_generated.h')
+  expect(sourcePaths).toContain('native/audio-core/include/daw/audio_core_native.h')
+})
 
 const legacyDynamicsWorkletUrls = {
   gate: new URL('../../../public/audio-worklets/daw-gate-processor-v1.js', import.meta.url),
@@ -1322,6 +1346,9 @@ test('the Wasm graph bridge exports the fixed granular configuration ABI', async
 })
 
 test('the shared graph fixtures execute through the bounded Wasm runner', async () => {
+  await assertFixtureRunnerStamp(wasmFixtureRunnerUrl.pathname, 'wasm')
+  await assertFixtureRunnerStamp(nativeFixtureRunnerUrl.pathname, 'native')
+
   const bytes = await Bun.file(fixtureArtifactUrl).arrayBuffer()
   const instance = await WebAssembly.instantiate(bytes)
   const exports = instance.instance.exports

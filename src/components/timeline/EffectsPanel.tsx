@@ -249,6 +249,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
               buffers={() => props.instrument.state.drumRack.buffers(props.targetId, params())}
               subscribeBuffers={props.instrument.state.drumRack.subscribeBuffers}
               nativeStatus={props.instrument.state.drumRack.nativeStatus()}
+              error={props.instrument.state.drumRack.error()}
               onRetry={props.instrument.state.drumRack.retry}
               onReset={props.instrument.state.drumRack.reset}
               onUpdatePad={props.instrument.state.drumRack.updatePad}

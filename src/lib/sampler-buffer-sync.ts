@@ -12,9 +12,10 @@ import { serializeSamplerParams, type GranularParams, type SamplerParams, type S
 import type { Track } from '@daw-browser/timeline-core/types'
 import { loadSampledInstrumentRegion, type SampledInstrumentRegionLoaderOptions } from '~/lib/sampled-instrument-region-loader'
 import {
+  BROWSER_PORTABLE_CORE_SAMPLE_BUDGET_BYTES,
   createSampledInstrumentRegionBudget,
+  toBrowserSampleMemoryError,
   type SampledInstrumentRegionBudget,
-  type SampledInstrumentRegionPin,
 } from '~/lib/sampled-instrument-region-budget'
 import {
   replaceSampledInstrumentSync,
@@ -25,8 +26,6 @@ import { nativeInstrumentDeviceDecodedBytes } from '@daw-browser/desktop-protoco
 /* oxlint-disable eslint/no-restricted-imports -- NativeInstrumentPreparation stays next to the desktop budget policy until the batch that owns the certification-pinned playback files moves it */
 import type { NativeInstrumentPreparation } from '~/lib/desktop/native-instrument-budget-policy'
 /* oxlint-enable eslint/no-restricted-imports */
-
-export const DEFAULT_SAMPLED_INSTRUMENT_AGGREGATE_BYTES = 256 * 1024 * 1024
 
 type SamplerBufferSyncOptions = SampledInstrumentRegionLoaderOptions & {
   aggregateBudget?: SampledInstrumentRegionBudget
@@ -129,7 +128,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
   const cacheProjects = new Map<string, string>()
 
   const aggregate = options.aggregateBudget ?? createSampledInstrumentRegionBudget(
-    options.aggregateMaxDecodedBytes ?? DEFAULT_SAMPLED_INSTRUMENT_AGGREGATE_BYTES,
+    options.aggregateMaxDecodedBytes ?? BROWSER_PORTABLE_CORE_SAMPLE_BUDGET_BYTES,
   )
 
   const pending = new Map<string, {
@@ -150,11 +149,8 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
   const decodedLimit = (portableLimit: number) => options.nativeAudio?.()
     ? nativeInstrumentDeviceDecodedBytes : portableLimit
 
-  const granularPins = new Map<Track['id'], {
-    key: string
-    cachePin: { release: () => void }
-    pin: SampledInstrumentRegionPin
-  }>()
+  // A region the track's current config references is never evicted by the aggregate budget; keyed by `kind\0track`, then region key.
+  const referencePins = new Map<string, Map<string, { release: () => void }>>()
 
   const listeners = new Set<() => void>()
   let disposed = false
@@ -194,6 +190,8 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     key: string,
     releaseAggregate: boolean,
   ) => {
+    dropReferencePin(trackId, kind, key)
+
     if (releaseAggregate) aggregate.release(`${kind}\u0000${trackId}\u0000${key}`)
     const caches = kind === 'sampler' ? samplerCaches : granularCaches
     caches.get(trackId)?.delete(key)
@@ -274,19 +272,50 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     notify()
   }
 
-  const releaseGranularPin = (trackId: Track['id']) => {
-    const key = granularPins.get(trackId)
+  const referencedRegionKeys = (trackId: Track['id'], kind: SampledInstrumentKind) => {
+    const zones = kind === 'sampler'
+      ? configs.get(trackId)?.params.zones ?? []
+      : [granularConfigs.get(trackId)?.params.zone].filter((zone) => zone !== undefined)
 
-    if (key) {
-      key.cachePin.release()
-      key.pin.release()
+    return new Set(zones.map((zone) => regionForZone(zone).key))
+  }
+
+  const dropReferencePin = (trackId: Track['id'], kind: SampledInstrumentKind, key: string) => {
+    const held = referencePins.get(`${kind}\u0000${trackId}`)
+    const pin = held?.get(key)
+
+    held?.delete(key)
+    pin?.release()
+  }
+
+  const holdReferencedRegions = (trackId: Track['id'], kind: SampledInstrumentKind) => {
+    const poolKey = `${kind}\u0000${trackId}`
+    const held = referencePins.get(poolKey) ?? new Map<string, { release: () => void }>()
+    const referenced = referencedRegionKeys(trackId, kind)
+    const cache = (kind === 'sampler' ? samplerCaches : granularCaches).get(trackId)
+    referencePins.set(poolKey, held)
+
+    for (const key of held.keys()) {
+      if (!referenced.has(key)) dropReferencePin(trackId, kind, key)
     }
 
-    granularPins.delete(trackId)
+    for (const key of referenced) {
+      if (held.has(key)) continue
+      const pin = aggregate.pin(`${poolKey}\u0000${key}`)
+      // Granular keeps its own per-track cache from evicting the region it plays.
+      const cachePin = kind === 'granular' ? cache?.pin(key) : undefined
+
+      if (pin) held.set(key, { release: () => { cachePin?.release(); pin.release() } })
+      else cachePin?.release()
+    }
   }
 
   const releaseCache = (trackId: Track['id'], kind: SampledInstrumentKind) => {
     const caches = kind === 'sampler' ? samplerCaches : granularCaches
+    const held = referencePins.get(`${kind}\u0000${trackId}`)
+    referencePins.delete(`${kind}\u0000${trackId}`)
+
+    for (const pin of held?.values() ?? []) pin.release()
 
     for (const key of caches.get(trackId)?.keys() ?? []) aggregate.release(`${kind}\u0000${trackId}\u0000${key}`)
     caches.delete(trackId)
@@ -342,6 +371,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     if (force) {
       pending.delete(key)
       releaseReservationsForRequest(key)
+      dropReferencePin(trackId, kind, region.key)
       cache.delete(region.key)
       aggregate.release(`${kind}\u0000${trackId}\u0000${region.key}`)
       options.resolveUrl?.(region.zone.sample.url)
@@ -359,6 +389,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
           buffer,
         } satisfies { status: 'ready'; buffer: SampledInstrumentBuffer })
       } catch {
+        dropReferencePin(trackId, kind, region.key)
         cache.delete(region.key)
         aggregate.release(`${kind}\u0000${trackId}\u0000${region.key}`)
       }
@@ -424,6 +455,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
           handleCacheEviction(trackId, kind, region.key, false)
         }, result.buffer.buffer)
         cache.set(region.key, result.buffer, region.bytes)
+        holdReferencedRegions(trackId, kind)
 
         // Compile pins are acquired before any await continuation can admit a competing load.
         for (const retain of retainers) retain()
@@ -492,7 +524,6 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     samplerSyncs.delete(trackId)
     releaseTrackReservations(trackId)
     versions.set(trackId, (versions.get(trackId) ?? 0) + 1)
-    releaseGranularPin(trackId)
     configs.delete(trackId)
     granularConfigs.delete(trackId)
     enginesByTrack.delete(trackId)
@@ -519,7 +550,6 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     enginesByTrack.set(trackId, engine)
     granularConfigs.delete(trackId)
     granularEnginesByTrack.delete(trackId)
-    releaseGranularPin(trackId)
     releaseCache(trackId, 'granular')
     const projectId = currentProjectId()
     const previous = configs.get(trackId)
@@ -547,6 +577,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     const config = { params, instanceId, projectId }
     configs.set(trackId, config)
     getCache(trackId, decodedLimit(params.maxDecodedBytes), 'sampler')
+    holdReferencedRegions(trackId, 'sampler')
 
     if (!previous || previous.projectId !== projectId
       || previous.instanceId !== instanceId
@@ -579,9 +610,11 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
 
     try {
       unique = preflight(trackId, regions, params.maxDecodedBytes, 'sampler')
-    } catch (error) {
+    } catch (cause) {
+      const error = toBrowserSampleMemoryError(cause, options.nativeAudio?.(), 'Sampler memory admission failed.')
+
       for (const zone of params.zones) {
-        samplerErrors.get(trackId)?.set(zone.id, error instanceof Error ? error.message : 'Sampler memory admission failed.')
+        samplerErrors.get(trackId)?.set(zone.id, error.message)
         setState(trackId, zone.id, 'error')
       }
 
@@ -601,9 +634,10 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
 
       try {
         result = await loadRegion(trackId, region, params.maxDecodedBytes, 'sampler')
-      } catch (error) {
-        if (disposed || versions.get(trackId) !== version) throw error
-        const message = error instanceof Error ? error.message : 'Sampler region installation failed.'
+      } catch (cause) {
+        if (disposed || versions.get(trackId) !== version) throw cause
+        const error = toBrowserSampleMemoryError(cause, options.nativeAudio?.(), 'Sampler region installation failed.')
+        const message = error.message
 
         for (const zone of params.zones.filter((candidate) => regionForZone(candidate).key === region.key)) {
           samplerErrors.get(trackId)?.set(zone.id, message)
@@ -685,7 +719,6 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     configs.delete(trackId)
     samplerSyncs.delete(trackId)
     enginesByTrack.delete(trackId)
-    releaseGranularPin(trackId)
     releaseCache(trackId, 'sampler')
     granularEnginesByTrack.set(trackId, engine)
     const projectId = currentProjectId()
@@ -711,6 +744,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     }
 
     granularConfigs.set(trackId, { params, instanceId, projectId })
+    holdReferencedRegions(trackId, 'granular')
     granularErrors.delete(trackId)
     const zone = params.zone
 
@@ -734,7 +768,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
     }
 
     const region = regionForZone(zone)
-    const cache = getCache(trackId, decodedLimit(params.maxDecodedBytes), 'granular')
+    getCache(trackId, decodedLimit(params.maxDecodedBytes), 'granular')
     missingSampleErrors.get(trackId)?.delete(zone.sample.assetKey)
     missingSampleAssetKeys.get(trackId)?.delete(zone.sample.assetKey)
 
@@ -775,14 +809,6 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
       }
 
       if (disposed || abortController.signal.aborted) return 'dropped'
-      const cachePin = value ? cache.pin(region.key) : undefined
-
-      if (cachePin) {
-        const pin = aggregate.pin(`granular\u0000${trackId}\u0000${region.key}`)
-
-        if (pin) granularPins.set(trackId, { key: region.key, cachePin, pin })
-        else cachePin.release()
-      }
 
       if (value) {
         granularErrors.delete(trackId)
@@ -803,7 +829,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
       if (cause instanceof SampledInstrumentSyncSupersededError) throw cause
 
       if (disposed || abortController.signal.aborted) return 'dropped'
-      const error = cause instanceof Error ? cause.message : 'Granular region installation failed.'
+      const error = toBrowserSampleMemoryError(cause, options.nativeAudio?.(), 'Granular region installation failed.').message
       granularStates.set(trackId, 'error')
       granularErrors.set(trackId, error)
       throw new Error(error)
@@ -1033,7 +1059,7 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
         })
         .catch((cause) => {
           if (!disposed && versions.get(trackId) === version) {
-            samplerErrors.get(trackId)?.set(zoneId, cause instanceof Error ? cause.message : 'Sampler region loading failed.')
+            samplerErrors.get(trackId)?.set(zoneId, toBrowserSampleMemoryError(cause, options.nativeAudio?.(), 'Sampler region loading failed.').message)
             setState(trackId, zoneId, 'error')
 
             if (options.nativeAudio?.()) {
@@ -1124,8 +1150,6 @@ export function createSamplerBufferSync(options: SamplerBufferSyncOptions = {}) 
       granularConfigs.clear()
       enginesByTrack.clear()
       granularEnginesByTrack.clear()
-
-      for (const trackId of granularPins.keys()) releaseGranularPin(trackId)
 
       for (const trackId of samplerCaches.keys()) releaseCache(trackId, 'sampler')
 

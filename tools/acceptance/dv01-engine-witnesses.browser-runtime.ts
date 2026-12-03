@@ -460,7 +460,8 @@ const sampledEngineLostRow = () => withEngine("sampled-engine-lost-then-equal", 
 });
 
 const sampledEvictionRow = () => withEngine("sampled-eviction-then-equal", async (engine) => {
-  // One mono second at 8 kHz is 32 000 bytes: the aggregate budget holds one such region, so loading the second evicts the first.
+  // One mono second at 8 kHz is 32 000 bytes: the aggregate budget holds one such region. A region a zone uses is never evicted,
+  // so the first track drops its zone before the second loads and takes that memory.
   const oneRegionBytes = 8000 * 4;
   const source = { durationSec: 2, sampleRate: 8000, channelCount: 1 };
   const firstZone = { ...sampledZone("evicted-first", 0, 1), sample: { ...sampledZone("evicted-first").sample, source } };
@@ -483,16 +484,18 @@ const sampledEvictionRow = () => withEngine("sampled-eviction-then-equal", async
   const firstParams: SamplerParams = { ...createDefaultSamplerParams(), maxDecodedBytes: oneRegionBytes, zones: [firstZone] };
   const secondParams: SamplerParams = { ...createDefaultSamplerParams(), maxDecodedBytes: oneRegionBytes, zones: [secondZone] };
   const first = await outcome(sync.syncTrack(engine, "evicted-track-a", firstParams, "instance-a"));
+  await outcome(sync.syncTrack(engine, "evicted-track-a", { ...firstParams, zones: [] }, "instance-a"));
   await outcome(sync.syncTrack(engine, "evicted-track-b", secondParams, "instance-b"));
-  const evictedState = sync.getStatus("evicted-track-a").zones.get(firstZone.id) ?? "none";
+  const evictedBytes = sync.getStatus("evicted-track-a").totalBytes;
+  sync.clearTrack("evicted-track-b");
   const again = await outcome(sync.syncTrack(engine, "evicted-track-a", { ...firstParams }, "instance-a"));
   const zoneState = sync.getStatus("evicted-track-a").zones.get(firstZone.id) ?? "none";
   sync.dispose();
 
   return {
-    observed: { first: label(first), evictedState, againAfterEviction: label(again), againDetail: "rejected" in again ? again.rejected : "", zoneState },
+    observed: { first: label(first), evictedBytes, againAfterEviction: label(again), againDetail: "rejected" in again ? again.rejected : "", zoneState },
     checks: [
-      check("the first track lost its regions to the second", evictedState === "ready", false),
+      check("the first track's unused region gave way to the second", evictedBytes, 0),
       check("an equal preload sync after another track evicted its regions is applied, not skipped", label(again), "applied"),
       check("its regions are loaded again", zoneState, "ready"),
     ],

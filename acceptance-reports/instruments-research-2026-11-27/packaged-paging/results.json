@@ -1,0 +1,376 @@
+{
+  "runDate": "2026-10-17",
+  "overall": "PASS",
+  "build": {
+    "asarBytes": 6029036,
+    "asarMtime": "2026-11-30 11:08:00",
+    "nativeHostBytes": 1393176
+  },
+  "fixtureHashes": {
+    "stereo-48k-8s.wav": "2af525267cde23d3a565e0a3b5aab5fcccefec358ec89f1b731dc7e0620b3be8",
+    "stereo-48k-180s.wav": "25b30c4e9d14cc403cfd3d67e3d777697fa0bcf9a5db108776598d8ae89f15ec"
+  },
+  "exportPath": "host export control operation with explicit file destination",
+  "cells": [
+    {
+      "device": "granular",
+      "source": "stereo-48k-8s.wav",
+      "durationSeconds": 8,
+      "mode": "native live",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "2af525267cde23d3a565e0a3b5aab5fcccefec358ec89f1b731dc7e0620b3be8",
+        "fixtureFrames": 384000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "nativeRejections": 0,
+        "liveCaptureFrames": 407552,
+        "liveCaptureFinite": true,
+        "liveCaptureNonzero": true,
+        "liveCaptureRms": 0.02824672487019556,
+        "liveLateMarkerLeft": 0.08704774834164887,
+        "liveLateMarkerRight": 0.12851044418239024,
+        "liveLateMarkerDistinctStereo": true,
+        "liveTapTerminalValid": true
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-live/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-live/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-live/host-diagnostics.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-live/native-events.jsonl",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-live/output-32029-4.wav"
+      ]
+    },
+    {
+      "device": "granular",
+      "source": "stereo-48k-8s.wav",
+      "durationSeconds": 8,
+      "mode": "native export",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "2af525267cde23d3a565e0a3b5aab5fcccefec358ec89f1b731dc7e0620b3be8",
+        "fixtureFrames": 384000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "exportFrames": 384000,
+        "exportFinite": true,
+        "exportNonzero": true,
+        "exportRms": 0.029100067877365264,
+        "exportLateMarkerLeft": 0.08704774834164887,
+        "exportLateMarkerRight": 0.12851044418239024,
+        "exportLateMarkerDistinctStereo": true,
+        "exportBytes": 3072044,
+        "exportSha256": "d97c0937d923c117fecbe9babda9c53f1c590a4b058506ebe8ad1bff4a62ab3c"
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-export/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-export/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-export/mixdown.wav",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-export/export-request.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-8s-export/native-events.jsonl"
+      ]
+    },
+    {
+      "device": "granular",
+      "source": "stereo-48k-180s.wav",
+      "durationSeconds": 180,
+      "mode": "native live",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "25b30c4e9d14cc403cfd3d67e3d777697fa0bcf9a5db108776598d8ae89f15ec",
+        "fixtureFrames": 8640000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "nativeRejections": 0,
+        "liveCaptureFrames": 8654848,
+        "liveCaptureFinite": true,
+        "liveCaptureNonzero": true,
+        "liveCaptureRms": 0.006128756111042486,
+        "liveLateMarkerLeft": 0.08703667643438162,
+        "liveLateMarkerRight": 0.12847162919302793,
+        "liveLateMarkerDistinctStereo": true,
+        "liveTapTerminalValid": true
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-live/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-live/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-live/host-diagnostics.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-live/native-events.jsonl",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-live/output-32234-4.wav"
+      ]
+    },
+    {
+      "device": "granular",
+      "source": "stereo-48k-180s.wav",
+      "durationSeconds": 180,
+      "mode": "native export",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "25b30c4e9d14cc403cfd3d67e3d777697fa0bcf9a5db108776598d8ae89f15ec",
+        "fixtureFrames": 8640000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "exportFrames": 8640000,
+        "exportFinite": true,
+        "exportNonzero": true,
+        "exportRms": 0.006134020040909192,
+        "exportLateMarkerLeft": 0.08703667643438162,
+        "exportLateMarkerRight": 0.12847162919302793,
+        "exportLateMarkerDistinctStereo": true,
+        "exportBytes": 69120044,
+        "exportSha256": "e50a55e5cb54d444e7adf879a728dcd4cbf7e43e24d1904d43a0879a16877ff4"
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-export/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-export/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-export/mixdown.wav",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-export/export-request.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/granular-180s-export/native-events.jsonl"
+      ]
+    },
+    {
+      "device": "sampler",
+      "source": "stereo-48k-8s.wav",
+      "durationSeconds": 8,
+      "mode": "native live",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "2af525267cde23d3a565e0a3b5aab5fcccefec358ec89f1b731dc7e0620b3be8",
+        "fixtureFrames": 384000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "nativeRejections": 0,
+        "liveCaptureFrames": 417280,
+        "liveCaptureFinite": true,
+        "liveCaptureNonzero": true,
+        "liveCaptureRms": 0.12511982328871085,
+        "liveLateMarkerLeft": 0.2982847716098206,
+        "liveLateMarkerRight": 0.2977113344592563,
+        "liveLateMarkerDistinctStereo": true,
+        "liveTapTerminalValid": true
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-live/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-live/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-live/host-diagnostics.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-live/native-events.jsonl",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-live/output-34410-4.wav"
+      ]
+    },
+    {
+      "device": "sampler",
+      "source": "stereo-48k-8s.wav",
+      "durationSeconds": 8,
+      "mode": "native export",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "2af525267cde23d3a565e0a3b5aab5fcccefec358ec89f1b731dc7e0620b3be8",
+        "fixtureFrames": 384000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "exportFrames": 384000,
+        "exportFinite": true,
+        "exportNonzero": true,
+        "exportRms": 0.13042903918241294,
+        "exportLateMarkerLeft": 0.2982847716098206,
+        "exportLateMarkerRight": 0.2977113344592563,
+        "exportLateMarkerDistinctStereo": true,
+        "exportBytes": 3072044,
+        "exportSha256": "f3ead459f763b0dc6010f3f3d2e2db2c440a32184d5fbce95e61f6b41a7b6971"
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-export/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-export/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-export/mixdown.wav",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-export/export-request.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-8s-export/native-events.jsonl"
+      ]
+    },
+    {
+      "device": "sampler",
+      "source": "stereo-48k-180s.wav",
+      "durationSeconds": 180,
+      "mode": "native live",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "25b30c4e9d14cc403cfd3d67e3d777697fa0bcf9a5db108776598d8ae89f15ec",
+        "fixtureFrames": 8640000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "nativeRejections": 0,
+        "liveCaptureFrames": 8667648,
+        "liveCaptureFinite": true,
+        "liveCaptureNonzero": true,
+        "liveCaptureRms": 0.1272133590303857,
+        "liveLateMarkerLeft": 0.2982847716098206,
+        "liveLateMarkerRight": 0.2977113344592563,
+        "liveLateMarkerDistinctStereo": true,
+        "liveTapTerminalValid": true
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-live/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-live/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-live/host-diagnostics.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-live/native-events.jsonl",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-live/output-34723-4.wav"
+      ]
+    },
+    {
+      "device": "sampler",
+      "source": "stereo-48k-180s.wav",
+      "durationSeconds": 180,
+      "mode": "native export",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "25b30c4e9d14cc403cfd3d67e3d777697fa0bcf9a5db108776598d8ae89f15ec",
+        "fixtureFrames": 8640000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "exportFrames": 8640000,
+        "exportFinite": true,
+        "exportNonzero": true,
+        "exportRms": 0.1274167378317478,
+        "exportLateMarkerLeft": 0.2982847716098206,
+        "exportLateMarkerRight": 0.2977113344592563,
+        "exportLateMarkerDistinctStereo": true,
+        "exportBytes": 69120044,
+        "exportSha256": "d4ff1945f0de56753fb1a5f1671241830f383a5c451f92ebf101b3c996d9320b"
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-export/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-export/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-export/mixdown.wav",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-export/export-request.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/sampler-180s-export/native-events.jsonl"
+      ]
+    },
+    {
+      "device": "drum-rack",
+      "source": "stereo-48k-8s.wav",
+      "durationSeconds": 8,
+      "mode": "native live",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "2af525267cde23d3a565e0a3b5aab5fcccefec358ec89f1b731dc7e0620b3be8",
+        "fixtureFrames": 384000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "nativeRejections": 0,
+        "liveCaptureFrames": 412672,
+        "liveCaptureFinite": true,
+        "liveCaptureNonzero": true,
+        "liveCaptureRms": 0.12583769144840332,
+        "liveLateMarkerLeft": 0.2982847716098206,
+        "liveLateMarkerRight": 0.2977113344592563,
+        "liveLateMarkerDistinctStereo": true,
+        "liveTapTerminalValid": true
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-live/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-live/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-live/host-diagnostics.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-live/native-events.jsonl",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-live/output-36890-4.wav"
+      ]
+    },
+    {
+      "device": "drum-rack",
+      "source": "stereo-48k-8s.wav",
+      "durationSeconds": 8,
+      "mode": "native export",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "2af525267cde23d3a565e0a3b5aab5fcccefec358ec89f1b731dc7e0620b3be8",
+        "fixtureFrames": 384000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "exportFrames": 384000,
+        "exportFinite": true,
+        "exportNonzero": true,
+        "exportRms": 0.13045106576176485,
+        "exportLateMarkerLeft": 0.2982847716098206,
+        "exportLateMarkerRight": 0.2977113344592563,
+        "exportLateMarkerDistinctStereo": true,
+        "exportBytes": 3072044,
+        "exportSha256": "a1536a726f97052a6f056a38ff1561ee0e59badb1b523aa3d6190728cdd7c419"
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-export/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-export/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-export/mixdown.wav",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-export/export-request.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-8s-export/native-events.jsonl"
+      ]
+    },
+    {
+      "device": "drum-rack",
+      "source": "stereo-48k-180s.wav",
+      "durationSeconds": 180,
+      "mode": "native live",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "25b30c4e9d14cc403cfd3d67e3d777697fa0bcf9a5db108776598d8ae89f15ec",
+        "fixtureFrames": 8640000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "nativeRejections": 0,
+        "liveCaptureFrames": 8655360,
+        "liveCaptureFinite": true,
+        "liveCaptureNonzero": true,
+        "liveCaptureRms": 0.12730463059229605,
+        "liveLateMarkerLeft": 0.2982847716098206,
+        "liveLateMarkerRight": 0.2977113344592563,
+        "liveLateMarkerDistinctStereo": true,
+        "liveTapTerminalValid": true
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-live/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-live/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-live/host-diagnostics.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-live/native-events.jsonl",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-live/output-37125-4.wav"
+      ]
+    },
+    {
+      "device": "drum-rack",
+      "source": "stereo-48k-180s.wav",
+      "durationSeconds": 180,
+      "mode": "native export",
+      "result": "PASS",
+      "pass": true,
+      "metrics": {
+        "fixtureSha256": "25b30c4e9d14cc403cfd3d67e3d777697fa0bcf9a5db108776598d8ae89f15ec",
+        "fixtureFrames": 8640000,
+        "fixtureSampleRate": 48000,
+        "fixtureChannels": 2,
+        "exportFrames": 8640000,
+        "exportFinite": true,
+        "exportNonzero": true,
+        "exportRms": 0.1274177400154017,
+        "exportLateMarkerLeft": 0.2982847716098206,
+        "exportLateMarkerRight": 0.2977113344592563,
+        "exportLateMarkerDistinctStereo": true,
+        "exportBytes": 69120044,
+        "exportSha256": "c359bd4f69ab3191db967fdd7da98b4149e4d83e0bd407efe014149a5fb0d47d"
+      },
+      "evidence": [
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-export/project-snapshot.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-export/device-pane.png",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-export/mixdown.wav",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-export/export-request.json",
+        "2026-11-30T17-42-23.021Z-c00c0709/drum-rack-180s-export/native-events.jsonl"
+      ]
+    }
+  ]
+}

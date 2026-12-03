@@ -1,0 +1,77 @@
+{
+ "name": "instruments-browser-sample-budget",
+ "sequence": 154,
+ "createdAt": "2026-11-30T01:49:06.540Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/effects/Sampler.tsx",
+   "from": "68db164d87ad9aeb5c55daf8002191166abcbe49e8963e4c49c0a63265ef90fb",
+   "to": "b5cb0a940c6d1a9068d01aa31d106ec7366a7c815735d1753f4792a51a1c4542"
+  },
+  {
+   "file": "src/components/timeline/create-effects-panel-state.ts",
+   "from": "312bc3ffec6a189d2fd8d79e0b8e4ba0a077612959ca6ef3caf6b0b4a546cfb0",
+   "to": "758417d18dd9c607c74156dc30780836ff76ecbc60f742992107b6e87243a0dc"
+  },
+  {
+   "file": "src/lib/instrument-buffer-sync.test.ts",
+   "from": "b4a3dc0061c3ecb4c80269f91960c95a59a260e748ee22af5b48650cdded1b7d",
+   "to": "2cf49e76058bdaddcff76314c502c20328e2fee5986dde762afe5bbb3cbc8ce8"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=dp",
+    "judge",
+    "files",
+    "engine-controls.json"
+   ],
+   "old": "16d622a6c763691736b22a45c7fdff5e1e1c8255750c862fa5fdbc1afabb2c47",
+   "new": "e838e07a7e6e78f2f3f4199c293d775220071a578deca75f2927ba2bae939212"
+  },
+  {
+   "path": [
+    "gates",
+    "name=dp-repeat",
+    "judge",
+    "files",
+    "engine-controls.json"
+   ],
+   "old": "16d622a6c763691736b22a45c7fdff5e1e1c8255750c862fa5fdbc1afabb2c47",
+   "new": "e838e07a7e6e78f2f3f4199c293d775220071a578deca75f2927ba2bae939212"
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "9b5f74ac50f3922f483fc20ab63e2b73b9012797",
+   "gitStatusSha256": "924d6c5fe5e9030997a8e36f0f19b8305897b31bc2844060e9d0b2b1ceee8cce",
+   "expectationsSha256": "7fc1b4d84d1c1217fa67b65520e59bfefbcfa900a220b7602389f6260e2e4885",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "7fc1b4d84d1c1217fa67b65520e59bfefbcfa900a220b7602389f6260e2e4885",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/isb-bless/live",
+   "resultSha256": "1a906cca71d628ec822c6e7b9fb27956071053709be157b5c14bf2c4041c677f",
+   "seconds": 1594.6074081250001,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

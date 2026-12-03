@@ -2421,8 +2421,10 @@ test.each(["sampler", "granular", "drum-rack"])("3B1 r3 load-only %s shares its 
     expect(decodes).toBe(1);
     release();
 
-    // Granular's runtime owns its independent playback pin until its track ends.
-    if (instrument.kind === "granular") sampler.clearTrack("track");
+    // The track's own config keeps its region held after the compile pins are gone, until the track ends.
+    expect(() => budget.ensureCapacity("competitor", bytes)).toThrow("aggregate limit");
+
+    if (instrument.kind === "drum-rack") drum.clearTrack("track"); else sampler.clearTrack("track");
     expect(() => budget.ensureCapacity("competitor", bytes)).not.toThrow();
   } finally { release(); sampler.dispose(); drum.dispose(); budget.dispose(); }
 });
@@ -3850,13 +3852,14 @@ test("native-only decoded ceilings admit three-minute regions while portable gra
     pads: [{ ...createDefaultDrumRackParams().pads[36]!, sample: longSample, endSec: 180 }] };
 
   const options = { decodePages: decodeTestPages, createBuffer: () => buffer };
+  const nativeBudget = { aggregateMaxDecodedBytes: 256 * 1024 ** 2 };
   const engine = createEngine(buffer);
   const portableSampler = createSamplerBufferSync(options);
   const portableDrums = createDrumRackBufferSync(options);
   await expect(portableSampler.syncGranularTrack(engine, "portable-granular", granular)).rejects.toThrow("limit");
   await expect(portableDrums.syncTrack(engine, "portable-drums", drums)).rejects.toThrow("limit");
-  const nativeSampler = createSamplerBufferSync({ ...options, nativeAudio: () => true });
-  const nativeDrums = createDrumRackBufferSync({ ...options, nativeAudio: () => true });
+  const nativeSampler = createSamplerBufferSync({ ...options, ...nativeBudget, nativeAudio: () => true });
+  const nativeDrums = createDrumRackBufferSync({ ...options, ...nativeBudget, nativeAudio: () => true });
 
   try {
     await nativeSampler.syncGranularTrack(engine, "native-granular", granular, "granular-instance");
@@ -3946,7 +3949,7 @@ test("does not reuse a Drum Rack snapshot when only the sampled region changes",
   sync.dispose();
 });
 
-test("evicts inactive sampled regions across tracks within the aggregate budget", async () => {
+test("never evicts a region a zone uses: the newcomer gets the error, and an unused region still gives way", async () => {
   const source = { durationSec: 2, sampleRate: 1, channelCount: 1 };
   const firstZone = { ...zone, id: "aggregate-first", sample: { ...sample, assetKey: "aggregate-first", source }, startSec: 0, endSec: 1 };
   const secondZone = { ...zone, id: "aggregate-second", sample: { ...sample, assetKey: "aggregate-second", source }, startSec: 1, endSec: 2 };
@@ -3983,28 +3986,30 @@ test("evicts inactive sampled regions across tracks within the aggregate budget"
 
   await sync.syncTrack(engine, "aggregate-track-a", firstParams, "instance-a");
   expect(sync.getStatus("aggregate-track-a").zones.get(firstZone.id)).toBe("ready");
-  let samplerMissingNotifications = 0;
 
-  const unsubscribe = sync.subscribe(() => {
-    if (sync.getStatus("aggregate-track-a").zones.get(firstZone.id) === "missing") samplerMissingNotifications += 1;
-  });
+  await expect(sync.syncTrack(engine, "aggregate-track-b", secondParams, "instance-b")).rejects.toThrow("Not enough sample memory");
+  expect(sync.getStatus("aggregate-track-b").zones.get(secondZone.id)).toBe("error");
+  expect(sync.getStatus("aggregate-track-b").errors.get(secondZone.id)).toContain("Not enough sample memory");
+  expect(sync.getStatus("aggregate-track-a").zones.get(firstZone.id)).toBe("ready");
+  expect(sync.getStatus("aggregate-track-a").totalBytes).toBe(4);
+  expect(engine.samplerBufferIds("aggregate-track-a")).toEqual([firstZone.id]);
 
+  // Removing the zone that does not fit clears its error.
+  await sync.syncTrack(engine, "aggregate-track-b", { ...secondParams, zones: [] }, "instance-b");
+  expect(sync.getStatus("aggregate-track-b").errors.size).toBe(0);
+
+  // Once no zone uses the region it is only cached, and the next load takes its memory.
+  await sync.syncTrack(engine, "aggregate-track-a", { ...firstParams, zones: [] }, "instance-a");
+  expect(sync.getStatus("aggregate-track-a").totalBytes).toBe(4);
   await sync.syncTrack(engine, "aggregate-track-b", secondParams, "instance-b");
 
   expect(sync.getStatus("aggregate-track-a").totalBytes).toBe(0);
-  expect(sync.getStatus("aggregate-track-a").zones.get(firstZone.id)).toBe("missing");
   expect(sync.getStatus("aggregate-track-b").totalBytes).toBe(4);
-  expect(engine.samplerBufferIds("aggregate-track-a")).toEqual([]);
   expect(engine.samplerBufferIds("aggregate-track-b")).toEqual([secondZone.id]);
-  expect(samplerMissingNotifications).toBeGreaterThan(0);
-  await sync.retryZone(engine, "aggregate-track-a", firstZone.id);
-  expect(sync.getStatus("aggregate-track-a").zones.get(firstZone.id)).toBe("ready");
-  expect(engine.samplerBufferIds("aggregate-track-a")).toEqual([firstZone.id]);
-  unsubscribe();
   sync.dispose();
 });
 
-test("clears granular state and runtime buffer when another track evicts it", async () => {
+test("keeps the granular runtime buffer while its zone is set and gives the memory up once the zone is removed", async () => {
   const source = { durationSec: 2, sampleRate: 1, channelCount: 1 };
   const granularZone = { ...zone, id: "aggregate-granular", sample: { ...sample, assetKey: "aggregate-granular", source }, startSec: 0, endSec: 1 };
   const samplerZone = { ...zone, id: "aggregate-reload", sample: { ...sample, assetKey: "aggregate-reload", source }, startSec: 0, endSec: 1 };
@@ -4036,11 +4041,11 @@ test("clears granular state and runtime buffer when another track evicts it", as
   await sync.syncGranularTrack(engine, "aggregate-granular-track", granularParams, "granular-instance");
   expect(sync.getGranularStatus("aggregate-granular-track").state).toBe("ready");
   expect(engine.granularBuffer("aggregate-granular-track")).toBeDefined();
-  let granularMissingNotifications = 0;
 
-  const unsubscribe = sync.subscribe(() => {
-    if (sync.getGranularStatus("aggregate-granular-track").state === "missing") granularMissingNotifications += 1;
-  });
+  await expect(sync.syncTrack(engine, "aggregate-sampler-track", samplerParams, "sampler-instance")).rejects.toThrow("Not enough sample memory");
+  expect(sync.getStatus("aggregate-sampler-track").zones.get(samplerZone.id)).toBe("error");
+  expect(sync.getGranularStatus("aggregate-granular-track").state).toBe("ready");
+  expect(engine.granularBuffer("aggregate-granular-track")).toBeDefined();
 
   await sync.syncGranularTrack(
     engine,
@@ -4048,15 +4053,11 @@ test("clears granular state and runtime buffer when another track evicts it", as
     { ...granularParams, zone: undefined },
     "granular-instance",
   );
-  await sync.syncTrack(engine, "aggregate-sampler-track", samplerParams, "sampler-instance");
-
   expect(sync.getGranularStatus("aggregate-granular-track").state).toBe("missing");
   expect(engine.granularBuffer("aggregate-granular-track")).toBeUndefined();
-  expect(granularMissingNotifications).toBeGreaterThan(0);
-  await sync.syncGranularTrack(engine, "aggregate-granular-track", granularParams, "granular-instance");
-  expect(sync.getGranularStatus("aggregate-granular-track").state).toBe("ready");
-  expect(engine.granularBuffer("aggregate-granular-track")).toBeDefined();
-  unsubscribe();
+  await sync.syncTrack(engine, "aggregate-sampler-track", samplerParams, "sampler-instance");
+  expect(sync.getStatus("aggregate-sampler-track").zones.get(samplerZone.id)).toBe("ready");
+  expect(sync.getGranularStatus("aggregate-granular-track").totalBytes).toBe(0);
   sync.dispose();
 });
 
@@ -4162,7 +4163,7 @@ test("invalidates live sampler reuse when the persisted source descriptor change
   sync.dispose();
 });
 
-test("shares the live aggregate budget across multiple Drum Racks and instrument kinds", async () => {
+test("shares the live aggregate budget across Drum Racks and instrument kinds without evicting pads or zones in use", async () => {
   const source = { durationSec: 2, sampleRate: 1, channelCount: 1 };
   const firstSample = { ...sample, assetKey: "rack-a", source };
   const secondSample = { ...sample, assetKey: "rack-b", source };
@@ -4211,13 +4212,25 @@ test("shares the live aggregate budget across multiple Drum Racks and instrument
     params: makeSampler(firstSample),
   })).toBeDefined();
 
-  await drumSync.syncTrack(engine, "aggregate-drum-b", makeDrum(firstSample), "drum-instance-b");
+  await expect(drumSync.syncTrack(engine, "aggregate-drum-b", makeDrum(firstSample), "drum-instance-b")).rejects.toThrow("Not enough sample memory");
+  expect(drumSync.getSyncError("aggregate-drum-b")).toContain("Not enough sample memory");
   expect(aggregate.totalBytes()).toBe(8);
   expect(drumSync.snapshotBuffers("aggregate-drum-a", {
     kind: "drum-rack",
     instanceId: "drum-instance-a",
     params: makeDrum(secondSample),
-  })).toBeUndefined();
+  })).toBeDefined();
+  expect(samplerSync.snapshotSamplerBuffers("aggregate-sampler", {
+    kind: "sampler",
+    instanceId: "sampler-instance",
+    params: makeSampler(firstSample),
+  })).toBeDefined();
+
+  // Removing the pad that used the memory lets the other Drum Rack load, and its error clears.
+  await drumSync.syncTrack(engine, "aggregate-drum-a", createDefaultDrumRackParams(), "drum-instance-a");
+  await drumSync.syncTrack(engine, "aggregate-drum-b", makeDrum(firstSample), "drum-instance-b");
+  expect(drumSync.getSyncError("aggregate-drum-b")).toBeUndefined();
+  expect(aggregate.totalBytes()).toBe(8);
 
   samplerSync.dispose();
   drumSync.dispose();
@@ -4336,7 +4349,7 @@ test("joined sampler syncs settle superseded when a replacement loads", async ()
   expect(await third).toBe("applied");
 });
 
-// Two one-byte regions under a one-region aggregate budget: loading the second evicts the first.
+// Two one-byte regions under a one-region aggregate budget: the second fits only once nothing uses the first.
 const createEvictionFixture = () => {
   const source = { durationSec: 2, sampleRate: 1, channelCount: 1 };
   const firstZone = { ...zone, id: "evicted-first", sample: { ...sample, assetKey: "evicted-first", source }, startSec: 0, endSec: 1 };
@@ -4373,11 +4386,13 @@ const createEvictionFixture = () => {
   return { engine, sync, firstZone, firstParams, secondParams, load };
 };
 
-test("applies an equal preload sync again after another track evicted its regions", async () => {
+test("applies the sync again after another track took the memory of a region no zone used", async () => {
   const { engine, sync, firstZone, firstParams, secondParams } = createEvictionFixture();
   await sync.syncTrack(engine, "evicted-track-a", firstParams, "instance-a");
+  await sync.syncTrack(engine, "evicted-track-a", { ...firstParams, zones: [] }, "instance-a");
   await sync.syncTrack(engine, "evicted-track-b", secondParams, "instance-b");
-  expect(engine.samplerBufferIds("evicted-track-a")).toEqual([]);
+  expect(sync.getStatus("evicted-track-a").totalBytes).toBe(0);
+  sync.clearTrack("evicted-track-b");
 
   expect(await sync.syncTrack(engine, "evicted-track-a", { ...firstParams }, "instance-a")).toBe("applied");
   expect(sync.getStatus("evicted-track-a").zones.get(firstZone.id)).toBe("ready");
@@ -4385,20 +4400,20 @@ test("applies an equal preload sync again after another track evicted its region
   sync.dispose();
 });
 
-test("a region evicted after a parameter-only sync leaves neither the proof nor the engine buffer", async () => {
-    const { engine, sync, firstZone, firstParams, secondParams, load } = createEvictionFixture();
-    await load("evicted-track-a", firstParams, "instance-a");
-    const changed = { ...firstParams, zones: [{ ...firstZone, gain: 0.5 }] };
-    await sync.syncTrack(engine, "evicted-track-a", changed, "instance-a");
-    expect(engine.samplerBufferIds("evicted-track-a")).toEqual([firstZone.id]);
-    await load("evicted-track-b", secondParams, "instance-b");
+test("a parameter-only sync keeps its region and engine buffer when another track needs the memory", async () => {
+  const { engine, sync, firstZone, firstParams, secondParams, load } = createEvictionFixture();
+  await load("evicted-track-a", firstParams, "instance-a");
+  const changed = { ...firstParams, zones: [{ ...firstZone, gain: 0.5 }] };
+  await sync.syncTrack(engine, "evicted-track-a", changed, "instance-a");
+  expect(engine.samplerBufferIds("evicted-track-a")).toEqual([firstZone.id]);
+  await expect(load("evicted-track-b", secondParams, "instance-b")).rejects.toThrow("Not enough sample memory");
 
-    expect(sync.getStatus("evicted-track-a").totalBytes).toBe(0);
-    expect(engine.samplerBufferIds("evicted-track-a")).toEqual([]);
-    expect(sync.getStatus("evicted-track-a").zones.get(firstZone.id)).toBe("missing");
-    expect(await sync.syncTrack(engine, "evicted-track-a", { ...changed }, "instance-a")).toBe("applied");
-    sync.dispose();
-  });
+  expect(sync.getStatus("evicted-track-a").totalBytes).toBe(4);
+  expect(engine.samplerBufferIds("evicted-track-a")).toEqual([firstZone.id]);
+  expect(sync.getStatus("evicted-track-a").zones.get(firstZone.id)).toBe("ready");
+  expect(await sync.syncTrack(engine, "evicted-track-a", { ...changed }, "instance-a")).toBe("skipped");
+  sync.dispose();
+});
 
 test("a cached sampler load joined by an equal request resolves superseded for both when the track is cleared", async () => {
   const buffer = new TestAudioBuffer();

@@ -343,7 +343,12 @@ const instrumentStatus = (device: Device, fixtureName: string) => {
   const deviceName = device === "drum-rack" ? "Drum Rack" : device === "sampler" ? "Sampler" : "Granular"
   const terminalStates = `[...document.querySelectorAll('button')].some(button=>['ready','error'].includes(button.textContent?.trim()??''))`
 
-  return `(!document.body.innerText.includes('No devices on this track') && document.body.innerText.includes(${JSON.stringify(fixtureName)}) && document.body.innerText.includes(${JSON.stringify(deviceName)}) && (${terminalStates} || document.body.innerText.includes('Native playback failed during')))`
+  // A one-zone Sampler opens on its Simpler tab; the per-zone load status is on the Zones tab.
+  const openZones = device === "sampler"
+    ? `[...document.querySelectorAll('[role="tab"]')].find(tab=>tab.textContent?.trim()==='Zones'&&tab.getAttribute('aria-selected')!=='true')?.click();`
+    : ""
+
+  return `(()=>{${openZones}return (!document.body.innerText.includes('No devices on this track') && document.body.innerText.includes(${JSON.stringify(fixtureName)}) && document.body.innerText.includes(${JSON.stringify(deviceName)}) && (${terminalStates} || document.body.innerText.includes('Native playback failed during')))})()`
 }
 
 const analyzeMarker = (samples: Float32Array, channels: number, sampleRate: number, startFrame: number, frames: number) => {
@@ -464,9 +469,21 @@ const launchCell = async (cell: Omit<Cell, "result" | "pass" | "metrics" | "evid
     attached = true
     await waitFor(async () => (await evaluate(cdp!, `Boolean([...document.querySelectorAll('button')].some(button=>button.textContent?.trim()==='New project'))`)) === true,
       60_000, "project dashboard")
-    await evaluate(cdp, `([...document.querySelectorAll('button')].find(button=>button.textContent?.trim()==='New project'))?.click()`)
-    await waitFor(async () => (await evaluate(cdp!, `Boolean(document.querySelector('[data-timeline-ruler="1"]')&&new URL(location.href).searchParams.get('projectId'))`)) === true,
-      60_000, "new project")
+    // A click right after the dashboard paints can fail with "This local project could not be created." and create nothing,
+    // so click again, at most every 2 s, while that alert is showing.
+    let lastClickMs = 0
+    await waitFor(async () => {
+      const state = await evaluate(cdp!, `document.querySelector('[data-timeline-ruler="1"]')&&new URL(location.href).searchParams.get('projectId')?'ready':document.body.innerText.includes('This local project could not be created.')?'failed':'idle'`)
+
+      if (state === "ready") return true
+
+      if ((lastClickMs === 0 || state === "failed") && Date.now() - lastClickMs > 2_000) {
+        lastClickMs = Date.now()
+        await evaluate(cdp!, `([...document.querySelectorAll('button')].find(button=>button.textContent?.trim()==='New project'))?.click()`)
+      }
+
+      return false
+    }, 60_000, "new project")
     const projectId = new URL(String(await evaluate(cdp, "location.href"))).searchParams.get("projectId")
 
     if (!projectId) throw new Error("New project id missing")

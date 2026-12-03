@@ -1,0 +1,119 @@
+{
+  "recordedAt": "2026-11-29T23:56:22.763Z",
+  "note": "Measured on a shared Mac. Wall times are provisional; byte thresholds are properties of the WASM heap and must not change between runs.",
+  "sampleRate": 48000,
+  "channels": 2,
+  "wasmHeapBytes": 268435456,
+  "soundThreshold": 0.0001,
+  "silenceThreshold": 0.000001,
+  "heapSource": "performance.memory.usedJSHeapSize",
+  "crossOriginIsolated": false,
+  "measureUserAgentSpecificMemory": false,
+  "singles": [
+    {
+      "seconds": 1,
+      "pcmBytes": 384000,
+      "status": "registered",
+      "wallMs": 0.800000011920929,
+      "heapBefore": 12568932,
+      "heapAfterDispatch": 12568932,
+      "heapPeak": 12568932,
+      "heapAfter": 12568932
+    },
+    {
+      "seconds": 10,
+      "pcmBytes": 3840000,
+      "status": "registered",
+      "wallMs": 2.0999999940395355,
+      "heapBefore": 12568932,
+      "heapAfterDispatch": 12568932,
+      "heapPeak": 12568932,
+      "heapAfter": 12568932
+    },
+    {
+      "seconds": 60,
+      "pcmBytes": 23040000,
+      "status": "registered",
+      "wallMs": 5.5,
+      "heapBefore": 39976304,
+      "heapAfterDispatch": 39976304,
+      "heapPeak": 39976304,
+      "heapAfter": 39976304
+    }
+  ],
+  "threshold": {
+    "samplerAssets": 1,
+    "accepted": 24,
+    "acceptedBytes": 92160000,
+    "rejection": "capacity-exceeded",
+    "fillMs": 24.900000005960464,
+    "heapBefore": 39976304,
+    "heapAfter": 45905104,
+    "smallAfterRejection": "registered",
+    "note": {
+      "idleSilent": true,
+      "peakWhileHeld": 0.4999999701976776,
+      "silentAfterRelease": true
+    },
+    "faults": []
+  },
+  "largest": {
+    "largestAcceptedMebibytes": 91,
+    "smallestRejectedMebibytes": 92,
+    "probes": [
+      {
+        "mebibytes": 128,
+        "status": "capacity-exceeded"
+      },
+      {
+        "mebibytes": 64,
+        "status": "registered"
+      },
+      {
+        "mebibytes": 96,
+        "status": "capacity-exceeded"
+      },
+      {
+        "mebibytes": 80,
+        "status": "registered"
+      },
+      {
+        "mebibytes": 88,
+        "status": "registered"
+      },
+      {
+        "mebibytes": 92,
+        "status": "capacity-exceeded"
+      },
+      {
+        "mebibytes": 90,
+        "status": "registered"
+      },
+      {
+        "mebibytes": 91,
+        "status": "registered"
+      }
+    ]
+  },
+  "countCap": {
+    "accepted": 256,
+    "rejection": "capacity-exceeded"
+  },
+  "recommendedBudget": {
+    "bytes": 47185920,
+    "mebibytes": 45,
+    "fractionOfLargestSingleAsset": 0.5
+  },
+  "results": {
+    "single-1s-registered": true,
+    "single-10s-registered": true,
+    "single-60s-registered": true,
+    "fill-stopped-on-capacity-exceeded": true,
+    "fill-accepted-some": true,
+    "sampler-sounds-after-threshold": true,
+    "sampler-silent-before-and-after": true,
+    "no-session-fault": true,
+    "largest-bisect-converged": true,
+    "count-cap-found": true
+  }
+}

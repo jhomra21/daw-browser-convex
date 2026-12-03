@@ -128,6 +128,7 @@ type EffectsPanelInstrumentDevice = {
     buffers: (targetId: string, params: DrumRackParams) => ReadonlyMap<string, SampledInstrumentBuffer> | undefined;
     subscribeBuffers: (listener: () => void) => () => void;
     nativeStatus: Accessor<NativeInstrumentPreparation | undefined>;
+    error: Accessor<string | undefined>;
     retry: () => void;
     params: Accessor<DrumRackParams | undefined>;
     readForTarget: (targetId: string) => DrumRackParams | undefined;
@@ -789,6 +790,12 @@ export function createEffectsPanelInstrumentDevice(
         const targetId = getTrackTargetId();
 
         return targetId ? drumRackBufferSync.getNativePreparation(targetId) : undefined;
+      },
+      error: () => {
+        samplerStatusVersion();
+        const targetId = getTrackTargetId();
+
+        return targetId ? drumRackBufferSync.getSyncError(targetId) : undefined;
       },
       retry: () => {
         const targetId = getTrackTargetId();

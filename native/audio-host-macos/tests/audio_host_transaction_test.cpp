@@ -314,14 +314,18 @@ std::vector<std::uint8_t> ScheduleWindow(const bool invalid_target) {
 std::vector<std::uint8_t> GranularState() {
   std::vector<std::uint8_t> payload;
   AppendLeU32(payload, 1); AppendLeU64(payload, 17); AppendLeU32(payload, 4);
-  AppendLeU32(payload, 88); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
+  AppendLeU32(payload, 112); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
   AppendLeU32(payload, 1); AppendLeU64(payload, (1ULL << 32) | 1);
   AppendLeU32(payload, 1); AppendLeU32(payload, 16); AppendLeU32(payload, 0); AppendLeU32(payload, 0);
   for (const float value : {100.0F, 10.0F, 0.5F, 0.1F, 0.0F, 1.0F, 0.5F})
     AppendLeFloat(payload, value);
   AppendLeU32(payload, 60);
-  for (const float value : {0.0F, 1.0F, 0.0F, 1.0F, 50.0F, 1.0F, 1.0F})
+  for (const float value : {0.0F, 1.0F, 0.0F, 1.0F, 50.0F, 1.0F, 1.0F, 0.0F})
     AppendLeFloat(payload, value);
+  AppendLeU32(payload, 0);
+  AppendLeFloat(payload, 1.0F); AppendLeFloat(payload, 0.25F);
+  AppendLeU32(payload, 1);
+  AppendLeU32(payload, 1);
   return payload;
 }
 

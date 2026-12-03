@@ -648,8 +648,8 @@ test('the structs the browser host writes at literal offsets have the wasm32 lay
   const layout = instance.instance.exports.daw_audio_core_wasm_harness_struct_layout
 
   if (!isWasmFunctionExport(layout)) throw new Error('The struct layout export is unavailable.')
-  const reported = Array.from({ length: 44 }, (_, index) => layout(index))
-  expect(layout(44)).toBe(-1)
+  const reported = Array.from({ length: 47 }, (_, index) => layout(index))
+  expect(layout(47)).toBe(-1)
   expect(reported).toEqual([
     // synth: size, oscillators, oscillator stride, noise_enabled, filter_enabled, amp_attack_ms, lfo_enabled, output_gain, output_pan
     272, 8, 24, 56, 64, 104, 120, 148, 152,
@@ -658,13 +658,17 @@ test('the structs the browser host writes at literal offsets have the wasm32 lay
     // sample zone: size, key_low, tune_cents, round_robin_group, choke_group, envelope_mode, attack_ms, velocity_floor, reverse, ahd
     104, 8, 28, 40, 72, 76, 80, 92, 96, 100,
     // granular: size, asset, seed, max_grains, window_shape, freeze, grain_size_ms, stereo_spread
-    96, 8, 16, 20, 24, 28, 32, 56,
+    120, 8, 16, 20, 24, 28, 32, 56,
     // synth LFO and matrix: lfo_sync, velocity_floor, mod_source, mod_destination, mod_amount
     208, 220, 224, 236, 248,
     // synth expression: pitch_bend_range, note_pitch_bend, transpose_semitones
     260, 264, 268,
     // granular, added with the note envelope and Key: root_note, velocity_to_volume
     60, 88,
+    // granular, added with the jitter and the scan: jitter, scan_loop
+    92, 108,
+    // granular, added with the band-limit toggle: hi_quality
+    112,
   ])
 })
 

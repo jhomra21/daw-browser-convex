@@ -1,18 +1,20 @@
-// Acceptance tests G1 to G4 (f) from instruments-research-2026-11-27/granular.md, rendered through the production wasm core:
-// level across grain size and density, the note-off cut, key follow and the Gaussian window edge.
+// Acceptance tests G1 to G10 (f) from instruments-research-2026-11-27/granular.md, rendered through the production wasm core:
+// level across grain size and density, the note-off cut, key follow, the Gaussian window edge, the grain read and its alias, jittered
+// onsets, density changes and Spray in seconds, the scan and the source end, stereo sources and Spread, and the window table.
 import { peakFrequencyHz, stepRatio } from '../instrument-dsp'
-import { maxStep, peakAbs, rmsDb } from '../dsp'
+import { correlation, maxStep, peakAbs, rmsDb } from '../dsp'
 import { instruments, sampleAsset } from '../instruments'
 import type { Family } from './index'
-import type { Scenario } from '../harness'
-import { constant, linearToDb, noise, sine } from '../signals'
+import type { Harness, Scenario } from '../harness'
+import type { GranularParams } from '../../../packages/shared/src/granular-params'
+import { constant, linearToDb, noise, ramp, silence, sine } from '../signals'
 
 const rates = [48000] as const
 
 // The research asked for "spread across all 9 <= 3 dB", which contradicts its own 1/sqrt(max(1, overlap)) formula: a cloud that
 // does not overlap (density x grain < 1) is silent between grains, so its time-averaged RMS is lower by design. The core never
 // boosts a sparse cloud, so the level is held across the settings whose clouds overlap, and a sparse cloud peaks no higher than its
-// source. The peak is not checked on overlapping clouds: independent grains of noise sum towards a Gaussian, whose peak runs above
+// source (the Hermite read of noise overshoots its peaks, so by up to 1.5 dB; the boost this guards against was +15 dB). The peak is not checked on overlapping clouds: independent grains of noise sum towards a Gaussian, whose peak runs above
 // the uniform source's by crest factor (+3 dB at 64 grains) with the gain well under unity.
 const levelSpread: Scenario = {
   effect: 'granular',
@@ -44,7 +46,7 @@ const levelSpread: Scenario = {
     }
 
     h.atMost('RMS spread across the settings whose clouds overlap', Math.max(...overlapping) - Math.min(...overlapping), 3, 'dB', 'G1; report: 31 dB swing (D1), default 64-grain cap')
-    h.atMost('output peak above the source peak, worst of the settings whose clouds do not overlap', sparsePeakAboveSource, 0, 'dB', 'G1: no boost')
+    h.atMost('output peak above the source peak, worst of the settings whose clouds do not overlap', sparsePeakAboveSource, 1.5, 'dB', 'G1: no boost (up to +15 dB before); the Hermite read overshoots the peaks of white noise by about +1.3 dB')
   },
 }
 
@@ -114,9 +116,298 @@ const windowEdge: Scenario = {
   },
 }
 
+
+const grainOf = (h: { rate: number }, grainMs: number) => Math.round(grainMs * 0.001 * h.rate)
+
+// One 200 ms Hann grain of a sine at `position` 0.5, played `pitchSemitones` away. The grain is the whole sound (density 0.25 Hz), so its
+// ideal is known to the sample: the source read at 0.5 * (N - 1) + age * ratio under the window.
+const singleGrain = async (
+  h: Harness, source: Float32Array, pitchSemitones: number, hiQuality = true,
+) => (await h.renderInstrument(
+  instruments.granular(sampleAsset('tone', h.rate, source), { grainSizeMs: 200, densityHz: 0.25, spray: 0, stereoSpread: 0, pitchSemitones, hiQuality }),
+  { frames: grainOf(h, 200) + 64, notes: [{ frame: 0, pitch: 60, velocity: 1 }] },
+))[0]
+
+const hannAt = (age: number, length: number) => 0.5 - 0.5 * Math.cos(2 * Math.PI * age / (length - 1))
+
+// The ideal of a sine of amplitude 0.5 at `frequencyHz` through the grain, from the frame `start` (the engine starts a grain on the
+// frame of the note or the next; the best of the first three is taken, as the interpolation is what is measured).
+const idealGrain = (h: Harness, frequencyHz: number, pitchSemitones: number, start: number) => {
+  const length = grainOf(h, 200)
+  const sourceFrames = 4 * h.rate
+  const ratio = 2 ** (pitchSemitones / 12)
+  const first = 0.5 * (sourceFrames - 1)
+
+  return Float64Array.from({ length: length + 64 }, (_, frame) => {
+    const age = frame - start
+
+    return age < 0 || age >= length ? 0 : 0.5 * hannAt(age, length) * Math.sin(2 * Math.PI * frequencyHz * (first + ratio * age) / h.rate)
+  })
+}
+
+// Error of `output` against `gain` times the best-aligned ideal, in dB re the ideal, over the middle of the grain (the note's attack and
+// the window's ends are left out), with the gain and the alignment that fit best.
+const grainError = (h: Harness, output: Float32Array, frequencyHz: number, pitchSemitones: number, gain?: number) => {
+  const from = 600
+  const to = grainOf(h, 200) - 600
+
+  return [0, 1, 2].map((start) => {
+    const ideal = idealGrain(h, frequencyHz, pitchSemitones, start)
+    let cross = 0
+    let power = 0
+
+    for (let frame = from; frame < to; frame += 1) {
+      cross += output[frame] * ideal[frame]
+      power += ideal[frame] ** 2
+    }
+
+    const fitted = gain ?? cross / power
+    let error = 0
+
+    for (let frame = from; frame < to; frame += 1) error += (output[frame] - fitted * ideal[frame]) ** 2
+
+    return { gain: fitted, db: 10 * Math.log10(error / (fitted ** 2 * power) + 1e-30) }
+  }).reduce((best, candidate) => candidate.db < best.db ? candidate : best)
+}
+
+// Amplitude of the component at `frequencyHz` under the Hann grain window, by least squares on the windowed sine and cosine.
+const grainComponent = (h: Harness, output: Float32Array, frequencyHz: number) => {
+  const length = grainOf(h, 200)
+  let [ss, sc, cc, so, co] = [0, 0, 0, 0, 0]
+
+  for (let frame = 600; frame < length - 600; frame += 1) {
+    const window = hannAt(frame, length)
+    const sin = window * Math.sin(2 * Math.PI * frequencyHz * frame / h.rate)
+    const cos = window * Math.cos(2 * Math.PI * frequencyHz * frame / h.rate)
+    ss += sin * sin
+    sc += sin * cos
+    cc += cos * cos
+    so += sin * output[frame]
+    co += cos * output[frame]
+  }
+
+  const determinant = ss * cc - sc * sc
+
+  return Math.hypot((so * cc - co * sc) / determinant, (co * ss - so * sc) / determinant)
+}
+
+// G6 (f): 2, 5 and 10 kHz sines read 0.37 and 7.13 st up and 3.37 st down (so the Hermite and the band-limited read are both measured),
+// and the alias of a 15 kHz sine 12 st up.
+const interpolation: Scenario = {
+  effect: 'granular',
+  name: 'g6-interpolation-and-alias',
+  rates,
+  run: async (h) => {
+    for (const pitchSemitones of [0.37, 7.13, -3.37]) {
+      const gain = grainError(h, await singleGrain(h, sine(4 * h.rate, 100, h.rate, 0.5), pitchSemitones), 100, pitchSemitones).gain
+
+      for (const [frequencyHz, limit] of [[2000, -70], [5000, -45], [10000, -25]] as const) {
+        const { db } = grainError(h, await singleGrain(h, sine(4 * h.rate, frequencyHz, h.rate, 0.5), pitchSemitones), frequencyHz, pitchSemitones, gain)
+        h.atMost(`interpolation error, ${frequencyHz} Hz at ${pitchSemitones > 0 ? '+' : ''}${pitchSemitones} st`, db, limit, 'dB', 'G6; linear read before: -44 / -28 / -16 dB at +0 st')
+      }
+    }
+
+    const alias = await singleGrain(h, sine(4 * h.rate, 15000, h.rate, 0.5), 12)
+    h.atMost('15 kHz sine 12 st up: alias at 18 kHz', linearToDb(grainComponent(h, alias, 18000)), -60, 'dBFS', 'G6; no prefilter before: a loud 18 kHz tone (D5)')
+    await h.wav('alias-15k-up-12', [alias, alias])
+    h.info('15 kHz sine 12 st up, Hi-Quality off: alias at 18 kHz', linearToDb(grainComponent(h, await singleGrain(h, sine(4 * h.rate, 15000, h.rate, 0.5), 12, false), 18000)), 'dBFS', 'G6: the Hermite read alone')
+  },
+}
+
+const normalizedAutocorrelation = (signal: Float32Array, from: number, to: number, lag: number) => {
+  let energy = 0
+  let lagged = 0
+
+  for (let frame = from; frame < to; frame += 1) {
+    energy += signal[frame] ** 2
+    lagged += signal[frame] * signal[frame + lag]
+  }
+
+  return lagged / energy
+}
+
+// G7 (f): onsets, the density change and Spray in seconds.
+const jitter: Scenario = {
+  effect: 'granular',
+  name: 'g7-jitter-density-step-and-spray-seconds',
+  rates,
+  run: async (h) => {
+    const noiseAsset = sampleAsset('noise', h.rate, noise(4 * h.rate, 0.5, 9))
+    const lag = Math.round(h.rate / 12)
+
+    const periodic = async (jitterAmount: number) => normalizedAutocorrelation(
+      (await h.renderInstrument(instruments.granular(noiseAsset, { grainSizeMs: 100, densityHz: 12, spray: 0, stereoSpread: 0, jitter: jitterAmount }),
+        { frames: 4 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }] }))[0],
+      h.rate / 2, 3.5 * h.rate, lag)
+
+    h.info('autocorrelation at 1 / density, jitter 0', await periodic(0), '', 'D9: 1.000 at spray 0')
+    h.atMost('autocorrelation at 1 / density, jitter 100%', await periodic(1), 0.2, '', 'G7')
+
+    // Density 0.25 Hz plays one 20 ms grain at the note and the next four seconds on. The step to 100 Hz at 1.5 s must bring a grain in
+    // within one new period (10 ms) and one grain (20 ms), not at 4 s.
+    const dc = sampleAsset('dc', h.rate, constant(2 * h.rate, 0.5))
+    const slow = instruments.granular(dc, { grainSizeMs: 20, densityHz: 0.25, spray: 0, stereoSpread: 0 })
+    const fast = instruments.granular(dc, { grainSizeMs: 20, densityHz: 100, spray: 0, stereoSpread: 0 })
+    const step = 563 * 128
+    const output = (await h.renderInstrument(slow, { frames: 3 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }], republish: { frame: step, state: fast.state } }))[0]
+    let first = step
+
+    while (first < output.length && Math.abs(output[first]) < 1e-4) first += 1
+
+    h.atMost('seconds from the density step 0.25 -> 100 Hz to the first new grain', (first - step) / h.rate, 0.01 + 0.02, 's', 'G7; before: the next onset of the old 4 s period (D10)')
+
+    // A ramp source of the same slope on a 2 s and a 20 s file: a grain's level tells where in the source it started, so the spread
+    // of the levels is the spread of Spray in seconds. K is level per second of position, from two spray-free positions.
+    const slope = 0.04
+    const spray = 0.05
+    const grains = { grainSizeMs: 10, densityHz: 40, stereoSpread: 0 }
+
+    const peaks = async (seconds: number, position: number, spraySeconds: number, length: number) => {
+      const asset = sampleAsset('ramp', h.rate, ramp(seconds * h.rate, 0, slope * seconds))
+      const out = (await h.renderInstrument(instruments.granular(asset, { ...grains, position, spray: spraySeconds }), { frames: length, notes: [{ frame: 0, pitch: 60, velocity: 1 }] }))[0]
+      const block = h.rate / 40
+
+      return Array.from({ length: Math.floor(length / block) - 2 }, (_, index) => peakAbs(out.subarray((index + 2) * block, (index + 3) * block)))
+    }
+
+    const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+    const [low, high] = await Promise.all([peaks(2, 0.4, 0, h.rate), peaks(2, 0.6, 0, h.rate)])
+    const perSecond = (mean(high) - mean(low)) / 0.4
+
+    const spread = (values: readonly number[]) => {
+      const centre = mean(values)
+
+      return Math.sqrt(mean(values.map((value) => (value - centre) ** 2))) / perSecond
+    }
+
+    const [short, long] = [spread(await peaks(2, 0.5, spray, 10 * h.rate)), spread(await peaks(20, 0.5, spray, 10 * h.rate))]
+    h.within('spread of grain starts at Spray 0.05 s on a 2 s file', short, spray / Math.sqrt(3), 0.003, 's', 'G7: uniform +-0.05 s')
+    h.within('spread on a 20 s file / on a 2 s file', long / short, 1, 0.05, '', 'G7; before: 10 (Spray was a fraction of the file, D12)')
+  },
+}
+
+// G8 (f): the source end and the scan.
+const scan: Scenario = {
+  effect: 'granular',
+  name: 'g8-source-end-and-scan',
+  rates,
+  run: async (h) => {
+    const edge = sampleAsset('dc', h.rate, constant(2 * h.rate, 0.5))
+
+    const out = (await h.renderInstrument(instruments.granular(edge, { grainSizeMs: 100, densityHz: 12, position: 0.98, spray: 0, stereoSpread: 0 }),
+      { frames: 2 * h.rate, notes: [{ frame: 0, pitch: 60, velocity: 1 }] }))[0]
+
+    h.atMost('largest step of 100 ms grains on a DC source at position 0.98', maxStep(out, 0, out.length), 0.01, '', 'G8; before: 0.122 (D11)')
+
+    // A ramp source: the mean level over whole grain periods follows the mean start of the grains. K is level per second of position.
+    const seconds = 10
+    const source = sampleAsset('ramp', h.rate, ramp(seconds * h.rate, 0, 0.08 * seconds))
+    const grains = { grainSizeMs: 20, densityHz: 50, spray: 0, stereoSpread: 0 }
+    const note = [{ frame: 0, pitch: 60, velocity: 1 }]
+    const mean = (signal: Float32Array, from: number, to: number) => signal.subarray(from, to).reduce((sum, value) => sum + value, 0) / (to - from)
+
+    const meanAt = async (patch: Partial<GranularParams>, from: number) =>
+      mean((await h.renderInstrument(instruments.granular(source, { ...grains, ...patch }), { frames: from + h.rate, notes: note }))[0], from, from + h.rate)
+
+    const perSecond = (await meanAt({ position: 0.5 }, h.rate) - await meanAt({ position: 0.3 }, h.rate)) / (0.2 * seconds)
+    const scanned = { position: 0.1, scan: true, scanSpeed: 1, scanDistance: 1, scanLoop: true }
+    const advance = (await meanAt(scanned, 2 * h.rate) - await meanAt(scanned, h.rate)) / perSecond
+    h.within('mean grain start advance per second at Scan 1 s/s, 50 Hz', advance, 1, 0.01, 's', 'G8')
+  },
+}
+
+// G9 (f): a stereo source stays stereo, and Spread decorrelates the two sides.
+const stereo: Scenario = {
+  effect: 'granular',
+  name: 'g9-stereo-source-and-spread',
+  rates,
+  run: async (h) => {
+    const left = noise(2 * h.rate, 0.5, 4)
+    const leftOnly = { assetKey: 'left-only', sampleRate: h.rate, planes: [left, silence(left.length)] }
+    const mono = sampleAsset('mono', h.rate, left)
+    const note = [{ frame: 0, pitch: 60, velocity: 1 }]
+    const grains = { grainSizeMs: 100, densityHz: 20, spray: 0.05 }
+    const play = (asset: typeof mono, stereoSpread: number) => h.renderInstrument(instruments.granular(asset, { ...grains, stereoSpread }), { frames: 2 * h.rate, notes: note })
+    const [stereoOut, stereoSpread, monoOut, monoSpread] = await Promise.all([play(leftOnly, 0), play(leftOnly, 0.5), play(mono, 0), play(mono, 1)])
+    h.atMost('right channel of a hard-left stereo source, Spread 0', rmsDb(stereoOut[1], h.rate / 2, 2 * h.rate), -60, 'dBFS', 'G9')
+    h.atMost('right channel of a hard-left stereo source, Spread 50%', rmsDb(stereoSpread[1], h.rate / 2, 2 * h.rate), -60, 'dBFS', 'G9')
+
+    h.within('left of the stereo source against the same signal as a mono source at the centre', rmsDb(stereoOut[0], h.rate / 2, 2 * h.rate) - rmsDb(monoOut[0], h.rate / 2, 2 * h.rate), 3.01, 0.1, 'dB', 'G9: balance on stereo, constant power on mono; before 0 dB')
+    h.atLeast('left/right correlation of a mono source, Spread 0', correlation(monoOut[0], monoOut[1], h.rate / 2, 2 * h.rate), 0.99, '', 'G9')
+    h.atMost('left/right correlation of a mono source, Spread 100%', correlation(monoSpread[0], monoSpread[1], h.rate / 2, 2 * h.rate), 0.5, '', 'G9; before: pan only, still near 1')
+  },
+}
+
+// G10 (f): the window tables against the closed forms, and the cost of a grain.
+const windowTable: Scenario = {
+  effect: 'granular',
+  name: 'g10-window-table-and-cost',
+  rates,
+  run: async (h) => {
+    const length = grainOf(h, 100)
+    const dc = sampleAsset('dc', h.rate, constant(2 * h.rate, 0.5))
+    const sigma = 0.18
+    const edge = Math.exp(-0.5 * (0.5 / sigma) ** 2)
+
+    const closed = {
+      hann: (phase: number) => 0.5 - 0.5 * Math.cos(2 * Math.PI * phase),
+      tukey: (phase: number) => phase < 0.25 ? 0.5 - 0.5 * Math.cos(4 * Math.PI * phase) : phase > 0.75 ? 0.5 - 0.5 * Math.cos(4 * Math.PI * (1 - phase)) : 1,
+      gaussian: (phase: number) => Math.max(0, (Math.exp(-0.5 * ((phase - 0.5) / sigma) ** 2) - edge) / (1 - edge)),
+    } as const
+
+    for (const grainWindow of ['hann', 'tukey', 'gaussian'] as const) {
+      const out = (await h.renderInstrument(instruments.granular(dc, { 'windowShape': grainWindow, grainSizeMs: 100, densityHz: 2, spray: 0, stereoSpread: 0 }),
+        { frames: length + 64, notes: [{ frame: 0, pitch: 60, velocity: 1 }] }))[0]
+
+      const worst = [0, 1, 2].map((start) => {
+        const ideal = Array.from({ length: length + 64 }, (_, frame) => frame - start < 0 || frame - start >= length ? 0 : closed[grainWindow]((frame - start) / (length - 1)))
+        let [cross, power] = [0, 0]
+
+        for (let frame = 100; frame < length - 100; frame += 1) {
+          cross += out[frame] * ideal[frame]
+          power += ideal[frame] ** 2
+        }
+
+        const gain = cross / power
+
+        return Math.max(...ideal.slice(100, length - 100).map((value, index) => Math.abs(out[index + 100] / gain - value)))
+      }).reduce((best, candidate) => Math.min(best, candidate))
+
+      h.atMost(`${grainWindow} window: largest difference from the closed form`, worst, 1e-5, '', 'G10')
+    }
+
+    // 64 grains sounding (200 Hz, 320 ms) against the same render with one 5 ms grain a note: the difference over the grain-samples.
+    const cloud = { grainSizeMs: 320, densityHz: 200, maxGrains: 64, spray: 0, stereoSpread: 0 }
+    const heavy = instruments.granular(dc, cloud)
+    const light = instruments.granular(dc, { grainSizeMs: 5, densityHz: 0.25, spray: 0, stereoSpread: 0 })
+    const seconds = 6
+    const note = [{ frame: 0, pitch: 60, velocity: 1 }]
+
+    const best = async (instrument: typeof heavy) => {
+      let fastest = Infinity
+
+      for (let run = 0; run < 3; run += 1) {
+        const started = performance.now()
+        await h.renderInstrument(instrument, { frames: seconds * h.rate, notes: note })
+        fastest = Math.min(fastest, performance.now() - started)
+      }
+
+      return fastest
+    }
+
+    const grainSamples = 64 * (seconds * h.rate - grainOf(h, 320))
+    const idle = await best(light)
+    h.atMost('cost of a grain-sample with 64 grains (Hermite read, window table), wasm in bun', (await best(heavy) - idle) * 1e6 / grainSamples, 4.5, 'ns', 'G10: the linear read with the closed-form window and per-sample pan cost 5.2 ns here; wall clock, best of three')
+    h.info('cost of a grain-sample with 64 grains 7.13 st up (band-limited read), wasm in bun', (await best(instruments.granular(dc, { ...cloud, pitchSemitones: 7.13 })) - idle) * 1e6 / grainSamples, 'ns', 'G6')
+    h.info('cost of a grain-sample with 64 grains 12 st up, Hi-Quality off (Hermite read), wasm in bun', (await best(instruments.granular(dc, { ...cloud, pitchSemitones: 12, hiQuality: false })) - idle) * 1e6 / grainSamples, 'ns', 'G6')
+    // 8% of one core at 48 kHz is 26 ns a grain-sample at 64 grains; a wall-clock row on a busy machine swings by more than that margin, so it informs.
+    h.info('cost of a grain-sample with 64 grains 12 st up (band-limited read, Hi-Quality), wasm in bun', (await best(instruments.granular(dc, { ...cloud, pitchSemitones: 12 })) - idle) * 1e6 / grainSamples, 'ns', 'G6: target 26 ns (8% of one core); the Best sinc cost about 90 ns')
+  },
+}
+
 export const granular: Family = {
-  scenarios: [levelSpread, noteOff, keyFollow, windowEdge],
+  scenarios: [levelSpread, noteOff, keyFollow, windowEdge, interpolation, jitter, scan, stereo, windowTable],
   notEncoded: [
-    'G4 window values for Tukey and sidelobe levels; G5 backend parity; G6 interpolation spurs and the 15 kHz alias at +12 st; G7 to G10 (jitter, density change, scan, edge folding, stereo, window table, CPU).',
+    'G4 window values for Tukey and sidelobe levels; G5 backend parity.',
   ],
 }

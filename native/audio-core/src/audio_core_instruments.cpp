@@ -46,28 +46,9 @@ float next_granular_random(InstrumentNodeState &instrument) {
   return static_cast<float>(instrument.granular_random_state) / 4294967296.0F;
 }
 
-// The Gaussian is cut at 0.18 of the grain length per sigma; its value at the grain edge, exp(-0.5 * (0.5 / 0.18)^2), is taken
-// off and the rest rescaled, so it reaches zero at both edges like the Hann.
-constexpr float kGaussianSigma = 0.18F;
-constexpr float kGaussianEdge = 0.0211097F;
-
 // The mean of the squared window over the grain: how much power a grain carries, for the level normalisation.
 float granular_window_power(uint32_t shape) {
   return shape == DAW_AUDIO_GRANULAR_WINDOW_TUKEY ? 0.6875F : shape == DAW_AUDIO_GRANULAR_WINDOW_GAUSSIAN ? 0.313616F : 0.375F;
-}
-
-float granular_window(uint32_t shape, float phase) {
-  const float x = std::fmax(0.0F, std::fmin(1.0F, phase));
-  if (shape == DAW_AUDIO_GRANULAR_WINDOW_TUKEY) {
-    if (x < 0.25F) return 0.5F * (1.0F - std::cos(12.5663706143591729538F * x));
-    if (x > 0.75F) return 0.5F * (1.0F - std::cos(12.5663706143591729538F * (1.0F - x)));
-    return 1.0F;
-  }
-  if (shape == DAW_AUDIO_GRANULAR_WINDOW_GAUSSIAN) {
-    const float normalized = (x - 0.5F) / kGaussianSigma;
-    return std::fmax(0.0F, (std::exp(-0.5F * normalized * normalized) - kGaussianEdge) / (1.0F - kGaussianEdge));
-  }
-  return 0.5F - 0.5F * std::cos(6.2831853071795864769F * x);
 }
 
 float midi_frequency(uint32_t note) {
@@ -519,8 +500,50 @@ void end_granular_voice(InstrumentNodeState &instrument, uint32_t index) {
   instrument.granular_voices[index] = {};
 }
 
-// The next grain of a voice's cloud. A note off the zone's root plays Key times that distance higher or lower; a spawn that
-// finds every slot below the cap busy is dropped.
+// A head past either end of the source folds back from it and turns round, so a grain that crosses the end plays on through its whole
+// window instead of stopping, and one that starts past it starts inside.
+void fold_head(double &cursor, double &step, double last) {
+  if (cursor >= 0.0 && cursor <= last) return;
+  if (last <= 0.0) {
+    cursor = 0.0;
+    return;
+  }
+  const double turns = std::floor(cursor / last);
+  const double within = cursor - turns * last;
+  if (std::fmod(turns, 2.0) == 0.0) {
+    cursor = within;
+  } else {
+    cursor = last - within;
+    step = -step;
+  }
+}
+
+// A head that reads faster than the source (a pitch up, or a source above the core's rate) folds the source content above half the
+// output rate / step back below it. Up to a step of 7/6 the fold lands above 20 kHz, out of the audible band, and the Hermite reads on.
+// Past it the head is band-limited first: a windowed sinc stretched by the step so its cutoff sits at half the output rate and nothing
+// above it folds (it stretches up to four times, two octaves; past that the cutoff stays there). Taps off the source read zero.
+constexpr double kBandLimitedStep = 7.0 / 6.0;
+// A kernel index is kept in 1/65536 of a table entry: a tap's entry and the weight between two entries come from integer shifts, and
+// no float is converted to an integer per tap.
+constexpr uint32_t kIndexBits = 16;
+
+GranularBandLimit band_limit_of(const dsp::SincKernel &kernel, double step) {
+  const double speed = std::fabs(step);
+  if (speed <= kBandLimitedStep) return {};
+  const float stretch = static_cast<float>(std::min(speed, static_cast<double>(dsp::kSincMaxStretch)));
+  const float index_scale = static_cast<float>(dsp::kSincPhases << kIndexBits) / stretch;
+  return {static_cast<int32_t>(std::ceil(static_cast<float>(kernel.half_width) * stretch)), index_scale, static_cast<uint32_t>(index_scale)};
+}
+
+// How far Spread moves the playback of the left and right grain (cents each way, and the part of a grain's source length they start
+// apart by).
+constexpr double kGranularSpreadDetuneCents = 12.0;
+constexpr double kGranularSpreadDesync = 0.5;
+
+// The next grain of a voice's cloud. A note off the zone's root plays Key times that distance higher or lower; a spawn that finds
+// every slot below the cap busy is dropped. It starts at the Position, the scan's offset and the Spray, folded into the source. A
+// stereo source is balanced and a mono one panned at constant power, by a pan that Spread scatters; Spread also detunes the right
+// head against the left and starts it apart.
 void spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, const AssetSlot &asset, uint32_t voice_index) {
   const daw_audio_granular_state &state = instrument.applied.granular;
   GranularGrain *grain = nullptr;
@@ -530,26 +553,164 @@ void spawn_granular_grain(const Core &core, InstrumentNodeState &instrument, con
       break;
     }
   }
-  if (grain == nullptr) return;
+  if (grain == nullptr || asset.frame_count == 0) return;
+  const GranularVoice &voice = instrument.granular_voices[voice_index];
+  const double last = static_cast<double>(asset.frame_count - 1);
   if (state.freeze != 0 && instrument.granular_frozen_position < 0.0F) instrument.granular_frozen_position = state.position;
   const float position = state.freeze != 0 ? instrument.granular_frozen_position : state.position;
-  const float spray = state.freeze != 0 ? 0.0F : (next_granular_random(instrument) * 2.0F - 1.0F) * state.spray * asset.frame_count;
+  const double spray = state.freeze != 0 ? 0.0
+    : (next_granular_random(instrument) * 2.0 - 1.0) * static_cast<double>(state.spray) * asset.sample_rate_hz;
   const bool reverse = next_granular_random(instrument) < state.reverse_probability;
   const float pan = (next_granular_random(instrument) * 2.0F - 1.0F) * state.stereo_spread;
-  const float key_semitones = (static_cast<float>(instrument.granular_voices[voice_index].note) - static_cast<float>(state.root_note)) * state.key_follow;
+  const double detune_cents = (next_granular_random(instrument) * 2.0 - 1.0) * state.stereo_spread * kGranularSpreadDetuneCents;
+  const double desync = (next_granular_random(instrument) * 2.0 - 1.0) * state.stereo_spread * kGranularSpreadDesync;
+  double scan = 0.0;
+  if (state.scan != 0 && state.freeze == 0) {
+    const double distance = static_cast<double>(state.scan_distance) * last;
+    scan = distance <= 0.0 ? 0.0 : state.scan_loop != 0 ? std::fmod(voice.scan_frames, distance) : std::fmin(voice.scan_frames, distance);
+  }
+  const float key_semitones = (static_cast<float>(voice.note) - static_cast<float>(state.root_note)) * state.key_follow;
   const double rate = std::exp2(static_cast<double>(state.pitch_semitones + key_semitones) / 12.0)
     * static_cast<double>(asset.sample_rate_hz) / core.config.sample_rate_hz;
+  const uint32_t length = std::max(1U, static_cast<uint32_t>(std::lround(state.grain_size_ms * 0.001F * core.config.sample_rate_hz)));
+  const double signed_rate = reverse ? -rate : rate;
+  const double start = static_cast<double>(position) * last + scan + spray;
   *grain = {
-    .cursor = std::fmax(0.0, std::fmin(static_cast<double>(asset.frame_count - 1),
-      static_cast<double>(position) * static_cast<double>(asset.frame_count - 1) + spray)),
-    .step = reverse ? -rate : rate,
+    .cursor = {start, start + desync * length * rate},
+    .step = {signed_rate * std::exp2(-detune_cents / 1200.0), signed_rate * std::exp2(detune_cents / 1200.0)},
     .age = 0,
-    .length = std::max(1U, static_cast<uint32_t>(std::lround(state.grain_size_ms * 0.001F * core.config.sample_rate_hz))),
+    .length = length,
     .voice = voice_index,
-    .pan_left = std::sqrt((1.0F - pan) * 0.5F),
-    .pan_right = std::sqrt((1.0F + pan) * 0.5F),
+    .window_step = static_cast<float>(dsp::kGranularWindowSize) / static_cast<float>(std::max(1U, length - 1)),
+    .gain_left = asset.channel_count > 1 ? std::fmin(1.0F, 1.0F - pan) : std::sqrt((1.0F - pan) * 0.5F),
+    .gain_right = asset.channel_count > 1 ? std::fmin(1.0F, 1.0F + pan) : std::sqrt((1.0F + pan) * 0.5F),
+    .split = state.stereo_spread > 0.0F,
     .active = true,
   };
+  for (size_t head = 0; head < grain->cursor.size(); ++head) {
+    fold_head(grain->cursor[head], grain->step[head], last);
+    if (state.hi_quality != 0) grain->band[head] = band_limit_of(core.sinc_kernels.granular, grain->step[head]);
+  }
+}
+
+// The planes a grain reads, with what a read needs to stay inside them.
+struct GrainSource {
+  std::array<const float *, 2> planes;  // a mono source reads its one plane for both channels
+  uint32_t channels;
+  int64_t last;
+  const dsp::SincKernel *kernel;
+};
+
+// 4-point, 3rd-order Hermite (Niemitalo, "Polynomial Interpolators for High-Quality Resampling", the x-form of the Catmull-Rom spline)
+// at `cursor`, the neighbours of an end frame clamped to it.
+float read_hermite(const float *plane, double cursor, int64_t last) {
+  const int64_t base = static_cast<int64_t>(cursor);
+  const float fraction = static_cast<float>(cursor - static_cast<double>(base));
+  float before;
+  float now;
+  float next;
+  float after;
+  if (base >= 1 && base + 2 <= last) {
+    before = plane[base - 1];
+    now = plane[base];
+    next = plane[base + 1];
+    after = plane[base + 2];
+  } else {
+    const auto at = [plane, last](int64_t frame) { return plane[std::max<int64_t>(0, std::min(last, frame))]; };
+    before = at(base - 1);
+    now = at(base);
+    next = at(base + 1);
+    after = at(base + 2);
+  }
+  const float slope = 0.5F * (next - before);
+  const float curve = before - 2.5F * now + 2.0F * next - 0.5F * after;
+  const float cubic = 0.5F * (after - before) + 1.5F * (now - next);
+  return ((cubic * fraction + curve) * fraction + slope) * fraction + now;
+}
+
+// What the taps of a head have summed: the weights, and the weighted frames of each plane.
+struct TapSums {
+  float weights = 0.0F;
+  float left = 0.0F;
+  float right = 0.0F;
+};
+
+// The taps run outward from the position on both sides: the ones at and before `centre` (a frame each tap further back) and the ones
+// after it. The kernel index of a tap starts at `index` and grows by the band limit's step per tap. Both sides run `reach` taps and
+// advance together, so their sums do not wait on one another. A tap off the source (a frame before 0 or past `last`) carries its weight
+// into the level and reads silence.
+template <bool Checked, bool Stereo>
+struct Taps {
+  const float *table;
+  const float *left_plane;
+  const float *right_plane;
+  int64_t last;
+
+  void add(TapSums &sums, int64_t frame, uint32_t index) const {
+    const uint32_t entry = index >> kIndexBits;
+    const float *const pair = table + 2 * entry;
+    const float weight = pair[0] + pair[1] * static_cast<float>(index & ((1U << kIndexBits) - 1));
+    sums.weights += weight;
+    if (!Checked || (frame >= 0 && frame <= last)) {
+      sums.left += weight * left_plane[frame];
+      if (Stereo) sums.right += weight * right_plane[frame];
+    }
+  }
+
+  TapSums sum(int64_t centre, const GranularBandLimit &band, uint32_t before_index, uint32_t after_index) const {
+    TapSums before;
+    TapSums after;
+    for (int32_t tap = 0; tap < band.reach; ++tap, before_index += band.index_step, after_index += band.index_step) {
+      add(before, centre - tap, before_index);
+      add(after, centre + 1 + tap, after_index);
+    }
+    return {before.weights + after.weights, before.left + after.left, before.right + after.right};
+  }
+};
+
+// The head at `cursor` of two planes (one plane twice for a mono read), through the kernel stretched to its band limit. Every weight
+// counts toward the level, so a head near an end of the source fades as its taps run off it.
+void read_band_limited(
+  const dsp::SincKernel &kernel, const float *left_plane, const float *right_plane, double cursor, const GranularBandLimit &band, int64_t last,
+  float *pair) {
+  const int64_t centre = static_cast<int64_t>(cursor);
+  const float fraction = static_cast<float>(cursor - static_cast<double>(centre));
+  // The tap at the centre frame sits `fraction` frames from the position, the one after it `1 - fraction`.
+  const uint32_t before_index = static_cast<uint32_t>(fraction * band.index_scale);
+  const uint32_t after_index = static_cast<uint32_t>((1.0F - fraction) * band.index_scale);
+  const bool inside = centre - band.reach + 1 >= 0 && centre + band.reach <= last;
+  const auto sum = [&](const auto &taps) { return taps.sum(centre, band, before_index, after_index); };
+  const bool stereo = left_plane != right_plane;
+  const TapSums sums = inside
+    ? (stereo ? sum(Taps<false, true>{kernel.table, left_plane, right_plane, last}) : sum(Taps<false, false>{kernel.table, left_plane, right_plane, last}))
+    : (stereo ? sum(Taps<true, true>{kernel.table, left_plane, right_plane, last}) : sum(Taps<true, false>{kernel.table, left_plane, right_plane, last}));
+  const float scale_back = sums.weights > 1e-6F ? 1.0F / sums.weights : 0.0F;
+  pair[0] = sums.left * scale_back;
+  pair[1] = stereo ? sums.right * scale_back : pair[0];
+}
+
+void read_grain(const GrainSource &source, const GranularGrain &grain, float *output) {
+  const float *const left_plane = source.planes[0];
+  const float *const right_plane = source.channels > 1 ? source.planes[1] : left_plane;
+  float pair[2];
+  if (grain.split) {
+    for (uint32_t channel = 0; channel < 2; ++channel) {
+      const float *const plane = source.planes[channel];
+      if (grain.band[channel].reach > 0) {
+        read_band_limited(*source.kernel, plane, plane, grain.cursor[channel], grain.band[channel], source.last, pair);
+        output[channel] = pair[0];
+      } else {
+        output[channel] = read_hermite(plane, grain.cursor[channel], source.last);
+      }
+    }
+    return;
+  }
+  if (grain.band[0].reach > 0) {
+    read_band_limited(*source.kernel, left_plane, right_plane, grain.cursor[0], grain.band[0], source.last, output);
+    return;
+  }
+  output[0] = read_hermite(left_plane, grain.cursor[0], source.last);
+  output[1] = source.channels > 1 ? read_hermite(right_plane, grain.cursor[0], source.last) : output[0];
 }
 }  // namespace
 
@@ -714,6 +875,8 @@ void render_sample_instrument_frame(
 // and a grain must never play louder than the source, so the floor of 0.5 keeps that gain at 1 (0 dB) at most: boosting a
 // sparse cloud would clip a loud sample.
 constexpr float kGranularMinimumCloudPower = 0.5F;
+// The shortest period a jittered onset may draw, in periods of the density.
+constexpr float kGranularMinimumPeriod = 0.02F;
 constexpr float kDecibelsToOctaves = 0.16609640474F;
 
 void render_granular_instrument_frame(
@@ -729,7 +892,9 @@ void render_granular_instrument_frame(
   AssetSlot *asset = find_asset(&core, state.asset);
   if (asset == nullptr) return;
   const EnvelopeFrames envelope = envelope_frames(state.amp_attack_ms, state.amp_decay_ms, state.amp_release_ms, core.config.sample_rate_hz);
-  const double interval = std::fmax(1.0, static_cast<double>(core.config.sample_rate_hz) / state.density_hz);
+  const double onset_advance = static_cast<double>(state.density_hz) / core.config.sample_rate_hz;
+  const double scan_advance = state.scan != 0
+    ? static_cast<double>(state.scan_speed) * asset->sample_rate_hz / core.config.sample_rate_hz : 0.0;
   std::array<float, kMaximumInstrumentVoices> voice_gain{};
   bool sounding = false;
   for (uint32_t index = 0; index < voice_gain.size(); ++index) {
@@ -742,33 +907,43 @@ void render_granular_instrument_frame(
     }
     sounding = true;
     voice_gain[index] = voice.amp_level * (1.0F - state.velocity_to_volume + state.velocity_to_volume * voice.velocity);
-    if (voice.next_frame <= 0.0) {
+    // The density is read every frame, so a change moves the next onset at once; the threshold is the period the jitter drew for it.
+    voice.onset_phase += onset_advance;
+    if (voice.onset_phase >= voice.onset_threshold) {
       spawn_granular_grain(core, instrument, *asset, index);
-      voice.next_frame += interval;
+      voice.onset_phase -= voice.onset_threshold;
+      voice.onset_threshold = std::fmax(kGranularMinimumPeriod, 1.0F + state.jitter * (next_granular_random(instrument) * 2.0F - 1.0F));
     }
-    voice.next_frame -= 1.0;
+    voice.scan_frames += scan_advance;
   }
   if (!sounding) return;
   float left = 0.0F;
   float right = 0.0F;
+  const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
+  const GrainSource source{
+    .planes = {asset->planes[0], asset->planes[right_channel]},
+    .channels = asset->channel_count > 1 ? 2U : 1U,
+    .last = static_cast<int64_t>(asset->frame_count) - 1,
+    .kernel = &core.sinc_kernels.granular,
+  };
+  const auto &window = core.granular_windows.tables[state.window_shape];
   for (uint32_t index = 0; index < state.max_grains; ++index) {
     GranularGrain &grain = instrument.grains[index];
     if (!grain.active) continue;
-    const int64_t base = static_cast<int64_t>(std::floor(grain.cursor));
-    if (base < 0 || static_cast<uint64_t>(base + 1) >= asset->frame_count || grain.age >= grain.length) {
+    if (grain.age >= grain.length) {
       grain = {};
       continue;
     }
-    const uint32_t frame = static_cast<uint32_t>(base);
-    const float fraction = static_cast<float>(grain.cursor - base);
-    const float source_left = asset->planes[0][frame] + (asset->planes[0][frame + 1] - asset->planes[0][frame]) * fraction;
-    const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
-    const float source_right = asset->planes[right_channel][frame]
-      + (asset->planes[right_channel][frame + 1] - asset->planes[right_channel][frame]) * fraction;
-    const float gain = granular_window(state.window_shape, static_cast<float>(grain.age) / std::max(1U, grain.length - 1)) * voice_gain[grain.voice];
-    left += source_left * gain * grain.pan_left;
-    right += source_right * gain * grain.pan_right;
-    grain.cursor += grain.step;
+    float sample[2];
+    read_grain(source, grain, sample);
+    const float gain = dsp::read_granular_window(window, static_cast<float>(grain.age) * grain.window_step) * voice_gain[grain.voice];
+    left += sample[0] * gain * grain.gain_left;
+    right += sample[1] * gain * grain.gain_right;
+    const double last = static_cast<double>(source.last);
+    for (size_t head = 0; head < (grain.split ? 2U : 1U); ++head) {
+      grain.cursor[head] += grain.step[head];
+      fold_head(grain.cursor[head], grain.step[head], last);
+    }
     ++grain.age;
   }
   const float overlap = std::fmin(state.density_hz * state.grain_size_ms * 0.001F, static_cast<float>(state.max_grains));

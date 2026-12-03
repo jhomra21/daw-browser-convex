@@ -22,6 +22,7 @@ inline constexpr uint32_t kSincPhases = 512;
 inline constexpr float kSincMaxStretch = 4.0F;
 inline constexpr uint32_t kSincGoodHalfWidth = 8;
 inline constexpr uint32_t kSincBestHalfWidth = 16;
+inline constexpr uint32_t kSincGranularHalfWidth = 8;
 inline constexpr uint32_t kSincMaxTaps = 2 * kSincBestHalfWidth * static_cast<uint32_t>(kSincMaxStretch);
 
 struct SincKernel {
@@ -32,8 +33,13 @@ struct SincKernel {
 
 struct SincKernels {
   std::unique_ptr<float[]> storage;
+  // The granular kernel's table is pairs: an entry, and what the weight rises by over 1/65536 of an entry to the next, so a weight
+  // between two entries is one multiply and add. Its Kaiser beta of 6.6 clears the harness's alias row (15 kHz, 12 semitones up) and
+  // its 2 kHz interpolation row at +7 semitones; the Good beta of 6.2 misses the second.
+  std::unique_ptr<float[]> granular_pairs;
   SincKernel good;
   SincKernel best;
+  SincKernel granular;
 };
 
 inline double bessel_i0(double x) {
@@ -50,8 +56,12 @@ inline double bessel_i0(double x) {
 inline bool build_sinc_kernels(SincKernels &kernels) {
   constexpr uint32_t kGoodSize = kSincGoodHalfWidth * kSincPhases + 2;
   constexpr uint32_t kBestSize = kSincBestHalfWidth * kSincPhases + 2;
+  // Zeros for one source frame past the half-width: a stretched read walks its last tap up to that far beyond it.
+  constexpr uint32_t kGranularEntries = (kSincGranularHalfWidth + 1) * kSincPhases + 1;
   kernels.storage.reset(new (std::nothrow) float[kGoodSize + kBestSize]);
-  if (kernels.storage == nullptr) return false;
+  kernels.granular_pairs.reset(new (std::nothrow) float[2 * kGranularEntries]);
+  const std::unique_ptr<float[]> granular_plain(new (std::nothrow) float[kGranularEntries + 1]());
+  if (kernels.storage == nullptr || kernels.granular_pairs == nullptr || granular_plain == nullptr) return false;
   const auto fill = [](float *table, uint32_t half_width, double beta) {
     const double normaliser = bessel_i0(beta);
     for (uint32_t index = 0; index < half_width * kSincPhases; ++index) {
@@ -65,6 +75,12 @@ inline bool build_sinc_kernels(SincKernels &kernels) {
   // Beta sets the stopband: 16 taps reach -64 dB at the passband's 18 kHz edge, 32 taps -91 dB.
   fill(kernels.storage.get(), kSincGoodHalfWidth, 6.2);
   fill(kernels.storage.get() + kGoodSize, kSincBestHalfWidth, 9.0);
+  fill(granular_plain.get(), kSincGranularHalfWidth, 6.6);
+  for (uint32_t entry = 0; entry < kGranularEntries; ++entry) {
+    kernels.granular_pairs[2 * entry] = granular_plain[entry];
+    kernels.granular_pairs[2 * entry + 1] = (granular_plain[entry + 1] - granular_plain[entry]) * (1.0F / 65536.0F);
+  }
+  kernels.granular = {kSincGranularHalfWidth, kernels.granular_pairs.get()};
   kernels.good = {kSincGoodHalfWidth, kernels.storage.get()};
   kernels.best = {kSincBestHalfWidth, kernels.storage.get() + kGoodSize};
   return true;

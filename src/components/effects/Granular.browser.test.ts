@@ -10,7 +10,7 @@ const artifacts = new URL('../../../acceptance-reports/instruments-research-2026
 // - a knob writes more than once for one gesture, or lands short of its limit;
 // - the panel shows a value other than the one the params hold;
 // - the row overflows the device, knobs overlap, or a label is clipped.
-test('the Granular panel writes Volume, Attack, Release, Key and Vel>Vol and fits the device', async () => {
+test('the Granular panel writes Volume, Attack, Release, Key, Vel>Vol, Jitter and Scan controls and fits the device', async () => {
   await mkdir(artifacts, { recursive: true })
 
   const results = await runBrowserFixture(new URL('./Granular.browser-runtime.tsx', import.meta.url), {
@@ -20,5 +20,5 @@ test('the Granular panel writes Volume, Attack, Release, Key and Vel>Vol and fit
   })
 
   expect(Object.entries(results).filter(([, passed]) => !passed)).toEqual([])
-  expect(Object.keys(results).length).toBe(8)
+  expect(Object.keys(results).length).toBe(13)
 }, 180_000)

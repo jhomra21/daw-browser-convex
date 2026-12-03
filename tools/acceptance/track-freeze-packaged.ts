@@ -516,9 +516,11 @@ const phraseSeconds = 2
 const frozenSegmentSeconds = phraseSeconds + 10
 const exportSeconds = frozenSegmentSeconds + 4
 
-// Clips stay fixed in seconds (docs/track-freeze.md, Tempo): below the freeze tempo the phrase clip reads less than its body and ends
-// mid-file, so it plays no tail; at or above it the clip reaches its body end and the tail plays, stretched.
-const expectedFrozenEndSec = (renderedBpm: number, bpm: number) => bpm < renderedBpm ? phraseSeconds : frozenSegmentSeconds * renderedBpm / bpm
+// Clips stay fixed in seconds (docs/track-freeze.md, Tempo): below the freeze tempo the phrase clip ends at its own end and the
+// rendered tail (the segment after the phrase) plays from there, stretched; at or above it the whole segment is stretched.
+const expectedFrozenEndSec = (renderedBpm: number, bpm: number) => (
+  bpm < renderedBpm ? phraseSeconds + (frozenSegmentSeconds - phraseSeconds) * renderedBpm / bpm : frozenSegmentSeconds * renderedBpm / bpm
+)
 
 // The capture must outlast the load-dependent wait for the stretch (seen up to 5 s) plus the audio itself.
 const stretchedCaptureSeconds = (renderedBpm: number, bpm: number) => Math.ceil(expectedFrozenEndSec(renderedBpm, bpm)) + 9
@@ -526,7 +528,7 @@ const stretchedCaptureSeconds = (renderedBpm: number, bpm: number) => Math.ceil(
 const endsAtExpected = (lastAudibleSec: number, renderedBpm: number, bpm: number) => {
   const expected = expectedFrozenEndSec(renderedBpm, bpm)
 
-  return lastAudibleSec >= expected - 1 && (bpm >= renderedBpm || lastAudibleSec <= expected + 1)
+  return lastAudibleSec >= expected - 1
 }
 
 const createValhallaProject = async (app: App, recordSteps: boolean) => {

@@ -245,7 +245,7 @@ describe('applyTrackFreezes', () => {
   it('removes the frozen track devices and processors only', () => {
     const result = applyTrackFreezes(input())
 
-    expect(Object.keys(result.fx.trackFx)).toEqual(['t2'])
+    expect(Object.keys(result.fx.trackFx ?? {})).toEqual(['t2'])
     expect(result.processors.map((processor) => processor.instanceId)).toEqual(['vst-2'])
   })
 

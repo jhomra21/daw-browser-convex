@@ -118,8 +118,9 @@ export const deriveFrozenTrackClips = (track: Track, freeze: TrackFreeze, bpm: n
   })
 }
 
-type FreezeSubstitutionInput<Processor extends { targetId: string }> = {
-  tracks: readonly Track[]
+// Runtime tracks carry decoded buffers; a frozen track's derived clips carry none, so the track type passes through.
+type FreezeSubstitutionInput<Processor extends { targetId: string }, TTrack extends Track<AudioBuffer | null>> = {
+  tracks: readonly TTrack[]
   fx: ExportFx
   automationEnvelopes: readonly AutomationEnvelope[]
   sidechainRoutes: readonly ExternalSidechainRoute[]
@@ -128,16 +129,16 @@ type FreezeSubstitutionInput<Processor extends { targetId: string }> = {
   bpm: number
 }
 
-type FreezeSubstitution<Processor extends { targetId: string }> = Omit<FreezeSubstitutionInput<Processor>, 'freezes' | 'bpm'>
+type FreezeSubstitution<Processor extends { targetId: string }, TTrack extends Track<AudioBuffer | null>> = Omit<FreezeSubstitutionInput<Processor, TTrack>, 'freezes' | 'bpm'>
 
 /**
  * Replaces every frozen track by an audio track of derived clips. The mixer fields (volume, mute, solo,
  * sends, output, group) and volume automation stay live; devices, device automation, processors and
  * sidechain routes that target the track go away. Sidechain routes sourced from the track stay.
  */
-export const applyTrackFreezes = <Processor extends { targetId: string }>(
-  input: FreezeSubstitutionInput<Processor>,
-): FreezeSubstitution<Processor> => {
+export const applyTrackFreezes = <Processor extends { targetId: string }, TTrack extends Track<AudioBuffer | null>>(
+  input: FreezeSubstitutionInput<Processor, TTrack>,
+): FreezeSubstitution<Processor, TTrack> => {
   const freezeByTrackId = new Map(input.freezes.map((freeze) => [freeze.trackId, freeze]))
   const frozenIds = new Set(input.tracks.flatMap((track) => freezeByTrackId.has(track.id) ? [track.id] : []))
 

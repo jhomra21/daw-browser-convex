@@ -17,6 +17,7 @@ import type { EffectsPanelExportSnapshot } from "~/components/timeline/create-ef
 import { flushMidiProjectWrites, projectMidiProjectTracks } from "~/lib/midi/editor-persistence"
 import type { NativeExternalAttachmentPlan } from "@daw-browser/plugin-host-protocol"
 import type { NativeOfflinePcmRenderer } from "~/lib/export/desktop-native-offline-pcm-renderer"
+import { applyTrackFreezes } from "~/lib/freeze/apply-track-freezes"
 import { snapshotAutomationPatches, snapshotExportSettings, snapshotSidechainRoutes, snapshotTimelineTracks } from "~/lib/export/timeline-export-snapshot"
 import { preflightExportResources } from "~/lib/export/export-resource-preflight"
 import { getLocalProject } from "~/lib/local-project-db"
@@ -293,21 +294,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
       throw new Error("Project changed while preparing export.")
     }
 
-    const snapshotClips = new Map<string, RuntimeTrack["clips"][number]>()
-    const capturedTracks = snapshotTimelineTracks(tracks)
-
-    for (const track of capturedTracks) {
-      for (const clip of track.clips) snapshotClips.set(clip.id, clip)
-    }
-
-    preflightExportResources({
-      tracks: capturedTracks,
-      range: settings.range,
-      formats: settings.formats,
-      render: settings.render,
-      encoding: settings.encoding,
-      stemCount: 1,
-    })
+    const liveTracks = snapshotTimelineTracks(tracks)
     const effectsSnapshot = dependencies.getEffectsExportSnapshot()
 
     if (effectsSnapshot) {
@@ -342,10 +329,39 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
       cloudRows,
       effectsProjection,
       automationPatches,
+      frozenTrackIds: new Set(liveTracks.flatMap((track) => track.freeze ? [track.id] : [])),
     }))
 
     const hydratedRenderStateSnapshot = effectsSnapshot?.hydrateInstrumentBuffers?.(renderStateSnapshot) ?? renderStateSnapshot
     preparedScope = createPreparedScope(hydratedRenderStateSnapshot)
+
+    // A frozen track exports its freeze file in place of its devices, as it plays.
+    const frozen = applyTrackFreezes({
+      tracks: liveTracks,
+      fx: hydratedRenderStateSnapshot.fx,
+      automationEnvelopes: hydratedRenderStateSnapshot.automationEnvelopes,
+      sidechainRoutes,
+      processors: [],
+      freezes: liveTracks.flatMap((track) => track.freeze ? [track.freeze] : []),
+      bpm,
+    })
+
+    const capturedTracks = [...frozen.tracks]
+    const frozenRenderState = { ...hydratedRenderStateSnapshot, fx: frozen.fx, automationEnvelopes: frozen.automationEnvelopes }
+    const snapshotClips = new Map<string, RuntimeTrack["clips"][number]>()
+
+    for (const track of capturedTracks) {
+      for (const clip of track.clips) snapshotClips.set(clip.id, clip)
+    }
+
+    preflightExportResources({
+      tracks: capturedTracks,
+      range: settings.range,
+      formats: settings.formats,
+      render: settings.render,
+      encoding: settings.encoding,
+      stemCount: 1,
+    })
 
     const localProject = projectId
       ? isLocalId("project", projectId) || await traceExportPreparation(
@@ -360,10 +376,10 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
         projectId: projectId ?? "",
         localProject,
         tracks: capturedTracks,
-        renderState: hydratedRenderStateSnapshot,
+        renderState: frozenRenderState,
         bpm,
         timeSignature,
-        sidechainRoutes,
+        sidechainRoutes: frozen.sidechainRoutes,
       }))
       : undefined
 
@@ -387,14 +403,14 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
         masterVolume,
         projectId,
         userId,
-        sidechainRoutes,
+        sidechainRoutes: [...frozen.sidechainRoutes],
         renderStateSnapshot: nativeExternalAttachments
           ? {
-            ...hydratedRenderStateSnapshot,
+            ...frozenRenderState,
             nativeExternalAttachments: nativeExternalAttachments.plan,
             capturedVstStates: nativeExternalAttachments.capturedVstStates ? nativeExternalAttachments.capturedVstStates : undefined,
           }
-          : hydratedRenderStateSnapshot,
+          : frozenRenderState,
         snapshotClips,
       },
     }

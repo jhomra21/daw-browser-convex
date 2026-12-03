@@ -3,6 +3,8 @@ import type { Accessor } from "solid-js"
 import type { ExternalSidechainRoute, Track } from "@daw-browser/timeline-core/types"
 import { isLocalId } from "@daw-browser/shared"
 import { browserVst3Tracks } from "~/lib/browser-vst3-tracks"
+import { applyTrackFreezes } from "~/lib/freeze/apply-track-freezes"
+import { missingFrozenTrackIds, silenceTracks } from "~/lib/freeze/frozen-audio-availability"
 import {
   awaitCompileInstruments,
   compileEffectsProjection,
@@ -107,7 +109,19 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
       const hydratedRenderState = instrumentReadiness?.hydrateInstrumentBuffers(renderState)
         ?? effects?.hydrateInstrumentBuffers?.(renderState) ?? renderState;
 
-      const { silenced } = browserVst3Tracks(snapshotTracks, browserSession && persistedProcessors ? await persistedProcessors : []);
+      // A frozen track plays its freeze file in place of its devices: everything below sees an audio track without them.
+      const frozen = applyTrackFreezes({
+        tracks: snapshotTracks,
+        fx: hydratedRenderState.fx,
+        automationEnvelopes: hydratedRenderState.automationEnvelopes,
+        sidechainRoutes: snapshotSidechains,
+        processors: persistedProcessors ? await persistedProcessors : [],
+        freezes: snapshotTracks.flatMap((track) => track.freeze ? [track.freeze] : []),
+        bpm: snapshotBpm,
+      });
+
+      const playbackTracks = silenceTracks(frozen.tracks, await missingFrozenTrackIds(compiledProjectId, snapshotTracks));
+      const { silenced } = browserVst3Tracks(playbackTracks, browserSession ? frozen.processors : []);
 
       const result = compileLivePlaybackSnapshot({
         revision: playbackRevision(),
@@ -115,14 +129,14 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
         bpm: snapshotBpm,
         timeSignature: snapshotTimeSignature,
         transport,
-        tracks: snapshotTracks.filter((track) => !silenced.has(track.id)),
-        renderState: { ...hydratedRenderState, fx: overlayHeldInstruments(hydratedRenderState.fx, heldValues()) },
-        sidechainRoutes: snapshotSidechains.filter((route) => !silenced.has(route.sourceTrackId) && !silenced.has(route.targetTrackId)),
+        tracks: playbackTracks.filter((track) => !silenced.has(track.id)),
+        renderState: { ...hydratedRenderState, fx: overlayHeldInstruments(frozen.fx, heldValues()), automationEnvelopes: frozen.automationEnvelopes },
+        sidechainRoutes: frozen.sidechainRoutes.filter((route) => !silenced.has(route.sourceTrackId) && !silenced.has(route.targetTrackId)),
       });
 
       if (!result.supported || !persistedProcessors || browserSession) return result;
 
-      const liveProcessors = (await persistedProcessors)
+      const liveProcessors = frozen.processors
         .filter((processor) => !processor.bypassed && processor.health.state !== "degraded");
 
       const processors = await resolveNativeLivePlaybackProcessors({

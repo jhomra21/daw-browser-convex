@@ -13,6 +13,7 @@ import GridOverlay from "~/components/timeline/GridOverlay";
 import TimelineRuler from "~/components/timeline/TimelineRuler";
 import ArrangementOverview from "~/components/timeline/ArrangementOverview";
 import TrackLane from "~/components/timeline/TrackLane";
+import { createFrozenTrackStatus } from "~/components/timeline/create-frozen-track-status";
 import type { ClipContextMenuActions } from "~/components/timeline/ClipComponent";
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver";
 import type { RecordingTargetLock } from "~/lib/track-recording-target";
@@ -265,6 +266,7 @@ export default function TimelineWorkspace(props: Props) {
   )));
 
   const trackById = createMemo(() => props.trackLookup.trackById);
+  const frozenTracks = createFrozenTrackStatus({ projectId: () => props.automation.projectId, tracks: () => props.tracks, bpm: () => props.bpm });
 
   const visibleTracks = createMemo(() =>
     [
@@ -772,6 +774,7 @@ export default function TimelineWorkspace(props: Props) {
           subscribeMasterLevels: props.sidebar.subscribeMasterLevels,
           onTrackClick: props.sidebar.onTrackClick,
           browserVst3Tracks: props.sidebar.browserVst3Tracks,
+          frozenTracks,
           canWriteTrackRouting: props.sidebar.canWriteTrackRouting,
           onTrackSendsChange: props.sidebar.onTrackSendsChange,
           onTrackOutputTargetChange:

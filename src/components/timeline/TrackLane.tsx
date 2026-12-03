@@ -5,6 +5,7 @@ import { createClipVisualColors, resolveClipColor } from '~/lib/clip-color'
 import { clipRangeOverlap, type TimelineRangeSelection } from '~/lib/timeline-range-selection'
 import ClipComponent, { type ClipContextMenuActions } from './ClipComponent'
 import AutomationLane from './automation-lane'
+import { FrozenLaneOverlay } from './FrozenLaneOverlay'
 import { createAutomationTarget, type AutomationEnvelope, type AutomationParameterSelection } from '@daw-browser/shared'
 import TimelineContextMenu, { type TimelineContextMenuItem } from './context-menu/timeline-context-menu'
 import type { GroupClipOverviewSegment, TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
@@ -123,6 +124,7 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
   const laneContainer = () => (
     <div
       data-timeline-track-lane={props.track.id}
+      data-frozen-lane={props.track.freeze ? '' : undefined}
       class={["absolute left-0 right-0 overflow-hidden bg-timeline-background", { 'bg-green-500/10': props.isDropTarget?.() }]}
       style={{ top: `${props.layout.topPx}px`, height: `${props.layout.heightPx}px` }}
       onContextMenu={(event) => {
@@ -148,6 +150,7 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
           <Show when={props.recordingTargetLock.state() === 'finishing'}> · {RECORDING_TARGET_FINISHING}</Show>
         </span>
       </Show>
+      <FrozenLaneOverlay track={props.track} bpm={props.bpm} clipLaneHeightPx={props.layout.clipLaneHeightPx} timeToX={props.timeToX} />
       {props.automation.visible && props.layout.automationHeightPx > 0 ? (
         <div
           data-timeline-automation-surface="true"

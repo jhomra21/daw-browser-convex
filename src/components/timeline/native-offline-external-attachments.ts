@@ -15,8 +15,11 @@ export const createNativeOfflineExternalAttachments = (
   return async ({ projectId: capturedProjectId, localProject, tracks, renderState, bpm, timeSignature, sidechainRoutes }) => {
     if (!capturedProjectId || !localProject) return undefined
 
+    // A frozen track renders from its freeze file: its plug-ins are not attached.
+    const frozenTrackIds = new Set(tracks.flatMap((track) => track.freeze ? [track.id] : []))
+
     const processors = (await listLocalExternalProcessors(capturedProjectId))
-      .filter((processor) => !processor.bypassed)
+      .filter((processor) => !processor.bypassed && !frozenTrackIds.has(processor.targetId))
 
     if (processors.length === 0) return undefined
 

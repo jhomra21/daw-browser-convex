@@ -2,6 +2,7 @@ import type { AudioSourceKind, AudioSourceMetadata } from '~/lib/audio-source'
 import type { ArpeggiatorParams, AudioEffectKind, AudioEffectParamsByKind, AutomationEnvelope, ProjectMidiMapping, SynthParams, TrackInstrumentParams } from '@daw-browser/shared'
 import type { AudioWarp, Track, TrackChannelRole, TrackKind, TrackSend } from '@daw-browser/timeline-core/types'
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
+import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { MidiEditorNote } from '~/lib/midi-editor-grid'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
 
@@ -164,6 +165,13 @@ export type MidiMappingHistoryEntry = {
   type: 'midi-mapping-change'
   projectId: string
   data: { before: ProjectMidiMapping | null; after: ProjectMidiMapping | null }
+}
+
+// One freeze or unfreeze of a track. The record is stored whole so a replay needs no render.
+export type TrackFreezeHistoryEntry = {
+  type: 'track-freeze-change'
+  projectId: string
+  data: { trackRef: TrackRef; before: TrackFreeze | null; after: TrackFreeze | null }
 }
 
 export type HistoryEntry =
@@ -395,6 +403,7 @@ export type HistoryEntry =
   | AutomationEnvelopeHistoryEntry
   | EffectParamsHistoryEntry
   | MidiMappingHistoryEntry
+  | TrackFreezeHistoryEntry
 
 export type MergeKey = string
 

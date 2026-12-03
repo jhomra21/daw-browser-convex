@@ -25,6 +25,7 @@ import { createLocalProjectEntityRow, openLocalProjectDb } from '~/lib/local-pro
 import { listLocalEffects } from '~/lib/local-effects'
 import { notifyLocalProjectChanged } from '~/lib/local-project-changes'
 import { AUTOMATION_ROW_KIND } from '~/lib/local-project-rows'
+import { assertLocalAutomationDeleteEditable, assertLocalAutomationEditable } from '~/lib/freeze/local-frozen-edit-guard'
 
 const normalizeLocalAutomationPoint = (value: JsonValue): AutomationPoint | null => {
   if (
@@ -184,6 +185,8 @@ export const setLocalAutomationEnvelope = async (
     throw new Error('Automation parameter ownership does not match its target.')
   }
 
+  await assertLocalAutomationEditable(projectId, envelope.target, envelope.parameterId)
+
   const db = await openLocalProjectDb(projectId)
   const tx = db.transaction('entities', 'readwrite')
   // The caller's points are already in current units; the stamp keeps the read-side migration from rescaling them.
@@ -206,6 +209,7 @@ export const deleteLocalAutomationEnvelope = async (
   projectId: string,
   targetKey: string,
 ): Promise<void> => {
+  await assertLocalAutomationDeleteEditable(projectId, targetKey)
   const db = await openLocalProjectDb(projectId)
   await db.delete('entities', [AUTOMATION_ROW_KIND, targetKey])
   notifyLocalProjectChanged(projectId)

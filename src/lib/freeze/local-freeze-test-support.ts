@@ -50,13 +50,14 @@ export const seedFrozenProject = async () => {
 }
 
 // The outcome of one write as the report records it: 'accepted' or the reason it was refused.
-export const attempt = async (write: () => Promise<unknown>) => {
+export const attempt = async (write: () => Promise<object | null | void>) => {
   try {
     await write()
 
     return 'accepted'
   } catch (error) {
     if (error instanceof FrozenEditRefusedError) return error.reason
+
     throw error
   }
 }

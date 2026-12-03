@@ -22,7 +22,7 @@ export type FrozenEdit =
   | { kind: 'clip-create'; freezeSourceClipKey?: string }
   | { kind: 'clip-delete' }
   | { kind: 'clip-cosmetic' }
-  | { kind: 'clip-setting'; setting: 'gain' | 'fades' | 'warp' | 'midi-notes' }
+  | { kind: 'clip-setting'; setting: 'gain' | 'fades' | 'warp' | 'midi-notes' | 'source' }
   | { kind: 'device' }
   | { kind: 'mixer' }
 

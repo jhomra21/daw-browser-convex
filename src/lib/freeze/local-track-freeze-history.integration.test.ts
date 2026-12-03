@@ -15,7 +15,7 @@
 // - the cloud backup validator rejects a freeze asset                              -> projectManifestValidator accepts kind 'freeze'
 import 'fake-indexeddb/auto'
 import { afterAll, expect, test } from 'bun:test'
-import { parseProjectManifest } from '@daw-browser/shared'
+import { parseJsonValue, parseProjectManifest, type JsonValue } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { projectManifestValidator } from '../../../convex/validators'
 import { convexApi, convexClient } from '~/lib/convex'
@@ -25,10 +25,12 @@ import { createRestoredProjectEntry, buildProjectManifest } from '~/lib/project-
 import { buildTrackFreezeHistoryEntry } from '~/lib/undo/builders'
 import { execRedo, execUndo, type Deps } from '~/lib/undo/exec'
 import { isHistoryEntryValue } from '~/lib/undo/history-entry-format'
+import type { HistoryEntry } from '~/lib/undo/types'
 import { attempt, createScenarioReport, seedFrozenProject } from './local-freeze-test-support'
 import { listLocalTrackFreezes } from './local-track-freeze-store'
 
 const report = createScenarioReport('history-and-backup')
+
 afterAll(report.write)
 
 const noop = () => {}
@@ -67,6 +69,21 @@ const depsFor = (projectId: string, tracks: Track[], entries: Deps['getHistoryEn
 })
 
 const runtimeTrack = (id: string, historyRef: string): Track => ({ id, historyRef, name: id, volume: 0.8, clips: [], kind: 'instrument', channelRole: 'track', sends: [] })
+
+const sampleFreeze = {
+  version: 1 as const,
+  id: 'freeze-1',
+  trackId: 'track-1',
+  renderedBpm: 120,
+  renderedWith: { runtime: 'browser' as const, timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 1, maximumSec: 10 } },
+  segments: [{ id: 'seg-1', assetKey: 'asset:one', startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 as const }],
+  windows: [{ id: 'w1', segmentId: 'seg-1', contentOriginFileSec: 2, bodyEndFileSec: 6, tailEndFileSec: 9 }],
+  clipWindowIds: { 'clip-1': 'w1' },
+  lockedInputsFingerprint: 'locked',
+  clipsFingerprintAtFreeze: 'clips',
+  vst3: [],
+  createdAt: 1,
+}
 
 test('undo and redo of a freeze, and of an unfreeze, restore the exact record', async () => {
   const seeded = await seedFrozenProject()
@@ -109,30 +126,20 @@ test('an entry finds its track by ref after the track id changes, and refuses a 
 
 test('a persisted freeze entry with a bad record or without a change is not valid', () => {
   const seeded = { projectId: 'project:history', trackRef: 'track-1' }
-  const good = buildTrackFreezeHistoryEntry({ ...seeded, before: null, after: { ...freezeShape } })
-  const parse = (entry: unknown) => isHistoryEntryValue(JSON.parse(JSON.stringify(entry)), false, 1)
+  const good = buildTrackFreezeHistoryEntry({ ...seeded, before: null, after: { ...sampleFreeze } })
+
+  const parse = (entry: HistoryEntry | { data: JsonValue }) => {
+    const value = parseJsonValue(JSON.parse(JSON.stringify(entry)))
+
+    return value !== undefined && isHistoryEntryValue(value, false, 1)
+  }
 
   expect(parse(good)).toBe(true)
   expect(parse(buildTrackFreezeHistoryEntry({ ...seeded, before: null, after: null }))).toBe(false)
-  expect(parse({ ...good, data: { ...good.data, after: { ...freezeShape, windows: 'none' } } })).toBe(false)
-  expect(parse({ ...good, data: { trackRef: 7, before: null, after: freezeShape } })).toBe(false)
+  expect(parse({ ...good, data: { ...good.data, after: { ...sampleFreeze, windows: 'none' } } })).toBe(false)
+  expect(parse({ ...good, data: { trackRef: 7, before: null, after: sampleFreeze } })).toBe(false)
   report.record('history/format-validation', 'refused')
 })
-
-const freezeShape = {
-  version: 1 as const,
-  id: 'freeze-1',
-  trackId: 'track-1',
-  renderedBpm: 120,
-  renderedWith: { runtime: 'browser' as const, timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 1, maximumSec: 10 } },
-  segments: [{ id: 'seg-1', assetKey: 'asset:one', startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 as const }],
-  windows: [{ id: 'w1', segmentId: 'seg-1', contentOriginFileSec: 2, bodyEndFileSec: 6, tailEndFileSec: 9 }],
-  clipWindowIds: { 'clip-1': 'w1' },
-  lockedInputsFingerprint: 'locked',
-  clipsFingerprintAtFreeze: 'clips',
-  vst3: [],
-  createdAt: 1,
-}
 
 const restoreInto = async (json: string) => {
   const manifest = parseProjectManifest(json)
@@ -179,6 +186,6 @@ test('a backup without freezes and one with a corrupt record both restore', asyn
 
 test('the cloud backup validator accepts a freeze asset', () => {
   const assets = projectManifestValidator.fields.assets
-  expect(JSON.stringify(assets.json)).toContain('"freeze"')
+  expect(assets.element.fields.sourceKind.members.map((member) => member.value)).toContain('freeze')
   report.record('backup/convex-validator', 'accepted')
 })

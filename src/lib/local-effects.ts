@@ -1,6 +1,7 @@
 import { createLocalProjectEntityRow, openLocalProjectDb, type LocalProjectEntityRow, type LocalProjectStoredValue } from '~/lib/local-project-db'
 import { notifyLocalProjectChanged } from '~/lib/local-project-changes'
 import { AUTOMATION_ROW_KIND, EFFECT_ROW_KIND, SIDECHAIN_ROW_KIND } from '~/lib/local-project-rows'
+import { assertLocalTrackDevicesEditable } from '~/lib/freeze/local-frozen-edit-guard'
 import { INSTRUMENT_CONTRACTS, AUDIO_EFFECT_PARAMS_VERSIONING, effectRowParamsVersionStamp, migrateEffectRowParams, type AudioEffectParamsVersioning, audioEffectOrderItemId, audioEffectOrderItemKind, automationTargetMatchesEffectInstance, createAudioEffectInstanceId, createInstrumentInstanceId, isJsonNumber, isJsonObject, isJsonString, isSidechainCapableKind, type AudioEffectKind, type AudioEffectOrderItem, type JsonValue, type SynthParamsInput, type TrackInstrumentParams } from '@daw-browser/shared'
 import { readInstrumentParamsFromEffectRow } from '~/lib/effect-row-instrument-params'
 import { structuredCloneJsonValue } from '~/lib/structured-clone-json'
@@ -218,6 +219,8 @@ export const setLocalEffect = async <TParams>(
   params: TParams,
   index?: number,
 ): Promise<{ row: LocalEffectRow<TParams>; sequence: number }> => {
+  await assertLocalTrackDevicesEditable(projectId, targetId)
+
   return withExternalProcessorProjectWriteLock(projectId, async () => {
     const existingRow = await getExactLocalEffect<TParams>(projectId, targetId, effect)
     const db = await openLocalProjectDb(projectId)
@@ -256,6 +259,8 @@ export const setLocalEffectInstance = async <TParams>(
     index?: number
   },
 ): Promise<{ row: LocalEffectRow<TParams>; sequence: number }> => {
+  await assertLocalTrackDevicesEditable(projectId, targetId)
+
   return withExternalProcessorProjectWriteLock(projectId, async () => {
     const instanceId = input.instanceId
     const db = await openLocalProjectDb(projectId)
@@ -290,6 +295,7 @@ export const deleteLocalEffect = async (
   targetId: string,
   effect: LocalEffectKind,
 ): Promise<void> => {
+  await assertLocalTrackDevicesEditable(projectId, targetId)
   await withExternalProcessorProjectWriteLock(projectId, async () => {
     const db = await openLocalProjectDb(projectId)
     const key: [string, string] = [EFFECT_ROW_KIND, localEffectRowId(targetId, effect)]
@@ -307,6 +313,8 @@ export const deleteLocalEffectInstance = async (
   effect: LocalEffectKind,
   instanceId?: string,
 ): Promise<void> => {
+  await assertLocalTrackDevicesEditable(projectId, targetId)
+
   if (!instanceId) {
     await deleteLocalEffect(projectId, targetId, effect)
 
@@ -428,6 +436,7 @@ export const reorderLocalMixedEffects = async (
   targetId: string,
   order: readonly MixedEffectOrderItem[],
 ): Promise<void> => {
+  await assertLocalTrackDevicesEditable(projectId, targetId)
   const db = await openLocalProjectDb(projectId)
 
   return withExternalProcessorProjectWriteLock(projectId, async () => {
@@ -567,6 +576,7 @@ export const restoreLocalTrackEffectChain = async (
     arp?: unknown
   },
 ): Promise<void> => {
+  await assertLocalTrackDevicesEditable(projectId, targetId)
   const audioIds = new Set<string>()
 
   for (const effect of input.audioEffects) {

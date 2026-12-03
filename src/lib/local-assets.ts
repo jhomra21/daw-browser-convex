@@ -12,10 +12,11 @@ import { sha256File } from '@daw-browser/audio-engine/media-pages'
 import { assetCloudIdMappingKey } from '~/lib/local-cloud-id-map'
 import { createLocalAssetId } from '@daw-browser/shared'
 import { notifyLocalProjectChanged } from '~/lib/local-project-changes'
+import { assertLocalAssetNotFrozen } from '~/lib/freeze/local-frozen-edit-guard'
 import { withLocalProjectAssetLock, withLocalStorageRootLock } from '~/lib/local-project-asset-lock'
 
 type LocalAssetMetadata = {
-  sourceKind?: 'upload' | 'url' | 'recording'
+  sourceKind?: 'upload' | 'url' | 'recording' | 'freeze'
   durationSec?: number
   sampleRate?: number
   channelCount?: number
@@ -414,6 +415,7 @@ const deleteLocalAssetUnlocked = async (
   projectId: string,
   assetId: string,
 ): Promise<void> => {
+  await assertLocalAssetNotFrozen(projectId, assetId)
   const row = await getLocalAsset(projectId, assetId)
   // Permission prompts must not stall other projects' root publications.
   const root = row ? await getWritableProjectRoot(projectId) : undefined

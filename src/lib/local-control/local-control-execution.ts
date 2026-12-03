@@ -6,6 +6,7 @@ import {
   type ControlActionV1,
   type RecoveryPayload,
 } from '@daw-browser/control'
+import { guardFrozenControlCommit } from '~/lib/freeze/local-control-freeze-guard'
 import {
   planControlRequestV1,
   rebaseRecoveryAutomationParameterIdV1,
@@ -960,6 +961,8 @@ export const executeLocalControlRequestInTransactionV1 = (
       project: { ...current.project, revision: context.snapshot.project.revision + 1 },
     }
 
+    const removedFreezeKeys = guardFrozenControlCommit(context.rows.entities, context.snapshot, finalSnapshot)
+
     const removedAssetIds = new Set(context.snapshot.assets
       .filter((asset) => !finalSnapshot.assets.some((entry) => entry.id === asset.id))
       .map((asset) => asset.id))
@@ -970,6 +973,7 @@ export const executeLocalControlRequestInTransactionV1 = (
       projectState: [...context.rows.projectState],
     }, finalSnapshot, Date.now(), assetFallbacks, removedAssetIds, new Set([
       ...removedCanonicalEntityKeys(context.snapshot, finalSnapshot),
+      ...removedFreezeKeys,
       ...Array.from(migratedLegacySynthIds, (id) => `effect:${id}`),
     ]), migratedLegacySynthIds, sampleUrlFallbacks, historyRefFallbacks, new Map(
       Array.from(restoredExternalEntities.values()).flatMap((row) => {

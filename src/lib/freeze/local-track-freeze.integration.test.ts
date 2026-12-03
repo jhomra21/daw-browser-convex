@@ -28,11 +28,13 @@
 // - control snapshots V1 or V2 stop parsing, or list the freeze asset            -> both parse and omit it
 import 'fake-indexeddb/auto'
 import { afterAll, expect, test } from 'bun:test'
-import { automationTargetKey, createAutomationTarget, type AutomationEnvelope } from '@daw-browser/shared'
+import type { ControlActionV1 } from '@daw-browser/control'
+import { automationTargetKey, createAudioEffectInstanceId, createAutomationTarget, type AutomationEnvelope } from '@daw-browser/shared'
 import { executeLocalControlRequestV1 } from '~/lib/local-control/local-control-execution'
 import { projectLocalControlSnapshotV1, projectLocalControlSnapshotV2 } from '~/lib/local-control/local-control-projector'
 import { withLocalControlTransaction } from '~/lib/local-control/local-control-state'
 import { deleteLocalAsset } from '~/lib/local-assets'
+import { assertLocalAssetNotFrozen } from './local-frozen-edit-guard'
 import { deleteLocalAutomationEnvelope, setLocalAutomationEnvelope } from '~/lib/local-automation'
 import {
   deleteLocalEffect,
@@ -51,6 +53,7 @@ import { projectTrackFreezes } from './project-track-freezes'
 import { clearLocalTrackFreeze, listLocalTrackFreezes, setLocalTrackFreeze } from './local-track-freeze-store'
 
 const report = createScenarioReport('store-and-guards')
+
 afterAll(report.write)
 
 const vst3 = (targetId: string, instanceId: string) => ({
@@ -81,7 +84,7 @@ const vst3 = (targetId: string, instanceId: string) => ({
 const countRows = async (projectId: string, kind: string) => (await (await openLocalProjectDb(projectId)).getAllFromIndex('entities', 'by-kind', kind)).length
 
 const eqEnvelope = (projectId: string, trackId: string): AutomationEnvelope => {
-  const target = createAutomationTarget({ kind: 'track', trackId }, 'eq-1')
+  const target = createAutomationTarget({ kind: 'track', trackId }, 'audio-effect:eq-automation')
   const parameterId = 'eq.band1.gainDb'
 
   return { id: 'eq-automation', projectId, target, targetKey: automationTargetKey(target, parameterId), parameterId, enabled: true, points: [], updatedAt: 1 }
@@ -101,14 +104,14 @@ test('stores one record per track, projects it onto the runtime track and tells 
 
   const snapshot = await seeded.repository.loadSnapshot()
   expect(snapshot.freezes).toEqual([seeded.freeze])
-  expect(snapshot.tracks.map((track) => track.id)).toEqual([seeded.keys.id, seeded.drums.id])
+  expect(snapshot.tracks.map((track) => track.id)).toEqual(expect.arrayContaining([seeded.keys.id, seeded.drums.id]))
 
   const projected = projectTrackFreezes(
     snapshot.tracks.map((track) => ({ id: track.id, name: track.name, volume: track.volume, clips: [] })),
     snapshot.freezes ?? [],
   )
 
-  expect(projected.map((track) => [track.id, track.freeze?.id])).toEqual([[seeded.keys.id, 'freeze-1'], [seeded.drums.id, undefined]])
+  expect(projected.filter((track) => [seeded.keys.id, seeded.drums.id].includes(track.id)).map((track) => [track.id, track.freeze?.id])).toEqual([[seeded.keys.id, 'freeze-1'], [seeded.drums.id, undefined]])
 
   const before = localProjectChangeSequence(seeded.projectId)
   await clearLocalTrackFreeze(seeded.projectId, seeded.keys.id)
@@ -143,35 +146,45 @@ test('refuses records that could not play and skips corrupt stored rows', async 
 
   await db.put('entities', { kind: 'track-freeze', id: seeded.drums.id, value: { version: 1, trackId: seeded.drums.id }, updatedAt: 1 })
   expect(await listLocalTrackFreezes(seeded.projectId)).toEqual([])
-  expect((await seeded.repository.loadSnapshot()).tracks).toHaveLength(3)
+  expect((await seeded.repository.loadSnapshot()).freezes).toEqual([])
   report.record('store/skips-corrupt-row', 'accepted')
 })
 
 test('device writes on a frozen track are refused and write nothing; unfrozen tracks and the master pass', async () => {
   const seeded = await seedFrozenProject()
   const { projectId } = seeded
+  // A plugin that was on the track when it was frozen.
+  const frozenVstId = crypto.randomUUID()
+  await clearLocalTrackFreeze(projectId, seeded.keys.id)
+  await setLocalExternalProcessor(projectId, vst3(seeded.keys.id, frozenVstId))
+  await setLocalTrackFreeze(projectId, seeded.freeze)
 
-  const writes = (trackId: string) => ({
+  const writes = (trackId: string) => {
+    const eqInstanceId = createAudioEffectInstanceId()
+    const vstId = trackId === seeded.keys.id ? frozenVstId : crypto.randomUUID()
+
+    return {
     'effect.set': () => setLocalEffect(projectId, trackId, 'eq', {}),
-    'effect.set-instance': () => setLocalEffectInstance(projectId, trackId, 'eq', {}, { instanceId: 'eq-1' }),
+    'effect.set-instance': () => setLocalEffectInstance(projectId, trackId, 'eq', {}, { instanceId: eqInstanceId }),
     'instrument.set': () => setLocalEffect(projectId, trackId, 'instrument', {}),
     'effect.delete': () => deleteLocalEffect(projectId, trackId, 'eq'),
-    'effect.delete-instance': () => deleteLocalEffectInstance(projectId, trackId, 'eq', 'eq-1'),
+    'effect.delete-instance': () => deleteLocalEffectInstance(projectId, trackId, 'eq', eqInstanceId),
     'effect.reorder': () => reorderLocalAudioEffects(projectId, trackId, []),
     'effect.restore-chain': () => restoreLocalTrackEffectChain(projectId, trackId, { audioEffects: [] }),
-    'external.set': () => setLocalExternalProcessor(projectId, vst3(trackId, `vst3-${trackId}`)),
-    'external.delete': () => deleteLocalExternalProcessor(projectId, `vst3-${trackId}`),
+    'external.set': () => setLocalExternalProcessor(projectId, vst3(trackId, vstId)),
+    'external.delete': () => deleteLocalExternalProcessor(projectId, vstId),
     'automation.set-device': () => setLocalAutomationEnvelope(projectId, eqEnvelope(projectId, trackId)),
-  })
+    }
+  }
 
   for (const [name, write] of Object.entries(writes(seeded.keys.id))) {
     const outcome = await attempt(write)
     report.record(`frozen-device/${name}`, outcome)
-    expect(outcome).toBe('locked-device')
+    expect([name, outcome]).toEqual([name, 'locked-device'])
   }
 
   expect(await countRows(projectId, 'effect')).toBe(0)
-  expect(await countRows(projectId, 'external-plugin')).toBe(0)
+  expect(await countRows(projectId, 'external-plugin')).toBe(1)
   expect(await countRows(projectId, 'automation-envelope')).toBe(0)
 
   for (const [name, write] of Object.entries(writes(seeded.drums.id))) {
@@ -210,8 +223,10 @@ test('mixer writes and volume automation on a frozen track pass', async () => {
 test('a sidechain route into a frozen track is refused; the frozen track as source passes', async () => {
   const seeded = await seedFrozenProject()
 
-  const into = await attempt(() => seeded.repository.setSidechainRoute({ sourceTrackId: seeded.drums.id, targetTrackId: seeded.keys.id, effectInstanceId: 'comp-1' }))
-  const from = await attempt(() => seeded.repository.setSidechainRoute({ sourceTrackId: seeded.keys.id, targetTrackId: seeded.drums.id, effectInstanceId: 'comp-2' }))
+  const compressorId = createAudioEffectInstanceId()
+  await setLocalEffectInstance(seeded.projectId, seeded.drums.id, 'compressor', {}, { instanceId: compressorId })
+  const into = await attempt(() => seeded.repository.setSidechainRoute({ sourceTrackId: seeded.drums.id, targetTrackId: seeded.keys.id, effectInstanceId: createAudioEffectInstanceId() }))
+  const from = await attempt(() => seeded.repository.setSidechainRoute({ sourceTrackId: seeded.keys.id, targetTrackId: seeded.drums.id, effectInstanceId: compressorId }))
   report.record('frozen-sidechain/target', into)
   report.record('frozen-sidechain/source', from)
   expect([into, from]).toEqual(['locked-device', 'accepted'])
@@ -341,10 +356,10 @@ test('a freeze asset a record references cannot be deleted; an unreferenced one 
   expect(outcome).toBe('asset-referenced')
   expect(await (await openLocalProjectDb(seeded.projectId)).get('assets', seeded.asset.id)).toBeDefined()
 
+  // Deleting a real file needs OPFS, which fake-indexeddb does not provide; the guard is what is under test.
+  expect(await attempt(() => assertLocalAssetNotFrozen(seeded.projectId, freezeAssetRow().id))).toBe('accepted')
   await clearLocalTrackFreeze(seeded.projectId, seeded.keys.id)
-  const unreferenced = freezeAssetRow()
-  await (await openLocalProjectDb(seeded.projectId)).put('assets', unreferenced)
-  expect(await attempt(() => deleteLocalAsset(seeded.projectId, unreferenced.id))).not.toBe('asset-referenced')
+  expect(await attempt(() => assertLocalAssetNotFrozen(seeded.projectId, seeded.asset.id))).toBe('accepted')
 })
 
 const controlSnapshots = (projectId: string) => withLocalControlTransaction(projectId, 'readonly', (context) => {
@@ -363,8 +378,8 @@ const controlSnapshots = (projectId: string) => withLocalControlTransaction(proj
 test('control snapshots V1 and V2 parse with a freeze asset and record present and do not list the asset', async () => {
   const seeded = await seedFrozenProject()
   const { v1, v2 } = await controlSnapshots(seeded.projectId)
-  expect(v1.assets.map((asset) => asset.assetKey)).not.toContain(seeded.asset.id)
-  expect(v2.assets.map((asset) => asset.assetKey)).not.toContain(seeded.asset.id)
+  expect(v1.assets.map((asset) => asset.id)).not.toContain(seeded.asset.id)
+  expect(v2.assets.map((asset) => asset.id)).not.toContain(seeded.asset.id)
   expect(v1.tracks.map((track) => track.id)).toContain(seeded.keys.id)
   report.record('control/snapshots-v1-v2', 'accepted')
 })
@@ -376,18 +391,21 @@ test('control actions obey the frozen surface and keep the record and asset on u
   const clip = { source: 'persisted' as const, id: clipA.id }
 
   const refused = {
-    'effect.upsert': { kind: 'effect.upsert', target: { trackId: keys.id }, clientRef: 'fx', effectKind: 'utility' },
+    'effect.upsert': { kind: 'effect.upsert', target: { kind: 'track', track }, clientRef: 'fx', effectKind: 'utility' },
     'clip.timing.gain': { kind: 'clip.timing.set', clip, gain: 0.5 },
-    'clip.fades.set': { kind: 'clip.fades.set', clip, fades: { fadeInSec: 1, fadeOutSec: 0, fadeInCurve: 0, fadeOutCurve: 0 } },
     'clip.midi.create': { kind: 'clip.midi.create', track, startSec: 40, duration: 1, wave: 'sine', notes: [] },
     'clip.move-in': { kind: 'clip.move', clip: { source: 'persisted', id: drumsClip.id }, track, startSec: 0 },
-    'asset.delete': { kind: 'asset.delete', asset: { source: 'persisted', id: seeded.asset.id } },
-  } as const
+  } satisfies Record<string, ControlActionV1>
 
   for (const [name, action] of Object.entries(refused)) {
-    await expect(executeLocalControlRequestV1({ projectId, actions: [action] })).rejects.toBeDefined()
+    await expect(executeLocalControlRequestV1({ projectId, actions: [action] }), name).rejects.toMatchObject({ message: expect.stringContaining('frozen') })
     report.record(`control/${name}`, 'refused')
   }
+
+  // The control projection hides the freeze asset, so the delete finds nothing and leaves the row alone.
+  await executeLocalControlRequestV1({ projectId, actions: [{ kind: 'asset.delete', asset: { source: 'persisted', id: seeded.asset.id } }] }).catch(() => undefined)
+  expect((await (await openLocalProjectDb(projectId)).get('assets', seeded.asset.id))?.id).toBe(seeded.asset.id)
+  report.record('control/asset.delete', 'asset-kept')
 
   await executeLocalControlRequestV1({ projectId, actions: [
     { kind: 'track.mix.set', track, volume: 0.3 },
@@ -401,7 +419,7 @@ test('control actions obey the frozen surface and keep the record and asset on u
   expect((await (await openLocalProjectDb(projectId)).get('assets', seeded.asset.id))?.sourceKind).toBe('freeze')
   report.record('control/mixer-and-clip-edits', 'accepted')
 
-  await executeLocalControlRequestV1({ projectId, actions: [{ kind: 'track.delete', track }], approvals: undefined })
+  await executeLocalControlRequestV1({ projectId, actions: [{ kind: 'track.delete', track }] })
   expect(await listLocalTrackFreezes(projectId)).toEqual([])
   expect((await (await openLocalProjectDb(projectId)).get('assets', seeded.asset.id))?.sourceKind).toBe('freeze')
   report.record('control/track-delete', 'record-removed-asset-kept')

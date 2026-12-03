@@ -1,5 +1,6 @@
 import type { AudioSourceKind, AudioWarpPayload, MidiClip, TrackChannelRole, TrackKind } from '@daw-browser/shared'
 import type { ClipFades } from './clip-fades'
+import type { TrackFreeze } from './track-freeze'
 
 export type { AudioWarpMode } from '@daw-browser/shared'
 
@@ -71,6 +72,7 @@ export type Track<TBuffer = never> = {
   color?: string
   outputTargetId?: TrackId
   sends?: TrackSend[]
+  freeze?: TrackFreeze
 }
 
 export type SelectedClip = {

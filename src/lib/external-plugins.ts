@@ -18,6 +18,7 @@ import {
 import { maxVst3WorkerStateBytes, type OpaquePluginStateMetadata } from '@daw-browser/plugin-host-protocol'
 import { z } from 'zod'
 import { createKeyedLock } from '~/lib/keyed-lock'
+import { assertLocalTrackDevicesEditable, assertTrackDevicesEditableIn } from '~/lib/freeze/local-frozen-edit-guard'
 import { bestEffort } from '@daw-browser/shared'
 
 const externalProcessorRowId = (instanceId: string) => `external-plugin:${instanceId}`
@@ -303,6 +304,7 @@ const patchLocalExternalProcessor = async (
     }
 
     const previous = current.data
+    await assertTrackDevicesEditableIn(tx.store, previous.targetId)
     const updates = patch(previous)
 
     if (!updates) {
@@ -399,6 +401,7 @@ export const setLocalExternalProcessor = async (
   processor: ExternalProcessor,
 ): Promise<ExternalProcessor> => {
   const parsed = pathFreeExternalProcessor(externalProcessorSchema.parse(processor))
+  await assertLocalTrackDevicesEditable(projectId, parsed.targetId)
 
   return withExternalProcessorWriteLock(projectId, parsed.instanceId, async () => {
     const db = await openLocalProjectDb(projectId)
@@ -476,6 +479,7 @@ export const appendLocalExternalProcessor = async (
   processor: Omit<ExternalProcessor, 'index'>,
 ): Promise<ExternalProcessor> => {
   const parsed = externalProcessorSchema.omit({ index: true }).parse(processor)
+  await assertLocalTrackDevicesEditable(projectId, parsed.targetId)
 
   return withExternalProcessorWriteLock(projectId, parsed.instanceId, async () => {
     const db = await openLocalProjectDb(projectId)
@@ -554,6 +558,10 @@ export const deleteLocalExternalProcessor = async (
 
       return
     }
+
+    const owner = parseExternalProcessorValue(parseExternalPluginJsonValue(target.value))
+
+    if (owner.success) await assertTrackDevicesEditableIn(tx.objectStore('entities'), owner.data.targetId)
 
     try {
       const plan = planLocalExternalProcessorDeletion({

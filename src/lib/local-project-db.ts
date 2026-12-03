@@ -102,7 +102,7 @@ export type LocalProjectAssetRow = {
   originalFileName?: string
   originalLastModified?: number
   contentHash?: string
-  sourceKind?: 'upload' | 'url' | 'recording'
+  sourceKind?: 'upload' | 'url' | 'recording' | 'freeze'
   durationSec?: number
   sampleRate?: number
   channelCount?: number

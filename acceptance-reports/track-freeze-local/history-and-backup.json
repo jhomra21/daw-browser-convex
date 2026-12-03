@@ -1,0 +1,14 @@
+{
+  "area": "history-and-backup",
+  "scenarios": {
+    "history/freeze-undo-redo-idempotent": "exact",
+    "history/unfreeze-undo-redo": "exact",
+    "history/unknown-track-ref": "refused",
+    "history/asset-missing": "refused",
+    "history/format-validation": "refused",
+    "backup/round-trip": "identical",
+    "backup/no-freeze-entities": "restored",
+    "backup/corrupt-record": "skipped",
+    "backup/convex-validator": "accepted"
+  }
+}

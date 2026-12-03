@@ -6,12 +6,15 @@ export {
   rebaseRecoveryAutomationParameterIdV1,
 } from './planner'
 
+export type { ControlPlanError } from './plan-error'
+
 export type {
   ControlPlannerCapabilities,
-  ControlPlanError,
   ControlPlanV1,
   PlannedControlActionV1,
 } from './planner'
+
+export { projectMidiMappingFromDraft } from './midi-mappings'
 
 export {
   normalizeControlMidiActionV1,

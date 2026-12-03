@@ -58,7 +58,7 @@ const midiPolyPressureEventSchema = z.object({
   channel: midiChannelSchema.optional(),
 }).strict()
 
-const midiMappingSourceSchema = z.discriminatedUnion('kind', [
+export const midiMappingSourceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cc'), controller: z.number().int().min(0).max(127), channel: midiChannelSchema.optional() }).strict(),
   z.object({ kind: z.literal('pitch-bend'), channel: midiChannelSchema.optional() }).strict(),
   z.object({ kind: z.literal('channel-pressure'), channel: midiChannelSchema.optional() }).strict(),

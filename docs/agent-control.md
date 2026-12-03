@@ -53,7 +53,7 @@ Then read capabilities and the snapshot:
 {"jsonrpc":"2.0","id":4,"method":"control.snapshot","params":{"projectId":"project-1"}}
 ```
 
-Cloud capabilities currently list 39 action kinds. Desktop project control lists those 39 plus `external-plugin.parameters.set` when the local project supports it.
+Cloud capabilities currently list 42 action kinds. Desktop project control lists those 42 plus `external-plugin.parameters.set` when the local project supports it.
 
 ## References
 
@@ -103,7 +103,7 @@ Do not retry the old request unchanged.
 
 ## Action inventory
 
-Cloud project control currently exposes these 39 action kinds.
+Cloud project control currently exposes these 42 action kinds.
 
 ### Project and tracks
 
@@ -171,6 +171,16 @@ automation.delete
 sidechain.set
 sidechain.remove
 ```
+
+### Project MIDI mappings
+
+```text
+midi.mapping.add
+midi.mapping.update
+midi.mapping.remove
+```
+
+A mapping binds a MIDI source (CC, pitch bend, channel pressure, poly pressure or note) to one automation parameter of a track or the master, with an output range that may be inverted. Mappings are project data, listed in the V2 snapshot as `midiMappings`; the V1 snapshot does not carry them. `midi.mapping.update` replaces the stored mapping with the same ID. Any number of mappings may share a source or a target, and a mapping stays when its target track is deleted. Mapping edits are not destructive, so they never need approval.
 
 ### Assets and recovery
 

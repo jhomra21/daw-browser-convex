@@ -1,5 +1,5 @@
 import type { ControlPlanV1 } from "@daw-browser/control-core";
-import { collectDeletedTrackIdsV1, resolveControlMidiActionV1 } from "@daw-browser/control-core";
+import { collectDeletedTrackIdsV1, projectMidiMappingFromDraft, resolveControlMidiActionV1 } from "@daw-browser/control-core";
 import {
   automationValuesVersionStamp,
   createAudioEffectInstanceId,
@@ -35,6 +35,7 @@ import {
   upsertTrackEffectRow,
 } from "./effects";
 import { setAutomationEnvelopeRow, deleteAutomationEnvelopeRow } from "./automation";
+import { removeMidiMappingRow, setMidiMappingRow } from "./midiMappings";
 import { setProjectMasterVolumeRow } from "./projectMixerSettings";
 import { setProjectNameRow, setProjectTimelineSettingsRow } from "./projects";
 import {
@@ -703,6 +704,23 @@ export async function executeControlPlanV1(
           : await deleteAutomationEnvelopeRow(ctx, { projectId: input.projectId, targetKind: "track", trackId: resolveRef(ctx, "tracks", trackRefs, action.target.track), effectInstanceId: effect?.instanceId, parameterId: action.parameterId })
         break
       }
+
+      case "midi.mapping.add":
+      case "midi.mapping.update": {
+        const { mapping } = action
+        const effect = mapping.effect === undefined ? undefined : await ctx.db.get(resolveRef(ctx, "effects", effectRefs, mapping.effect))
+
+        const target = mapping.target.kind === "master"
+          ? { master: true as const }
+          : { trackId: String(resolveRef(ctx, "tracks", trackRefs, mapping.target.track)) }
+
+        result = await setMidiMappingRow(ctx, input.projectId, projectMidiMappingFromDraft(mapping, target, effect?.instanceId))
+        break
+      }
+
+      case "midi.mapping.remove":
+        result = await removeMidiMappingRow(ctx, input.projectId, action.mappingId)
+        break
 
       case "sidechain.set": {
         const effect = await ctx.db.get(resolveRef(ctx, "effects", effectRefs, action.effect))

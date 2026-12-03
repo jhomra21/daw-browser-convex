@@ -1,6 +1,5 @@
 import {
   controlActionSchemaV1,
-  hashCanonicalJsonSyncV1,
   findDuplicateRecoveryActionIndexV1,
   parseControlPreviewRequestV1,
   projectSnapshotSchemaV2,
@@ -60,6 +59,8 @@ import {
   validateLocalProjectExternalRecoveryBytes,
   validateLocalExternalProcessorRecoveryBundles,
 } from './local-control-recovery'
+import { semanticSnapshotDigest } from './local-control-digest'
+import { materializeMidiMappingIds } from './local-control-midi-mappings'
 import { projectLocalControlSnapshotV2 } from './local-control-projector'
 import { parseLocalControlRecoveryRow } from './local-control-rows'
 import { localControlAssetGcLeaseMs } from './local-control-asset-gc'
@@ -69,21 +70,6 @@ const jsonValueSchema = z.json()
 export const localControlPlannerCapabilities: Readonly<ControlPlannerCapabilities> = Object.freeze({
   externalVstRecovery: 'supported',
 })
-
-const digestFor = (snapshot: ControlPlanV1['snapshot']) => {
-  const { revision: _revision, updatedAt: _updatedAt, ...project } = snapshot.project
-
-  return hashCanonicalJsonSyncV1(JSON.parse(JSON.stringify({
-    project,
-    tracks: snapshot.tracks,
-    clips: snapshot.clips,
-    processors: snapshot.processors,
-    automation: snapshot.automation,
-    sidechains: snapshot.sidechains,
-    assets: snapshot.assets,
-    assetFolders: snapshot.assetFolders,
-  })))
-}
 
 export const rewriteLocalControlActionReferences = (
   action: ControlActionV1,
@@ -377,6 +363,7 @@ const materializedSnapshot = (
       : { trackId: replace(entry.target.trackId, ids) ?? entry.target.trackId },
     effectInstanceId: replace(entry.effectInstanceId, instanceIds) ?? entry.effectInstanceId,
     })),
+    midiMappings: materializeMidiMappingIds(snapshot.midiMappings, ids, instanceIds),
     sidechains: snapshot.sidechains.map((entry) => ({
     ...entry,
     sourceTrackId: replace(entry.sourceTrackId, ids) ?? entry.sourceTrackId,
@@ -769,7 +756,7 @@ export const executeLocalControlRequestInTransactionV1 = (
 
     const expected = materializedSnapshot(traced.afterSnapshot, ids, instanceIds)
 
-    if (digestFor(next) !== digestFor(expected)) {
+    if (semanticSnapshotDigest(next) !== semanticSnapshotDigest(expected)) {
       throw new Error(`Local control sequential parity disagrees for action ${actionIndex}.`)
     }
 
@@ -894,7 +881,7 @@ export const executeLocalControlRequestInTransactionV1 = (
         revision: context.snapshot.project.revision,
       })
 
-      if (digestFor(projectedNext) !== digestFor(projected)) throw new Error(`Local control projection disagrees for action ${actionIndex}.`)
+      if (semanticSnapshotDigest(projectedNext) !== semanticSnapshotDigest(projected)) throw new Error(`Local control projection disagrees for action ${actionIndex}.`)
     }
 
     if (originalAction.kind === 'recovery.restore' && entry.changed) {
@@ -1031,7 +1018,7 @@ export const executeLocalControlRequestInTransactionV1 = (
     context.write.controlState({
       version: 1,
       revision: finalSnapshot.project.revision,
-      digest: digestFor(finalSnapshot),
+      digest: semanticSnapshotDigest(finalSnapshot),
       updatedAt: Date.now(),
     })
   }

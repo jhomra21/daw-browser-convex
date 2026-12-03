@@ -41,6 +41,7 @@ import {
 } from '~/lib/local-effects'
 import type { TimelineClipRow, TimelineTrackRow } from '~/lib/timeline-repository/types'
 import { parseExternalPluginJsonValue } from '~/lib/external-plugin-json'
+import { localMidiMappingsRow, LOCAL_MIDI_MAPPINGS_KEY } from './local-control-midi-mappings'
 import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, EFFECT_ROW_KIND, isLocalProjectStoredObject, SIDECHAIN_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
 
 const isStoredString = (value: LocalProjectStoredValue): value is string => typeof value === 'string'
@@ -418,7 +419,7 @@ export const materializeLocalControlSnapshot = (
   const folderKeys = new Set<string>()
 
   const projectState = model.projectState.filter((row) => {
-    if (row.key === LOCAL_CONTROL_PROJECT_METADATA_KEY || row.key === 'bpm' || row.key === 'loop' || row.key === 'projectMix') {
+    if (row.key === LOCAL_CONTROL_PROJECT_METADATA_KEY || row.key === 'bpm' || row.key === 'loop' || row.key === 'projectMix' || row.key === LOCAL_MIDI_MAPPINGS_KEY) {
       return false
     }
 
@@ -462,6 +463,8 @@ export const materializeLocalControlSnapshot = (
     }),
   )
 
+  if (snapshot.midiMappings.length > 0) projectState.push(localMidiMappingsRow(snapshot.midiMappings, timestamp))
+
   return {
     entities,
     assets,
@@ -471,7 +474,7 @@ export const materializeLocalControlSnapshot = (
       assets: Array.from(removedAssetIds),
       projectState: [
         ...model.projectState
-          .filter((row) => row.key === LOCAL_CONTROL_PROJECT_METADATA_KEY || row.key === 'bpm' || row.key === 'loop' || row.key === 'projectMix')
+          .filter((row) => row.key === LOCAL_CONTROL_PROJECT_METADATA_KEY || row.key === 'bpm' || row.key === 'loop' || row.key === 'projectMix' || row.key === LOCAL_MIDI_MAPPINGS_KEY)
           .map((row) => row.key),
         ...folderKeys,
       ],

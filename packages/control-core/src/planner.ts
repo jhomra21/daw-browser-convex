@@ -2,7 +2,6 @@ import {
   canonicalTrackCreation,
   audioWarpEqual,
   createDefaultSynthParams,
-  getAutomationParameterDescriptor,
   hasValidReturnTrackPartition,
   normalizeAutomationPoints,
   normalizeArpeggiatorParams,
@@ -18,7 +17,6 @@ import {
   midiMappingDescriptor,
   trackCreationCollapsed,
   parseGranularAutomationKey,
-  parseExternalAutomationParameterId,
   parseInstrumentAutomationKey,
   parseSynthAutomationKey,
   granularAutomationKey,
@@ -28,6 +26,7 @@ import {
   sidechainTargetEligibilityError,
   isAudioEffectKind,
 } from '@daw-browser/shared'
+import type { ProjectMidiMapping } from '@daw-browser/shared'
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { recoveryLimitsV1 } from '@daw-browser/control/recovery-limits'
 import {
@@ -38,6 +37,10 @@ import {
   type ProjectSnapshotV2 as CanonicalProjectSnapshotV2,
   type RecoveryPayload,
 } from '@daw-browser/control'
+import { canonical, same } from './canonical'
+import { validateAutomationTarget } from './automation-target'
+import { planError } from './plan-error'
+import { removeProjectMidiMapping, setProjectMidiMapping } from './midi-mappings'
 import { ControlMidiResolutionError, resolveControlMidiActionV1 } from './midi'
 import { collectDeletedTrackIdsV1, collectTrackDeletionAffectedIdsV1 } from './trackDeletion'
 import { mergeRecoveryTrackOrderV1 } from './recovery-track-order'
@@ -63,6 +66,7 @@ type ProjectSnapshotV1 = {
   sidechains: any[]
   assets: any[]
   assetFolders: any[]
+  midiMappings?: ProjectMidiMapping[]
 }
 
 type PlannerRequest = { projectId: string; actions: ControlActionV1[] }
@@ -82,12 +86,6 @@ export type ControlPlannerCapabilities = {
 export const defaultControlPlannerCapabilities: Readonly<ControlPlannerCapabilities> = Object.freeze({
   externalVstRecovery: 'unsupported',
 })
-
-export type ControlPlanError = {
-  code: 'validation' | 'not-found' | 'limit-exceeded'
-  message: string
-  actionIndex: number
-}
 
 export type PlannedControlActionV1 = {
   actionIndex: number
@@ -205,47 +203,9 @@ type ControlPlannerOptionsV1<
   capabilities?: Readonly<ControlPlannerCapabilities>
 }
 
-const planError = (actionIndex: number, code: ControlPlanError['code'], message: string): never => {
-  throw { code, message, actionIndex } satisfies ControlPlanError
-}
-
 const placeholderId = (entity: Entity, clientRef: string | undefined, actionIndex: number) => (
   `control:${entity}:${clientRef ?? actionIndex}`
 )
-
-const isCanonicalPrimitive = <Value>(
-  value: Value,
-): value is Value & (null | boolean | number | string | undefined) => (
-  value === undefined
-  || value === null
-  || typeof value === 'boolean'
-  || typeof value === 'number'
-  || typeof value === 'string'
-)
-
-const isCanonicalObject = <Value>(value: Value): value is Value & object => (
-  typeof value === 'object' && value !== null
-)
-
-const canonical = <Value>(value: Value): string => {
-  if (value === undefined) return 'undefined'
-
-  if (value === null) return 'null'
-
-  if (isCanonicalPrimitive(value)) return JSON.stringify(value)
-
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
-
-  if (!isCanonicalObject(value)) throw new Error('Unsupported planner value.')
-
-  return `{${Object.entries(value)
-    .filter(([, entry]) => entry !== undefined)
-    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
-    .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
-    .join(',')}}`
-}
-
-const same = <Left, Right>(left: Left, right: Right) => canonical(left) === canonical(right)
 
 export const canonicalizePlannerSnapshotV1 = <
   Snapshot extends CanonicalProjectSnapshot,
@@ -520,73 +480,6 @@ const compactTrackProcessorIndexes = (
     .filter((entry) => 'trackId' in entry.target && entry.target.trackId === trackId)
     .sort((left, right) => left.index - right.index)
     .forEach((entry, index) => { entry.index = index })
-}
-
-const validateAutomationTarget = (
-  action: { parameterId: string },
-  target: ProjectSnapshotV1['processors'][number]['target'],
-  effect: ProjectSnapshotV1['processors'][number] | undefined,
-  processors: Map<string, ProjectSnapshotV1['processors'][number]>,
-  actionIndex: number,
-) => {
-  const descriptor = getAutomationParameterDescriptor(action.parameterId)
-    ?? planError(actionIndex, 'validation', 'Unsupported automation parameter.')
-
-  if (!descriptor.targetKinds.includes('master' in target ? 'master' : 'track')) {
-    planError(actionIndex, 'validation', 'Unsupported automation parameter.')
-  }
-
-  if (descriptor.owner === 'mixer' && effect) {
-    planError(actionIndex, 'validation', 'Mixer automation cannot reference an effect instance.')
-  }
-
-  const instrumentKey = parseInstrumentAutomationKey(action.parameterId)
-  const granularKey = parseGranularAutomationKey(action.parameterId)
-  const synthKey = parseSynthAutomationKey(action.parameterId)
-  const instrumentAutomation = instrumentKey ?? granularKey ?? synthKey
-
-  if (instrumentAutomation) {
-    if ('master' in target || effect) {
-      planError(actionIndex, 'validation', 'Instrument automation identity does not match its target.')
-    }
-
-    if (instrumentAutomation.trackId !== target.trackId) {
-      planError(actionIndex, 'validation', 'Instrument automation identity does not match its target.')
-    }
-
-    const instrument = Array.from(processors.values()).find((entry) => (
-      'trackId' in entry.target
-      && entry.target.trackId === target.trackId
-      && entry.processor.kind === 'instrument'
-    ))
-
-    const params = instrument ? normalizeTrackInstrumentParams(instrument.processor.params) : undefined
-    const kind = granularKey ? 'granular' : synthKey ? 'synth' : 'sampler'
-
-    if (!params || params.instanceId !== instrumentAutomation.instanceId || params.kind !== kind) {
-      planError(actionIndex, 'validation', 'Instrument automation instance does not belong to this track.')
-    }
-
-    return descriptor
-  }
-
-  if (descriptor.owner !== 'mixer') {
-    const requiredEffect = effect
-      ?? planError(actionIndex, 'validation', 'Effect automation requires an effect instance.')
-
-    const externalParameter = descriptor.owner === 'external'
-      ? parseExternalAutomationParameterId(action.parameterId)
-      : undefined
-
-    if (
-      requiredEffect.processor.kind !== (descriptor.owner === 'external' ? 'external-vst3' : descriptor.owner)
-      || (descriptor.owner === 'external' && externalParameter?.instanceId !== requiredEffect.instanceId)
-    ) {
-      planError(actionIndex, 'validation', 'Automation effect instance does not belong to this target.')
-    }
-  }
-
-  return descriptor
 }
 
 const validateMidiMappings = (
@@ -1169,6 +1062,27 @@ export function planControlRequestV1(
         clip.midi = midi
         break
       }
+
+      case 'midi.mapping.add':
+      case 'midi.mapping.update': {
+        const mapping = action.mapping
+        const target = resolveTarget(mapping.target, actionIndex)
+        const effect = mapping.effect === undefined ? undefined : requireEffect(mapping.effect, processors, effectRefs, actionIndex)
+
+        if (effect && !targetMatches(effect, mapping.target, tracks, trackRefs, actionIndex)) planError(actionIndex, 'validation', 'MIDI mapping effect does not belong to its target.')
+        changed = setProjectMidiMapping(
+          snapshot,
+          action.kind === 'midi.mapping.add' ? 'add' : 'update',
+          { draft: mapping, target, effect },
+          processors,
+          actionIndex,
+        )
+        break
+      }
+
+      case 'midi.mapping.remove':
+        changed = removeProjectMidiMapping(snapshot, action.mappingId, actionIndex)
+        break
 
       case 'clip.fades.set': {
         const clip = requireClip(action.clip, clips, clipRefs, actionIndex)

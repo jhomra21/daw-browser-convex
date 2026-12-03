@@ -7,6 +7,8 @@ import {
   instrumentAddPayloadSchema,
   midiClipReadSchema,
   midiNoteSchema,
+  projectMidiMappingSchema,
+  projectMidiMappingSourceSchema,
 } from '@daw-browser/shared'
 import {
   CONTROL_API_VERSION_V1,
@@ -463,6 +465,29 @@ const recoveryRestoreActionSchema = z.object({
   }).strict(),
 }).strict().describe('Restore a recovery by ID returned from the project recoveries list.')
 
+// A mapping addresses its target like automation does: a track or master, an optional processor, and a parameter ID.
+const midiMappingDraftSchema = z.object({
+  id: projectMidiMappingSchema.shape.id,
+  source: projectMidiMappingSourceSchema,
+  target: processorTargetSchemaV1,
+  effect: processorRefSchemaV1.optional(),
+  parameterId: stableIdSchema,
+  outputMin: projectMidiMappingSchema.shape.outputMin,
+  outputMax: projectMidiMappingSchema.shape.outputMax,
+}).strict()
+
+const midiMappingAddActionSchema = z.object({
+  kind: z.literal('midi.mapping.add'), mapping: midiMappingDraftSchema,
+}).strict()
+
+const midiMappingUpdateActionSchema = z.object({
+  kind: z.literal('midi.mapping.update'), mapping: midiMappingDraftSchema,
+}).strict().describe('Replace the stored mapping that has the same ID with the full record.')
+
+const midiMappingRemoveActionSchema = z.object({
+  kind: z.literal('midi.mapping.remove'), mappingId: stableIdSchema,
+}).strict()
+
 export const controlActionSchemaV1 = z.union([
   projectRenameActionSchema, projectSettingsActionSchema, trackCreateActionSchema,
   trackRenameActionSchema, trackMixActionSchema, trackRoutingActionSchema,
@@ -476,6 +501,7 @@ export const controlActionSchemaV1 = z.union([
   instrumentSetActionSchema, instrumentRemoveActionSchema, arpeggiatorSetActionSchema, arpeggiatorRemoveActionSchema,
   automationSetActionSchema, automationDeleteActionSchema, sidechainSetActionSchema, sidechainRemoveActionSchema,
   assetDeleteActionSchema, recoveryRestoreActionSchema,
+  midiMappingAddActionSchema, midiMappingUpdateActionSchema, midiMappingRemoveActionSchema,
 ])
 
 const creationClientRef = (action: z.infer<typeof controlActionSchemaV1>): string | undefined => {

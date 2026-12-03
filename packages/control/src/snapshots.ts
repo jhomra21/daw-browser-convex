@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   midiClipReadSchema,
   persistedProcessorSnapshotSchema,
+  projectMidiMappingsSchema,
 } from '@daw-browser/shared'
 import { CONTROL_API_VERSION_V1, CONTROL_API_VERSION_V2, controlLimitsV1 } from './versions'
 import {
@@ -207,29 +208,34 @@ export const projectSnapshotSchemaV2 = projectSnapshotSchemaV1.extend({
   version: z.literal(CONTROL_API_VERSION_V2),
   clips: z.array(snapshotClipSchemaV2),
   assets: z.array(assetSnapshotSchemaV2).max(controlLimitsV1.maxAssetsPerSnapshot),
+  midiMappings: projectMidiMappingsSchema.default([]),
 }).strict()
 
 export const canonicalProjectSnapshotSchema = projectSnapshotSchemaV2
 
 export const projectCanonicalProjectSnapshotV1 = (
   snapshot: ProjectSnapshotV2,
-): ProjectSnapshotV1 => projectSnapshotSchemaV1.parse({
-  ...snapshot,
-  version: CONTROL_API_VERSION_V1,
-  clips: snapshot.clips.map((clip) => ({
-    ...clip,
-    midi: clip.midi === undefined ? undefined : {
-      wave: clip.midi.wave,
-      gain: clip.midi.gain,
-      notes: clip.midi.notes.map(({ beat, length, pitch, velocity }) => ({
-        beat,
-        length,
-        pitch,
-        velocity,
-      })),
-    },
-  })),
-})
+): ProjectSnapshotV1 => {
+  const { midiMappings: _midiMappings, ...snapshotV1 } = snapshot
+
+  return projectSnapshotSchemaV1.parse({
+    ...snapshotV1,
+    version: CONTROL_API_VERSION_V1,
+    clips: snapshot.clips.map((clip) => ({
+      ...clip,
+      midi: clip.midi === undefined ? undefined : {
+        wave: clip.midi.wave,
+        gain: clip.midi.gain,
+        notes: clip.midi.notes.map(({ beat, length, pitch, velocity }) => ({
+          beat,
+          length,
+          pitch,
+          velocity,
+        })),
+      },
+    })),
+  })
+}
 
 export const projectCanonicalProjectSnapshotV2 = (
   snapshot: ProjectSnapshotV1,

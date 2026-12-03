@@ -175,6 +175,23 @@ const actionTrackIds = (
       addTargetTrack(action.target);
       addEffectTrack(action.effect);
       break;
+    case "midi.mapping.add":
+    case "midi.mapping.update": {
+      addTargetTrack(action.mapping.target);
+
+      const stored = snapshot.midiMappings.find((mapping) => mapping.id === action.mapping.id);
+
+      if (stored && "trackId" in stored.target) trackIds.add(stored.target.trackId);
+      break;
+    }
+
+    case "midi.mapping.remove": {
+      const stored = snapshot.midiMappings.find((mapping) => mapping.id === action.mappingId);
+
+      if (stored && "trackId" in stored.target) trackIds.add(stored.target.trackId);
+      break;
+    }
+
     case "sidechain.set":
       addTrack(trackIds, action.source);
       addTrack(trackIds, action.target);

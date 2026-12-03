@@ -1976,6 +1976,9 @@ test("every advertised action has an authenticated preview and commit endpoint f
     { kind: "clip.timing.set", clip: { source: "client" as const, clientRef: "midi" }, duration: 3, gain: 0.7 },
     { kind: "clip.rename", clip: { source: "client" as const, clientRef: "midi" }, name: "Renamed MIDI" },
     { kind: "master.volume.set", volume: 0.7 },
+    { kind: "midi.mapping.add", mapping: { id: "matrix-mapping", source: { kind: "cc" as const, controller: 7 }, target: { kind: "track" as const, track: ref(audio) }, parameterId: "volume", outputMin: 0, outputMax: 1 } },
+    { kind: "midi.mapping.update", mapping: { id: "matrix-mapping", source: { kind: "cc" as const, controller: 7 }, target: { kind: "track" as const, track: ref(audio) }, parameterId: "volume", outputMin: 0, outputMax: 0.5 } },
+    { kind: "midi.mapping.remove", mappingId: "matrix-mapping" },
     { kind: "effect.upsert", target: { kind: "track" as const, track: ref(instrument) }, clientRef: "compressor", effectKind: "compressor" },
     {
       kind: "effect.reorder",
@@ -2013,7 +2016,7 @@ test("every advertised action has an authenticated preview and commit endpoint f
     { kind: "asset.delete", asset: { source: "persisted" as const, id: "missing-asset" } },
   ];
 
-  expect(actions).toHaveLength(38);
+  expect(actions).toHaveLength(41);
   expect(actions.map((action) => action.kind).sort()).toEqual(
     controlCapabilitiesV1.actionKinds.filter((kind) => kind !== "recovery.restore").sort(),
   );

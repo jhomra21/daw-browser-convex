@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_PROJECT_MIDI_MAPPINGS } from '@daw-browser/shared'
 import { recoveryLimitsV1 } from './recovery-limits'
 import { executionTargetSchemaV1 } from './primitives'
 
@@ -33,6 +34,7 @@ export const controlLimitsV2 = {
   maxMidiPerformanceEventsPerClip: 500,
   maxMidiEventsPerArray: 500,
   maxMidiMappingsPerClip: 64,
+  maxProjectMidiMappings: MAX_PROJECT_MIDI_MAPPINGS,
 }
 
 export const controlCapabilitiesSchemaV1 = z.object({
@@ -81,6 +83,7 @@ export const controlCapabilitiesSchemaV2 = controlCapabilitiesSchemaV1.extend({
     maxMidiPerformanceEventsPerClip: z.number().int().positive(),
     maxMidiEventsPerArray: z.number().int().positive(),
     maxMidiMappingsPerClip: z.number().int().positive(),
+    maxProjectMidiMappings: z.number().int().positive(),
   }).strict(),
 }).strict()
 
@@ -104,6 +107,7 @@ export const controlCapabilitiesV1 = {
     'clip.audioWarp.set', 'clip.color.set', 'track.collapsed.set', 'track.color.set',
     'track.color.cascade', 'track.ungroup', 'instrument.remove', 'arpeggiator.remove',
     'asset.delete', 'recovery.restore',
+    'midi.mapping.add', 'midi.mapping.update', 'midi.mapping.remove',
   ],
   approvals: {
     requiredForDestructiveActions: true,

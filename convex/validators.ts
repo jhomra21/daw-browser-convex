@@ -57,6 +57,19 @@ export const midiValidator = v.object({
   }))),
 })
 
+export const projectMidiMappingSourceValidator = v.union(
+  v.object({ kind: v.literal("cc"), controller: v.number(), channel: v.optional(v.number()) }),
+  v.object({ kind: v.literal("pitch-bend"), channel: v.optional(v.number()) }),
+  v.object({ kind: v.literal("channel-pressure"), channel: v.optional(v.number()) }),
+  v.object({ kind: v.literal("poly-pressure"), channel: v.optional(v.number()), pitch: v.optional(v.number()) }),
+  v.object({ kind: v.literal("note"), pitch: v.number(), channel: v.optional(v.number()) }),
+);
+
+export const projectMidiMappingTargetValidator = v.union(
+  v.object({ trackId: v.string(), processorInstanceId: v.optional(v.string()), parameterId: v.string() }),
+  v.object({ master: v.literal(true), processorInstanceId: v.optional(v.string()), parameterId: v.string() }),
+);
+
 // Validators are built at module load from plain values; the literal type of each member is the union of the values.
 export const literalUnion = <Value extends string>(values: readonly Value[]) => v.union(...values.map((value) => v.literal(value)));
 

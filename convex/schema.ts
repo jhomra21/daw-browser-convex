@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { audioWarpValidator, automationPointValidator, clipFadesValidator, midiValidator, projectManifestValidator, sendTapValidator } from "./validators";
+import { audioWarpValidator, automationPointValidator, clipFadesValidator, midiValidator, projectManifestValidator, projectMidiMappingSourceValidator, projectMidiMappingTargetValidator, sendTapValidator } from "./validators";
 
 // Shared collaboration model scoped by a stable projectId.
 export default defineSchema({
@@ -410,6 +410,19 @@ export default defineSchema({
     .index("by_source", ["sourceTrackId"])
     .index("by_target", ["targetTrackId"])
     .index("by_room_target_effect", ["projectId", "targetTrackId", "effectInstanceId"]),
+
+  // Project-wide MIDI mappings. The target track is a plain string so a mapping outlives a deleted track.
+  midiMappings: defineTable({
+    projectId: v.string(),
+    mappingId: v.string(),
+    source: projectMidiMappingSourceValidator,
+    target: projectMidiMappingTargetValidator,
+    outputMin: v.number(),
+    outputMax: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_mapping", ["projectId", "mappingId"]),
 
   automationEnvelopes: defineTable({
     projectId: v.string(),

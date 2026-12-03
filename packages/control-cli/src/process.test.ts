@@ -277,7 +277,7 @@ describe("control CLI processes", () => {
       {
         jsonrpc: "2.0",
         id: 2,
-        result: { ...snapshot, version: "v2" },
+        result: { ...snapshot, version: "v2", midiMappings: [] },
       },
     ])
   })

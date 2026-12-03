@@ -265,7 +265,7 @@ function OscillatorPanel(props: {
             <option value="sawtooth">Saw</option>
             <option value="triangle">Tri</option>
           </NativeSelect>
-          <button type="button" class={cn(toggleClass(oscillator().enabled), 'w-9 shrink-0')} disabled={props.disabled} aria-pressed={oscillator().enabled ? "true" : "false"} aria-label={`${oscillatorLabel()} enabled`} onClick={() => update({ enabled: !oscillator().enabled })}>{oscillator().enabled ? 'On' : 'Off'}</button>
+          <DeviceToggleButton label={oscillator().enabled ? 'On' : 'Off'} ariaLabel={`${oscillatorLabel()} enabled`} active={oscillator().enabled} disabled={props.disabled} class="min-h-6 w-9 shrink-0" onClick={() => update({ enabled: !oscillator().enabled })} />
         </div>
       )}
     >
@@ -320,7 +320,7 @@ function FilterPanel(props: {
             <option value="bandpass">Band</option>
             <option value="notch">Notch</option>
           </NativeSelect>
-          <button type="button" class={cn(toggleClass(props.params.filter.enabled), 'w-9 shrink-0')} disabled={props.disabled} aria-pressed={props.params.filter.enabled ? "true" : "false"} aria-label="Filter enabled" onClick={() => props.onChange({ filter: { enabled: !props.params.filter.enabled } })}>{props.params.filter.enabled ? 'On' : 'Off'}</button>
+          <DeviceToggleButton label={props.params.filter.enabled ? 'On' : 'Off'} ariaLabel="Filter enabled" active={props.params.filter.enabled} disabled={props.disabled} class="min-h-6 w-9 shrink-0" onClick={() => props.onChange({ filter: { enabled: !props.params.filter.enabled } })} />
         </div>
       )}
     >
@@ -375,7 +375,7 @@ function LfoDrawer(props: {
         <div class="w-20"><ChoiceMenu label="LFO waveform" choices={LFO_WAVES} value={props.params.lfo.wave} disabled={lfoDisabled()} onSelect={(wave) => props.onChange({ lfo: { wave } })} /></div>
         <DeviceToggleButton label="Sync" ariaLabel="Sync the LFO rate to the tempo" active={props.params.lfo.sync} disabled={lfoDisabled()} onClick={() => props.onChange({ lfo: { sync: !props.params.lfo.sync } })} />
         <DeviceToggleButton label="R" ariaLabel="Retrigger the LFO on every note" active={props.params.lfo.retrigger} disabled={lfoDisabled()} onClick={() => props.onChange({ lfo: { retrigger: !props.params.lfo.retrigger } })} />
-        <button type="button" class={cn(toggleClass(props.params.lfo.enabled), 'w-9 shrink-0')} disabled={props.disabled} aria-pressed={props.params.lfo.enabled ? "true" : "false"} aria-label="LFO enabled" onClick={() => props.onChange({ lfo: { enabled: !props.params.lfo.enabled } })}>{props.params.lfo.enabled ? 'On' : 'Off'}</button>
+        <DeviceToggleButton label={props.params.lfo.enabled ? 'On' : 'Off'} ariaLabel="LFO enabled" active={props.params.lfo.enabled} disabled={props.disabled} class="min-h-6 w-9 shrink-0" onClick={() => props.onChange({ lfo: { enabled: !props.params.lfo.enabled } })} />
       </div>
       <div class="grid min-w-max flex-1 grid-cols-5 gap-1 justify-items-center">
         <Show
@@ -410,11 +410,13 @@ function ModulationSlotRow(props: {
   )
 
   return (
-    <div class="grid grid-cols-[4.5rem_6.5rem_minmax(0,1fr)_3rem] items-center gap-1">
+    <div class="grid grid-cols-[4.5rem_6.5rem_auto] items-center justify-start gap-x-2 gap-y-1">
       <ChoiceMenu label={`Modulation ${props.index + 1} source`} choices={MODULATION_SOURCES} value={slot().source} disabled={props.disabled === true} onSelect={(source) => update({ source })} />
       <ChoiceMenu label={`Modulation ${props.index + 1} destination`} choices={MODULATION_DESTINATIONS} value={slot().destination} disabled={props.disabled === true} onSelect={(destination) => update({ destination })} />
-      <input type="range" class="min-w-0" aria-label={`Modulation ${props.index + 1} amount`} min={-100} max={100} step={1} value={Math.round(slot().amount * 100)} disabled={props.disabled || slot().destination === 'none'} onInput={(event) => update({ amount: Number(event.currentTarget.value) / 100 })} onDblClick={() => update({ amount: props.defaults.modulation[props.index].amount })} />
-      <span class="text-right text-2xs tabular-nums text-muted-foreground">{Math.round(slot().amount * 100)}%</span>
+      <div class="flex h-6 min-w-0 items-center gap-1">
+        <Knob ariaLabel={`Modulation ${props.index + 1} amount`} value={slot().amount} valueLabel={`${Math.round(slot().amount * 100)}%`} resetValue={props.defaults.modulation[props.index].amount} min={-1} max={1} step={0.01} size={13} bipolar disabled={props.disabled || slot().destination === 'none'} showValue={false} onValueChange={(amount) => update({ amount: Math.round(amount * 100) / 100 })} />
+        <span class="w-8 shrink-0 text-right text-2xs tabular-nums text-muted-foreground">{Math.round(slot().amount * 100)}%</span>
+      </div>
     </div>
   )
 }
@@ -426,14 +428,16 @@ function ModulationDrawer(props: {
   disabled?: boolean
 }) {
   return (
-    <div class="flex h-28 min-w-0 flex-col justify-center gap-1 px-2 py-1.5">
+    <div class="flex h-28 min-w-0 flex-col justify-center gap-0.5 px-1 py-0.5">
       <ModulationSlotRow index={0} {...props} />
       <ModulationSlotRow index={1} {...props} />
       <ModulationSlotRow index={2} {...props} />
-      <div class="grid grid-cols-[4.5rem_6.5rem_minmax(0,1fr)_3rem] items-center gap-1 border-t border-border/60 pt-1">
+      <div class="grid h-7 grid-cols-[4.5rem_6.5rem_auto] items-center justify-start gap-x-2 border-t border-border/60">
         <span class="col-span-2 text-2xs text-muted-foreground">Vel &gt; Vol</span>
-        <input type="range" class="min-w-0" aria-label="Velocity to volume" min={0} max={100} step={1} value={Math.round(props.params.velocityToVolume * 100)} disabled={props.disabled} onInput={(event) => props.onChange({ velocityToVolume: Number(event.currentTarget.value) / 100 })} onDblClick={() => props.onChange({ velocityToVolume: props.defaults.velocityToVolume })} />
-        <span class="text-right text-2xs tabular-nums text-muted-foreground">{Math.round(props.params.velocityToVolume * 100)}%</span>
+        <div class="flex min-w-0 items-center gap-1">
+          <Knob ariaLabel="Velocity to volume" value={props.params.velocityToVolume} valueLabel={formatPercent(props.params.velocityToVolume)} resetValue={props.defaults.velocityToVolume} min={0} max={1} step={0.01} size={13} disabled={props.disabled} showValue={false} onValueChange={(velocityToVolume) => props.onChange({ velocityToVolume: Math.round(velocityToVolume * 100) / 100 })} />
+          <span class="w-8 shrink-0 text-right text-2xs tabular-nums text-muted-foreground">{Math.round(props.params.velocityToVolume * 100)}%</span>
+        </div>
       </div>
     </div>
   )
@@ -448,7 +452,7 @@ function VoiceDrawer(props: {
   const mode = () => props.params.voiceMode
 
   return (
-    <div class="flex h-28 items-center gap-3 px-2 py-1.5">
+    <div class="flex h-28 items-center gap-2 px-2 py-1.5">
       <div class="flex shrink-0 flex-col gap-1">
         <NativeSelect
           class="h-6 w-16 border border-border bg-muted px-1 text-2xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
@@ -465,14 +469,14 @@ function VoiceDrawer(props: {
           <option value="unison">Unison</option>
         </NativeSelect>
         <Show when={mode() === 'mono'}>
-          <button type="button" class={toggleClass(props.params.legato)} disabled={props.disabled} aria-pressed={props.params.legato ? "true" : "false"} aria-label="Legato" onClick={() => props.onChange({ legato: !props.params.legato })}>Legato {props.params.legato ? 'On' : 'Off'}</button>
+          <DeviceToggleButton label={`Legato ${props.params.legato ? 'On' : 'Off'}`} ariaLabel="Legato" active={props.params.legato} disabled={props.disabled} class="min-h-6" onClick={() => props.onChange({ legato: !props.params.legato })} />
         </Show>
       </div>
       <div class="grid flex-1 grid-cols-8 gap-1 justify-items-center">
-        <SynthKnob label="Transpose" value={props.params.transpose} valueLabel={`${props.params.transpose > 0 ? '+' : ''}${props.params.transpose} st`} resetValue={props.defaults.transpose} {...SYNTH_PARAMETER_LIMITS.transpose} step={1} bipolar disabled={props.disabled} onValueChange={(transpose) => props.onChange({ transpose })} />
-        <SynthKnob label="Voices" value={props.params.polyphony} valueLabel={`${props.params.polyphony} voices`} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
+        <SynthKnob label="Transpose" visibleLabel="Transp" value={props.params.transpose} valueLabel={`${props.params.transpose > 0 ? '+' : ''}${props.params.transpose} st`} resetValue={props.defaults.transpose} {...SYNTH_PARAMETER_LIMITS.transpose} step={1} bipolar disabled={props.disabled} onValueChange={(transpose) => props.onChange({ transpose })} />
+        <SynthKnob label="Voices" value={props.params.polyphony} valueLabel={String(props.params.polyphony)} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
         <Show when={mode() === 'mono'}>
-          <SynthKnob label="Thickness" value={props.params.thickness} valueLabel={formatPercent(props.params.thickness)} resetValue={props.defaults.thickness} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(thickness) => props.onChange({ thickness })} />
+          <SynthKnob label="Thickness" visibleLabel="Thick" value={props.params.thickness} valueLabel={formatPercent(props.params.thickness)} resetValue={props.defaults.thickness} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(thickness) => props.onChange({ thickness })} />
           <SynthKnob label="Glide" value={props.params.glideMs} valueLabel={formatSeconds(props.params.glideMs / 1000)} resetValue={props.defaults.glideMs} {...SYNTH_PARAMETER_LIMITS.glideMs} step={1} zeroAwareLogarithmic disabled={props.disabled || !props.params.legato} onValueChange={(glideMs) => props.onChange({ glideMs })} />
         </Show>
         <Show when={mode() === 'stereo'}>
@@ -481,15 +485,15 @@ function VoiceDrawer(props: {
         <Show when={mode() === 'unison'}>
           <SynthKnob label="Strength" value={props.params.strength} valueLabel={formatPercent(props.params.strength)} resetValue={props.defaults.strength} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(strength) => props.onChange({ strength })} />
         </Show>
-        <SynthKnob label="PB Range" value={props.params.pitchBendRange} valueLabel={`${props.params.pitchBendRange} st`} resetValue={props.defaults.pitchBendRange} {...SYNTH_PARAMETER_LIMITS.pitchBendRange} step={1} disabled={props.disabled} onValueChange={(pitchBendRange) => props.onChange({ pitchBendRange })} />
+        <SynthKnob label="PB Range" visibleLabel="PB" value={props.params.pitchBendRange} valueLabel={`${props.params.pitchBendRange} st`} resetValue={props.defaults.pitchBendRange} {...SYNTH_PARAMETER_LIMITS.pitchBendRange} step={1} disabled={props.disabled} onValueChange={(pitchBendRange) => props.onChange({ pitchBendRange })} />
         <SynthKnob label="Drift" value={props.params.drift} valueLabel={formatPercent(props.params.drift)} resetValue={props.defaults.drift} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(drift) => props.onChange({ drift })} />
         <SynthKnob label="Gain" value={props.params.gain} valueLabel={formatPercent(props.params.gain)} resetValue={props.defaults.gain} {...SYNTH_PARAMETER_LIMITS.gain} step={0.01} parameterId="output.gain" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(gain) => props.onChange({ gain })} />
         <SynthKnob label="Pan" value={props.params.pan} valueLabel={formatPercent((props.params.pan + 1) / 2)} resetValue={props.defaults.pan} {...SYNTH_PARAMETER_LIMITS.pan} step={0.01} bipolar parameterId="output.pan" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ pan })} />
       </div>
       <div class="flex shrink-0 flex-col gap-1">
-        <button type="button" class={cn(toggleClass(props.params.retrigger), 'min-w-16')} disabled={props.disabled} aria-pressed={props.params.retrigger ? "true" : "false"} aria-label="Retrigger voices" onClick={() => props.onChange({ retrigger: !props.params.retrigger })}>Retrig {props.params.retrigger ? 'On' : 'Off'}</button>
-        <button type="button" class={cn(toggleClass(props.params.notePitchBend), 'min-w-16')} disabled={props.disabled} aria-pressed={props.params.notePitchBend ? "true" : "false"} aria-label="Note pitch bend" title="Per-note pitch bend from MPE controllers and clips" onClick={() => props.onChange({ notePitchBend: !props.params.notePitchBend })}>Note PB {props.params.notePitchBend ? 'On' : 'Off'}</button>
-        <button type="button" class={cn(toggleClass(props.params.hiQuality), 'min-w-16')} disabled={props.disabled} aria-pressed={props.params.hiQuality ? "true" : "false"} aria-label="Hi-Quality oscillators" title="Renders the oscillators at twice the sample rate" onClick={() => props.onChange({ hiQuality: !props.params.hiQuality })}>HQ {props.params.hiQuality ? 'On' : 'Off'}</button>
+        <DeviceToggleButton label={`Retrig ${props.params.retrigger ? 'On' : 'Off'}`} ariaLabel="Retrigger voices" active={props.params.retrigger} disabled={props.disabled} class="min-h-6 min-w-16" onClick={() => props.onChange({ retrigger: !props.params.retrigger })} />
+        <DeviceToggleButton label={`Note PB ${props.params.notePitchBend ? 'On' : 'Off'}`} ariaLabel="Note pitch bend" title="Per-note pitch bend from MPE controllers and clips" active={props.params.notePitchBend} disabled={props.disabled} class="min-h-6 min-w-16" onClick={() => props.onChange({ notePitchBend: !props.params.notePitchBend })} />
+        <DeviceToggleButton label={`HQ ${props.params.hiQuality ? 'On' : 'Off'}`} ariaLabel="Hi-Quality oscillators" title="Renders the oscillators at twice the sample rate" active={props.params.hiQuality} disabled={props.disabled} class="min-h-6 min-w-16" onClick={() => props.onChange({ hiQuality: !props.params.hiQuality })} />
       </div>
     </div>
   )
@@ -508,7 +512,7 @@ function NoiseDrawer(props: {
       <svg class={cn('h-12 min-w-0 flex-1 border-y border-border/60 bg-background/40', noiseDisabled() && 'opacity-50')} viewBox="0 0 220 48" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 26 L8 12 L16 33 L24 17 L32 39 L40 9 L48 29 L56 14 L64 36 L72 20 L80 41 L88 8 L96 31 L104 15 L112 38 L120 10 L128 28 L136 18 L144 40 L152 12 L160 34 L168 16 L176 37 L184 11 L192 30 L200 14 L208 35 L220 19" fill="none" stroke="#f8fafc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
       </svg>
-      <button type="button" class={cn(toggleClass(props.params.noise.enabled), 'w-9 shrink-0')} disabled={props.disabled} aria-pressed={props.params.noise.enabled ? "true" : "false"} aria-label="Noise enabled" onClick={() => props.onChange({ noise: { enabled: !props.params.noise.enabled } })}>{props.params.noise.enabled ? 'On' : 'Off'}</button>
+      <DeviceToggleButton label={props.params.noise.enabled ? 'On' : 'Off'} ariaLabel="Noise enabled" active={props.params.noise.enabled} disabled={props.disabled} class="min-h-6 w-9 shrink-0" onClick={() => props.onChange({ noise: { enabled: !props.params.noise.enabled } })} />
       <SynthKnob label="Level" value={props.params.noise.level} valueLabel={formatPercent(props.params.noise.level)} resetValue={props.defaults.noise.level} {...SYNTH_PARAMETER_LIMITS.noiseLevel} step={0.01} parameterId="noise.level" disabled={noiseDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(level) => props.onChange({ noise: { level } })} />
     </div>
   )
@@ -546,7 +550,7 @@ export default function Synth(props: SynthProps) {
   }
 
   return (
-    <EffectShell title="Synth" typeLabel="Instrument" onReset={props.onReset} disabled={props.disabled} class={cn('min-w-[53rem] max-w-[56rem]', props.class)}>
+    <EffectShell title="Synth" typeLabel="Instrument" onReset={props.onReset} disabled={props.disabled} class={cn('min-w-[59rem] max-w-[62rem]', props.class)}>
       <div class="flex min-h-0 flex-1 flex-col">
         <div class="grid min-h-0 grid-cols-3 divide-x divide-border">
           <OscillatorPanel index={0} params={props.params} defaults={defaults} onChange={props.onChange} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} />
@@ -559,20 +563,20 @@ export default function Synth(props: SynthProps) {
             props.onChange(updates)
           }} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} />
         </div>
-        <div class="grid grid-cols-2 divide-x divide-border border-t border-border">
+        <div class="grid grid-cols-[22.5rem_minmax(0,1fr)] divide-x divide-border border-t border-border">
           <section class="min-w-0">
             <div class="flex min-h-7 border-b border-border" role="tablist" aria-label="Synth envelopes">
               <button id={`${id}-amp-env-tab`} type="button" role="tab" class={tabClass(envelopeTab() === 'amp')} aria-selected={envelopeTab() === 'amp' ? "true" : "false"} aria-controls={`${id}-amp-env-panel`} tabindex={envelopeTab() === 'amp' ? 0 : -1} onClick={() => setEnvelopeTab('amp')} onKeyDown={(event) => handleRovingTabKey(event, envelopeTabs, envelopeTab(), setEnvelopeTab)}>Amp Env</button>
               <button id={`${id}-filter-env-tab`} type="button" role="tab" class={tabClass(envelopeTab() === 'filter')} aria-selected={envelopeTab() === 'filter' ? "true" : "false"} aria-controls={`${id}-filter-env-panel`} tabindex={envelopeTab() === 'filter' ? 0 : -1} onClick={() => setEnvelopeTab('filter')} onKeyDown={(event) => handleRovingTabKey(event, envelopeTabs, envelopeTab(), setEnvelopeTab)}>Filter Env</button>
               <Show when={envelopeTab() === 'filter'}>
-                <button type="button" class={cn(toggleClass(props.params.filter.envelopeAmountOctaves !== 0), 'ml-auto mr-1 my-0.5 w-9 shrink-0')} disabled={props.disabled} aria-pressed={props.params.filter.envelopeAmountOctaves !== 0 ? "true" : "false"} aria-label="Filter envelope enabled" onClick={() => {
+                <DeviceToggleButton label={props.params.filter.envelopeAmountOctaves === 0 ? 'Off' : 'On'} class="ml-auto mr-1 my-0.5 min-h-6 w-9 shrink-0" active={props.params.filter.envelopeAmountOctaves !== 0} disabled={props.disabled} ariaLabel="Filter envelope enabled" onClick={() => {
                   if (props.params.filter.envelopeAmountOctaves === 0) {
                     updateFilterEnvelopeAmount(lastFilterEnvelopeAmount())
                   } else {
                     setLastFilterEnvelopeAmount(props.params.filter.envelopeAmountOctaves)
                     updateFilterEnvelopeAmount(0)
                   }
-                }}>{props.params.filter.envelopeAmountOctaves === 0 ? 'Off' : 'On'}</button>
+                }} />
               </Show>
             </div>
             <Show when={envelopeTab() === 'amp'}>
@@ -597,13 +601,6 @@ export default function Synth(props: SynthProps) {
         </div>
       </div>
     </EffectShell>
-  )
-}
-
-function toggleClass(enabled: boolean): string {
-  return cn(
-    'min-h-6 select-none border border-border px-1.5 text-2xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary dark:focus-visible:ring-cyan-300/70 disabled:cursor-not-allowed disabled:opacity-50',
-    enabled ? 'bg-cyan-500/20 text-cyan-800 dark:text-cyan-200' : 'bg-muted text-foreground/70 dark:text-muted-foreground',
   )
 }
 

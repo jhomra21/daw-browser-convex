@@ -17,10 +17,13 @@ type FixtureOptions = {
   // Serves the page over http with the app's `public/` files at their product paths (the AudioWorklet and the WASM core load from
   // there) and lets the context start without a gesture. The fixture may also publish window.__browserFixtureData.
   served?: boolean
+  // After the results are published, shows each named section through window.__showFixtureSection (which sets window.__browserFixtureShown
+  // to the name once it is on screen) and saves a PNG of the element matching `selector` as `<directory>/<name>.png`.
+  shots?: { selector: string; directory: string; sections: readonly string[] }
 }
 
 // A fixture that needs the worklet and the WASM core, and publishes measurements beside its pass/fail results.
-export const runServedBrowserFixture = (runtime: URL) => runFixture(runtime, { served: true })
+export const runServedBrowserFixture = (runtime: URL, options: Pick<FixtureOptions, 'styled' | 'shots'> = {}) => runFixture(runtime, { ...options, served: true })
 
 const runFixture = async (runtime: URL, options: FixtureOptions) => {
   const directory = `/tmp/daw-fixture-${crypto.randomUUID()}`
@@ -101,6 +104,16 @@ const runFixture = async (runtime: URL, options: FixtureOptions) => {
     }).parse(published)
 
     if (error !== null || results === null) throw new Error(error ?? 'The fixture published no results.')
+
+    if (options.shots) {
+      await mkdir(options.shots.directory, { recursive: true })
+
+      for (const section of options.shots.sections) {
+        await browser('eval', `void window.__showFixtureSection(${JSON.stringify(section)})`)
+        await browser('wait', '--fn', `window.__browserFixtureShown === ${JSON.stringify(section)}`)
+        await browser('screenshot', options.shots.selector, `${options.shots.directory}/${section}.png`)
+      }
+    }
 
     return { results, data }
   } finally {

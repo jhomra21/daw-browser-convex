@@ -1,0 +1,38 @@
+{
+ "name": "instruments-synth-panel",
+ "sequence": 151,
+ "createdAt": "2026-11-29T16:30:48.903Z",
+ "revert": [],
+ "watched": [],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "c0d89aa6bea65ce1fd0167c23e8eeafbe25e7810",
+   "gitStatusSha256": "924d6c5fe5e9030997a8e36f0f19b8305897b31bc2844060e9d0b2b1ceee8cce",
+   "expectationsSha256": "5a9dbad253283bae3aa1dc081d140a599afebfed032dcdb051bbb42ae2546bd6",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "5a9dbad253283bae3aa1dc081d140a599afebfed032dcdb051bbb42ae2546bd6",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/isn-bless/live",
+   "resultSha256": "ede5c7d1a1f05c64329835cea41914f177820edeab0d39036e4e9f7bbd11cdfd",
+   "seconds": 1383.393277125,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

@@ -121,6 +121,7 @@ const freezeKeys = async () => {
   const controller = createFreezeController({
     projectId,
     project: { kind: 'local' },
+    runtime: 'browser',
     exportService: harness.service,
     readTrack: async (trackId) => (await refresh()).find((track) => track.id === trackId),
     getSidechainRoutes: () => [],
@@ -358,7 +359,7 @@ test('cloud: the same project on Convex rows: flatten, export, undo, export, red
   })
 
   const port: CloudFreezePort = {
-    begin: async () => {}, commit: async () => {}, cancel: async () => {}, unfreeze: async () => {},
+    begin: async () => ({ lockedInputsFingerprint: '', clipsFingerprint: '' }), commit: async () => {}, cancel: async () => {}, unfreeze: async () => {},
     flatten: (input) => user.mutation(api.trackFreezes.flatten, { projectId, ...input }),
     unflatten: async (input) => { await user.mutation(api.trackFreezes.unflatten, { projectId, ...input }) },
   }

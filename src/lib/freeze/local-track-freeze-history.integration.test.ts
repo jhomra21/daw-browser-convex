@@ -27,7 +27,8 @@ import { execRedo, execUndo, type Deps } from '~/lib/undo/exec'
 import { isHistoryEntryValue } from '~/lib/undo/history-entry-format'
 import type { HistoryEntry } from '~/lib/undo/types'
 import { attempt, createScenarioReport, seedFrozenProject } from './local-freeze-test-support'
-import { listLocalTrackFreezes } from './local-track-freeze-store'
+import { setLocalEffectInstance } from '~/lib/local-effects'
+import { clearLocalTrackFreeze, listLocalTrackFreezes } from './local-track-freeze-store'
 
 const report = createScenarioReport('history-and-backup')
 
@@ -106,6 +107,39 @@ test('undo and redo of a freeze, and of an unfreeze, restore the exact record', 
   await execUndo(unfreezeEntry, deps)
   expect(await listLocalTrackFreezes(projectId)).toEqual([freeze])
   report.record('history/unfreeze-undo-redo', 'exact')
+})
+
+test('undo of an unfreeze, and redo of a freeze, restore the record after clip edits made in between', async () => {
+  const seeded = await seedFrozenProject()
+  const { projectId, keys, freeze } = seeded
+  const deps = depsFor(projectId, [runtimeTrack(keys.id, keys.historyRef)])
+  const unfreezeEntry = buildTrackFreezeHistoryEntry({ projectId, trackRef: keys.historyRef, before: freeze, after: null })
+
+  await execRedo(unfreezeEntry, deps)
+  await seeded.repository.createClip({ trackId: keys.id, startSec: 20, duration: 2, name: 'C', midi: { wave: 'sine', notes: [] } })
+  await execUndo(unfreezeEntry, deps)
+  expect(await listLocalTrackFreezes(projectId)).toEqual([freeze])
+
+  await execUndo(unfreezeEntry, deps)
+  await execRedo(unfreezeEntry, deps)
+  await clearLocalTrackFreeze(projectId, keys.id)
+  await seeded.repository.createClip({ trackId: keys.id, startSec: 30, duration: 2, name: 'D', midi: { wave: 'sine', notes: [] } })
+  await execUndo(unfreezeEntry, deps)
+  expect(await listLocalTrackFreezes(projectId)).toEqual([freeze])
+  report.record('history/restore-after-clip-edits', 'restored')
+})
+
+test('restoring a freeze is refused after a device changed, and the track stays unfrozen', async () => {
+  const seeded = await seedFrozenProject()
+  const { projectId, keys, freeze } = seeded
+  const deps = depsFor(projectId, [runtimeTrack(keys.id, keys.historyRef)])
+  const entry = buildTrackFreezeHistoryEntry({ projectId, trackRef: keys.historyRef, before: null, after: freeze })
+
+  await execUndo(entry, deps)
+  await setLocalEffectInstance(projectId, keys.id, 'eq', {}, { instanceId: 'eq-after-freeze' })
+  await expect(execRedo(entry, deps)).rejects.toThrow(/devices/)
+  expect(await listLocalTrackFreezes(projectId)).toEqual([])
+  report.record('history/device-changed', 'refused')
 })
 
 test('an entry finds its track by ref after the track id changes, and refuses a record whose asset is gone', async () => {

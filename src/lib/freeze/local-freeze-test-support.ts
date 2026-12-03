@@ -4,6 +4,7 @@ import { createLocalProject, openLocalProjectDb, type LocalProjectAssetRow } fro
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { makeFreeze } from './freeze-test-fixtures'
 import { FrozenEditRefusedError } from './local-frozen-edit-guard'
+import { readLocalTrackFreezeFingerprints } from './local-track-freeze-fingerprints'
 import { setLocalTrackFreeze } from './local-track-freeze-store'
 
 export const freezeAssetRow = (id = createLocalAssetId()): LocalProjectAssetRow => ({
@@ -34,8 +35,12 @@ export const seedFrozenProject = async () => {
   const asset = freezeAssetRow()
   await (await openLocalProjectDb(project.id)).put('assets', asset)
 
+  const fingerprints = await readLocalTrackFreezeFingerprints(project.id, { id: keys.id, name: 'Keys', kind: 'instrument', channelRole: 'track', volume: 0.8, sends: [], clips: [] })
+
   const freeze: TrackFreeze = makeFreeze({
     trackId: keys.id,
+    lockedInputsFingerprint: fingerprints.lockedInputsFingerprint,
+    clipsFingerprintAtFreeze: fingerprints.clipsFingerprint,
     segments: [{ id: 'seg-1', assetKey: asset.id, startSec: 0, durationSec: 20, sampleRate: 48_000, channelCount: 2 }],
     windows: [
       { id: 'w1', segmentId: 'seg-1', contentOriginFileSec: 2, bodyEndFileSec: 6, tailEndFileSec: 9 },

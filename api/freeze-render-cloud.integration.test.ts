@@ -186,12 +186,30 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
     pushHistory: (entry) => { history.push(entry) },
   })
 
+  const replay = async (direction: typeof execUndo, entry: HistoryEntry | undefined) => {
+    if (!entry) throw new Error('Expected a history entry.')
+    await refresh().then((next) => { tracks = next })
+    await direction(entry, historyDeps())
+  }
+
+  // A clip edit a frozen track allows; the clip keeps its id.
+  const moveFirstClip = async (startSec: number) => {
+    const clipId = (tracks[0]?.clips[0]?.id) ?? ''
+    await t.run((ctx) => ctx.db.patch(ctx.db.normalizeId('clips', clipId) ?? (() => { throw new Error('clip id') })(), { startSec }))
+  }
+
+  const deleteReverb = () => t.run(async (ctx) => {
+    const row = await ctx.db.query('effects').withIndex('by_track', (query) => query.eq('trackId', keys)).filter((query) => query.eq(query.field('type'), 'reverb')).unique()
+
+    if (row) await ctx.db.delete(row._id)
+  })
+
   const rows = async () => t.run(async (ctx) => ({
     freezes: await ctx.db.query('trackFreezes').collect(),
     samples: (await ctx.db.query('samples').collect()).filter((sample) => sample.sourceKind === 'freeze'),
   }))
 
-  return { t, a, b, keys, store, history, historyDeps, harness, controller, service, submitted, rows, refresh: async () => (tracks = await refresh()), spool: createOpfsFreezeSpool() }
+  return { t, a, b, keys, store, history, replay, moveFirstClip, deleteReverb, harness, controller, service, submitted, rows, refresh: async () => (tracks = await refresh()), spool: createOpfsFreezeSpool() }
 }
 
 test('freeze uploads two f32 assets, commits one frozen row, and the export while frozen matches the unfrozen export', async () => {
@@ -290,11 +308,7 @@ test('undo and redo of Freeze and Unfreeze move the freeze row and keep its asse
   expect(frozen?.state).toBe('frozen')
   expect(world.history).toHaveLength(1)
 
-  const replay = async (direction: typeof execUndo, entry: HistoryEntry | undefined) => {
-    if (!entry) throw new Error('Expected a history entry.')
-    await world.refresh()
-    await direction(entry, world.historyDeps())
-  }
+  const { replay } = world
 
   await replay(execUndo, world.history[0])
   expect((await world.rows()).freezes).toEqual([])
@@ -315,6 +329,37 @@ test('undo and redo of Freeze and Unfreeze move the freeze row and keep its asse
   await replay(execRedo, world.history[1])
   expect((await world.rows()).freezes).toEqual([])
   report.set('undo', { freezeUndo: 'row removed, 2 assets kept', freezeRedo: 'same segments, windows, clip windows', unfreezeUndo: 'frozen again', unfreezeRedo: 'row removed' })
+}, 240_000)
+
+test('undo of Unfreeze refreezes after clip edits made while frozen', async () => {
+  const world = await setup()
+  expect((await world.controller.freeze(String(world.keys))).type).toBe('frozen')
+  await world.refresh()
+  await world.moveFirstClip(4)
+  expect((await world.controller.unfreeze(String(world.keys))).type).toBe('unfrozen')
+
+  await world.replay(execUndo, world.history[1])
+  expect((await world.rows()).freezes[0]).toMatchObject({ state: 'frozen' })
+}, 240_000)
+
+test('redo of Freeze restores the freeze after clip edits made while it was undone', async () => {
+  const world = await setup()
+  expect((await world.controller.freeze(String(world.keys))).type).toBe('frozen')
+  await world.replay(execUndo, world.history[0])
+  await world.moveFirstClip(4)
+
+  await world.replay(execRedo, world.history[0])
+  expect((await world.rows()).freezes[0]).toMatchObject({ state: 'frozen' })
+}, 240_000)
+
+test('redo of Freeze is refused with a clear message after a device changed while it was undone', async () => {
+  const world = await setup()
+  expect((await world.controller.freeze(String(world.keys))).type).toBe('frozen')
+  await world.replay(execUndo, world.history[0])
+  await world.deleteReverb()
+
+  await expect(world.replay(execRedo, world.history[0])).rejects.toThrow(/devices/)
+  expect((await world.rows()).freezes).toEqual([])
 }, 240_000)
 
 test('Unfreeze keeps the clip edits made while frozen and deletes the row', async () => {

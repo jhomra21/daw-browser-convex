@@ -385,7 +385,7 @@ export default async function createHookFixture(output: RecordEvent, seed: numbe
     // that does not name native's current bank window and transport transition each belong to a transition in flight.
     const quiescentLivePoint = () => !h.lost && h.started && playback.isNativePlaybackPrepared()
       && !h.pendingControl && !h.queuedSends.length && !h.commands.length && !h.replies.length && !h.controls.length && !h.patch
-      && !h.publicationPending && h.latencyReadyEpoch === undefined && !playback.isPreparingPlayback()
+      && !h.publicationPending && h.prepared === undefined && h.latencyReadyEpoch === undefined && !playback.isPreparingPlayback()
       && !compilations.length && h.progressSequence === h.deliveredProgressSequence && !waiters.some((waiter) => !waiter.settled)
       && !h.transport && h.progressCurrent
 

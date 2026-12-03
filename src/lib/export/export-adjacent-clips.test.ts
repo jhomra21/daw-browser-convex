@@ -4,6 +4,7 @@ import { renderPortableMixdownChunks } from '@daw-browser/audio-engine/export-mi
 import { createPreparedStretchArtifactRepository } from '@daw-browser/audio-engine/prepared-stretch-store'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { installPortableExportBrowserEnvironment } from '~/test-support/portable-export-browser-environment'
+import { calculateAudioTimelineTrimOffsets } from '~/lib/audio-left-resize-timing'
 import { browserEvidenceUrl } from '~/test-support/browser-evidence-path'
 
 const sampleRateHz = 48_000
@@ -44,6 +45,10 @@ class TestAudioBuffer implements AudioBuffer {
 const tone = (frames: number, hz: number) => Float32Array.from({ length: frames }, (_, frame) => 0.5 * Math.sin(2 * Math.PI * hz * frame / sampleRateHz))
 const stereo = (frames: number) => new TestAudioBuffer([tone(frames, 440), tone(frames, 660)], sampleRateHz)
 const whole = stereo(seconds * sampleRateHz)
+// A rising chirp has a different instantaneous frequency at every moment, so a misplaced read shows up as a large lag.
+
+const chirpFrames = (frames: number) => Float32Array.from({ length: frames }, (_, frame) => 0.5 * Math.sin(2 * Math.PI * (200 * frame / sampleRateHz + 450 * (frame / sampleRateHz) ** 2)))
+const chirp = new TestAudioBuffer([chirpFrames(seconds * sampleRateHz), chirpFrames(seconds * sampleRateHz)], sampleRateHz)
 
 const audioClip = (id: string, key: string, buffer: TestAudioBuffer, startSec: number, duration: number, bufferOffsetSec: number, sourceBpm?: number): RuntimeTrack['clips'][number] => ({
   id,
@@ -102,10 +107,31 @@ const residualDb = (a: Float32Array, b: Float32Array) => {
   return energy === 0 ? -Infinity : 10 * Math.log10(energy / reference)
 }
 
+// Where the product's left trim (the split and range-delete operation) puts the second half's source read.
+const splitOffsetSec = (buffer: TestAudioBuffer, sourceBpm: number | undefined) => calculateAudioTimelineTrimOffsets({
+  clip: audioClip('whole', 'asset:whole', buffer, 0, seconds, 0, sourceBpm),
+  bufferDurationSec: buffer.duration,
+  timelineTrimSec: seconds / 2,
+  projectBpm: bpm,
+}).bufferOffsetSec
+
+// Frames the second render must be shifted by to line up best with the first; WSOLA picks its own overlap alignment per render.
+const bestLagFrames = (reference: Float32Array, other: Float32Array, fromSec: number, toSec: number) => {
+  let best = { lag: 0, db: Infinity }
+
+  for (let lag = -3000; lag <= 3000; lag += 4) {
+    const db = residualDb(reference.subarray(fromSec * sampleRateHz, toSec * sampleRateHz), other.subarray(fromSec * sampleRateHz + lag, toSec * sampleRateHz + lag))
+
+    if (db < best.db) best = { lag, db }
+  }
+
+  return best
+}
+
 const cases = [
   { name: 'split halves, no warp', sourceBpm: undefined, matches: true },
   { name: 'split halves, Stretch warp at the project tempo', sourceBpm: bpm, matches: true },
-  // Only completion is asserted: a Stretch render of the second half is not required to equal the unsplit render.
+  // Not a null test: the second half is a separate WSOLA run, so only its source position is asserted below.
   { name: 'split halves, Stretch warp at another tempo', sourceBpm: 150, matches: false },
 ] as const
 
@@ -117,7 +143,7 @@ test('adjacent clips of one source file export like the unsplit clip', async () 
 
     const split = await render([
       audioClip('first', 'asset:whole', whole, 0, seconds / 2, 0, sourceBpm),
-      audioClip('second', 'asset:whole', whole, seconds / 2, seconds / 2, seconds / 2, sourceBpm),
+      audioClip('second', 'asset:whole', whole, seconds / 2, seconds / 2, splitOffsetSec(whole, sourceBpm), sourceBpm),
     ])
 
     const db = residualDb(unsplit, split)
@@ -126,6 +152,16 @@ test('adjacent clips of one source file export like the unsplit clip', async () 
 
     if (matches) expect(db).toBeLessThan(-90)
   }
+
+  const unsplitChirp = await render([audioClip('chirp', 'asset:chirp', chirp, 0, seconds, 0, 150)])
+  const splitChirp = (bufferOffsetSec: number) => render([audioClip('first', 'asset:chirp', chirp, 0, seconds / 2, 0, 150), audioClip('second', 'asset:chirp', chirp, seconds / 2, seconds / 2, bufferOffsetSec, 150)])
+  const placed = bestLagFrames(unsplitChirp, await splitChirp(splitOffsetSec(chirp, 150)), 1.1, 1.5)
+  const misplaced = bestLagFrames(unsplitChirp, await splitChirp(seconds / 2), 1.1, 1.5)
+
+  // The product trims in source seconds (0.8 s here, not the 1 s timeline position).
+  expect(splitOffsetSec(chirp, 150)).toBeCloseTo(0.8, 6)
+  expect(Math.abs(placed.lag)).toBeLessThanOrEqual(48)
+  expect(Math.abs(misplaced.lag)).toBeGreaterThan(1000)
 
   const half = stereo(sampleRateHz)
   const doubled = new TestAudioBuffer(whole.getChannelData(0).length ? [Float32Array.from([...half.getChannelData(0), ...half.getChannelData(0)]), Float32Array.from([...half.getChannelData(1), ...half.getChannelData(1)])] : [], sampleRateHz)

@@ -7,10 +7,20 @@ import {
 } from '@daw-browser/shared'
 import type { LiveProcessorControl, LiveProcessorControlRequest, LiveProcessorParameterValue } from '~/lib/live-processor-control'
 import type { MidiInputEvent } from '~/lib/midi/midi-input'
-import { resolveMappedParameter, sweptValue, toggledValue, type MappedParameter } from '~/lib/midi/project-midi-mapping-target'
+import { mappedAutomationTargetKey, resolveMappedParameter, sweptValue, toggledValue, type MappedParameter } from '~/lib/midi/project-midi-mapping-target'
+
+// A mapped parameter's move in its own unit, as the controller set it, named by the automation target it takes over.
+export type MappedMove = {
+  targetKey: string
+  target: ProjectMidiMapping['target']
+  parameter: MappedParameter
+  value: number
+}
 
 type ProjectMidiMappingRouterOptions = {
   control: () => Pick<LiveProcessorControl, 'preview'> | undefined
+  // Every move of every mapped parameter, whether or not a session is there to sound it. `immediate` is a note's discrete toggle.
+  moved?: (move: MappedMove, details: { immediate: boolean }) => void
 }
 
 type ResolvedMapping = ProjectMidiMapping & { parameter: MappedParameter }
@@ -99,15 +109,21 @@ export const createProjectMidiMappingRouter = (options: ProjectMidiMappingRouter
       if (!source) return
 
       for (const mapping of index.match(source)) {
+        const immediate = source.kind === 'note'
+        let value: number
+
         if (source.kind === 'note') {
           const next = !high.has(mapping.id)
 
           if (next) high.add(mapping.id)
           else high.delete(mapping.id)
-          queue(mapping.parameter.instanceId, mapping.parameter.parameterId, toggledValue(mapping, mapping.parameter, next))
+          value = toggledValue(mapping, mapping.parameter, next)
         } else {
-          queue(mapping.parameter.instanceId, mapping.parameter.parameterId, sweptValue(mapping, mapping.parameter, midiMappingInputRatio(source)))
+          value = sweptValue(mapping, mapping.parameter, midiMappingInputRatio(source))
         }
+
+        queue(mapping.parameter.instanceId, mapping.parameter.parameterId, mapping.parameter.toLive(value))
+        options.moved?.({ targetKey: mappedAutomationTargetKey(mapping.target), target: mapping.target, parameter: mapping.parameter, value }, { immediate })
       }
 
       void deliver()

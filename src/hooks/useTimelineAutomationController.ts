@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, untrack, type Accessor, createT
 import type { AudioEngine } from "@daw-browser/audio-engine/audio-engine";
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observer";
-import type { LiveProcessorControlResult } from "~/lib/live-processor-control";
+import { liveParameterOfLane, type LiveProcessorControlResult } from "~/lib/live-processor-control";
 import {
   automationTargetKey,
   automationEnvelopeFromRow,
@@ -105,6 +105,7 @@ type TimelineAutomationControllerOptions = {
     instanceId: string,
     parameterIds: readonly string[],
   ) => Promise<LiveProcessorControlResult>;
+  mappedValues?: Accessor<ReadonlyMap<string, number>>;
   isPlaying: Accessor<boolean>;
   playheadSec: Accessor<number>;
   selectedTrackId: Accessor<Track["id"] | "">;
@@ -180,7 +181,7 @@ const readEffectParameterValue = (params: JsonValue | undefined, parameterId: st
   return readNumericPath(state, parameterId.split(".").slice(1));
 };
 
-const readInstrumentParameterValue = (instrument: TrackInstrumentParams, parameterId: string): number | undefined => {
+export const readInstrumentParameterValue = (instrument: TrackInstrumentParams, parameterId: string): number | undefined => {
   const sampler = parseInstrumentAutomationKey(parameterId);
 
   if (sampler && instrument.kind === "sampler" && instrument.instanceId === sampler.instanceId) {
@@ -593,12 +594,13 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     const byProcessor = new Map<string, { instanceId: string; parameterIds: string[] }>();
 
     for (const envelope of envelopes) {
-      if (!envelope.target.effectInstanceId) continue;
-      const key = envelope.target.effectInstanceId;
-      const entry = byProcessor.get(key) ?? { instanceId: key, parameterIds: [] };
+      const live = liveParameterOfLane(envelope.target, envelope.parameterId);
 
-      if (!entry.parameterIds.includes(envelope.parameterId)) entry.parameterIds.push(envelope.parameterId);
-      byProcessor.set(key, entry);
+      if (!live) continue;
+      const entry = byProcessor.get(live.instanceId) ?? { instanceId: live.instanceId, parameterIds: [] };
+
+      if (!entry.parameterIds.includes(live.parameterId)) entry.parameterIds.push(live.parameterId);
+      byProcessor.set(live.instanceId, entry);
     }
 
     // Native compiles its schedule without the overridden lanes, so the lanes are released before the playback backend
@@ -1033,13 +1035,11 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     new Map(persistedAutomation.envelopes().map((envelope) => [envelope.targetKey, envelope]))
   ));
 
-  const evaluatedValuesByTargetKey = createMemo(() => (
-    evaluatedAutomationValuesByTargetKey(
-      persistedAutomation.envelopes(),
-      options.playheadSec(),
-      overriddenAutomationTargetKeys(),
-    )
-  ));
+  // A parameter a controller is moving shows where the controller holds it, over what automation or the project says.
+  const evaluatedValuesByTargetKey = createMemo(() => new Map([
+    ...evaluatedAutomationValuesByTargetKey(persistedAutomation.envelopes(), options.playheadSec(), overriddenAutomationTargetKeys()),
+    ...(options.mappedValues?.() ?? []),
+  ]));
 
   const initialValueForTarget = (target: AutomationTarget, parameterId: string) => {
     const key = automationTargetKey(target, parameterId);

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 
 import { shouldUseNativeLiveMidi } from "~/lib/midi/live-midi-backend"
-import { createAuditionReleaseTimerOwnership } from "~/lib/audition-release-timer-ownership"
+import { createKeyedTimers } from "~/lib/keyed-timers"
 
 const nativeLiveMidi = (active: boolean, available: boolean) => ({
   isActive: () => active,
@@ -27,7 +27,7 @@ test("owns audition release timers by pitch when source IDs collide", () => {
   const cleared: number[] = []
   let nextTimer = 1
 
-  const ownership = createAuditionReleaseTimerOwnership({
+  const ownership = createKeyedTimers({
     schedule: (callback) => {
       const timer = nextTimer
       nextTimer += 1
@@ -63,7 +63,7 @@ test("replacing an audition pitch cancels its prior bounded release", () => {
   const cleared: number[] = []
   let nextTimer = 1
 
-  const ownership = createAuditionReleaseTimerOwnership({
+  const ownership = createKeyedTimers({
     schedule: (callback) => {
       const timer = nextTimer
       nextTimer += 1

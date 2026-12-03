@@ -5,7 +5,7 @@ import type { ProjectMidiMapping } from '@daw-browser/shared'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
 import { createProjectControlClient } from '~/lib/project-control-client'
-import { commitMappingAction } from '~/lib/midi/midi-mapping-commit'
+import { commitProjectAction } from '~/lib/project-control-commit'
 import { mappingDraft, mappingEditOf } from '~/lib/midi/midi-mapping-edit'
 import { unusedHistoryActions } from '~/test-support/unused-history-actions'
 import { buildMidiMappingHistoryEntry } from './builders'
@@ -53,7 +53,7 @@ test('mapping-history-entry-undoes-and-redoes-add-update-remove-through-project-
   const target = { targetKey: track.id, parameterId: 'volume' }
   const added = { id: 'mapping-1', source: { kind: 'cc', controller: 7, channel: 1 }, target, outputMin: 0, outputMax: 1 } as const
 
-  const snapshot = await commitMappingAction(control, project.id, (current) => ({ kind: 'midi.mapping.add', mapping: mappingDraft(added, current) }))
+  const snapshot = await commitProjectAction(control, project.id, (current) => ({ kind: 'midi.mapping.add', mapping: mappingDraft(added, current) }))
   const addedRecord = stored(snapshot.midiMappings, 'mapping-1')
 
   if (!addedRecord) throw new Error('Expected the mapping to be stored.')
@@ -65,14 +65,14 @@ test('mapping-history-entry-undoes-and-redoes-add-update-remove-through-project-
   expect((await control.snapshotV2()).midiMappings).toEqual([addedRecord])
 
   const inverted = { ...addedRecord, outputMin: 1, outputMax: 0 }
-  await commitMappingAction(control, project.id, (current) => ({ kind: 'midi.mapping.update', mapping: mappingDraft(mappingEditOf(inverted), current) }))
+  await commitProjectAction(control, project.id, (current) => ({ kind: 'midi.mapping.update', mapping: mappingDraft(mappingEditOf(inverted), current) }))
   const updateEntry = buildMidiMappingHistoryEntry({ projectId: project.id, before: addedRecord, after: inverted })
   await execUndo(updateEntry, deps)
   expect((await control.snapshotV2()).midiMappings).toEqual([addedRecord])
   await execRedo(updateEntry, deps)
   expect((await control.snapshotV2()).midiMappings).toEqual([inverted])
 
-  await commitMappingAction(control, project.id, () => ({ kind: 'midi.mapping.remove', mappingId: 'mapping-1' }))
+  await commitProjectAction(control, project.id, () => ({ kind: 'midi.mapping.remove', mappingId: 'mapping-1' }))
   const removeEntry = buildMidiMappingHistoryEntry({ projectId: project.id, before: inverted, after: null })
   await execUndo(removeEntry, deps)
   expect((await control.snapshotV2()).midiMappings).toEqual([inverted])

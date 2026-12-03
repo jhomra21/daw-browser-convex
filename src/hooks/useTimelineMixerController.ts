@@ -72,7 +72,8 @@ type UseTimelineMixerControllerReturn = {
     issuedAt?: number,
   ) => void
   applyTrackRouting: (trackId: Track['id'], routing: LocalTrackRouting) => void
-  setTrackVolume: (trackId: Track['id'], volume: number) => void
+  // A volume set by a mapped controller is saved without an undo entry.
+  setTrackVolume: (trackId: Track['id'], volume: number, options?: { undoable?: false }) => void
   handleToggleTrackMute: (trackId: Track['id']) => void
   handleToggleTrackSolo: (trackId: Track['id']) => void
   updateTrackSends: (trackId: Track['id'], sends: TrackSend[]) => void
@@ -503,7 +504,7 @@ export function useTimelineMixerController(
     )
   }
 
-  const setTrackVolume = (trackId: Track['id'], volume: number) => {
+  const setTrackVolume = (trackId: Track['id'], volume: number, { undoable = true } = {}) => {
     const projectId = options.projectId()
     const track = getTrack(trackId)
     const canWriteSharedMix = options.canWriteTrack(trackId)
@@ -526,7 +527,7 @@ export function useTimelineMixerController(
       pendingLocalVolumeHistoryFrom.delete(trackId)
       pendingLocalVolumeHistoryVersion.delete(trackId)
 
-      if (!projectId || !track || from === volume) return
+      if (!undoable || !projectId || !track || from === volume) return
       options.pushHistory(
         buildTrackVolumeHistoryEntry({
           projectId,

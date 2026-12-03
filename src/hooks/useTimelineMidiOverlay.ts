@@ -11,13 +11,13 @@ import { useProjectMidiMappings } from './useProjectMidiMappings'
 import { useMidiAccess } from '~/context/midi-access'
 import { createLiveMidiRouter } from '~/lib/midi/live-midi-router'
 import { createLiveMidiExpression } from '~/lib/midi/live-midi-expression'
-import { createProjectMidiMappingRouter } from '~/lib/midi/project-midi-mapping-router'
+import { createProjectMidiMappingRouter, type MappedMove } from '~/lib/midi/project-midi-mapping-router'
 import type { LiveProcessorControl } from '~/lib/live-processor-control'
 import { shouldUseNativeLiveMidi } from '~/lib/midi/live-midi-backend'
 import { projectMidiProjectTracks, subscribeMidiProjectProjection } from '~/lib/midi/editor-persistence'
 import { createDesktopAudioLifecycleReconciler } from '~/lib/desktop-audio-lifecycle'
 import { createLiveMidiArpeggiator, type LiveMidiArpeggiatorClock, type LiveMidiArpeggiatorRelease } from '~/lib/midi/live-midi-arpeggiator'
-import { createAuditionReleaseTimerOwnership } from '~/lib/audition-release-timer-ownership'
+import { createKeyedTimers } from '~/lib/keyed-timers'
 
 import type { TimelineSelectionController } from '~/lib/timeline-selection'
 import type { createNativeLiveMidi, NativeLiveMidiNoteHandle } from '~/lib/desktop/native-live-midi'
@@ -40,6 +40,10 @@ type UseTimelineMidiOverlayOptions = {
   cloudMidiMappings?: Accessor<readonly ProjectMidiMapping[] | undefined>
   // The prepared browser session's live parameter path, once there is one.
   liveProcessorControl?: () => Pick<LiveProcessorControl, 'preview'> | undefined
+  // A controller moved a mapped parameter. Called with or without a session: the parameter follows and saves either way.
+  onMappedMove?: (move: MappedMove, details: { immediate: boolean }) => void
+  // Drops the mapped moves still waiting to be saved: the project or its mappings changed under them.
+  cancelMappedMoves?: () => void
   nativeLiveMidi?: {
     isActive: () => boolean
     isAvailable: () => boolean
@@ -92,7 +96,7 @@ export function useTimelineMidiOverlay(
   const [projectionRevision, setProjectionRevision] = createSignal(0)
   const activeLiveNotes = new Map<number, LiveNote>()
 
-  const auditionReleaseTimers = createAuditionReleaseTimerOwnership({
+  const auditionReleaseTimers = createKeyedTimers({
     schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
     clear: (timer) => window.clearTimeout(timer),
   })
@@ -430,6 +434,7 @@ export function useTimelineMidiOverlay(
   // Mapped controllers act on the project, not on the selected track or clip, so they bypass the note router's channel and target filters.
   const mappingRouter = createProjectMidiMappingRouter({
     control: () => requiresNativeAudio ? undefined : options.liveProcessorControl?.(),
+    moved: (move, details) => options.onMappedMove?.(move, details),
   })
 
   const projectMidiMappings = useProjectMidiMappings(options.projectId, () => options.cloudMidiMappings?.())
@@ -438,6 +443,8 @@ export function useTimelineMidiOverlay(
     () => ({ projectId: options.projectId(), mappings: projectMidiMappings() }),
     ({ mappings }) => {
       mappingRouter.setMappings(mappings)
+
+      return () => options.cancelMappedMoves?.()
     },
   )
 

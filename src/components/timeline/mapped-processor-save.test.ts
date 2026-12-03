@@ -1,0 +1,62 @@
+import 'fake-indexeddb/auto'
+import { expect, test } from 'bun:test'
+import { synthAutomationKey, type ProjectMidiMapping } from '@daw-browser/shared'
+import type { ProjectControlClient } from '~/lib/project-control-client'
+import { mappedSaveProject as localProject, readMappedSaveProject as readSettled } from '~/test-support/mapped-save-project'
+import { saveMappedMove } from './mapped-processor-save'
+
+const mapped = (target: ProjectMidiMapping['target'], value: number) => ({ target, value })
+
+test('a mapped effect parameter is saved with the processor\'s other parameters kept', async () => {
+  const { project, control, trackId, effectInstanceId } = await localProject()
+  const before = await readSettled(control)
+
+  await saveMappedMove(control, project.id, mapped({ trackId, processorInstanceId: effectInstanceId, parameterId: 'utility.gainDb' }, -6))
+  const after = await readSettled(control)
+
+  expect(after.effect).toMatchObject({ version: 1, state: { gainDb: -6, width: 1, enabled: true } })
+  expect(after.revision).toBeGreaterThan(before.revision)
+})
+
+test('a mapped instrument parameter is saved through the instrument\'s own parameter path', async () => {
+  const { project, control, trackId, instrumentInstanceId } = await localProject()
+  const parameterId = synthAutomationKey(trackId, instrumentInstanceId, 'filter.frequency')
+
+  await saveMappedMove(control, project.id, mapped({ trackId, parameterId }, 800))
+  const after = await readSettled(control)
+
+  expect(after.instrument?.kind).toBe('synth')
+  expect(after.instrument?.kind === 'synth' && after.instrument.params.filter.frequencyHz).toBe(800)
+})
+
+test('a revision conflict rebuilds the save from a fresh snapshot once', async () => {
+  const { project, control, trackId, effectInstanceId } = await localProject()
+  let competed = false
+
+  const racing: ProjectControlClient = {
+    ...control,
+    commitV1: async (request) => {
+      if (!competed) {
+        competed = true
+        await control.commitV1({ ...request, idempotencyKey: crypto.randomUUID(), actions: [{ kind: 'project.rename', name: 'Renamed meanwhile' }] })
+      }
+
+      return control.commitV1(request)
+    },
+  }
+
+  await saveMappedMove(racing, project.id, mapped({ trackId, processorInstanceId: effectInstanceId, parameterId: 'utility.gainDb' }, -3))
+
+  expect((await readSettled(control)).effect).toMatchObject({ state: { gainDb: -3 } })
+})
+
+test('a value the processor already holds commits nothing', async () => {
+  const { project, control, trackId, effectInstanceId } = await localProject()
+  const target = { trackId, processorInstanceId: effectInstanceId, parameterId: 'utility.gainDb' }
+  await saveMappedMove(control, project.id, mapped(target, -6))
+  const saved = await readSettled(control)
+
+  await saveMappedMove(control, project.id, mapped(target, -6))
+
+  expect((await readSettled(control)).revision).toBe(saved.revision)
+})

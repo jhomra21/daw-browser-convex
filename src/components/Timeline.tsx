@@ -72,6 +72,9 @@ import { desktopAcceptanceObserver } from "~/lib/desktop/acceptance-observer";
 import type { EffectsPanelAudioEffects, EffectsPanelExportSnapshot } from "~/components/timeline/create-effects-panel-controller";
 import { useTimelinePreferences } from "~/hooks/useTimelinePreferences";
 import { useTimelineMidiOverlay } from "~/hooks/useTimelineMidiOverlay";
+import { useTimelineMappedMoves } from "~/hooks/useTimelineMappedMoves";
+import { saveMappedMove } from "~/components/timeline/mapped-processor-save";
+import { createProjectControlClient } from "~/lib/project-control-client";
 import { useTimelineMixerController } from "~/hooks/useTimelineMixerController";
 import { useProjectedTimelineModel } from "~/hooks/useProjectedTimelineModel";
 import { useTimelineDragDrop } from "~/hooks/useTimelineDragDrop";
@@ -824,8 +827,11 @@ const Timeline: Component<TimelineProps> = (props) => {
     if (clipIds.length > 0) pauseTimelineFollow();
   };
 
+  const [mappedValues, setMappedValues] = createSignal<ReadonlyMap<string, number>>(new Map());
+
   const automation = useTimelineAutomationController({
     acceptance,
+    mappedValues,
     projectId,
     userId,
     tracks: renderTracks,
@@ -1092,7 +1098,24 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   );
 
+  const mappedMoves = useTimelineMappedMoves({
+    show: setMappedValues,
+    overrideTarget: automation.overrideTarget,
+    saveVolume: ({ target, value }) => {
+      if ("master" in target) masterVolume.commitVolume(value);
+      else if (renderTracks().some((track) => track.id === target.trackId)) setTrackVolume(target.trackId, value, { undoable: false });
+    },
+    saveProcessor: (move) => saveMappedMove(
+      createProjectControlClient({ projectId: projectId(), userId: userId(), convexClient, convexApi }),
+      projectId(),
+      move,
+    ),
+    notify,
+  });
+
   const { auditionNote, midiKeyboard } = useTimelineMidiOverlay({
+    onMappedMove: mappedMoves.move,
+    cancelMappedMoves: mappedMoves.cancel,
     audioEngine,
     requiresNativeAudio,
     tracks: renderTracks,

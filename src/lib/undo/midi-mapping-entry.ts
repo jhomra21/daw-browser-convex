@@ -1,4 +1,4 @@
-import { commitMappingAction } from '~/lib/midi/midi-mapping-commit'
+import { commitProjectAction } from '~/lib/project-control-commit'
 import { mappingDraft, mappingEditOf } from '~/lib/midi/midi-mapping-edit'
 import type { Deps } from './exec'
 import type { MidiMappingHistoryEntry } from './types'
@@ -11,7 +11,7 @@ export const applyMidiMappingEntry = async (entry: MidiMappingHistoryEntry, deps
   const { before, after } = entry.data
   const [from, to] = direction === 'undo' ? [after, before] : [before, after]
 
-  await commitMappingAction(control, deps.projectId, (snapshot) => {
+  await commitProjectAction(control, deps.projectId, (snapshot) => {
     if (to === null) return { kind: 'midi.mapping.remove', mappingId: from?.id ?? '' }
 
     return { kind: from === null ? 'midi.mapping.add' : 'midi.mapping.update', mapping: mappingDraft(mappingEditOf(to), snapshot) }

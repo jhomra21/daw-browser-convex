@@ -35,6 +35,7 @@ const cloudPort = (projectId: string): CloudFreezePort => ({
   cancel: async (input) => { await convexClient.mutation(convexApi.trackFreezes.cancel, { projectId, ...input }) },
   unfreeze: async (input) => { await convexClient.mutation(convexApi.trackFreezes.unfreeze, { projectId, ...input }) },
   flatten: (input) => convexClient.mutation(convexApi.trackFreezes.flatten, { projectId, ...input }),
+  bounce: (input) => convexClient.mutation(convexApi.trackFreezes.bounce, { projectId, ...input }),
   unflatten: async (input) => { await convexClient.mutation(convexApi.trackFreezes.unflatten, { projectId, ...input }) },
 })
 

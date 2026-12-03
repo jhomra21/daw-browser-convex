@@ -150,10 +150,25 @@ export const segmentAssetProblem = async (
   return undefined;
 };
 
-const assertSegmentAssets = async (ctx: MutationCtx, row: Doc<"trackFreezes">, segments: readonly { assetKey: string }[]) => {
-  const problem = await segmentAssetProblem(ctx, row.projectId, row._id, segments);
+const assertSegmentAssets = async (ctx: MutationCtx, row: Doc<"trackFreezes">, assetKeys: readonly string[]) => {
+  const problem = await segmentAssetProblem(ctx, row.projectId, row._id, assetKeys.map((assetKey) => ({ assetKey })));
 
   if (problem) fail("validation", problem);
+};
+
+/** A render may be published only if its assets are this project's unused freeze files and the track still holds the inputs it rendered. */
+const assertRenderCurrent = async (ctx: MutationCtx, input: { track: Doc<"tracks">; row: Doc<"trackFreezes">; assetKeys: readonly string[] }) => {
+  await assertSegmentAssets(ctx, input.row, input.assetKeys);
+
+  if (!input.row.renderedWith) throw new Error("Rendering freeze row has no render settings.");
+
+  const fingerprints = await readTrackFreezeFingerprints(ctx, input.track, { sampleRate: input.row.renderedWith.sampleRate, tail: input.row.renderedWith.tail });
+
+  if (fingerprints.lockedInputsFingerprint !== input.row.lockedInputsFingerprint || fingerprints.clipsFingerprint !== input.row.clipsFingerprintAtFreeze) {
+    fail("revision-conflict", "The track changed while it was being frozen. Freeze it again.");
+  }
+
+  return fingerprints;
 };
 
 /**
@@ -183,15 +198,7 @@ export const commit = mutation({
 
     if (windowIds.size !== windows.length || windows.some((window) => !segmentIds.has(window.segmentId))) fail("validation", "Every window must belong to one segment.");
 
-    await assertSegmentAssets(ctx, row, segments);
-
-    if (!row.renderedWith) throw new Error("Rendering freeze row has no render settings.");
-
-    const fingerprints = await readTrackFreezeFingerprints(ctx, track, { sampleRate: row.renderedWith.sampleRate, tail: row.renderedWith.tail });
-
-    if (fingerprints.lockedInputsFingerprint !== row.lockedInputsFingerprint || fingerprints.clipsFingerprint !== row.clipsFingerprintAtFreeze) {
-      fail("revision-conflict", "The track changed while it was being frozen. Freeze it again.");
-    }
+    const fingerprints = await assertRenderCurrent(ctx, { track, row, assetKeys: segments.map((segment) => segment.assetKey) });
 
     if (clipWindows.some((entry) => !fingerprints.clipKeys.has(entry.clipKey) || !windowIds.has(entry.windowId))) fail("validation", "Every clip must point at a window of this freeze.");
 
@@ -296,13 +303,19 @@ export const unfreeze = mutation({
   },
 });
 
+const bounceName = (name: string) => {
+  if (name.trim().length === 0) fail("invalid-request", "A bounced track needs a name.");
+
+  return name;
+};
+
 /**
  * Flatten Track: the frozen audio becomes the track's ordinary clips and every device goes, in one project edit. Refused when the freeze is not
  * the one the caller read or its locked inputs changed since. Returns what it removed, for the undo that puts it back.
  */
 export const flatten = mutation({
-  args: { projectId: v.string(), trackId: v.string(), freezeId: v.string(), clips: v.array(flattenClipValidator) },
-  handler: async (ctx, { projectId, trackId, freezeId, clips }) => {
+  args: { projectId: v.string(), trackId: v.string(), freezeId: v.string(), clips: v.array(flattenClipValidator), name: v.optional(v.string()) },
+  handler: async (ctx, { projectId, trackId, freezeId, clips, name }) => {
     const userId = await requireAuthenticatedUserId(ctx);
     await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
     const track = await readTrackRow(ctx, projectId, trackId);
@@ -316,7 +329,52 @@ export const flatten = mutation({
 
     if (fingerprints.lockedInputsFingerprint !== freeze.lockedInputsFingerprint) fail("revision-conflict", "The track changed since it was frozen. Unfreeze and freeze it again, then flatten.");
 
-    const { value } = await editProject(ctx, projectId, async () => ({ changed: true, value: await flattenTrackRows(ctx, { userId, track, freeze, clips }) }));
+    const { value } = await editProject(ctx, projectId, async () => ({ changed: true, value: await flattenTrackRows(ctx, { userId, track, freeze, assetKeys: (freeze.segments ?? []).map((segment) => segment.assetKey), clips, name: name === undefined ? undefined : bounceName(name) }) }));
+
+    return { before: value };
+  },
+});
+
+
+/**
+ * Bounce Track in Place, the result: the render's audio becomes the track's clips and every device goes, in one project edit that also
+ * removes the leased "rendering" row. Collaborators therefore never see a frozen track. Refused like a commit: a replaced lease, an asset
+ * that is not this render's, or inputs that changed since begin.
+ */
+export const bounce = mutation({
+  args: { projectId: v.string(), trackId: v.string(), freezeId: v.string(), assetKeys: v.array(v.string()), clips: v.array(flattenClipValidator), name: v.string() },
+  handler: async (ctx, { projectId, trackId, freezeId, assetKeys, clips, name }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
+    const track = await readTrackRow(ctx, projectId, trackId);
+    const row = await readFreezeRow(ctx, track._id);
+
+    if (!row || row.freezeId !== freezeId || row.startedBy !== userId || row.state !== "rendering") fail("validation", "This bounce was replaced or cancelled. Start it again.");
+
+    if (assetKeys.length < 1 || assetKeys.length > maxSegments || new Set(assetKeys).size !== assetKeys.length) fail("validation", `A bounce holds 1 to ${maxSegments} distinct audio files.`);
+
+    await assertRenderCurrent(ctx, { track, row, assetKeys });
+    const { value } = await editProject(ctx, projectId, async () => ({ changed: true, value: await flattenTrackRows(ctx, { userId, track, freeze: row, assetKeys, clips, name: bounceName(name) }) }));
+
+    return { before: value };
+  },
+});
+
+/** Redo of a bounce: puts the kept audio on the track again, with no render and no lease. The audio is still a hidden freeze file after the undo. */
+export const rebounce = mutation({
+  args: { projectId: v.string(), trackId: v.string(), assetKeys: v.array(v.string()), clips: v.array(flattenClipValidator), name: v.string() },
+  handler: async (ctx, { projectId, trackId, assetKeys, clips, name }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
+    const track = await readTrackRow(ctx, projectId, trackId);
+
+    if (await readFreezeRow(ctx, track._id)) fail("validation", "This track is frozen or being frozen. Wait for it, or unfreeze it, before redoing a bounce.");
+
+    for (const assetKey of assetKeys) {
+      if ((await findSampleRow(ctx, { projectId, assetKey }))?.sourceKind !== "freeze") fail("validation", `Asset ${assetKey} is not a kept bounce file.`);
+    }
+
+    const { value } = await editProject(ctx, projectId, async () => ({ changed: true, value: await flattenTrackRows(ctx, { userId, track, assetKeys, clips, name: bounceName(name) }) }));
 
     return { before: value };
   },

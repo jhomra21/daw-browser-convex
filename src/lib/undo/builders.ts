@@ -19,6 +19,8 @@ import type {
   TrackAutomationSnapshot,
   TrackEffectSnapshot,
   SidechainRouteHistorySnapshot,
+  TrackBounceCloudHistoryEntry,
+  TrackBounceHistoryEntry,
   TrackFlattenCloudHistoryEntry,
   TrackFlattenHistoryEntry,
   TrackFlattenState,
@@ -459,9 +461,30 @@ export function buildTrackFlattenCloudHistoryEntry(input: {
   trackRef: TrackRef
   freezeId: string
   clips: FlattenWireClip[]
+  name?: string
   before: FlattenSnapshot
 }): TrackFlattenCloudHistoryEntry {
-  return { type: 'track-flatten-cloud', projectId: input.projectId, data: { trackRef: input.trackRef, freezeId: input.freezeId, clips: input.clips, before: input.before } }
+  return { type: 'track-flatten-cloud', projectId: input.projectId, data: { trackRef: input.trackRef, freezeId: input.freezeId, clips: input.clips, name: input.name, before: input.before } }
+}
+
+export function buildTrackBounceHistoryEntry(input: {
+  projectId: string
+  trackRef: TrackRef
+  before: TrackFlattenState
+  after: TrackFlattenState
+}): TrackBounceHistoryEntry {
+  return { type: 'track-bounce', projectId: input.projectId, data: { trackRef: input.trackRef, before: input.before, after: input.after } }
+}
+
+export function buildTrackBounceCloudHistoryEntry(input: {
+  projectId: string
+  trackRef: TrackRef
+  assetKeys: string[]
+  name: string
+  clips: FlattenWireClip[]
+  before: FlattenSnapshot
+}): TrackBounceCloudHistoryEntry {
+  return { type: 'track-bounce-cloud', projectId: input.projectId, data: { trackRef: input.trackRef, assetKeys: input.assetKeys, name: input.name, clips: input.clips, before: input.before } }
 }
 
 export function buildTrackFreezeHistoryEntry(input: {

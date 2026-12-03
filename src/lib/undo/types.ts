@@ -194,7 +194,21 @@ export type TrackFlattenHistoryEntry = {
 export type TrackFlattenCloudHistoryEntry = {
   type: 'track-flatten-cloud'
   projectId: string
-  data: { trackRef: TrackRef; freezeId: string; clips: FlattenWireClip[]; before: FlattenSnapshot }
+  data: { trackRef: TrackRef; freezeId: string; clips: FlattenWireClip[]; name?: string; before: FlattenSnapshot }
+}
+
+// A Bounce Track in Place of a local track: the same two row sets as a Flatten, but the before side never held a freeze record.
+export type TrackBounceHistoryEntry = {
+  type: 'track-bounce'
+  projectId: string
+  data: TrackFlattenHistoryEntry['data']
+}
+
+// A cloud Bounce: undo hands the server what the bounce removed. Redo puts the kept audio on the track again, with no render.
+export type TrackBounceCloudHistoryEntry = {
+  type: 'track-bounce-cloud'
+  projectId: string
+  data: { trackRef: TrackRef; assetKeys: string[]; name: string; clips: FlattenWireClip[]; before: FlattenSnapshot }
 }
 
 export type HistoryEntry =
@@ -430,6 +444,8 @@ export type HistoryEntry =
   | TrackFreezeHistoryEntry
   | TrackFlattenHistoryEntry
   | TrackFlattenCloudHistoryEntry
+  | TrackBounceHistoryEntry
+  | TrackBounceCloudHistoryEntry
 
 export type MergeKey = string
 

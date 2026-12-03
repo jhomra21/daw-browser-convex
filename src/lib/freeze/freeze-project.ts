@@ -15,7 +15,9 @@ export type CloudFreezePort = {
   }) => Promise<void>
   cancel: (input: { trackId: string; freezeId: string; assetKeys: string[] }) => Promise<void>
   unfreeze: (input: { trackId: string }) => Promise<void>
-  flatten: (input: { trackId: string; freezeId: string; clips: FlattenWireClip[] }) => Promise<{ before: FlattenSnapshot }>
+  flatten: (input: { trackId: string; freezeId: string; clips: FlattenWireClip[]; name?: string }) => Promise<{ before: FlattenSnapshot }>
+  // Bounce Track in Place: publishes the render and flattens it in one server edit, so no frozen state is ever visible.
+  bounce: (input: { trackId: string; freezeId: string; assetKeys: string[]; clips: FlattenWireClip[]; name: string }) => Promise<{ before: FlattenSnapshot }>
   unflatten: (input: { trackId: string; before: FlattenSnapshot }) => Promise<void>
   uploadFetch?: FreezeUploadFetch
 }

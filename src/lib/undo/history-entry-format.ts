@@ -346,6 +346,13 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
   'track-flatten': {
     validate: (data) => isString(data.trackRef) && isTrackFlattenState(data.before) && isTrackFlattenState(data.after),
   },
+  'track-bounce': {
+    validate: (data) => isString(data.trackRef) && isTrackFlattenState(data.before) && isTrackFlattenState(data.after),
+  },
+  'track-bounce-cloud': {
+    validate: (data) => isString(data.trackRef) && isString(data.name) && Array.isArray(data.assetKeys) && data.assetKeys.every(isString)
+      && Array.isArray(data.clips) && data.clips.every(isJsonObject) && isJsonObject(data.before),
+  },
   'track-freeze-change': {
     validate: (data) => isString(data.trackRef)
       && (data.before === null || parseTrackFreeze(data.before) !== undefined)

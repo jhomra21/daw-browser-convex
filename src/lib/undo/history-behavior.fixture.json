@@ -209,6 +209,18 @@
       "redo",
       "Track not found for track-flatten-cloud history entry"
     ],
+    "track-bounce": [
+      "undo",
+      "ok",
+      "redo",
+      "ok"
+    ],
+    "track-bounce-cloud": [
+      "undo",
+      "Track not found for track-bounce-cloud history entry",
+      "redo",
+      "Track not found for track-bounce-cloud history entry"
+    ],
     "track-flatten": [
       "undo",
       "ok",
@@ -244,6 +256,8 @@
     "midi-mapping-change": 2,
     "track-freeze-change": 2,
     "track-flatten-cloud": 2,
+    "track-bounce": 2,
+    "track-bounce-cloud": 2,
     "track-flatten": 2,
     "effect-params other instance": 2
   },

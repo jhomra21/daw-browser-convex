@@ -360,6 +360,7 @@ test('cloud: the same project on Convex rows: flatten, export, undo, export, red
 
   const port: CloudFreezePort = {
     begin: async () => ({ lockedInputsFingerprint: '', clipsFingerprint: '' }), commit: async () => {}, cancel: async () => {}, unfreeze: async () => {},
+    bounce: (input) => user.mutation(api.trackFreezes.bounce, { projectId, ...input }),
     flatten: (input) => user.mutation(api.trackFreezes.flatten, { projectId, ...input }),
     unflatten: async (input) => { await user.mutation(api.trackFreezes.unflatten, { projectId, ...input }) },
   }

@@ -1,4 +1,5 @@
 import { isLocalProjectAssetKey, normalizeAudioWarp } from '@daw-browser/shared'
+import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { Clip } from '@daw-browser/timeline-core/types'
 import { externalPluginEntityKind } from '@daw-browser/external-plugins'
 import { notifyLocalProjectChanged } from '~/lib/local-project-changes'
@@ -69,8 +70,10 @@ const isSidechainIntoTrack = (row: LocalProjectEntityRow, trackId: string) => is
  * The rows a Flatten of one track replaces, read in one transaction: clips become the frozen playback clips, the track becomes an audio
  * track, devices, instrument, arp, device automation, VST3 processors and sidechain routes into the track and the freeze record go,
  * and the freeze files turn into ordinary recordings so the clips may use them.
+ * A Bounce of an unfrozen track passes the freeze its render made: it was never stored, so no record is removed and undo restores none.
+ * `name` renames the track.
  */
-const planFlatten = async (projectId: string, trackId: string, clips: readonly Clip[]) => {
+const planFlatten = async (projectId: string, trackId: string, clips: readonly Clip[], options: { freeze?: TrackFreeze; name?: string }) => {
   const db = await openLocalProjectDb(projectId)
   const tx = db.transaction(['entities', 'assets'], 'readonly')
   const entities = tx.objectStore('entities').index('by-kind')
@@ -85,9 +88,9 @@ const planFlatten = async (projectId: string, trackId: string, clips: readonly C
     entities.getAll(SIDECHAIN_ROW_KIND),
   ])
 
-  const freeze = freezeRow ? parseTrackFreeze(freezeRow.value) : undefined
+  const freeze = options.freeze ?? (freezeRow ? parseTrackFreeze(freezeRow.value) : undefined)
 
-  if (!trackRow || !freezeRow || !freeze) throw new Error('The track is not frozen.')
+  if (!trackRow || !freeze) throw new Error('The track is not frozen.')
 
   const assetRows = (await Promise.all(freeze.segments.map((segment) => isLocalProjectAssetKey(segment.assetKey) ? tx.objectStore('assets').get(segment.assetKey) : undefined)))
     .flatMap((asset): LocalProjectAssetRow[] => asset ? [asset] : [])
@@ -124,7 +127,7 @@ const planFlatten = async (projectId: string, trackId: string, clips: readonly C
   })
 
   const removed = [
-    freezeRow,
+    ...(freezeRow ? [freezeRow] : []),
     ...ownClips,
     ...effectRows.filter((row) => isForTrack(row, trackId)),
     ...processorRows.filter((row) => isForTrack(row, trackId)),
@@ -133,7 +136,7 @@ const planFlatten = async (projectId: string, trackId: string, clips: readonly C
   ]
 
   const audioTrackRow = isLocalProjectStoredObject(trackRow.value)
-    ? createLocalProjectEntityRow(TRACK_ROW_KIND, trackId, { ...trackRow.value, kind: 'audio', updatedAt: timestamp }, timestamp)
+    ? createLocalProjectEntityRow(TRACK_ROW_KIND, trackId, { ...trackRow.value, kind: 'audio', name: options.name ?? trackRow.value.name, updatedAt: timestamp }, timestamp)
     : trackRow
 
   const before: TrackFlattenState = {
@@ -150,9 +153,9 @@ const planFlatten = async (projectId: string, trackId: string, clips: readonly C
 }
 
 /** Flattens the stored track and returns both sides of the change, for the history entry. */
-export const flattenLocalTrack = async (projectId: string, trackId: string, clips: readonly Clip[], refreshTimeline: () => Promise<void>) => {
+export const flattenLocalTrack = async (projectId: string, trackId: string, clips: readonly Clip[], refreshTimeline: () => Promise<void>, options: { freeze?: TrackFreeze; name?: string } = {}) => {
   await flushLocalTimelineWrites(projectId)
-  const change = await planFlatten(projectId, trackId, clips)
+  const change = await planFlatten(projectId, trackId, clips, options)
 
   await applyTrackFlattenState(projectId, change.after, change.before, { order: 'clips-first', refreshTimeline })
 

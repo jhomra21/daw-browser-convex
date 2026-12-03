@@ -24,7 +24,7 @@ import { planStructuralOps, planStructuralTransition, structuralOpsOfKind } from
 import { flushSharedOutboxOperation } from '~/lib/shared-outbox'
 import { readQueuedClipDeletionRecoveryIds } from '~/lib/shared-outbox-history'
 import { applyMidiMappingEntry } from './midi-mapping-entry'
-import { applyTrackFlattenCloudEntry, applyTrackFlattenEntry } from './track-flatten-entry'
+import { applyTrackBounceCloudEntry, applyTrackFlattenCloudEntry, applyTrackFlattenEntry } from './track-flatten-entry'
 import { applyTrackFreezeEntry } from './track-freeze-entry'
 import { buildHistoryRefIndex, resolveClipId, resolveRemovedTrackId, resolveStoredTrackId, resolveTrackId, resolveTrackRoutingSnapshot } from './refs'
 import type { EffectParamsByEffect, EffectType, HistoryEntry, MidiNoteHistoryChange } from './types'
@@ -1102,6 +1102,8 @@ const HISTORY_ENTRIES: HistoryEntryDefinitions = {
   'automation-envelope-change': { apply: applyAutomationEnvelopeEntry },
   'midi-mapping-change': { apply: applyMidiMappingEntry },
   'track-flatten': { apply: applyTrackFlattenEntry },
+  'track-bounce': { apply: applyTrackFlattenEntry },
+  'track-bounce-cloud': { apply: (entry, deps, direction) => applyTrackBounceCloudEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },
   'track-flatten-cloud': { apply: (entry, deps, direction) => applyTrackFlattenCloudEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },
   'track-freeze-change': { apply: (entry, deps, direction) => applyTrackFreezeEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },
 }

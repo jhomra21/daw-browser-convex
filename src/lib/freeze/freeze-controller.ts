@@ -18,13 +18,17 @@ import { setLocalTrackFreeze } from './local-track-freeze-store'
 import { buildFreezeRecordParts, FreezeRenderError, renderFreezeGroups, type RenderedFreezeGroup } from './run-freeze-render'
 import { getTrackFreezeEligibility, type TrackFreezeRefusal } from './track-freeze-eligibility'
 import { unfreezeTrack, type UnfreezeOutcome } from './unfreeze-track'
+import { bounceCloudTrack, bounceLocalTrack, bounceTrackName } from './bounce-track'
+import { flattenRefusalMessage, flattenTrack, type FlattenRefusal } from './flatten-track'
 
-export type FreezeRefusalReason = TrackFreezeRefusal | 'vst3-requires-desktop' | 'vst3-unavailable' | 'track-missing' | 'busy' | 'unavailable-sample-assets'
+export type FreezeRefusalReason = TrackFreezeRefusal | FlattenRefusal | 'vst3-requires-desktop' | 'vst3-unavailable' | 'track-missing' | 'busy' | 'unavailable-sample-assets'
 
 export type FreezeFailureReason = 'edited-during-render' | 'quota-exceeded' | 'render-failed' | 'freeze-failed'
 
+// A Bounce Track in Place is a freeze that ends in `bounced`, with the same refusals, failures and cancel.
 export type FreezeOutcome =
   | { type: 'frozen' }
+  | { type: 'bounced' }
   | { type: 'canceled' }
   | { type: 'refused'; reason: FreezeRefusalReason; message: string }
   | { type: 'error'; reason: FreezeFailureReason; message: string }
@@ -43,12 +47,17 @@ const REFUSAL_MESSAGES: Record<FreezeRefusalReason, string> = {
   // The desktop host's own reason replaces this in an outcome.
   'vst3-unavailable': 'A VST3 plug-in of this track is not available.',
   'track-missing': 'The track to freeze no longer exists.',
+  'not-frozen': flattenRefusalMessage('not-frozen'),
+  stale: flattenRefusalMessage('stale'),
+  'asset-missing': flattenRefusalMessage('asset-missing'),
   busy: 'This track is already being frozen.',
 }
 
 export const freezeRefusalMessage = (reason: FreezeRefusalReason) => REFUSAL_MESSAGES[reason]
 
 type ActiveFreeze = { abort: AbortController; jobId: string | undefined; state: 'queued' | 'rendering' }
+
+type RenderMode = 'freeze' | 'bounce'
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by construction; this is where it is parsed
 const asError = (error: unknown) => error instanceof Error ? error : new Error('The track could not be frozen.', { cause: error })
@@ -108,6 +117,8 @@ export const createFreezeController = (input: {
   getTimeSignature?: () => { numerator: number; denominator: number }
   // A desktop session renders through the native offline renderer, which runs VST3 plug-ins; a browser session cannot.
   runtime: 'browser' | 'desktop'
+  /** Reloads the open timeline from the stored project after a local Bounce or a Bounce of a frozen track wrote its rows. */
+  refreshTimeline?: () => Promise<void>
   // Targets with an external (VST3) processor.
   listExternalProcessorTargetIds: () => Promise<ReadonlySet<string>>
   // True while the user holds a VST3 automation lane of the track by hand: the offline render would play the lane the live track does not.
@@ -126,7 +137,9 @@ export const createFreezeController = (input: {
     return input.readTrack(trackId)
   }
 
-  const freezeCloud = async (track: RuntimeTrack, entry: ActiveFreeze, renderedWith: TrackFreezeRenderedWith): Promise<FreezeOutcome> => {
+  const refreshTimeline = input.refreshTimeline ?? (async () => {})
+
+  const freezeCloud = async (track: RuntimeTrack, entry: ActiveFreeze, renderedWith: TrackFreezeRenderedWith, mode: RenderMode): Promise<FreezeOutcome> => {
     if (project.kind !== 'cloud') throw new Error('A cloud freeze needs a cloud project.')
     const { port } = project
     const freezeId = crypto.randomUUID()
@@ -145,7 +158,7 @@ export const createFreezeController = (input: {
 
     try {
       entry.state = 'rendering'
-      rendered = await renderFreezeGroups({ exportService: input.exportService, spool: input.spool, track, signal: entry.abort.signal, onJob: (jobId) => { entry.jobId = jobId } })
+      rendered = await renderFreezeGroups({ exportService: input.exportService, spool: input.spool, track, mode, signal: entry.abort.signal, onJob: (jobId) => { entry.jobId = jobId } })
       stored = await uploadFreezeSegments({
         projectId,
         freezeId,
@@ -154,6 +167,12 @@ export const createFreezeController = (input: {
         signal: entry.abort.signal,
       })
       const parts = buildFreezeRecordParts(rendered, new Map(stored.map((segment) => [segment.segmentId, segment.assetKey])), renderedBpm)
+
+      if (mode === 'bounce') {
+        input.pushHistory(await bounceCloudTrack({ projectId, port, track, freeze: freezeRecord({ freezeId, track, renderedBpm, renderedWith, parts, lockedInputsFingerprint: '', clipsFingerprintAtFreeze: '', createdBy: undefined }) }))
+
+        return { type: 'bounced' }
+      }
 
       await port.commit({
         trackId: track.id,
@@ -185,7 +204,7 @@ export const createFreezeController = (input: {
     }
   }
 
-  const freezeLocal = async (track: RuntimeTrack, entry: ActiveFreeze, renderedWith: TrackFreezeRenderedWith): Promise<FreezeOutcome> => {
+  const freezeLocal = async (track: RuntimeTrack, entry: ActiveFreeze, renderedWith: TrackFreezeRenderedWith, mode: RenderMode): Promise<FreezeOutcome> => {
     const renderedBpm = input.getBpm()
     const atStart = await readLocalTrackFreezeFingerprints(projectId, track)
     let rendered: RenderedFreezeGroup[] = []
@@ -193,7 +212,7 @@ export const createFreezeController = (input: {
 
     try {
       entry.state = 'rendering'
-      rendered = await renderFreezeGroups({ exportService: input.exportService, spool: input.spool, track, signal: entry.abort.signal, onJob: (jobId) => { entry.jobId = jobId } })
+      rendered = await renderFreezeGroups({ exportService: input.exportService, spool: input.spool, track, mode, signal: entry.abort.signal, onJob: (jobId) => { entry.jobId = jobId } })
       const files: RenderedFreezeFile[] = rendered.map(({ segmentId, spooled, facts }) => ({ segmentId, file: spooled.file, facts }))
       const stored = await storeLocalFreezeSegments({ projectId, files, signal: entry.abort.signal })
       assetKeys = stored.map((segment) => segment.assetKey)
@@ -223,15 +242,17 @@ export const createFreezeController = (input: {
       })
 
       try {
-        await setLocalTrackFreeze(projectId, freeze)
+        // A bounce writes the freeze and its flatten as one change, so the track is never stored as frozen.
+        if (mode === 'bounce') input.pushHistory(await bounceLocalTrack({ projectId, track, freeze, refreshTimeline }))
+        else await setLocalTrackFreeze(projectId, freeze)
       } catch (error) {
         await discardLocalFreezeAssets(projectId, assetKeys)
         throw error
       }
 
-      input.pushHistory(buildTrackFreezeHistoryEntry({ projectId, trackRef: getTrackHistoryRef(track), before: null, after: freeze }))
+      if (mode === 'freeze') input.pushHistory(buildTrackFreezeHistoryEntry({ projectId, trackRef: getTrackHistoryRef(track), before: null, after: freeze }))
 
-      return { type: 'frozen' }
+      return { type: mode === 'bounce' ? 'bounced' : 'frozen' }
     } catch (error) {
       if (assetKeys.length > 0 && error instanceof DOMException) await discardLocalFreezeAssets(projectId, assetKeys)
 
@@ -241,10 +262,21 @@ export const createFreezeController = (input: {
     }
   }
 
-  const run = async (trackId: string, entry: ActiveFreeze): Promise<FreezeOutcome> => {
+  // A frozen track has its render already: a Bounce of it is a Flatten under the new name.
+  const bounceFrozen = async (track: RuntimeTrack): Promise<FreezeOutcome> => {
+    const outcome = await flattenTrack({
+      projectId, project, trackId: track.id, bpm: input.getBpm(), name: bounceTrackName(track.name), readTrack: input.readTrack, refreshTimeline, pushHistory: input.pushHistory,
+    })
+
+    return outcome.type === 'flattened' ? { type: 'bounced' } : outcome.type === 'refused' ? refused(outcome.reason) : { type: 'error', reason: 'freeze-failed', message: outcome.message }
+  }
+
+  const run = async (trackId: string, entry: ActiveFreeze, mode: RenderMode): Promise<FreezeOutcome> => {
     const track = await input.readTrack(trackId)
 
     if (!track) return refused('track-missing')
+
+    if (mode === 'bounce' && track.freeze) return bounceFrozen(track)
 
     if (input.runtime === 'browser' && (await input.listExternalProcessorTargetIds()).has(track.id)) return refused('vst3-requires-desktop')
 
@@ -269,23 +301,24 @@ export const createFreezeController = (input: {
       tail: { thresholdDbfs: tailPolicy.thresholdDbfs, holdSec: tailPolicy.holdSec, maximumSec: tailPolicy.maximumSec },
     }
 
-    return project.kind === 'cloud' ? freezeCloud(track, entry, renderedWith) : freezeLocal(track, entry, renderedWith)
+    return project.kind === 'cloud' ? freezeCloud(track, entry, renderedWith, mode) : freezeLocal(track, entry, renderedWith, mode)
   }
 
-  const freeze = (trackId: string): Promise<FreezeOutcome> => {
+  const start = (trackId: string, mode: RenderMode): Promise<FreezeOutcome> => {
     if (active.has(trackId)) return Promise.resolve(refused('busy'))
 
     const entry: ActiveFreeze = { abort: new AbortController(), jobId: undefined, state: 'queued' }
     active.set(trackId, entry)
 
-    const outcome = tail.then(() => run(trackId, entry)).catch((error): FreezeOutcome => failed(asError(error), entry.abort.signal)).finally(() => active.delete(trackId))
+    const outcome = tail.then(() => run(trackId, entry, mode)).catch((error): FreezeOutcome => failed(asError(error), entry.abort.signal)).finally(() => active.delete(trackId))
     tail = outcome
 
     return outcome
   }
 
   return {
-    freeze,
+    freeze: (trackId: string) => start(trackId, 'freeze'),
+    bounce: (trackId: string) => start(trackId, 'bounce'),
     unfreeze: async (trackId: string): Promise<UnfreezeOutcome> => {
       const track = await input.readTrack(trackId)
 

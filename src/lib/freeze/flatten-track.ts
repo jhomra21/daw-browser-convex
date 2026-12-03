@@ -56,6 +56,8 @@ export const flattenTrack = async (input: {
   project: FreezeProject
   trackId: string
   bpm: number
+  /** A Bounce of a frozen track is this Flatten with the track renamed. */
+  name?: string
   readTrack: (trackId: string) => Promise<RuntimeTrack | undefined>
   /** Reloads the open timeline from the stored project, so its clips match the rows a local flatten wrote. */
   refreshTimeline: () => Promise<void>
@@ -71,9 +73,9 @@ export const flattenTrack = async (input: {
   try {
     if (input.project.kind === 'cloud') {
       const clips = flattenTrackClips(frozenTrack, freeze, input.bpm).map(toFlattenWireClip)
-      const { before } = await input.project.port.flatten({ trackId: track.id, freezeId: freeze.id, clips })
+      const { before } = await input.project.port.flatten({ trackId: track.id, freezeId: freeze.id, clips, name: input.name })
 
-      input.pushHistory(buildTrackFlattenCloudHistoryEntry({ projectId: input.projectId, trackRef: getTrackHistoryRef(track), freezeId: freeze.id, clips, before }))
+      input.pushHistory(buildTrackFlattenCloudHistoryEntry({ projectId: input.projectId, trackRef: getTrackHistoryRef(track), freezeId: freeze.id, clips, name: input.name, before }))
 
       return { type: 'flattened' }
     }
@@ -87,7 +89,7 @@ export const flattenTrack = async (input: {
 
     if (reason) return refused(reason)
 
-    const change = await flattenLocalTrack(input.projectId, track.id, flattenTrackClips(frozenTrack, freeze, input.bpm), input.refreshTimeline)
+    const change = await flattenLocalTrack(input.projectId, track.id, flattenTrackClips(frozenTrack, freeze, input.bpm), input.refreshTimeline, { name: input.name })
 
     input.pushHistory(buildTrackFlattenHistoryEntry({ projectId: input.projectId, trackRef: getTrackHistoryRef(track), ...change }))
 

@@ -159,8 +159,7 @@ const bounceInput = async (world: World, overrides: { name?: string; assetKey?: 
   }, freeze, 120).map(toFlattenWireClip);
 
   return {
-    projectId, trackId: String(world.keys), freezeId, segments: freeze.segments, windows: freeze.windows,
-    clipWindows: Object.entries(freeze.clipWindowIds).map(([clipKey, windowId]) => ({ clipKey, windowId })), clips, name: overrides.name ?? "Keys (Bounce)",
+    projectId, trackId: String(world.keys), freezeId, assetKeys: [assetKey], clips, name: overrides.name ?? "Keys (Bounce)",
   };
 };
 

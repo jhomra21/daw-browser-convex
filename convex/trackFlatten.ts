@@ -25,11 +25,13 @@ export const flattenClipValidator = v.object({
  */
 export const flattenSnapshotValidator = v.object({
   trackKind: v.optional(v.string()),
-  freeze: v.object({
+  trackName: v.optional(v.string()),
+  // Only a Flatten of a committed freeze has one to put back; a Bounce never made a frozen track.
+  freeze: v.optional(v.object({
     freezeId: v.string(), startedBy: v.string(), createdAt: v.number(), renderedBpm: v.optional(v.number()), renderedWith: v.optional(v.any()),
     segments: v.optional(v.any()), windows: v.optional(v.any()), clipWindows: v.optional(v.array(v.object({ clipKey: v.string(), windowId: v.string() }))),
     lockedInputsFingerprint: v.optional(v.string()), clipsFingerprintAtFreeze: v.optional(v.string()),
-  }),
+  })),
   clips: v.array(v.object({ oldId: v.string(), ownerUserId: v.string(), row: v.any() })),
   effects: v.array(v.any()),
   envelopes: v.array(v.any()),
@@ -61,12 +63,13 @@ const setAssetKinds = async (ctx: MutationCtx, projectId: string, assetKinds: re
 };
 
 /**
- * Replaces a frozen track's clips by the given audio clips and removes its devices, instrument, arp, device automation, the sidechain
- * routes into it and the freeze row. The freeze files turn into recordings so clips may use them. Returns what was removed.
+ * Replaces a track's clips by the given audio clips and removes its devices, instrument, arp, device automation, the sidechain routes
+ * into it and its freeze row. The audio files turn into recordings so clips may use them, and the track takes `name` when given.
+ * Returns what was removed. Undo gets a freeze back only when the row was a committed one: a Bounce flattens its own rendering row.
  */
-export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string; track: Doc<"tracks">; freeze: Doc<"trackFreezes">; clips: readonly FlattenClip[] }): Promise<FlattenSnapshot> => {
+export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string; track: Doc<"tracks">; assetKeys: readonly string[]; freeze?: Doc<"trackFreezes">; clips: readonly FlattenClip[]; name?: string }): Promise<FlattenSnapshot> => {
   const { track, freeze } = input;
-  const segmentAssetKeys = new Set((freeze.segments ?? []).map((segment) => segment.assetKey));
+  const segmentAssetKeys = new Set(input.assetKeys);
   const samples = new Map<string, Doc<"samples">>();
 
   for (const assetKey of segmentAssetKeys) {
@@ -92,11 +95,12 @@ export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string
 
   const snapshot: FlattenSnapshot = {
     trackKind: track.kind,
-    freeze: {
+    trackName: track.name,
+    freeze: freeze?.state === "frozen" ? {
       freezeId: freeze.freezeId, startedBy: freeze.startedBy, createdAt: freeze.createdAt, renderedBpm: freeze.renderedBpm, renderedWith: freeze.renderedWith,
       segments: freeze.segments, windows: freeze.windows, clipWindows: freeze.clipWindows,
       lockedInputsFingerprint: freeze.lockedInputsFingerprint, clipsFingerprintAtFreeze: freeze.clipsFingerprintAtFreeze,
-    },
+    } : undefined,
     clips: await Promise.all(oldClips.map(async (clip) => ({
       oldId: String(clip._id),
       ownerUserId: (await ctx.db.query("ownerships").withIndex("by_clip", (query) => query.eq("clipId", clip._id)).first())?.ownerUserId ?? input.userId,
@@ -108,11 +112,11 @@ export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string
     assetKinds: [...samples.values()].map((sample) => ({ assetKey: sample.assetKey, sourceKind: sample.sourceKind })),
   };
 
-  await ctx.db.delete(freeze._id);
+  if (freeze) await ctx.db.delete(freeze._id);
   await deleteClipsOf(ctx, oldClips);
 
   for (const row of [...effects, ...deviceEnvelopes, ...sidechains]) await ctx.db.delete(row._id);
-  await ctx.db.patch(track._id, { kind: "audio" });
+  await ctx.db.patch(track._id, { kind: "audio", ...(input.name === undefined ? {} : { name: input.name }) });
   await setAssetKinds(ctx, track.projectId, [...samples.values()].map((sample) => ({ assetKey: sample.assetKey, sourceKind: "recording" })));
 
   for (const clip of input.clips) {
@@ -140,6 +144,17 @@ export const restoreFlattenedRows = async (ctx: MutationCtx, input: { userId: st
 
   await deleteClipsOf(ctx, await clipsOf(ctx, track._id));
 
+  // A replayed undo of a Bounce finds the devices it already put back; the restore replaces them.
+  if (!before.freeze) {
+    const [effects, envelopes, sidechains] = await Promise.all([
+      ctx.db.query("effects").withIndex("by_track", (query) => query.eq("trackId", track._id)).collect(),
+      ctx.db.query("automationEnvelopes").withIndex("by_project_track", (query) => query.eq("projectId", track.projectId).eq("trackId", track._id)).collect(),
+      ctx.db.query("sidechainRoutes").withIndex("by_target", (query) => query.eq("targetTrackId", track._id)).collect(),
+    ]);
+
+    for (const row of [...effects, ...envelopes.filter((envelope) => envelope.parameterId !== "volume"), ...sidechains]) await ctx.db.delete(row._id);
+  }
+
   const newIdByOldId = new Map<string, string>();
 
   for (const clip of before.clips) {
@@ -158,11 +173,15 @@ export const restoreFlattenedRows = async (ctx: MutationCtx, input: { userId: st
     if (sourceTrackId && await ctx.db.get(sourceTrackId)) await ctx.db.insert("sidechainRoutes", { projectId: track.projectId, sourceTrackId, targetTrackId: track._id, effectInstanceId: route.effectInstanceId });
   }
 
-  await ctx.db.insert("trackFreezes", {
-    ...before.freeze, projectId: track.projectId, trackId: track._id, state: "frozen",
-    clipWindows: before.freeze.clipWindows?.map((entry) => ({ ...entry, clipKey: newIdByOldId.get(entry.clipKey) ?? entry.clipKey })),
-  });
+  const { freeze } = before;
 
-  await ctx.db.patch(track._id, { kind: before.trackKind });
+  if (freeze) {
+    await ctx.db.insert("trackFreezes", {
+      ...freeze, projectId: track.projectId, trackId: track._id, state: "frozen",
+      clipWindows: freeze.clipWindows?.map((entry) => ({ ...entry, clipKey: newIdByOldId.get(entry.clipKey) ?? entry.clipKey })),
+    });
+  }
+
+  await ctx.db.patch(track._id, { kind: before.trackKind, ...(before.trackName === undefined ? {} : { name: before.trackName }) });
   await setAssetKinds(ctx, track.projectId, before.assetKinds);
 };

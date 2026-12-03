@@ -114,6 +114,23 @@ const menuText = () => document.querySelector('[role="menu"]')?.textContent ?? '
 
 const badge = (name: string) => nameButton(name)?.parentElement?.querySelector('[role="status"][title]')?.textContent ?? ''
 
+const devicePanel = () => document.querySelector<HTMLElement>('.device-chain-scroll')
+const badgeElement = (name: string) => nameButton(name)?.parentElement?.querySelector<HTMLElement>('[role="status"][title]')
+
+// Whether an ancestor that clips its content cuts off part of the element.
+const isClipped = (element: HTMLElement) => {
+  const box = element.getBoundingClientRect()
+
+  for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    const { overflowX } = getComputedStyle(ancestor)
+    const bounds = ancestor.getBoundingClientRect()
+
+    if (overflowX !== 'visible' && (box.right > bounds.right + 0.5 || box.left < bounds.left - 0.5)) return true
+  }
+
+  return element.scrollWidth > element.clientWidth
+}
+
 const key = (init: KeyboardEventInit) => document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, ...init }))
 const pressUndo = () => key({ key: 'z', code: 'KeyZ', ctrlKey: true })
 const pressRedo = () => key({ key: 'y', code: 'KeyY', ctrlKey: true })
@@ -278,6 +295,16 @@ const run = async () => {
       return offered
     })()
 
+    // A frozen track keeps its devices in the panel, under the lock; the badge text fits its row.
+    await selectTrack('Synth')
+    await until(() => devicePanel()?.textContent?.includes('Reverb') === true, 'The devices of the frozen track', 60).catch(() => undefined)
+    const panelText = devicePanel()?.textContent ?? ''
+    const tag = badgeElement('Synth')
+    results['a-frozen-track-still-shows-its-devices'] = panelText.includes('Synth') && panelText.includes('Reverb') && !panelText.includes('No devices on this track')
+    results['a-frozen-track-locks-its-devices'] = document.querySelector('[data-frozen-device-lock]') !== null
+    results['the-frozen-badge-text-fits'] = tag !== null && !isClipped(tag)
+    data.frozenPanel = { panelText: panelText.slice(0, 200), badge: tag ? { scrollWidth: tag.scrollWidth, clientWidth: tag.clientWidth } : null }
+
     // Play the frozen track through the real engine.
     const playedFrozen = await play(2.5)
     results['a-frozen-track-plays'] = playedFrozen > 0.02
@@ -319,7 +346,7 @@ const run = async () => {
       menu: async () => { await selectTrack('Synth'); await openTrackMenu('Synth') },
       refusal: async () => { await selectTrack('Bus'); await openTrackMenu('Bus') },
       'refusal-notice': async () => { await closeMenus(); await selectTrack('Bus'); pressFreeze(); await until(() => document.querySelector('[role="dialog"]') !== null, 'The message dialog') },
-      frozen: async () => { await dismissMessage(); await closeMenus(); pressRedo(); await until(() => badge('Synth') === 'Frozen at 120 BPM', 'The redone freeze'); await sleep(500) },
+      frozen: async () => { await dismissMessage(); await closeMenus(); pressRedo(); await until(() => badge('Synth') === 'Frozen at 120 BPM', 'The redone freeze'); await selectTrack('Synth'); await sleep(500) },
       progress: async () => { await closeMenus(); await openTrackMenu('Long'); activate(menuItem('Freeze Track')); await until(() => progressLabel().includes('Freeze Long'), 'The progress overlay') },
     }
 

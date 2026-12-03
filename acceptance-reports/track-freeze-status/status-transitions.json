@@ -1,0 +1,116 @@
+{
+  "table": [
+    {
+      "input": "frozen, nothing changed",
+      "state": "frozen",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "tempo 132 BPM",
+      "state": "frozen",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1.1,
+      "outsideQuality": false
+    },
+    {
+      "input": "tempo 80 BPM",
+      "state": "frozen",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 0.667,
+      "outsideQuality": true
+    },
+    {
+      "input": "time signature 3/4 (not an input of the status)",
+      "state": "frozen",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "mixer volume 0.3",
+      "state": "frozen",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "clip moved",
+      "state": "frozen",
+      "edited": true,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "clip moved back",
+      "state": "frozen",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "sampler sample replaced",
+      "state": "stale",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "sampler sample restored",
+      "state": "frozen",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "device added by an older app",
+      "state": "stale",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "device automation added by an older app",
+      "state": "stale",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "stale and edited",
+      "state": "stale",
+      "edited": true,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "freeze file missing (stale and edited underneath)",
+      "state": "asset-missing",
+      "edited": true,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    },
+    {
+      "input": "after refreeze",
+      "state": "frozen",
+      "edited": false,
+      "renderedBpm": 120,
+      "ratio": 1,
+      "outsideQuality": false
+    }
+  ]
+}

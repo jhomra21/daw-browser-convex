@@ -25,7 +25,7 @@ export const FrozenTrackNotice: Component<{ status: FrozenTrackStatus | undefine
     {(status) => (
       <span
         role="status"
-        class={["min-w-0 basis-full truncate pl-5 text-[10px] leading-tight", status().state !== "frozen" || status().outsideQuality ? "text-amber-500" : "text-foreground"]}
+        class={["min-w-0 basis-full pl-5 text-[10px] leading-tight", status().state !== "frozen" || status().outsideQuality ? "text-amber-500" : "text-foreground"]}
         title={tooltip(status())}
       >
         {label(status())}

@@ -58,8 +58,10 @@ export default function createWaiterLedger({ h, mutation, record, fail, checked,
       waiter.settled = true; waiter.result = result
       const settlementId = h.nextId
       const transition = h.domainCommands.find((command) => command.id > waiter.id && command.id <= settlementId)
+      // An edit made while an earlier pause or seek is still unanswered is cancelled with that domain's end, though its own command was queued before the edit.
+      const domainEnding = waiters.some((other) => !other.settled && other.id < waiter.id && (other.name === "pause" || other.name === "seek"))
       waiter.settledDomain = h.lost ? "dead-host" : !waiter.targetPresent || waiter.removal !== removal ? "ending-incarnation"
-        : transition || waiter.domain !== h.domain || waiter.epoch !== h.epoch ? "ending-transport-domain"
+        : transition || domainEnding || waiter.domain !== h.domain || waiter.epoch !== h.epoch ? "ending-transport-domain"
         : !prepared() ? "dead-session"
         // As the controller fixture: an edit for a target native's graph does not carry cannot reach native.
         : waiter.incarnation !== h.utilityIncarnation

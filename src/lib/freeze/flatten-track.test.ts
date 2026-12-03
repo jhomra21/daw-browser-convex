@@ -1,6 +1,6 @@
 // How the clips a Flatten writes could differ from what the frozen track plays, and the case that catches each.
 import { describe, expect, it } from 'bun:test'
-import type { Clip } from '~/types/timeline'
+import type { Clip } from '@daw-browser/timeline-core/types'
 import { deriveFrozenTrackClips, freezeTailClipId } from './apply-track-freezes'
 import { flattenRefusal, flattenRefusalMessage, flattenTrackClips } from './flatten-track'
 import { makeFreeze, makeMidiClip, makeTrack, RENDERED_BPM } from './freeze-test-fixtures'

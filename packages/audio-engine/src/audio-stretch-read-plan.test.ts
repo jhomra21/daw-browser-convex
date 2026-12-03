@@ -10,7 +10,7 @@ test('a stretched clip that reaches the end of its file keeps its trim inside th
 
   const source = createAudioPcmSourceDescriptor({
     identity: 'file', durationSec: 2.5, frameCount, sampleRate, channelCount: 1,
-    source: { length: frameCount, sampleRate, numberOfChannels: 1, copyFromChannel: () => undefined },
+    source: new Blob([]),
   })
 
   const plan = createAudioStretchReadPlan({

@@ -2,6 +2,7 @@ import { maxVst3WorkerFrames } from "@daw-browser/plugin-host-protocol"
 import type { Accessor } from "solid-js"
 import type { ExternalSidechainRoute, Track } from "@daw-browser/timeline-core/types"
 import { isLocalId } from "@daw-browser/shared"
+import { browserVst3Tracks } from "~/lib/browser-vst3-tracks"
 import {
   awaitCompileInstruments,
   compileEffectsProjection,
@@ -22,7 +23,7 @@ import { compileLivePlaybackSnapshot, type LivePlaybackCompileContext, type Live
 type PlaybackSnapshotCompilerInput = {
   projectId: Accessor<string>
   userId: Accessor<string>
-  fullView: ReturnType<typeof useTimelineData>["fullView"]
+  fullView: Pick<ReturnType<typeof useTimelineData>["fullView"], "data">
   renderTracks: Accessor<Track[]>
   bpm: Accessor<number>
   sidechainRoutes: Accessor<ExternalSidechainRoute[]>
@@ -30,6 +31,8 @@ type PlaybackSnapshotCompilerInput = {
   effectsExportSnapshot: Accessor<EffectsPanelExportSnapshot | undefined>
   processorEdits: Pick<ReturnType<typeof createProcessorEditRegistry>, "sequence">
   localExternalProcessors: Pick<ReturnType<typeof createLocalExternalProcessorCache>, "read">
+  // A browser session cannot host a VST3, so the tracks that use one are left out of its snapshot.
+  browserSession: boolean
   playbackRevision: () => number
   // The values controllers hold now, by automation target key: what an instrument is compiled at while its lane is overridden.
   heldValues: Accessor<ReadonlyMap<string, number>>
@@ -47,6 +50,7 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
     effectsExportSnapshot,
     processorEdits,
     localExternalProcessors,
+    browserSession,
     playbackRevision,
     heldValues,
   } = input
@@ -103,18 +107,20 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
       const hydratedRenderState = instrumentReadiness?.hydrateInstrumentBuffers(renderState)
         ?? effects?.hydrateInstrumentBuffers?.(renderState) ?? renderState;
 
+      const { silenced } = browserVst3Tracks(snapshotTracks, browserSession && persistedProcessors ? await persistedProcessors : []);
+
       const result = compileLivePlaybackSnapshot({
         revision: playbackRevision(),
         processorStateSequence,
         bpm: snapshotBpm,
         timeSignature: snapshotTimeSignature,
         transport,
-        tracks: snapshotTracks,
+        tracks: snapshotTracks.filter((track) => !silenced.has(track.id)),
         renderState: { ...hydratedRenderState, fx: overlayHeldInstruments(hydratedRenderState.fx, heldValues()) },
-        sidechainRoutes: snapshotSidechains,
+        sidechainRoutes: snapshotSidechains.filter((route) => !silenced.has(route.sourceTrackId) && !silenced.has(route.targetTrackId)),
       });
 
-      if (!result.supported || !persistedProcessors) return result;
+      if (!result.supported || !persistedProcessors || browserSession) return result;
 
       const liveProcessors = (await persistedProcessors)
         .filter((processor) => !processor.bypassed && processor.health.state !== "degraded");

@@ -14,24 +14,16 @@ import {
   isClipKindCompatibleWithTrack,
   type AutomationEnvelope,
 } from "@daw-browser/shared";
-import {
-  canTrackReceiveAudioClip,
-  getTrackChannelRole,
-} from "@daw-browser/timeline-core/track-routing";
+import { canTrackReceiveAudioClip, getTrackChannelRole } from "@daw-browser/timeline-core/track-routing";
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { TimelineWorkspaceAutomationModel } from "~/hooks/useTimelineAutomationController";
 import type { TimelineTrackLayoutRow } from "~/lib/timeline-track-layout";
-import {
-  DEFAULT_AUTOMATION_LANE_HEIGHT,
-  GROUP_INDENT_PX,
-  GROUP_RAIL_WIDTH,
-  LANE_HEIGHT,
-} from "~/lib/timeline-utils";
+import { DEFAULT_AUTOMATION_LANE_HEIGHT, GROUP_INDENT_PX, GROUP_RAIL_WIDTH, LANE_HEIGHT } from "~/lib/timeline-utils";
 import { cn } from "~/lib/utils";
 import { RECORDING_TARGET_FINISHING, RECORDING_TARGET_LOCKED_BADGE, RECORDING_TARGET_LOCKED_REASON } from "~/lib/track-recording-target";
 import { parseHexColor } from "~/lib/color";
 import { instanceLimit } from "~/lib/desktop/vst-instance-failures";
-import NativeLimitNotice from "./native-limit-notice";
+import NativeLimitNotice, { BrowserVst3Notice } from "./native-limit-notice";
 import { trackColorForClip } from "~/lib/clip-color";
 import type { TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
 import TimelineContextMenu from "./context-menu/timeline-context-menu";
@@ -162,6 +154,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
   const isRecordArmed = () => sidebar().recordArmTrackId === track.id;
   const recordingLocked = () => sidebar().recordingTargetLock.holds(track.id);
   const isRecordingTarget = () => sidebar().recordingTargetLock.targetId() === track.id;
+  const browserVst3Reason = () => sidebar().browserVst3Tracks().disabled.has(track.id) ? "uses-vst3" : sidebar().browserVst3Tracks().silenced.has(track.id) ? "routes-into-vst3" : undefined;
   const channelRole = getTrackChannelRole(track);
   const trackNumber = () => trackNumbersById().get(track.id) ?? 0;
   const isReturnTrack = channelRole === "return";
@@ -406,6 +399,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
       class={cn(
         "track-row-divider relative",
         isSelected() ? "bg-timeline-surface-muted" : "bg-timeline-surface",
+        browserVst3Reason() && "opacity-60",
       )}
       style={{ height: `${rowHeightPx()}px` }}
       onClick={() => {
@@ -495,7 +489,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
             Negative margins take the cell to the row's top and left edges and down to its divider. */}
         <div
           class={cn(
-            "-ml-1 flex min-w-0 items-start gap-1 self-stretch overflow-hidden pl-1 pr-1",
+            "-ml-1 flex min-w-0 flex-wrap content-start items-start gap-1 self-stretch overflow-hidden pl-1 pr-1",
             track.collapsed ? "-mb-[3px] -mt-1 pt-1" : "-mb-[7px] -mt-2 pt-2",
           )}
           style={{
@@ -550,6 +544,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
           >
             <span class="truncate">{displayTrackName(track)}</span>
           </button>
+          <BrowserVst3Notice reason={browserVst3Reason()} />
           <NativeLimitNotice reason={instanceLimit(track.id)} />
           <Show when={isRecordingTarget()}>
             <span role="status" class="sr-only">

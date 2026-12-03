@@ -9,11 +9,7 @@ import {
   createRenderEffect,
 } from "solid-js"
 import type { JSX } from "@solidjs/web";
-import type {
-  Clip,
-  ExternalSidechainRoute,
-  Track,
-} from "@daw-browser/timeline-core/types";
+import type { Clip, ExternalSidechainRoute, Track } from "@daw-browser/timeline-core/types";
 import type { ExternalProcessor } from "@daw-browser/external-plugins";
 import { clipFadesEqual, type ClipFades } from "@daw-browser/timeline-core/clip-fades";
 import { getAudioEngine } from "~/lib/audio-engine-singleton";
@@ -27,10 +23,7 @@ import { useTimelineClipImport } from "~/hooks/useTimelineClipImport";
 import { useTimelineClipActions } from "~/hooks/useTimelineClipActions";
 import { convexClient, convexApi } from "~/lib/convex";
 import { useTimelineData } from "~/hooks/useTimelineData";
-import {
-  createProjectFromDashboard as createDashboardProject,
-  openProjectFromDashboard as openDashboardProject,
-} from "~/hooks/useTimelineProjectRoute";
+import { createProjectFromDashboard as createDashboardProject, openProjectFromDashboard as openDashboardProject } from "~/hooks/useTimelineProjectRoute";
 import { usePlayheadControls } from "~/hooks/usePlayheadControls";
 import type { TimelineEditIntent } from "~/hooks/timeline-playback-types";
 import type { NativeInstrumentRetryIdentity } from "~/lib/sampler-buffer-sync";
@@ -59,6 +52,7 @@ import { buildClipFadesHistoryEntry, buildClipMidiNotesHistoryEntry } from "~/li
 import type { MidiEditorNote } from "~/lib/midi-editor-grid";
 import createTimelineEffectCommit from "~/components/timeline/create-timeline-effect-commit";
 import { createProcessorEditRegistry } from "~/components/timeline/create-processor-edit-registry";
+import { createBrowserVst3DisabledTracks } from "~/components/timeline/create-browser-vst3-disabled-tracks";
 import { createPlaybackSnapshotCompiler } from "~/components/timeline/create-playback-snapshot-compiler";
 import { createNativeOfflineExternalAttachments } from "~/components/timeline/native-offline-external-attachments";
 import { pickNativePlaybackInputs } from "~/components/timeline/native-playback-inputs";
@@ -493,9 +487,12 @@ const Timeline: Component<TimelineProps> = (props) => {
     effectsExportSnapshot,
     processorEdits,
     localExternalProcessors,
+    browserSession: !requiresNativeAudio,
     playbackRevision: () => nativePlaybackRevision,
     heldValues: midiMapping.heldValues,
   });
+
+  const browserVst3Tracks = createBrowserVst3DisabledTracks({ projectId, tracks: renderTracks, browserSession: !requiresNativeAudio });
 
   const exportService = createTimelineExportService({
     queue: exportQueue,
@@ -2781,6 +2778,7 @@ const Timeline: Component<TimelineProps> = (props) => {
             bottomPanel.setOpen(true);
             selection.selectTrackTarget(id, { clearClipSelection: true });
           },
+          browserVst3Tracks,
           canWriteTrackRouting: canWriteTrack,
           onTrackSendsChange: updateTrackSends,
           onTrackOutputTargetChange: updateTrackOutputTargetId,

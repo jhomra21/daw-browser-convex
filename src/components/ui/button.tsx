@@ -37,12 +37,13 @@ const buttonVariants = cva(
 type ButtonProps<T extends ValidComponent = "button"> = ButtonPrimitive.ButtonRootProps<T> &
   VariantProps<typeof buttonVariants> & { class?: string | undefined; children?: JSX.Element }
 
-function Button<T extends ValidComponent = "button">(
+type ButtonComponent = <T extends ValidComponent = "button">(
   props: PolymorphicProps<T, ButtonProps<T>>,
-): JSX.Element
-function Button(
+) => JSX.Element
+
+const Button: ButtonComponent = (
   props: PolymorphicProps<ValidComponent, ButtonProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const others = omit(props, "variant", "size", "class")
 
   return (

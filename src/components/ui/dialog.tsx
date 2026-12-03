@@ -24,12 +24,13 @@ const DialogPortal: Component<DialogPrimitive.DialogPortalProps> = (props) => {
 type DialogOverlayProps<T extends ValidComponent = "div"> =
   DialogPrimitive.DialogOverlayProps<T> & { class?: string | undefined }
 
-function DialogOverlay<T extends ValidComponent = "div">(
+type DialogOverlayComponent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, DialogOverlayProps<T>>,
-): JSX.Element
-function DialogOverlay(
+) => JSX.Element
+
+const DialogOverlay: DialogOverlayComponent = (
   props: PolymorphicProps<ValidComponent, DialogOverlayProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class")
 
   return (
@@ -50,12 +51,13 @@ type DialogContentProps<T extends ValidComponent = "div"> =
     showCloseButton?: boolean
   }
 
-function DialogContent<T extends ValidComponent = "div">(
+type DialogContentComponent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, DialogContentProps<T>>,
-): JSX.Element
-function DialogContent(
+) => JSX.Element
+
+const DialogContent: DialogContentComponent = (
   props: PolymorphicProps<ValidComponent, DialogContentProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class", "children", "showCloseButton")
 
   return (
@@ -115,12 +117,13 @@ type DialogTitleProps<T extends ValidComponent = "h2"> = DialogPrimitive.DialogT
   class?: string | undefined
 }
 
-function DialogTitle<T extends ValidComponent = "h2">(
+type DialogTitleComponent = <T extends ValidComponent = "h2">(
   props: PolymorphicProps<T, DialogTitleProps<T>>,
-): JSX.Element
-function DialogTitle(
+) => JSX.Element
+
+const DialogTitle: DialogTitleComponent = (
   props: PolymorphicProps<ValidComponent, DialogTitleProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class")
 
   return (
@@ -136,12 +139,13 @@ type DialogDescriptionProps<T extends ValidComponent = "p"> =
     class?: string | undefined
   }
 
-function DialogDescription<T extends ValidComponent = "p">(
+type DialogDescriptionComponent = <T extends ValidComponent = "p">(
   props: PolymorphicProps<T, DialogDescriptionProps<T>>,
-): JSX.Element
-function DialogDescription(
+) => JSX.Element
+
+const DialogDescription: DialogDescriptionComponent = (
   props: PolymorphicProps<ValidComponent, DialogDescriptionProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class")
 
   return (

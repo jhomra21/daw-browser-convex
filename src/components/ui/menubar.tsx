@@ -100,12 +100,13 @@ type MenubarTriggerProps<T extends ValidComponent = "button"> =
     class?: string | undefined;
   };
 
-function MenubarTrigger<T extends ValidComponent = "button">(
+type MenubarTriggerComponent = <T extends ValidComponent = "button">(
   props: PolymorphicProps<T, MenubarTriggerProps<T>>,
-): JSX.Element
-function MenubarTrigger(
+) => JSX.Element
+
+const MenubarTrigger: MenubarTriggerComponent = (
   props: PolymorphicProps<ValidComponent, MenubarTriggerProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class");
 
   return (
@@ -127,12 +128,13 @@ type MenubarContentProps<T extends ValidComponent = "div"> =
     class?: string | undefined;
   };
 
-function MenubarContent<T extends ValidComponent = "div">(
+type MenubarContentComponent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, MenubarContentProps<T>>,
-): JSX.Element
-function MenubarContent(
+) => JSX.Element
+
+const MenubarContent: MenubarContentComponent = (
   props: PolymorphicProps<ValidComponent, MenubarContentProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class");
   const animation = useMenubarAnimation();
   const menuValue = useMenubarMenuValue();
@@ -165,12 +167,13 @@ type MenubarItemProps<T extends ValidComponent = "div"> =
     inset?: boolean;
   };
 
-function MenubarItem<T extends ValidComponent = "div">(
+type MenubarItemComponent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, MenubarItemProps<T>>,
-): JSX.Element
-function MenubarItem(
+) => JSX.Element
+
+const MenubarItem: MenubarItemComponent = (
   props: PolymorphicProps<ValidComponent, MenubarItemProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class", "inset");
 
   return (
@@ -203,12 +206,13 @@ type MenubarSeparatorProps<T extends ValidComponent = "hr"> =
     class?: string | undefined;
   };
 
-function MenubarSeparator<T extends ValidComponent = "hr">(
+type MenubarSeparatorComponent = <T extends ValidComponent = "hr">(
   props: PolymorphicProps<T, MenubarSeparatorProps<T>>,
-): JSX.Element
-function MenubarSeparator(
+) => JSX.Element
+
+const MenubarSeparator: MenubarSeparatorComponent = (
   props: PolymorphicProps<ValidComponent, MenubarSeparatorProps<ValidComponent>>,
-): JSX.Element {
+): JSX.Element => {
   const rest = omit(props, "class");
 
   return (

@@ -8,6 +8,7 @@ import type { NativePreparedStretchAsset } from '@daw-browser/audio-engine/nativ
 import type { PreparedStretchArtifactManifest } from '@daw-browser/audio-engine/prepared-stretch-store'
 import { compilePortableExportSnapshot } from '@daw-browser/audio-engine/portable-export-snapshot'
 
+import { prepareNativeMappedSources } from '~/lib/export/export-native-sources'
 import { compileNativeOfflineRenderPlan } from '~/lib/export/native-offline-render-plan'
 
 const defaultChannels = () => {
@@ -543,6 +544,45 @@ test('deduplicates repeated native Stretch artifact placements while retaining b
   expect(plan.mappedAssets).toHaveLength(1)
   expect(sourceEventsFromSchedule(plan.schedule)).toHaveLength(2)
   expect(sourceEventsFromSchedule(plan.schedule).map((event) => event.assetSessionId)).toEqual([1, 1])
+})
+
+test('registers clips of one source with different Stretch artifacts as separate mapped sources', async () => {
+  const source = track.clips[0]
+
+  if (!source) throw new Error('Expected a source clip.')
+
+  const warp = { enabled: true, mode: 'stretch', sourceBpm: 120 } as const
+  const first: Clip<AudioBuffer> = { ...source, audioWarp: warp }
+  const second: Clip<AudioBuffer> = { ...first, id: 'clip-2', startSec: 4 / 48_000 }
+
+  const { plan } = compileNativeOfflineRenderPlan({
+    tracks: [{ ...track, clips: [first, second] }],
+    fx: { trackFx: {}, masterFxInstances: [], masterVolume: 1 },
+    automationEnvelopes: [],
+    sidechainRoutes: [],
+    bpm: 120,
+    range: { mode: 'whole' },
+    sampleRateHz: 48_000,
+    channelCount: 2,
+    tailFrames: 0,
+    projectGeneration: 7,
+    preparedStretchAssets: [
+      nativePreparedStretchAsset('clip-1', 7, 'artifact-head', 0),
+      nativePreparedStretchAsset('clip-2', 7, 'artifact-tail', 4 / 48_000),
+    ],
+  })
+
+  expect(plan.mappedAssets?.map((asset) => asset.preparedStretchArtifactId)).toEqual(['artifact-head', 'artifact-tail'])
+
+  const sources = await prepareNativeMappedSources({
+    mappedAssets: plan.mappedAssets,
+    tracks: [],
+    instrumentSources: new Map(),
+    stretchRepository: undefined,
+    signal: new AbortController().signal,
+  })
+
+  await sources.pageManager?.dispose()
 })
 
 test('rebases prepared Stretch source timing and offsets for a custom range', () => {

@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { audioWarpValidator, automationPointValidator, clipFadesValidator, midiValidator, projectManifestValidator, projectMidiMappingSourceValidator, projectMidiMappingTargetValidator, sendTapValidator } from "./validators";
+import { audioWarpValidator, automationPointValidator, clipFadesValidator, midiValidator, projectManifestValidator, projectMidiMappingSourceValidator, projectMidiMappingTargetValidator, sendTapValidator, trackFreezeRenderedWithValidator, trackFreezeSegmentValidator, trackFreezeWindowValidator } from "./validators";
 
 // Shared collaboration model scoped by a stable projectId.
 export default defineSchema({
@@ -425,6 +425,28 @@ export default defineSchema({
   })
     .index("by_project", ["projectId"])
     .index("by_project_mapping", ["projectId", "mappingId"]),
+
+  // One row per frozen (or rendering) track. The freeze model lives in packages/timeline-core/src/track-freeze.ts.
+  trackFreezes: defineTable({
+    projectId: v.string(),
+    trackId: v.id("tracks"),
+    freezeId: v.string(),
+    state: v.union(v.literal("rendering"), v.literal("frozen")),
+    startedBy: v.string(),
+    // A rendering row stops blocking edits once its lease has passed.
+    leaseExpiresAt: v.optional(v.number()),
+    renderedBpm: v.optional(v.number()),
+    renderedWith: v.optional(trackFreezeRenderedWithValidator),
+    segments: v.optional(v.array(trackFreezeSegmentValidator)),
+    windows: v.optional(v.array(trackFreezeWindowValidator)),
+    // Pairs, not a record: Convex objects hold at most 1024 fields and a track can hold more clips.
+    clipWindows: v.optional(v.array(v.object({ clipKey: v.string(), windowId: v.string() }))),
+    lockedInputsFingerprint: v.optional(v.string()),
+    clipsFingerprintAtFreeze: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_room", ["projectId"])
+    .index("by_track", ["trackId"]),
 
   automationEnvelopes: defineTable({
     projectId: v.string(),

@@ -55,6 +55,7 @@ import {
   ungroupTrackRow,
 } from "./tracks";
 import { deleteSampleRow, findSampleRow } from "./sampleRows";
+import { assertAssetNotFrozen, assignClipWindow, clipFreezeKey, frozenWindowForNewClip, guardFrozenClipEdit, guardFrozenDeviceAutomation } from "./trackFreezeGuards";
 import { listProjectTracksWithMixerChannels } from "./mixerChannels";
 import { requireProjectRow, type ProjectEdit } from "./projectRows";
 import { enqueueR2DeleteRows } from "./r2Deletes";
@@ -451,12 +452,18 @@ export async function executeControlPlanV1(
           const ownership = await ctx.db.query("ownerships").withIndex("by_clip", (query: any) => query.eq("clipId", clipId)).unique()
 
           if (!ownership) throw new Error("Clip ownership was not found.")
+          const deletedClip = await ctx.db.get(clipId)
+
+          if (deletedClip) await guardFrozenClipEdit(ctx, deletedClip.trackId, { kind: "clip-delete" })
           await ctx.db.delete(ownership._id)
           await ctx.db.delete(clipId)
         }
 
         for (const update of patch.clipUpdates) {
           const clipId = requiredId(ctx, "clips", update.clipId)
+          const current = await ctx.db.get(clipId)
+
+          if (current) await guardFrozenClipEdit(ctx, current.trackId, { kind: "clip-timing", patch: update.after, current })
           await ctx.db.patch(clipId, {
             startSec: update.after.startSec,
             duration: update.after.duration,
@@ -474,6 +481,7 @@ export async function executeControlPlanV1(
           const ownership = await ctx.db.query("ownerships").withIndex("by_clip", (query: any) => query.eq("clipId", sourceId)).unique()
 
           if (!source || !ownership) throw new Error("Range fragment source is unavailable.")
+          const windowId = await frozenWindowForNewClip(ctx, source.trackId, { clipKey: clipFreezeKey(source) })
           const { _id, _creationTime, ...sourceFields } = source
 
           const created = await ctx.db.insert("clips", {
@@ -487,6 +495,7 @@ export async function executeControlPlanV1(
             audioWarp: creation.after.audioWarp,
           })
 
+          if (windowId) await assignClipWindow(ctx, source.trackId, created, windowId)
           await ctx.db.insert("ownerships", {
             projectId: ownership.projectId,
             ownerUserId: ownership.ownerUserId,
@@ -512,6 +521,7 @@ export async function executeControlPlanV1(
           ))
 
           if (!current) throw new Error("Automation envelope was not found.")
+          await guardFrozenDeviceAutomation(ctx, current.trackId, current.parameterId)
           await ctx.db.patch(current._id, { enabled: update.after.enabled, points: update.after.points, ...automationValuesVersionStamp(current.parameterId), updatedAt: Date.now() })
         }
 
@@ -525,6 +535,7 @@ export async function executeControlPlanV1(
       }
 
       case "asset.delete": {
+        await assertAssetNotFrozen(ctx, input.projectId, action.asset.id)
         const deleted = await deleteSampleRow(ctx, { projectId: input.projectId, assetKey: action.asset.id })
 
         if (!deleted.asset) {

@@ -30,6 +30,7 @@ import {
 } from "@daw-browser/control-core";
 import { currentAutomationDocs } from "./automationRowValues";
 import { currentEffectDocs, writtenRestoreEffects } from "./effectRowParams";
+import { deleteTrackFreezeRows, guardFrozenDevices } from "./trackFreezeGuards";
 import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, effectParamsByInstanceId, effectRowParamsVersionStamp, granularAutomationKey, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, instrumentAutomationKey, isSidechainCapableKind, normalizeClipColor, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, normalizeTrackColor, parseGranularAutomationKey, parseInstrumentAutomationKey, parseSynthAutomationKey, sidechainEligibilityError, sidechainTargetEligibilityError, synthAutomationKey, trackCreationCollapsed } from "@daw-browser/shared";
 
 type DeleteOwnedTrackOptions = {
@@ -199,6 +200,8 @@ async function deleteTrackEntitiesFromPreflight(
   for (const envelope of automationEnvelopes) {
     await ctx.db.delete(envelope._id);
   }
+
+  await deleteTrackFreezeRows(ctx, [track._id]);
 
   const effects = await ctx.db
     .query("effects")
@@ -955,6 +958,8 @@ export const setSidechainRouteRow = async (
     effectInstanceId: string
   },
 ) => {
+  await guardFrozenDevices(ctx, input.targetTrackId);
+
   const [sourceTrack, targetTrack] = await Promise.all([
     ctx.db.get(input.sourceTrackId),
     ctx.db.get(input.targetTrackId),
@@ -1039,6 +1044,7 @@ export const removeSidechainRouteRow = async (
   ctx: MutationCtx,
   input: { projectId: string; targetTrackId: Id<"tracks">; effectInstanceId: string },
 ) => {
+  await guardFrozenDevices(ctx, input.targetTrackId);
   const target = await ctx.db.get(input.targetTrackId);
 
   if (!target || target.projectId !== input.projectId) {

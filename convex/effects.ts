@@ -7,6 +7,7 @@ import { requireAuthenticatedUserId } from "./identity";
 import { getTrackWriteAccess } from "./trackWrites";
 import { runSharedOperationOnce } from "./sharedOperationResults";
 import { currentEffectDocs, currentEffectRows, writtenEffectParams } from "./effectRowParams";
+import { guardFrozenDevices } from "./trackFreezeGuards";
 import { withProjectEdit, type ProjectEdit } from "./projectRows";
 import { arpeggiatorParamsValidator, legacySynthParamsValidator, literalUnion, synthParamsValidator, trackInstrumentValidator } from "./validators";
 import {
@@ -301,6 +302,7 @@ export const upsertTrackEffectRow = async (
     instanceId?: string
   },
 ): Promise<EffectRowWriteResult> => {
+  await guardFrozenDevices(ctx, input.trackId)
   const revision = edit.revision
   const written = writtenEffectParams(input.type, input.params, input.paramsVersion)
 
@@ -626,6 +628,7 @@ export const reorderAudioEffectRows = async (
   },
 ): Promise<EffectRowReorderResult> => {
   if (input.targetType === 'track') {
+    await guardFrozenDevices(ctx, input.trackId)
     const rows = await ctx.db.query('effects').withIndex('by_track', (q: any) => q.eq('trackId', input.trackId)).collect()
     const result = await reorderRows(ctx, edit, rows.filter((row: EffectOrderRow) => row.targetType === 'track'), input.order)
     const status: 'applied' | 'noop' = result.changed ? 'applied' : 'noop'
@@ -695,6 +698,7 @@ export const removeAudioEffectRow = async (
   }
 
   if (input.targetType === 'track') {
+    await guardFrozenDevices(ctx, input.trackId)
     const rows = await ctx.db.query('effects').withIndex('by_track', (q: any) => q.eq('trackId', input.trackId)).collect()
 
     const row = input.instanceId
@@ -744,6 +748,7 @@ export const removeTrackInstrumentRow = async (
   edit: ProjectEdit,
   input: { projectId: string; trackId: Id<'tracks'> },
 ) => {
+  await guardFrozenDevices(ctx, input.trackId)
   const rows = await ctx.db.query('effects').withIndex('by_track', (q: any) => q.eq('trackId', input.trackId)).collect()
 
   const instruments = rows.filter((entry: any) => (
@@ -785,6 +790,7 @@ export const removeArpeggiatorRow = async (
   edit: ProjectEdit,
   input: { projectId: string; trackId: Id<'tracks'> },
 ) => {
+  await guardFrozenDevices(ctx, input.trackId)
   const rows = await ctx.db.query('effects').withIndex('by_track', (q: any) => q.eq('trackId', input.trackId)).collect()
   const arpeggiators = rows.filter((entry: any) => entry.targetType === 'track' && entry.type === 'arpeggiator')
 
@@ -1287,6 +1293,7 @@ export const serverRestoreChain = mutation({
         const access = await getTrackWriteAccess(ctx, normalizedTrackId, userId)
 
         if (!access || access.track.projectId !== projectId) return notFoundStatus()
+        await guardFrozenDevices(ctx, normalizedTrackId)
         const existing = await ctx.db.query('effects').withIndex('by_track', (q: any) => q.eq('trackId', normalizedTrackId)).collect()
         const sanitizedArpeggiator = arpeggiator ? sanitizeArpParams(arpeggiator) : undefined
 

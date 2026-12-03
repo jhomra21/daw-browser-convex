@@ -1,7 +1,7 @@
 import { canonicalJson, type ProjectSnapshotV1 } from '@daw-browser/control'
 import { getAutomationParameterDescriptor } from '@daw-browser/shared'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
-import { classifyFrozenEdit, type FrozenEdit } from './frozen-edit-guard'
+import { classifyFrozenEdit, type FrozenEdit } from '@daw-browser/control-core'
 
 type FrozenControlSnapshot = Pick<ProjectSnapshotV1, 'clips' | 'processors' | 'automation' | 'sidechains'>
 

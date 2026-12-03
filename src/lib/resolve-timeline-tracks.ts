@@ -15,6 +15,7 @@ import { normalizeTrackRouting } from '@daw-browser/timeline-core/track-routing'
 import type { Track, Clip, TrackRouting, TrackSend } from '@daw-browser/timeline-core/types'
 import { clipFadesEqual, normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { convexTrackFreezes } from '~/lib/freeze/convex-track-freezes'
 import { projectTrackFreezes } from '~/lib/freeze/project-track-freezes'
 
 type FullTimelineView = FunctionReturnType<typeof convexApi.timeline.fullView>
@@ -611,7 +612,7 @@ export function resolveTimelineTracks(options: ResolveTimelineTracksOptions): Ru
     sortTrackClips(track)
   }
 
-  return projectTrackFreezes(projectedTracks, localSnapshot?.freezes ?? [])
+  return projectTrackFreezes(projectedTracks, localSnapshot ? localSnapshot.freezes ?? [] : convexTrackFreezes(options.server.data?.trackFreezes ?? []))
 }
 
 // A fresh resolve rebuilds every track and clip. Keeping the previous object for an unchanged one keeps the clip lanes,

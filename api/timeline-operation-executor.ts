@@ -6,7 +6,7 @@ import type { createAuthenticatedConvexClient } from './convex-auth'
 type AuthenticatedConvexClient = Awaited<ReturnType<typeof createAuthenticatedConvexClient>>
 
 type TimelineOperationContext = {
-  convex: AuthenticatedConvexClient
+  convex: Pick<AuthenticatedConvexClient, 'mutation' | 'query'>
   projectId: string
 }
 
@@ -71,6 +71,16 @@ export const classifyBulkClipDeleteError = <Failure>(error: Failure): TimelineOp
   }
 
   return undefined
+}
+
+/**
+ * The HTTP failure for an operation that threw. A typed refusal is permanent (400 or 403) so the shared outbox
+ * dead-letters it; anything else is a 500 the outbox retries.
+ */
+export const timelineOperationFailure = <Failure>(error: Failure): { status: 400 | 403 | 500; message: string } => {
+  const refusal = error instanceof TimelineOperationTargetError ? error : classifyBulkClipDeleteError(error)
+
+  return refusal ? { status: refusal.status, message: refusal.message } : { status: 500, message: 'Timeline operation failed' }
 }
 
 const verifyTimelineOperationTargets = async (

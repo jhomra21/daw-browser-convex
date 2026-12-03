@@ -6,6 +6,7 @@ import { requireProjectAccess, requireProjectRole } from "./projectAccess";
 import { requireAuthenticatedUserId } from "./identity";
 import { enqueueR2DeleteRows } from "./r2Deletes";
 import { findSampleRow, moveSampleFolderRow } from "./sampleRows";
+import { assertAssetNotFrozen } from "./trackFreezeGuards";
 
 const maxNameLength = 120;
 
@@ -114,6 +115,7 @@ export const deleteAsset = mutation({
       .filter((query) => query.eq(query.field("sourceAssetKey"), input.assetKey)).first();
 
     if (reference) fail("validation", "Referenced assets cannot be deleted.");
+    await assertAssetNotFrozen(ctx, input.projectId, input.assetKey);
     await editProjectIf(ctx, input.projectId, async () => {
       await ctx.db.delete(asset._id);
 

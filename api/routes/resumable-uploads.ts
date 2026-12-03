@@ -34,6 +34,7 @@ const uploadMetadataSchema = z.object({
   mimeType: z.string().min(1).max(128),
   sizeBytes: z.number().int().safe().positive().max(maximumProtocolUploadBytes),
   folderId: z.string().min(1).optional(),
+  assetKind: z.literal('freeze').optional(),
 })
 
 const errorMessage = 'Resumable upload failed.'

@@ -47,8 +47,9 @@ Mappings respond to hardware MIDI input only; recorded controller data in clips 
 Track freezes are durable project state too. `track.freeze.set` stores the audio a
 client rendered for a track, referencing freeze-kind assets already uploaded to the
 project, and `track.freeze.clear` removes the record. Preview checks the track,
-the assets, the windows and both fingerprints, so a stale render is refused and the
-caller renders again from a fresh snapshot. Neither action needs approval; both
+the assets, the windows and the locked-inputs fingerprint, so a stale render is refused and the
+caller renders again from a fresh snapshot. The clips fingerprint is stored, not compared:
+clip edits are legal on a frozen track and only mark the freeze as edited. Neither action needs approval; both
 are idempotent by key and capture a recovery. V2 snapshots expose frozen tracks in
 `trackFreezes`. Cloud and desktop project control list both actions.
 

@@ -1,8 +1,8 @@
-diff --git a/dist/menu-sub-trigger/AffBpP9S.jsx b/dist/menu-sub-trigger/AffBpP9S.jsx
-index 35f91f564d15a8061db8aeba9086ccb30f78b467..759b8b1dd291a55573557beee2927d657a6031f2 100644
---- a/dist/menu-sub-trigger/AffBpP9S.jsx
-+++ b/dist/menu-sub-trigger/AffBpP9S.jsx
-@@ -218,7 +218,7 @@ function Menu(props) {
+diff --git a/dist/menu-sub-trigger/DwkP3TZE.jsx b/dist/menu-sub-trigger/DwkP3TZE.jsx
+index 05c607d02ac0ec6528464d71e1f61b0d220fc55d..8f0b7252c4181b9c2c58f46e2a701f55a8e128f1 100644
+--- a/dist/menu-sub-trigger/DwkP3TZE.jsx
++++ b/dist/menu-sub-trigger/DwkP3TZE.jsx
+@@ -213,7 +213,7 @@ function Menu(props) {
  		if (!state) return;
  		if (state.menubarValue === state.rootValue) {
  			state.trigger?.focus();
@@ -11,7 +11,7 @@ index 35f91f564d15a8061db8aeba9086ccb30f78b467..759b8b1dd291a55573557beee2927d65
  		} else close();
  	});
  	createEffect(() => {
-@@ -444,7 +444,7 @@ function MenuTrigger(props) {
+@@ -435,7 +435,7 @@ function MenuTrigger(props) {
  		if (optionalMenubarContext !== void 0) {
  			if (!context.isOpen()) {
  				if (!optionalMenubarContext.autoFocusMenu()) optionalMenubarContext.setAutoFocusMenu(true);
@@ -20,11 +20,11 @@ index 35f91f564d15a8061db8aeba9086ccb30f78b467..759b8b1dd291a55573557beee2927d65
  			} else if (optionalMenubarContext.value() === key()) optionalMenubarContext.closeMenu();
  		} else context.toggle(true);
  	};
-diff --git a/dist/menu-sub-trigger/DSkM6ieC.js b/dist/menu-sub-trigger/DSkM6ieC.js
-index 8fbb5f073db9552c347c9e8b0b4a3b945ffdd62b..d34e3983e0337a7a1ae499e08d93583258a5fcb6 100644
---- a/dist/menu-sub-trigger/DSkM6ieC.js
-+++ b/dist/menu-sub-trigger/DSkM6ieC.js
-@@ -218,7 +218,7 @@ function Menu(props) {
+diff --git a/dist/menu-sub-trigger/XF3rZjLc.js b/dist/menu-sub-trigger/XF3rZjLc.js
+index 1933526834a82befdefc68e63b503f2ae74adf42..b05752aa86771dc0c513c2a0871c5fd7cdb4406c 100644
+--- a/dist/menu-sub-trigger/XF3rZjLc.js
++++ b/dist/menu-sub-trigger/XF3rZjLc.js
+@@ -213,7 +213,7 @@ function Menu(props) {
  		if (!state) return;
  		if (state.menubarValue === state.rootValue) {
  			state.trigger?.focus();
@@ -33,7 +33,7 @@ index 8fbb5f073db9552c347c9e8b0b4a3b945ffdd62b..d34e3983e0337a7a1ae499e08d935832
  		} else close();
  	});
  	createEffect(() => {
-@@ -503,7 +503,7 @@ function MenuTrigger(props) {
+@@ -494,7 +494,7 @@ function MenuTrigger(props) {
  		if (optionalMenubarContext !== void 0) {
  			if (!context.isOpen()) {
  				if (!optionalMenubarContext.autoFocusMenu()) optionalMenubarContext.setAutoFocusMenu(true);

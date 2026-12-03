@@ -30,6 +30,8 @@ import { captureNativeBuiltInParameterValues, captureNativeBuiltInStateCommit, n
 import type { NativeBuiltInParameterPayload } from "~/lib/processor-edit-semantics"
 import type { RuntimeTrack } from "~/lib/timeline-runtime-types"
 import { createAudioPcmSourceDescriptor } from "@daw-browser/audio-engine/media-pages"
+import { deriveFrozenTrackClips } from "~/lib/freeze/apply-track-freezes"
+import { makeFreeze, makeMidiClip, makeTrack } from "~/lib/freeze/freeze-test-fixtures"
 import { createAudioStretchCache } from "@daw-browser/audio-engine/audio-stretch-cache"
 import { createPreparedStretchArtifactRepository } from "@daw-browser/audio-engine/prepared-stretch-store"
 import { compileLiveNativeProjection } from "@daw-browser/audio-engine/live-native-projection"
@@ -20135,3 +20137,43 @@ describe("LAT1 late seam binding", () => {
     } finally { await h.f.close() }
   })
 })
+
+// A frozen track derives its clips from the project tempo: the tail clip, and whether the clips are Stretch-warped at all,
+// change with it. Pausing and playing again at another tempo resumes the prepared session, whose Stretch assets were prepared for the
+// tempo it was prepared at.
+for (const [firstBpm, secondBpm] of [[120, 100], [100, 140], [140, 90]]) {
+  test(`a frozen track played at ${firstBpm} BPM, paused and played again at ${secondBpm} BPM has a prepared Stretch asset for every warped clip`, async () => {
+    const fixture = createBridge(undefined, false, false, "failed", 48_000)
+    const faults: string[] = []
+    const frames = 20 * 48_000
+    const file = new TestAudioBuffer([new Float32Array(frames), new Float32Array(frames)], 48_000)
+    let bpm = firstBpm
+
+    const controller = createObservedController({
+      bridge: fixture.bridge,
+      getProjectGeneration: () => 0,
+      createBuffer: (channels, length, sampleRate) => new TestAudioBuffer(Array.from({ length: channels }, () => new Float32Array(length)), sampleRate),
+      resolveSource: async () => createAudioPcmSourceDescriptor({ identity: "freeze-asset-1", durationSec: 20, frameCount: frames, sampleRate: 48_000, channelCount: 2, source: file }),
+      reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
+      reportUnavailable: true,
+      compileSnapshot: async (transport) => {
+        const freeze = makeFreeze()
+        const frozen = { ...makeTrack("t1", [makeMidiClip("c1", 2, 4)]), freeze }
+
+        return compileLivePlaybackSnapshot({
+          ...input(), bpm, transport, tracks: [{ ...frozen, kind: "audio", clips: deriveFrozenTrackClips(frozen, freeze, bpm) }],
+        })
+      },
+    })
+
+    try {
+      await expect(controller.start(input().transport)).resolves.toBe("started")
+      await controller.pause(0)
+      bpm = secondBpm
+      await expect(controller.start(input().transport)).resolves.toBe("started")
+      // The schedule refill of the resumed session projects the clips; its failure surfaces when the transport is next paused.
+      await controller.pause(0)
+      expect(faults).toEqual([])
+    } finally { await controller.dispose() }
+  })
+}

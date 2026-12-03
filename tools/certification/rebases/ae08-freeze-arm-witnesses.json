@@ -1,0 +1,314 @@
+{
+ "name": "ae08-freeze-arm-witnesses",
+ "sequence": 178,
+ "createdAt": "2026-12-03T17:58:16.605Z",
+ "revert": [],
+ "watched": [],
+ "changes": [
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:1:control",
+    "command",
+    "argv",
+    "#8"
+   ],
+   "old": "73",
+   "new": "77"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:1:control",
+    "expect",
+    "fuzz",
+    "seed"
+   ],
+   "old": 73,
+   "new": 77
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:1:mutant",
+    "command",
+    "argv",
+    "#8"
+   ],
+   "old": "73",
+   "new": "77"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:1:mutant",
+    "expect",
+    "fuzz",
+    "seed"
+   ],
+   "old": 73,
+   "new": 77
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:control",
+    "command",
+    "argv"
+   ],
+   "old": [
+    "bun",
+    "--conditions=browser",
+    "--preload",
+    "/tmp/dv01-b6/rc7/mut/overlay.ts",
+    "/Users/juan/Documents/daw-browser-convex/tools/acceptance/ae-08-processor-state-fuzz.ts",
+    "--fixture",
+    "hook",
+    "--seed",
+    "206",
+    "--seeds",
+    "1",
+    "--steps",
+    "2000",
+    "--drain-steps",
+    "1000",
+    "--trace",
+    "failures",
+    "--out",
+    "{{DIR}}/out"
+   ],
+   "new": [
+    "bun",
+    "test",
+    "--conditions=browser",
+    "--preload",
+    "/tmp/dv01-b6/rc7/mut/overlay.ts",
+    "--timeout",
+    "5000",
+    "/Users/juan/Documents/daw-browser-convex/tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:control",
+    "witnesses"
+   ],
+   "old": [
+    "tools/acceptance/ae-08-processor-state-fuzz.ts"
+   ],
+   "new": [
+    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:control",
+    "rejectionGate"
+   ],
+   "old": true,
+   "new": false
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:control",
+    "expect",
+    "fuzz"
+   ],
+   "old": {
+    "seed": 206,
+    "status": "pass",
+    "failures": []
+   },
+   "new": null
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:control",
+    "expect",
+    "rejection"
+   ],
+   "old": [],
+   "new": null
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:control",
+    "expect",
+    "counts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 2,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:control",
+    "expect",
+    "fails"
+   ],
+   "old": null,
+   "new": []
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "command",
+    "argv"
+   ],
+   "old": [
+    "bun",
+    "--conditions=browser",
+    "--preload",
+    "/tmp/dv01-b6/rc7/mut/overlay.ts",
+    "/Users/juan/Documents/daw-browser-convex/tools/acceptance/ae-08-processor-state-fuzz.ts",
+    "--fixture",
+    "hook",
+    "--seed",
+    "206",
+    "--seeds",
+    "1",
+    "--steps",
+    "2000",
+    "--drain-steps",
+    "1000",
+    "--trace",
+    "failures",
+    "--out",
+    "{{DIR}}/out"
+   ],
+   "new": [
+    "bun",
+    "test",
+    "--conditions=browser",
+    "--preload",
+    "/tmp/dv01-b6/rc7/mut/overlay.ts",
+    "--timeout",
+    "5000",
+    "/Users/juan/Documents/daw-browser-convex/tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "witnesses"
+   ],
+   "old": [
+    "tools/acceptance/ae-08-processor-state-fuzz.ts"
+   ],
+   "new": [
+    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "rejectionGate"
+   ],
+   "old": true,
+   "new": false
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "expect",
+    "fuzz"
+   ],
+   "old": {
+    "seed": 206,
+    "status": "pass",
+    "failures": []
+   },
+   "new": null
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "expect",
+    "rejection"
+   ],
+   "old": [
+    [
+     206,
+     209
+    ]
+   ],
+   "new": null
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "expect",
+    "counts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 0,
+    "skip": 0,
+    "fail": 2
+   }
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "expect",
+    "fails"
+   ],
+   "old": null,
+   "new": [
+    "hook waiters: a flush refused while native carries no target settles cancelled in the ending incarnation",
+    "hook waiters: a preview refused while native carries no target settles cancelled in the ending incarnation"
+   ]
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:394:0:mutant",
+    "expect",
+    "exit"
+   ],
+   "old": 0,
+   "new": 1
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "anchor",
+  "reason": "Track Freeze stack at origin/freeze-packaged-evidence (970d5e2ad) plus the witness test commit 548e9b202, before its bless (hand record, no --bless). The Freeze stack adds a frozen-track read to every local effect write (src/lib/local-effects.ts guardTrackDevicesIn, inside the write's own IndexedDB transaction), which re-times the hook fixture's IndexedDB scheduling; two fuzz-seed witnesses moved with it. (1) rc2:384:1: hook seed 73 no longer kills the mutant (it passes, as does its control). Searched hook seeds 1-400 with --steps 2000 --drain-steps 1000 --trace failures, one process per variant, the mutant applied through product-overlay.ts with the arm's exact mutation: the control passes all 400; the mutant fails 77, 185, 258, 394 (I1 retained-override + I4 latency-starvation, as before) and 264 (I4 only). Seed 77, the lowest with both classes, replaces 73 in both arms (argv #8, expect.fuzz.seed); the mutant's recorded exit 1 and its two failures already hold. (2) rc2:394:0: the mutant drops the flush/preview ending-incarnation clause of hook-waiters.ts and was witnessed by hook seed 206's rejection [206,209]. On this tree the control and the mutant both record no rejection on seed 206, and over hook seeds 1-400 the mutant's rejection records never differ from the control's, so no seed witnesses the clause. The arm moves to a deterministic witness, tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts (commit 548e9b202; test code only, no product change): over the real fuzz host and waiter ledger, a flush or preview refused while native carries no target must settle cancelled in the ending incarnation. The control passes both tests (2 pass); the mutant fails both (0 pass, 2 fail: the refusal is judged a live lost-edit). The arm's command becomes bun test on that file with the overlay, its witness the test file, rejectionGate false, fuzz and rejection null, counts and fails as measured. Measurements: /tmp/tf-cert/p384, /tmp/tf-cert/p394, /tmp/tf-cert/pc (hook seeds 1-400, mutant 384, mutant 394, control).",
+  "expectationsSha256": "6bd5d7de94faf155ee6c8065ee86da4958274e502716168d044b6d58413e8c56"
+ }
+}

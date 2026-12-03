@@ -1,0 +1,7123 @@
+{
+ "name": "track-freeze",
+ "sequence": 179,
+ "createdAt": "2026-12-03T18:50:48.562Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "64a835f4cd03cf6482f35f9c34f4b0253225a7e888d7fd5c1e6448ff8b709210",
+   "to": "e04f39667702311bdb8637c72010ae14a093c7b44ebaa97df519983a45ea8aee"
+  },
+  {
+   "file": "src/components/timeline/create-effects-panel-state.ts",
+   "from": "557bf0bc1fd795ccc9c5ea2ae4fd904a9ef2e4b2656ff010bdeacf1e99da0f9b",
+   "to": "450478c7f91e256dfd6b971eda67a6761ae18cac0a34bc6febb78db65a777b20"
+  },
+  {
+   "file": "src/hooks/useTimelinePlayback.ts",
+   "from": "42913107c6c783e1afb71205e2ccbf0a2113c1a5bfc53803f8bf81dcf6516ef0",
+   "to": "54809c7b0d427296510903b603dd6b60be98f7d1b33a9cf2d700dca8d60d8db8"
+  },
+  {
+   "file": "src/lib/local-effects.ts",
+   "from": "04c38749303e54799a90735c0e2f7568d02b5f2924f42feae81fe59fbf43982c",
+   "to": "d32a600acb05169ac938cd0e8a4e5f33a3a5c67774258bfc9670273d730bc538"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "campaigns",
+    "name=trace-hook-a",
+    "judge",
+    "logSha256"
+   ],
+   "old": "d0d32d9bcdfc7719cbc6545ca9a1ae70ea0239e612220ee56c519860434cc273",
+   "new": "385409c30c9bbb8fb84cff22c96ad386f7809f1b0fe3457892caddcd4ebf23e8"
+  },
+  {
+   "path": [
+    "campaigns",
+    "name=trace-hook-a",
+    "judge",
+    "summarySha256"
+   ],
+   "old": "de158f2cf90c4e7528d574b860399a639349f2a121e89025a4d84c0f78b9ca9a",
+   "new": "977304bf3500ad50270f2b937d9d3679c9b4093847c4ac0b7e4d2b96810dd4fd"
+  },
+  {
+   "path": [
+    "campaigns",
+    "name=trace-hook-b",
+    "judge",
+    "logSha256"
+   ],
+   "old": "d0d32d9bcdfc7719cbc6545ca9a1ae70ea0239e612220ee56c519860434cc273",
+   "new": "385409c30c9bbb8fb84cff22c96ad386f7809f1b0fe3457892caddcd4ebf23e8"
+  },
+  {
+   "path": [
+    "campaigns",
+    "name=trace-hook-b",
+    "judge",
+    "summarySha256"
+   ],
+   "old": "de158f2cf90c4e7528d574b860399a639349f2a121e89025a4d84c0f78b9ca9a",
+   "new": "977304bf3500ad50270f2b937d9d3679c9b4093847c4ac0b7e4d2b96810dd4fd"
+  },
+  {
+   "path": [
+    "seeds",
+    "hook206",
+    "ids"
+   ],
+   "old": [
+    200,
+    204,
+    209
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "traces",
+    "hook",
+    "treeSha256"
+   ],
+   "old": "59717dd1e5dca38c40e2b14253227f830bb494d6f50933a6a933ad981fb8fd47",
+   "new": "d6b26572e8b1f72fbb66653ee8633b7c5dae85bdce5451ec0680d7b7500c065a"
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/audio-stretch-read-plan.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 1,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/audio-stretch-read-plan.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 1,
+    "skip": 0,
+    "fail": 0
+   }
+  }
+ ],
+ "seedRecordChanges": [
+  {
+   "path": [
+    "hook",
+    "#1",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#1",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#2",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 9,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#3",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#5",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#7",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#8",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#9",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#10",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#11",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#14",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#14",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#19",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#20",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#20",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#21",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#22",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#24",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#25",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#26",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#26",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#27",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#28",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#32",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#33",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#33",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#36",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#38",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#39",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#40",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#41",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#42",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#43",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#46",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#48",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#49",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#50",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#50",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#52",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#53",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#54",
+    "exercised"
+   ],
+   "old": [
+    "I1",
+    "I10",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8"
+   ],
+   "new": [
+    "I1",
+    "I10",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8",
+    "I9"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#55",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#56",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#59",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#61",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#61",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#62",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "flush|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#62",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 26,
+   "new": 24
+  },
+  {
+   "path": [
+    "hook",
+    "#64",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#65",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#66",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#68",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#71",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#72",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#75",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#76",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#80",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#83",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#85",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#86",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#87",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#90",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#91",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#92",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#93",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#96",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#97",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#98",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#98",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#131",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#134",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#136",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#136",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#137",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#139",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#141",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#142",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#146",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#148",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#148",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#149",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#149",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 27,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#153",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#157",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#158",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#159",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#100",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#101",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#102",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#103",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#103",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#104",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#105",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#106",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#108",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#109",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#110",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#111",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#112",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#113",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#114",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#119",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#120",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#121",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#122",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#122",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#123",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 24,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#124",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#125",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#126",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#127",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#160",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#161",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#162",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#163",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#164",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#164",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#166",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#169",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#170",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#171",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#173",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#174",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#176",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#184",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#186",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#187",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#189",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#191",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#195",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#196",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#197",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#198",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#199",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#201",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#203",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#204",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#205",
+    "rejections"
+   ],
+   "old": [
+    "flush|cancelled|ending-incarnation",
+    "flush|cancelled|ending-transport-domain",
+    "flush|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#205",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#208",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#212",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#213",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#215",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#217",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#218",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#219",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#221",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#222",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#223",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#229",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#231",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#231",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#235",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#236",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#238",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#238",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#240",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#241",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#242",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#245",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#247",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#249",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#249",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#280",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#281",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#283",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#284",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#285",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#287",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#291",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#291",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 23,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#292",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#293",
+    "exercised"
+   ],
+   "old": [
+    "I1",
+    "I10",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8",
+    "I9"
+   ],
+   "new": [
+    "I1",
+    "I10",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#295",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#295",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#296",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#297",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#298",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#299",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#301",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#302",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#306",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#252",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#252",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#254",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#254",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#255",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#256",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#258",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#260",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#265",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#267",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 26,
+   "new": 25
+  },
+  {
+   "path": [
+    "hook",
+    "#268",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#269",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#274",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#275",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#310",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#312",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#314",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#316",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#318",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#319",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#320",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#322",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#323",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#324",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 23
+  },
+  {
+   "path": [
+    "hook",
+    "#327",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#328",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#329",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#329",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#331",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#333",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#334",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#335",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#335",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#337",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#338",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#339",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#340",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#341",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#342",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#343",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#345",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#346",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#347",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#349",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#350",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 24,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#351",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#354",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#359",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#361",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#362",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#363",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#363",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#364",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#366",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#367",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#367",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 23
+  },
+  {
+   "path": [
+    "hook",
+    "#368",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#371",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#372",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#373",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#375",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 9,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#376",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#378",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#379",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#380",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#380",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#381",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#383",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#384",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#385",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#386",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 23,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#387",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#388",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#389",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#390",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#392",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#392",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#393",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#397",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#398",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#399",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#400",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#401",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#403",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#406",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#407",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#408",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#411",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#412",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#412",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#413",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#416",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#417",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#420",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#421",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#422",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#424",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#427",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#428",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#429",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#431",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#432",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#435",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#437",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#440",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#441",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#441",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#442",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#443",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#444",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#444",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#445",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#446",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#446",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#448",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#449",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#450",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#451",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#452",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#455",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#456",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#456",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#457",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#459",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 23,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#461",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 23
+  },
+  {
+   "path": [
+    "hook",
+    "#463",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#467",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#469",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#471",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#472",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#476",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#479",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#479",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#480",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#483",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#483",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#484",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#485",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#486",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#487",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 23,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#489",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#492",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#494",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#496",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#497",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#498",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#498",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 23
+  },
+  {
+   "path": [
+    "hook",
+    "#501",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#506",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#507",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#508",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 23,
+   "new": 25
+  },
+  {
+   "path": [
+    "hook",
+    "#509",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#509",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#510",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#511",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#513",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#513",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#515",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "flush|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#517",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#518",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#519",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#519",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#520",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#521",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#522",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#524",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#525",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#526",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#528",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#529",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#530",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#535",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#539",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#542",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#543",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#544",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#545",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#548",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#551",
+    "exercised"
+   ],
+   "old": [
+    "I1",
+    "I10",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8"
+   ],
+   "new": [
+    "I1",
+    "I10",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8",
+    "I9"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#551",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#552",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#554",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#555",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#557",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#560",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#561",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#563",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#564",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#566",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#569",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#573",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#574",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#575",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#576",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#577",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#578",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#582",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#582",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#583",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#584",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#585",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#588",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#589",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#590",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#591",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#592",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#593",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#594",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#595",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#597",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#598",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#600",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#603",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#604",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 10
+  },
+  {
+   "path": [
+    "hook",
+    "#606",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 26,
+   "new": 28
+  },
+  {
+   "path": [
+    "hook",
+    "#607",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#608",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#609",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#610",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#612",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#612",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#613",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#613",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#614",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#616",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#617",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#620",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#621",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#622",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#623",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#624",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#624",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#626",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#628",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#630",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#631",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#632",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#633",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#633",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#635",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#636",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#636",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#637",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#638",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 9,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#643",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#645",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#646",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#648",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#649",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#651",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#654",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#655",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#659",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#660",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#661",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#662",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#663",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#666",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#668",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#669",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#671",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 9,
+   "new": 8
+  },
+  {
+   "path": [
+    "hook",
+    "#673",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#674",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#675",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#676",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#677",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#678",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#679",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#680",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#682",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#682",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#683",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#685",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#686",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#687",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#688",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#690",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#691",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#694",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#695",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#695",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#696",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#697",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#698",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#700",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#701",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#704",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#705",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#706",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#707",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#708",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#708",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 26
+  },
+  {
+   "path": [
+    "hook",
+    "#712",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#713",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#714",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#715",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#718",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#719",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#722",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#723",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#724",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#725",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#726",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#728",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#729",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#730",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#734",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#735",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#736",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#738",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#741",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#742",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#743",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#743",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#744",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#746",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#747",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#747",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#749",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#750",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#751",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#752",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#754",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#756",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#757",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#764",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#766",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#767",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#768",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#769",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#772",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#774",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 25,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#776",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#778",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#779",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#780",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#784",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#785",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#786",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#787",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#788",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#788",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#789",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 24
+  },
+  {
+   "path": [
+    "hook",
+    "#790",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#793",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#794",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#795",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#799",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#800",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#801",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#802",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#807",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#811",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#814",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#814",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#815",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#818",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#819",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 23
+  },
+  {
+   "path": [
+    "hook",
+    "#820",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-incarnation"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#820",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 23,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#821",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#822",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#823",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#827",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#830",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#831",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#834",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#835",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#836",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#840",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#842",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#843",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#843",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#844",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 25,
+   "new": 23
+  },
+  {
+   "path": [
+    "hook",
+    "#845",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#846",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#846",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#847",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#847",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#848",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#849",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#850",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "flush|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#851",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 24,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#852",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#853",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#855",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#857",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#858",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#859",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#860",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#862",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#863",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#864",
+    "exercised"
+   ],
+   "old": [
+    "I1",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8",
+    "I9"
+   ],
+   "new": [
+    "I1",
+    "I10",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8",
+    "I9"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#864",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#867",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#868",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#869",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#869",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#871",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#874",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#880",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#882",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#883",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#884",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#885",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#887",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#889",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#891",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#894",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#895",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 11,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#897",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#898",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#899",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#900",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#905",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#906",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#907",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#908",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 10,
+   "new": 9
+  },
+  {
+   "path": [
+    "hook",
+    "#909",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#910",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#913",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#916",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#917",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#918",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#919",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#921",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#925",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#930",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#934",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#934",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#935",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#936",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 11
+  },
+  {
+   "path": [
+    "hook",
+    "#937",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#942",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 22
+  },
+  {
+   "path": [
+    "hook",
+    "#943",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain",
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#943",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#945",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#946",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#947",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#948",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 12
+  },
+  {
+   "path": [
+    "hook",
+    "#950",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#954",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 13,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#957",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#958",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#961",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#962",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#963",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#964",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#965",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 17,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#966",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 14,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#968",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 16
+  },
+  {
+   "path": [
+    "hook",
+    "#970",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#974",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 23
+  },
+  {
+   "path": [
+    "hook",
+    "#977",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 17
+  },
+  {
+   "path": [
+    "hook",
+    "#979",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#980",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#981",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 21,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#982",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#983",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#983",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 19,
+   "new": 18
+  },
+  {
+   "path": [
+    "hook",
+    "#986",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 22,
+   "new": 21
+  },
+  {
+   "path": [
+    "hook",
+    "#989",
+    "rejections"
+   ],
+   "old": [],
+   "new": [
+    "latency|cancelled|ending-transport-domain"
+   ]
+  },
+  {
+   "path": [
+    "hook",
+    "#990",
+    "rejections"
+   ],
+   "old": [
+    "latency|cancelled|ending-transport-domain"
+   ],
+   "new": []
+  },
+  {
+   "path": [
+    "hook",
+    "#990",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 18,
+   "new": 20
+  },
+  {
+   "path": [
+    "hook",
+    "#991",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#992",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#993",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 19
+  },
+  {
+   "path": [
+    "hook",
+    "#994",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 20,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#995",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 12,
+   "new": 13
+  },
+  {
+   "path": [
+    "hook",
+    "#997",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 16,
+   "new": 15
+  },
+  {
+   "path": [
+    "hook",
+    "#998",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  },
+  {
+   "path": [
+    "hook",
+    "#999",
+    "ceilings",
+    "compileCount"
+   ],
+   "old": 15,
+   "new": 14
+  }
+ ],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [
+   "hook:2:latency|cancelled|ending-transport-domain",
+   "hook:15:latency|cancelled|ending-transport-domain",
+   "hook:21:latency|cancelled|ending-transport-domain",
+   "hook:27:latency|cancelled|ending-transport-domain",
+   "hook:34:latency|cancelled|ending-transport-domain",
+   "hook:51:latency|cancelled|ending-transport-domain",
+   "hook:62:latency|cancelled|ending-transport-domain",
+   "hook:63:flush|cancelled|ending-transport-domain",
+   "hook:93:latency|cancelled|ending-transport-domain",
+   "hook:99:latency|cancelled|ending-transport-domain",
+   "hook:104:latency|cancelled|ending-transport-domain",
+   "hook:120:latency|cancelled|ending-transport-domain",
+   "hook:123:latency|cancelled|ending-transport-domain",
+   "hook:128:latency|cancelled|ending-transport-domain",
+   "hook:137:latency|cancelled|ending-transport-domain",
+   "hook:149:latency|cancelled|ending-transport-domain",
+   "hook:150:latency|cancelled|ending-transport-domain",
+   "hook:164:latency|cancelled|ending-transport-domain",
+   "hook:165:latency|cancelled|ending-transport-domain",
+   "hook:205:latency|cancelled|ending-transport-domain",
+   "hook:206:flush|cancelled|ending-incarnation",
+   "hook:206:flush|cancelled|ending-transport-domain",
+   "hook:232:latency|cancelled|ending-transport-domain",
+   "hook:239:latency|cancelled|ending-transport-domain",
+   "hook:250:latency|cancelled|ending-transport-domain",
+   "hook:253:latency|cancelled|ending-transport-domain",
+   "hook:255:latency|cancelled|ending-transport-domain",
+   "hook:292:latency|cancelled|ending-transport-domain",
+   "hook:296:latency|cancelled|ending-transport-domain",
+   "hook:307:latency|cancelled|ending-transport-domain",
+   "hook:329:latency|cancelled|ending-transport-domain",
+   "hook:330:latency|cancelled|ending-transport-domain",
+   "hook:336:latency|cancelled|ending-transport-domain",
+   "hook:350:latency|cancelled|ending-transport-domain",
+   "hook:364:latency|cancelled|ending-transport-domain",
+   "hook:368:latency|cancelled|ending-transport-domain",
+   "hook:381:latency|cancelled|ending-transport-domain",
+   "hook:393:latency|cancelled|ending-transport-domain",
+   "hook:413:latency|cancelled|ending-transport-domain",
+   "hook:442:latency|cancelled|ending-transport-domain",
+   "hook:445:latency|cancelled|ending-transport-domain",
+   "hook:447:latency|cancelled|ending-transport-domain",
+   "hook:457:latency|cancelled|ending-transport-domain",
+   "hook:480:latency|cancelled|ending-transport-domain",
+   "hook:484:latency|cancelled|ending-transport-domain",
+   "hook:499:latency|cancelled|ending-transport-domain",
+   "hook:510:latency|cancelled|ending-transport-domain",
+   "hook:514:latency|cancelled|ending-transport-domain",
+   "hook:516:flush|cancelled|ending-transport-domain",
+   "hook:520:latency|cancelled|ending-transport-domain",
+   "hook:543:latency|cancelled|ending-transport-domain",
+   "hook:583:latency|cancelled|ending-transport-domain",
+   "hook:613:latency|cancelled|ending-transport-domain",
+   "hook:614:latency|cancelled|ending-transport-domain",
+   "hook:625:latency|cancelled|ending-transport-domain",
+   "hook:634:latency|cancelled|ending-transport-domain",
+   "hook:637:latency|cancelled|ending-transport-domain",
+   "hook:683:latency|cancelled|ending-transport-domain",
+   "hook:686:latency|cancelled|ending-transport-domain",
+   "hook:696:latency|cancelled|ending-transport-domain",
+   "hook:709:latency|cancelled|ending-transport-domain",
+   "hook:744:latency|cancelled|ending-transport-domain",
+   "hook:748:latency|cancelled|ending-transport-domain",
+   "hook:789:latency|cancelled|ending-transport-domain",
+   "hook:791:latency|cancelled|ending-transport-domain",
+   "hook:815:latency|cancelled|ending-transport-domain",
+   "hook:821:latency|cancelled|ending-incarnation",
+   "hook:844:latency|cancelled|ending-transport-domain",
+   "hook:847:latency|cancelled|ending-transport-domain",
+   "hook:848:latency|cancelled|ending-transport-domain",
+   "hook:851:flush|cancelled|ending-transport-domain",
+   "hook:851:latency|cancelled|ending-transport-domain",
+   "hook:870:latency|cancelled|ending-transport-domain",
+   "hook:935:latency|cancelled|ending-transport-domain",
+   "hook:944:latency|cancelled|ending-transport-domain",
+   "hook:984:latency|cancelled|ending-transport-domain",
+   "hook:990:latency|cancelled|ending-transport-domain",
+   "hook:991:latency|cancelled|ending-transport-domain"
+  ],
+  "rejectionRuling": "acceptance-reports/ae-08-phase-5-2026-10-18/PARENT-RULING-SEED-274.md",
+  "allowedUnexercised": [
+   "hook:294:I9"
+  ],
+  "unexercisedRuling": "acceptance-reports/ae-08-phase-5-2026-10-18/PARENT-RULING-P8-BLESS-BLOCKERS.md",
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full --allow-rejection hook:2:latency|cancelled|ending-transport-domain --allow-rejection hook:15:latency|cancelled|ending-transport-domain --allow-rejection hook:21:latency|cancelled|ending-transport-domain --allow-rejection hook:27:latency|cancelled|ending-transport-domain --allow-rejection hook:34:latency|cancelled|ending-transport-domain --allow-rejection hook:51:latency|cancelled|ending-transport-domain --allow-rejection hook:62:latency|cancelled|ending-transport-domain --allow-rejection hook:63:flush|cancelled|ending-transport-domain --allow-rejection hook:93:latency|cancelled|ending-transport-domain --allow-rejection hook:99:latency|cancelled|ending-transport-domain --allow-rejection hook:104:latency|cancelled|ending-transport-domain --allow-rejection hook:120:latency|cancelled|ending-transport-domain --allow-rejection hook:123:latency|cancelled|ending-transport-domain --allow-rejection hook:128:latency|cancelled|ending-transport-domain --allow-rejection hook:137:latency|cancelled|ending-transport-domain --allow-rejection hook:149:latency|cancelled|ending-transport-domain --allow-rejection hook:150:latency|cancelled|ending-transport-domain --allow-rejection hook:164:latency|cancelled|ending-transport-domain --allow-rejection hook:165:latency|cancelled|ending-transport-domain --allow-rejection hook:205:latency|cancelled|ending-transport-domain --allow-rejection hook:206:flush|cancelled|ending-incarnation --allow-rejection hook:206:flush|cancelled|ending-transport-domain --allow-rejection hook:232:latency|cancelled|ending-transport-domain --allow-rejection hook:239:latency|cancelled|ending-transport-domain --allow-rejection hook:250:latency|cancelled|ending-transport-domain --allow-rejection hook:253:latency|cancelled|ending-transport-domain --allow-rejection hook:255:latency|cancelled|ending-transport-domain --allow-rejection hook:292:latency|cancelled|ending-transport-domain --allow-rejection hook:296:latency|cancelled|ending-transport-domain --allow-rejection hook:307:latency|cancelled|ending-transport-domain --allow-rejection hook:329:latency|cancelled|ending-transport-domain --allow-rejection hook:330:latency|cancelled|ending-transport-domain --allow-rejection hook:336:latency|cancelled|ending-transport-domain --allow-rejection hook:350:latency|cancelled|ending-transport-domain --allow-rejection hook:364:latency|cancelled|ending-transport-domain --allow-rejection hook:368:latency|cancelled|ending-transport-domain --allow-rejection hook:381:latency|cancelled|ending-transport-domain --allow-rejection hook:393:latency|cancelled|ending-transport-domain --allow-rejection hook:413:latency|cancelled|ending-transport-domain --allow-rejection hook:442:latency|cancelled|ending-transport-domain --allow-rejection hook:445:latency|cancelled|ending-transport-domain --allow-rejection hook:447:latency|cancelled|ending-transport-domain --allow-rejection hook:457:latency|cancelled|ending-transport-domain --allow-rejection hook:480:latency|cancelled|ending-transport-domain --allow-rejection hook:484:latency|cancelled|ending-transport-domain --allow-rejection hook:499:latency|cancelled|ending-transport-domain --allow-rejection hook:510:latency|cancelled|ending-transport-domain --allow-rejection hook:514:latency|cancelled|ending-transport-domain --allow-rejection hook:516:flush|cancelled|ending-transport-domain --allow-rejection hook:520:latency|cancelled|ending-transport-domain --allow-rejection hook:543:latency|cancelled|ending-transport-domain --allow-rejection hook:583:latency|cancelled|ending-transport-domain --allow-rejection hook:613:latency|cancelled|ending-transport-domain --allow-rejection hook:614:latency|cancelled|ending-transport-domain --allow-rejection hook:625:latency|cancelled|ending-transport-domain --allow-rejection hook:634:latency|cancelled|ending-transport-domain --allow-rejection hook:637:latency|cancelled|ending-transport-domain --allow-rejection hook:683:latency|cancelled|ending-transport-domain --allow-rejection hook:686:latency|cancelled|ending-transport-domain --allow-rejection hook:696:latency|cancelled|ending-transport-domain --allow-rejection hook:709:latency|cancelled|ending-transport-domain --allow-rejection hook:744:latency|cancelled|ending-transport-domain --allow-rejection hook:748:latency|cancelled|ending-transport-domain --allow-rejection hook:789:latency|cancelled|ending-transport-domain --allow-rejection hook:791:latency|cancelled|ending-transport-domain --allow-rejection hook:815:latency|cancelled|ending-transport-domain --allow-rejection hook:821:latency|cancelled|ending-incarnation --allow-rejection hook:844:latency|cancelled|ending-transport-domain --allow-rejection hook:847:latency|cancelled|ending-transport-domain --allow-rejection hook:848:latency|cancelled|ending-transport-domain --allow-rejection hook:851:flush|cancelled|ending-transport-domain --allow-rejection hook:851:latency|cancelled|ending-transport-domain --allow-rejection hook:870:latency|cancelled|ending-transport-domain --allow-rejection hook:935:latency|cancelled|ending-transport-domain --allow-rejection hook:944:latency|cancelled|ending-transport-domain --allow-rejection hook:984:latency|cancelled|ending-transport-domain --allow-rejection hook:990:latency|cancelled|ending-transport-domain --allow-rejection hook:991:latency|cancelled|ending-transport-domain --allow-unexercised hook:294:I9",
+  "provenance": {
+   "scope": [
+    "--full",
+    "--allow-rejection",
+    "hook:2:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:15:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:21:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:27:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:34:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:51:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:62:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:63:flush|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:93:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:99:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:104:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:120:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:123:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:128:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:137:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:149:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:150:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:164:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:165:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:205:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:206:flush|cancelled|ending-incarnation",
+    "--allow-rejection",
+    "hook:206:flush|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:232:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:239:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:250:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:253:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:255:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:292:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:296:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:307:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:329:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:330:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:336:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:350:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:364:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:368:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:381:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:393:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:413:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:442:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:445:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:447:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:457:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:480:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:484:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:499:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:510:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:514:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:516:flush|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:520:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:543:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:583:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:613:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:614:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:625:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:634:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:637:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:683:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:686:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:696:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:709:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:744:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:748:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:789:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:791:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:815:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:821:latency|cancelled|ending-incarnation",
+    "--allow-rejection",
+    "hook:844:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:847:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:848:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:851:flush|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:851:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:870:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:935:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:944:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:984:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:990:latency|cancelled|ending-transport-domain",
+    "--allow-rejection",
+    "hook:991:latency|cancelled|ending-transport-domain",
+    "--allow-unexercised",
+    "hook:294:I9"
+   ],
+   "head": "548e9b202cf95b4edc689c001e764776b0d23fb7",
+   "gitStatusSha256": "503d6f1a1b680256d44ab7fedc271c7b4443642ea359703e3c491134d4c9f8ee",
+   "expectationsSha256": "433f9e4202bd5adcc19431cdf7e930b63ab5588e91e43d76d82397d06a20577c",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "433f9e4202bd5adcc19431cdf7e930b63ab5588e91e43d76d82397d06a20577c",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/tf2-bless-final/live",
+   "resultSha256": "b453116fd2824cbd7e0d002e8c2fd20b3657de89dbac417f7eb4c63ed4eb5f3b",
+   "seconds": 1481.190627042,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

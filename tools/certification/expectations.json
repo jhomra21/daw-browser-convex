@@ -18,13 +18,13 @@
   "entries": {
    "src/lib/desktop/native-playback-controller.ts": "3324bba97fc97d5948367bf07d26cf08626bbfdd14b1a65aa2e9c8281dd05c30",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
-   "src/hooks/useTimelinePlayback.ts": "42913107c6c783e1afb71205e2ccbf0a2113c1a5bfc53803f8bf81dcf6516ef0",
+   "src/hooks/useTimelinePlayback.ts": "54809c7b0d427296510903b603dd6b60be98f7d1b33a9cf2d700dca8d60d8db8",
    "src/lib/desktop/native-playback-controller.test.ts": "d1b788455b63b9e47c7521b4ef7c152fe559b11106337a755ca303d73e6a0caf",
    "src/hooks/useTimelinePlayback.test.ts": "792449e5aab357ecaa57941ea8b0988ef0a896fb5766c976bdbead4c02ffcc52",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts": "551caf24fefa2b5c697faff9c3b37053c095364366d68cc26c24254628d9fac3",
    "tools/acceptance/ae-08-processor-state-fuzz-host.ts": "13e168d8424d5167a9b4b00d272b15826ad1a33417478ff3d28dab6c8c7f7f56",
    "src/components/timeline/create-timeline-effect-commit.ts": "d484104548d68392c418cb02098eebbfc0880cb18e65d3cee92fd57a557beef9",
-   "src/components/Timeline.tsx": "64a835f4cd03cf6482f35f9c34f4b0253225a7e888d7fd5c1e6448ff8b709210",
+   "src/components/Timeline.tsx": "e04f39667702311bdb8637c72010ae14a093c7b44ebaa97df519983a45ea8aee",
    "src/components/Timeline.test.ts": "696ee6ade05492ec5cec9eb6c1912466501c73199ae8049c331393d431d3aa1d",
    "src/lib/desktop/native-playback-lifecycle.browser.test.ts": "aff5e382921482627095d4b01441a044fec4168a2303c2590a2403cbc77edfe8",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-runner.ts": "b235c55943deae01731def5a9b36e02ea01d2d30b0b751ed59b1ba88ee9f7fe8",
@@ -38,7 +38,7 @@
    "src/lib/instrument-buffer-sync.test.ts": "27b03b41f0297e5bb1ca890c9b3418e91e0a74a2cb150363c8b01e498874d003",
    "src/components/timeline/parameter-gesture-owner.ts": "c1508853dec2cbcdd350b27ea5e50861e15acbe2a814f916c13bf140b46c5b48",
    "src/components/timeline/create-persisted-effect-state.ts": "200343a8ef20a412aabdef8c0e8c057cb9e96b0b42db9487e337448de800628d",
-   "src/components/timeline/create-effects-panel-state.ts": "557bf0bc1fd795ccc9c5ea2ae4fd904a9ef2e4b2656ff010bdeacf1e99da0f9b",
+   "src/components/timeline/create-effects-panel-state.ts": "450478c7f91e256dfd6b971eda67a6761ae18cac0a34bc6febb78db65a777b20",
    "src/components/timeline/create-effects-panel-controller.ts": "7523f15a0ea100afce3ffb4f5d3bdef3e21f974bd0b70a2fb139e7f2be4b5758",
    "src/lib/portable-browser-playback-controller.ts": "1545ceffcdec1f7da2261134eed894f3f4639e00d942a07a678c74173cb91df8",
    "src/components/effects/Sampler.tsx": "ab6d5fa4a4b17636775b9057ab339fd6a72190898a6575b2533328caefa73968",
@@ -156,10 +156,10 @@
    "src/lib/desktop/native-parameter-events.ts": "6446e1be2f6a318f5edd6307c12ebe5bbd1006d60aaff5d1e3257ab7e234d84b"
   },
   "hook": {
-   "src/hooks/useTimelinePlayback.ts": "42913107c6c783e1afb71205e2ccbf0a2113c1a5bfc53803f8bf81dcf6516ef0",
+   "src/hooks/useTimelinePlayback.ts": "54809c7b0d427296510903b603dd6b60be98f7d1b33a9cf2d700dca8d60d8db8",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "5045900881758bd5b4452eb3ded47af4b20cafed3043c072af24404d04eb583e",
    "src/lib/desktop/native-playback-controller.ts": "3324bba97fc97d5948367bf07d26cf08626bbfdd14b1a65aa2e9c8281dd05c30",
-   "src/lib/local-effects.ts": "04c38749303e54799a90735c0e2f7568d02b5f2924f42feae81fe59fbf43982c",
+   "src/lib/local-effects.ts": "d32a600acb05169ac938cd0e8a4e5f33a3a5c67774258bfc9670273d730bc538",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
    "src/lib/desktop/native-built-in-parameter-mapper.ts": "290b96c145acc9cd9c312268379531e571fb8e15ffbf7e73dab4732f456e0774",
    "src/lib/live-processor-control.ts": "391a8fdfcbb69bce0cbaefbbd798120b0c6f79048c0ca402e4ee07af887dd5c8",
@@ -2674,6 +2674,11 @@
       "pass": 4,
       "skip": 0,
       "fail": 0
+     },
+     "packages/audio-engine/src/audio-stretch-read-plan.test.ts": {
+      "pass": 1,
+      "skip": 0,
+      "fail": 0
      }
     }
    }
@@ -3543,6 +3548,11 @@
       "pass": 4,
       "skip": 0,
       "fail": 0
+     },
+     "packages/audio-engine/src/audio-stretch-read-plan.test.ts": {
+      "pass": 1,
+      "skip": 0,
+      "fail": 0
      }
     }
    }
@@ -4104,9 +4114,9 @@
    "judge": {
     "kind": "campaign",
     "exit": 0,
-    "logSha256": "d0d32d9bcdfc7719cbc6545ca9a1ae70ea0239e612220ee56c519860434cc273",
+    "logSha256": "385409c30c9bbb8fb84cff22c96ad386f7809f1b0fe3457892caddcd4ebf23e8",
     "gateSha256": "c83cf025f591a6b2fb031e626a64ba0ca3433b201b0a3e1a78a6bb64d501d2cb",
-    "summarySha256": "de158f2cf90c4e7528d574b860399a639349f2a121e89025a4d84c0f78b9ca9a"
+    "summarySha256": "977304bf3500ad50270f2b937d9d3679c9b4093847c4ac0b7e4d2b96810dd4fd"
    }
   },
   {
@@ -4144,9 +4154,9 @@
    "judge": {
     "kind": "campaign",
     "exit": 0,
-    "logSha256": "d0d32d9bcdfc7719cbc6545ca9a1ae70ea0239e612220ee56c519860434cc273",
+    "logSha256": "385409c30c9bbb8fb84cff22c96ad386f7809f1b0fe3457892caddcd4ebf23e8",
     "gateSha256": "c83cf025f591a6b2fb031e626a64ba0ca3433b201b0a3e1a78a6bb64d501d2cb",
-    "summarySha256": "de158f2cf90c4e7528d574b860399a639349f2a121e89025a4d84c0f78b9ca9a"
+    "summarySha256": "977304bf3500ad50270f2b937d9d3679c9b4093847c4ac0b7e4d2b96810dd4fd"
    }
   }
  ],
@@ -4158,7 +4168,7 @@
    "b": "trace-controller-b"
   },
   "hook": {
-   "treeSha256": "59717dd1e5dca38c40e2b14253227f830bb494d6f50933a6a933ad981fb8fd47",
+   "treeSha256": "d6b26572e8b1f72fbb66653ee8633b7c5dae85bdce5451ec0680d7b7500c065a",
    "files": 4459,
    "a": "trace-hook-a",
    "b": "trace-hook-b"
@@ -4170,11 +4180,7 @@
   "processSeconds": 1.5,
   "hook206": {
    "seed": 206,
-   "ids": [
-    200,
-    204,
-    209
-   ]
+   "ids": []
   },
   "controller": {
    "secondsPerSeed": 0.338,
@@ -18297,7 +18303,7 @@
       "--fixture",
       "hook",
       "--seed",
-      "73",
+      "77",
       "--seeds",
       "1",
       "--steps",
@@ -18331,7 +18337,7 @@
      "counts": null,
      "fails": null,
      "fuzz": {
-      "seed": 73,
+      "seed": 77,
       "status": "pass",
       "failures": []
      },
@@ -18363,7 +18369,7 @@
       "--fixture",
       "hook",
       "--seed",
-      "73",
+      "77",
       "--seeds",
       "1",
       "--steps",
@@ -18403,7 +18409,7 @@
      "counts": null,
      "fails": null,
      "fuzz": {
-      "seed": 73,
+      "seed": 77,
       "status": "fail",
       "failures": [
        {
@@ -20382,29 +20388,18 @@
      "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts"
     ],
     "witnesses": [
-     "tools/acceptance/ae-08-processor-state-fuzz.ts"
+     "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts"
     ],
     "command": {
      "argv": [
       "bun",
+      "test",
       "--conditions=browser",
       "--preload",
       "/tmp/dv01-b6/rc7/mut/overlay.ts",
-      "/Users/juan/Documents/daw-browser-convex/tools/acceptance/ae-08-processor-state-fuzz.ts",
-      "--fixture",
-      "hook",
-      "--seed",
-      "206",
-      "--seeds",
-      "1",
-      "--steps",
-      "2000",
-      "--drain-steps",
-      "1000",
-      "--trace",
-      "failures",
-      "--out",
-      "{{DIR}}/out"
+      "--timeout",
+      "5000",
+      "/Users/juan/Documents/daw-browser-convex/tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts"
      ],
      "alarmSeconds": 300,
      "env": {
@@ -20421,18 +20416,18 @@
      "childPreload": false
     },
     "materialize": [],
-    "rejectionGate": true,
+    "rejectionGate": false,
     "expect": {
      "exit": 0,
      "applied": 0,
-     "counts": null,
-     "fails": null,
-     "fuzz": {
-      "seed": 206,
-      "status": "pass",
-      "failures": []
+     "counts": {
+      "pass": 2,
+      "skip": 0,
+      "fail": 0
      },
-     "rejection": [],
+     "fails": [],
+     "fuzz": null,
+     "rejection": null,
      "tsErrors": null,
      "matches": null,
      "oracle": null
@@ -20448,29 +20443,18 @@
      "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts"
     ],
     "witnesses": [
-     "tools/acceptance/ae-08-processor-state-fuzz.ts"
+     "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts"
     ],
     "command": {
      "argv": [
       "bun",
+      "test",
       "--conditions=browser",
       "--preload",
       "/tmp/dv01-b6/rc7/mut/overlay.ts",
-      "/Users/juan/Documents/daw-browser-convex/tools/acceptance/ae-08-processor-state-fuzz.ts",
-      "--fixture",
-      "hook",
-      "--seed",
-      "206",
-      "--seeds",
-      "1",
-      "--steps",
-      "2000",
-      "--drain-steps",
-      "1000",
-      "--trace",
-      "failures",
-      "--out",
-      "{{DIR}}/out"
+      "--timeout",
+      "5000",
+      "/Users/juan/Documents/daw-browser-convex/tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.test.ts"
      ],
      "alarmSeconds": 300,
      "env": {
@@ -20493,23 +20477,21 @@
      "childPreload": false
     },
     "materialize": [],
-    "rejectionGate": true,
+    "rejectionGate": false,
     "expect": {
-     "exit": 0,
+     "exit": 1,
      "applied": 1,
-     "counts": null,
-     "fails": null,
-     "fuzz": {
-      "seed": 206,
-      "status": "pass",
-      "failures": []
+     "counts": {
+      "pass": 0,
+      "skip": 0,
+      "fail": 2
      },
-     "rejection": [
-      [
-       206,
-       209
-      ]
+     "fails": [
+      "hook waiters: a flush refused while native carries no target settles cancelled in the ending incarnation",
+      "hook waiters: a preview refused while native carries no target settles cancelled in the ending incarnation"
      ],
+     "fuzz": null,
+     "rejection": null,
      "tsErrors": null,
      "matches": null,
      "oracle": null

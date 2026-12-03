@@ -214,7 +214,7 @@ test('cloud: the same project on Convex rows: export, bounce through the control
   const spool = createOpfsFreezeSpool()
 
   const port: CloudFreezePort = {
-    begin: async (input) => { await user.mutation(api.trackFreezes.begin, { projectId, ...input }) },
+    begin: (input) => user.mutation(api.trackFreezes.begin, { projectId, ...input }),
     commit: async () => {},
     cancel: async (input) => { await user.mutation(api.trackFreezes.cancel, { projectId, ...input }) },
     unfreeze: async () => {},
@@ -240,6 +240,7 @@ test('cloud: the same project on Convex rows: export, bounce through the control
   const controller = createFreezeController({
     projectId,
     project: { kind: 'cloud', port },
+    runtime: 'browser',
     exportService: harness.service,
     readTrack: async (trackId) => (await refresh()).find((track) => track.id === trackId),
     getSidechainRoutes: () => [],

@@ -95,6 +95,7 @@ export const createLocalBounceWorld = async (options: { sidechainTarget?: boolea
   const controller = createFreezeController({
     projectId,
     project: { kind: 'local' },
+    runtime: 'browser',
     exportService,
     readTrack: async (trackId) => (await refresh()).find((track) => track.id === trackId),
     getSidechainRoutes: () => options.sidechainTarget ? [{ sourceTrackId: aux.id, targetTrackId: keys.id, effectInstanceId: 'gate' }] : [],

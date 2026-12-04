@@ -276,6 +276,34 @@ test('dashboard project mutations stay busy and only close on success', async ()
   }
 })
 
+test('clicking the cloud card description selects cloud', async () => {
+  const directory = `${evidenceDirectory}/cloud-card`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const session = `project-cloud-card-${crypto.randomUUID()}`
+  const run = agentBrowser(session)
+
+  const read = async <Schema extends z.ZodType>(schema: Schema, script: string) => (
+    schema.parse(JSON.parse(await run('eval', `(async () => JSON.stringify(await ${script}))()`).then((text) => JSON.parse(text))))
+  )
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', 'projectFixture.mount()')
+    await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'New project')?.click()`)
+    await run('eval', `Array.from(document.querySelectorAll('[role=dialog] span')).find((element) => element.textContent?.trim() === 'Can be shared')?.click()`)
+    expect(await read(z.object({ cloudChecked: z.boolean() }), `({ cloudChecked: document.querySelector('[role=dialog] input[value=cloud]')?.checked === true })`)).toEqual({ cloudChecked: true })
+    await run('eval', `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent?.trim() === 'Create project')?.click()`)
+    expect(await read(z.object({ create: z.number(), createOptions: z.object({ kind: z.string(), name: z.string() }) }), 'projectFixture.counts()')).toEqual({
+      create: 1,
+      createOptions: { kind: 'cloud', name: 'Untitled' },
+    })
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
 test('local project listing exposes loading, retry, populated, and empty states', async () => {
   const directory = `${evidenceDirectory}/local-list`
   await mkdir(directory, { recursive: true })

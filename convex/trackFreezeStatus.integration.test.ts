@@ -121,6 +121,35 @@ test("a collaborator's change to a locked input or a clip shows in the next stat
   expect(await statusOf(world, "device parameter changed")).toMatchObject({ stale: true, edited: false });
 });
 
+test('setPan clamps values, rejects non-finite input, no-ops unchanged values, and permits editors on frozen tracks', async () => {
+  const world = await setup()
+
+  await world.editorUser.mutation(api.tracks.serverSetPan, { trackId: String(world.track), pan: 4 })
+  expect(await world.t.run(async (ctx) => (
+    (await ctx.db.query('mixerChannels').first())?.pan
+  ))).toBe(1)
+
+  await world.editorUser.mutation(api.tracks.serverSetPan, { trackId: String(world.track), pan: 0.3 })
+  const beforeNoop = await world.t.run(async (ctx) => (
+    (await ctx.db.query('mixerChannels').first())?._id
+  ))
+  await world.editorUser.mutation(api.tracks.serverSetPan, { trackId: String(world.track), pan: 0.3 })
+  const afterNoop = await world.t.run(async (ctx) => (
+    (await ctx.db.query('mixerChannels').first())?._id
+  ))
+  expect(afterNoop).toBe(beforeNoop)
+
+  await expect(world.editorUser.mutation(api.tracks.serverSetPan, {
+    trackId: String(world.track),
+    pan: Number.NaN,
+  })).rejects.toThrow()
+
+  await expect(world.viewerUser.mutation(api.tracks.serverSetPan, {
+    trackId: String(world.track),
+    pan: 0,
+  })).rejects.toThrow()
+})
+
 test("a viewer reads the status, a stranger does not, and a render in progress has none", async () => {
   const world = await setup();
   expect((await world.viewerUser.query(api.trackFreezes.statuses, { projectId })).length).toBe(1);

@@ -141,6 +141,13 @@ test('sanitizes legacy queued MIDI through the strict endpoint and continues wit
       userId,
       payload: { trackId: 'track-1', volume: 0.5 },
     },
+    {
+      id: 'pan-operation',
+      kind: 'tracks.setPan',
+      projectId,
+      userId,
+      payload: { trackId: 'track-1', pan: -0.25 },
+    },
   ]
 
   await Promise.all(entries.map((entry, index) => db.put('syncState', {
@@ -176,7 +183,7 @@ test('sanitizes legacy queued MIDI through the strict endpoint and continues wit
     restoreFetch()
   }
 
-  expect(requests).toHaveLength(2)
+  expect(requests).toHaveLength(3)
   expect(requests.map((request) => request.url)).toEqual([
     `/api/projects/${encodeURIComponent(projectId)}/timeline/operations`,
     `/api/projects/${encodeURIComponent(projectId)}/timeline/operations`,
@@ -199,6 +206,10 @@ test('sanitizes legacy queued MIDI through the strict endpoint and continues wit
   expect(requests[1]?.operation).toEqual({
     kind: 'tracks.setVolume',
     payload: { trackId: 'track-1', volume: 0.5 },
+  })
+  expect(requests[2]?.operation).toEqual({
+    kind: 'tracks.setPan',
+    payload: { trackId: 'track-1', pan: -0.25 },
   })
   expect(await db.get('syncState', 'shared-outbox:legacy-midi')).toBeUndefined()
 })

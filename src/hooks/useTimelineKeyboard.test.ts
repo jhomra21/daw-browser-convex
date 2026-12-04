@@ -166,7 +166,7 @@ test("shows redo labels for each platform", () => {
   expect(otherShortcuts.find((shortcut) => shortcut.label === "Redo")?.keys).toBe("Ctrl + Y");
 });
 
-test("Shift+Space continues playback from where it stopped and plain Space keeps toggling", () => {
+test("Space and Shift+Space dispatch their transport shortcuts", () => {
   const previousElement = globalThis.Element;
   const previousHTMLElement = globalThis.HTMLElement;
   Reflect.set(globalThis, "Element", TestElement);
@@ -218,9 +218,11 @@ test("Shift+Space continues playback from where it stopped and plain Space keeps
   }
 });
 
-test("lists Shift+Space as continuing playback from where it stopped", () => {
+test("lists Space as Play/Stop and Shift+Space as continuing from the stop position", () => {
+  const space = timelineKeyboardShortcutsForPlatform(false).find((entry) => entry.keys === "Space");
   const shortcut = timelineKeyboardShortcutsForPlatform(false).find((entry) => entry.keys === "Shift + Space");
 
+  expect(space?.label).toBe("Play/Stop");
   expect(shortcut?.label).toBe("Continue playback from where it stopped");
 });
 

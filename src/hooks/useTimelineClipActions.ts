@@ -14,7 +14,7 @@ import { createProjectControlClient, isProjectControlError, isProjectControlRevi
 import type { ControlActionV1, ControlCommitRequestV1 } from '@daw-browser/control'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { commitTimelineSplit } from '~/lib/timeline-split-commit'
-import { planTimelineSplit, timelineSplitTarget, type PlannedClipSplit, type SplitTarget } from '~/lib/timeline-split'
+import { createSplitGate, planTimelineSplit, timelineSplitTarget, type PlannedClipSplit, type SplitTarget } from '~/lib/timeline-split'
 import { createTimelineClipWriteAdapter } from '~/lib/timeline-clip-write-adapter'
 import { createTimelineAutomationWriteAdapter } from '~/lib/timeline-automation-write-adapter'
 import { createTimelineSectionClipboard, type TimelineSectionClipboard } from '~/lib/timeline-section-clipboard'
@@ -356,6 +356,8 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     }
   }
 
+  const splitGate = createSplitGate()
+
   const splitPlan = (target: SplitTarget) => planTimelineSplit({
     tracks: tracks(),
     bpm: bpm(),
@@ -371,6 +373,9 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     const rid = projectId()
 
     if (!rid || plan.length === 0) return
+    const release = splitGate.claim(plan)
+
+    if (!release) return
 
     const split = await commitTimelineSplit({
       projectId: rid,
@@ -381,12 +386,13 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
       commitClipTiming,
       audioBufferCache: audioBufferCache.writer,
       bufferOf: (clip) => clip.buffer ?? audioBufferCache.getBuffer(clip.id) ?? null,
-      publish: (operation) => publishSharedTimelineOperation(rid, operation),
       grantClipWrites,
-    }).catch(refuseFrozenEdit('Split refused'))
+    }).catch(refuseFrozenEdit('Split refused')).finally(release)
 
     if (!split) return
-    historyPush(split.entry)
+
+    // A cloud split the outbox still holds has no entry yet; the outbox pushes it when the server applies the split.
+    if (split.entry) historyPush(split.entry)
     const nextSelection = buildCreatedClipSelection(split.created)
 
     if (nextSelection) selection.selectClipGroup(nextSelection)

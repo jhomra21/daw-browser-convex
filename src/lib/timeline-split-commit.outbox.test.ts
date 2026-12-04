@@ -59,7 +59,7 @@ const clipCreateIds = (entry: HistoryEntry | undefined) => (
   entry?.type === 'section-edit' ? entry.data.entries.flatMap((child) => child.type === 'clip-create' ? [child.data.clip.currentId] : []) : []
 )
 
-test('a split that cannot reach the server is queued, trims the clip at once and gets its undo entry when the server applies it', async () => {
+test('a split that cannot reach the server is queued, leaves the timeline alone and gets its undo entry when the server applies it', async () => {
   const projectId = `split-offline-${crypto.randomUUID()}`
   const history = watchHistory()
   const operationIds: unknown[] = []
@@ -71,12 +71,18 @@ test('a split that cannot reach the server is queued, trims the clip at once and
 
     expect(result?.entry).toBeUndefined()
     expect(inserted).toEqual([])
-    expect(timings).toEqual(['clip-1'])
+    expect(timings).toEqual([])
     expect(history.entries).toEqual([])
 
     restoreFetch()
-    restoreFetch = installFetch(async (_url, init) => { operationIds.push(operationIdOf(JSON.parse(init?.body?.toString() ?? 'null'))); return new Response(JSON.stringify(['clip-2']), { status: 200 }) })
-    await flushSharedOutbox(projectId, userId)
+
+    restoreFetch = installFetch(async (_url, init) => {
+      operationIds.push(operationIdOf(JSON.parse(init?.body?.toString() ?? 'null')))
+
+      return new Response(JSON.stringify(['clip-2']), { status: 200 })
+    })
+
+    await flushSharedOutbox(projectId, userId, { retryFailed: true })
 
     expect(new Set(operationIds).size).toBe(1)
     expect(history.entries).toHaveLength(1)

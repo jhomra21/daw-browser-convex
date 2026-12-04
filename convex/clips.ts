@@ -1503,6 +1503,7 @@ export const serverSplit = mutation({
         midiOffsetBeats: v.optional(v.number()),
         fades: v.optional(clipFadesValidator),
       }),
+      expected: v.object({ startSec: v.number(), duration: v.number() }),
       creates: v.array(clipCreateItemValidator),
     })),
   },
@@ -1520,7 +1521,7 @@ export const serverSplit = mutation({
         return await withProjectEdit(ctx, projectId, async (edit) => {
           const createdIds: Id<'clips'>[] = []
 
-          for (const { timing, creates } of splits) {
+          for (const { timing, expected, creates } of splits) {
             const clipId = ctx.db.normalizeId('clips', timing.clipId)
 
             if (!clipId) fail('not-found', `Clip split target was not found: ${timing.clipId}.`)
@@ -1530,10 +1531,18 @@ export const serverSplit = mutation({
 
             if (await isTrackLockedByOther(ctx, access.clip.trackId, userId)) fail('forbidden', 'Actor cannot split clips on a locked track.')
 
+            if (creates.length === 0) fail('validation', 'Clip split requires at least one new clip.')
+
+            if (access.clip.startSec !== expected.startSec || access.clip.duration !== expected.duration) {
+              fail('validation', 'The clip changed since the split was planned.')
+            }
+
             for (const item of creates) {
               const trackId = ctx.db.normalizeId('tracks', item.trackId)
 
               if (!trackId || item.projectId !== projectId) fail('validation', 'Clip split halves must belong to the requested project.')
+
+              if (trackId !== access.clip.trackId) fail('validation', 'Clip split halves must stay on the same track as the clip.')
               const created = await createOwnedClip(ctx, { ...item, trackId, userId })
 
               if (!created) fail('forbidden', 'Actor cannot split this clip.')

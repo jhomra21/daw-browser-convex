@@ -456,6 +456,7 @@ export async function createProjectedLocalClips(input: {
         bufferOffsetSec: item.clip.timing?.bufferOffsetSec,
         audioWarp: normalizeAudioWarp(item.clip.audioWarp),
         gain: item.clip.gain,
+        fades: item.clip.fades,
         sampleUrl: item.clip.sampleUrl,
         midi: item.clip.midi,
         midiOffsetBeats: item.clip.timing?.midiOffsetBeats,
@@ -511,6 +512,8 @@ export function buildClipCreateHistoryEntry(input: {
   trackRef?: string
   clipId: string
   clip: ClipCreateSnapshot
+  // A redo creates the clip again; on a frozen track it plays the window of the clip it was cut from.
+  freezeSourceClipKey?: string
 }): Extract<HistoryEntry, { type: 'clip-create' }> {
   const localClip = buildLocalClip({ id: input.clipId, clip: input.clip })
 
@@ -522,6 +525,7 @@ export function buildClipCreateHistoryEntry(input: {
       clip: {
         currentId: input.clipId,
         ...buildClipHistorySnapshot(localClip),
+        freezeSourceClipKey: input.freezeSourceClipKey,
       },
     },
   }

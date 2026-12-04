@@ -41,9 +41,27 @@ const planClipSplit = (track: RuntimeTrack, clip: RuntimeClip, cuts: readonly nu
     trackId: track.id,
     trackRef: getTrackHistoryRef(track),
     clip,
-    left: split.left,
+    // A frozen track locks its clips' fades, so the original keeps the ones it has.
+    left: track.freeze ? { ...split.left, fades: clip.fades } : split.left,
     creates: inside.map((startSec, index) => buildTrimmedClipCreateSnapshot(clip, { startSec, endSec: bounds[index + 1], bpm })),
   }]
+}
+
+// A clip takes one split at a time: a second command planned against the same clip would cut the halves of the first again.
+export const createSplitGate = () => {
+  const inFlight = new Set<string>()
+
+  return {
+    claim: (plan: readonly PlannedClipSplit[]) => {
+      const clipIds = plan.map((planned) => planned.clip.id)
+
+      if (clipIds.some((clipId) => inFlight.has(clipId))) return undefined
+
+      for (const clipId of clipIds) inFlight.add(clipId)
+
+      return () => { for (const clipId of clipIds) inFlight.delete(clipId) }
+    },
+  }
 }
 
 export const planTimelineSplit = (input: {

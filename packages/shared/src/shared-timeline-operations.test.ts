@@ -734,9 +734,10 @@ describe('shared timeline operations', () => {
 describe('clips.split', () => {
   const create = { trackId: 'track-1', startSec: 5, duration: 5, clipKind: 'midi', midi: { wave: 'sine', notes: [] } }
   const timing = { clipId: 'clip-1', startSec: 2, duration: 3 }
+  const expected = { startSec: 2, duration: 8 }
 
   test('parses the creates and the trim of every split and names the tracks and clips it touches', () => {
-    const operation = parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, creates: [create] }] } })
+    const operation = parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, expected, creates: [create] }] } })
 
     expect(operation).toMatchObject({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing: { clipId: 'clip-1', startSec: 2, duration: 3 }, creates: [{ trackId: 'track-1', startSec: 5 }] }] } })
 
@@ -747,10 +748,10 @@ describe('clips.split', () => {
   })
 
   test('rejects a split without an operation id, without splits, or with a malformed part', () => {
-    expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { splits: [{ timing, creates: [create] }] } })).toBeNull()
+    expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { splits: [{ timing, expected, creates: [create] }] } })).toBeNull()
     expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [] } })).toBeNull()
-    expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing: { clipId: 'clip-1' }, creates: [create] }] } })).toBeNull()
-    expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, creates: [{ startSec: 1 }] }] } })).toBeNull()
+    expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing: { clipId: 'clip-1' }, expected, creates: [create] }] } })).toBeNull()
+    expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, expected, creates: [{ startSec: 1 }] }] } })).toBeNull()
   })
 })
 

@@ -165,6 +165,7 @@ export const executeTimelineOperation = async (
         operationId: operation.payload.operationId,
         splits: operation.payload.splits.map((split) => ({
           timing: split.timing,
+          expected: split.expected,
           creates: split.creates.map((item) => ({ ...item, projectId: context.projectId })),
         })),
       })

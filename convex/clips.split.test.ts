@@ -43,6 +43,7 @@ const splitArgs = (world: Awaited<ReturnType<typeof seed>>, operationId = "split
   operationId,
   splits: [{
     timing: { clipId: String(world.clipId), startSec: 2, duration: 3 },
+    expected: { startSec: 2, duration: 8 },
     creates: [{ projectId, trackId: String(world.trackId), startSec: 5, duration: 5, clipKind: "midi", midi, midiOffsetBeats: 6, name: "Chords" }],
   }],
 });
@@ -73,24 +74,17 @@ test("a failing second write rolls the first back, so no half-applied split rema
 
   const failing = {
     ...args,
-    splits: [...args.splits, { timing: { clipId: "not-a-clip", startSec: 0, duration: 1 }, creates: [] }],
+    splits: [...args.splits, { timing: { clipId: "not-a-clip", startSec: 0, duration: 1 }, expected: { startSec: 0, duration: 1 }, creates: [] }],
   };
 
   await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverSplit, failing)).rejects.toThrow("Clip split target");
   expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 8]]);
 });
 
-const expectedBounds = { startSec: 2, duration: 8 };
-
-const withExpected = (args: ReturnType<typeof splitArgs>) => ({
-  ...args,
-  splits: args.splits.map((split) => ({ ...split, expected: expectedBounds })),
-});
-
 test("refuses a half created on a track other than the source clip's", async () => {
   const world = await seed();
   const otherTrack = await world.t.run((ctx) => ctx.db.insert("tracks", { projectId, name: "Other", index: 1, kind: "instrument" }));
-  const args = withExpected(splitArgs(world));
+  const args = splitArgs(world);
   const moved = { ...args, splits: args.splits.map((split) => ({ ...split, creates: split.creates.map((create) => ({ ...create, trackId: String(otherTrack) })) })) };
 
   await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverSplit, moved)).rejects.toThrow("same track");
@@ -99,7 +93,7 @@ test("refuses a half created on a track other than the source clip's", async () 
 
 test("refuses a split with no right half instead of only trimming the clip", async () => {
   const world = await seed();
-  const args = withExpected(splitArgs(world));
+  const args = splitArgs(world);
   const empty = { ...args, splits: args.splits.map((split) => ({ ...split, creates: [] })) };
 
   await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverSplit, empty)).rejects.toThrow("at least one");
@@ -110,8 +104,8 @@ test("refuses a second split planned against the clip as it was before the first
   const world = await seed();
   const user = world.t.withIdentity({ subject: owner });
 
-  await user.mutation(api.clips.serverSplit, withExpected(splitArgs(world, "split-1")));
-  await expect(user.mutation(api.clips.serverSplit, withExpected(splitArgs(world, "split-2")))).rejects.toThrow("changed");
+  await user.mutation(api.clips.serverSplit, splitArgs(world, "split-1"));
+  await expect(user.mutation(api.clips.serverSplit, splitArgs(world, "split-2"))).rejects.toThrow("changed");
   expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 3], [5, 5]]);
 });
 
@@ -131,7 +125,7 @@ test("on a frozen track the trim keeps the fade-out the clip had and the right h
     });
   });
 
-  const args = withExpected(splitArgs(world));
+  const args = splitArgs(world);
   const frozen = { ...args, splits: args.splits.map((split) => ({ ...split, creates: split.creates.map((create) => ({ ...create, freezeSourceClipKey: String(world.clipId) })) })) };
   const ids = await world.t.withIdentity({ subject: owner }).mutation(api.clips.serverSplit, frozen);
   const freeze = await world.t.run((ctx) => ctx.db.query("trackFreezes").first());

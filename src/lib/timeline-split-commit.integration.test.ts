@@ -2,7 +2,7 @@
 // Local projects run over IndexedDB with the real history replay; cloud projects run the one shared operation against a fake publisher.
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
-import { isJsonObject, type JsonValue, type SharedTimelineOperation } from '@daw-browser/shared'
+import { isJsonObject, parseSharedTimelineOperation, type JsonValue } from '@daw-browser/shared'
 import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
 import { buildClipCreateHistoryEntry } from '~/lib/clip-create'
 import type { HistoryEntry } from '~/lib/undo/types'
@@ -173,53 +173,54 @@ const cloudTracks = (): RuntimeTrack[] => [{
   clips: [{ id: 'clip-1', historyRef: 'clip-ref-1', name: 'Chords', buffer: null, startSec: 2, duration: 8, color: '#fff', midi: { wave: 'sine', notes: [] }, midiOffsetBeats: 3 }],
 }]
 
-const splitCloud = (publish: (operation: SharedTimelineOperation) => Promise<JsonValue>) => {
+const splitCloud = (respond: (operation: JsonValue) => Response | Promise<Response>) => {
   const inserted: string[] = []
   const timings: string[] = []
+  const bodies: JsonValue[] = []
+
+  const restoreFetch = installFetch(async (_url, init) => {
+    const body: JsonValue = JSON.parse(init?.body?.toString() ?? 'null')
+    bodies.push(body)
+
+    return await respond(body)
+  })
 
   const run = commitTimelineSplit({
-    projectId: 'project-cloud-1',
+    projectId: `project-cloud-${crypto.randomUUID()}`,
     userId: 'user-1',
     plan: planTimelineSplit({ tracks: cloudTracks(), bpm: BPM, canSplitClip: () => true, target: timelineSplitTarget(null, { sec: 5, trackIds: ['track-1'] }) }),
     insertLocalClip: (_trackId, clip) => { inserted.push(clip.id) },
     removeLocalClips: noop,
     commitClipTiming: (clipId) => { timings.push(clipId) },
     audioBufferCache: writer,
-    publish,
-  })
+  }).finally(restoreFetch)
 
-  return { run, inserted, timings }
+  return { run, inserted, timings, bodies }
 }
 
 test('a cloud split publishes the create and the trim as one operation, then projects them', async () => {
-  const operations: SharedTimelineOperation[] = []
-
-  const { run, inserted, timings } = splitCloud(async (operation) => {
-    operations.push(operation)
-
-    return ['clip-2']
-  })
-
+  const { run, inserted, timings, bodies } = splitCloud(() => new Response(JSON.stringify(['clip-2']), { status: 200 }))
   const result = await run
 
-  expect(operations).toHaveLength(1)
-  const [operation] = operations
+  expect(bodies).toHaveLength(1)
+  const operation = parseSharedTimelineOperation(bodies[0] ?? null)
 
   if (operation?.kind !== 'clips.split') throw new Error('Expected one clips.split operation')
   expect(operation.payload.operationId).toBeTruthy()
   expect(operation.payload.splits).toHaveLength(1)
   expect(operation.payload.splits[0]?.timing).toMatchObject({ clipId: 'clip-1', startSec: 2, duration: 3 })
+  expect(operation.payload.splits[0]?.expected).toEqual({ startSec: 2, duration: 8 })
   expect(operation.payload.splits[0]?.creates).toHaveLength(1)
   expect(operation.payload.splits[0]?.creates[0]).toMatchObject({ trackId: 'track-1', startSec: 5, duration: 5, clipKind: 'midi' })
   expect(inserted).toEqual(['clip-2'])
   expect(timings).toEqual(['clip-1'])
-  expect(result?.entry.type).toBe('section-edit')
+  expect(result?.entry?.type).toBe('section-edit')
 })
 
 test('a cloud split that the server refuses changes nothing locally and records no history', async () => {
-  const { run, inserted, timings } = splitCloud(async () => { throw new Error('Forbidden') })
+  const { run, inserted, timings } = splitCloud(() => new Response('forbidden', { status: 403 }))
 
-  await expect(run).rejects.toThrow('Forbidden')
+  await expect(run).rejects.toThrow('forbidden')
   expect(inserted).toEqual([])
   expect(timings).toEqual([])
 })
@@ -261,12 +262,12 @@ test('a split that cannot be put back reports the failed compensation with the e
     clips: track.clips.map((clip) => clip.id === seeded.clipA.id ? { ...clip, fades: { fadeInSec: 0, fadeOutSec: 1, fadeInCurve: 0, fadeOutCurve: 0 } } : clip),
   }))
 
-  // The frozen clip A trims, the unfrozen Drums clip is gone, so the trim of A must be put back, and A's frozen fade-out cannot be written.
+  // Frozen clip A trims, then the unfrozen Drums clip turns out to be gone, so A's trim must be put back; A's fade-out is locked and cannot be written back.
   const plan = planTimelineSplit({ tracks: withFadeOut, bpm: BPM, canSplitClip: () => true, target: { cuts: [1, 4], trackIds: new Set([seeded.keys.id, seeded.drums.id]) } })
   expect(plan.map((planned) => planned.clip.id)).toEqual([seeded.clipA.id, seeded.drumsClip.id])
   await createLocalTimelineRepository(seeded.projectId).deleteClip(seeded.drumsClip.id)
 
-  await expect(commitTimelineSplit({
+  const failure = await commitTimelineSplit({
     projectId: seeded.projectId,
     userId: undefined,
     plan,
@@ -274,7 +275,13 @@ test('a split that cannot be put back reports the failed compensation with the e
     removeLocalClips: noop,
     commitClipTiming: noop,
     audioBufferCache: writer,
-  })).rejects.toBeInstanceOf(AggregateError)
+  }).catch((error: Error) => error)
+
+  expect(failure).toBeInstanceOf(AggregateError)
+  expect(failure instanceof AggregateError ? failure.errors.map(String) : []).toEqual([
+    expect.stringContaining('no longer exists'),
+    expect.stringContaining('fades'),
+  ])
 })
 
 test('a cloud redo recreates the half on a frozen track from the clip it was cut from', async () => {

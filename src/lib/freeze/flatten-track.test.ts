@@ -22,6 +22,12 @@ describe('flattened clips', () => {
     expect(flattenTrackClips(track(), makeFreeze(), 90)).toEqual(deriveFrozenTrackClips(track(), makeFreeze(), 90))
   })
 
+  it('name body and tail clips after the track', () => {
+    const source = makeTrack('t1', [makeMidiClip('c1', 2, 4)], { name: 'Bass' })
+
+    expect(flattenTrackClips(source, makeFreeze(), RENDERED_BPM).map((clip) => clip.name)).toEqual(['Bass (Flattened)', 'Bass (Flattened)'])
+  })
+
   it('keep stretch on at every tempo, with the freeze tempo as their source tempo', () => {
     for (const bpm of [RENDERED_BPM, 90]) {
       for (const clip of flattenTrackClips(track(), makeFreeze(), bpm)) expect(clip.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: RENDERED_BPM })

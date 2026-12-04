@@ -1,8 +1,4 @@
-import {
-  clipFadesForFragment,
-  transformClipFadesForDuration,
-} from '@daw-browser/timeline-core/clip-fades'
-import { calculateAudioTimelineTrimOffsets } from '@daw-browser/timeline-core/audio-timeline-trim'
+import { splitClip } from '@daw-browser/timeline-core/split-clip'
 import { valueAtAutomationTime } from '@daw-browser/shared'
 import type { ProjectSnapshotV2 } from '@daw-browser/control'
 
@@ -25,46 +21,19 @@ export type TimelineRangeDeletePatchV1 = {
 const same = <Value>(left: Value, right: Value) => JSON.stringify(left) === JSON.stringify(right)
 const endSec = (clip: SnapshotClip) => clip.startSec + clip.duration
 
-const trimStart = (clip: SnapshotClip, startSec: number, tempoBpm: number): SnapshotClip => {
-  const shiftSec = startSec - clip.startSec
-  const duration = endSec(clip) - startSec
-
-  const audioTiming = clip.midi ? undefined : calculateAudioTimelineTrimOffsets({
-    clip: {
-      startSec: clip.startSec,
-      duration: clip.duration,
-      leftPadSec: clip.leftPadSec,
-      bufferOffsetSec: clip.bufferOffsetSec,
-      sourceDurationSec: clip.source?.durationSec,
-      audioWarp: clip.audioWarp,
-    },
-    bufferDurationSec: clip.source?.durationSec
-      ?? Math.max(0, clip.bufferOffsetSec + Math.max(0, clip.duration - clip.leftPadSec)),
-    timelineTrimSec: shiftSec,
-    projectBpm: tempoBpm,
-  })
-
-  return {
-    ...clip,
-    startSec,
-    duration,
-    leftPadSec: audioTiming?.leftPadSec ?? clip.leftPadSec,
-    bufferOffsetSec: audioTiming?.bufferOffsetSec ?? clip.bufferOffsetSec,
-    midiOffsetBeats: clip.midiOffsetBeats + shiftSec * tempoBpm / 60,
-    fades: clip.fades === undefined ? undefined : transformClipFadesForDuration(clip.fades, clip.duration, duration, shiftSec),
-    audioWarp: audioTiming?.audioWarp === undefined ? undefined : audioTiming.audioWarp,
-  }
-}
-
-const trimEnd = (clip: SnapshotClip, end: number): SnapshotClip => {
-  const duration = end - clip.startSec
-
-  return {
-    ...clip,
-    duration,
-    fades: clip.fades === undefined ? undefined : clipFadesForFragment(clip.fades, clip.duration, duration, false, true),
-  }
-}
+const splitSnapshotClip = (clip: SnapshotClip, atSec: number, tempoBpm: number) => splitClip({
+  startSec: clip.startSec,
+  duration: clip.duration,
+  leftPadSec: clip.leftPadSec,
+  bufferOffsetSec: clip.bufferOffsetSec,
+  midiOffsetBeats: clip.midiOffsetBeats,
+  sourceDurationSec: clip.source?.durationSec,
+  bufferDurationSec: clip.source?.durationSec
+    ?? Math.max(0, clip.bufferOffsetSec + Math.max(0, clip.duration - clip.leftPadSec)),
+  audioWarp: clip.audioWarp,
+  fades: clip.fades,
+  midi: clip.midi,
+}, atSec, tempoBpm, 'trim')
 
 const boundaryPoint = (
   id: string,
@@ -112,21 +81,32 @@ export const buildTimelineRangeDeletePatchV1 = (
     if (clip.startSec >= startSec && endSec(clip) <= rangeEndSec) {
       patch.clipDeletes.push({ clipId: clip.id, before: clip })
     } else if (clip.startSec < startSec && endSec(clip) > rangeEndSec) {
-      const left = trimEnd(clip, startSec)
-      const right = trimStart(clip, rangeEndSec, snapshot.project.tempoBpm)
-      patch.clipUpdates.push({ clipId: clip.id, before: clip, after: left })
+      const left = splitSnapshotClip(clip, startSec, snapshot.project.tempoBpm)?.left
+      const right = splitSnapshotClip(clip, rangeEndSec, snapshot.project.tempoBpm)?.right
+
+      if (!left || !right) continue
+
+      patch.clipUpdates.push({ clipId: clip.id, before: clip, after: { ...clip, ...left } })
       patch.clipCreates.push({
         placeholderId: `control:clip:range:${actionIndex}:${fragmentIndex}`,
         sourceClipId: clip.id,
-        after: { ...right, id: `control:clip:range:${actionIndex}:${fragmentIndex++}` },
+        after: { ...clip, ...right, id: `control:clip:range:${actionIndex}:${fragmentIndex++}` },
       })
     } else if (clip.startSec < startSec) {
-      patch.clipUpdates.push({ clipId: clip.id, before: clip, after: trimEnd(clip, startSec) })
+      const left = splitSnapshotClip(clip, startSec, snapshot.project.tempoBpm)?.left
+
+      if (!left) continue
+
+      patch.clipUpdates.push({ clipId: clip.id, before: clip, after: { ...clip, ...left } })
     } else {
+      const right = splitSnapshotClip(clip, rangeEndSec, snapshot.project.tempoBpm)?.right
+
+      if (!right) continue
+
       patch.clipUpdates.push({
         clipId: clip.id,
         before: clip,
-        after: trimStart(clip, rangeEndSec, snapshot.project.tempoBpm),
+        after: { ...clip, ...right },
       })
     }
   }

@@ -1,10 +1,9 @@
 import { automationTargetKey, valueAtAutomationTime, type AutomationEnvelope, type AutomationInterpolation, type AutomationTarget, type ClipCreateSnapshot } from '@daw-browser/shared'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
 import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
-import { clipFadesForFragment } from '@daw-browser/timeline-core/clip-fades'
-import { calculateAudioTimelineTrimOffsets } from '~/lib/audio-left-resize-timing'
+import { splitClip } from '@daw-browser/timeline-core/split-clip'
 import { buildClipCreateSnapshot } from '~/lib/clip-create'
-import { secondsToBeats, type TimelineTimeRange } from '~/lib/timeline-range-selection'
+import type { TimelineTimeRange } from '~/lib/timeline-range-selection'
 
 type TimelineSection = {
   range: TimelineTimeRange
@@ -43,77 +42,35 @@ const intersectsRange = (
   range: TimelineTimeRange,
 ) => item.startSec < range.endSec && item.endSec > range.startSec
 
-const shiftClipOffsets = (
-  clip: Pick<Clip<AudioBuffer>, 'startSec' | 'duration' | 'buffer' | 'leftPadSec' | 'bufferOffsetSec' | 'midiOffsetBeats' | 'midi' | 'sourceDurationSec' | 'audioWarp'>,
-  shiftSec: number,
-  bpm: number,
-) => {
-  if (shiftSec <= 0) {
-    return {
-      leftPadSec: clip.leftPadSec,
-      bufferOffsetSec: clip.bufferOffsetSec,
-      midiOffsetBeats: clip.midiOffsetBeats,
-      audioWarp: clip.audioWarp,
-    }
-  }
-
-  if (clip.midi) {
-    return {
-      leftPadSec: clip.leftPadSec,
-      bufferOffsetSec: clip.bufferOffsetSec,
-      midiOffsetBeats: (clip.midiOffsetBeats ?? 0) + secondsToBeats(shiftSec, bpm),
-      audioWarp: clip.audioWarp,
-    }
-  }
-
-  const bufferDurationSec = clip.buffer?.duration
-    ?? clip.sourceDurationSec
-    ?? Math.max(0, (clip.bufferOffsetSec ?? 0) + Math.max(0, clip.duration - (clip.leftPadSec ?? 0)))
-
-  const offsets = calculateAudioTimelineTrimOffsets({
-    clip,
-    bufferDurationSec,
-    timelineTrimSec: shiftSec,
-    projectBpm: bpm,
-  })
-
-  return {
-    leftPadSec: offsets.leftPadSec,
-    bufferOffsetSec: offsets.bufferOffsetSec,
-    midiOffsetBeats: clip.midiOffsetBeats == null ? undefined : clip.midiOffsetBeats + secondsToBeats(shiftSec, bpm),
-    audioWarp: offsets.audioWarp ?? clip.audioWarp,
-  }
-}
-
 const buildTrimmedClipCreateSnapshot = (
-  clip: Clip,
+  clip: Clip<AudioBuffer>,
   input: { startSec: number; endSec: number; bpm: number; preserveHistoryRef?: boolean },
 ): ClipCreateSnapshot => {
-  const trimStart = Math.max(clip.startSec, input.startSec)
-  const trimEnd = Math.min(clipEndSec(clip), input.endSec)
-  const sourceOffsetSec = Math.max(0, trimStart - clip.startSec)
-  const offsets = shiftClipOffsets(clip, sourceOffsetSec, input.bpm)
-  const duration = Math.max(0, trimEnd - trimStart)
+  const startSplit = splitClip({
+    ...clip,
+    bufferDurationSec: clip.buffer?.duration,
+  }, input.startSec, input.bpm)
+
+  const fromStart = startSplit ? { ...clip, ...startSplit.right } : clip
+
+  const endSplit = splitClip({
+    ...fromStart,
+    bufferDurationSec: clip.buffer?.duration,
+  }, input.endSec, input.bpm)
+
+  const trimmed = endSplit ? { ...fromStart, ...endSplit.left } : fromStart
 
   return {
     ...buildClipCreateSnapshot(clip, { preserveHistoryRef: input.preserveHistoryRef ?? false }),
-    startSec: trimStart,
-    duration,
-    fades: clip.fades
-      ? clipFadesForFragment(
-        clip.fades,
-        clip.duration,
-        duration,
-        trimStart > clip.startSec,
-        trimEnd < clipEndSec(clip),
-      )
-      : undefined,
+    startSec: trimmed.startSec,
+    duration: trimmed.duration,
+    fades: trimmed.fades,
     timing: {
-      leftPadSec: offsets.leftPadSec,
-      bufferOffsetSec: offsets.bufferOffsetSec,
-      midiOffsetBeats: offsets.midiOffsetBeats,
+      leftPadSec: trimmed.leftPadSec,
+      bufferOffsetSec: trimmed.bufferOffsetSec,
+      midiOffsetBeats: trimmed.midiOffsetBeats,
     },
-    audioWarp: offsets.audioWarp,
+    audioWarp: trimmed.audioWarp ?? clip.audioWarp,
   }
 }
 

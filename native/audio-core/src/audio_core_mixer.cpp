@@ -70,8 +70,18 @@ void apply_mixer_frame(Core &core, MixerBlock &mixer, uint32_t frame, bool solo_
   std::array<float, 2> gains{};
   if (!silent) {
     const float gain = mixer.values[mixer_value_index(DAW_AUDIO_MIXER_PARAMETER_GAIN)];
-    const float pan = mixer.values[mixer_value_index(DAW_AUDIO_MIXER_PARAMETER_PAN)];
-    gains = {std::min(1.0F, 1.0F - pan) * gain, std::min(1.0F, 1.0F + pan) * gain};
+    const float pan = std::fmax(-1.0F, std::fmin(1.0F,
+      mixer.values[mixer_value_index(DAW_AUDIO_MIXER_PARAMETER_PAN)]));
+    if (mixer.pan_gains.pan != pan) {
+      if (pan == 0.0F) {
+        mixer.pan_gains = {pan, 1.0F, 1.0F};
+      } else {
+        const float angle = (pan + 1.0F) * 0.7853981633974483096F;
+        mixer.pan_gains = {pan, std::cos(angle) * 1.4142135623730950488F,
+          std::sin(angle) * 1.4142135623730950488F};
+      }
+    }
+    gains = {mixer.pan_gains.left * gain, mixer.pan_gains.right * gain};
   }
   Core::MixerRamp &ramp = core.mixer_ramps[mixer.slot];
   ramp.seen = true;

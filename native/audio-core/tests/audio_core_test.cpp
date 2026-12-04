@@ -348,6 +348,43 @@ std::vector<float> render_dc_block(
   return left;
 }
 
+void test_mixer_pan_uses_live_constant_power_law() {
+  constexpr float sqrt_two = 1.4142135623730950488F;
+  const auto render = [](float pan) {
+    daw_audio_core_handle core = create_core(4, 2, 1);
+    prepare_fader_graph(core, 1, {.instance_id = 101, .gain = 1.0F, .pan = pan});
+    std::array<float, 4> input_left{1.0F, 1.0F, 1.0F, 1.0F};
+    std::array<float, 4> input_right{1.0F, 1.0F, 1.0F, 1.0F};
+    std::array<float, 4> output_left{};
+    std::array<float, 4> output_right{};
+    const float *inputs[]{input_left.data(), input_right.data()};
+    float *outputs[]{output_left.data(), output_right.data()};
+    const daw_audio_core_process_block block{
+      .abi_version = DAW_AUDIO_CORE_ABI_VERSION, .frame_count = 4, .channel_count = 2,
+      .input_bus_count = 1, .inputs = inputs, .outputs = outputs, .graph_revision = 1,
+    };
+    expect(daw_audio_core_process(core, &block), DAW_AUDIO_CORE_OK);
+    daw_audio_core_destroy(core);
+    return std::array<float, 2>{output_left.front(), output_right.front()};
+  };
+  const auto centre = render(0.0F);
+  const auto left = render(-1.0F);
+  const auto right = render(1.0F);
+  assert(std::fabs(centre[0] - 1.0F) < 1.0e-5F && std::fabs(centre[1] - 1.0F) < 1.0e-5F);
+  assert(std::fabs(left[0] - sqrt_two) < 1.0e-5F && std::fabs(left[1]) < 1.0e-5F);
+  assert(std::fabs(right[0]) < 1.0e-5F && std::fabs(right[1] - sqrt_two) < 1.0e-5F);
+
+  for (int step = 0; step <= 200; ++step) {
+    const float pan = -1.0F + static_cast<float>(step) / 100.0F;
+    const auto output = render(pan);
+    const float expected_left = sqrt_two * std::cos((pan + 1.0F) * 0.7853981633974483096F);
+    const float expected_right = sqrt_two * std::sin((pan + 1.0F) * 0.7853981633974483096F);
+    assert(std::fabs(output[0] - expected_left) < 1.0e-5F);
+    assert(std::fabs(output[1] - expected_right) < 1.0e-5F);
+    assert(std::fabs(output[0] * output[0] + output[1] * output[1] - 2.0F) < 1.0e-5F);
+  }
+}
+
 // A mixer event holds until a later event supersedes it, across blocks: an
 // automation hold and a schedule's one window-start set rely on it.
 void test_mixer_event_value_holds_across_blocks() {
@@ -11662,6 +11699,7 @@ int main(int argc, char **argv) {
   test_portable_graph_topology_pdc_and_revision_safety();
   test_graph_edges_read_declared_stage_taps();
   test_master_mixer_gain_is_applied_to_rendered_output();
+  test_mixer_pan_uses_live_constant_power_law();
   test_mixer_event_value_holds_across_blocks();
   test_mixer_solo_event_holds_and_silences_other_faders();
   test_mixer_publish_drops_latched_values();

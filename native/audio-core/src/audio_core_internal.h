@@ -1144,6 +1144,7 @@ struct MixerBlock {
   bool active = false;
   uint8_t written = 0;
   std::array<float, kMixerParameterCount> values{};
+  PanGains pan_gains{};
   const daw_audio_processor_event *next = nullptr;
   const daw_audio_processor_event *end = nullptr;
 };

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { convexTest } from "convex-test";
 
 import { api } from "./_generated/api";
@@ -8,6 +8,15 @@ const modules = {
   "./_generated/api.ts": () => import("./_generated/api"),
   "./projects.ts": () => import("./projects"),
 };
+
+// convexTest replaces globalThis.fetch with its own accessor and never restores it, so put the
+// original descriptor back for the suites that run after this one in the same process.
+const fetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, "fetch");
+
+afterAll(() => {
+  if (fetchDescriptor) Object.defineProperty(globalThis, "fetch", fetchDescriptor);
+  else Reflect.deleteProperty(globalThis, "fetch");
+});
 
 test("creates an owned room without a name for existing callers", async () => {
   const t = convexTest(schema, modules);

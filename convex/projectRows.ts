@@ -67,6 +67,7 @@ export async function ensureOwnedProjectRow(
   ctx: MutationCtx,
   projectId: string,
   userId: string,
+  name?: string,
 ) {
   // Convex OCC serializes this query-before-insert uniqueness invariant.
   const project = await getProjectRow(ctx, projectId);
@@ -98,7 +99,7 @@ export async function ensureOwnedProjectRow(
     projectId,
     storageNamespace: crypto.randomUUID(),
     ownerUserId: userId,
-    name: "Untitled",
+    name: name ?? "Untitled",
     createdAt: now,
     updatedAt: now,
     revision: 0,

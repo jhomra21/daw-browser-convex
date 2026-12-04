@@ -157,9 +157,9 @@ export const listMineDetailed = query({
 });
 
 export const createOwnedRoom = mutation({
-  args: { projectId: v.string() },
+  args: { projectId: v.string(), name: v.optional(v.string()) },
   returns: v.object({ status: v.union(v.literal("created"), v.literal("exists")) }),
-  handler: async (ctx, { projectId }) => {
+  handler: async (ctx, { projectId, name }) => {
     const userId = await requireAuthenticatedUserId(ctx);
     const existingProject = await getProjectRow(ctx, projectId);
 
@@ -175,7 +175,7 @@ export const createOwnedRoom = mutation({
       throw new Error("Project already exists.");
     }
 
-    const created = await ensureOwnedProjectRow(ctx, projectId, userId);
+    const created = await ensureOwnedProjectRow(ctx, projectId, userId, name);
 
     return { status: created.status };
   },

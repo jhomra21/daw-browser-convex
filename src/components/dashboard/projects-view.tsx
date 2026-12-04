@@ -3,11 +3,13 @@ import { isLocalId } from "@daw-browser/shared";
 import { Button } from "~/components/ui/button";
 import ProjectDeleteDialog from "~/components/project-delete-dialog";
 import ProjectRenameDialog, { type ProjectDialogProject } from "~/components/project-rename-dialog";
+import NewProjectDialog from "~/components/dashboard/new-project-dialog";
 import { ProjectSaveStatusBadge } from "~/components/project-save-status-badge";
 import { useShareMenuController } from "~/hooks/useShareMenuController";
 import { useProjectSaveStatus } from "~/hooks/useProjectSaveStatus";
 import { useSharedOutboxFailure } from "~/hooks/useSharedOutboxFailure";
 import { cn } from "~/lib/utils";
+import { getNextUntitledProjectName } from "~/lib/project-naming";
 import {
   createLocalProject,
   deleteLocalProject,
@@ -27,18 +29,6 @@ const formatUpdatedAt = (value: number) => {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
-};
-
-const getNextUntitledProjectName = (projects: LocalProjectEntry[]) => {
-  const names = new Set(projects.map((project) => project.name));
-
-  if (!names.has("Untitled")) return "Untitled";
-
-  let index = 2;
-
-  while (names.has(`Untitled ${index}`)) index += 1;
-
-  return `Untitled ${index}`;
 };
 
 type LocalProjectsDashboardViewProps = {
@@ -107,9 +97,12 @@ function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
             Create or reopen a browser-local project. Sign-in is not required for local work.
           </p>
         </div>
-        <Button onClick={createProject} disabled={busy()}>
-          New project
-        </Button>
+        <div class="text-right">
+          <Button onClick={createProject} disabled={busy()}>
+            New project
+          </Button>
+          <p class="mt-2 text-xs text-muted-foreground">Sign in to create a cloud project</p>
+        </div>
       </div>
 
       <Show when={!renamingProject() && !deletingProject() && operationError()}>
@@ -395,6 +388,7 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
   const [deletingProject, setDeletingProject] = createSignal<ProjectDialogProject | null>(null);
   const [busyProjectId, setBusyProjectId] = createSignal<string | null>(null);
   const [cloudOperationError, setCloudOperationError] = createSignal<string | null>(null);
+  const [newProjectDialogOpen, setNewProjectDialogOpen] = createSignal(false);
   const menu = () => props.model?.projectMenu;
 
   const localProjects = createMemo(() => {
@@ -477,15 +471,25 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
     }
   };
 
-  const createCloudProject = async (projectMenu: DashboardTimelineModel["projectMenu"]) => {
+  const createProject = async (
+    projectMenu: DashboardTimelineModel["projectMenu"],
+    kind: "local" | "cloud",
+    name: string,
+  ) => {
     if (busyProjectId()) return;
     setCloudOperationError(null);
     setBusyProjectId("create");
 
     try {
-      const outcome = await projectMenu.onCreateProject();
+      const outcome = await projectMenu.onCreateProject({ kind, name });
 
-      if (outcome?.status === "error") setCloudOperationError("This project could not be created.");
+      if (outcome?.status === "error") {
+        setCloudOperationError("This project could not be created.");
+
+        return;
+      }
+
+      setNewProjectDialogOpen(false);
     } catch {
       setCloudOperationError("This project could not be created.");
     } finally {
@@ -508,9 +512,29 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
             <DashboardSection title="Projects">
               <div class="flex items-center justify-between border-b border-border px-4 py-3">
                 <div class="text-xs text-muted-foreground">Create, open, rename, or delete projects.</div>
-                <Button size="sm" disabled={busyProjectId() !== null} onClick={() => void createCloudProject(model.projectMenu)}>
-                  New project
-                </Button>
+                <div class="text-right">
+                  <Button
+                    size="sm"
+                    disabled={busyProjectId() !== null}
+                    onClick={() => {
+                      if (model.projectMenu.currentUserId) {
+                        setCloudOperationError(null)
+                        setNewProjectDialogOpen(true)
+                      } else {
+                        void createProject(
+                          model.projectMenu,
+                          "local",
+                          getNextUntitledProjectName(model.projectMenu.projects),
+                        )
+                      }
+                    }}
+                  >
+                    New project
+                  </Button>
+                  <Show when={!model.projectMenu.currentUserId}>
+                    <p class="mt-2 text-xs text-muted-foreground">Sign in to create a cloud project</p>
+                  </Show>
+                </div>
               </div>
               <Show when={!renamingProject() && !deletingProject() && cloudOperationError()}>
                 {(message) => (
@@ -558,6 +582,14 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
               error={cloudOperationError()}
               onOpenChange={(open) => { if (!open && busyProjectId() !== deletingProject()?.id) setDeletingProject(null); }}
               onConfirm={(project) => { void confirmDelete(model.projectMenu, project); }}
+            />
+            <NewProjectDialog
+              open={newProjectDialogOpen()}
+              nextName={getNextUntitledProjectName(model.projectMenu.projects)}
+              busy={busyProjectId() === "create"}
+              error={cloudOperationError()}
+              onOpenChange={(open) => { if (!busyProjectId()) setNewProjectDialogOpen(open); }}
+              onConfirm={(kind, name) => { void createProject(model.projectMenu, kind, name); }}
             />
           </>
         )}

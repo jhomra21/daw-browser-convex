@@ -11,7 +11,7 @@ export type TimelineProjectMenuModel = {
   canManageSharing: boolean;
   projects: TimelineProject[];
   onOpenProject: (projectId: string) => void;
-  onCreateProject: () => void | ProjectMutationOutcome | Promise<void | ProjectMutationOutcome>;
+  onCreateProject: (request?: { kind: "local" | "cloud"; name: string }) => void | ProjectMutationOutcome | Promise<void | ProjectMutationOutcome>;
   onDeleteProject: (projectId: string) => void | ProjectMutationOutcome | Promise<void | ProjectMutationOutcome>;
   onRenameProject: (projectId: string, name: string) => void | ProjectMutationOutcome | Promise<void | ProjectMutationOutcome>;
   onOpenExport: () => void;

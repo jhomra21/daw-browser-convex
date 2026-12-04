@@ -27,6 +27,7 @@ import { useSessionQuery } from '~/lib/session'
 import { cacheRemoteTimelineSnapshot } from '~/lib/remote-timeline-cache'
 import { useTimelineProjectRoute } from './useTimelineProjectRoute'
 import { clearShareTokenFromLocation } from '~/lib/location-search-param'
+import { getNextUntitledProjectName } from '~/lib/project-naming'
 
 export type TimelineProject = {
   projectId: string
@@ -51,6 +52,39 @@ type DeleteCurrentOwnedRoomResult =
 type CreateOwnedRoomResult =
   | { status: 'created' }
   | { status: 'error' }
+
+type CreateProjectWithKindInput = {
+  kind: 'local' | 'cloud'
+  name: string
+  currentProjectId: string
+  ownerUserId?: string
+  createLocal: (name: string) => Promise<string>
+  createCloud: (projectId: string, name: string) => Promise<void>
+  flushCurrentProject: (projectId: string) => Promise<void>
+  loadLocalProjects: () => Promise<void>
+  navigate: (projectId: string) => Promise<void>
+}
+
+export const createProjectWithKind = async (input: CreateProjectWithKindInput) => {
+  if (input.kind === 'local') {
+    if (input.currentProjectId) await input.flushCurrentProject(input.currentProjectId)
+    const projectId = await input.createLocal(input.name)
+    await input.loadLocalProjects()
+    await input.navigate(projectId)
+
+    return projectId
+  }
+
+  if (!input.ownerUserId) throw new Error('Sign in is required to create a cloud project.')
+
+  const projectId = crypto.randomUUID()
+  await input.createCloud(projectId, input.name)
+
+  if (input.currentProjectId) await input.flushCurrentProject(input.currentProjectId)
+  await input.navigate(projectId)
+
+  return projectId
+}
 
 export const leaveCloudProjectAccess = async (input: {
   settleActiveRecording: () => Promise<void>
@@ -114,7 +148,7 @@ type UseTimelineDataReturn = {
   fullView: SettledQueryResult<FunctionReturnType<typeof convexApi.timeline.fullViewAuthed>, Error>
   navigateToRoom: (projectId: string) => Promise<void>
   setProjectTransitionSettlement: (settle: (() => Promise<void>) | undefined) => void
-  createProject: () => Promise<ProjectMutationOutcome>
+  createProject: (request?: { kind: 'local' | 'cloud'; name: string }) => Promise<ProjectMutationOutcome>
   renameProject: (projectId: string, name: string) => Promise<ProjectMutationOutcome>
   deleteProject: (projectId: string) => Promise<ProjectMutationOutcome>
 }
@@ -293,6 +327,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
     rid: string,
     uid: string,
     options?: EnsureOwnedRoomOptions,
+    name?: string,
   ): Promise<CreateOwnedRoomResult> => {
     const key = `${uid}:${rid}`
 
@@ -303,7 +338,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
     pendingOwnedRoomKeys.add(key)
 
     try {
-      await createCloudProject(rid)
+      await createCloudProject(rid, name)
 
       return { status: 'created' }
     } catch {
@@ -415,7 +450,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
       return
     }
 
-    const replacement = await createLocalProject('Untitled')
+    const replacement = await createLocalProject(getNextUntitledProjectName(projects()))
     await loadLocalProjects()
     await navigateToRoom(replacement.id)
   }
@@ -471,33 +506,37 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
     }
   }
 
-  const createProject = async (): Promise<ProjectMutationOutcome> => {
+  const createProject = async (request?: { kind: 'local' | 'cloud'; name: string }): Promise<ProjectMutationOutcome> => {
     const currentProjectId = projectId()
     const ownerUserId = userId()
 
-    if (!ownerUserId || isLocalId('project', currentProjectId)) {
-      try {
-        if (currentProjectId) await flushMidiProjectWrites(currentProjectId)
-        const project = await createLocalProject('Untitled')
-        await loadLocalProjects()
-        await navigateToRoom(project.id)
+    try {
+      const kind = request?.kind ?? 'local'
+      const name = request?.name ?? getNextUntitledProjectName(projects())
+      await createProjectWithKind({
+        kind,
+        name,
+        currentProjectId,
+        ownerUserId,
+        createLocal: async (projectName) => (await createLocalProject(projectName)).id,
+        createCloud: async (rid, projectName) => {
+          if (!ownerUserId) throw new Error('Sign in is required to create a cloud project.')
 
-        return { status: 'success' }
-      } catch {
-        input.notify('Local project create failed', 'This local project could not be created.')
+          const result = await createOwnedRoom(rid, ownerUserId, { showAlertOnError: false }, projectName)
 
-        return { status: 'error' }
-      }
+          if (result.status !== 'created') throw new Error('Project create failed')
+        },
+        flushCurrentProject: async (rid) => await flushMidiProjectWrites(rid),
+        loadLocalProjects: async () => await loadLocalProjects(),
+        navigate: async (rid) => await navigateToRoom(rid),
+      })
+
+      return { status: 'success' }
+    } catch {
+      input.notify('Project create failed', 'This project could not be created.')
+
+      return { status: 'error' }
     }
-
-    const nextProjectId = crypto.randomUUID()
-    const result = await createOwnedRoom(nextProjectId, ownerUserId, { showAlertOnError: true })
-
-    if (result.status !== 'created') return { status: 'error' }
-    await flushMidiProjectWrites(currentProjectId)
-    await navigateToRoom(nextProjectId)
-
-    return { status: 'success' }
   }
 
   const renameProject = async (targetProjectId: string, name: string): Promise<ProjectMutationOutcome> => {
@@ -538,7 +577,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
         if (targetProjectId === projectId()) {
           await deleteCurrentLocalProjectAccess({
             flushPendingWrites: async () => await flushLocalProjectPendingWrites(targetProjectId),
-            createDestination: async () => (await createLocalProject('Untitled')).id,
+            createDestination: async () => (await createLocalProject(getNextUntitledProjectName(projects()))).id,
             reloadProjects: async () => await loadLocalProjects(),
             navigate: async (destinationProjectId) => await navigateToRoom(destinationProjectId),
             deleteCurrentProject: async () => await deleteLocalProject(targetProjectId),
@@ -579,7 +618,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
         return { status: 'success' }
       }
 
-      const replacement = await createLocalProject('Untitled')
+      const replacement = await createLocalProject(getNextUntitledProjectName(projects()))
       await loadLocalProjects()
       await navigateToRoom(replacement.id)
 

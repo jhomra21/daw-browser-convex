@@ -1,4 +1,4 @@
-import type { ControlActionV1, ProjectSnapshotV2 } from '@daw-browser/control'
+import type { ControlActionV1, ControlPreviewRequestV1, ProjectSnapshotV2 } from '@daw-browser/control'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { isProjectControlRevisionConflict, type ProjectControlClient } from '~/lib/project-control-client'
 import { commitProjectAction } from '~/lib/project-control-commit'
@@ -41,7 +41,7 @@ export const removeDevice = async (control: ProjectControlClient, projectId: str
     const action = deleteAction(snapshot, input)
 
     if (!action) return undefined
-    const request = { version: 'v1' as const, projectId, expectedRevision: snapshot.project.revision, actions: [action] }
+    const request: ControlPreviewRequestV1 = { version: 'v1', projectId, expectedRevision: snapshot.project.revision, actions: [action] }
 
     try {
       const preview = await control.previewV1(request)

@@ -30,7 +30,7 @@ export const EffectsPanelDeviceBoundary: Component<{
       <TimelineContextMenu
         items={() => [
           ...props.menuItems(),
-          ...(props.onDelete ? [{ kind: "item" as const, label: "Delete device", disabled: !props.canWrite, onSelect: props.onDelete }] : []),
+          ...(props.onDelete ? [{ kind: "item", label: "Delete device", disabled: !props.canWrite, onSelect: props.onDelete } satisfies TimelineContextMenuItem] : []),
           { kind: "separator" },
           {
             kind: "item",

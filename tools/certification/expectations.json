@@ -60,7 +60,7 @@
    "public/audio-core/daw-audio-core.wasm": "9b82e7e3ab3a9a2ba366abef81663164a18dc05f3123e3e5fdee5fdc0d387219",
    "public/audio-core/daw-audio-core.manifest.json": "064b68b409d8b3f6f8db0448253840dd4d9eca1c1afb6570d72aa240eb9bd39e",
    "public/audio-worklets/daw-portable-graph-envelope-v3.js": "1d08c60952958db91a2dfc7fabec764da6bc42a85bf132a79fc7e932b76a55a5",
-   "public/audio-worklets/daw-portable-audio-core-host-v2.js": "efd163e788279fc9ba2126ed59fca1b68e05b5a644bd713fa74b35126c9520ec",
+   "public/audio-worklets/daw-portable-audio-core-host-v2.js": "fbfdea4bd9642d34cc920c079812f39969ad92c447b26e0c3ec9067e0185a49e",
    "public/audio-worklets/daw-portable-audio-core-processor-v2.js": "0c597b80b1c295c0ac739c613ae98ad3b5c6f92fcab99b3dbec088aefc4085b3",
    "packages/audio-engine/src/portable-wasm-protocol.ts": "43706a8b33fbd0c1d18e7983d5cb74735d3cfc4ce03c6fa9ad339ca01b42a218",
    "packages/audio-engine/src/backends/wasm-audio-worklet-backend.ts": "b74e90e9294e1e7c1a101e78faed82c92a9c985ae56bdcf75e25f5bde89259ce",
@@ -2679,6 +2679,11 @@
       "pass": 1,
       "skip": 0,
       "fail": 0
+     },
+     "packages/audio-engine/src/portable-wasm-sampler-clip.test.ts": {
+      "pass": 1,
+      "skip": 0,
+      "fail": 0
      }
     }
    }
@@ -3550,6 +3555,11 @@
       "fail": 0
      },
      "packages/audio-engine/src/audio-stretch-read-plan.test.ts": {
+      "pass": 1,
+      "skip": 0,
+      "fail": 0
+     },
+     "packages/audio-engine/src/portable-wasm-sampler-clip.test.ts": {
       "pass": 1,
       "skip": 0,
       "fail": 0

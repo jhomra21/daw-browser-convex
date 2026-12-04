@@ -1119,6 +1119,16 @@ test('parses every Phase 5B action strictly', () => {
   }).success).toBe(false)
 })
 
+test('limits the project time signature denominator to the Live set', () => {
+  for (const timeSignatureDenominator of [1, 2, 4, 8, 16]) {
+    expect(controlActionSchemaV1.safeParse({ kind: 'project.settings.set', timeSignatureDenominator }).success).toBe(true)
+  }
+
+  for (const timeSignatureDenominator of [32, 3, 0]) {
+    expect(controlActionSchemaV1.safeParse({ kind: 'project.settings.set', timeSignatureDenominator }).success).toBe(false)
+  }
+})
+
 test('accepts every canonical effect payload and rejects unknown nested fields', () => {
   for (const [effectKind, contract] of Object.entries(AUDIO_EFFECT_CONTRACTS)) {
     const action = {

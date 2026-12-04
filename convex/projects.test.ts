@@ -18,6 +18,18 @@ afterAll(() => {
   else Reflect.deleteProperty(globalThis, "fetch");
 });
 
+test("rejects a time signature denominator outside the Live set", async () => {
+  const t = convexTest(schema, modules);
+  const owner = t.withIdentity({ subject: "owner-denominator" });
+
+  await owner.mutation(api.projects.createOwnedRoom, { projectId: "project-denominator" });
+  await owner.mutation(api.projects.setTimelineSettings, { projectId: "project-denominator", timeSignatureDenominator: 16 });
+  await expect(owner.mutation(api.projects.setTimelineSettings, {
+    projectId: "project-denominator",
+    timeSignatureDenominator: 32,
+  })).rejects.toThrow("Unsupported time signature denominator");
+});
+
 test("creates an owned room without a name for existing callers", async () => {
   const t = convexTest(schema, modules);
 

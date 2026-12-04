@@ -13,6 +13,7 @@ import {
   listLocalProjects,
   openLocalProjectDb,
   renameLocalProject,
+  setLocalProjectTimeSignature,
   replaceLocalProject,
   type LocalProjectEntry,
   type LocalProjectStoredValue,
@@ -159,6 +160,13 @@ test('upgrades existing project databases additively and retains v1 rows', async
   expect(upgraded.objectStoreNames.contains('controlApprovals')).toBe(true)
   expect(upgraded.objectStoreNames.contains('controlRecoveries')).toBe(true)
   expect(upgraded.objectStoreNames.contains('controlAssetGc')).toBe(true)
+})
+
+test('refuses a time signature denominator outside the Live set', async () => {
+  const project = await createLocalProject(`Denominators ${crypto.randomUUID()}`)
+
+  await setLocalProjectTimeSignature(project.id, { numerator: 7, denominator: 16 })
+  await expect(setLocalProjectTimeSignature(project.id, { numerator: 4, denominator: 32 })).rejects.toThrow('not supported')
 })
 
 test('seeds canonical project metadata and makes rename authority canonical', async () => {

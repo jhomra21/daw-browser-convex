@@ -53,15 +53,14 @@ const playLongNote = async () => {
     ] } })
   const playing = peakOf(render(60))
 
-  return { host, render, playing }
+  const pause = (frame: number) => host.handleMessage({ version: 2, type: 'transport', requestId: 5, epoch: 1, running: false, frame })
+
+  return { host, render, playing, pause }
 }
 
-const pause = (host: { handleMessage: (message: object) => void }, frame: number) =>
-  host.handleMessage({ version: 2, type: 'transport', requestId: 5, epoch: 1, running: false, frame })
-
 test('Pause releases the sounding note through its release tail and it decays to silence', async () => {
-  const { host, render, playing } = await playLongNote()
-  pause(host, 7_680)
+  const { render, playing, pause } = await playLongNote()
+  pause(7_680)
   const firstBlock = peakOf(render(1))
   const tail = render(200)
 
@@ -70,8 +69,8 @@ test('Pause releases the sounding note through its release tail and it decays to
 })
 
 test('a live note played after Pause still sounds and Resume does not retrigger the paused note', async () => {
-  const { host, render, playing } = await playLongNote()
-  pause(host, 7_680)
+  const { host, render, playing, pause } = await playLongNote()
+  pause(7_680)
   render(200)
   host.handleMessage({ version: 2, type: 'instrument-events', epoch: 1, events: [
     { nodeId: 'track', noteId: 64, sequence: 1, frame: 0, type: 'note-on', channel: 0, note: 64, value: 1 },

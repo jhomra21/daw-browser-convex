@@ -96,18 +96,3 @@ export const isAssetCloudMappingRow = (
   && row.value.kind === 'asset'
   && row.key === assetCloudIdMappingKey(row.value.localId)
 )
-
-export const readCloudIdsByLocalId = (
-  rows: readonly LocalProjectSyncStateRow[],
-  kind: CloudMappedEntityKind,
-): Map<string, string> => {
-  const cloudIds = new Map<string, string>()
-
-  for (const row of rows) {
-    if (isMapping(row.value) && row.value.kind === kind && row.key === keyFor(kind, row.value.localId)) {
-      cloudIds.set(row.value.localId, row.value.cloudId)
-    }
-  }
-
-  return cloudIds
-}

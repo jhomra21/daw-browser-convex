@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import {
   assetCloudIdMappingRows,
   isCloudIdMappingValue,
-  readCloudIdsByLocalId,
 } from './local-cloud-id-map'
 
 test('asset mapping rows round-trip through the readers', () => {
@@ -11,5 +10,4 @@ test('asset mapping rows round-trip through the readers', () => {
   expect(rows.map((row) => row.key)).toEqual(['cloud-id:asset:asset:1', 'local-id:asset:k'])
   expect(isCloudIdMappingValue(rows[0]?.value)).toBe(true)
   expect(rows[1]?.value).toBe('asset:1')
-  expect(readCloudIdsByLocalId(rows, 'asset')).toEqual(new Map([['asset:1', 'k']]))
 })

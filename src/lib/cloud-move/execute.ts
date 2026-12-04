@@ -111,7 +111,6 @@ export const runCloudMove = async (input: {
     await mapped('asset', assetId, assetKey)
   }
 
-
   const context = { convex, name: state.name, local, cloudProjectId, ids, steps, mapped, uploadAsset }
   const last = steps.reduce((phase, step) => Math.max(phase, step.phase), 0)
 

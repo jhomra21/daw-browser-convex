@@ -253,7 +253,6 @@ export const isCanonicalLocalControlTimeSignature = (
     || value.denominator === 4
     || value.denominator === 8
     || value.denominator === 16
-    || value.denominator === 32
   )
 )
 

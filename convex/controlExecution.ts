@@ -46,6 +46,7 @@ import {
   setSidechainRouteRow,
   setTrackGroupRow,
   setTrackMixRow,
+  setTrackPanRow,
   setTrackNameRow,
   setTrackRoutingRow,
   setTrackVolumeRow,
@@ -245,8 +246,12 @@ export async function executeControlPlanV1(
           ? { changed: false }
           : await setTrackVolumeRow(ctx, { projectId: input.projectId, trackId, volume: action.volume })
 
+        const pan = action.pan === undefined
+          ? { changed: false }
+          : await setTrackPanRow(ctx, { projectId: input.projectId, trackId, pan: action.pan })
+
         const mix = await setTrackMixRow(ctx, { projectId: input.projectId, trackId, muted: action.muted, soloed: action.soloed })
-        result = { changed: volume.changed || mix.changed }
+        result = { changed: volume.changed || pan.changed || mix.changed }
         break
       }
 

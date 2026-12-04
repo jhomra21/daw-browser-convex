@@ -206,7 +206,12 @@ const runLocalControlTransaction = async <Value>(
   })
 
   const digest = semanticSnapshotDigest(snapshot)
-  const migrated = current?.version === 1 && current.digest === legacySemanticSnapshotDigest(legacySnapshot)
+
+  const migrated = current?.version === 1 && (
+    current.digest === legacySemanticSnapshotDigest(legacySnapshot)
+    || current.digest === digest
+  )
+
   const drifted = current !== undefined && !migrated && current.digest !== digest
   const updatedAt = drifted ? Date.now() : current?.updatedAt ?? snapshot.project.updatedAt
 

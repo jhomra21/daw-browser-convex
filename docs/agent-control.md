@@ -129,6 +129,11 @@ track.mix.set
 master.volume.set
 ```
 
+`track.mix.set` accepts any non-empty combination of `volume` (`0..2`),
+`pan` (`-1..1`), `muted`, and `soloed`. The V2 track snapshot reports `pan`,
+with `0` meaning centered and also the default for older tracks without a
+stored pan value.
+
 ### Clips and timeline
 
 ```text

@@ -617,6 +617,13 @@ test("restores a deleted nested track subtree and survivor routing through recov
   const group = await addTrack(t, { name: "Group", index: 0, channelRole: "group" });
   const child = await addTrack(t, { name: "Child", index: 1 });
   const survivor = await addTrack(t, { name: "Survivor", index: 2 });
+  await t.withIdentity({ subject: owner }).mutation(api.control.commitV1, {
+    request: request([{
+      kind: "track.mix.set",
+      track: { source: "persisted", id: String(child) },
+      pan: 0.55,
+    }], "set-pan-before-recovery"),
+  });
   await t.run(async (ctx) => {
     const childRow = await ctx.db.get(child);
     const childChannel = await ctx.db.query("mixerChannels").withIndex("by_track", (q) => q.eq("trackId", child)).unique();
@@ -642,6 +649,8 @@ test("restores a deleted nested track subtree and survivor routing through recov
   });
 
   expect(restored.restored[0]?.entities.filter((entity) => entity.entity === "track")).toHaveLength(2);
+  expect((await t.withIdentity({ subject: owner }).query(api.control.snapshotV2, { projectId }))
+    .tracks.find((track) => track.name === "Child")?.pan).toBe(0.55);
   await t.run(async (ctx) => {
     const tracks = await ctx.db.query("tracks").withIndex("by_room", (q) => q.eq("projectId", projectId)).collect();
     const restoredGroup = tracks.find((track) => track.name === "Group");
@@ -1345,7 +1354,7 @@ test("previews, approves, and commits restore-then-delete asset recovery with a 
 test("locked affected tracks reject preview and commit with an action index", async () => {
   const t = await setup();
   const trackId = await addTrack(t, { name: "Locked", index: 0, lockedBy: "other-user" });
-  const action = { kind: "track.rename", track: { source: "persisted", id: String(trackId) }, name: "Blocked" };
+  const action = { kind: "track.mix.set", track: { source: "persisted", id: String(trackId) }, pan: 0.2 };
   await expect(t.withIdentity({ subject: owner }).query(api.control.previewV1, {
     request: { version: "v1", projectId, actions: [action] },
   })).rejects.toThrow("Affected track is locked");

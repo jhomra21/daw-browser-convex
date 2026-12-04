@@ -665,6 +665,7 @@ export function planControlRequestV1(
           kind: action.trackKind ?? 'audio',
           channelRole: action.channelRole ?? 'track',
           volume: 0.8,
+          pan: 0,
           muted: false,
           soloed: false,
           sends: [],
@@ -723,12 +724,14 @@ export function planControlRequestV1(
 
         const next = {
           volume: action.volume ?? track.volume,
+          pan: action.pan ?? track.pan,
           muted: action.muted ?? track.muted,
           soloed: action.soloed ?? track.soloed,
         }
 
-        changed = !same({ volume: track.volume, muted: track.muted, soloed: track.soloed }, next)
+        changed = !same({ volume: track.volume, pan: track.pan, muted: track.muted, soloed: track.soloed }, next)
         track.volume = next.volume
+        track.pan = next.pan
         track.muted = next.muted
         track.soloed = next.soloed
         break
@@ -1767,7 +1770,7 @@ export function planControlRequestV1(
               groupId: restoredIds.get(track.groupId) ?? track.groupId,
               collapsed: track.collapsed,
               color: track.color,
-              volume: track.mixer.volume, muted: Boolean(track.mixer.muted), soloed: Boolean(track.mixer.soloed),
+              volume: track.mixer.volume, pan: track.mixer.pan ?? 0, muted: Boolean(track.mixer.muted), soloed: Boolean(track.mixer.soloed),
               outputTargetId: restoredIds.get(track.mixer.outputTargetId) ?? track.mixer.outputTargetId,
               sends: track.mixer.sends.map((send: any) => ({
                 targetTrackId: restoredIds.get(send.targetId) ?? send.targetId,

@@ -69,7 +69,7 @@ const controlProcessorSnapshotSchema = z.union([
   externalProcessorSnapshotSchema,
 ])
 
-const snapshotTrackSchema = z.object({
+const snapshotTrackSchemaV1 = z.object({
   id: stableIdSchema,
   name: nameSchema,
   index: z.number().int().nonnegative(),
@@ -83,6 +83,10 @@ const snapshotTrackSchema = z.object({
   sends: z.array(z.object({ targetTrackId: stableIdSchema, amount: finiteNumberSchema, tap: z.enum(['pre-fx', 'pre-fader', 'post-fader']).optional() }).strict()),
   collapsed: z.boolean(),
   color: clipColorSchema.optional(),
+}).strict()
+
+const snapshotTrackSchemaV2 = snapshotTrackSchemaV1.extend({
+  pan: finiteNumberSchema.min(-1).max(1).default(0),
 }).strict()
 
 export const assetMimeTypeSchema = z.enum([
@@ -176,7 +180,7 @@ export const projectSnapshotSchemaV1 = z.object({
     masterVolume: finiteNumberSchema,
     updatedAt: z.number().int().nonnegative(),
   }).strict(),
-  tracks: z.array(snapshotTrackSchema),
+  tracks: z.array(snapshotTrackSchemaV1),
   clips: z.array(snapshotClipSchemaV1),
   processors: z.array(z.object({
     id: stableIdSchema,
@@ -207,6 +211,7 @@ const snapshotClipSchemaV2 = snapshotClipSchemaV1.extend({
 
 export const projectSnapshotSchemaV2 = projectSnapshotSchemaV1.extend({
   version: z.literal(CONTROL_API_VERSION_V2),
+  tracks: z.array(snapshotTrackSchemaV2),
   clips: z.array(snapshotClipSchemaV2),
   assets: z.array(assetSnapshotSchemaV2).max(controlLimitsV1.maxAssetsPerSnapshot),
   midiMappings: projectMidiMappingsSchema.default([]),
@@ -223,6 +228,7 @@ export const projectCanonicalProjectSnapshotV1 = (
   return projectSnapshotSchemaV1.parse({
     ...snapshotV1,
     version: CONTROL_API_VERSION_V1,
+    tracks: snapshot.tracks.map(({ pan: _pan, ...track }) => track),
     clips: snapshot.clips.map((clip) => ({
       ...clip,
       midi: clip.midi === undefined ? undefined : {
@@ -244,6 +250,7 @@ export const projectCanonicalProjectSnapshotV2 = (
 ): ProjectSnapshotV2 => projectSnapshotSchemaV2.parse({
   ...snapshot,
   version: CONTROL_API_VERSION_V2,
+  tracks: snapshot.tracks.map((track) => ({ ...track, pan: 0 })),
 })
 
 export type ProjectSnapshotV1 = z.infer<typeof projectSnapshotSchemaV1>

@@ -3,6 +3,7 @@ import { render } from '@solidjs/web'
 
 import { buildGroupClipOverviews } from '~/lib/timeline-track-layout'
 import type { Track } from '@daw-browser/timeline-core/types'
+import { DEFAULT_TIME_SIGNATURE } from '~/lib/musical-time-format'
 import TimelineRuler from './TimelineRuler'
 
 const scenarios: Record<string, boolean> = {}
@@ -45,6 +46,7 @@ const runGesture = (
         durationSec={20}
         bpm={120}
         denom={4}
+        timeSignature={DEFAULT_TIME_SIGNATURE}
         gridEnabled={false}
         pixelsPerSecond={100}
         visibleRange={{ startSec: 0, endSec: 10 }}
@@ -172,6 +174,7 @@ const runUnmountCancellation = () => {
         durationSec={20}
         bpm={120}
         denom={4}
+        timeSignature={DEFAULT_TIME_SIGNATURE}
         gridEnabled={false}
         pixelsPerSecond={100}
         visibleRange={{ startSec: 0, endSec: 10 }}

@@ -6,6 +6,11 @@ export type { AudioWarpMode } from '@daw-browser/shared'
 
 export type TrackId = string
 
+export type TimeSignature = {
+  numerator: number
+  denominator: number
+}
+
 export type TrackSend = {
   targetId: TrackId
   amount: number

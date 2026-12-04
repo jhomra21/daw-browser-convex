@@ -1,5 +1,6 @@
-import { barIndexAtTime } from '~/lib/musical-time-format'
+import { barIndexAtTime, barSeconds } from '~/lib/musical-time-format'
 import { MAX_PIXELS_PER_SECOND } from './timeline-viewport-geometry'
+import type { TimeSignature } from '@daw-browser/timeline-core/types'
 
 export const DEFAULT_PIXELS_PER_SECOND = 100
 export const MIN_PIXELS_PER_SECOND = Number.EPSILON
@@ -73,7 +74,11 @@ export const normalizeWheelZoomFactor = (deltaY: number, deltaMode: number) => {
   return Math.exp(-normalizedDelta / 400)
 }
 
-export const musicalBarLabelAtTime = (timeSec: number, bpm: number) => barIndexAtTime(timeSec, bpm) + 1
+export const musicalBarLabelAtTime = (
+  timeSec: number,
+  bpm: number,
+  timeSignature?: TimeSignature,
+) => barIndexAtTime(timeSec, bpm, timeSignature) + 1
 
 type TimelineGridIntervals = { minorSec: number; majorSec: number }
 
@@ -84,6 +89,7 @@ export const selectTimelineGridIntervals = (
   bpm: number,
   denominator: number,
   gridEnabled: boolean,
+  timeSignature: TimeSignature = { numerator: 4, denominator: 4 },
 ): TimelineGridIntervals => {
   const scale = clampPixelsPerSecond(pixelsPerSecond)
 
@@ -93,7 +99,7 @@ export const selectTimelineGridIntervals = (
     let minor = base
 
     while (minor * scale < 8) minor *= 2
-    let major = beat * 4
+    let major = barSeconds(bpm, timeSignature)
 
     while (major * scale < 56) major *= 2
 

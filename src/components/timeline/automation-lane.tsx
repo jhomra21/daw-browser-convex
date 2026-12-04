@@ -16,6 +16,7 @@ import { formatBarsBeatsSixteenths } from '~/lib/musical-time-format'
 import { isEventFromDomDescendant } from '~/lib/pointer-event-target'
 import { windowAutomationPoints } from './automation-lane-geometry'
 import TimelineContextMenu, { type TimelineContextMenuItem } from './context-menu/timeline-context-menu'
+import type { TimeSignature } from '@daw-browser/timeline-core/types'
 
 type AutomationLaneProps = {
   projectId: string
@@ -24,6 +25,7 @@ type AutomationLaneProps = {
   envelope: AutomationEnvelope | undefined
   durationSec: number
   bpm: number
+  timeSignature: TimeSignature
   heightPx: number
   pixelsPerSecond: number
   visibleStartSec?: number
@@ -164,7 +166,7 @@ export default function AutomationLane(props: AutomationLaneProps) {
 
     if (!point || !desc) return undefined
 
-    return `${formatBarsBeatsSixteenths(point.timeSec, props.bpm)} · ${formatValue(point.value, desc.unit)} · ${point.interpolation}`
+    return `${formatBarsBeatsSixteenths(point.timeSec, props.bpm, props.timeSignature)} · ${formatValue(point.value, desc.unit)} · ${point.interpolation}`
   })
 
   const path = createMemo(() => {

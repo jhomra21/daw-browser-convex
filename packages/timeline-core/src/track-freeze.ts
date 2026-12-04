@@ -1,4 +1,4 @@
-import type { TrackId } from './types'
+import type { TimeSignature, TrackId } from './types'
 
 export type TrackFreezeSegment = {
   id: string
@@ -29,7 +29,7 @@ export type TrackFreezeVst3 = {
 
 export type TrackFreezeRenderedWith = {
   runtime: 'desktop' | 'browser'
-  timeSignature: { numerator: number; denominator: number }
+  timeSignature: TimeSignature
   sampleRate: number
   tail: { thresholdDbfs: number; holdSec: number; maximumSec: number }
 }

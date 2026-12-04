@@ -16,14 +16,14 @@ import {
   measurePerformanceBenchmark,
 } from "~/lib/performance-benchmark-telemetry";
 import { createClipVisualColors, resolveClipColor } from "~/lib/clip-color";
-import { barIndexAtTime } from "~/lib/musical-time-format";
+import { barIndexAtTime, barSeconds } from "~/lib/musical-time-format";
 import { isEventFromDomDescendant } from "~/lib/pointer-event-target";
 import { LANE_HEIGHT } from "~/lib/timeline-utils";
 import { getTimelineClipViewportSlice } from "~/lib/timeline-viewport-geometry";
 import { waveformCanvasSize } from "~/lib/waveform-canvas";
 import { resolveWaveformPaintStyle } from "~/lib/waveform-style";
 import { cn } from "~/lib/utils";
-import type { Track } from "@daw-browser/timeline-core/types";
+import type { TimeSignature, Track } from "@daw-browser/timeline-core/types";
 import type { RuntimeClip } from "~/lib/timeline-runtime-types";
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver";
 import {
@@ -75,6 +75,7 @@ type ClipComponentProps = {
   onRemoveMissingMedia: (trackId: Track["id"], clipId: string) => void;
   resolveAudioSource: AudioPcmSourceResolver;
   bpm: number;
+  timeSignature: TimeSignature;
   pixelsPerSecond: number;
   visibleRange: { startSec: number; endSec: number };
   timeToX: (timeSec: number) => number;
@@ -445,7 +446,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       ctx.lineWidth = 1;
       const windowStart = renderStartSec() - props.clip.startSec;
       const windowDuration = Math.max(1e-6, renderEndSec() - renderStartSec());
-      const barDurationSec = spb * 4;
+      const barDurationSec = barSeconds(props.bpm, props.timeSignature);
 
       const visibleBars = getVisibleMidiBarIndices({
         clipDurationSec: props.clip.duration,
@@ -606,7 +607,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         ...clipVisualColors(),
       }}
       role="button"
-      aria-label={`${props.clip.name}, ${props.trackName}, bar ${barIndexAtTime(props.clip.startSec, props.bpm) + 1}`}
+      aria-label={`${props.clip.name}, ${props.trackName}, bar ${barIndexAtTime(props.clip.startSec, props.bpm, props.timeSignature) + 1}`}
       aria-pressed={props.isSelected ? "true" : "false"}
       tabindex={props.isTabStop ? 0 : -1}
       onFocus={(e) => {
@@ -726,6 +727,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         clipName={props.clip.name}
         clipSelected={props.isSelected}
         bpm={props.bpm}
+        timeSignature={props.timeSignature}
         canEdit={() => props.canEditFades()}
         onCommit={(fades, baseline) => props.onCommitFades(props.clip.id, fades, baseline)}
       />

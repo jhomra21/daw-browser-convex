@@ -1,11 +1,13 @@
 import { createMemo, type Component, Show } from 'solid-js'
 import { selectTimelineGridIntervals } from '~/lib/timeline-view'
 import { timelineGridPhasePx } from '~/lib/timeline-grid-phase'
+import type { TimeSignature } from '@daw-browser/timeline-core/types'
 
 type GridOverlayProps = {
   durationSec: number
   bpm: number
   denom: number
+  timeSignature: TimeSignature
   enabled: boolean
   pixelsPerSecond: number
   visibleStartSec: number
@@ -13,7 +15,14 @@ type GridOverlayProps = {
 }
 
 const GridOverlay: Component<GridOverlayProps> = (props) => {
-  const intervals = createMemo(() => selectTimelineGridIntervals(props.pixelsPerSecond, props.bpm, props.denom, props.enabled))
+  const intervals = createMemo(() => selectTimelineGridIntervals(
+    props.pixelsPerSecond,
+    props.bpm,
+    props.denom,
+    props.enabled,
+    props.timeSignature,
+  ))
+
   const gridStepPx = () => Math.max(0.5, intervals().minorSec * props.pixelsPerSecond)
   const barStepPx = () => Math.max(0.5, intervals().majorSec * props.pixelsPerSecond)
 

@@ -1,19 +1,20 @@
 import { expect, test } from 'bun:test'
+import type { JsonObject } from '@daw-browser/shared'
 import type { LocalProjectAssetRow, LocalProjectEntityRow } from '~/lib/local-project-db'
 import { planCloudMove, preflightCloudMove, type CloudMoveRows } from './plan'
 
-const entity = (kind: string, id: string, value: Record<string, unknown>): LocalProjectEntityRow => ({
+const entity = (kind: string, id: string, value: JsonObject): LocalProjectEntityRow => ({
   kind,
   id,
-  value: JSON.parse(JSON.stringify(value)),
+  value,
   updatedAt: 1,
 })
 
-const track = (id: string, index: number, extra: Record<string, unknown> = {}) => entity('track', id, {
+const track = (id: string, index: number, extra: JsonObject = {}) => entity('track', id, {
   id, index, name: `Name ${id}`, volume: 0.8, muted: false, soloed: false, kind: 'audio', channelRole: 'track', sends: [], ...extra,
 })
 
-const clip = (id: string, trackId: string, extra: Record<string, unknown> = {}) => entity('clip', id, {
+const clip = (id: string, trackId: string, extra: JsonObject = {}) => entity('clip', id, {
   id, trackId, startSec: 0, duration: 1, name: id, ...extra,
 })
 
@@ -46,7 +47,7 @@ test('orders groups before children, assets before clips, freeze last', () => {
   expect(at('asset.upload', 'asset:1')).toBeLessThan(at('clip.create', 'clip:1'))
   expect(steps.at(-2)?.kind).toBe('freeze.set')
   expect(steps.at(-1)?.kind).toBe('verify')
-  expect(steps.map((step) => step.phase)).toEqual([...steps.map((step) => step.phase)].sort((a, b) => a - b))
+  expect(steps.map((step) => step.phase)).toEqual(steps.map((step) => step.phase).sort((a, b) => a - b))
   expect(steps[0]?.phase).toBe(0)
   expect(steps.at(-1)?.phase).toBe(10)
 })

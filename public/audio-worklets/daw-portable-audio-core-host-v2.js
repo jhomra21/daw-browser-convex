@@ -1188,6 +1188,7 @@ export class DawPortableAudioCoreHost {
     }
 
     view.setUint32(0, count, true)
+    this.eventByteCount = 4 + count * PROCESSOR_EVENT_BYTES
 
     return true
   }
@@ -1388,6 +1389,7 @@ export class DawPortableAudioCoreHost {
     }
 
     view.setUint32(0, count, true)
+    this.eventByteCount = 4 + count * PROCESSOR_EVENT_BYTES
 
     return true
   }

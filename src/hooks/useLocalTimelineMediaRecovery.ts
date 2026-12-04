@@ -14,6 +14,7 @@ import { subscribeToLocalProjectChanges } from "~/lib/local-project-changes";
 
 type ProjectionActions = {
   reconcileLocalSnapshot?: (snapshot: TimelineSnapshot) => void;
+  adoptLocalSnapshot?: (snapshot: TimelineSnapshot) => void;
   insertLocalClip: (trackId: Track["id"], clip: Clip) => void;
   removeLocalClips: (clipIds: Iterable<string>) => void;
 };
@@ -149,6 +150,8 @@ export const useMissingMediaRecovery = (input: Input) => {
     projectId?: string;
     mountedProjectGeneration?: number;
     signal?: AbortSignal;
+    // Rows were rewritten beside the timeline (Flatten, its undo): the stored clips replace the ones still pending in this session.
+    authoritative?: boolean;
   }) => {
     const rid = guard?.projectId ?? input.projectId();
     const generation = guard?.mountedProjectGeneration ?? input.mountedProjectGeneration();
@@ -179,7 +182,9 @@ export const useMissingMediaRecovery = (input: Input) => {
 
       if (isCurrent()) {
         setMountedLocalMediaReady(false);
-        input.projection.reconcileLocalSnapshot?.(snapshot);
+
+        if (guard?.authoritative) input.projection.adoptLocalSnapshot?.(snapshot);
+        else input.projection.reconcileLocalSnapshot?.(snapshot);
         setLocalTimelineSnapshot(snapshot.tracks.length > 0 || isLocalProject ? snapshot : null);
         await Promise.resolve();
 

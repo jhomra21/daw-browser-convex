@@ -16,6 +16,7 @@ import { FLATTEN_BPM, readFlattenTrack, seedFlattenableProject } from './local-f
 let fakeOpfs: ReturnType<typeof installFakeOpfs>
 
 beforeAll(() => { fakeOpfs = installFakeOpfs() })
+
 afterAll(() => fakeOpfs.restore())
 
 test('after a local Flatten the open timeline holds audio clips on an audio track without a reload', async () => {
@@ -81,7 +82,7 @@ test('after a local Flatten the open timeline holds audio clips on an audio trac
       trackId: seeded.keys.id,
       bpm: FLATTEN_BPM,
       readTrack: (trackId) => readFlattenTrack(seeded.projectId, trackId),
-      refreshTimeline: () => recovery.reloadLocalTimeline({ ...guard, replaceOverlays: true }),
+      refreshTimeline: () => recovery.reloadLocalTimeline({ ...guard, authoritative: true }),
       pushHistory: () => {},
     })
 

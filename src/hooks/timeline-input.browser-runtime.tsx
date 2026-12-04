@@ -354,8 +354,7 @@ const runSelectionScenarios = () => {
     const host = document.createElement('div')
     host.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:100px'
     document.body.append(host)
-    const starts: { clientX: number; listen: boolean | undefined }[] = []
-    const moves: number[] = []
+    const placed: { sec: number; trackIds: string[] }[] = []
 
     const { state, dispose } = createRoot((dispose) => {
       const tracks = [track('one'), track('two')]
@@ -369,10 +368,7 @@ const runSelectionScenarios = () => {
         bpm: () => 120,
         gridDenominator: () => 4,
         pixelsPerSecond: () => 100,
-        isPlaying: () => playing,
-        startScrub: (clientX, options) => { starts.push({ clientX, listen: options?.listen }) },
-        moveScrub: (clientX) => { moves.push(clientX) },
-        stopScrub: () => {},
+        placeInsertMarker: (marker) => { placed.push(marker) },
       })
 
       host.addEventListener('pointerdown', (event) => {
@@ -389,9 +385,8 @@ const runSelectionScenarios = () => {
     window.dispatchEvent(new PointerEvent('pointerup', { clientX: 122, clientY: 70, pointerId: 1 }))
     flush()
     scenarios[`click-selects-the-clicked-track-while-${label}`] = state.selectedTrackId() === 'two'
-    scenarios[`click-${playing ? 'does-not-seek' : 'seeks-without-listening'}-while-${label}`] = playing
-      ? starts.length === 0 && moves.length === 0
-      : starts.length === 1 && starts[0]?.clientX === 120 && starts[0].listen === false && moves.includes(122)
+    scenarios[`click-places-the-insert-marker-on-the-clicked-lane-while-${label}`] =
+      placed.length === 1 && placed[0]?.sec === 1.2 && placed[0].trackIds.join() === 'two'
     dispose()
     host.remove()
   }

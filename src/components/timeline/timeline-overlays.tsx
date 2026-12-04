@@ -3,6 +3,7 @@ import type { TimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import { LANE_HEIGHT } from '~/lib/timeline-utils'
 import type { Track } from '@daw-browser/timeline-core/types'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { insertMarkerRows, type InsertMarker } from '~/lib/insert-marker'
 import type { TimelineRangeSelection } from '~/lib/timeline-range-selection'
 import type { TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
 import RecordingPreview, { clipRecordingPreviewToViewport } from '~/components/timeline/RecordingPreview'
@@ -34,6 +35,7 @@ type TimelineOverlaysProps = {
     rowLayouts: TimelineTrackLayoutRow[]
     trackAreaHeight: number
     range: TimelineRangeSelection | null
+    insertMarker: InsertMarker
   }
   recording: {
     isRecording: boolean
@@ -119,6 +121,18 @@ const TimelineOverlays: Component<TimelineOverlaysProps> = (props) => {
     durationSec: props.timeline.durationSec,
   }, props.timeline.playheadSec))
 
+  const insertMarkerOverlayRows = createMemo(() => insertMarkerRows(
+    props.timeline.rowLayouts,
+    props.timeline.insertMarker,
+  ))
+
+  const insertMarkerProjection = createMemo(() => projectTimelineTimeToViewport({
+    visibleStartSec: props.timeline.visibleStartSec,
+    viewportWidthPx: props.timeline.viewportWidthPx,
+    pixelsPerSecond: props.timeline.pixelsPerSecond,
+    durationSec: props.timeline.durationSec,
+  }, props.timeline.insertMarker.sec))
+
   return (
     <>
       <Show when={recordingPreview()}>
@@ -187,6 +201,16 @@ const TimelineOverlays: Component<TimelineOverlaysProps> = (props) => {
             style={{ left: `${rect().x}px`, top: `${rect().y}px`, width: `${rect().width}px`, height: `${rect().height}px` }}
           />
         )}
+      </Show>
+      <Show when={insertMarkerProjection() !== null}>
+        <For each={insertMarkerOverlayRows()}>
+          {(row) => (
+            <div
+              class="insert-marker absolute z-[25] w-px bg-timeline-insert-marker pointer-events-none"
+              style={{ left: `${insertMarkerProjection() ?? 0}px`, top: `${row.topPx}px`, height: `${row.heightPx}px` }}
+            />
+          )}
+        </For>
       </Show>
       <Show when={playheadProjection() !== null}>
         <div

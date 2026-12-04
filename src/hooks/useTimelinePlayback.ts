@@ -73,9 +73,11 @@ export function useTimelinePlayback(
   // The transport code reads the flags it just set (a stop, then a check of what is playing), so each flag is a plain
   // variable the hook owns. Its signal only publishes it: the UI and the effects that must re-run on it read the signal.
   let playing = false
+  let stopped = true
   let rebuilding = false
   let liveBackend: ActiveAudioBackend = 'idle'
   const [playingSignal, publishPlaying] = createSignal(playing)
+  const [stoppedSignal, publishStopped] = createSignal(stopped)
   const [rebuildingSignal, publishRebuilding] = createSignal(rebuilding)
   const [backendSignal, publishBackend] = createSignal<ActiveAudioBackend>(liveBackend)
   const [playheadSec, setPlayheadSec] = createSignal(0)
@@ -87,9 +89,23 @@ export function useTimelinePlayback(
     return playing
   }
 
+  // Stopped is not "not playing": a paused transport keeps its place, a stopped one has returned to the insert marker.
+  const isStopped = () => {
+    stoppedSignal()
+
+    return stopped
+  }
+
+  const setIsStopped = (next: boolean) => {
+    stopped = next
+    publishStopped(next)
+  }
+
   const setIsPlaying = (next: boolean) => {
     playing = next
     publishPlaying(next)
+
+    if (next) setIsStopped(false)
   }
 
   const setIsRebuildingPlayback = (next: boolean) => {
@@ -106,6 +122,8 @@ export function useTimelinePlayback(
   let lastTracks: Track[] = []
   let lastPlayheadUiUpdateMs = 0
   let lastPublishedPlayheadSec = 0
+  // Where the last Stop interrupted playback, for Shift+Space; the playhead itself went back to the insert marker.
+  let lastStopSec: number | undefined
 
   // Centralize loop state (start/end/active) so timing logic stays in sync across handlers
   const getLoopParams = () => {
@@ -901,6 +919,13 @@ export function useTimelinePlayback(
     handlePlayForIntent(tracks, compileContext, transportIntentToken)
   )
 
+  // Shift+Space: a stopped transport continues from where playback last stopped instead of from the insert marker.
+  const playFromStopPosition = (tracks: Track[]) => {
+    if (stopped && lastStopSec !== undefined) setPlayhead(lastStopSec, tracks)
+
+    return handlePlay(tracks)
+  }
+
   // The portable counterpart of ensureLivePreview: the paused browser session stays live at the playhead. A browser
   // audio context exists only once a gesture created it, so before the first Play there is no session to keep.
   // Portable options exist only in the browser build, which has no native host to prepare or lifecycle to wait on.
@@ -1035,6 +1060,8 @@ export function useTimelinePlayback(
   const handleStop = () => {
     transportIntentToken += 1
     clearRebuildHostLoss()
+    const wasPlaying = playing
+    const markerSec = loopOptions?.insertMarkerSec?.() ?? 0
     const pendingStart = nativePlayback.getPendingStart()
 
     // The paused preview this hook keeps live stays live: Stop waits for it and returns it to the start. A Play, a
@@ -1053,9 +1080,13 @@ export function useTimelinePlayback(
 
     const stop = (async () => {
       const pause = handlePause()
+
+      // A Stop that finds the transport already at the marker leaves the remembered position alone.
+      if (wasPlaying || lastPublishedPlayheadSec !== markerSec) lastStopSec = lastPublishedPlayheadSec
       // Publish the Stop destination now. A ruler locate made while the host
       // settles is newer intent and must not be overwritten on completion.
-      publishPlayhead(0)
+      publishPlayhead(markerSec)
+      setIsStopped(true)
       await pause
 
       if (pendingPreview) await pendingPreview.catch(() => undefined)
@@ -1067,7 +1098,7 @@ export function useTimelinePlayback(
       } else if (requiresNativeAudio && nativePlayback.isPrepared()) {
         if (stopSeekSequence === nativeSeekSequence) {
           const lifecycle = nativeLifecycleToken
-          const result = await nativePlayback.seekPrepared(0)
+          const result = await nativePlayback.seekPrepared(markerSec)
           // A dispose or rebuild that retired the sought graph owns the next one, as for a superseded locate.
           const superseded = lifecycle !== nativeLifecycleToken || rebuildInProgress || preparedBackendDisposePromise !== undefined
 
@@ -1077,14 +1108,14 @@ export function useTimelinePlayback(
         }
       } else {
         await disposePreparedBackends(undefined, "transport-stop")
-        // Stop leaves the browser's paused session live at the start, as seekPrepared(0) does for native.
+        // Stop leaves the browser's paused session live at the insert marker, as seekPrepared does for native.
         await ensureLivePortableSession().catch(() => undefined)
       }
 
       if (!requiresNativeAudio && stopSeekSequence === nativeSeekSequence) {
         audioEngine.onTransportStop()
         audioEngine.cancelAutomationSchedules()
-        audioEngine.applyAutomationAtTimelineSec(0)
+        audioEngine.applyAutomationAtTimelineSec(markerSec)
       }
     })()
 
@@ -1849,6 +1880,8 @@ export function useTimelinePlayback(
       transportIntentToken += 1
       pendingRebuild = undefined
       publishPlayhead(0)
+      lastStopSec = undefined
+      setIsStopped(true)
     }
 
     invalidatePlayAttempt()
@@ -2153,7 +2186,9 @@ export function useTimelinePlayback(
     subscribeMasterLevels,
     subscribeSpectrum,
     playheadSec,
+    isStopped,
     handlePlay,
+    playFromStopPosition,
     handlePause,
     handleStop,
     reserveStop,

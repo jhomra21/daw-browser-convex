@@ -406,6 +406,8 @@ export const createAttachedHostController = (input: {
   projectId: Accessor<string>
   mountedProjectGeneration: Accessor<number>
   isPlaying: Accessor<boolean>
+  // A stopped transport has returned to the insert marker; a paused one keeps its place. Neither implies playhead 0.
+  isStopped: Accessor<boolean>
   playheadSec: Accessor<number>
   tracks: Accessor<{ clips: unknown[] }[]>
   audioEngine: AudioEngine
@@ -455,7 +457,7 @@ export const createAttachedHostController = (input: {
   const findMountedLocalProject = input.getMountedLocalProject ?? getLocalProject
 
   const transport = () => ({
-    state: input.isPlaying() ? "playing" as const : input.playheadSec() === 0 ? "stopped" as const : "paused" as const,
+    state: input.isPlaying() ? "playing" as const : input.isStopped() ? "stopped" as const : "paused" as const,
     playheadSec: Math.max(0, input.playheadSec()),
   })
 
@@ -986,7 +988,7 @@ export const createAttachedHostController = (input: {
       if (request_.signal.aborted) return cancelled(request_.id)
       await input.stop()
 
-      return ok(request_, { state: "stopped", playheadSec: 0 })
+      return ok(request_, { state: "stopped", playheadSec: transport().playheadSec })
     },
     "transport.seek": (request_) => {
       const parsedInput = desktopSeekInputSchemaV1.safeParse(request_.input)

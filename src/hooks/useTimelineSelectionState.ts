@@ -12,6 +12,7 @@ import {
   type TimelineSelectionController,
   type TimelineSelectionState,
 } from '~/lib/timeline-selection'
+import { DEFAULT_INSERT_MARKER, type InsertMarker } from '~/lib/insert-marker'
 import type { SelectedClip, Track } from '@daw-browser/timeline-core/types'
 import { isTimelineRangeSelectionEqual, type TimelineRangeSelection } from '~/lib/timeline-range-selection'
 
@@ -33,12 +34,15 @@ export function useTimelineSelectionState(
   const [selectedFXTarget, setSelectedFXTarget] = createSignal<Track['id'] | 'master'>('master')
   const [rangeSelection, setRangeSelection] = createSignal<TimelineRangeSelection | null>(null)
 
+  const [insertMarker, setInsertMarker] = createSignal<InsertMarker>(DEFAULT_INSERT_MARKER)
+
   const setters = { setSelectedTrackId, setSelectedClip, setSelectedClipIds, setSelectedFXTarget, setRangeSelection }
 
   createEffect(
     options.projectId,
     () => {
       selectMasterTarget(setters)
+      setInsertMarker(DEFAULT_INSERT_MARKER)
     },
   )
 
@@ -97,6 +101,8 @@ export function useTimelineSelectionState(
     selectedClipIds,
     selectedFXTarget,
     rangeSelection,
+    insertMarker,
+    setInsertMarker,
     selectPrimaryClip: (input, selectOptions) => selectPrimaryClip(setters, input, selectOptions),
     appendClipToSelection: (input) => appendClipToSelection(setters, input),
     selectClipGroup: (input) => selectClipGroup(setters, input),

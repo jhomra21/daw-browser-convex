@@ -12,6 +12,8 @@ import { isMacDesktop } from "~/lib/runtime";
 type KeyboardHandlers = {
   enabled: Accessor<boolean>;
   onSpace: () => void;
+  // Shift+Space: play from where playback last stopped rather than from the insert marker.
+  onContinuePlayback: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
   onSelectAllClips: () => void;
@@ -273,6 +275,14 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
     run: ({ e, handlers }) => {
       consume(e);
       handlers.onOpenExport();
+    },
+  },
+  {
+    id: "continue-playback",
+    matches: (e) => e.code === "Space" && bareShift(e) && !e.altKey,
+    run: ({ e, handlers }) => {
+      consume(e);
+      handlers.onContinuePlayback();
     },
   },
   {

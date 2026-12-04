@@ -13,6 +13,7 @@ import {
 } from "~/lib/timeline-track-layout";
 import type { Track } from "@daw-browser/timeline-core/types";
 
+import type { InsertMarker } from "~/lib/insert-marker";
 import { useDrag } from "./useDrag";
 import type { TimelineSelectionController } from "~/lib/timeline-selection";
 
@@ -25,10 +26,7 @@ type TimelineSelectionOptions = {
   gridDenominator: Accessor<number>;
   pixelsPerSecond: Accessor<number>;
   visibleStartSec?: Accessor<number>;
-  isPlaying: Accessor<boolean>;
-  startScrub: (clientX: number, options?: { listen?: boolean }) => void;
-  moveScrub: (clientX: number) => void;
-  stopScrub: () => void;
+  placeInsertMarker: (marker: InsertMarker) => void;
 };
 
 export const rangeTrackIdsThroughDisplayOrder = (
@@ -79,6 +77,25 @@ export const timelineTimeAtViewportX = (
   visibleStartSec: number,
 ) => visibleStartSec + x / Math.max(1e-9, pixelsPerSecond);
 
+export const laneClickInsertMarker = (
+  event: Pick<PointerEvent, "clientX" | "clientY">,
+  lane: {
+    element: Parameters<typeof timelinePointerCoordinates>[1];
+    rows: readonly TimelineTrackLayoutRow[];
+    rulerOffsetPx: number;
+    pixelsPerSecond: number;
+    visibleStartSec: number;
+  },
+): InsertMarker => {
+  const { x, y } = timelinePointerCoordinates(event, lane.element, 0, false);
+  const row = lane.rows[trackIndexAtY(lane.rows, y - lane.rulerOffsetPx)];
+
+  return {
+    sec: Math.max(0, timelineTimeAtViewportX(x, lane.pixelsPerSecond, lane.visibleStartSec)),
+    trackIds: row ? [row.trackId] : [],
+  };
+};
+
 type TimelineSelection = {
   marqueeRect: Accessor<{
     x: number;
@@ -120,9 +137,7 @@ export function useTimelineSelection(
     selection,
     bpm,
     gridDenominator,
-    startScrub,
-    moveScrub,
-    stopScrub,
+    placeInsertMarker,
     displayTrackIds,
     visibleStartSec,
   } = options;
@@ -227,7 +242,13 @@ export function useTimelineSelection(
 
     marqueeActive = false;
 
-    if (!options.isPlaying()) startScrub(event.clientX, { listen: false });
+    placeInsertMarker(laneClickInsertMarker(event, {
+      element: scrollEl,
+      rows,
+      rulerOffsetPx,
+      pixelsPerSecond: options.pixelsPerSecond(),
+      visibleStartSec: visibleStartSec?.() ?? 0,
+    }));
 
     return true;
   };
@@ -265,16 +286,9 @@ export function useTimelineSelection(
     const dx = Math.abs(currentX - startX);
     const dy = Math.abs(currentY - startY);
 
-    if (!marqueeActive && (dx > 4 || dy > 4)) {
-      marqueeActive = true;
-      stopScrub();
-    }
+    if (!marqueeActive && (dx > 4 || dy > 4)) marqueeActive = true;
 
-    if (!marqueeActive) {
-      if (!options.isPlaying()) moveScrub(event.clientX);
-
-      return;
-    }
+    if (!marqueeActive) return;
 
     const x = Math.min(startX, currentX);
     const y = Math.min(startY, currentY) - currentRulerOffsetPx;
@@ -336,7 +350,6 @@ export function useTimelineSelection(
   };
 
   const onLaneDragUp = () => {
-    stopScrub();
     setMarqueeRect(null);
     setMarqueeSurface(null);
     marqueeActive = false;

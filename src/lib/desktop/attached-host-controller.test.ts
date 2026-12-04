@@ -147,6 +147,7 @@ const createController = (
       projectId,
       mountedProjectGeneration,
       isPlaying: () => false,
+      isStopped: () => true,
       playheadSec: () => 0,
       tracks: () => [],
       audioEngine,
@@ -283,6 +284,7 @@ test("accepted exports outlive the initiating request and remain queryable and c
     projectId: () => "project-1",
     mountedProjectGeneration: () => 0,
     isPlaying: () => false,
+    isStopped: () => true,
     playheadSec: () => 0,
     tracks: () => prepared.snapshot.tracks,
     audioEngine: new AudioEngine(),
@@ -400,6 +402,7 @@ test("returns the authoritative stopped transport state after stop settles", asy
     projectId: () => "project-1",
     mountedProjectGeneration: () => 0,
     isPlaying: () => playing,
+    isStopped: () => !playing,
     playheadSec: () => playhead,
     tracks: () => [],
     audioEngine: new AudioEngine(),
@@ -493,6 +496,7 @@ test("reports stopped at a nonzero insert marker and paused only after a Pause",
   unregister()
   queue.dispose()
 })
+
 test("imports desktop capabilities lazily in bounded ranges", async () => {
   const reads: Array<{ offset: number; length: number }> = []
   let importedFile: File | undefined
@@ -519,6 +523,7 @@ test("imports desktop capabilities lazily in bounded ranges", async () => {
     projectId: () => "project-1",
     mountedProjectGeneration: () => 0,
     isPlaying: () => false,
+    isStopped: () => true,
     playheadSec: () => 0,
     tracks: () => [],
     audioEngine: new AudioEngine(),
@@ -593,6 +598,7 @@ test("does not start a queued import after its project binding changes", async (
     projectId: () => projectId,
     mountedProjectGeneration: () => projectGeneration,
     isPlaying: () => false,
+    isStopped: () => true,
     playheadSec: () => 0,
     tracks: () => [],
     audioEngine: new AudioEngine(),
@@ -817,6 +823,7 @@ test("cancels active import file work during project transition", async () => {
     projectId: () => projectId,
     mountedProjectGeneration: () => projectGeneration,
     isPlaying: () => false,
+    isStopped: () => true,
     playheadSec: () => 0,
     tracks: () => [],
     audioEngine: new AudioEngine(),
@@ -1809,6 +1816,7 @@ test("pre-accept cancellation does not retain prepared export state", async () =
     projectId: () => "project-1",
     mountedProjectGeneration: () => 0,
     isPlaying: () => false,
+    isStopped: () => true,
     playheadSec: () => 0,
     tracks: () => prepared.snapshot.tracks,
     audioEngine: new AudioEngine(),
@@ -1877,6 +1885,7 @@ test("renderer cancellation immediately deletes prepared export state before fin
     projectId: () => "project-1",
     mountedProjectGeneration: () => 0,
     isPlaying: () => false,
+    isStopped: () => true,
     playheadSec: () => 0,
     tracks: () => prepared.snapshot.tracks,
     audioEngine: new AudioEngine(),

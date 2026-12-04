@@ -36,6 +36,7 @@ window.midiNotesEditCount = 0
 window.addEventListener('keydown', createTimelineKeyboardHandler({
   enabled: () => true,
   onSpace: () => { window.midiKeyboardCalls.space += 1 },
+  onContinuePlayback: () => {},
   onDelete: () => { window.midiKeyboardCalls.delete += 1 },
   onDuplicate: () => {},
   onCopy: () => false,

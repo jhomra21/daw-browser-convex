@@ -12,11 +12,12 @@ export const timelineKeyboardShortcutsForPlatform = (
   isMac = isMacPlatform(),
 ): readonly KeyboardShortcut[] => [
   { section: "Transport", keys: "Space", label: "Play or pause" },
+  { section: "Transport", keys: "Shift + Space", label: "Continue playback from where it stopped" },
   { section: "Edit", keys: "Delete / Backspace", label: "Delete selection" },
   { section: "Edit", keys: "Ctrl/Cmd + D", label: "Duplicate selection" },
   { section: "Edit", keys: "Ctrl/Cmd + Z", label: "Undo" },
   { section: "Edit", keys: redoShortcutKeys(isMac), label: "Redo" },
-  { section: "Transport", keys: "Home / End", label: "Move playhead to start or end" },
+  { section: "Transport", keys: "Home / End", label: "Move the insert marker to start or end" },
   { section: "Tracks", keys: "Ctrl/Cmd + Alt + Shift + F", label: "Freeze or unfreeze track" },
   { section: "Tracks", keys: "Shift + T", label: "Add audio track" },
   { section: "Tracks", keys: "Ctrl/Cmd + Shift + T", label: "Add instrument track" },

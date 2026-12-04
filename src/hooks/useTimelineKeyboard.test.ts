@@ -85,6 +85,7 @@ test("routes only the exact browser chord and preserves editable-target exclusio
     const onKeyDown = createTimelineKeyboardHandler({
       enabled: () => true,
       onSpace: () => {},
+      onContinuePlayback: () => {},
       onDelete: () => {},
       onDuplicate: () => {},
       onSelectAllClips: () => {},

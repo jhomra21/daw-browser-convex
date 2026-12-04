@@ -95,6 +95,7 @@ type RecordingTransportOptions = {
   playback: {
     isPlaying: () => boolean
     play: () => Promise<void>
+    playFromStopPosition: () => Promise<void>
     pause: () => void | Promise<void>
     reserveStop: () => () => void | Promise<void>
   }
@@ -266,6 +267,18 @@ export const createRecordingTransportPolicy = (options: RecordingTransportOption
     })
   }
 
+  const dispatchSpace = (play: () => void | Promise<void>) => {
+    if (disposed) return
+    dispatchTransportSpace({
+      // Retained cleanup is not transport activity: a stopped transport plays.
+      recordingBusy: () => audio.isRecording() || isStarting() || midi.hasLiveTake(),
+      isPlaying: playback.isPlaying,
+      pauseRecording: pause,
+      pausePlayback: playback.pause,
+      play,
+    })
+  }
+
   return {
     record,
     stop,
@@ -273,17 +286,9 @@ export const createRecordingTransportPolicy = (options: RecordingTransportOption
     play: async () => {
       if (!disposed) await playback.play()
     },
-    space: () => {
-      if (disposed) return
-      dispatchTransportSpace({
-        // Retained cleanup is not transport activity: a stopped transport plays.
-        recordingBusy: () => audio.isRecording() || isStarting() || midi.hasLiveTake(),
-        isPlaying: playback.isPlaying,
-        pauseRecording: pause,
-        pausePlayback: playback.pause,
-        play: playback.play,
-      })
-    },
+    space: () => dispatchSpace(playback.play),
+    // Shift+Space: while the transport is busy it pauses like Space; a stopped one continues from where it stopped.
+    continueFromStop: () => dispatchSpace(playback.playFromStopPosition),
     stopRecording,
     leaveProject,
   }

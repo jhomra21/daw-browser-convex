@@ -83,7 +83,7 @@ window.projectFixture = {
   mountCurrent: (config) => {
     rootDispose?.()
     document.body.replaceChildren()
-    const idle = { status: 'idle', dialogOpen: false, phase: 0, canStart: { enabled: true }, onStart: () => {}, onCancel: () => {}, onClose: () => {}, onOpenCloudProject: () => {} }
+    const idle = { status: 'idle', dialogOpen: false, phase: 0, canStart: { enabled: true }, onStart: () => {}, onCancel: () => {}, onClose: () => {}, onOpenCloudProject: () => calls.opened.push(config.cloudMove?.cloudProjectId) }
     const model = {
       projectMenu: {
         currentProjectId: 'project:current',
@@ -416,6 +416,7 @@ test('signed in, Move to cloud starts the move; a moved project offers Open clou
   await mkdir(directory, { recursive: true })
   await Bun.write(`${directory}/index.html`, await buildFixture())
   const run = agentBrowser(`project-move-in-${crypto.randomUUID()}`)
+
   const read = async <Schema extends z.ZodType>(schema: Schema, script: string) => (
     schema.parse(JSON.parse(await run('eval', `(async () => JSON.stringify(await ${script}))()`).then((text) => JSON.parse(text))))
   )

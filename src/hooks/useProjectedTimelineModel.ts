@@ -27,6 +27,8 @@ type UseProjectedTimelineModelOptions = {
   pendingClipCreatesById: Accessor<Map<string, PendingClipCreate>>
   removedTrackIds: Accessor<Set<Track['id']>>
   removedClipIds: Accessor<Set<string>>
+  /** A project that refuses every track and clip write, such as a local project that is being moved to the cloud. */
+  readOnly?: Accessor<boolean>
 }
 
 type UseProjectedTimelineModelReturn = {
@@ -224,13 +226,19 @@ export function useProjectedTimelineModel(
     return new Set<string>((ownedClipsQ.data ?? []).map((value: string) => String(value)))
   })
 
+  const noWrites = new Set<never>()
+
   const writableTrackIds = createMemo(() => {
+    if (options.readOnly?.()) return noWrites
+
     const optimistic = optimisticTrackWriteIds()
 
     return optimistic.size === 0 ? ownedTrackIds() : mergeIdSets(ownedTrackIds(), optimistic.keys())
   })
 
   const writableClipIds = createMemo(() => {
+    if (options.readOnly?.()) return noWrites
+
     const optimistic = optimisticClipWriteIds()
 
     return optimistic.size === 0 ? ownedClipIds() : mergeIdSets(ownedClipIds(), optimistic.keys())

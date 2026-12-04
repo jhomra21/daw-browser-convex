@@ -202,6 +202,8 @@ export default defineSchema({
     loopStartSec: v.number(),
     loopEndSec: v.number(),
     deletionPendingAt: v.optional(v.number()),
+    // Set while a Move to cloud is still building this project, cleared once its verify passes. The project is not listed and cannot be shared meanwhile.
+    importPendingAt: v.optional(v.number()),
     // Set once the clip MIDI mappings moved into `midiMappings`, so the migration runs once.
     midiMappingsMigratedAt: v.optional(v.number()),
   })

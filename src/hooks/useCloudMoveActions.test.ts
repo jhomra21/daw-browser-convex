@@ -32,7 +32,12 @@ const setup = async (options: { journal?: LocalProjectSyncStateRow[]; signedIn?:
     },
     run: options.run ?? (async (_projectId, onPhase) => {
       calls.run += 1
-      for (const phase of [0, 5, 10]) { onPhase(phase); phasesSeen.push(phase) }
+
+      for (const phase of [0, 5, 10]) {
+        onPhase(phase)
+        phasesSeen.push(phase)
+      }
+
       journal = [done]
 
       return { cloudProjectId: 'cloud-1' }
@@ -110,14 +115,17 @@ test('blockers are listed by name and starting the move is refused while any is 
 test('a running move shows its phase and keeps the project read-only until it finishes', async () => {
   let reportPhase: (phase: number) => void = () => undefined
   let finish: () => void = () => undefined
+  let writeJournal: (rows: LocalProjectSyncStateRow[]) => void = () => undefined
 
-  const { actions } = await setup({
+  const { actions, setJournal } = await setup({
     run: (_projectId, onPhase) => {
       reportPhase = onPhase
 
-      return new Promise((resolve) => { finish = () => resolve({ cloudProjectId: 'cloud-1' }) })
+      return new Promise((resolve) => { finish = () => { writeJournal([done]); resolve({ cloudProjectId: 'cloud-1' }) } })
     },
   })
+
+  writeJournal = setJournal
 
   await actions.moveToCloud()
   await settle()

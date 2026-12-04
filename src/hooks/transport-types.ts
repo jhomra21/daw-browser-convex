@@ -2,6 +2,7 @@ import type { Accessor } from "solid-js";
 import type { ProjectMutationOutcome, TimelineProject } from "~/hooks/useTimelineData";
 import type { CloudBackupStatus } from "~/lib/project-save-status";
 import type { DashboardView } from "~/lib/dashboard-view";
+import type { CloudMoveMenuModel } from "~/lib/cloud-move/view";
 import type { TimelineBrowserTab } from "~/lib/timeline-browser/browser-types";
 import type { TrackFreezeCommand } from "~/hooks/create-timeline-freeze-commands";
 
@@ -22,6 +23,7 @@ export type TimelineProjectMenuModel = {
   onShare?: () => string | void | Promise<string | void>;
   onChooseProjectFolder?: () => void | Promise<void>;
   onBackUpNow?: () => void | Promise<void>;
+  cloudMove?: CloudMoveMenuModel;
   onDisableBackup?: () => void | Promise<void>;
   onRestoreCloudBackup?: () => void | Promise<void>;
   onDuplicateCloudBackup?: () => void | Promise<void>;

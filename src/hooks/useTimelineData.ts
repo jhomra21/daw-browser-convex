@@ -22,6 +22,7 @@ import {
   flushMidiProjectWrites,
 } from '~/lib/midi/editor-persistence'
 import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
+import { mergeProjectLists } from '~/lib/merge-project-lists'
 import { migrateLocalLegacyMidiMappings } from '~/lib/local-control/local-control-midi-migration'
 import { useSessionQuery } from '~/lib/session'
 import { cacheRemoteTimelineSnapshot } from '~/lib/remote-timeline-cache'
@@ -255,13 +256,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
   const projectsLoaded = createMemo(() => myProjects.status === 'success')
 
   const projects = createMemo<TimelineProject[]>(() => {
-    const byId = new Map<string, TimelineProject>()
-
-    for (const project of normalizeProjects(myProjects.data)) byId.set(project.projectId, project)
-
-    for (const project of localProjects()) byId.set(project.projectId, project)
-
-    return [...byId.values()]
+    return mergeProjectLists(normalizeProjects(myProjects.data), localProjects())
   })
 
   const hasLocalProject = (rid: string) => localProjects().some((project) => project.projectId === rid)

@@ -370,18 +370,18 @@ test('the move leaves the backup asset mapping rows byte-identical through a ful
 test('the cloud project is marked as importing from its creation until the verify passes', async () => {
   await reset()
   const world = makeWorld()
-  const importing = (projectId: string) => world.t.run(async (ctx) => (await ctx.db.query('projects').collect()).find((row) => row.projectId === projectId)?.importPendingAt)
+  const importing = (projectId: string) => world.t.run(async (ctx) => (await ctx.db.query('projects').collect()).some((row) => row.projectId === projectId && row.importPendingAt !== undefined))
   const faulty = instrument(world.user, { name: 'clips:serverCreate', nth: 2, when: 'before' })
 
   await expect(move(world, faulty.convex)).rejects.toThrow(/injected/)
   const interrupted = readCloudMoveState(await syncRows(fixture.projectId))
 
-  expect(await importing(interrupted?.cloudProjectId ?? '')).toBeTypeOf('number')
+  expect(await importing(interrupted?.cloudProjectId ?? '')).toBe(true)
   expect(await world.user.query(api.projects.listMineDetailed, {})).toEqual([])
 
   const moved = await move(world)
 
-  expect(await importing(moved.cloudProjectId)).toBeUndefined()
+  expect(await importing(moved.cloudProjectId)).toBe(false)
   expect((await world.user.query(api.projects.listMineDetailed, {})).map((project) => project.projectId)).toEqual([moved.cloudProjectId])
   await expect(world.user.mutation(api.shareInvites.create, { projectId: moved.cloudProjectId, role: 'viewer' })).resolves.toMatchObject({ token: expect.any(String) })
 }, 600_000)

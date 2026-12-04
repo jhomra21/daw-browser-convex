@@ -157,9 +157,9 @@ export const listMineDetailed = query({
 });
 
 export const createOwnedRoom = mutation({
-  args: { projectId: v.string(), name: v.optional(v.string()) },
+  args: { projectId: v.string(), name: v.optional(v.string()), importPending: v.optional(v.boolean()) },
   returns: v.object({ status: v.union(v.literal("created"), v.literal("exists")) }),
-  handler: async (ctx, { projectId, name }) => {
+  handler: async (ctx, { projectId, name, importPending }) => {
     const userId = await requireAuthenticatedUserId(ctx);
     const existingProject = await getProjectRow(ctx, projectId);
 
@@ -177,7 +177,25 @@ export const createOwnedRoom = mutation({
 
     const created = await ensureOwnedProjectRow(ctx, projectId, userId, name);
 
+    if (importPending && created.status === "created") {
+      await ctx.db.patch(created.project._id, { importPendingAt: Date.now() });
+    }
+
     return { status: created.status };
+  },
+});
+
+export const finishImport = mutation({
+  args: { projectId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { projectId }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    await requireProjectRole(ctx, projectId, userId, ["owner"]);
+    const project = await requireProjectRow(ctx, projectId);
+
+    if (project.importPendingAt !== undefined) await ctx.db.patch(project._id, { importPendingAt: undefined });
+
+    return null;
   },
 });
 

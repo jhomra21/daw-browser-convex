@@ -259,7 +259,7 @@ export const runCloudMoveStep = async (context: CloudMoveStepContext, step: Clou
 
   switch (step.kind) {
     case 'project.create':
-      await convex.mutation(convexApi.projects.createOwnedRoom, { projectId, name: context.name })
+      await convex.mutation(convexApi.projects.createOwnedRoom, { projectId, name: context.name, importPending: true })
 
       return
     case 'project.settings':

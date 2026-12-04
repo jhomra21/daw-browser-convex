@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { LocalProjectAssetRow, LocalProjectEntityRow } from '~/lib/local-project-db'
-import { cloudMoveAvailability, summarizeCloudMove } from './summary'
+import { summarizeCloudMove } from './summary'
+import { cloudMoveAvailability } from './view'
 
 const entity = (kind: string, id: string, value: Record<string, string | number | boolean>): LocalProjectEntityRow => ({ kind, id, value, updatedAt: 1 })
 

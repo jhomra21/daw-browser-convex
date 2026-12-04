@@ -15,12 +15,14 @@ const fixtureId = 'virtual:cloud-move-dialog-fixture'
 const buildFixture = async () => {
   const source = `
 import { render } from '@solidjs/web'
+import { createComponent } from 'solid-js'
 import { useCloudMoveActions } from '~/hooks/useCloudMoveActions'
 import { CloudMoveRunError } from '~/lib/cloud-move/view'
 import CloudMoveDialog from '~/components/dashboard/cloud-move-dialog'
 import CloudMoveBanner from '~/components/dashboard/cloud-move-banner'
 
 let dispose
+let actions
 let journal = []
 let pending
 let reportPhase = () => {}
@@ -48,14 +50,14 @@ window.moveFixture = {
     const host = document.createElement('div')
     document.body.append(host)
     dispose = render(() => {
-      const actions = useCloudMoveActions({ projectId: () => 'project:local-1', userId: () => (signedIn ? 'user' : undefined), navigateToRoom: (id) => calls.opened.push(id), ports })
+      actions = useCloudMoveActions({ projectId: () => 'project:local-1', userId: () => (signedIn ? 'user' : undefined), navigateToRoom: (id) => calls.opened.push(id), ports })
       return [
-        <button onClick={() => actions.moveToCloud()}>Open move</button>,
-        <CloudMoveBanner cloudMove={actions.cloudMove()} />,
-        <CloudMoveDialog cloudMove={actions.cloudMove()} />,
+        createComponent(CloudMoveBanner, { get cloudMove() { return actions.cloudMove() } }),
+        createComponent(CloudMoveDialog, { get cloudMove() { return actions.cloudMove() } }),
       ]
     }, host)
   },
+  open: () => actions.moveToCloud(),
   phase: (phase) => reportPhase(phase),
   finish: (how) => {
     if (how === 'ok') {
@@ -120,7 +122,7 @@ test('a project with blockers lists them by name and Move stays disabled', async
       { reason: 'vst3', trackId: 't1', trackName: 'Lead' },
       { reason: 'missing-audio', clipId: 'c1', clipName: 'Take 2', trackId: 't2', trackName: 'Vocals' },
     ] })`)
-    await run('eval', `${buttonNamed('Open move')}?.click()`)
+    await run('eval', 'moveFixture.open()')
 
     const dialog = await text('moveFixture.text()')
 
@@ -141,7 +143,7 @@ test('confirm, progress by phase, a verify error with Retry, then Moved with Ope
 
   try {
     await run('eval', `moveFixture.mount({ signedIn: true, journal: [], blockers: [] })`)
-    await run('eval', `${buttonNamed('Open move')}?.click()`)
+    await run('eval', 'moveFixture.open()')
 
     const confirm = await text('moveFixture.text()')
 
@@ -180,7 +182,7 @@ test('an unexpected error shows its message and Cancel move clears the interrupt
 
   try {
     await run('eval', `moveFixture.mount({ signedIn: true, journal: [], blockers: [] })`)
-    await run('eval', `${buttonNamed('Open move')}?.click()`)
+    await run('eval', 'moveFixture.open()')
     await run('eval', `${buttonNamed('Move to cloud')}?.click()`)
     await run('eval', `moveFixture.finish('error')`)
     expect(await text('moveFixture.text()')).toContain('Network down')

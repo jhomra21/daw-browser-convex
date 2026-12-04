@@ -10,6 +10,9 @@ import { useProjectSaveStatus } from "~/hooks/useProjectSaveStatus";
 import { useSharedOutboxFailure } from "~/hooks/useSharedOutboxFailure";
 import { cn } from "~/lib/utils";
 import { getNextUntitledProjectName } from "~/lib/project-naming";
+import { projectKindLabel } from "~/lib/project-kind-label";
+import CloudMoveBanner from "./cloud-move-banner";
+import CloudMoveDialog from "./cloud-move-dialog";
 import { useSessionQuery } from "~/lib/session";
 import { createCloudProject } from "~/lib/cloud-projects-api";
 import {
@@ -259,6 +262,9 @@ function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
   const isCurrentProjectLocal = () => isLocalId("project", projectMenu().currentProjectId);
   const currentProjectMode = () => currentProject()?.mode;
   const isBackupProject = () => isCurrentProjectLocal() && currentProjectMode() === "backup";
+  const cloudMove = () => projectMenu().cloudMove;
+  const moved = () => cloudMove()?.status === "moved";
+  const moveBusy = () => cloudMove()?.status === "running" || cloudMove()?.status === "interrupted";
 
   const canShareCurrentProject = () =>
     !isCurrentProjectLocal() && projectMenu().canManageSharing;
@@ -308,6 +314,14 @@ function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
   return (
     <DashboardSection title="Project settings" description="Backup, sharing, storage, and sync controls for the current project.">
       <div class="px-1">
+        <Show when={cloudMove()}>
+          {(move) => (
+            <>
+              <div class="mb-3"><CloudMoveBanner cloudMove={move()} /></div>
+              <CloudMoveDialog cloudMove={move()} />
+            </>
+          )}
+        </Show>
         <div class="flex items-center justify-between gap-3">
           <div>
             <div class="text-xs uppercase tracking-wide text-muted-foreground">Save status</div>
@@ -335,15 +349,43 @@ function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
           >
             Back up now
           </Button>
+          <Show when={isCurrentProjectLocal() && cloudMove()}>
+            {(move) => (
+              <Show
+                when={moved()}
+                fallback={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    class="justify-center"
+                    disabled={!move().canMove.enabled || moveBusy()}
+                    onClick={() => void move().onMoveToCloud()}
+                  >
+                    Move to cloud
+                  </Button>
+                }
+              >
+                <Button variant="secondary" size="sm" class="justify-center" onClick={() => move().onOpenCloudProject()}>
+                  Open cloud project
+                </Button>
+              </Show>
+            )}
+          </Show>
           <Button
             variant="secondary"
             size="sm"
-            class={cn("justify-center", shareCopied() && "border-emerald-700 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-950/70")}
+            class={cn("col-span-2 justify-center", shareCopied() && "border-emerald-700 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-950/70")}
             disabled={!canShareCurrentProject() || !projectMenu().currentUserId || !projectMenu().onShare}
             onClick={() => void onShare()}
           >
             <Show when={shareCopied()} fallback="Copy share link">Copied</Show>
           </Button>
+          <Show when={isCurrentProjectLocal()}>
+            <p class="col-span-2 -mt-1 text-xs text-muted-foreground">Move to cloud to share this project</p>
+          </Show>
+          <Show when={isCurrentProjectLocal() && cloudMove()?.canMove.reason}>
+            {(reason) => <p class="col-span-2 -mt-1 text-xs text-muted-foreground">{reason()}</p>}
+          </Show>
           <Show when={isCurrentProjectLocal() && projectMenu().onChooseProjectFolder}>
             <Button
               variant="secondary"
@@ -414,6 +456,16 @@ function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
     </DashboardSection>
   );
 }
+
+// The label of a listed project. Only the open project knows its move state: the list does not open every project's journal.
+const projectKind = (menu: DashboardTimelineModel["projectMenu"], projectId: string) => {
+  const project = menu.projects.find((candidate) => candidate.projectId === projectId);
+  const status = projectId === menu.currentProjectId ? menu.cloudMove?.status : undefined;
+
+  const move = status === "moved" ? "moved" : status === "running" || status === "interrupted" ? "moving" : undefined;
+
+  return projectKindLabel({ local: isLocalId("project", projectId), mode: project?.mode, move }).label;
+};
 
 export function DashboardProjectsView(props: DashboardProjectsViewProps) {
   const [localProjectsReloadToken, setLocalProjectsReloadToken] = createSignal(0);
@@ -538,7 +590,7 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
             <DashboardSection title="Current project">
               <DashboardRow
                 label={current()?.name ?? model.projectMenu.currentProjectId}
-                value={isLocalId("project", model.projectMenu.currentProjectId) ? "Local project" : "Cloud project"}
+                value={projectKind(model.projectMenu, model.projectMenu.currentProjectId)}
               />
             </DashboardSection>
             <DashboardProjectSettings model={model} />
@@ -582,7 +634,7 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
                     label={
                       <span class="truncate">{project.name ?? project.projectId}</span>
                     }
-                    value={project.mode ?? (isLocalId("project", project.projectId) ? "Local" : "Cloud")}
+                    value={projectKind(model.projectMenu, project.projectId)}
                     action={
                       <div class="flex shrink-0 gap-2">
                         <Button size="sm" variant="ghost" onClick={() => model.projectMenu.onOpenProject(project.projectId)}>

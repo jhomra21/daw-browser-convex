@@ -21,6 +21,9 @@ export type CloudMoveDone = {
   movedAt: number
 }
 
+/** The rows the UI needs to tell whether a move is unfinished or done; the id maps are never read by it. */
+export const CLOUD_MOVE_JOURNAL_KEYS = [STATE_KEY, DONE_KEY]
+
 export const isCloudMoveSyncStateKey = (key: string) => key.startsWith(PREFIX)
 
 const objectValue = (value: LocalProjectStoredValue | undefined) => {

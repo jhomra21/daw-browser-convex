@@ -50,9 +50,9 @@ export default function NewProjectDialog(props: NewProjectDialogProps) {
             <DialogTitle>New project</DialogTitle>
             <DialogDescription>Choose where to keep this project.</DialogDescription>
           </DialogHeader>
-          <TextField class="mt-4">
+          <TextField class="mt-4" value={name()} onChange={setName}>
             <TextFieldLabel>Project name</TextFieldLabel>
-            <TextFieldInput value={name()} onInput={(event) => setName(event.currentTarget.value)} />
+            <TextFieldInput />
           </TextField>
           <RadioGroup
             class="mt-4 grid gap-2"

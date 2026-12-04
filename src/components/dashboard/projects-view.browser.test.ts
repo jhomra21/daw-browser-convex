@@ -127,7 +127,9 @@ window.projectFixture = {
           if (id.endsWith('lib/local-project-db')) return '\0stub:local-db.ts'
 
           if (id.endsWith('lib/local-project-pending-writes')) return '\0stub:pending-writes.ts'
+
           if (id.endsWith('lib/session')) return '\0stub:session.ts'
+
           if (id.endsWith('lib/cloud-projects-api')) return '\0stub:cloud-projects.ts'
 
           return undefined
@@ -159,7 +161,9 @@ window.projectFixture = {
             export const renameLocalProject = async () => {}`
 
           if (id === '\0stub:pending-writes.ts') return `export const flushLocalProjectPendingWrites = async () => {}`
-          if (id === '\0stub:session.ts') return `export const useSessionQuery = () => ({ data: () => window.projectFixture.signedIn() ? { user: { id: 'user' } } : null })`
+
+          if (id === '\0stub:session.ts') return `export const useSessionQuery = () => ({ get data() { return window.projectFixture.signedIn() ? { user: { id: 'user' } } : null } })`
+
           if (id === '\0stub:cloud-projects.ts') return `export const createCloudProject = async () => ({ projectId: 'cloud-created' })`
 
           return undefined
@@ -215,13 +219,14 @@ test('dashboard project mutations stay busy and only close on success', async ()
     await run('eval', 'projectFixture.mount()')
     await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'New project')?.click()`)
     expect(await run('eval', `document.querySelector('[role=dialog]')?.textContent?.includes('This device only')`)).toContain('true')
-    expect(await run('eval', `document.querySelector('[role=dialog] input')?.value`)).toBe('Untitled 1')
+    expect(JSON.parse(JSON.parse(await run('eval', `JSON.stringify(document.querySelector('[role=dialog] input')?.value)`)))).toBe('Untitled')
     await run('eval', `document.querySelector('[role=dialog] input').value = 'Named project'; document.querySelector('[role=dialog] input').dispatchEvent(new InputEvent('input', { bubbles: true }))`)
-    expect(await run('eval', `projectFixture.counts().createOptions`)).toContain('"name":"Named project"')
-    await run('eval', `document.querySelector('[role=dialog] input').value = 'Untitled 1'; document.querySelector('[role=dialog] input').dispatchEvent(new InputEvent('input', { bubbles: true }))`)
     await run('eval', `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent?.trim() === 'Create project')?.click()`)
     await run('eval', `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent?.trim() === 'Create project')?.click()`)
     expect(await read(z.object({ create: z.number() }), 'projectFixture.counts()')).toEqual({ create: 1 })
+    expect(await read(z.object({ createOptions: z.object({ kind: z.string(), name: z.string() }) }), 'projectFixture.counts()')).toMatchObject({
+      createOptions: { kind: 'local', name: 'Named project' },
+    })
     await run('eval', `projectFixture.resolve('create', 'error')`)
     const createError = await run('eval', `document.body.innerText.includes('could not be created')`)
     expect(createError).toContain('true')
@@ -230,6 +235,7 @@ test('dashboard project mutations stay busy and only close on success', async ()
     expect(await run('eval', `document.body.innerText.includes('Created project')`)).toContain('true')
 
     await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Rename')?.click()`)
+    expect(JSON.parse(JSON.parse(await run('eval', `JSON.stringify(document.querySelector('[role=dialog] input')?.value)`)))).toBe('Other project')
     await run('eval', `document.querySelector('input')?.focus(); document.querySelector('input').value = 'Renamed'; document.querySelector('input').dispatchEvent(new InputEvent('input', { bubbles: true }))`)
     await run('eval', `document.querySelector('[role=dialog] input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
     await run('eval', `document.querySelector('[role=dialog] button[type=submit]')?.click()`)
@@ -339,11 +345,12 @@ test('local dashboard offers cloud creation only when signed in', async () => {
 
   try {
     await run('eval', `projectFixture.setSignedIn(true); projectFixture.mountLocal()`)
-    await run('eval', `projectFixture.resolveLocal(0, [{ id: 'project:one', name: 'Untitled 1', lastOpenedAt: 1 }])`)
+    await run('eval', `projectFixture.resolveLocal(0, [{ id: 'project:one', name: 'Untitled', lastOpenedAt: 1 }])`)
+    expect(await run('eval', `document.body.innerText.includes('Untitled')`)).toContain('true')
     expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('false')
     await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'New project')?.click()`)
     expect(await run('eval', `document.querySelector('[role=dialog]')?.textContent?.includes('Cloud')`)).toContain('true')
-    expect(await run('eval', `document.querySelector('[role=dialog] input')?.value`)).toBe('Untitled 2')
+    expect(JSON.parse(JSON.parse(await run('eval', `JSON.stringify(document.querySelector('[role=dialog] input')?.value)`)))).toBe('Untitled 2')
 
     await run('eval', `projectFixture.setSignedIn(false); projectFixture.mountLocal()`)
     await run('eval', `projectFixture.resolveLocal(1, [])`)

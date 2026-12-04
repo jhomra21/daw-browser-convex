@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  formatMixerPan,
   formatMixerVolumeDb,
   mixerSliderPositionToVolume,
   mixerVolumeToSliderPosition,
@@ -33,6 +34,12 @@ describe('master volume', () => {
     expect(formatMixerVolumeDb(1)).toBe('0.0')
     expect(formatMixerVolumeDb(2)).toBe('+6.0')
     expect(formatMixerVolumeDb(Number.NaN)).toBe('-inf')
+  })
+
+  test('formats pan as a percent of full pan, C at centre', () => {
+    expect([-1, -0.25, 0, 0.5, 1].map(formatMixerPan)).toEqual(['100L', '25L', 'C', '50R', '100R'])
+    expect(formatMixerPan(0.004)).toBe('C')
+    expect(formatMixerPan(-3)).toBe('100L')
   })
 
   test('parses shared master volume operations with normalized payloads', () => {

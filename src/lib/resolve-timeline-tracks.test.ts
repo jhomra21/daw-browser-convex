@@ -84,6 +84,7 @@ describe('resolveTimelineTracks', () => {
           writableTrackIds: new Set(),
           localByTrackId: {},
           pendingSharedTrackVolumes: new Map(),
+          pendingSharedTrackPans: new Map(),
           pendingSharedTrackRouting: new Map(),
           pendingSharedMixByTrackId: new Map(),
         },
@@ -144,6 +145,7 @@ describe('resolveTimelineTracks', () => {
           writableTrackIds: new Set(),
           localByTrackId: {},
           pendingSharedTrackVolumes: new Map(),
+          pendingSharedTrackPans: new Map(),
           pendingSharedTrackRouting: new Map(),
           pendingSharedMixByTrackId: new Map(),
         },
@@ -200,6 +202,7 @@ describe('resolveTimelineTracks', () => {
           writableTrackIds: new Set(),
           localByTrackId: {},
           pendingSharedTrackVolumes: new Map(),
+          pendingSharedTrackPans: new Map(),
           pendingSharedTrackRouting: new Map(),
           pendingSharedMixByTrackId: new Map(),
         },
@@ -272,6 +275,7 @@ describe('resolveTimelineTracks', () => {
           writableTrackIds: new Set(),
           localByTrackId: {},
           pendingSharedTrackVolumes: new Map(),
+          pendingSharedTrackPans: new Map(),
           pendingSharedTrackRouting: new Map(),
           pendingSharedMixByTrackId: new Map(),
         },
@@ -335,6 +339,7 @@ describe('resolveTimelineTracks', () => {
           writableTrackIds: new Set(),
           localByTrackId: {},
           pendingSharedTrackVolumes: new Map(),
+          pendingSharedTrackPans: new Map(),
           pendingSharedTrackRouting: new Map(),
           pendingSharedMixByTrackId: new Map(),
         },
@@ -392,6 +397,7 @@ describe('resolveTimelineTracks', () => {
           writableTrackIds: new Set(),
           localByTrackId: {},
           pendingSharedTrackVolumes: new Map(),
+          pendingSharedTrackPans: new Map(),
           pendingSharedTrackRouting: new Map(),
           pendingSharedMixByTrackId: new Map(),
         },
@@ -418,5 +424,31 @@ describe('resolveTimelineTracks', () => {
     })
 
     expect(tracks.find((track) => track.id === 'a')?.outputTargetId).toBeUndefined()
+  })
+
+  const panOf = (mix: { writable: string[]; syncMix: boolean; local: Record<string, { pan: number }>; pending: Map<string, number> }) => resolveTimelineTracks({
+    projectId: 'project:local',
+    server: { localSnapshot: { projectId: 'project:local', tracks: [trackRow({ id: 'a', index: 0, pan: 0.1 })], clips: [] } },
+    client: {
+      mix: {
+        syncMix: mix.syncMix,
+        writableTrackIds: new Set(mix.writable),
+        localByTrackId: mix.local,
+        pendingSharedTrackVolumes: new Map(),
+        pendingSharedTrackPans: mix.pending,
+        pendingSharedTrackRouting: new Map(),
+        pendingSharedMixByTrackId: new Map(),
+      },
+      tracks: { pendingEntriesById: new Map(), removedIds: new Set(), pendingLocksById: new Map(), historyRefsById: new Map(), namesByHistoryRef: new Map() },
+      clips: { pendingCreatesById: new Map(), removedIds: new Set(), committedEditsById: new Map(), draftEditsById: new Map(), previewByTrackId: new Map(), historyRefsById: new Map() },
+    },
+    buffers: { getBuffer: () => undefined, getMediaStatus: () => undefined },
+  }).find((track) => track.id === 'a')?.pan
+
+  test('shows a pending shared pan before the stored pan, and a local pan when the mix is not shared', () => {
+    expect(panOf({ writable: ['a'], syncMix: false, local: {}, pending: new Map([['a', 0.4]]) })).toBe(0.4)
+    expect(panOf({ writable: ['a'], syncMix: false, local: {}, pending: new Map() })).toBe(0.1)
+    expect(panOf({ writable: [], syncMix: false, local: { a: { pan: -0.3 } }, pending: new Map() })).toBe(-0.3)
+    expect(panOf({ writable: [], syncMix: true, local: { a: { pan: -0.3 } }, pending: new Map() })).toBe(0.1)
   })
 })

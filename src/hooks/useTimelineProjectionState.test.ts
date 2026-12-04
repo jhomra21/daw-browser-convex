@@ -117,7 +117,7 @@ test.skipIf(isServer)('local canonical snapshots keep the identity of tracks and
     return useTimelineResolvedModel({
       projectId: () => 'local_project-identity', fullViewData: () => undefined, localSnapshot: snapshot, syncMix: () => false,
       writableTrackIds: () => new Set(), serverTrackState: () => null, localMixByTrackId: () => ({}),
-      pendingSharedTrackVolumes: () => new Map(), pendingSharedTrackRouting: () => new Map(), pendingSharedTrackMix: () => new Map(),
+      pendingSharedTrackVolumes: () => new Map(), pendingSharedTrackPans: () => new Map(), pendingSharedTrackRouting: () => new Map(), pendingSharedTrackMix: () => new Map(),
       projection: { pendingTrackEntriesById: () => new Map(), removedTrackIds: () => new Set(), pendingTrackLocksById: () => new Map(),
         pendingClipCreatesById: () => new Map(), removedClipIds: () => new Set(), committedClipEditsById: () => new Map(),
         draftClipEditsById: () => new Map(), previewClipsByTrackId: () => new Map() },
@@ -270,7 +270,7 @@ test.skipIf(isServer)('C0F a track-delete undo while native plays publishes once
 
       const resolved = useTimelineResolvedModel({ projectId, fullViewData: () => undefined, localSnapshot, syncMix: () => false,
         writableTrackIds, serverTrackState: () => null, localMixByTrackId: localMix.byTrackId,
-        pendingSharedTrackVolumes: mixer.pendingSharedTrackVolumes, pendingSharedTrackRouting: mixer.pendingSharedTrackRouting,
+        pendingSharedTrackVolumes: mixer.pendingSharedTrackVolumes, pendingSharedTrackPans: mixer.pendingSharedTrackPans, pendingSharedTrackRouting: mixer.pendingSharedTrackRouting,
         pendingSharedTrackMix: mixer.pendingSharedTrackMix,
         projection: { pendingTrackEntriesById: projection.pendingTrackEntriesById, removedTrackIds: projection.removedTrackIds,
           pendingTrackLocksById: projection.pendingTrackLocksById, pendingClipCreatesById: projection.pendingClipCreatesById,
@@ -461,7 +461,7 @@ const c0gTrackDeleteUndo = async (variant: 'audio' | 'midi' | 'sampleUrl', endin
 
       const resolved = useTimelineResolvedModel({ projectId, fullViewData: () => undefined, localSnapshot, syncMix: () => false,
         writableTrackIds, serverTrackState: () => null, localMixByTrackId: localMix.byTrackId,
-        pendingSharedTrackVolumes: mixer.pendingSharedTrackVolumes, pendingSharedTrackRouting: mixer.pendingSharedTrackRouting,
+        pendingSharedTrackVolumes: mixer.pendingSharedTrackVolumes, pendingSharedTrackPans: mixer.pendingSharedTrackPans, pendingSharedTrackRouting: mixer.pendingSharedTrackRouting,
         pendingSharedTrackMix: mixer.pendingSharedTrackMix,
         projection: { pendingTrackEntriesById: projection.pendingTrackEntriesById, removedTrackIds: projection.removedTrackIds,
           pendingTrackLocksById: projection.pendingTrackLocksById, pendingClipCreatesById: projection.pendingClipCreatesById,

@@ -33,6 +33,7 @@ const emptyClientState = (localMix: LocalMixMap): TimelineTracksClient => ({
     writableTrackIds: new Set([sourceTrackId, returnTrackId]),
     localByTrackId: localMix,
     pendingSharedTrackVolumes: new Map(),
+    pendingSharedTrackPans: new Map(),
     pendingSharedTrackRouting: new Map(),
     pendingSharedMixByTrackId: new Map(),
   },

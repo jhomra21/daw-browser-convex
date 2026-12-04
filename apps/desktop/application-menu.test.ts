@@ -112,6 +112,7 @@ describe("native application menu", () => {
     const allItems = flatten(macTemplate)
     expect(allItems.find((item) => item.id === applicationMenuItemIds.metronome)?.type).toBe("checkbox")
     expect(allItems.find((item) => item.id === applicationMenuItemIds.follow)?.type).toBe("checkbox")
+    expect(allItems.find((item) => item.id === applicationMenuItemIds.mixer)).toMatchObject({ label: "Mixer", type: "checkbox" })
     expect(allItems.find((item) => item.id === applicationMenuItemIds.syncMix)?.type).toBe("checkbox")
     expect(allItems.filter((item) => item.type === "radio")).toHaveLength(5)
     expect(allItems.find((item) => item.role === "togglefullscreen")).toBeDefined()
@@ -158,6 +159,7 @@ describe("native application menu", () => {
       loopEnabled: false,
       gridEnabled: true,
       followEnabled: true,
+      mixerEnabled: true,
       syncMix: true,
       gridDenominator: 8,
     })
@@ -175,6 +177,7 @@ describe("native application menu", () => {
     expect(fake.items.get(applicationMenuItemIds.signIn)?.visible).toBe(false)
     expect(fake.items.get(applicationMenuItemIds.logout)?.visible).toBe(true)
     expect(fake.items.get(applicationMenuItemIds.metronome)?.checked).toBe(true)
+    expect(fake.items.get(applicationMenuItemIds.mixer)?.checked).toBe(true)
     expect(fake.items.get(applicationMenuItemIds.grid8)?.checked).toBe(true)
     expect([...fake.items.entries()].filter(([id, item]) => id.startsWith("daw-menu-grid-") && item.checked)).toHaveLength(1)
 
@@ -235,6 +238,7 @@ describe("native application menu", () => {
       loopEnabled: false,
       gridEnabled: false,
       followEnabled: false,
+      mixerEnabled: false,
       syncMix: false,
       gridDenominator: 4,
     }
@@ -284,6 +288,7 @@ describe("native application menu", () => {
       loopEnabled: true,
       gridEnabled: true,
       followEnabled: true,
+      mixerEnabled: false,
       syncMix: true,
       gridDenominator: 16,
     })
@@ -311,7 +316,7 @@ describe("native application menu", () => {
       ready: true, canExportArchive: false, canUndo: false, canRedo: false, canCut: false, canCopy: false,
       canPaste: false, canSelectAll: false, canDuplicateSelection: false, canSplitSelection: false, canDeleteSelection: false,
       editableFocused: false, signedIn: false, metronomeEnabled: false, loopEnabled: false, gridEnabled: false,
-      followEnabled: false, syncMix: false, gridDenominator: 4,
+      followEnabled: false, mixerEnabled: false, syncMix: false, gridDenominator: 4,
     }
 
     const send = handlers.get(applicationMenuStateChannel)

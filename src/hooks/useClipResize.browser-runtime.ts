@@ -69,6 +69,7 @@ const emptyMix = {
   writableTrackIds: new Set<string>(),
   localByTrackId: {},
   pendingSharedTrackVolumes: new Map(),
+  pendingSharedTrackPans: new Map(),
   pendingSharedTrackRouting: new Map(),
   pendingSharedMixByTrackId: new Map(),
 }

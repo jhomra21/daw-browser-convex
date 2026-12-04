@@ -7,6 +7,11 @@ type ProjectMember = {
   role: 'editor' | 'viewer'
 }
 
+type CloudProjectCreateRequest = {
+  projectId: string
+  name?: string
+}
+
 const projectPath = (projectId: string) => `/api/cloud-projects/${encodeURIComponent(projectId)}`
 
 const postJson = (url: string, body: JsonValueInput) => fetch(url, {
@@ -29,8 +34,14 @@ const readMembers = (value: JsonValueInput): ProjectMember[] | null => {
   })
 }
 
-export const createCloudProject = async (projectId: string): Promise<void> => {
-  if (!(await postJson('/api/cloud-projects', { projectId })).ok) throw new Error('Project create failed')
+export const createCloudProject = async (projectId: string, name?: string): Promise<void> => {
+  const body: CloudProjectCreateRequest = { projectId }
+
+  if (name !== undefined) body.name = name
+
+  if (!(await postJson('/api/cloud-projects', body)).ok) {
+    throw new Error('Project create failed')
+  }
 }
 
 export const deleteCloudProject = async (projectId: string): Promise<void> => {

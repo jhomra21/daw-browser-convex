@@ -1,10 +1,73 @@
 import { expect, test } from 'bun:test'
 
 import {
+  createProjectWithKind,
   deleteCurrentCloudProjectAccess,
   deleteCurrentLocalProjectAccess,
   leaveCloudProjectAccess,
 } from './useTimelineData'
+import { getNextUntitledProjectName } from '../lib/project-naming'
+
+const createProject = async (input: {
+  kind: 'local' | 'cloud'
+  name: string
+  currentProjectId: string
+}) => {
+  const calls: string[] = []
+
+  const projectId = await createProjectWithKind({
+    ...input,
+    ownerUserId: 'owner-1',
+    createLocal: async (name) => {
+      calls.push(`local:${name}`)
+
+      return 'project:local-created'
+    },
+    createCloud: async (id, name) => {
+      calls.push(`cloud:${id}:${name}`)
+    },
+    flushCurrentProject: async (id) => { calls.push(`flush:${id}`) },
+    loadLocalProjects: async () => { calls.push('reload-local') },
+    navigate: async (id) => { calls.push(`navigate:${id}`) },
+  })
+
+  return { calls, projectId }
+}
+
+test('creates a named cloud project from a local project', async () => {
+  const result = await createProject({
+    kind: 'cloud',
+    name: 'Cloud',
+    currentProjectId: 'project:local-current',
+  })
+
+  expect(result.projectId).not.toStartWith('project:')
+  expect(result.calls).toContain(`cloud:${result.projectId}:Cloud`)
+  expect(result.calls).toContain('flush:project:local-current')
+})
+
+test('creates a named local project from a cloud project', async () => {
+  const result = await createProject({
+    kind: 'local',
+    name: 'Local',
+    currentProjectId: 'cloud-current',
+  })
+
+  expect(result.projectId).toBe('project:local-created')
+  expect(result.calls).toContain('local:Local')
+})
+
+test('chooses the next untitled name across project kinds', () => {
+  const projects = [
+    { name: 'Untitled' },
+    { name: 'Untitled 3' },
+    { name: 'Cloud work' },
+  ]
+
+  const name = getNextUntitledProjectName(projects)
+
+  expect(name).toBe('Untitled 2')
+})
 
 test('settles recording before revoking cloud project membership', async () => {
   const events: string[] = []

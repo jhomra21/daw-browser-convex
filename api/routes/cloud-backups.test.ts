@@ -19,16 +19,23 @@ const user = {
 } satisfies Session['user']
 
 let storedManifest: ProjectManifest | undefined
+let createdCloudProject: { projectId: string; name?: string } | undefined
 
 mock.module('../project-access', () => ({
   requireAuthenticatedConvexForApi: async () => ({
     user,
     convex: {
-      query: async () => 'owner',
-      mutation: async (operation: { _name: string }, args: { manifest?: ProjectManifest }) => {
+      query: async () => false,
+      mutation: async (operation: { _name: string }, args: { manifest?: ProjectManifest; projectId?: string; name?: string }) => {
         void operation
 
         if (args.manifest) storedManifest = args.manifest
+
+        if (args.projectId) {
+          createdCloudProject = { projectId: args.projectId }
+
+          if (args.name !== undefined) createdCloudProject.name = args.name
+        }
 
         return {
           conflict: null,
@@ -92,6 +99,27 @@ const backup = async (manifest: ProjectManifest, includeAssetUpload: boolean) =>
     },
   } satisfies ApiBindings['Bindings'])
 }
+
+test('creates a cloud project with its requested name', async () => {
+  createdCloudProject = undefined
+  const application = new Hono<ApiBindings>()
+  application.use('*', async (context, next) => {
+    context.set('user', user)
+    await next()
+  })
+  registerCloudBackupRoutes(application)
+
+  const response = await application.request('https://control.example/api/cloud-projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectId: 'cloud-project-1', name: 'Cloud' }),
+  }, {
+    daw_audio_samples: { put: async () => undefined },
+  } satisfies ApiBindings['Bindings'])
+
+  expect(response.status).toBe(200)
+  expect(createdCloudProject).toEqual({ projectId: 'cloud-project-1', name: 'Cloud' })
+})
 
 test('accepts and stores a backup manifest with a newly uploaded asset', async () => {
   const manifest = createManifest({

@@ -61,7 +61,10 @@ const validateBackupAssetUploads = (form: FormData, manifest: ProjectManifest): 
 
 const cloudProjectCreateBodySchema = z.object({
   projectId: z.string(),
+  name: z.string().optional(),
 })
+
+type CloudProjectCreateBody = z.infer<typeof cloudProjectCreateBodySchema>
 
 const readPendingDeletedCloudKeys = (value: string | null, projectId: string) => {
   if (value === null) return []
@@ -84,6 +87,7 @@ const readPendingDeletedCloudKeys = (value: string | null, projectId: string) =>
 const ensureCloudProjectWritable = async (input: {
   convex: ApiConvexClient
   projectId: string
+  name?: string
 }) => {
   const canWrite = async () => {
     const role = await input.convex.query(convexApi.projectAccess.roleForUser, {
@@ -98,8 +102,12 @@ const ensureCloudProjectWritable = async (input: {
   }
 
   try {
+    const args: CloudProjectCreateBody = { projectId: input.projectId }
+
+    if (input.name !== undefined) args.name = input.name
+
     const result = await input.convex.mutation(convexApi.projects.createOwnedRoom, {
-      projectId: input.projectId,
+      ...args,
     })
 
     return { writable: true, created: result.status === 'created' }
@@ -165,6 +173,7 @@ export function registerCloudBackupRoutes(app: App) {
     const projectWrite = await ensureCloudProjectWritable({
       convex: access.convex,
       projectId: body.projectId,
+      name: body.name,
     })
 
     if (!projectWrite.writable) return c.json({ error: 'Forbidden' }, 403)

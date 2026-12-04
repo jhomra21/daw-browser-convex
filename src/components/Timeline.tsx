@@ -1673,8 +1673,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     latestRequest: dashboardProjectRequest,
   });
 
-  const createProjectFromDashboard = () => createDashboardProject({
-    create: createProject,
+  const createProjectFromDashboard = (request?: { kind: "local" | "cloud"; name: string }) => createDashboardProject({
+    create: () => createProject(request),
     closeDashboard: () => props.setDashboardParam(null),
     latestRequest: dashboardProjectRequest,
   });

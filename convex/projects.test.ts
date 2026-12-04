@@ -1,0 +1,39 @@
+import { expect, test } from "bun:test";
+import { convexTest } from "convex-test";
+
+import { api } from "./_generated/api";
+import schema from "./schema";
+
+const modules = {
+  "./_generated/api.ts": () => import("./_generated/api"),
+  "./projects.ts": () => import("./projects"),
+};
+
+test("creates an owned room without a name for existing callers", async () => {
+  const t = convexTest(schema, modules);
+
+  const result = await t.withIdentity({ subject: "owner-project-create" }).mutation(
+    api.projects.createOwnedRoom,
+    { projectId: "project-create-without-name" },
+  );
+
+  const project = await t.run(async (ctx) => (await ctx.db.query("projects").collect())
+    .find((row) => row.projectId === "project-create-without-name"));
+
+  expect(result).toEqual({ status: "created" });
+  expect(project?.name).toBe("Untitled");
+});
+
+test("stores the supplied owned room name", async () => {
+  const t = convexTest(schema, modules);
+
+  await t.withIdentity({ subject: "owner-named-project-create" }).mutation(
+    api.projects.createOwnedRoom,
+    { projectId: "project-create-with-name", name: "Cloud" },
+  );
+
+  const project = await t.run(async (ctx) => (await ctx.db.query("projects").collect())
+    .find((row) => row.projectId === "project-create-with-name"));
+
+  expect(project?.name).toBe("Cloud");
+});

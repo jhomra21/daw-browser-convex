@@ -210,6 +210,7 @@ describe('applyTrackFreezes', () => {
     tracks: [
       makeTrack('t1', [makeMidiClip('c1', 2, 4)], {
         volume: 0.3,
+        pan: -0.4,
         muted: true,
         soloed: true,
         outputTargetId: 'group-1',
@@ -228,6 +229,7 @@ describe('applyTrackFreezes', () => {
     },
     automationEnvelopes: [
       makeEnvelope('t1', 'volume'),
+      makeEnvelope('t1', 'pan'),
       makeEnvelope('t1', 'utility.gainDb'),
       makeEnvelope('t2', 'utility.gainDb'),
       makeEnvelope(undefined, 'volume'),
@@ -246,6 +248,7 @@ describe('applyTrackFreezes', () => {
       id: 't1',
       kind: 'audio',
       volume: 0.3,
+      pan: -0.4,
       muted: true,
       soloed: true,
       outputTargetId: 'group-1',
@@ -263,11 +266,12 @@ describe('applyTrackFreezes', () => {
     expect(result.processors.map((processor) => processor.instanceId)).toEqual(['vst-2'])
   })
 
-  it('keeps volume automation and drops other automation of the frozen track', () => {
+  it('keeps volume and pan automation and drops other automation of the frozen track', () => {
     const result = applyTrackFreezes(input())
 
     expect(result.automationEnvelopes.map((envelope) => envelope.id)).toEqual([
       'env-t1-volume',
+      'env-t1-pan',
       'env-t2-utility.gainDb',
       'env-master-volume',
     ])

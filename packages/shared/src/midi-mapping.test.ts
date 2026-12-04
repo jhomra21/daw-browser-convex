@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import {
   compileMidiMappingSourceIndex,
+  midiMappingDescriptor,
   midiMappingInputRatio,
   midiMappingOutputRatio,
 } from './midi-mapping'
@@ -31,4 +32,8 @@ test('normalizes pitch bend and supports inverted output ranges', () => {
   expect(midiMappingInputRatio({ kind: 'pitch-bend', value: -1 })).toBe(0)
   expect(midiMappingInputRatio({ kind: 'pitch-bend', value: 1 })).toBe(1)
   expect(midiMappingOutputRatio(mappings[0], 0.25)).toBe(0.75)
+})
+
+test('a track pan is a mappable mixer parameter', () => {
+  expect(midiMappingDescriptor({ trackId: 't', parameterId: 'pan' })).toMatchObject({ id: 'pan', min: -1, max: 1, defaultValue: 0 })
 })

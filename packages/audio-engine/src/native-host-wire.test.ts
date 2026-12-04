@@ -687,3 +687,25 @@ test("serializes expression events as kinds 6 to 9, for the instrument with note
   expect(() => serializeNativeInstrumentEvents(1, [event("mod-wheel", 0, -0.5)])).toThrow()
   expect(() => serializeNativeInstrumentEvents(1, [{ ...event("pitch-bend", 0, 0), type: "note-on" }])).toThrow()
 })
+
+test("carries mixer pan in the native graph node record unchanged", () => {
+  const graph = (pan: number): AudioCoreGraphSnapshot => ({
+    version: audioCoreContractVersion,
+    revision: 1,
+    contractHash: "contract",
+    masterNodeId: "master",
+    assets: [],
+    nodes: [
+      { id: "track", kind: "mixer", inputLayout: "stereo", outputLayout: "stereo", latencyFrames: 0, processorOrder: [], mixer: { instanceId: 5, gain: 1, pan, muted: false, soloed: false, parameterTargets: [] } },
+      { id: "master", kind: "master", inputLayout: "stereo", outputLayout: "stereo", processorOrder: [], latencyFrames: 0 },
+    ],
+    edges: [],
+  })
+
+  const centre = serializeNativeGraph(graph(0))
+  const panned = serializeNativeGraph(graph(-0.5))
+  const changed = Array.from(panned.keys()).filter((index) => panned[index] !== centre[index])
+
+  expect(changed.length).toBe(1)
+  expect(new DataView(panned.buffer).getFloat32(changed[0] - 3, true)).toBe(-0.5)
+})

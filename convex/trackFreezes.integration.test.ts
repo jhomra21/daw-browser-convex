@@ -217,6 +217,10 @@ test("mixer-edits-pass: volume, mix, routing, volume automation and names are no
     projectId, targetKind: "track", trackId: audio, parameterId: "volume", enabled: true,
     points: [{ id: "v1", timeSec: 0, value: 0.5, interpolation: "linear" }], updatedAt: 3,
   }));
+  await expectAccepted("mixer-edits-pass", "automation.serverSetEnvelope pan", () => user.mutation(api.automation.serverSetEnvelope, {
+    projectId, targetKind: "track", trackId: audio, parameterId: "pan", enabled: true,
+    points: [{ id: "p1", timeSec: 0, value: -0.5, interpolation: "linear" }], updatedAt: 3,
+  }));
   await expectAccepted("mixer-edits-pass", "tracks.setName", () => user.mutation(api.tracks.setName, { trackId: audio, name: "Renamed" }));
   await expectAccepted("mixer-edits-pass", "tracks.serverSetColor", () => user.mutation(api.tracks.serverSetColor, { trackId: audio, color: "#aa3300" }));
   await expectAccepted("mixer-edits-pass", "sidechain sourced from a frozen track", () => user.mutation(api.tracks.serverSetSidechainRoute, {

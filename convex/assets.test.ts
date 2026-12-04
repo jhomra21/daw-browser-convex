@@ -45,6 +45,17 @@ const begin = (t: Awaited<ReturnType<typeof setup>>, idempotencyKey = "asset-key
   })
 );
 
+test("a freeze render asset still resolves its content locator for frozen playback", async () => {
+  const t = await setup();
+  await t.run((ctx) => ctx.db.insert("samples", {
+    projectId, assetKey: "freeze-render", sourceKind: "freeze", name: "Freeze.wav", mimeType: "audio/wav", sizeBytes: 12,
+    contentSha256: digest, r2Key: "r2/freeze-render", ownerUserId: owner, createdAt: 1, updatedAt: 1, duration: 5.8, sampleRate: 48_000, channelCount: 2,
+  }));
+
+  expect(await t.withIdentity({ subject: owner }).query(api.assets.getContentLocator, { projectId, assetKey: "freeze-render" }))
+    .toEqual({ r2Key: "r2/freeze-render", mimeType: "audio/wav", name: "Freeze.wav" });
+});
+
 test("asset receipts replay deterministically and finalize exactly once", async () => {
   const t = await setup();
   const first = await begin(t);

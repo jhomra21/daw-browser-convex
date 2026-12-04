@@ -16,6 +16,8 @@ import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-t
 
 type SampleRow = FunctionReturnType<typeof convexApi.samples.listByRoom>[number]
 
+type SampleInventoryRow = Pick<SampleRow, 'assetKey' | 'sourceKind' | 'url' | 'name' | 'duration' | 'sampleRate' | 'channelCount' | 'ownerUserId' | 'createdAt' | 'folderId'>
+
 type AssetFolderRow = FunctionReturnType<typeof convexApi.assetFolders.listByProject>[number]
 
 type ClipRow = FunctionReturnType<typeof convexApi.clips.listByRoom>[number]
@@ -190,7 +192,7 @@ function isAudioSourceMetadataMapEqual(
   return true
 }
 
-const buildProjectSampleInventoryItem = (item: SampleRow): ProjectSampleInventoryItem => {
+const buildProjectSampleInventoryItem = (item: SampleInventoryRow): ProjectSampleInventoryItem => {
   const sourceKind = readAudioSourceKind(item.sourceKind)
   const durationSec = readFiniteNumber(item.duration)
   const sampleRate = readFiniteNumber(item.sampleRate)
@@ -222,6 +224,12 @@ const buildProjectSampleInventoryItem = (item: SampleRow): ProjectSampleInventor
     folderId: readString(item.folderId),
   }
 }
+
+// A freeze render is internal audio of its track, not a sample the user browses. Frozen playback reads it by asset key
+// through the content locator, never through this inventory.
+export const buildProjectSampleInventory = (rows: readonly SampleInventoryRow[]): ProjectSampleInventoryItem[] => (
+  rows.flatMap((row) => row.sourceKind === 'freeze' ? [] : [buildProjectSampleInventoryItem(row)])
+)
 
 const buildProjectSampleUsage = (clip: ClipRow): ProjectSampleUsage | null => {
   const sourceKind = readAudioSourceKind(clip.sourceKind)
@@ -622,7 +630,7 @@ export function useProjectSamples(options: UseProjectSamplesArgs): UseProjectSam
 
     if (!Array.isArray(clipsData)) return []
 
-    const invList: ProjectSampleInventoryItem[] = inventoryData.map(buildProjectSampleInventoryItem)
+    const invList: ProjectSampleInventoryItem[] = buildProjectSampleInventory(inventoryData)
 
     const clipList: ProjectSampleUsage[] = []
 

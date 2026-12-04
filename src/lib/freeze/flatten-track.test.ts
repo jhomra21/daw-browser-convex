@@ -5,7 +5,7 @@ import { deriveFrozenTrackClips, freezeTailClipId } from './apply-track-freezes'
 import { flattenRefusal, flattenRefusalMessage, flattenTrackClips } from './flatten-track'
 import { makeFreeze, makeMidiClip, makeTrack, RENDERED_BPM } from './freeze-test-fixtures'
 
-const withoutWarp = (clips: Clip[]) => clips.map((clip) => ({ ...clip, audioWarp: undefined }))
+const withoutFlattenedNameOrWarp = (clips: Clip[]) => clips.map((clip) => ({ ...clip, name: undefined, audioWarp: undefined }))
 
 const track = (clips = [makeMidiClip('c1', 2, 4)]) => makeTrack('t1', clips)
 
@@ -14,12 +14,21 @@ describe('flattened clips', () => {
     const flattened = flattenTrackClips(track(), makeFreeze(), RENDERED_BPM)
     const played = deriveFrozenTrackClips(track(), makeFreeze(), RENDERED_BPM)
 
-    expect(withoutWarp(flattened)).toEqual(withoutWarp(played))
+    expect(withoutFlattenedNameOrWarp(flattened)).toEqual(withoutFlattenedNameOrWarp(played))
     expect(flattened.map((clip) => clip.id)).toEqual(['c1', freezeTailClipId('c1')])
   })
 
   it('match frozen playback at another tempo', () => {
-    expect(flattenTrackClips(track(), makeFreeze(), 90)).toEqual(deriveFrozenTrackClips(track(), makeFreeze(), 90))
+    const flattened = flattenTrackClips(track(), makeFreeze(), 90)
+    const played = deriveFrozenTrackClips(track(), makeFreeze(), 90)
+
+    expect(withoutFlattenedNameOrWarp(flattened)).toEqual(withoutFlattenedNameOrWarp(played))
+  })
+
+  it('name body and tail clips after the track', () => {
+    const source = makeTrack('t1', [makeMidiClip('c1', 2, 4)], { name: 'Bass' })
+
+    expect(flattenTrackClips(source, makeFreeze(), RENDERED_BPM).map((clip) => clip.name)).toEqual(['Bass (Flattened)', 'Bass (Flattened)'])
   })
 
   it('keep stretch on at every tempo, with the freeze tempo as their source tempo', () => {

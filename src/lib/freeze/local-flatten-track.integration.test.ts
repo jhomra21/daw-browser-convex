@@ -159,6 +159,7 @@ test('replaces clips with the frozen playback clips and removes every device, ke
   expect(byStart(flattened?.clips ?? []).map((clip) => ({ startSec: clip.startSec, duration: clip.duration, bufferOffsetSec: clip.bufferOffsetSec, sourceAssetKey: clip.sourceAssetKey, midi: clip.midi, audioWarp: clip.audioWarp?.sourceBpm })))
     .toEqual(byStart(played).map((clip) => ({ startSec: clip.startSec, duration: clip.duration, bufferOffsetSec: clip.bufferOffsetSec, sourceAssetKey: clip.sourceAssetKey, midi: undefined, audioWarp: clip.audioWarp?.sourceBpm })))
   expect(flattened?.clips).toHaveLength(4)
+  expect(flattened?.clips.every((clip) => clip.name === 'Keys (Flattened)')).toBe(true)
 
   // The freeze file is an ordinary clip source now.
   const db = await openLocalProjectDb(seeded.projectId)

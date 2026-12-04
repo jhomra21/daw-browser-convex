@@ -189,6 +189,44 @@ test("STEP5 B30 portable twenty live edits without rebuild", async () => {
   } finally { controller.dispose(); }
 });
 
+// A stopped edit can be in flight when its session is retired; the session rejects it as disposed. That is the stale case, not a
+// bridge error the user is shown: the edit is saved and the next session compiles it.
+test("a live processor send rejected by a session retired while it was in flight answers stale", async () => {
+  const calls: string[] = [];
+  const sent = Promise.withResolvers<void>();
+  const base = compilation();
+  const initial: UtilityParamsEnvelope = { version: 1, state: createDefaultUtilityParams() };
+  const instances: AudioEffectRuntimeInstance[] = [{ id: "utility-retired", kind: "utility", params: initial }];
+  const fx = { ...base.snapshot.mixer.fx, masterFxInstances: instances };
+
+  const snapshot = { ...base.snapshot, mixer: { ...base.snapshot.mixer, fx,
+    graph: resolveLiveMixerGraph([track], fx.trackFx, { masterFxInstances: instances }) } };
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async () => ({ supported: true, snapshot }),
+    getAudioContext: () => context, select: async () => selected,
+    backend: { createPlaybackSession: async () => ({
+      ...createSession(calls, async () => {}),
+      queueProcessorEvents: () => sent.promise,
+    }) },
+  });
+
+  try {
+    expect(await controller.start(snapshot.transport)).toBe("started");
+    const next: UtilityParamsEnvelope = { version: 1, state: { ...initial.state, gainDb: -2 } };
+    const edit = createProcessorEditRegistry(() => 120).allocate({ targetId: "master", instanceId: "utility-retired", effect: "master-utility", from: initial, to: next });
+
+    if (!edit) throw new Error("Missing portable edit");
+
+    const flushed = controller.liveProcessorControl.flush({ instanceId: "utility-retired",
+      values: Object.entries(edit.content.values ?? {}).map(([parameterId, value]) => ({ parameterId, value })), edit });
+
+    controller.dispose();
+    sent.reject(new Error("Portable playback session was disposed."));
+    expect(await flushed).toMatchObject({ accepted: false, reason: "stale" });
+  } finally { controller.dispose(); }
+});
+
 const compilation = () => {
   const mixer = resolveLiveMixerGraph([track], {})
 
@@ -3632,7 +3670,7 @@ test('W-E3-D6 a seek that keeps failing is a logged defect and the transport-fau
 
     expect({ attempts, prepared: f.controller.isPrepared(), faults: f.faults, disposed: f.calls.includes('dispose'),
       warned: warn.mock.calls.length, defects: error.mock.calls.length })
-      .toEqual({ attempts: 9, prepared: false, faults: ['Portable playback install-schedule was rejected.'], disposed: true, warned: 8, defects: 1 })
+      .toEqual({ attempts: 9, prepared: false, faults: ['Portable playback install-schedule was rejected.'], disposed: true, warned: 9, defects: 1 })
   } finally { warn.mockRestore(); error.mockRestore(); f.controller.dispose() }
 })
 

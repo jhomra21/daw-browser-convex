@@ -221,15 +221,35 @@ const prepareRuntime = async (
       if (cancelled()) throw new Error("Portable browser playback startup was cancelled.")
 
       if (sessionFault.error) throw sessionFault.error
-      playbackSession.onTransportPosition?.((position) => {
-        if (
-          playback.active !== playbackSession
-          // The live epoch: a locate moves it on this session, and the replacement of a refresh is gated by `active`.
-          || position.epoch !== playback.epoch
-          || position.sequence <= playback.positionSequence
-        ) return
+      const warnedPositionFilters = new Set<string>()
 
-        if (position.frame < playback.positionFrame && position.running) return
+      playbackSession.onTransportPosition?.((position) => {
+        const filter = playback.active !== playbackSession
+          ? "session"
+          : position.epoch !== playback.epoch
+            ? "epoch"
+            : position.sequence <= playback.positionSequence
+              ? "sequence"
+              : position.frame < playback.positionFrame && position.running
+                ? "frame"
+                : undefined
+
+        if (filter) {
+          const warningKey = `${playback.epoch}:${filter}`
+
+          // A retired session's or a repeated report is routine; an epoch or frame drop can leave the playhead standing still.
+          if ((filter === "epoch" || filter === "frame") && !warnedPositionFilters.has(warningKey)) {
+            warnedPositionFilters.add(warningKey)
+            console.warn("[portable-playback] dropped transport-position", {
+              filter,
+              report: { epoch: position.epoch, sequence: position.sequence, frame: position.frame },
+              playback: { epoch: playback.epoch, sequence: playback.positionSequence, frame: playback.positionFrame },
+            })
+          }
+
+          return
+        }
+
         playback.positionSequence = position.sequence
         playback.positionFrame = position.frame
         void releaseExpiredPreparations(playbackSession, position.frame).catch(() => undefined)

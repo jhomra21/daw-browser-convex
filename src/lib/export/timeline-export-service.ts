@@ -125,7 +125,8 @@ const traceExportPreparation = async <Value>(
       traceId,
       stage,
       elapsedMs: Math.round(performance.now() - startedAt),
-      error: error instanceof Error ? error.message : "Unknown export preparation failure.",
+      error: error instanceof Error ? error.message : String(error),
+      cause: error,
     })
     throw error
   }

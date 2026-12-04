@@ -105,14 +105,18 @@ const queueLiveProcessorControl = async (
 
         return { accepted: true, sequence, appliedSequence: sequence }
       } catch (error) {
-        return { accepted: false, reason: "bridge-error", error: String(error) }
+        return playback.active !== session
+          ? { accepted: false, reason: "stale" }
+          : { accepted: false, reason: "bridge-error", error: error instanceof Error ? error.message : String(error) }
       } finally {
         playback.liveInstrumentSends.delete(settled.promise)
         settled.resolve()
       }
     }
 
-    if (!playback.active.queueProcessorEvents) return { accepted: false, reason: "unsupported" }
+    const session = playback.active
+
+    if (!session.queueProcessorEvents) return { accepted: false, reason: "unsupported" }
     const processor = mixerTargetOfLiveInstance(request.instanceId) === undefined ? resolveGraphProcessor(playback.activeGraph, request.instanceId) : undefined
     const live = resolveLiveParameterTarget(playback.activeGraph, request.instanceId)
 
@@ -153,16 +157,20 @@ const queueLiveProcessorControl = async (
     playback.nextLiveProcessorSequence = sequence
 
     try {
-      await playback.active.queueProcessorEvents(
+      await session.queueProcessorEvents(
         playback.activeRevision,
         playback.epoch,
         sequence,
         events.flatMap((event) => event === undefined ? [] : [event]),
       )
 
+      if (playback.active !== session) return { accepted: false, reason: "stale" }
+
       return { accepted: true, sequence, appliedSequence: sequence }
     } catch (error) {
-      return { accepted: false, reason: "bridge-error", error: error instanceof Error ? error.message : String(error) }
+      return playback.active !== session
+        ? { accepted: false, reason: "stale" }
+        : { accepted: false, reason: "bridge-error", error: error instanceof Error ? error.message : String(error) }
     }
   }
 
@@ -174,7 +182,9 @@ const liveProcessorControl: LiveProcessorControl = {
 
       if (revision !== playback.activeRevision || transportEpoch !== playback.epoch) return { accepted: false, reason: "stale" }
 
-      if (!playback.active || !playback.active.reenableProcessorAutomation) return { accepted: false, reason: "unsupported" }
+      const session = playback.active
+
+      if (!session?.reenableProcessorAutomation) return { accepted: false, reason: "unsupported" }
       const live = playback.activeGraph === undefined ? undefined : resolveLiveParameterTarget(playback.activeGraph, instanceId)
 
       if (!live || parameterIds.some((parameterId) => !live.parameterTargets.has(parameterId))) {
@@ -187,11 +197,15 @@ const liveProcessorControl: LiveProcessorControl = {
       const sequence = ++playback.nextLiveProcessorSequence
 
       try {
-        await playback.active.reenableProcessorAutomation(revision, transportEpoch, live.instanceId, targets)
+        await session.reenableProcessorAutomation(revision, transportEpoch, live.instanceId, targets)
+
+        if (playback.active !== session) return { accepted: false, reason: "stale" }
 
         return { accepted: true, sequence, appliedSequence: sequence }
       } catch (error) {
-        return { accepted: false, reason: "bridge-error", error: error instanceof Error ? error.message : String(error) }
+        return playback.active !== session
+          ? { accepted: false, reason: "stale" }
+          : { accepted: false, reason: "bridge-error", error: error instanceof Error ? error.message : String(error) }
       }
     },
   }

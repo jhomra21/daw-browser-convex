@@ -187,7 +187,13 @@ export const trackIdsWithHeldExternalLanes = (
 
 const staticDescriptors: AutomationParameterDescriptor[] = [
   { id: 'volume', label: 'Volume', group: 'Mixer', device: 'Mixer', owner: 'mixer', targetKinds: ['track', 'master'], min: 0, max: 2, defaultValue: 1, scale: 'linear', unit: 'percent' },
+  { id: 'pan', label: 'Pan', group: 'Mixer', device: 'Mixer', owner: 'mixer', targetKinds: ['track'], min: -1, max: 1, defaultValue: 0, scale: 'linear' },
 ]
+
+const mixerCoreParameterIds: ReadonlyMap<string, string> = new Map([['volume', 'mixer.gain'], ['pan', 'mixer.pan']])
+
+/** The audio core's mixer parameter a mixer-owned lane drives; undefined for any other lane. */
+export const mixerCoreParameterId = (parameterId: string): string | undefined => mixerCoreParameterIds.get(parameterId)
 
 const effectDescriptors: AutomationParameterDescriptor[] = [
   { id: 'utility.gainDb', label: 'Utility Gain', group: 'Audio Effects', device: 'Utility', owner: 'utility', targetKinds: ['track', 'master'], min: UTILITY_GAIN_DB_MIN, max: UTILITY_GAIN_DB_MAX, defaultValue: 0, scale: 'linear', unit: 'db' },
@@ -587,6 +593,9 @@ export const isAutomationParameterSupportedForTarget = (
   parameterId: string,
   targetKind: AutomationTargetKind,
 ) => getAutomationParameterDescriptor(parameterId)?.targetKinds.includes(targetKind) ?? false
+
+/** Mixer-owned lanes (volume, pan) stay live over a frozen track; every other lane belongs to a device. */
+export const isMixerAutomationParameter = (parameterId: string): boolean => getAutomationParameterDescriptor(parameterId)?.owner === 'mixer'
 
 export const isAutomationParameterOwnedByTarget = (
   parameterId: string,

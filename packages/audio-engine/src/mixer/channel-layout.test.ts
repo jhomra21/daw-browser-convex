@@ -17,6 +17,7 @@ import type { MixerTrackFx } from './types'
 const channel = (id: string, role: MixerChannel['role'] = 'track'): MixerChannel => ({
   id,
   name: id,
+  pan: 0,
   role,
   volume: 1,
   muted: false,

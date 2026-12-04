@@ -35,5 +35,5 @@ test('normalizes pitch bend and supports inverted output ranges', () => {
 })
 
 test('a track pan is a mappable mixer parameter', () => {
-  expect(midiMappingDescriptor({ trackId: 't', parameterId: 'pan' })).toMatchObject({ id: 'pan', min: -1, max: 1, defaultValue: 0 })
+  expect(midiMappingDescriptor({ parameterId: 'pan' })).toMatchObject({ id: 'pan', min: -1, max: 1, defaultValue: 0 })
 })

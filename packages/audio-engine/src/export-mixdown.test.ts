@@ -25,6 +25,7 @@ const channel = (
   channel: {
     id,
     name: id,
+    pan: 0,
     role: options.role ?? 'track',
     volume: 1,
     muted: false,

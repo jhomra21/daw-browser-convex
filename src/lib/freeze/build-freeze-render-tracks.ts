@@ -1,7 +1,7 @@
 import type { ExportSampleRate } from '~/lib/export/export-settings'
 import type { ExportNormalization, ExportTailPolicy, WavEncodingSettings } from '@daw-browser/audio-engine/export-fidelity'
 import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
-import type { AutomationEnvelope } from '@daw-browser/shared'
+import { isMixerAutomationParameter, type AutomationEnvelope } from '@daw-browser/shared'
 import type { ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
 
 export const FREEZE_RENDER_SETTINGS = {
@@ -34,7 +34,7 @@ export const buildFreezeRenderTracks = <Buffer>(input: {
   const targetFx = fx.trackFx?.[track.id]
 
   return {
-    tracks: [{ ...rest, volume: 1, muted: false, soloed: false, sends: [] }] satisfies Track<Buffer>[],
+    tracks: [{ ...rest, volume: 1, pan: 0, muted: false, soloed: false, sends: [] }] satisfies Track<Buffer>[],
     fx: {
       ...fx,
       masterFxInstances: [],
@@ -42,7 +42,7 @@ export const buildFreezeRenderTracks = <Buffer>(input: {
       trackFx: targetFx ? { [track.id]: targetFx } : {},
     } satisfies ExportFx,
     automationEnvelopes: input.automationEnvelopes.filter((envelope) => (
-      envelope.target.kind === 'track' && envelope.target.trackId === track.id && envelope.parameterId !== 'volume'
+      envelope.target.kind === 'track' && envelope.target.trackId === track.id && !isMixerAutomationParameter(envelope.parameterId)
     )),
     sidechainRoutes: input.sidechainRoutes.filter((route) => route.sourceTrackId === track.id),
   }

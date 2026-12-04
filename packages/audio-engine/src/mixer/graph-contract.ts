@@ -130,11 +130,12 @@ const eqBandParameterTarget = (bandIndex: number, propertyOffset: number) => (
 const toPortableMixerState = (
   id: string,
   gain: number,
+  pan: number,
   muted: boolean,
 ): AudioCoreMixerState => ({
   instanceId: processorInstanceId(`mixer:${id}`),
   gain,
-  pan: 0,
+  pan,
   muted,
   // Static solo topology is already resolved by resolveMixerGraph.outputGain
   // and active sends. Only explicit mixer.solo automation may affect playback.
@@ -632,7 +633,7 @@ export const createPortableGraphSnapshot = ({
       externalLatencyFrames: externalLatencyFrames.has(entry.channel.id) ? externalLatencyFrames.get(entry.channel.id) ?? 0 : undefined,
       latencyFrames: getEffectChainTiming(entry.fx?.instances ?? [], sampleRate, bpm).latencyFrames,
       instrument: includeInstruments && entry.channel.kind === 'instrument' && entry.fx?.instrument ? toPortableInstrument(entry.fx.instrument) : undefined,
-      mixer: toPortableMixerState(entry.channel.id, entry.gain, !!entry.channel.muted),
+      mixer: toPortableMixerState(entry.channel.id, entry.gain, entry.channel.pan, !!entry.channel.muted),
     }
   })
 
@@ -709,7 +710,7 @@ export const createPortableGraphSnapshot = ({
         outputLayout: graph.master.outputLayout,
         processorOrder: graph.master.instances.map((instance) => toPortableProcessor(instance, sampleRate, bpm)),
         latencyFrames: getEffectChainTiming(graph.master.instances, sampleRate, bpm).latencyFrames,
-        mixer: toPortableMixerState(MASTER_ROUTE_TARGET, graph.master.volume, false),
+        mixer: toPortableMixerState(MASTER_ROUTE_TARGET, graph.master.volume, 0, false),
       },
     ],
     edges,

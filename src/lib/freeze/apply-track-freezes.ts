@@ -1,5 +1,5 @@
 import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
-import type { AutomationEnvelope } from '@daw-browser/shared'
+import { isMixerAutomationParameter, type AutomationEnvelope } from '@daw-browser/shared'
 import { trackFreezeClipKey, type TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { AudioWarp, Clip, ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
 
@@ -203,7 +203,7 @@ export const applyTrackFreezes = <Processor extends { targetId: string }, TTrack
       ? { ...input.fx, trackFx: Object.fromEntries(Object.entries(trackFx).filter(([trackId]) => !frozenIds.has(trackId))) }
       : input.fx,
     automationEnvelopes: input.automationEnvelopes.filter((envelope) => (
-      envelope.target.kind !== 'track' || !frozenIds.has(envelope.target.trackId) || envelope.parameterId === 'volume'
+      envelope.target.kind !== 'track' || !frozenIds.has(envelope.target.trackId) || isMixerAutomationParameter(envelope.parameterId)
     )),
     sidechainRoutes: input.sidechainRoutes.filter((route) => !frozenIds.has(route.targetTrackId)),
     processors: input.processors.filter((processor) => !frozenIds.has(processor.targetId)),

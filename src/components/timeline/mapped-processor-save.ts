@@ -29,6 +29,10 @@ const ownedBy = (row: ProjectSnapshotV2['processors'][number], target: ProjectMi
 // The action that holds a built-in processor's current parameters with the one a controller moved, or undefined when the
 // processor the mapping names is gone or keeps no such parameter.
 const mappedProcessorAction = (snapshot: ProjectSnapshotV2, { target, value }: MappedValue): ControlActionV1 | undefined => {
+  if (target.parameterId === 'pan') {
+    return 'trackId' in target ? { kind: 'track.mix.set', track: { source: 'persisted', id: target.trackId }, pan: value } : undefined
+  }
+
   const owner = instrumentLaneOwner(target.parameterId)
 
   if (owner) {

@@ -5,6 +5,7 @@ import {
   createAutomationTarget,
   getAutomationParameterDescriptor,
   midiMappingOutputRatio,
+  mixerCoreParameterId,
   parseExternalAutomationParameterId,
   type AutomationParameterDescriptor,
   type ProjectMidiMapping,
@@ -44,8 +45,10 @@ export const resolveMappedParameter = (target: ProjectMidiMapping['target']): Ma
   }
 
   if (descriptor.owner === 'mixer') {
-    return descriptor.id === 'volume' && target.processorInstanceId === undefined
-      ? { instanceId: mixerLiveInstanceId('master' in target ? 'master' : target.trackId), parameterId: 'mixer.gain', descriptor, toLive: unchanged }
+    const parameterId = mixerCoreParameterId(descriptor.id)
+
+    return parameterId && target.processorInstanceId === undefined && descriptor.targetKinds.includes('master' in target ? 'master' : 'track')
+      ? { instanceId: mixerLiveInstanceId('master' in target ? 'master' : target.trackId), parameterId, descriptor, toLive: unchanged }
       : undefined
   }
 

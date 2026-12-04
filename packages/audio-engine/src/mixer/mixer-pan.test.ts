@@ -19,7 +19,7 @@ test('a track, group and return carry their pan into the portable graph; the mas
   const snapshot = createPortableGraphSnapshot({ graph: resolved(), revision: 1, sampleRate: 48_000 })
   const pan = (id: string) => snapshot.nodes.find((node) => node.id === id)?.mixer?.pan
 
-  expect({ audio: pan('audio'), group: pan('group'), return: pan('return'), centred: pan('centred'), master: pan('master') })
+  expect({ audio: pan('audio'), group: pan('group'), return: pan('return'), centred: pan('centred'), master: pan(snapshot.masterNodeId) })
     .toEqual({ audio: -0.5, group: 0.25, return: 1, centred: 0, master: 0 })
 })
 
@@ -27,6 +27,7 @@ test('the portable session compiler carries pan in each channel mixer state', ()
   const compilation = compilePortableSessionInput({
     mixer: resolved(),
     fx: { masterFxInstances: [], trackFx: {} },
+    automationEnvelopes: [],
   })
 
   expect(compilation.mixers.map((mixer) => mixer.pan)).toEqual([-0.5, 0.25, 1, 0])

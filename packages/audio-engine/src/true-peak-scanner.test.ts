@@ -88,7 +88,7 @@ describe('reachable limiter ceiling', () => {
       instances?: ReturnType<typeof limiter>[]
     } = {},
   ): ResolvedMixerGraph['channels'][number] => ({
-    channel: { id, name: id, role: 'track', volume: 1, muted: false, soloed: false, sends: options.sends ?? [] },
+    channel: { id, name: id, role: 'track', volume: 1, pan: 0, muted: false, soloed: false, sends: options.sends ?? [] },
     gain: 1,
     outputGain: options.outputGain ?? 1,
     outputTargetId: options.outputTargetId,

@@ -1,3 +1,4 @@
+import { getAutomationParameterDescriptor, mixerCoreParameterId } from "@daw-browser/shared"
 import type { EffectTimingInput } from "@daw-browser/audio-engine/effects/timing"
 import type { AudioCoreGraphSnapshot, AudioCoreInstrumentState } from "@daw-browser/audio-core-contract"
 import { resolveGraphProcessor } from "@daw-browser/audio-engine/mixer/resolve-graph-processor"
@@ -162,8 +163,10 @@ export const liveParameterOfLane = (
 ) => {
   if (target.effectInstanceId) return { instanceId: target.effectInstanceId, parameterId }
 
-  return parameterId === "volume"
-    ? { instanceId: mixerLiveInstanceId(target.kind === "master" ? "master" : target.trackId ?? ""), parameterId: "mixer.gain" }
+  const mixerParameterId = mixerCoreParameterId(parameterId);
+
+  return mixerParameterId && getAutomationParameterDescriptor(parameterId)?.targetKinds.includes(target.kind)
+    ? { instanceId: mixerLiveInstanceId(target.kind === "master" ? "master" : target.trackId ?? ""), parameterId: mixerParameterId }
     : undefined
 }
 

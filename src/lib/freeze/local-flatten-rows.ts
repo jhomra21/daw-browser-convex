@@ -1,4 +1,4 @@
-import { isLocalProjectAssetKey, normalizeAudioWarp } from '@daw-browser/shared'
+import { isLocalProjectAssetKey, isMixerAutomationParameter, normalizeAudioWarp } from '@daw-browser/shared'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { Clip } from '@daw-browser/timeline-core/types'
 import { externalPluginEntityKind } from '@daw-browser/external-plugins'
@@ -61,7 +61,7 @@ const isDeviceAutomationOfTrack = (row: LocalProjectEntityRow, trackId: string) 
   && isLocalProjectStoredObject(row.value.target)
   && row.value.target.kind === 'track'
   && row.value.target.trackId === trackId
-  && row.value.parameterId !== 'volume'
+  && !isMixerAutomationParameter(String(row.value.parameterId))
 )
 
 const isSidechainIntoTrack = (row: LocalProjectEntityRow, trackId: string) => isLocalProjectStoredObject(row.value) && row.value.targetTrackId === trackId

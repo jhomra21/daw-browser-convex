@@ -3,6 +3,7 @@ import { MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarShor
 import { NativeMenuTrigger } from "../toolbar-context";
 import type { TransportControlsProps } from "~/hooks/transport-types";
 import { runUserCommand } from "~/hooks/user-commands";
+import { redoShortcutKeys } from "~/components/dashboard/shortcut-registry";
 import { nativeMenuItemClass } from "./menu-action-types";
 
 export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) => {
@@ -19,7 +20,7 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
         </MenubarItem>
         <MenubarItem class={nativeMenuItemClass} onSelect={edit().onRedo}>
           <span>Redo</span>
-          <MenubarShortcut>Ctrl/Cmd + Y</MenubarShortcut>
+          <MenubarShortcut>{redoShortcutKeys()}</MenubarShortcut>
         </MenubarItem>
         <MenubarSeparator />
         <MenubarItem

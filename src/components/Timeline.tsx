@@ -13,7 +13,7 @@ import type { Clip, ExternalSidechainRoute, Track } from "@daw-browser/timeline-
 import type { ExternalProcessor } from "@daw-browser/external-plugins";
 import { clipFadesEqual, type ClipFades } from "@daw-browser/timeline-core/clip-fades";
 import { getAudioEngine } from "~/lib/audio-engine-singleton";
-import { TIMELINE_HEADER_HEIGHT, timelineDurationSec } from "~/lib/timeline-utils";
+import { TIMELINE_HEADER_HEIGHT, timelineContentEndSec, timelineDurationSec } from "~/lib/timeline-utils";
 import { useTimelineViewport } from "~/hooks/useTimelineViewport";
 import { useTimelineKeyboard } from "~/hooks/useTimelineKeyboard";
 import { createTimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
@@ -1774,6 +1774,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     onToggleFollow: toggleFollow,
     onToggleLoop: toggleLoopSafely,
     onLocateStart: () => locatePlayhead(0),
+    onLocateEnd: () => locatePlayhead(timelineContentEndSec(renderTracks())),
     onNudgeClips: keepNudgedClipFocus(clipDrag.nudgeSelection),
     onNavigateClips: navigateClips,
     executeExtensionShortcut: timelineExtensionHost.shortcuts.execute,

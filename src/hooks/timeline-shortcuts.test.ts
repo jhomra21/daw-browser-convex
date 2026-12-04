@@ -63,6 +63,7 @@ const press = (chord: Chord, options: PressOptions = {}) => {
       onToggleFollow: record("follow"),
       onToggleLoop: record("loop"),
       onLocateStart: record("locate-start"),
+      onLocateEnd: record("locate-end"),
       onNudgeClips: (direction) => {
         calls.push(`nudge:${direction}`);
 

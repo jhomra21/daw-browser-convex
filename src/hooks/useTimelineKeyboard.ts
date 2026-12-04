@@ -27,6 +27,7 @@ type KeyboardHandlers = {
   onToggleFollow: () => void;
   onToggleLoop: () => void;
   onLocateStart: () => void;
+  onLocateEnd: () => void;
   // The clip actions return false when no clip is selected, leaving the key to its default.
   onNudgeClips: (direction: -1 | 1) => boolean;
   onNavigateClips: (axis: "time" | "track", direction: -1 | 1) => boolean;
@@ -119,6 +120,15 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
       if (!isArrangementKeyboardTarget(path)) return;
       consume(e);
       handlers.onLocateStart();
+    },
+  },
+  {
+    id: "locate-end",
+    matches: (e) => e.key === "End" && !mod(e) && !e.altKey && !e.shiftKey,
+    run: ({ e, path, handlers }) => {
+      if (!isArrangementKeyboardTarget(path)) return;
+      consume(e);
+      handlers.onLocateEnd();
     },
   },
   {

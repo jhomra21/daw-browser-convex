@@ -142,6 +142,7 @@ const dispose = render(() => {
     onToggleFollow: record("timeline:follow"),
     onToggleLoop: record("timeline:loop"),
     onLocateStart: record("timeline:locate-start"),
+    onLocateEnd: record("timeline:locate-end"),
     onNudgeClips: () => false,
     onNavigateClips: () => false,
     executeExtensionShortcut: () => { calls.push("timeline:extension");

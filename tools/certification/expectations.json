@@ -34101,7 +34101,7 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "        // Stop leaves the browser's paused session live at the start, as seekPrepared(0) does for native.\n        await ensureLivePortableSession().catch(() => undefined)\n",
+       "from": "        // Stop leaves the browser's paused session live at the insert marker, as seekPrepared does for native.\n        await ensureLivePortableSession().catch(() => undefined)\n",
        "to": ""
       }
      ]
@@ -34164,7 +34164,7 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "        // Stop leaves the browser's paused session live at the start, as seekPrepared(0) does for native.\n        await ensureLivePortableSession().catch(() => undefined)\n",
+       "from": "        // Stop leaves the browser's paused session live at the insert marker, as seekPrepared does for native.\n        await ensureLivePortableSession().catch(() => undefined)\n",
        "to": ""
       }
      ]
@@ -34223,7 +34223,7 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "        // Stop leaves the browser's paused session live at the start, as seekPrepared(0) does for native.\n        await ensureLivePortableSession().catch(() => undefined)\n",
+       "from": "        // Stop leaves the browser's paused session live at the insert marker, as seekPrepared does for native.\n        await ensureLivePortableSession().catch(() => undefined)\n",
        "to": ""
       }
      ]

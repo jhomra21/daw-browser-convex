@@ -236,6 +236,12 @@ const expectEqualSnapshots = async (world: World, moved: Awaited<ReturnType<type
   expect(cloud.assets).toHaveLength(1)
 }
 
+// The app deletes through DELETE /api/cloud-projects/:id, which runs these two mutations and then drains R2; convex-test has no worker.
+const deleteLikeTheRoute = async (world: World, projectId: string) => {
+  await world.user.mutation(api.projects.prepareCloudRoomDeleteAsOwner, { projectId })
+  await world.user.mutation(api.projects.finalizeCloudRoomDeleteAsOwner, { projectId })
+}
+
 const reset = async () => {
   const rows = await syncRows(fixture.projectId)
   const db = await openLocalProjectDb(fixture.projectId)
@@ -312,7 +318,9 @@ test('cancel deletes the half-built cloud project and clears the journal; the lo
   const state = readCloudMoveState(await syncRows(fixture.projectId))
   expect((await cloudCounts(world)).tracks).toBeGreaterThan(0)
 
-  await cancelCloudMove({ projectId: fixture.projectId, convex: world.user })
+  const deleted: string[] = []
+  await cancelCloudMove({ projectId: fixture.projectId, deleteCloudProject: async (id) => { deleted.push(id); await deleteLikeTheRoute(world, id) } })
+  expect(deleted).toEqual([state?.cloudProjectId ?? ''])
 
   const counts = await cloudCounts(world)
   expect(counts.projects).toBe(0)
@@ -352,7 +360,7 @@ test('the move leaves the backup asset mapping rows byte-identical through a ful
   await reset()
   const cancelled = makeWorld()
   await expect(move(cancelled, instrument(cancelled.user, { name: 'clips:serverCreate', nth: 2, when: 'before' }).convex)).rejects.toThrow(/injected/)
-  await cancelCloudMove({ projectId: fixture.projectId, convex: cancelled.user })
+  await cancelCloudMove({ projectId: fixture.projectId, deleteCloudProject: (id) => deleteLikeTheRoute(cancelled, id) })
 
   expect(await backupRows()).toBe(seeded)
 })

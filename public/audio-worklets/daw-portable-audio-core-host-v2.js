@@ -178,6 +178,8 @@ export class DawPortableAudioCoreHost {
     // The project tempo; 0 until the session sends one, which the core plays at 120 bpm.
     this.tempoBpm = 0
     this.transportRunning = false
+    // Set once a transport message stops the transport; a host that has not been told yet renders its schedule as it is.
+    this.transportStopped = false
     this.transportFrame = 0
     this.transportProcessOrigin = 0
     this.pendingTransportRequestId = 0
@@ -619,6 +621,7 @@ export class DawPortableAudioCoreHost {
 
       if (epochChanged) this.resetInstrumentEvents(true)
       this.transportRunning = message.running
+      this.transportStopped = !message.running
       this.transportFrame = message.frame
       this.transportProcessOrigin = this.framesProcessed
       this.lastTransportPositionFrame = message.frame
@@ -2850,7 +2853,7 @@ export class DawPortableAudioCoreHost {
 
     // The host renders while the transport is stopped, with the block start frozen: scheduled notes are held for the
     // transport to start, as a stopped transport plays none of the clip, and only live events sound.
-    const instrumentEndFrame = this.transportRunning ? endFrame : -Infinity
+    const instrumentEndFrame = this.transportStopped ? -Infinity : endFrame
     const liveView = this.instrumentEventByteCount > 0 ? this.instrumentEventView : null
     const liveCount = liveView ? liveView.getUint32(0, true) : 0
     // A full scheduled quantum owns all 256 slots. Defer the entire live

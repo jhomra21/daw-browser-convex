@@ -436,10 +436,18 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
     },
   );
   onSettled(() => {
+    // Capture phase: a knob drag stops its pointerdown before it reaches the card, and cancels the focus the browser would give it.
+    // The card takes focus so Delete reaches the chain, which the timeline leaves alone, instead of the page body.
     const handlePointerDown = (event: PointerEvent) => {
-      if (!effectCardsElement?.contains(event.target instanceof Node ? event.target : null)) {
-        setSelection();
-      }
+      const target = event.target instanceof Element ? event.target : null;
+
+      if (!target || !effectCardsElement?.contains(target)) return setSelection();
+      const card = target.closest<HTMLElement>("[data-effect-id]");
+
+      if (!card?.dataset.effectId) return;
+      setSelection({ targetId: props.targetId, effectId: card.dataset.effectId });
+
+      if (!isEditableKeyboardTarget(target)) card.focus({ preventScroll: true });
     };
 
     window.addEventListener("pointerdown", handlePointerDown, { capture: true });
@@ -617,14 +625,10 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
                               "opacity-30": reorderPreview()?.key === key,
                               "[&_.effect-shell]:bg-timeline-surface-muted": selectedEffect()?.id === effect().id,
                             }]}
+                            data-effect-id={effect().id}
                             ref={(node) => { element = node; }}
                             tabindex={-1}
-                            onPointerDown={(event) => {
-                              setSelection({ targetId: props.targetId, effectId: effect().id });
-
-                              if (!isDeviceInteractiveTarget(event.target)) element?.focus({ preventScroll: true });
-                              drag.onPointerDown(event);
-                            }}
+                            onPointerDown={drag.onPointerDown}
                           >
                             <EffectsPanelDeviceBoundary
                               identity={deviceCollapseIdentity.audioEffect(effect().id)}

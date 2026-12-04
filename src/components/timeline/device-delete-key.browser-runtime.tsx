@@ -67,6 +67,7 @@ const main = async () => {
   const repository = createLocalTimelineRepository(project.id)
   const keys = await repository.createTrack({ name: 'Keys', kind: 'instrument' })
   await repository.createClip({ trackId: keys.id, startSec: 0, duration: 1, name: 'Keys clip', midi: { wave: 'sine', notes } })
+
   for (let index = 0; index < 3; index++) await setLocalEffectInstance(project.id, keys.id, 'reverb', createDefaultReverbParams(), { instanceId: createAudioEffectInstanceId() })
 
   history.replaceState(null, '', `?timeline&projectId=${project.id}`)

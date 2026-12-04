@@ -10,6 +10,8 @@ import { useProjectSaveStatus } from "~/hooks/useProjectSaveStatus";
 import { useSharedOutboxFailure } from "~/hooks/useSharedOutboxFailure";
 import { cn } from "~/lib/utils";
 import { getNextUntitledProjectName } from "~/lib/project-naming";
+import { useSessionQuery } from "~/lib/session";
+import { createCloudProject } from "~/lib/cloud-projects-api";
 import {
   createLocalProject,
   deleteLocalProject,
@@ -38,24 +40,36 @@ type LocalProjectsDashboardViewProps = {
 };
 
 function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
+  const session = useSessionQuery();
   const [busy, setBusy] = createSignal(false);
   const [operationError, setOperationError] = createSignal<string | null>(null);
+  const [newProjectDialogOpen, setNewProjectDialogOpen] = createSignal(false);
+  const [newProjectDialogName, setNewProjectDialogName] = createSignal("Untitled");
   const [renamingProject, setRenamingProject] = createSignal<LocalProjectEntry | null>(null);
   const [deletingProject, setDeletingProject] = createSignal<LocalProjectEntry | null>(null);
 
-  const createProject = async () => {
+  const createProject = async (kind: "local" | "cloud", name: string) => {
     setOperationError(null);
     setBusy(true);
 
     try {
-      const project = await createLocalProject(getNextUntitledProjectName(props.projects() ?? []));
-      props.onOpenProject(project.id);
+      if (kind === "cloud") {
+        const projectId = crypto.randomUUID();
+        await createCloudProject(projectId, name);
+        props.onOpenProject(projectId);
+      } else {
+        const project = await createLocalProject(name);
+        props.onOpenProject(project.id);
+      }
     } catch {
-      setOperationError("This local project could not be created.");
+      setOperationError(kind === "cloud" ? "This cloud project could not be created." : "This local project could not be created.");
     } finally {
       setBusy(false);
     }
   };
+
+  const signedIn = () => Boolean(session.data?.user);
+  const nextName = () => getNextUntitledProjectName(props.projects() ?? []);
 
   const renameProject = async (project: ProjectDialogProject, name: string) => {
     setOperationError(null);
@@ -98,10 +112,21 @@ function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
           </p>
         </div>
         <div class="text-right">
-          <Button onClick={createProject} disabled={busy()}>
+          <Button
+            onClick={() => {
+              if (signedIn()) {
+                setNewProjectDialogName(nextName());
+                setNewProjectDialogOpen(true);
+              }
+              else void createProject("local", nextName());
+            }}
+            disabled={busy()}
+          >
             New project
           </Button>
-          <p class="mt-2 text-xs text-muted-foreground">Sign in to create a cloud project</p>
+          <Show when={!signedIn()}>
+            <p class="mt-2 text-xs text-muted-foreground">Sign in to create a cloud project</p>
+          </Show>
         </div>
       </div>
 
@@ -200,6 +225,14 @@ function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
         error={operationError()}
         onOpenChange={(open) => { if (!open && !busy()) setDeletingProject(null); }}
         onConfirm={(project) => { void removeProject(project); }}
+      />
+      <NewProjectDialog
+        open={newProjectDialogOpen()}
+        nextName={newProjectDialogName()}
+        busy={busy()}
+        error={operationError()}
+        onOpenChange={setNewProjectDialogOpen}
+        onConfirm={(kind, name) => { void createProject(kind, name); }}
       />
     </>
   );

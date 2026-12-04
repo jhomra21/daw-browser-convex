@@ -55,9 +55,9 @@ export default function ProjectRenameDialog(props: ProjectRenameDialogProps) {
             <DialogTitle>Rename project</DialogTitle>
             <DialogDescription>Choose a name for this local project.</DialogDescription>
           </DialogHeader>
-          <TextField class="mt-4">
+          <TextField class="mt-4" value={name()} onChange={setName}>
             <TextFieldLabel>Project name</TextFieldLabel>
-            <TextFieldInput value={name()} onInput={(event) => setName(event.currentTarget.value)} />
+            <TextFieldInput />
           </TextField>
           {props.error && <div class="mt-3 text-sm text-destructive" role="alert">{props.error}</div>}
           <DialogFooter class="mt-6">

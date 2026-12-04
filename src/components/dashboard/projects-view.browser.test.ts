@@ -19,13 +19,15 @@ import { DashboardProjectsView } from '~/components/dashboard/projects-view'
 let rootDispose
 const pending = new Map()
 const localPending = []
-const calls = { create: 0, rename: 0, delete: 0 }
+const calls = { create: 0, createOptions: null, rename: 0, delete: 0 }
+let signedIn = false
 const deferred = (key) => new Promise((resolve, reject) => pending.set(key, { resolve, reject }))
 window.projectFixture = {
   mount: () => {
     rootDispose?.()
     document.body.replaceChildren()
     calls.create = 0
+    calls.createOptions = null
     calls.rename = 0
     calls.delete = 0
     pending.clear()
@@ -42,8 +44,9 @@ window.projectFixture = {
         canManageSharing: false,
         get projects() { return projects() },
         onOpenProject: () => {},
-        onCreateProject: () => {
+        onCreateProject: (options) => {
           calls.create += 1
+          calls.createOptions = options
           return outcome('create', () => setProjects((current) => [...current, { projectId: 'shared-created', name: 'Created project' }]))
         },
         onRenameProject: (_projectId, name) => {
@@ -83,6 +86,8 @@ window.projectFixture = {
     document.body.append(host)
     rootDispose = render(() => DashboardProjectsView({ onOpenProject: () => {} }), host)
   },
+  setSignedIn: (value) => { signedIn = value },
+  signedIn: () => signedIn,
   listLocalProjects: () => new Promise((resolve, reject) => localPending.push({ resolve, reject })),
   resolveLocal: (index, result) => localPending[index]?.resolve(result),
   rejectLocal: (index) => localPending[index]?.reject(new Error('IndexedDB unavailable')),
@@ -123,6 +128,10 @@ window.projectFixture = {
 
           if (id.endsWith('lib/local-project-pending-writes')) return '\0stub:pending-writes.ts'
 
+          if (id.endsWith('lib/session')) return '\0stub:session.ts'
+
+          if (id.endsWith('lib/cloud-projects-api')) return '\0stub:cloud-projects.ts'
+
           return undefined
         },
         load: (id) => {
@@ -152,6 +161,10 @@ window.projectFixture = {
             export const renameLocalProject = async () => {}`
 
           if (id === '\0stub:pending-writes.ts') return `export const flushLocalProjectPendingWrites = async () => {}`
+
+          if (id === '\0stub:session.ts') return `export const useSessionQuery = () => ({ get data() { return window.projectFixture.signedIn() ? { user: { id: 'user' } } : null } })`
+
+          if (id === '\0stub:cloud-projects.ts') return `export const createCloudProject = async () => ({ projectId: 'cloud-created' })`
 
           return undefined
         },
@@ -206,9 +219,14 @@ test('dashboard project mutations stay busy and only close on success', async ()
     await run('eval', 'projectFixture.mount()')
     await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'New project')?.click()`)
     expect(await run('eval', `document.querySelector('[role=dialog]')?.textContent?.includes('This device only')`)).toContain('true')
+    expect(JSON.parse(JSON.parse(await run('eval', `JSON.stringify(document.querySelector('[role=dialog] input')?.value)`)))).toBe('Untitled')
+    await run('eval', `document.querySelector('[role=dialog] input').value = 'Named project'; document.querySelector('[role=dialog] input').dispatchEvent(new InputEvent('input', { bubbles: true }))`)
     await run('eval', `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent?.trim() === 'Create project')?.click()`)
     await run('eval', `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent?.trim() === 'Create project')?.click()`)
     expect(await read(z.object({ create: z.number() }), 'projectFixture.counts()')).toEqual({ create: 1 })
+    expect(await read(z.object({ createOptions: z.object({ kind: z.string(), name: z.string() }) }), 'projectFixture.counts()')).toMatchObject({
+      createOptions: { kind: 'local', name: 'Named project' },
+    })
     await run('eval', `projectFixture.resolve('create', 'error')`)
     const createError = await run('eval', `document.body.innerText.includes('could not be created')`)
     expect(createError).toContain('true')
@@ -217,6 +235,7 @@ test('dashboard project mutations stay busy and only close on success', async ()
     expect(await run('eval', `document.body.innerText.includes('Created project')`)).toContain('true')
 
     await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Rename')?.click()`)
+    expect(JSON.parse(JSON.parse(await run('eval', `JSON.stringify(document.querySelector('[role=dialog] input')?.value)`)))).toBe('Other project')
     await run('eval', `document.querySelector('input')?.focus(); document.querySelector('input').value = 'Renamed'; document.querySelector('input').dispatchEvent(new InputEvent('input', { bubbles: true }))`)
     await run('eval', `document.querySelector('[role=dialog] input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
     await run('eval', `document.querySelector('[role=dialog] button[type=submit]')?.click()`)
@@ -310,6 +329,32 @@ test('local project listing exposes loading, retry, populated, and empty states'
     })`)
 
     expect(empty).toMatchObject({ emptyVisible: true, projectVisible: false, errorVisible: false, loadingVisible: false })
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('local dashboard offers cloud creation only when signed in', async () => {
+  const directory = `${evidenceDirectory}/local-auth`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const session = `project-local-auth-${crypto.randomUUID()}`
+  const run = agentBrowser(session)
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.setSignedIn(true); projectFixture.mountLocal()`)
+    await run('eval', `projectFixture.resolveLocal(0, [{ id: 'project:one', name: 'Untitled', lastOpenedAt: 1 }])`)
+    expect(await run('eval', `document.body.innerText.includes('Untitled')`)).toContain('true')
+    expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('false')
+    await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'New project')?.click()`)
+    expect(await run('eval', `document.querySelector('[role=dialog]')?.textContent?.includes('Cloud')`)).toContain('true')
+    expect(JSON.parse(JSON.parse(await run('eval', `JSON.stringify(document.querySelector('[role=dialog] input')?.value)`)))).toBe('Untitled 2')
+
+    await run('eval', `projectFixture.setSignedIn(false); projectFixture.mountLocal()`)
+    await run('eval', `projectFixture.resolveLocal(1, [])`)
+    expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('true')
   } finally {
     await run('close').catch(() => '')
   }

@@ -1,14 +1,16 @@
 import { expect, test } from 'bun:test'
 import {
   beginCloudMove,
-  cloudMoveCursorRow,
   cloudMoveDoneRow,
+  cloudMoveMapRow,
   cloudMoveStateRow,
   isCloudMoveSyncStateKey,
-  readCloudMoveCursors,
   readCloudMoveDone,
+  readCloudMoveMap,
   readCloudMoveState,
+  unfinishedCloudMoveKeys,
 } from './journal'
+import { isProjectManifestSyncStateKey } from '~/lib/project-manifest'
 
 test('a resumed journal keeps its cloud id and phase', () => {
   const first = beginCloudMove([], { name: 'Song', now: 10, createCloudId: () => 'cloud-a' })
@@ -20,10 +22,27 @@ test('a resumed journal keeps its cloud id and phase', () => {
   expect(readCloudMoveState(stored)).toEqual(resumed)
 })
 
-test('cursors are kept per phase', () => {
-  const rows = [cloudMoveCursorRow(3, 7, 1), cloudMoveCursorRow(4, 2, 1)]
+test('track and clip maps are read per kind and never reach a backup manifest', () => {
+  const rows = [
+    cloudMoveMapRow('track', { localId: 'track:1', cloudId: 'ct1' }, 1),
+    cloudMoveMapRow('clip', { localId: 'clip:1', cloudId: 'cc1' }, 1),
+    cloudMoveMapRow('clip', { localId: 'clip:2', cloudId: 'cc2' }, 1),
+  ]
 
-  expect(readCloudMoveCursors(rows)).toEqual(new Map([[3, 7], [4, 2]]))
+  expect(readCloudMoveMap(rows, 'track')).toEqual(new Map([['track:1', 'ct1']]))
+  expect(readCloudMoveMap(rows, 'clip')).toEqual(new Map([['clip:1', 'cc1'], ['clip:2', 'cc2']]))
+  expect(rows.some((row) => isProjectManifestSyncStateKey(row.key))).toBe(false)
+})
+
+test('an unfinished move is the state and the maps; the done marker is kept', () => {
+  const rows = [
+    cloudMoveStateRow({ cloudProjectId: 'c', phase: 2, startedAt: 1, name: 'n' }, 1),
+    cloudMoveMapRow('track', { localId: 'track:1', cloudId: 'ct1' }, 1),
+    cloudMoveDoneRow({ cloudProjectId: 'c', movedAt: 2 }, 2),
+    { key: 'cloud-id:asset:asset:1', value: 'k', updatedAt: 1 },
+  ]
+
+  expect(unfinishedCloudMoveKeys(rows)).toEqual(['cloud-move:state', 'cloud-move:map:track:track:1'])
 })
 
 test('done marker round-trips', () => {

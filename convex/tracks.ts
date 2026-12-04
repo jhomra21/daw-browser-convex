@@ -31,7 +31,7 @@ import {
 import { currentAutomationDocs } from "./automationRowValues";
 import { currentEffectDocs, writtenRestoreEffects } from "./effectRowParams";
 import { deleteTrackFreezeRows, guardFrozenDevices } from "./trackFreezeGuards";
-import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, effectParamsByInstanceId, effectRowParamsVersionStamp, granularAutomationKey, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, instrumentAutomationKey, isSidechainCapableKind, normalizeClipColor, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, normalizeTrackColor, parseGranularAutomationKey, parseInstrumentAutomationKey, parseSynthAutomationKey, sidechainEligibilityError, sidechainTargetEligibilityError, synthAutomationKey, trackCreationCollapsed } from "@daw-browser/shared";
+import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, effectParamsByInstanceId, effectRowParamsVersionStamp, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, isSidechainCapableKind, normalizeClipColor, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, normalizeTrackColor, rebaseInstrumentAutomationParameter, sidechainEligibilityError, sidechainTargetEligibilityError, trackCreationCollapsed } from "@daw-browser/shared";
 
 type DeleteOwnedTrackOptions = {
   onlyIfEmpty?: boolean
@@ -43,20 +43,6 @@ const trackDeleteConflictReason = v.union(
   v.literal("not-empty"),
   v.literal("locked"),
 )
-
-const rebaseRestoredAutomationParameter = (trackId: string, parameterId: string) => {
-  const samplerKey = parseInstrumentAutomationKey(parameterId);
-
-  if (samplerKey) return instrumentAutomationKey(trackId, samplerKey.instanceId, samplerKey.parameterId);
-  const granularKey = parseGranularAutomationKey(parameterId);
-
-  if (granularKey) return granularAutomationKey(trackId, granularKey.instanceId, granularKey.parameterId);
-  const synthKey = parseSynthAutomationKey(parameterId);
-
-  if (synthKey) return synthAutomationKey(trackId, synthKey.instanceId, synthKey.parameterId);
-
-  return parameterId;
-};
 
 const trackDeleteResult = v.union(
   v.object({
@@ -1953,7 +1939,7 @@ export const serverRestoreUngroup = mutation({
         }
 
         for (const envelope of automation) {
-          const parameterId = rebaseRestoredAutomationParameter(String(groupId), envelope.parameterId);
+          const parameterId = rebaseInstrumentAutomationParameter(String(groupId), envelope.parameterId);
           await ctx.db.insert("automationEnvelopes", {
             projectId: input.projectId,
             targetKind: "track",

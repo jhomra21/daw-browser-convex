@@ -1571,9 +1571,17 @@ window.playScenarios = async () => {
   results['space-stopped-with-retained-cleanup-plays'] = livePlayback.isPlaying()
     && playCalls.filter(call => call === 'start').length === startsBeforeSpace + 1
     && window.liveMidiRecording.hasPendingCleanup()
+  // Space-stop starts the same cleanup retry as the Stop button; join it before clearing.
+  const spaceStopHold = holdNextDelete()
+  const deletesBeforeSpaceStop = policyDeleteCount
   policy.space()
+  await spaceStopHold.entered.promise
   await settle()
-  results['space-playing-with-retained-cleanup-stops'] = !livePlayback.isPlaying()
+  const stoppedWhileRetryHeld = !livePlayback.isPlaying()
+  spaceStopHold.gate.resolve()
+  await policy.stopRecording().catch(() => {})
+  results['space-playing-with-retained-cleanup-stops'] = stoppedWhileRetryHeld
+    && policyDeleteCount - deletesBeforeSpaceStop === 1
     && window.liveMidiRecording.hasPendingCleanup()
   await clearRetainedCleanup()
 
@@ -2151,7 +2159,13 @@ const noop = () => {}
 const surfaceRowModel = {
   sidebar: () => ({
     currentUserId: 'user', recordArmTrackId: null, selectedTrackId: '', selectedTrackIds: [], recordingTargetLock: surfaceLock,
-    browserVst3Tracks: () => ({ disabled: new Set() }),
+    browserVst3Tracks: () => ({ disabled: new Set(), silenced: new Set() }),
+    frozenTracks: () => new Map(),
+    freeze: { forTrack: () => ({
+      label: 'Freeze Track', reason: undefined, run: noop,
+      flatten: { label: 'Flatten Track', reason: undefined, run: noop },
+      bounce: { label: 'Bounce Track in Place', reason: undefined, run: noop },
+    }) },
     onToggleTrackCollapsed: noop, onTrackClick: noop, onGroupTracks: noop, onMoveTrackToGroup: noop, onUngroupTrack: noop,
     onSelectAllClipsInGroup: noop, onSetTrackColor: noop, onResetTrackColor: noop, onAssignTrackColorToClips: noop,
     onResetClipColors: noop, onToggleMute: noop, onToggleSolo: noop, onToggleRecordArm: noop, onDeleteTrack: noop, onVolumePreview: noop,

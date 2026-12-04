@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { timelineKeyboardShortcutsForPlatform } from "~/components/dashboard/shortcut-registry";
 import { createTimelineKeyboardHandler } from "./useTimelineKeyboard";
 
 class TestElement extends EventTarget {
@@ -95,6 +96,7 @@ test("routes only the exact browser chord and preserves editable-target exclusio
       onToggleFollow: () => {},
       onToggleLoop: () => {},
       onLocateStart: () => {},
+      onLocateEnd: () => {},
       onNudgeClips: () => false,
       onNavigateClips: () => false,
       executeExtensionShortcut: (chord, context) => {
@@ -120,6 +122,14 @@ test("routes only the exact browser chord and preserves editable-target exclusio
     expect(event.defaultPrevented).toBeTrue();
     expect(event.stopped).toBeTrue();
 
+    const homeEvent = createKeyboardEvent(new TestElement("DIV"), { key: "Home" });
+    onKeyDown(homeEvent);
+    expect(homeEvent.defaultPrevented).toBeTrue();
+
+    const endEvent = createKeyboardEvent(new TestElement("DIV"), { key: "End" });
+    onKeyDown(endEvent);
+    expect(endEvent.defaultPrevented).toBeTrue();
+
     const editable = new TestElement("INPUT");
     onKeyDown(createKeyboardEvent(editable, {
       key: "b",
@@ -139,4 +149,12 @@ test("routes only the exact browser chord and preserves editable-target exclusio
     Reflect.set(globalThis, "Element", previousElement);
     Reflect.set(globalThis, "HTMLElement", previousHTMLElement);
   }
+});
+
+test("shows redo labels for each platform", () => {
+  const macShortcuts = timelineKeyboardShortcutsForPlatform(true);
+  const otherShortcuts = timelineKeyboardShortcutsForPlatform(false);
+
+  expect(macShortcuts.find((shortcut) => shortcut.label === "Redo")?.keys).toBe("Cmd + Shift + Z");
+  expect(otherShortcuts.find((shortcut) => shortcut.label === "Redo")?.keys).toBe("Ctrl + Y");
 });

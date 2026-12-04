@@ -5,6 +5,7 @@ import { useTimelineKeyboard } from './useTimelineKeyboard'
 
 const calls: string[] = []
 const record = (name: string) => () => { calls.push(name) }
+let playheadSec = 0
 const [open, setOpen] = createSignal(false)
 const arrangement = document.createElement('div')
 
@@ -68,7 +69,8 @@ const dispose = render(() => {
     onFreezeTrack: record('freeze'),
     onToggleFollow: record('follow'),
     onToggleLoop: record('loop'),
-    onLocateStart: record('locate-start'),
+    onLocateStart: () => { playheadSec = 0; calls.push('locate-start') },
+    onLocateEnd: () => { playheadSec = 12; calls.push('locate-end') },
     onNudgeClips: () => false,
     onNavigateClips: () => false,
     executeExtensionShortcut: () => { calls.push('extension');
@@ -131,6 +133,12 @@ const scenarios = () => {
   }
 
   check('delete', arrangement, { key: 'Delete' }, ['delete'])
+  playheadSec = 12
+  check('home-moves-playhead-to-start', arrangement, { key: 'Home' }, ['locate-start'])
+  results.homePlayhead = playheadSec === 0
+  playheadSec = 0
+  check('end-moves-playhead-to-end', arrangement, { key: 'End' }, ['locate-end'])
+  results.endPlayhead = playheadSec === 12
   check('backspace', arrangement, { key: 'Backspace' }, ['delete'])
   check('duplicate', arrangement, { key: 'd', ctrlKey: true }, ['duplicate'])
   check('transport', arrangement, { key: ' ', code: 'Space' }, ['space'])
@@ -155,6 +163,7 @@ Object.assign(window, {
   keyboardRegression: {
     scenarios,
     calls,
+    get playheadSec() { return playheadSec },
     open: () => { setOpen(true); flush(); modalButton.focus() },
     close: () => { setOpen(false); flush(); arrangement.focus() },
     dispose,

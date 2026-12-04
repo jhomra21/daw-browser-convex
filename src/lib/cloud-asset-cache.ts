@@ -62,7 +62,7 @@ const readCloudAssetFile = async (
     const parsed = parseCloudAssetKey(cloudRef.value)
 
     if (!parsed) return { status: 'missing' }
-    url = `/api/samples/${encodeURIComponent(parsed.projectId)}/${encodeURIComponent(parsed.assetId)}?key=${encodeURIComponent(cloudRef.value)}`
+    url = `/api/cloud-backups/${encodeURIComponent(parsed.projectId)}/assets/${encodeURIComponent(parsed.assetId)}`
   }
 
   const response = await fetch(url)

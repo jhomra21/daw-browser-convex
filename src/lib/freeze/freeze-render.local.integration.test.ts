@@ -26,6 +26,7 @@ import { createAudioEffectInstanceId, createAutomationTarget, type AutomationEnv
 import { listLocalTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
 import { readLocalAssetBytes } from '~/lib/local-assets'
 import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
+import { runProjectBackup } from '~/lib/cloud-backup'
 import { setLocalAutomationEnvelope } from '~/lib/local-automation'
 import { setLocalEffect, setLocalEffectInstance } from '~/lib/local-effects'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
@@ -385,6 +386,35 @@ test('a track with a VST3 is refused with the desktop reason and nothing is writ
   expect(await listLocalTrackFreezes(world.projectId)).toEqual([])
   expect(await world.freezeAssets()).toEqual([])
   expect(world.history).toEqual([])
+})
+
+test('backs up a Track Freeze render asset that has never been uploaded', async () => {
+  const world = await createWorld()
+  expect((await world.controller.freeze(world.keys.id)).type).toBe('frozen')
+  const freezeAssets = await world.freezeAssets()
+  expect(freezeAssets.length).toBeGreaterThan(0)
+  const originalFetch = globalThis.fetch
+  let uploadedForm: FormData | undefined
+
+  globalThis.fetch = Object.assign(async (_input: URL | RequestInfo, init?: RequestInit) => {
+    if (init?.body instanceof FormData) uploadedForm = init.body
+
+    return Response.json({
+      ok: true,
+      manifestVersion: 'manifest-version-1',
+      uploadedAssetKeys: Object.fromEntries(freezeAssets.map((asset) => [
+        asset.id,
+        `projects/${world.projectId}/assets/${asset.id}/freeze.wav`,
+      ])),
+    })
+  }, { preconnect: originalFetch.preconnect })
+
+  try {
+    expect(await runProjectBackup(world.projectId)).toMatchObject({ ok: true })
+    expect(uploadedForm?.get(`asset:${freezeAssets[0]?.id}`)).toBeInstanceOf(File)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })
 
 test('a render that cannot fit one WAV is refused before it starts', async () => {

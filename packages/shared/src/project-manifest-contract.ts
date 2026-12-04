@@ -222,7 +222,7 @@ export const assertProjectManifestBaseIntegrity = (manifest: ProjectManifest) =>
   assertUnique(manifest.externalPluginArtifacts, (artifact) => artifact.id, "external plugin artifact id");
 };
 
-export const assertProjectManifestPublishIntegrity = (manifest: ProjectManifest) => {
+export const assertProjectManifestPreUploadIntegrity = (manifest: ProjectManifest) => {
   assertProjectManifestBaseIntegrity(manifest);
 
   if (manifest.externalPluginArtifacts.some((artifact) => artifact.bucket === "r2-plugin-artifacts")) {
@@ -232,10 +232,18 @@ export const assertProjectManifestPublishIntegrity = (manifest: ProjectManifest)
   const hasInvalidCloudKey = manifest.assets.some((asset) => (
     asset.missing
       ? asset.cloudKey !== undefined
-      : !asset.cloudKey?.startsWith(`projects/${manifest.projectId}/assets/${asset.id}/`)
+      : asset.cloudKey !== undefined && !asset.cloudKey.startsWith(`projects/${manifest.projectId}/assets/${asset.id}/`)
   ));
 
   if (hasInvalidCloudKey) {
+    throw new Error("Project manifest contains invalid cloud asset key.");
+  }
+};
+
+export const assertProjectManifestPublishIntegrity = (manifest: ProjectManifest) => {
+  assertProjectManifestPreUploadIntegrity(manifest);
+
+  if (manifest.assets.some((asset) => !asset.missing && !asset.cloudKey)) {
     throw new Error("Project manifest contains invalid cloud asset key.");
   }
 };

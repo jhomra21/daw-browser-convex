@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  assertProjectManifestPreUploadIntegrity,
   assertProjectManifestPublishIntegrity,
   normalizeProjectManifest,
   parseProjectManifest,
@@ -129,6 +130,35 @@ describe('project format boundaries', () => {
     expect(() => assertProjectManifestPublishIntegrity(manifest)).toThrow(
       'external plugin artifacts cannot be published',
     )
+  })
+
+  test('allows unuploaded assets before backup, but requires keys before publishing', () => {
+    const asset: ProjectManifest['assets'][number] = {
+      id: 'asset-1',
+      name: 'sample.wav',
+      mimeType: 'audio/wav',
+      sizeBytes: 5,
+      storagePath: 'asset-1.wav',
+      createdAt: 100,
+      updatedAt: 100,
+    }
+
+    const manifest: ProjectManifest = {
+      ...manifestV1,
+      schemaVersion: PROJECT_MANIFEST_SCHEMA_VERSION,
+      assetCount: 1,
+      assets: [asset],
+    }
+
+    expect(() => assertProjectManifestPreUploadIntegrity(manifest)).not.toThrow()
+    expect(() => assertProjectManifestPublishIntegrity(manifest)).toThrow('invalid cloud asset key')
+    expect(() => assertProjectManifestPreUploadIntegrity({
+      ...manifest,
+      assets: [{
+        ...asset,
+        cloudKey: 'projects/another-project/assets/asset-1/audio.wav',
+      }],
+    })).toThrow('invalid cloud asset key')
   })
 
   test('preserves current effect entity values without migration', () => {

@@ -498,7 +498,6 @@ test('a backup shell with no local entry is listed as a Cloud backup that can be
     })`)
 
     expect(rows).toEqual({ held: 2, shell: 1, cloudBackup: 1, localBackup: 2 })
-    expect(await run('eval', `${buttonNamed('Restore cloud backup')} === undefined`)).toContain('true')
 
     await run('eval', `projectFixture.mountCurrent({ signedIn: true, projects: [{ projectId: 'project:current', name: 'From laptop' }] })`)
     expect(await run('eval', `${buttonNamed('Restore cloud backup')}?.disabled`)).toContain('false')

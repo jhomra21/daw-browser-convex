@@ -261,7 +261,7 @@ function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
 
   const isCurrentProjectLocal = () => isLocalId("project", projectMenu().currentProjectId);
   const currentProjectMode = () => currentProject()?.mode;
-  const isBackupProject = () => isCurrentProjectLocal() && currentProjectMode() === "backup";
+  const isBackupProject = () => isCurrentProjectLocal() && (currentProjectMode() === "backup" || currentProjectMode() === undefined);
   const cloudMove = () => projectMenu().cloudMove;
   const moved = () => cloudMove()?.status === "moved";
   const moveBusy = () => cloudMove()?.status === "running" || cloudMove()?.status === "interrupted";
@@ -464,7 +464,10 @@ const projectKind = (menu: DashboardTimelineModel["projectMenu"], projectId: str
 
   const move = status === "moved" ? "moved" : status === "running" || status === "interrupted" ? "moving" : undefined;
 
-  return projectKindLabel({ local: isLocalId("project", projectId), mode: project?.mode, move }).label;
+  const local = isLocalId("project", projectId);
+
+  // Local entries always carry a mode; a `project:` row without one is the cloud backup shell of a project held on another device.
+  return projectKindLabel({ local, cloudBackupOnly: local && project?.mode === undefined, mode: project?.mode, move }).label;
 };
 
 export function DashboardProjectsView(props: DashboardProjectsViewProps) {

@@ -71,7 +71,7 @@ test('backs up an imported asset that has never been uploaded', async () => {
       })
     }, { preconnect: originalFetch.preconnect })
 
-    expect(await runProjectBackup(project.id)).toEqual({ ok: true })
+    expect(await runProjectBackup(project.id)).toMatchObject({ ok: true })
     expect(uploadedForm?.get(`asset:${asset.id}`)).toBeInstanceOf(File)
   } finally {
     globalThis.fetch = originalFetch

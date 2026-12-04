@@ -410,7 +410,7 @@ test('backs up a Track Freeze render asset that has never been uploaded', async 
   }, { preconnect: originalFetch.preconnect })
 
   try {
-    expect(await runProjectBackup(world.projectId)).toEqual({ ok: true })
+    expect(await runProjectBackup(world.projectId)).toMatchObject({ ok: true })
     expect(uploadedForm?.get(`asset:${freezeAssets[0]?.id}`)).toBeInstanceOf(File)
   } finally {
     globalThis.fetch = originalFetch

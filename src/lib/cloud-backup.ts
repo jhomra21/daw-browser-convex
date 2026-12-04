@@ -3,7 +3,7 @@ import { assetCloudIdMappingRows, isCloudIdMappingValue } from '~/lib/local-clou
 import { createProjectId, importLocalProject, openLocalProjectDb, replaceLocalProject, setLocalProjectMode, type LocalProjectSyncStateRow } from '~/lib/local-project-db'
 import { buildProjectManifest, CLOUD_BACKUP_LAST_MANIFEST_VERSION_KEY, CLOUD_BACKUP_LAST_PROJECT_UPDATED_AT_KEY, createRestoredProjectEntry, isProjectManifestSyncStateKey } from '~/lib/project-manifest'
 import {
-  assertProjectManifestPublishIntegrity,
+  assertProjectManifestPreUploadIntegrity,
   normalizeProjectManifest,
   isJsonBoolean,
   isJsonNumber,
@@ -359,7 +359,7 @@ export const runProjectBackup = async (
 ): Promise<BackupResult> => {
   try {
     const manifest = await buildProjectManifest(projectId, 'backup')
-    assertProjectManifestPublishIntegrity(manifest)
+    assertProjectManifestPreUploadIntegrity(manifest)
     const baseManifestVersion = await readLastBackedUpManifestVersion(projectId)
     const pendingDeletedCloudKeys = await readPendingDeletedCloudAssetKeys(projectId)
 

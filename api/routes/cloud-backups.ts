@@ -1,5 +1,6 @@
 import { api as convexApi } from '../../convex/_generated/api'
 import {
+  assertProjectManifestPreUploadIntegrity,
   assertProjectManifestPublishIntegrity,
   isValidCloudBackupAssetKey,
   parseProjectManifest,
@@ -199,7 +200,7 @@ export function registerCloudBackupRoutes(app: App) {
 
     try {
       manifest = parseProjectManifest(manifestRaw)
-      assertProjectManifestPublishIntegrity(manifest)
+      assertProjectManifestPreUploadIntegrity(manifest)
     } catch {
       return c.json({ error: 'Invalid manifest' }, 400)
     }
@@ -253,6 +254,7 @@ export function registerCloudBackupRoutes(app: App) {
       manifest = upload.manifest
       Object.assign(uploadedAssetKeys, upload.uploadedAssetKeys)
       uploadedR2Keys.push(...upload.uploadedR2Keys)
+      assertProjectManifestPublishIntegrity(manifest)
 
       const result = await convex.mutation(convexApi.cloudBackups.upsertLatest, {
         projectId,

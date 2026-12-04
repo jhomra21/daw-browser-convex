@@ -47,7 +47,7 @@
    "tools/acceptance/device-control-cost.browser-runtime.tsx": "a8a9861f9a3786ecb198fb33a0adb2aa620f398c0dda5d8833ed01abc8de0d7d",
    "tools/acceptance/device-control-cost.ts": "ab97ddaff19cee82638c77af7393e6a3ddc914ce4b636de730fee18b57257bd0",
    "src/hooks/useEffectsPanelAudioSync.test.ts": "a25fe1396f872e925d453b88945463ef1ee73d4b9f7d34a1b2fe4a4c6b243c5f",
-   "src/lib/portable-browser-playback-controller.test.ts": "19dfc2fa27c17dd8a6fe5f3f2d04419d98616470f254421eeb4c39b8cbfb4ab1",
+   "src/lib/portable-browser-playback-controller.test.ts": "a5bb8a063606fff2b60531cc96445d68a94a1aec88334180c1aebcfbc9015048",
    "src/components/timeline/create-persisted-effect-state.test.ts": "4015e82cc121cb819afb990b2078c06ca996e0732fcb9184592f324682c5eead",
    "src/components/timeline/create-effects-panel-audio-effects-state.test.ts": "0da64041beda5de695b159d1652f3359119aff52097923a45ebc744adc8e3708",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "5045900881758bd5b4452eb3ded47af4b20cafed3043c072af24404d04eb583e",
@@ -2072,7 +2072,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 198,
+     "pass": 199,
      "skip": 0,
      "fail": 0
     },
@@ -2878,7 +2878,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 482,
+     "pass": 483,
      "skip": 3,
      "fail": 0
     },
@@ -35037,7 +35037,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -35218,7 +35218,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 195,
+      "pass": 196,
       "skip": 0,
       "fail": 3
      },
@@ -41305,7 +41305,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -41437,7 +41437,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 183,
+      "pass": 184,
       "skip": 0,
       "fail": 15
      },
@@ -41569,7 +41569,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -41704,7 +41704,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 177,
+      "pass": 178,
       "skip": 0,
       "fail": 21
      },
@@ -41842,7 +41842,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -41973,7 +41973,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 196,
+      "pass": 197,
       "skip": 0,
       "fail": 2
      },
@@ -42216,7 +42216,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -42348,7 +42348,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 191,
+      "pass": 192,
       "skip": 0,
       "fail": 7
      },
@@ -46498,7 +46498,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -46684,7 +46684,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 193,
+      "pass": 194,
       "skip": 0,
       "fail": 5
      },
@@ -46866,7 +46866,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -46993,7 +46993,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 196,
+      "pass": 197,
       "skip": 0,
       "fail": 2
      },
@@ -47108,7 +47108,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -47305,7 +47305,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 152,
+      "pass": 153,
       "skip": 0,
       "fail": 46
      },
@@ -47566,7 +47566,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -47692,7 +47692,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 197,
+      "pass": 198,
       "skip": 0,
       "fail": 1
      },
@@ -49622,7 +49622,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -49749,7 +49749,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 192,
+      "pass": 193,
       "skip": 0,
       "fail": 6
      },
@@ -49868,7 +49868,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 198,
+      "pass": 199,
       "skip": 0,
       "fail": 0
      },
@@ -49995,7 +49995,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 180,
+      "pass": 181,
       "skip": 0,
       "fail": 18
      },

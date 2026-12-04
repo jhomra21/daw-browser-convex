@@ -492,6 +492,9 @@ extern "C" daw_audio_core_result daw_audio_core_set_transport(
     restore_instrument_targets(*core);
     core->last_event_sequence = 0;
     for (Core::MixerLatch &latch : core->mixer_latches) latch.mask = 0;
+  } else if (core->transport.running != 0 && state->running == 0) {
+    // A pause keeps the epoch, so no scheduled note-off follows: release the sounding voices through their tails.
+    release_instrument_voices(*core);
   }
   core->transport = *state;
   core->transport_running.store(state->running != 0, std::memory_order_release);

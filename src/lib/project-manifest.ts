@@ -8,6 +8,7 @@ import {
   isAssetCloudMappingRow,
   isCloudIdMappingMetadataKey,
 } from '~/lib/local-cloud-id-map'
+import { isCloudMoveSyncStateKey } from '~/lib/cloud-move/journal'
 import { flushLocalProjectPendingWrites } from '~/lib/local-project-pending-writes'
 import {
   normalizeProjectManifestPluginArtifact,
@@ -24,10 +25,12 @@ const isLocalSyncMetadataKey = (key: string) => (
   key === CLOUD_BACKUP_LAST_PROJECT_UPDATED_AT_KEY
   || key === CLOUD_BACKUP_LAST_MANIFEST_VERSION_KEY
   || isCloudIdMappingMetadataKey(key)
+  || isCloudMoveSyncStateKey(key)
 )
 
 export const isProjectManifestSyncStateKey = (key: string) => (
   !key.startsWith('cloud-delete:')
+  && !isCloudMoveSyncStateKey(key)
   && !key.startsWith('shared-outbox:')
   && key !== 'shared-outbox-status'
 )

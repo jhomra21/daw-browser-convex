@@ -41,13 +41,15 @@ export const isCloudIdMappingMetadataKey = (key: string) => (
   key.startsWith('cloud-id:') || key.startsWith('local-id:')
 )
 
+type CloudIdMappingInput = {
+  localId: string
+  cloudId: string
+  historyRef?: string
+}
+
 const cloudIdMappingRows = (
   kind: CloudMappedEntityKind,
-  mappings: Iterable<{
-    localId: string
-    cloudId: string
-    historyRef?: string
-  }>,
+  mappings: Iterable<CloudIdMappingInput>,
   updatedAt = now(),
 ): LocalProjectSyncStateRow[] => {
   const rows: LocalProjectSyncStateRow[] = []
@@ -69,13 +71,19 @@ const cloudIdMappingRows = (
 }
 
 export const assetCloudIdMappingRows = (
-  mappings: Iterable<{
-    localId: string
-    cloudId: string
-    historyRef?: string
-  }>,
+  mappings: Iterable<CloudIdMappingInput>,
   updatedAt = now(),
 ) => cloudIdMappingRows('asset', mappings, updatedAt)
+
+export const trackCloudIdMappingRows = (
+  mappings: Iterable<CloudIdMappingInput>,
+  updatedAt = now(),
+) => cloudIdMappingRows('track', mappings, updatedAt)
+
+export const clipCloudIdMappingRows = (
+  mappings: Iterable<CloudIdMappingInput>,
+  updatedAt = now(),
+) => cloudIdMappingRows('clip', mappings, updatedAt)
 
 const isMapping = (value: LocalProjectStoredValue | undefined): value is CloudIdMapping => {
   const parsed = parseJsonValue(value)
@@ -101,3 +109,17 @@ export const isAssetCloudMappingRow = (
   && row.key === assetCloudIdMappingKey(row.value.localId)
 )
 
+export const readCloudIdsByLocalId = (
+  rows: readonly LocalProjectSyncStateRow[],
+  kind: CloudMappedEntityKind,
+): Map<string, string> => {
+  const cloudIds = new Map<string, string>()
+
+  for (const row of rows) {
+    if (isMapping(row.value) && row.value.kind === kind && row.key === keyFor(kind, row.value.localId)) {
+      cloudIds.set(row.value.localId, row.value.cloudId)
+    }
+  }
+
+  return cloudIds
+}

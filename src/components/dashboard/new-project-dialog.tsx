@@ -62,24 +62,24 @@ export default function NewProjectDialog(props: NewProjectDialogProps) {
             }}
             aria-label="Project storage"
           >
-            <RadioGroup.Item value="local" class="flex cursor-pointer items-start gap-3 border border-border p-3 data-[checked]:border-primary">
+            <RadioGroup.Item as="label" value="local" class="flex cursor-pointer items-start gap-3 border border-border p-3 data-[checked]:border-primary">
               <RadioGroup.ItemInput />
               <RadioGroup.ItemControl class="mt-0.5 size-4 rounded-full border border-border data-[checked]:border-primary">
                 <RadioGroup.ItemIndicator class="m-1 block size-2 rounded-full bg-primary" />
               </RadioGroup.ItemControl>
               <span>
-                <RadioGroup.ItemLabel class="block text-sm font-medium">Local</RadioGroup.ItemLabel>
-                <span class="text-xs text-muted-foreground">This device only</span>
+                <RadioGroup.ItemLabel as="span" class="block text-sm font-medium">Local</RadioGroup.ItemLabel>
+                <RadioGroup.ItemDescription as="span" class="block text-xs text-muted-foreground">This device only</RadioGroup.ItemDescription>
               </span>
             </RadioGroup.Item>
-            <RadioGroup.Item value="cloud" class="flex cursor-pointer items-start gap-3 border border-border p-3 data-[checked]:border-primary">
+            <RadioGroup.Item as="label" value="cloud" class="flex cursor-pointer items-start gap-3 border border-border p-3 data-[checked]:border-primary">
               <RadioGroup.ItemInput />
               <RadioGroup.ItemControl class="mt-0.5 size-4 rounded-full border border-border data-[checked]:border-primary">
                 <RadioGroup.ItemIndicator class="m-1 block size-2 rounded-full bg-primary" />
               </RadioGroup.ItemControl>
               <span>
-                <RadioGroup.ItemLabel class="block text-sm font-medium">Cloud</RadioGroup.ItemLabel>
-                <span class="text-xs text-muted-foreground">Can be shared</span>
+                <RadioGroup.ItemLabel as="span" class="block text-sm font-medium">Cloud</RadioGroup.ItemLabel>
+                <RadioGroup.ItemDescription as="span" class="block text-xs text-muted-foreground">Can be shared</RadioGroup.ItemDescription>
               </span>
             </RadioGroup.Item>
           </RadioGroup>

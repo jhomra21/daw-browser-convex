@@ -1,0 +1,38 @@
+{
+ "name": "card-click",
+ "sequence": 184,
+ "createdAt": "2026-12-04T15:00:34.769Z",
+ "revert": [],
+ "watched": [],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "61364eff8d67b00221ea66c904aa944243606669",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "9dbe5891000f8fcfea88bbc7a82baf7d017c5b7dff6a7545ffe447986009014b",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "9dbe5891000f8fcfea88bbc7a82baf7d017c5b7dff6a7545ffe447986009014b",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b5-bless/live",
+   "resultSha256": "c4d4e7e44312f841a305c8c16156f30c66d973b91b44f931d65b4921d3c3c54f",
+   "seconds": 1813.564735167,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

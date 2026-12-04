@@ -167,30 +167,6 @@ test('local MIDI persistence flushes other local work without recursively flushi
   expect((await repository.loadSnapshot()).clips[0]?.midi?.notes[0]?.pitch).toBe(64)
 })
 
-test('flush normalizes a non-Error rejection and keeps it as the cause', async () => {
-  const project = await createLocalProject(`Non-Error MIDI rejection ${crypto.randomUUID()}`)
-  const repository = createLocalTimelineRepository(project.id)
-  const track = await repository.createTrack({ id: 'midi-track', kind: 'instrument' })
-  await repository.createClip({
-    id: 'midi-clip',
-    trackId: track.id,
-    startSec: 0,
-    duration: 1,
-    midi: { wave: 'sine', notes: [note('one')] },
-  })
-  const rejection = { code: 'flush-failed' }
-  const unregister = registerPendingLocalProjectWriteFlusher('effects', project.id, () => Promise.reject(rejection))
-  const editor = createMidiEditorPersistence({ projectId: project.id, clipId: 'midi-clip' })
-  editor.enqueue({ kind: 'update', id: 'one', changes: { pitch: 64 } })
-
-  try {
-    await expect(editor.flush()).rejects.toMatchObject({ message: '[object Object]', cause: rejection })
-  } finally {
-    editor.dispose()
-    unregister()
-  }
-})
-
 test('accepts a valid no-op MIDI commit as a successful reconciliation', async () => {
   const project = await createLocalProject(`No-op MIDI ${crypto.randomUUID()}`)
   const repository = createLocalTimelineRepository(project.id)

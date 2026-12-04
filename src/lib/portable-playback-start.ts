@@ -237,7 +237,8 @@ const prepareRuntime = async (
         if (filter) {
           const warningKey = `${playback.epoch}:${filter}`
 
-          if (!warnedPositionFilters.has(warningKey)) {
+          // A retired session's or a repeated report is routine; an epoch or frame drop can leave the playhead standing still.
+          if ((filter === "epoch" || filter === "frame") && !warnedPositionFilters.has(warningKey)) {
             warnedPositionFilters.add(warningKey)
             console.warn("[portable-playback] dropped transport-position", {
               filter,

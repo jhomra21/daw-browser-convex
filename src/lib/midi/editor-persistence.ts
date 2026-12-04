@@ -535,7 +535,7 @@ export const createMidiEditorPersistence = (input: {
       notifyMidiProjectProjection(input.projectId)
       lastError = { error: asError(error), retryable: true }
       input.onError?.(lastError)
-      throw error instanceof Error ? error : new Error(String(error), { cause: error })
+      throw error
     }).finally(() => {
       inFlightOperations = []
       notifyMidiProjectProjection(input.projectId)

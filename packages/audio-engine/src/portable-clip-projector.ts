@@ -53,6 +53,14 @@ export type PortableClipProjection =
 
 const frameAt = (seconds: number, sampleRateHz: number) => Math.round(seconds * sampleRateHz)
 
+// The core stores the offset fraction as a float32 and refuses 1, so a position that rounds up to it is the next frame.
+const sourceCursorAt = (position: number) => {
+  const frame = Math.floor(position)
+  const fraction = Math.fround(position - frame)
+
+  return fraction >= 1 ? { frame: frame + 1, fraction: 0 } : { frame, fraction }
+}
+
 const finitePositiveInteger = (value: number) => Number.isSafeInteger(value) && value > 0
 
 const unsupported = (
@@ -194,9 +202,7 @@ const projectClip = (
     }
   }
 
-  const sourcePosition = Math.max(0, sourceOffsetSec * asset.sampleRateHz)
-  const sourceOffsetFrame = Math.floor(sourcePosition)
-  const sourceOffsetFraction = sourcePosition - sourceOffsetFrame
+  const { frame: sourceOffsetFrame, fraction: sourceOffsetFraction } = sourceCursorAt(Math.max(0, sourceOffsetSec * asset.sampleRateHz))
 
   const sourceFrameCount = Math.min(
     asset.frameCount - sourceOffsetFrame,
@@ -348,14 +354,13 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
             + (result.event.sourceOffsetFraction ?? 0)
             + sourceOffsetDelta
 
-          const sourceOffsetFrame = Math.floor(sourcePosition)
-          const sourceOffsetFraction = sourcePosition - sourceOffsetFrame
+          const { frame: sourceOffsetFrame, fraction: sourceOffsetFraction } = sourceCursorAt(sourcePosition)
 
           const sourceEndPosition = result.event.sourceOffsetFrame
             + (result.event.sourceOffsetFraction ?? 0)
             + result.event.sourceFrameCount
 
-          const sourceFrameCount = Math.ceil(sourceEndPosition - sourcePosition)
+          const sourceFrameCount = Math.ceil(sourceEndPosition - sourceOffsetFrame - sourceOffsetFraction)
 
           if (sourceFrameCount > 0) {
             events.push({

@@ -2490,6 +2490,7 @@ const withOutputDeviceSwitch = async (
       outputDeviceId: () => string
       isRecording?: () => boolean
       captureNativeVstStates?: () => Promise<void>
+      insertMarkerSec?: () => number
     }) => ReturnType<typeof useTimelinePlayback>
   }) => Promise<void>,
 ) => {
@@ -2529,7 +2530,7 @@ const withOutputDeviceSwitch = async (
       await createRoot(async (dispose) => {
         await run({
           fixture, requested, unavailable, faults,
-          mount: (options) => useTimelinePlayback(fake.engine, { getTracks: () => [track] }, {
+          mount: (options) => useTimelinePlayback(fake.engine, { getTracks: () => [track], insertMarkerSec: options.insertMarkerSec }, {
             requiresNativeAudio: true,
             enabled: () => true,
             projectId: () => "project",
@@ -2691,6 +2692,59 @@ test.skipIf(isServer)('a reserved Stop does not replay its locate after a Play p
     await Promise.all([stopped, played])
     expect(playback.isPlaying()).toBeTrue()
     expect(playback.playheadSec()).toBe(30)
+  })
+})
+
+// The insert marker is where Stop returns to; where playback stopped is remembered for Shift+Space.
+// Ways it fails: Stop rewinds to 0 past the marker, Shift+Space starts at the marker, or the transport reports a stopped
+// playhead at the marker as paused.
+test.skipIf(isServer)('Stop returns the playhead and the prepared session to the insert marker, not 0', async () => {
+  await withOutputDeviceSwitch(async ({ fixture, mount }) => {
+    const playback = mount({ outputDeviceId: () => "coreaudio:A", insertMarkerSec: () => 3 })
+    playback.setPlayhead(10, [track])
+    await playback.handlePlay([track])
+    await playback.handleStop()
+    expect(playback.isPlaying()).toBeFalse()
+    expect(playback.playheadSec()).toBe(3)
+    expect(fixture.transportFrames.at(-1)).toBe(144_000)
+  })
+})
+
+test.skipIf(isServer)('Shift+Space plays from where playback stopped and leaves the marker alone', async () => {
+  await withOutputDeviceSwitch(async ({ fixture, mount }) => {
+    const playback = mount({ outputDeviceId: () => "coreaudio:A", insertMarkerSec: () => 0 })
+    playback.setPlayhead(2, [track])
+    await playback.handlePlay([track])
+    await playback.handleStop()
+    expect(playback.playheadSec()).toBe(0)
+    await playback.playFromStopPosition([track])
+    expect(playback.isPlaying()).toBeTrue()
+    expect(lastRunningFrame(fixture)).toBe(96_000)
+  })
+})
+
+test.skipIf(isServer)('Shift+Space before anything played starts at the playhead', async () => {
+  await withOutputDeviceSwitch(async ({ fixture, mount }) => {
+    const playback = mount({ outputDeviceId: () => "coreaudio:A", insertMarkerSec: () => 4 })
+    playback.setPlayhead(4, [track])
+    await playback.playFromStopPosition([track])
+    expect(lastRunningFrame(fixture)).toBe(192_000)
+  })
+})
+
+test.skipIf(isServer)('the transport is stopped at the start, playing after Play, paused after Pause and stopped after Stop', async () => {
+  await withOutputDeviceSwitch(async ({ mount }) => {
+    const playback = mount({ outputDeviceId: () => "coreaudio:A", insertMarkerSec: () => 3 })
+    expect(playback.isStopped()).toBeTrue()
+    playback.setPlayhead(7, [track])
+    expect(playback.isStopped()).toBeTrue()
+    await playback.handlePlay([track])
+    expect(playback.isStopped()).toBeFalse()
+    await playback.handlePause()
+    expect(playback.isStopped()).toBeFalse()
+    await playback.handleStop()
+    expect(playback.isStopped()).toBeTrue()
+    expect(playback.playheadSec()).toBe(3)
   })
 })
 

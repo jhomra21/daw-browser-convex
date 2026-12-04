@@ -163,3 +163,60 @@ test("shows redo labels for each platform", () => {
   expect(macShortcuts.find((shortcut) => shortcut.label === "Redo")?.keys).toBe("Cmd + Shift + Z");
   expect(otherShortcuts.find((shortcut) => shortcut.label === "Redo")?.keys).toBe("Ctrl + Y");
 });
+
+test("Shift+Space continues playback from where it stopped and plain Space keeps toggling", () => {
+  const previousElement = globalThis.Element;
+  const previousHTMLElement = globalThis.HTMLElement;
+  Reflect.set(globalThis, "Element", TestElement);
+  Reflect.set(globalThis, "HTMLElement", TestElement);
+
+  const calls: string[] = [];
+  const noop = () => {};
+
+  try {
+    const onKeyDown = createTimelineKeyboardHandler({
+      enabled: () => true,
+      onSpace: () => { calls.push("space"); },
+      onContinuePlayback: () => { calls.push("continue"); },
+      onDelete: noop,
+      onDuplicate: noop,
+      onSelectAllClips: noop,
+      onCopy: () => false,
+      onPaste: () => false,
+      onAddAudioTrack: noop,
+      onAddReturnTrack: noop,
+      onAddGroupTrack: noop,
+      onGroupSelectedTracks: noop,
+      onUngroupSelectedTrack: noop,
+      onAddInstrumentTrack: noop,
+      onOpenExport: noop,
+      onFreezeTrack: noop,
+      onToggleFollow: noop,
+      onToggleLoop: noop,
+      onLocateStart: noop,
+      onLocateEnd: noop,
+      onNudgeClips: () => false,
+      onNavigateClips: () => false,
+      executeExtensionShortcut: () => false,
+      onUndo: noop,
+      onRedo: noop,
+    });
+
+    const space = createKeyboardEvent(new TestElement("DIV"), { key: " ", code: "Space" });
+    onKeyDown(space);
+    const shiftSpace = createKeyboardEvent(new TestElement("DIV"), { key: " ", code: "Space", shiftKey: true });
+    onKeyDown(shiftSpace);
+
+    expect(calls).toEqual(["space", "continue"]);
+    expect(shiftSpace.defaultPrevented).toBeTrue();
+  } finally {
+    Reflect.set(globalThis, "Element", previousElement);
+    Reflect.set(globalThis, "HTMLElement", previousHTMLElement);
+  }
+});
+
+test("lists Shift+Space as continuing playback from where it stopped", () => {
+  const shortcut = timelineKeyboardShortcutsForPlatform(false).find((entry) => entry.keys === "Shift + Space");
+
+  expect(shortcut?.label).toBe("Continue playback from where it stopped");
+});

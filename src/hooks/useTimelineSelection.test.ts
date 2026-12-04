@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   rangeTrackIdsThroughDisplayOrder,
   timelinePointerCoordinates,
+  laneClickInsertMarker,
   timelineTimeAtViewportX,
 } from "./useTimelineSelection";
 
@@ -89,5 +90,31 @@ describe("timelineTimeAtViewportX", () => {
   test("keeps marquee and range times anchored to a scrolled viewport", () => {
     expect(timelineTimeAtViewportX(240, 120, 12.5)).toBe(14.5);
     expect(timelineTimeAtViewportX(0, 120, 12.5)).toBe(12.5);
+  });
+});
+
+describe("laneClickInsertMarker", () => {
+  const rows = ["a", "b"].map((trackId, index) => ({
+    trackId, topPx: index * 80, heightPx: 80, clipLaneHeightPx: 80, automationHeightPx: 0, depth: 0,
+  }));
+
+  const element = { scrollLeft: 0, scrollTop: 0, getBoundingClientRect: () => ({ left: 10, top: 0 }) };
+
+  test("places the marker at the click time on the clicked lane", () => {
+    expect(
+      laneClickInsertMarker({ clientX: 310, clientY: 100 }, { element, rows, rulerOffsetPx: 0, pixelsPerSecond: 100, visibleStartSec: 2 }),
+    ).toEqual({ sec: 5, trackIds: ["b"] });
+  });
+
+  test("keeps the click time and no track below the last lane", () => {
+    expect(
+      laneClickInsertMarker({ clientX: 110, clientY: 500 }, { element, rows, rulerOffsetPx: 0, pixelsPerSecond: 100, visibleStartSec: 0 }),
+    ).toEqual({ sec: 1, trackIds: [] });
+  });
+
+  test("never places the marker before the start", () => {
+    expect(
+      laneClickInsertMarker({ clientX: 0, clientY: 10 }, { element, rows, rulerOffsetPx: 0, pixelsPerSecond: 100, visibleStartSec: 0 }).sec,
+    ).toBe(0);
   });
 });

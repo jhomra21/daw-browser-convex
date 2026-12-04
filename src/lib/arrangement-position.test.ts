@@ -36,6 +36,22 @@ describe('timeAfterFieldChange', () => {
   test('scales with tempo', () => {
     expect(timeAfterFieldChange(0, 60, 'bar', 2)).toBeCloseTo(4)
   })
+
+  test('round trips positions using the denominator note as the beat', () => {
+    for (const signature of [
+      { numerator: 3, denominator: 4 },
+      { numerator: 7, denominator: 8 },
+      { numerator: 6, denominator: 8 },
+    ]) {
+      const barDurationSec = signature.numerator * 60 / 120 * 4 / signature.denominator
+      const timeSec = barDurationSec + 2 * 60 / 120 * 4 / signature.denominator + 3 * 60 / 120 / signature.denominator
+      const position = arrangementPositionFields(timeSec, 120, signature)
+
+      expect(position).toEqual({ bar: 2, beat: 3, sixteenth: 4 })
+      expect(timeAfterFieldChange(timeSec, 120, 'sixteenth', 4, signature)).toBeCloseTo(timeSec)
+      expect(timeAfterFieldChange(timeSec, 120, 'bar', 3, signature)).toBeCloseTo(timeSec + barDurationSec)
+    }
+  })
 })
 
 describe('parsePositionDraft', () => {

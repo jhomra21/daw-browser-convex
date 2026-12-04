@@ -67,6 +67,20 @@ describe('timeline view contracts', () => {
     expect(musicalBarLabelAtTime(16, 120)).toBe(9)
   })
 
+  test('uses the time signature for bar labels and major grid intervals', () => {
+    const signatures = [
+      { signature: { numerator: 3, denominator: 4 }, barSec: 1.5 },
+      { signature: { numerator: 7, denominator: 8 }, barSec: 1.75 },
+      { signature: { numerator: 6, denominator: 8 }, barSec: 1.5 },
+    ]
+
+    for (const { signature, barSec } of signatures) {
+      expect(musicalBarLabelAtTime(barSec, 120, signature)).toBe(2)
+      expect(musicalBarLabelAtTime(barSec * 2, 120, signature)).toBe(3)
+      expect(selectTimelineGridIntervals(100, 120, 16, true, signature).majorSec).toBe(barSec)
+    }
+  })
+
   test('selects readable shared grid intervals', () => {
     const musical = selectTimelineGridIntervals(10, 120, 16, true)
     expect(musical.minorSec * 10).toBeGreaterThanOrEqual(8)

@@ -9,6 +9,7 @@ import {
   TRACK_FREEZE_ROW_KIND,
   TRACK_ROW_KIND,
 } from '~/lib/local-project-rows'
+import { LOCAL_MIDI_MAPPINGS_KEY } from '~/lib/local-control/local-control-midi-mappings'
 
 export type CloudMoveRows = {
   entities: readonly LocalProjectEntityRow[]
@@ -48,7 +49,6 @@ export type CloudMovePreflight = {
 }
 
 const MASTER_TARGET = 'master'
-const MIDI_MAPPINGS_KEY = 'midi-mappings'
 
 const jsonObject = (row: LocalProjectEntityRow) => {
   const value = parseJsonValue(row.value)
@@ -188,7 +188,7 @@ export const planCloudMove = (input: { cloudProjectId: string; rows: CloudMoveRo
 
   for (const envelope of ofKind(AUTOMATION_ROW_KIND)) add(7, 'automation.set', envelope.id, `automation:${envelope.id}`)
 
-  const mappings = rows.projectState.find((row) => row.key === MIDI_MAPPINGS_KEY)?.value
+  const mappings = rows.projectState.find((row) => row.key === LOCAL_MIDI_MAPPINGS_KEY)?.value
 
   if (Array.isArray(mappings) && mappings.length > 0) add(8, 'midi.mappings', undefined, 'midi')
 

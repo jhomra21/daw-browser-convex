@@ -34,7 +34,7 @@ async function readAccessibleProjectNameByRoom(
 ) {
   const project = await getProjectRow(ctx, projectId);
 
-  if (project?.deletionPendingAt !== undefined) return null;
+  if (project?.deletionPendingAt !== undefined || project?.importPendingAt !== undefined) return null;
 
   return project?.name.trim() ? project.name : "Untitled";
 }
@@ -54,7 +54,7 @@ export async function listAccessibleProjects(
       .collect(),
   ]);
 
-  const activeProjects = projects.filter((project) => project.deletionPendingAt === undefined);
+  const activeProjects = projects.filter((project) => project.deletionPendingAt === undefined && project.importPendingAt === undefined);
   const nameByProjectId = new Map(activeProjects.map((project) => [project.projectId, project.name]));
   const projectIds = new Set<string>();
 

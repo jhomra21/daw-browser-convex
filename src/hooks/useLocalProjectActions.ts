@@ -14,6 +14,8 @@ import { chooseLocalExportFile, createLocalExportWritable, downloadBlob } from "
 import { subscribeToLocalProjectChanges } from "~/lib/local-project-changes";
 import { flushSharedOutbox, readSharedOutboxSummary } from "~/lib/shared-outbox";
 import type { CloudBackupStatus } from "~/lib/project-save-status";
+import { cloudMovePorts } from "~/lib/cloud-move/app-ports";
+import { useCloudMoveActions } from "./useCloudMoveActions";
 
 type Input = {
   projectId: Accessor<string>;
@@ -43,6 +45,13 @@ export const useLocalProjectActions = (input: Input) => {
       return next;
     });
   };
+
+  const moveToCloud = useCloudMoveActions({
+    projectId: input.projectId,
+    userId: input.userId,
+    navigateToRoom: input.navigateToRoom,
+    ports: cloudMovePorts,
+  });
 
   const [backupConflictProjectId, setBackupConflictProjectId] = createSignal<string | null>(null);
   const [cloudBackupDialog, setCloudBackupDialog] = createSignal<CloudBackupDialogState | null>(null);
@@ -310,6 +319,8 @@ export const useLocalProjectActions = (input: Input) => {
     localSaveFailure,
     setLocalSaveFailure,
     cloudBackupStatus,
+    cloudMove: moveToCloud.cloudMove,
+    cloudMoveActive: moveToCloud.active,
     chooseProjectStorageFolder,
     onArchiveInput,
     backUpNow,

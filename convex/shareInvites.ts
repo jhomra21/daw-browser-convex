@@ -1,6 +1,8 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { requireProjectRole } from "./projectAccess";
+import { fail } from "./errors";
+import { getProjectRow } from "./projectRows";
 import { requireAuthenticatedUserId } from "./identity";
 import { removeProjectMemberAccessAndTransferEntities } from "./projectMembership";
 
@@ -22,6 +24,11 @@ export const create = mutation({
   handler: async (ctx, { projectId, role }) => {
     const userId = await requireAuthenticatedUserId(ctx);
     await requireProjectRole(ctx, projectId, userId, ["owner"]);
+
+    if ((await getProjectRow(ctx, projectId))?.importPendingAt !== undefined) {
+      fail("forbidden", "This project is still being moved to the cloud. Share it once the move finishes.");
+    }
+
     const token = crypto.randomUUID();
     const now = Date.now();
     await ctx.db.insert("shareInvites", {

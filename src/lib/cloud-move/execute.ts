@@ -57,6 +57,8 @@ export const runCloudMove = async (input: {
   convex: CloudMoveConvex
   upload: CloudMoveUpload
   createCloudId: () => string
+  /** Called as each phase starts, with its number (0-10). */
+  onPhase?: (phase: number) => void
 }) => {
   const { projectId, convex } = input
   const rows = await exportLocalProjectRows(projectId)
@@ -115,6 +117,8 @@ export const runCloudMove = async (input: {
   const last = steps.reduce((phase, step) => Math.max(phase, step.phase), 0)
 
   for (let phase = state.phase; phase <= last; phase += 1) {
+    input.onPhase?.(phase)
+
     for (const step of steps.filter((candidate) => candidate.phase === phase)) {
       if (step.kind === 'verify') await verify(context)
       else await runCloudMoveStep(context, step)
@@ -122,6 +126,9 @@ export const runCloudMove = async (input: {
 
     await db.put('syncState', cloudMoveStateRow({ ...state, phase: phase + 1 }, Date.now()))
   }
+
+  // The verify passed: the project may now be listed and shared.
+  await convex.mutation(convexApi.projects.finishImport, { projectId: cloudProjectId })
 
   const tx = db.transaction('syncState', 'readwrite')
   await Promise.all(unfinishedCloudMoveKeys(await tx.store.getAll()).map((key) => tx.store.delete(key)))

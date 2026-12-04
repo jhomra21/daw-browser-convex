@@ -131,6 +131,7 @@ import AppMessageDialog, {
   type AppMessageDialogState,
 } from "./timeline/app-message-dialog";
 import CloudBackupDialog from "./timeline/cloud-backup-dialog";
+import CloudMoveBanner from "./dashboard/cloud-move-banner";
 import DeleteTrackDialog from "./timeline/delete-track-dialog";
 import TimelineWorkspace from "./timeline/timeline-workspace";
 import { Dashboard } from "~/components/dashboard/dashboard";
@@ -403,6 +404,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     pendingClipCreatesById: projection.pendingClipCreatesById,
     removedTrackIds: projection.removedTrackIds,
     removedClipIds: projection.removedClipIds,
+    readOnly: localProject.cloudMoveActive,
   });
 
   const localMix = useTimelineLocalMix({
@@ -2330,6 +2332,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       onShare: handleShare,
       onChooseProjectFolder: localProject.chooseProjectStorageFolder,
       onBackUpNow: localProject.backUpNow,
+      cloudMove: localProject.cloudMove(),
       onDisableBackup: localProject.disableBackup,
       onRestoreCloudBackup: localProject.restoreCloudBackup,
       onDuplicateCloudBackup: localProject.duplicateCloudBackup,
@@ -2656,6 +2659,8 @@ const Timeline: Component<TimelineProps> = (props) => {
           model={dashboardTimelineModel()}
         />
       ) : null}
+
+      <CloudMoveBanner cloudMove={localProject.cloudMove()} />
 
       <CloudBackupDialog
         state={localProject.cloudBackupDialog()}

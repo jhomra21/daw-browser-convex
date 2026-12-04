@@ -140,19 +140,15 @@ export const runCloudMove = async (input: {
 }
 
 /**
- * Abandons an unfinished move: deletes the cloud project through the owner delete (prepare, then finalize) and clears the journal.
- * Cloud files are drained by the API route DELETE /api/cloud-projects/:id, which this does not call. At phase 0 the cloud project may
- * not exist yet, so there is nothing to delete.
+ * Abandons an unfinished move: deletes the cloud project the way the dashboard does (the app's DELETE /api/cloud-projects/:id, which
+ * also drains its R2 files) and clears the journal. At phase 0 the cloud project may not exist yet, so there is nothing to delete.
  */
-export const cancelCloudMove = async (input: { projectId: string; convex: CloudMoveConvex }) => {
+export const cancelCloudMove = async (input: { projectId: string; deleteCloudProject: (cloudProjectId: string) => Promise<void> }) => {
   const db = await openLocalProjectDb(input.projectId)
   const rows = await db.getAll('syncState')
   const state = readCloudMoveState(rows)
 
-  if (state && state.phase > 0) {
-    await input.convex.mutation(convexApi.projects.prepareCloudRoomDeleteAsOwner, { projectId: state.cloudProjectId })
-    await input.convex.mutation(convexApi.projects.finalizeCloudRoomDeleteAsOwner, { projectId: state.cloudProjectId })
-  }
+  if (state && state.phase > 0) await input.deleteCloudProject(state.cloudProjectId)
 
   const tx = db.transaction('syncState', 'readwrite')
   await Promise.all(unfinishedCloudMoveKeys(rows).map((key) => tx.store.delete(key)))

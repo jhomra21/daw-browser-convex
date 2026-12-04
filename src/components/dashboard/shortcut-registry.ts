@@ -1,17 +1,21 @@
+import { isMacPlatform } from "~/lib/runtime";
+
 type KeyboardShortcut = {
   keys: string;
   label: string;
   section: string;
 };
 
+export const redoShortcutKeys = (isMac = isMacPlatform()) => isMac ? "Cmd + Shift + Z" : "Ctrl + Y";
+
 export const timelineKeyboardShortcutsForPlatform = (
-  isMac = /Mac/.test(navigator.userAgent),
+  isMac = isMacPlatform(),
 ): readonly KeyboardShortcut[] => [
   { section: "Transport", keys: "Space", label: "Play or pause" },
   { section: "Edit", keys: "Delete / Backspace", label: "Delete selection" },
   { section: "Edit", keys: "Ctrl/Cmd + D", label: "Duplicate selection" },
   { section: "Edit", keys: "Ctrl/Cmd + Z", label: "Undo" },
-  { section: "Edit", keys: isMac ? "Cmd + Shift + Z" : "Ctrl + Y", label: "Redo" },
+  { section: "Edit", keys: redoShortcutKeys(isMac), label: "Redo" },
   { section: "Transport", keys: "Home / End", label: "Move playhead to start or end" },
   { section: "Tracks", keys: "Ctrl/Cmd + Alt + Shift + F", label: "Freeze or unfreeze track" },
   { section: "Tracks", keys: "Shift + T", label: "Add audio track" },

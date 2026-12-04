@@ -24,13 +24,17 @@ export const clampAutomationLaneHeight = (height: number) => (
 )
 
 export function timelineDurationSec(tracks: Track[]) {
+  return Math.max(30, timelineContentEndSec(tracks) + 5)
+}
+
+export function timelineContentEndSec(tracks: Track[]) {
   let maxEnd = 0
 
   for (const t of tracks) {
     for (const c of t.clips) maxEnd = Math.max(maxEnd, c.startSec + c.duration)
   }
 
-  return Math.max(30, maxEnd + 5)
+  return maxEnd
 }
 
 export function clientYToTimelineTrackY(

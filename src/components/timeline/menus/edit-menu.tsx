@@ -19,7 +19,7 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
         </MenubarItem>
         <MenubarItem class={nativeMenuItemClass} onSelect={edit().onRedo}>
           <span>Redo</span>
-          <MenubarShortcut>Ctrl/Cmd + Y</MenubarShortcut>
+          <MenubarShortcut>{navigator.platform.includes("Mac") ? "Cmd + Shift + Z" : "Ctrl + Y"}</MenubarShortcut>
         </MenubarItem>
         <MenubarSeparator />
         <MenubarItem

@@ -32,6 +32,7 @@ test('isolates portalled dialogs and preserves arrangement and native keyboard b
     expect(JSON.parse(await browser('eval', 'window.keyboardRegression.playheadSec'))).toBe(12)
     await browser('press', 'Home')
     expect(JSON.parse(await browser('eval', 'window.keyboardRegression.playheadSec'))).toBe(0)
+    await browser('eval', 'window.keyboardRegression.calls.length = 0')
     await browser('eval', 'window.keyboardRegression.open()')
     await browser('press', 'Space')
     expect(JSON.parse(await browser('eval', 'window.keyboardRegression.calls'))).toEqual(['modal-click'])

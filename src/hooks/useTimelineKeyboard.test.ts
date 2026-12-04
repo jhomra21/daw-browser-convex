@@ -14,6 +14,10 @@ class TestElement extends EventTarget {
   closest(): null {
     return null;
   }
+
+  matches(): boolean {
+    return false;
+  }
 }
 
 type TestKeyboardEvent = Readonly<{
@@ -122,11 +126,11 @@ test("routes only the exact browser chord and preserves editable-target exclusio
     expect(event.defaultPrevented).toBeTrue();
     expect(event.stopped).toBeTrue();
 
-    const homeEvent = createKeyboardEvent(new TestElement("DIV"), { key: "Home" });
+    const homeEvent = createKeyboardEvent(new TestElement("BODY"), { key: "Home" });
     onKeyDown(homeEvent);
     expect(homeEvent.defaultPrevented).toBeTrue();
 
-    const endEvent = createKeyboardEvent(new TestElement("DIV"), { key: "End" });
+    const endEvent = createKeyboardEvent(new TestElement("BODY"), { key: "End" });
     onKeyDown(endEvent);
     expect(endEvent.defaultPrevented).toBeTrue();
 

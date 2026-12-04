@@ -13,6 +13,8 @@ arrangement.tabIndex = 0
 
 arrangement.id = 'arrangement'
 
+arrangement.setAttribute('data-timeline-clip', '1')
+
 const button = document.createElement('button')
 
 button.id = 'ordinary-button'

@@ -50,6 +50,7 @@ const press = (chord: Chord, options: PressOptions = {}) => {
       onSpace: record("space"),
       onDelete: record("delete"),
       onDuplicate: record("duplicate"),
+      onSelectAllClips: record("select-all"),
       onCopy: handled("copy", options.copyHandled ?? false),
       onPaste: handled("paste", options.copyHandled ?? false),
       onAddAudioTrack: record("add-audio"),

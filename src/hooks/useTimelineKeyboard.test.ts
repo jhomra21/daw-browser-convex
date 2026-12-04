@@ -87,6 +87,7 @@ test("routes only the exact browser chord and preserves editable-target exclusio
       onSpace: () => {},
       onDelete: () => {},
       onDuplicate: () => {},
+      onSelectAllClips: () => {},
       onCopy: () => false,
       onPaste: () => false,
       onAddAudioTrack: () => {},

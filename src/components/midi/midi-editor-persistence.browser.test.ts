@@ -504,7 +504,7 @@ test('MIDI editor pointer-created notes persist in local IndexedDB and survive r
     reloaded = await read(midiSchema, 'midiFixture.read()')
     trace.push({ step: 'editor-remounted', detail: 'Real editor remounted from newly loaded production IndexedDB repository snapshot.' })
 
-    await read(okSchema, 'midiFixture.selectAllNotes()')
+    expect(await read(z.object({ prevented: z.boolean() }), 'midiFixture.selectAllNotes()')).toEqual({ prevented: true })
     const allSelectedIds = await read(z.array(z.string()), 'midiFixture.selectedNoteIds()')
     const allNoteIds = (await read(midiSchema, 'midiFixture.read()')).notes.map((note) => note.id).filter((id): id is string => id !== undefined)
     trace.push({ step: 'select-all-notes', detail: `Ctrl+A selected ${JSON.stringify(allSelectedIds)} from ${JSON.stringify(allNoteIds)}.` })

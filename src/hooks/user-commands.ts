@@ -26,11 +26,12 @@ export const focusedLocalKeyboardOwner = () => {
 
 // Menu undo/redo arrive without a keyboard event: text fields use native undo/redo, local editors use timeline history,
 // overlays own their commands, and otherwise history belongs to the timeline.
-const runEditCommand = (command: "undo" | "redo" | "duplicate" | "delete", runTimeline: () => void) => {
+const runEditCommand = (command: "undo" | "redo" | "duplicate" | "delete" | "select-all", runTimeline: () => void) => {
   const owner = keyboardTargetOwner(focusedKeyboardPath());
 
   if (owner === "editable") {
-    if (command !== "duplicate") document.execCommand(command);
+    if (command === "select-all") document.execCommand("selectAll");
+    else if (command !== "duplicate") document.execCommand(command);
 
     return;
   }
@@ -39,6 +40,7 @@ const runEditCommand = (command: "undo" | "redo" | "duplicate" | "delete", runTi
 
   if (localOwner) {
     if (command === "duplicate") localOwner.dispatchEvent(new Event("timeline-local-duplicate"));
+    else if (command === "select-all") localOwner.dispatchEvent(new Event("timeline-local-select-all"));
     else if (command === "undo" || command === "redo") runTimeline();
 
     return;
@@ -74,7 +76,7 @@ export const userCommands: Readonly<Record<DesktopApplicationMenuCommand, UserCo
     if (!editableOrOverlayFocused()) transport.edit.onPasteSelection();
   },
   "select-all": (transport) => {
-    if (!editableOrOverlayFocused()) transport.edit.onSelectAllClips();
+    runEditCommand("select-all", () => transport.edit.onSelectAllClips());
   },
   delete: (transport) => runEditCommand("delete", () => transport.edit.onDeleteSelection()),
   "keyboard-shortcuts": (transport) => transport.projectMenu.onOpenDashboard("keyboard"),

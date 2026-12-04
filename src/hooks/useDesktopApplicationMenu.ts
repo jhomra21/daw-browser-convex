@@ -96,7 +96,9 @@ export const useDesktopApplicationMenu = (
       canCut: editable,
       canCopy: editable || transport.edit.canCopySelection,
       canPaste: editable || transport.edit.canPasteSelection,
-      canSelectAll: editable || transport.edit.canSelectAllClips,
+      canSelectAll: editable || (localOwner
+        ? localOwner.getAttribute("data-timeline-keyboard-select-all-enabled") === "true"
+        : transport.edit.canSelectAllClips),
       canDuplicateSelection: !editable && localOwner
         ? localOwner.getAttribute("data-timeline-keyboard-duplicate-enabled") === "true"
         : !editable && transport.edit.canDuplicateSelection,

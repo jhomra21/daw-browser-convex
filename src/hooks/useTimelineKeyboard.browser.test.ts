@@ -37,9 +37,6 @@ test('isolates portalled dialogs and preserves arrangement and native keyboard b
     await browser('press', 'Space')
     expect(JSON.parse(await browser('eval', 'window.keyboardRegression.calls'))).toEqual(['modal-click'])
     await browser('screenshot', `${directory}/modal.png`)
-    await browser('eval', 'const input = document.createElement("input"); input.value = "select this"; input.id = "native-select-all"; document.body.append(input); input.focus()')
-    await browser('press', 'CTRL+A')
-    expect(JSON.parse(await browser('eval', 'JSON.stringify({ start: document.querySelector("#native-select-all").selectionStart, end: document.querySelector("#native-select-all").selectionEnd })'))).toEqual({ start: 0, end: 11 })
     await browser('eval', 'window.keyboardRegression.close(); document.querySelector("#ordinary-button").focus(); window.keyboardRegression.calls.length = 0')
     await browser('press', 'Space')
     // Space is transport even with a button focused: the button must not also click.

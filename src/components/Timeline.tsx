@@ -1728,6 +1728,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     onDuplicate: () => {
       void duplicateTimelineSelection();
     },
+    onSelectAllClips: selectAllTimelineClips,
     onCopy: copyTimelineSelection,
     onPaste: pasteTimelineSelection,
     onAddAudioTrack: () => {

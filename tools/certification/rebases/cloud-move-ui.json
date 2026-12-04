@@ -1,0 +1,44 @@
+{
+ "name": "cloud-move-ui",
+ "sequence": 186,
+ "createdAt": "2026-12-04T16:04:33.528Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "f7708cd9b5b989b980728e14f1b942f31b257df7212935dfa6fc7f0f4f2b7982",
+   "to": "fa3b28d6284591412da7bcd0e3c06a010a9cfc4487f1e403cf10ae07afe0466e"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "f14362825c46eab238bd0ff7d9e565b88c1a4e74",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "f41adf3c177689191bb01b9f866884c87d772ea42d4bb72b01bab8ac4d2e993c",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "f41adf3c177689191bb01b9f866884c87d772ea42d4bb72b01bab8ac4d2e993c",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b7-bless/live",
+   "resultSha256": "63360d3c541098cc58c1e4210b514fded39b022de99776cdfcc41faafa030bab",
+   "seconds": 1846.999435208,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

@@ -108,7 +108,9 @@ export const runCloudMove = async (input: {
     const bytes = await readLocalAssetBytes(projectId, assetId)
 
     if (bytes.status !== 'ready') throw new Error(`The audio file of ${asset.name} cannot be read.`)
-    const { assetKey } = await input.upload({ projectId: cloudProjectId, idempotencyKey: step.operationId, asset, file: bytes.file })
+    // The stored file is named after its storage path; the route names the cloud asset after the file it receives.
+    const file = new File([bytes.file], asset.name, { type: asset.mimeType })
+    const { assetKey } = await input.upload({ projectId: cloudProjectId, idempotencyKey: step.operationId, asset, file })
 
     await mapped('asset', assetId, assetKey)
   }

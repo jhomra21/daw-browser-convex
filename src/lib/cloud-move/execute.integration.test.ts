@@ -155,6 +155,7 @@ const makeWorld = () => {
   const user: CloudMoveConvex = Object.assign(Object.create(convexClient), { mutation: signedIn.mutation.bind(signedIn), query: signedIn.query.bind(signedIn) })
   const uploads: string[] = []
 
+  // Like the upload route: the cloud asset takes its name and type from the file it receives, not from the local asset row.
   const upload: CloudMoveUpload = async ({ projectId, idempotencyKey, asset, file }) => {
     uploads.push(idempotencyKey)
     const assetKey = asset.sourceKind === 'freeze' ? `frz-${idempotencyKey}` : idempotencyKey
@@ -164,7 +165,7 @@ const makeWorld = () => {
 
       if (existing.some((row) => row.assetKey === assetKey)) return
       await ctx.db.insert('samples', {
-        projectId, assetKey, sourceKind: asset.sourceKind === 'freeze' ? 'freeze' : 'upload', name: asset.name, mimeType: asset.mimeType, sizeBytes: file.size,
+        projectId, assetKey, sourceKind: asset.sourceKind === 'freeze' ? 'freeze' : 'upload', name: file.name, mimeType: file.type, sizeBytes: file.size,
         contentSha256: asset.contentHash ?? 'a'.repeat(64), r2Key: `asset-namespaces/test/${assetKey}`, duration: asset.durationSec, sampleRate: asset.sampleRate,
         channelCount: asset.channelCount, ownerUserId: owner, createdAt: 1, updatedAt: 1,
       })

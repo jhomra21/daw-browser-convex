@@ -175,11 +175,13 @@ const uploadPart = async (input: {
   signal?: AbortSignal
 }) => {
   let lastStatus = 500
+  // A bare call: window.fetch throws "Illegal invocation" when it runs as a method of another object.
+  const { fetch: send } = input
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     throwIfAborted(input.signal)
 
-    const response = await input.fetch(
+    const response = await send(
       `/api/resumable-uploads/${encodeURIComponent(input.projectId)}/${encodeURIComponent(input.assetKey)}/${encodeURIComponent(input.sessionId)}/${input.partNumber}`,
       {
         method: 'PUT',

@@ -8,6 +8,7 @@ import type { TimelineRangeSelection } from '~/lib/timeline-range-selection'
 import type { TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
 import RecordingPreview, { clipRecordingPreviewToViewport } from '~/components/timeline/RecordingPreview'
 import GridOverlay from '~/components/timeline/GridOverlay'
+import { DEFAULT_TIME_SIGNATURE } from '~/lib/musical-time-format'
 import {
   intersectTimelineRangeWithViewport,
   projectTimelineTimeToViewport,
@@ -164,6 +165,7 @@ const TimelineOverlays: Component<TimelineOverlaysProps> = (props) => {
         viewportWidthPx={props.timeline.viewportWidthPx}
         bpm={props.timeline.bpm}
         denom={props.timeline.gridDenominator}
+        timeSignature={DEFAULT_TIME_SIGNATURE}
         enabled={props.timeline.gridEnabled}
       />
       <Show when={rangeProjection()}>

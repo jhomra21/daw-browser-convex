@@ -5,11 +5,13 @@ import { nudgeLoopRegion, resizeLoopRegionEnd, stepPlayheadSec } from '~/lib/tim
 import { musicalBarLabelAtTime, selectTimelineGridIntervals } from '~/lib/timeline-view'
 import { timelineGridPhasePx } from '~/lib/timeline-grid-phase'
 import { isKeyboardEventOwnedByOverlay } from '~/lib/keyboard-event-target'
+import type { TimeSignature } from '@daw-browser/timeline-core/types'
 
 type TimelineRulerProps = {
   durationSec: number
   bpm: number
   denom: number
+  timeSignature: TimeSignature
   gridEnabled: boolean
   pixelsPerSecond: number
   visibleRange: { startSec: number; endSec: number }
@@ -57,7 +59,14 @@ export const collectTimelineMarkerIndices = (
 }
 
 const TimelineRuler: Component<TimelineRulerProps> = (props) => {
-  const intervals = createMemo(() => selectTimelineGridIntervals(props.pixelsPerSecond, props.bpm, props.denom, props.gridEnabled))
+  const intervals = createMemo(() => selectTimelineGridIntervals(
+    props.pixelsPerSecond,
+    props.bpm,
+    props.denom,
+    props.gridEnabled,
+    props.timeSignature,
+  ))
+
   const barStepPx = () => Math.max(0.5, intervals().majorSec * props.pixelsPerSecond)
 
   const rulerWidthPx = () => Math.max(0, props.viewportWidthPx)
@@ -410,7 +419,7 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
             aria-valuemin={0}
             aria-valuemax={props.durationSec}
             aria-valuenow={playheadSec()}
-            aria-valuetext={formatBarsBeatsSixteenths(playheadSec(), props.bpm)}
+            aria-valuetext={formatBarsBeatsSixteenths(playheadSec(), props.bpm, props.timeSignature)}
             class="pointer-events-none absolute inset-y-0 z-40 w-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             style={{ left: `${playheadHandleLeftPx()}px` }}
             onKeyDown={(event) => onPlayheadKeyDown(event, locate())}
@@ -421,7 +430,7 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
         <div
           role="group"
           tabindex={0}
-          aria-label={`Loop region, ${formatBarsBeatsSixteenths(props.loopStartSec ?? 0, props.bpm)} to ${formatBarsBeatsSixteenths(props.loopEndSec ?? 0, props.bpm)}`}
+          aria-label={`Loop region, ${formatBarsBeatsSixteenths(props.loopStartSec ?? 0, props.bpm, props.timeSignature)} to ${formatBarsBeatsSixteenths(props.loopEndSec ?? 0, props.bpm, props.timeSignature)}`}
           class="absolute top-0 bottom-0 bg-green-400/10 border-y border-green-400/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
           style={{ left: `${loopStartPx()}px`, width: `${loopWidthPx()}px` }}
           onKeyDown={onLoopKeyDown}
@@ -444,7 +453,7 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
           const positionPx = () => props.timeToX(markerIndex() * intervals().majorSec)
 
           const label = () => props.gridEnabled
-            ? `${musicalBarLabelAtTime(markerIndex() * intervals().majorSec, props.bpm)}`
+            ? `${musicalBarLabelAtTime(markerIndex() * intervals().majorSec, props.bpm, props.timeSignature)}`
             : formatTimeInterval(markerIndex() * intervals().majorSec)
 
           return (

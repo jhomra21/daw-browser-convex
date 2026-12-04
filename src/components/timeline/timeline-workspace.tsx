@@ -31,6 +31,7 @@ import { MappingBrowser } from "~/components/midi/MappingBrowser";
 import { useMidiMapMode } from "~/context/midi-map-mode";
 import TimelineOverlays from "~/components/timeline/timeline-overlays";
 import { isClipWithinRenderRange } from "~/components/timeline/clip-render-range";
+import { DEFAULT_TIME_SIGNATURE } from "~/lib/musical-time-format";
 import { resolveClipTabStopId } from "~/lib/timeline-keyboard-navigation";
 import {
   DEFAULT_AUTOMATION_LANE_HEIGHT,
@@ -398,6 +399,7 @@ export default function TimelineWorkspace(props: Props) {
         {(visibleTrack) => (
           <TrackLane
             track={visibleTrack()}
+            timeSignature={DEFAULT_TIME_SIGNATURE}
             groupClipOverview={
               groupClipOverviewByTrackId().get(laneProps.row.trackId) ?? []
             }
@@ -525,6 +527,7 @@ export default function TimelineWorkspace(props: Props) {
                 durationSec={props.durationSec}
                 bpm={props.bpm}
                 denom={props.gridDenominator}
+                timeSignature={DEFAULT_TIME_SIGNATURE}
                 gridEnabled={props.gridEnabled}
                 pixelsPerSecond={props.pixelsPerSecond}
                 visibleRange={props.viewport.visibleRange}
@@ -645,6 +648,7 @@ export default function TimelineWorkspace(props: Props) {
                     viewportWidthPx={props.viewport.width}
                     bpm={props.bpm}
                     denom={props.gridDenominator}
+                    timeSignature={DEFAULT_TIME_SIGNATURE}
                     enabled={props.gridEnabled}
                   />
                   <Show
@@ -710,6 +714,7 @@ export default function TimelineWorkspace(props: Props) {
                       viewportWidthPx={props.viewport.width}
                       bpm={props.bpm}
                       denom={props.gridDenominator}
+                      timeSignature={DEFAULT_TIME_SIGNATURE}
                       enabled={props.gridEnabled}
                     />
                     <div class="absolute left-0 right-0 bottom-0 h-px bg-timeline-surface-muted" />
@@ -730,6 +735,7 @@ export default function TimelineWorkspace(props: Props) {
                         )}
                         durationSec={props.durationSec}
                         bpm={props.bpm}
+                        timeSignature={DEFAULT_TIME_SIGNATURE}
                         pixelsPerSecond={props.pixelsPerSecond}
                         visibleStartSec={props.viewport.visibleRange.startSec}
                         viewportWidthPx={props.viewport.width}

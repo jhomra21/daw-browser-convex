@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   arrangementPositionFields,
   parsePositionDraft,
+  positionFieldMaximum,
   timeAfterFieldChange,
 } from './arrangement-position'
 
@@ -35,6 +36,36 @@ describe('timeAfterFieldChange', () => {
 
   test('scales with tempo', () => {
     expect(timeAfterFieldChange(0, 60, 'bar', 2)).toBeCloseTo(4)
+  })
+
+  test('round trips Live bars, denominator-note beats and real sixteenths', () => {
+    for (const signature of [
+      { numerator: 3, denominator: 4 },
+      { numerator: 7, denominator: 8 },
+      { numerator: 6, denominator: 8 },
+    ]) {
+      const barDurationSec = signature.numerator * 60 / 120 * 4 / signature.denominator
+      const beatDurationSec = 60 / 120 * 4 / signature.denominator
+      const timeSec = barDurationSec + 2 * beatDurationSec + 0.125
+      const position = arrangementPositionFields(timeSec, 120, signature)
+
+      expect(position).toEqual({ bar: 2, beat: 3, sixteenth: 2 })
+      expect(timeAfterFieldChange(timeSec, 120, 'sixteenth', 2, signature)).toBeCloseTo(timeSec)
+      expect(timeAfterFieldChange(timeSec, 120, 'bar', 3, signature)).toBeCloseTo(timeSec + barDurationSec)
+    }
+
+    expect(positionFieldMaximum('beat', { numerator: 6, denominator: 8 })).toBe(6)
+    expect(positionFieldMaximum('sixteenth', { numerator: 6, denominator: 8 })).toBe(2)
+    expect(positionFieldMaximum('sixteenth', { numerator: 3, denominator: 4 })).toBe(4)
+  })
+
+  test('falls back to 4/4 for unsupported denominators', () => {
+    const unsupported = { numerator: 6, denominator: 3 }
+
+    expect(arrangementPositionFields(2.625, 120, unsupported)).toEqual({ bar: 2, beat: 2, sixteenth: 2 })
+    expect(positionFieldMaximum('beat', unsupported)).toBe(4)
+    expect(positionFieldMaximum('sixteenth', unsupported)).toBe(4)
+    expect(timeAfterFieldChange(0, 120, 'bar', 2, unsupported)).toBeCloseTo(2)
   })
 })
 

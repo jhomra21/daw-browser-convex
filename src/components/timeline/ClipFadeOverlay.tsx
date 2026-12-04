@@ -2,6 +2,8 @@ import { createMemo, createSignal, onCleanup, Show, type Accessor, type Componen
 
 import { clipFadesEqual, getNormalizedClipFadeBezierControlPoint, normalizeClipFades, normalizedFadeGainAtClipTime, type ClipFades, type NormalizedClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { nativeListener } from '~/lib/native-listener'
+import { DEFAULT_TIME_SIGNATURE } from '~/lib/musical-time-format'
+import type { TimeSignature } from '@daw-browser/timeline-core/types'
 import {
   canStartFadeInteraction,
   clipFadeControlValueText,
@@ -27,6 +29,7 @@ type ClipFadeOverlayProps = {
   // Handles join the tab order only with their selected clip, so a keyboard user does not tab through every clip's handles.
   clipSelected: boolean
   bpm: number
+  timeSignature?: TimeSignature
   canEdit: Accessor<boolean>
   onCommit: (fades: ClipFades, baseline: ClipFades) => void
 }
@@ -378,7 +381,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuemin={0}
             aria-valuemax={props.clip.duration}
             aria-valuenow={endpointValue('fadeInStart')}
-            aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeInStart', props.bpm)}
+            aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeInStart', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
             class="pointer-events-auto absolute bottom-0 z-40 size-4 -translate-x-1/2 translate-y-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
             style={{ left: `${endpointPosition('fadeInStart')}%` }}
             ref={nativeListener('pointerdown', (event) => begin('fadeIn', 'fadeInStart', event))}
@@ -395,7 +398,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuemin={0}
             aria-valuemax={props.clip.duration}
             aria-valuenow={endpointValue('fadeInEnd')}
-            aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeInEnd', props.bpm)}
+            aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeInEnd', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
             class="pointer-events-auto absolute top-0 z-40 size-4 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
             style={{ left: `${endpointPosition('fadeInEnd')}%` }}
             ref={nativeListener('pointerdown', (event) => begin('fadeIn', 'fadeInEnd', event))}
@@ -412,7 +415,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuemin={0}
             aria-valuemax={props.clip.duration}
             aria-valuenow={endpointValue('fadeOutStart')}
-            aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeOutStart', props.bpm)}
+            aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeOutStart', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
             class="pointer-events-auto absolute top-0 z-40 size-4 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
             style={{ left: `${endpointPosition('fadeOutStart')}%` }}
             ref={nativeListener('pointerdown', (event) => begin('fadeOut', 'fadeOutStart', event))}
@@ -429,7 +432,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuemin={0}
             aria-valuemax={props.clip.duration}
             aria-valuenow={endpointValue('fadeOutEnd')}
-            aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeOutEnd', props.bpm)}
+            aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeOutEnd', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
             class="pointer-events-auto absolute bottom-0 z-40 size-4 -translate-x-1/2 translate-y-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
             style={{ left: `${endpointPosition('fadeOutEnd')}%` }}
             ref={nativeListener('pointerdown', (event) => begin('fadeOut', 'fadeOutEnd', event))}

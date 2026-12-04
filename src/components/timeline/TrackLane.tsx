@@ -1,5 +1,5 @@
 import { createMemo, createSignal, type Accessor, type Component, For, Show } from 'solid-js'
-import type { Track } from '@daw-browser/timeline-core/types'
+import type { TimeSignature, Track } from '@daw-browser/timeline-core/types'
 import { useAppPreferences } from '~/context/app-preferences'
 import { createClipVisualColors, resolveClipColor } from '~/lib/clip-color'
 import { clipRangeOverlap, type TimelineRangeSelection } from '~/lib/timeline-range-selection'
@@ -37,6 +37,7 @@ type TrackLaneProps = {
   onDeleteTrack?: (trackId: Track['id']) => void
   recordingTargetLock: RecordingTargetLock
   bpm: number
+  timeSignature: TimeSignature
   pixelsPerSecond: number
   visibleRange: { startSec: number; endSec: number }
   clipVisibleRange: { startSec: number; endSec: number }
@@ -174,6 +175,7 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
                   envelope={props.automation.envelopeForSelection(selection)}
                   durationSec={props.automation.durationSec}
                   bpm={props.bpm}
+                  timeSignature={props.timeSignature}
                   pixelsPerSecond={props.pixelsPerSecond}
                   visibleStartSec={props.visibleRange.startSec}
                   viewportWidthPx={(props.visibleRange.endSec - props.visibleRange.startSec) * props.pixelsPerSecond}
@@ -231,6 +233,7 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
               onRemoveMissingMedia={props.onRemoveMissingMedia}
               resolveAudioSource={props.resolveAudioSource}
               bpm={props.bpm}
+              timeSignature={props.timeSignature}
               pixelsPerSecond={props.pixelsPerSecond}
               visibleRange={props.visibleRange}
               timeToX={props.timeToX}

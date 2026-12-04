@@ -1,5 +1,6 @@
 import { normalizeClipFades, type ClipFadeSide, type FadePoint, type NormalizedClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { formatBarsBeatsSixteenths, formatBarsBeatsSixteenthsDuration } from '~/lib/musical-time-format'
+import type { TimeSignature } from '@daw-browser/timeline-core/types'
 
 export type FadeInteractionMode = 'fadeInStart' | 'fadeInEnd' | 'fadeOutStart' | 'fadeOutEnd' | 'curve'
 
@@ -188,6 +189,7 @@ export const clipFadeControlValueText = (
   fades: NormalizedClipFades,
   mode: FadeInteractionMode,
   bpm: number,
+  timeSignature?: TimeSignature,
 ): string => {
   if (mode === 'curve') return ''
 
@@ -200,8 +202,8 @@ export const clipFadeControlValueText = (
         : fades.fadeOutEndSec
 
   return mode === 'fadeInStart' || mode === 'fadeOutEnd'
-    ? formatBarsBeatsSixteenths(value, bpm)
-    : formatBarsBeatsSixteenthsDuration(value, bpm)
+    ? formatBarsBeatsSixteenths(value, bpm, timeSignature)
+    : formatBarsBeatsSixteenthsDuration(value, bpm, timeSignature)
 }
 
 export const curveFadeControlValueText = (point: FadePoint): string => (

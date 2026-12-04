@@ -457,3 +457,37 @@ test('an upload without a kind sends no assetKind', async () => {
 
   expect(JSON.parse(bodies[0] ?? '{}')).not.toHaveProperty('assetKind')
 })
+
+// A browser throws "Illegal invocation" when window.fetch runs with any receiver but the window; Bun does not, so this stand-in does.
+test('the default fetch is never called as a method of the upload input', async () => {
+  const originalFetch = globalThis.fetch
+  const file = new File([new Uint8Array(1024)], 'freeze.wav', { type: 'audio/wav' })
+
+  function browserFetch(this: unknown, input: RequestInfo | URL) {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation")
+    const url = String(input)
+
+    if (url === '/api/resumable-uploads') return Promise.resolve(new Response(JSON.stringify({ assetKey: 'freeze-asset', sessionId: 'freeze-session' }), { status: 201 }))
+
+    if (url.endsWith('/freeze-session')) {
+      return Promise.resolve(new Response(JSON.stringify({
+        assetKey: 'freeze-asset', sessionId: 'freeze-session', status: 'uploading', partSizeBytes: 8 * 1024 * 1024, partCount: 1, acceptedBytes: 0, parts: [],
+      })))
+    }
+
+    if (url.endsWith('/1')) return Promise.resolve(new Response('{}', { status: 200 }))
+
+    if (url.endsWith('/complete')) return Promise.resolve(new Response(JSON.stringify({ assetKey: 'freeze-asset', url: '/freeze-asset' }), { status: 201 }))
+
+    throw new Error(`Unexpected request: ${url}`)
+  }
+
+  globalThis.fetch = Object.assign(browserFetch, { preconnect: originalFetch.preconnect })
+
+  try {
+    expect(await uploadAudioFile({ projectId: 'project-1', idempotencyKey: 'freeze-key-global', assetKey: 'freeze-asset', file, assetKind: 'freeze' }))
+      .toEqual({ assetKey: 'freeze-asset', url: '/freeze-asset' })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})

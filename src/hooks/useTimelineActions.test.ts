@@ -287,7 +287,7 @@ test('group discards its new group track when a take starts while it is created'
   expect((await repository.loadSnapshot()).tracks.map((track) => track.id)).toEqual(before)
 })
 
-const deleteHarness = (id: string, tracks: RuntimeTrack[], lock: RecordingTargetLock) => {
+const deleteHarness = (id: string, tracks: RuntimeTrack[], lock: RecordingTargetLock, canWriteTrack: (trackId: string) => boolean = () => true) => {
   const notices: string[] = []
   const removed: string[] = []
   const [projectId] = createSignal(id)
@@ -303,6 +303,7 @@ const deleteHarness = (id: string, tracks: RuntimeTrack[], lock: RecordingTarget
     commitClipAudioWarp: () => undefined,
     removeLocalTrack: (trackId) => { removed.push(trackId) },
     canWriteClip: () => true,
+    canWriteTrack,
     selection,
     setPendingDeleteTrackId,
     setConfirmOpen,
@@ -388,4 +389,26 @@ test('cloud track delete refuses without calling the server when a take starts w
     if (mutationDescriptor) Object.defineProperty(convexClient, 'mutation', mutationDescriptor)
     else Reflect.deleteProperty(convexClient, 'mutation')
   }
+})
+
+test('a track the project cannot write is neither confirmed nor deleted', async () => {
+  const project = await createLocalProject(`Read-only delete ${crypto.randomUUID()}`)
+  const repository = createLocalTimelineRepository(project.id)
+  const created = await repository.createTrack({ index: 0 })
+  const tracks: RuntimeTrack[] = [{ id: created.id, name: 'Kept', volume: 1, clips: [{ id: 'clip', name: 'Clip', startSec: 0, duration: 1, color: '#ffffff' }] }]
+
+  const { removed, pending, open } = await createRoot(async (dispose) => {
+    const harness = deleteHarness(project.id, tracks, createRecordingTargetLock(() => tracks), () => false)
+    harness.actions.requestDeleteTrack(created.id)
+    await harness.actions.performDeleteTrack(created.id)
+    const state = { removed: harness.removed, pending: untrack(harness.pendingDeleteTrackId), open: untrack(harness.confirmOpen) }
+    dispose()
+
+    return state
+  })
+
+  expect(open).toBe(false)
+  expect(pending).toBeNull()
+  expect(removed).toEqual([])
+  expect((await repository.loadSnapshot()).tracks.map((track) => track.id)).toContain(created.id)
 })

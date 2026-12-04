@@ -52,6 +52,7 @@ const modules = {
   './effects.ts': () => import('../../../convex/effects'),
   './projectMixerSettings.ts': () => import('../../../convex/projectMixerSettings'),
   './projects.ts': () => import('../../../convex/projects'),
+  './shareInvites.ts': () => import('../../../convex/shareInvites'),
   './r2Deletes.ts': () => import('../../../convex/r2Deletes'),
   './timeline.ts': () => import('../../../convex/timeline'),
   './trackFreezes.ts': () => import('../../../convex/trackFreezes'),
@@ -364,6 +365,26 @@ test('the move leaves the backup asset mapping rows byte-identical through a ful
 
   expect(await backupRows()).toBe(seeded)
 })
+
+// The cloud project stays hidden and unshareable until phase 10 verifies it: importPendingAt is set by the create and cleared last.
+test('the cloud project is marked as importing from its creation until the verify passes', async () => {
+  await reset()
+  const world = makeWorld()
+  const importing = (projectId: string) => world.t.run(async (ctx) => (await ctx.db.query('projects').collect()).find((row) => row.projectId === projectId)?.importPendingAt)
+  const faulty = instrument(world.user, { name: 'clips:serverCreate', nth: 2, when: 'before' })
+
+  await expect(move(world, faulty.convex)).rejects.toThrow(/injected/)
+  const interrupted = readCloudMoveState(await syncRows(fixture.projectId))
+
+  expect(await importing(interrupted?.cloudProjectId ?? '')).toBeTypeOf('number')
+  expect(await world.user.query(api.projects.listMineDetailed, {})).toEqual([])
+
+  const moved = await move(world)
+
+  expect(await importing(moved.cloudProjectId)).toBeUndefined()
+  expect((await world.user.query(api.projects.listMineDetailed, {})).map((project) => project.projectId)).toEqual([moved.cloudProjectId])
+  await expect(world.user.mutation(api.shareInvites.create, { projectId: moved.cloudProjectId, role: 'viewer' })).resolves.toMatchObject({ token: expect.any(String) })
+}, 600_000)
 
 test('a clip whose audio file is missing blocks the move before anything is written to the cloud', async () => {
   const project = await createLocalProject('Missing audio')

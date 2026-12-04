@@ -19,7 +19,7 @@ import { DashboardProjectsView } from '~/components/dashboard/projects-view'
 let rootDispose
 const pending = new Map()
 const localPending = []
-const calls = { create: 0, createOptions: null, rename: 0, delete: 0 }
+const calls = { create: 0, createOptions: null, rename: 0, delete: 0, move: 0, opened: [] }
 let signedIn = false
 const deferred = (key) => new Promise((resolve, reject) => pending.set(key, { resolve, reject }))
 window.projectFixture = {
@@ -30,6 +30,8 @@ window.projectFixture = {
     calls.createOptions = null
     calls.rename = 0
     calls.delete = 0
+    calls.move = 0
+    calls.opened = []
     pending.clear()
     localPending.length = 0
     const [projects, setProjects] = createSignal([{ projectId: 'shared-other', name: 'Other project' }])
@@ -77,6 +79,30 @@ window.projectFixture = {
     const operation = pending.get(key)
     if (status === 'rejected') operation?.reject(new Error('Injected project mutation failure.'))
     else operation?.resolve({ status })
+  },
+  mountCurrent: (config) => {
+    rootDispose?.()
+    document.body.replaceChildren()
+    const idle = { status: 'idle', dialogOpen: false, phase: 0, canStart: { enabled: true }, onStart: () => {}, onCancel: () => {}, onClose: () => {}, onOpenCloudProject: () => {} }
+    const model = {
+      projectMenu: {
+        currentProjectId: 'project:current',
+        currentUserId: config.signedIn ? 'user' : undefined,
+        canManageSharing: false,
+        projects: config.projects,
+        onOpenProject: (projectId) => calls.opened.push(projectId),
+        onCreateProject: () => {},
+        onDeleteProject: () => {},
+        onRenameProject: () => {},
+        onBackUpNow: () => {},
+        onShare: () => {},
+        cloudMove: { ...idle, ...config.cloudMove, canMove: config.signedIn ? { enabled: true } : { enabled: false, reason: 'Sign in to move this project to the cloud' }, onMoveToCloud: () => { calls.move += 1 } },
+        onOpenExport: () => {}, onOpenDashboard: () => {}, onSignIn: () => {}, onLogout: () => {}, onAbout: () => {}, onExportArchive: () => {}, onImportArchive: () => {},
+      },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    rootDispose = render(() => DashboardProjectsView({ model }), host)
   },
   mountLocal: () => {
     rootDispose?.()
@@ -357,6 +383,88 @@ test('local project listing exposes loading, retry, populated, and empty states'
     })`)
 
     expect(empty).toMatchObject({ emptyVisible: true, projectVisible: false, errorVisible: false, loadingVisible: false })
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+const moveButton = `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Move to cloud')`
+const buttonNamed = (name: string) => `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === ${JSON.stringify(name)})`
+
+test('a local project offers Move to cloud beside Back up now, disabled with a reason when signed out', async () => {
+  const directory = `${evidenceDirectory}/move-signed-out`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-move-out-${crypto.randomUUID()}`)
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.mountCurrent({ signedIn: false, projects: [{ projectId: 'project:current', name: 'Current', mode: 'local-only' }] })`)
+    expect(await run('eval', `${moveButton}?.disabled`)).toContain('true')
+    expect(await run('eval', `document.body.innerText.includes('Sign in to move this project to the cloud')`)).toContain('true')
+    expect(await run('eval', `${buttonNamed('Copy share link')}?.disabled`)).toContain('true')
+    expect(await run('eval', `document.body.innerText.includes('Move to cloud to share this project')`)).toContain('true')
+    expect(await run('eval', `${buttonNamed('Back up now')}?.nextElementSibling === ${moveButton}`)).toContain('true')
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('signed in, Move to cloud starts the move; a moved project offers Open cloud project instead', async () => {
+  const directory = `${evidenceDirectory}/move-signed-in`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-move-in-${crypto.randomUUID()}`)
+  const read = async <Schema extends z.ZodType>(schema: Schema, script: string) => (
+    schema.parse(JSON.parse(await run('eval', `(async () => JSON.stringify(await ${script}))()`).then((text) => JSON.parse(text))))
+  )
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.mountCurrent({ signedIn: true, projects: [{ projectId: 'project:current', name: 'Current', mode: 'local-only' }] })`)
+    expect(await run('eval', `${moveButton}?.disabled`)).toContain('false')
+    await run('eval', `${moveButton}?.click()`)
+    expect(await read(z.object({ move: z.number() }), 'projectFixture.counts()')).toEqual({ move: 1 })
+
+    await run('eval', `projectFixture.mountCurrent({ signedIn: true, projects: [{ projectId: 'project:current', name: 'Current', mode: 'local-only' }], cloudMove: { status: 'moved', cloudProjectId: 'cloud-9' } })`)
+    expect(await run('eval', `${moveButton} === undefined`)).toContain('true')
+    await run('eval', `${buttonNamed('Open cloud project')}?.click()`)
+    expect(await read(z.object({ opened: z.array(z.string()) }), 'projectFixture.counts()')).toEqual({ opened: ['cloud-9'] })
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('the project list names each kind of project instead of printing the stored mode', async () => {
+  const directory = `${evidenceDirectory}/labels`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-labels-${crypto.randomUUID()}`)
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    const labelsFor = async (mode: string, cloudMove: string) => {
+      await run('eval', `projectFixture.mountCurrent({ signedIn: true, projects: [
+        { projectId: 'project:current', name: 'Current', mode: ${JSON.stringify(mode)} },
+        { projectId: 'cloud-1', name: 'Cloud one' },
+      ], cloudMove: { status: ${JSON.stringify(cloudMove)}, cloudProjectId: 'cloud-9' } })`)
+
+      return JSON.parse(await run('eval', `JSON.stringify(document.body.innerText)`))
+    }
+
+    expect(await labelsFor('local-only', 'idle')).toContain('Local project')
+    expect(await labelsFor('backup', 'idle')).toContain('Local · cloud backup')
+    expect(await labelsFor('backup', 'moved')).toContain('Local · moved to cloud')
+    expect(await labelsFor('backup', 'interrupted')).toContain('Moving to cloud...')
+    expect(await labelsFor('backup', 'running')).toContain('Moving to cloud...')
+
+    const text = await labelsFor('local-only', 'idle')
+
+    expect(text).toContain('Cloud project')
+    expect(text).not.toContain('local-only')
   } finally {
     await run('close').catch(() => '')
   }

@@ -459,11 +459,13 @@ test('an upload without a kind sends no assetKind', async () => {
 })
 
 // A browser throws "Illegal invocation" when window.fetch runs with any receiver but the window; Bun does not, so this stand-in does.
+type FetchReceiver = typeof globalThis | undefined
+
 test('the default fetch is never called as a method of the upload input', async () => {
   const originalFetch = globalThis.fetch
   const file = new File([new Uint8Array(1024)], 'freeze.wav', { type: 'audio/wav' })
 
-  function browserFetch(this: unknown, input: RequestInfo | URL) {
+  function browserFetch(this: FetchReceiver, input: RequestInfo | URL) {
     if (this !== undefined && this !== globalThis) throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation")
     const url = String(input)
 

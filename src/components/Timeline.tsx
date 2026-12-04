@@ -346,6 +346,8 @@ const Timeline: Component<TimelineProps> = (props) => {
   );
 
   const canCreateTrack = createMemo(() => {
+    if (localProject.cloudMoveActive()) return false;
+
     if (isLocalId("project", projectId())) return true;
     const role = currentProjectRole();
 
@@ -1456,6 +1458,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     commitClipAudioWarp: projection.commitClipAudioWarp,
     removeLocalTrack: projection.removeLocalTrack,
     canWriteClip,
+    canWriteTrack,
     canEditClip: (clipId) => clipId !== provisionalMidiClipId(),
     selection,
     setPendingDeleteTrackId,
@@ -1688,11 +1691,17 @@ const Timeline: Component<TimelineProps> = (props) => {
   const handleTransportStop = recordingTransport.stop;
 
   const addTrack = async (options?: Parameters<typeof createTimelineTrack>[0]) => {
+    if (localProject.cloudMoveActive()) return;
+
     try {
       await createTimelineTrack(options);
     } catch {
       notify("Track not added", "The track could not be saved.");
     }
+  };
+
+  const changeBpm = (next: number) => {
+    if (!localProject.cloudMoveActive()) setBpm(clampBpm(next));
   };
 
   const addAudioTrack = () => addTrack();
@@ -2358,7 +2367,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     midiMapMode: { onToggle: midiMapping.map.toggle },
     timeline: {
       bpm: bpm(),
-      onChangeBpm: (next: number) => setBpm(clampBpm(next)),
+      onChangeBpm: changeBpm,
       metronomeEnabled: metronomeEnabled(),
       onToggleMetronome: () => setMetronomeEnabled((prev) => !prev),
       gridEnabled: gridEnabled(),
@@ -2411,7 +2420,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     samples: dashboardSamples.samples,
     refreshSamples: dashboardSamples.refreshSamples,
     bpm,
-    setBpm: (value) => setBpm(clampBpm(value)),
+    setBpm: changeBpm,
     metronomeEnabled,
     toggleMetronome: () => setMetronomeEnabled((prev) => !prev),
     gridEnabled,

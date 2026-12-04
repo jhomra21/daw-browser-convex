@@ -52,6 +52,7 @@ type TimelineClipActionsOptions = {
   commitClipAudioWarp: (clipId: string, audioWarp: Clip['audioWarp']) => void
   removeLocalTrack: (trackId: Track['id']) => void
   canWriteClip: (clipId: string) => boolean
+  canWriteTrack: (trackId: string) => boolean
   canEditClip?: (clipId: string) => boolean
   selection: TimelineSelectionController
   setPendingDeleteTrackId: Setter<Track['id'] | null>
@@ -101,6 +102,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     removeLocalClips,
     removeLocalTrack,
     canWriteClip,
+    canWriteTrack,
     canEditClip,
     selection,
     setPendingDeleteTrackId,
@@ -666,7 +668,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
   const performDeleteTrack = async (trackId: Track['id']) => {
     const rid = projectId()
 
-    if (!rid || refuseLockedTrackDelete(tracks(), trackId)) return
+    if (!rid || !canWriteTrack(trackId) || refuseLockedTrackDelete(tracks(), trackId)) return
     await flushMidiProjectWrites(rid)
     const snapshot = tracks()
     const track = snapshot.find(entry => entry.id === trackId)
@@ -772,7 +774,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     const snapshot = tracks()
     const track = snapshot.find(entry => entry.id === trackId)
 
-    if (!track || refuseLockedTrackDelete(snapshot, trackId)) return
+    if (!track || !canWriteTrack(trackId) || refuseLockedTrackDelete(snapshot, trackId)) return
 
     const deletedTrackIds = collectTrackDeleteIds(snapshot, trackId)
     const hasDeletedClips = snapshot.some((entry) => deletedTrackIds.has(entry.id) && entry.clips.length > 0)

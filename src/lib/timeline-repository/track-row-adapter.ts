@@ -30,6 +30,7 @@ export const toLocalTimelineTrack = (row: TimelineTrackRow): Track => ({
   historyRef: row.historyRef,
   name: row.name,
   volume: row.volume,
+  pan: row.pan ?? 0,
   clips: [],
   muted: row.muted,
   soloed: row.soloed,

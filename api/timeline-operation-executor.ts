@@ -275,6 +275,13 @@ export const executeTimelineOperation = async (
       })
 
       return { status: 'applied' }
+    case 'tracks.setPan':
+      await context.convex.mutation(convexApi.tracks.serverSetPan, {
+        trackId: operation.payload.trackId,
+        pan: operation.payload.pan,
+      })
+
+      return { status: 'applied' }
     case 'tracks.setMix':
       return await context.convex.mutation(convexApi.tracks.serverSetMix, {
         trackId: operation.payload.trackId,

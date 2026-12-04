@@ -42,7 +42,7 @@ import { normalizeSpectralParamsEnvelope, type SpectralParamsEnvelope } from './
 import { normalizeAudioWarp, normalizeClipGain, type AudioWarpPayload } from './audio-warp'
 import { normalizeClipColor, normalizeTrackColor } from './clip-color'
 import { normalizeClipTimingPatch } from './clip-timing'
-import { normalizeMasterVolume, normalizeMixerVolume } from './master-volume'
+import { normalizeMasterVolume, normalizeMixerPan, normalizeMixerVolume } from './master-volume'
 import {
   normalizeTrackInstrumentParams,
   type TrackInstrumentParams,
@@ -178,6 +178,7 @@ export type SharedTimelineOperation =
           collapsed?: boolean
           color?: string
           volume: number
+          pan?: number
           muted?: boolean
           soloed?: boolean
           outputTargetId?: string
@@ -195,6 +196,7 @@ export type SharedTimelineOperation =
   | { kind: 'tracks.setColorCascade'; payload: { rootTrackId: string; color?: string | null; cascadeClipColors: boolean } }
   | { kind: 'tracks.applyColorBatch'; payload: { trackUpdates: Array<{ trackId: string; color?: string | null }>; clipUpdates: Array<{ clipId: string; color: string }> } }
   | { kind: 'tracks.setVolume'; payload: { trackId: string; volume: number } }
+  | { kind: 'tracks.setPan'; payload: { trackId: string; pan: number } }
   | { kind: 'tracks.setMix'; payload: { trackId: string; muted?: boolean; soloed?: boolean } }
   | { kind: 'mixer.setMasterVolume'; payload: { volume: number } }
   | { kind: 'effects.setEqParams'; payload: { trackId: string; params: EqParams; instanceId: string; paramsVersion?: number } }
@@ -1182,6 +1184,8 @@ const parseTrackRestoreUngroup = (payload: JsonObject): SharedTimelineOperation 
 
   if (group.muted !== undefined && !isJsonBoolean(group.muted)) return null
 
+  if (group.pan !== undefined && !isJsonNumber(group.pan)) return null
+
   if (group.soloed !== undefined && !isJsonBoolean(group.soloed)) return null
 
   if (group.outputTargetId !== undefined && !isJsonString(group.outputTargetId)) return null
@@ -1236,6 +1240,7 @@ const parseTrackRestoreUngroup = (payload: JsonObject): SharedTimelineOperation 
         collapsed: isJsonBoolean(group.collapsed) ? group.collapsed : undefined,
         color: isJsonString(group.color) ? normalizeTrackColor(group.color) : undefined,
         volume: group.volume,
+        pan: group.pan === undefined ? undefined : normalizeMixerPan(group.pan),
         muted: isJsonBoolean(group.muted) ? group.muted : undefined,
         soloed: isJsonBoolean(group.soloed) ? group.soloed : undefined,
         outputTargetId: isJsonString(group.outputTargetId) ? group.outputTargetId : undefined,
@@ -1301,6 +1306,12 @@ const parseTrackColorBatch = (payload: JsonObject): SharedTimelineOperation | nu
 const parseTrackVolume = (payload: JsonObject): SharedTimelineOperation | null => (
   isJsonString(payload.trackId) && isJsonNumber(payload.volume)
     ? { kind: 'tracks.setVolume', payload: { trackId: payload.trackId, volume: normalizeMixerVolume(payload.volume) } }
+    : null
+)
+
+const parseTrackPan = (payload: JsonObject): SharedTimelineOperation | null => (
+  isJsonString(payload.trackId) && isJsonNumber(payload.pan)
+    ? { kind: 'tracks.setPan', payload: { trackId: payload.trackId, pan: normalizeMixerPan(payload.pan) } }
     : null
 )
 
@@ -1773,6 +1784,7 @@ const sharedTimelineOperationDescriptors: OperationDescriptor[] = [
     return targets
   }, durableQueue: true },
   { kind: 'tracks.setVolume', parse: parseTrackVolume, targets: readTrackIdTargets, durableQueue: true },
+  { kind: 'tracks.setPan', parse: parseTrackPan, targets: readTrackIdTargets, durableQueue: true },
   { kind: 'tracks.setMix', parse: parseTrackMix, targets: readTrackIdTargets, durableQueue: true },
   { kind: 'mixer.setMasterVolume', parse: parseMasterVolume, targets: emptyTargets, durableQueue: true },
   { kind: 'effects.setEqParams', parse: parseTrackEq, targets: readTrackIdTargets, durableQueue: true },

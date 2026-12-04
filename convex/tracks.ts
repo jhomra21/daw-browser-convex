@@ -31,7 +31,7 @@ import {
 import { currentAutomationDocs } from "./automationRowValues";
 import { currentEffectDocs, writtenRestoreEffects } from "./effectRowParams";
 import { deleteTrackFreezeRows, guardFrozenDevices } from "./trackFreezeGuards";
-import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, effectParamsByInstanceId, effectRowParamsVersionStamp, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, isSidechainCapableKind, normalizeClipColor, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, normalizeTrackColor, rebaseInstrumentAutomationParameter, sidechainEligibilityError, sidechainTargetEligibilityError, trackCreationCollapsed } from "@daw-browser/shared";
+import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, effectParamsByInstanceId, effectRowParamsVersionStamp, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, isSidechainCapableKind, normalizeClipColor, normalizeMixerPan, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, normalizeTrackColor, rebaseInstrumentAutomationParameter, sidechainEligibilityError, sidechainTargetEligibilityError, trackCreationCollapsed } from "@daw-browser/shared";
 
 type DeleteOwnedTrackOptions = {
   onlyIfEmpty?: boolean
@@ -529,6 +529,28 @@ export const setTrackVolumeRow = async (
   return { changed: true, status: "applied" as const };
 };
 
+export const setTrackPanRow = async (
+  ctx: MutationCtx,
+  input: { projectId: string; trackId: Id<"tracks">; pan: number },
+) => {
+  const pan = normalizeMixerPan(input.pan);
+  const track = await ctx.db.get(input.trackId);
+
+  if (!track || track.projectId !== input.projectId) {
+    return { changed: false, status: "not-found" as const };
+  }
+
+  const channel = await ensureMixerChannelForTrack(ctx, track);
+
+  if ((channel.pan ?? 0) === pan) {
+    return { changed: false, status: "noop" as const };
+  }
+
+  await ctx.db.patch(channel._id, { pan });
+
+  return { changed: true, status: "applied" as const };
+};
+
 export const setTrackMixRow = async (
   ctx: MutationCtx,
   input: { projectId: string; trackId: Id<"tracks">; muted?: boolean; soloed?: boolean },
@@ -801,6 +823,29 @@ const setTrackVolumeForUser = async (ctx: MutationCtx, userId: string, trackId: 
   const { track } = await requireTrackOwnerForWrite(ctx, trackId, userId);
   await editProject(ctx, track.projectId, () => setTrackVolumeRow(ctx, { projectId: track.projectId, trackId, volume }));
 };
+
+const setTrackPanForUser = async (ctx: MutationCtx, userId: string, trackId: Id<"tracks">, pan: number) => {
+  const { track } = await requireTrackOwnerForWrite(ctx, trackId, userId);
+  await editProject(ctx, track.projectId, () => setTrackPanRow(ctx, { projectId: track.projectId, trackId, pan }));
+};
+
+export const setPan = mutation({
+  args: { trackId: v.id("tracks"), pan: v.number() },
+  handler: async (ctx, { trackId, pan }) => {
+    await setTrackPanForUser(ctx, await requireAuthenticatedUserId(ctx), trackId, pan);
+  },
+});
+
+export const serverSetPan = mutation({
+  args: { trackId: v.string(), pan: v.number() },
+  handler: async (ctx, { trackId, pan }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
+
+    if (!normalizedTrackId) throw new Error("Track not found.");
+    await setTrackPanForUser(ctx, userId, normalizedTrackId, pan);
+  },
+});
 
 export const setVolume = mutation({
   args: { trackId: v.id("tracks"), volume: v.number() },
@@ -1735,6 +1780,7 @@ export const serverRestoreUngroup = mutation({
       collapsed: v.optional(v.boolean()),
       color: v.optional(v.string()),
       volume: v.number(),
+      pan: v.optional(v.number()),
       muted: v.optional(v.boolean()),
       soloed: v.optional(v.boolean()),
       outputTargetId: v.optional(v.string()),
@@ -1899,6 +1945,7 @@ export const serverRestoreUngroup = mutation({
 
         await ctx.db.insert("mixerChannels", buildMixerChannelInsert(input.projectId, groupId, {
           volume: input.group.volume,
+          pan: input.group.pan === undefined ? undefined : normalizeMixerPan(input.group.pan),
           muted: input.group.muted,
           soloed: input.group.soloed,
           channelRole: "group",

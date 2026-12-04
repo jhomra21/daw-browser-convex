@@ -21,6 +21,7 @@ export default defineSchema({
     projectId: v.string(),
     trackId: v.id("tracks"),
     volume: v.number(),
+    pan: v.optional(v.number()),
     muted: v.optional(v.boolean()),
     soloed: v.optional(v.boolean()),
     lockedBy: v.optional(v.string()),

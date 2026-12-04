@@ -65,6 +65,7 @@ export type Track<TBuffer = never> = {
   historyRef?: string
   name: string
   volume: number
+  pan?: number
   clips: Clip<TBuffer>[]
   muted?: boolean
   soloed?: boolean

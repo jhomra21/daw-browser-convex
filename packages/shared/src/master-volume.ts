@@ -17,6 +17,12 @@ export function normalizeMixerVolume(value: number): number {
   return Math.round(clamp(value, 0, MAX_MIXER_VOLUME) * 100) / 100
 }
 
+export function normalizeMixerPan(value: number): number {
+  if (!Number.isFinite(value)) throw new RangeError('Track pan must be finite.')
+
+  return clamp(value, -1, 1)
+}
+
 export function normalizeMasterVolume(value: number): number {
   return normalizeMixerVolume(value)
 }

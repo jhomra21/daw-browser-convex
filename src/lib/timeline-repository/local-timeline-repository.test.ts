@@ -7,6 +7,7 @@ import {
 } from '~/lib/local-project-db'
 import { buildTimelineTrackRow } from './track-row-builder'
 import { createLocalTimelineRepository } from './local-timeline-repository'
+import { toLocalTimelineTrack } from './track-row-adapter'
 import { externalPluginEntityKind } from '@daw-browser/external-plugins'
 
 test('deletes external processor rows with their target track', async () => {
@@ -226,6 +227,19 @@ test('trims and persists track names while preserving an existing name for empty
   const preserved = await repository.updateTrack({ trackId: track.id, name: '   ' })
   expect(preserved?.name).toBe('Renamed')
   expect((await repository.loadSnapshot()).tracks[0]?.name).toBe('Renamed')
+})
+
+test('persists track pan and reads legacy rows as centred', async () => {
+  const projectId = `project:local-track-pan-${crypto.randomUUID()}`
+  const repository = createLocalTimelineRepository(projectId)
+  const track = await repository.createTrack({ id: 'panned-track' })
+
+  const updated = await repository.updateTrack({ trackId: track.id, pan: -0.625 })
+  expect(updated?.pan).toBe(-0.625)
+  expect((await repository.loadSnapshot()).tracks[0]?.pan).toBe(-0.625)
+
+  const legacyRow = buildTimelineTrackRow({ id: 'legacy-track', index: 0, timestamp: 1 })
+  expect(toLocalTimelineTrack(legacyRow).pan).toBe(0)
 })
 
 test('persists fades with clip creation and atomically clamps them on duration updates', async () => {

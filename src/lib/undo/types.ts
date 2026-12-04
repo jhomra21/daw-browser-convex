@@ -86,6 +86,7 @@ export type TrackSnapshot = {
   index: number
   name: string
   volume: number
+  pan?: number
   muted?: boolean
   soloed?: boolean
   kind?: TrackKind

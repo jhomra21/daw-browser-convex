@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { parseDurableSharedTimelineOperation, parseSharedTimelineOperation, readSharedTimelineOperationTargets, type SharedTimelineOperation } from './shared-timeline-operations'
-import { createDefaultCompressorParams, createDefaultLimiterParams, createDefaultLoFiParams } from './effects-params'
+import { createDefaultArpeggiatorParams, createDefaultCompressorParams, createDefaultLimiterParams, createDefaultLoFiParams } from './effects-params'
 import { createDefaultSpectralParams } from './spectral-params'
 import type { JsonValue } from './json-value'
 
@@ -541,7 +541,7 @@ describe('shared timeline operations', () => {
       children: [{ trackId: 'track-1', outputToGroup: true }],
       effects: [{
         type: 'arpeggiator',
-        params: { enabled: true, pattern: 'up', rate: '1/4', octaves: 1, gate: 0.8, hold: false },
+        params: createDefaultArpeggiatorParams(),
       }],
       automation: [],
     }
@@ -557,7 +557,7 @@ describe('shared timeline operations', () => {
         effects: [{
           type: 'arpeggiator',
           index: '0',
-          params: { enabled: true, pattern: 'up', rate: '1/4', octaves: 1, gate: 0.8, hold: false },
+          params: createDefaultArpeggiatorParams(),
         }],
       },
     })).toBeNull()

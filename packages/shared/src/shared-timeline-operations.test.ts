@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { parseDurableSharedTimelineOperation, parseSharedTimelineOperation, readSharedTimelineOperationTargets, type SharedTimelineOperation } from './shared-timeline-operations'
+import { isDurableSharedTimelineOperationKind, parseDurableSharedTimelineOperation, parseSharedTimelineOperation, readSharedTimelineOperationTargets, type SharedTimelineOperation } from './shared-timeline-operations'
 import { createDefaultArpeggiatorParams, createDefaultCompressorParams, createDefaultLimiterParams, createDefaultLoFiParams } from './effects-params'
 import { createDefaultSpectralParams } from './spectral-params'
 import type { JsonValue } from './json-value'
@@ -751,5 +751,29 @@ describe('clips.split', () => {
     expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [] } })).toBeNull()
     expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing: { clipId: 'clip-1' }, creates: [create] }] } })).toBeNull()
     expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, creates: [{ startSec: 1 }] }] } })).toBeNull()
+  })
+})
+
+describe('clips.split review fixes', () => {
+  const create = { trackId: 'track-1', startSec: 5, duration: 5, clipKind: 'midi', midi: { wave: 'sine', notes: [] } }
+  const timing = { clipId: 'clip-1', startSec: 2, duration: 3 }
+  const expected = { startSec: 2, duration: 8 }
+
+  test('is queued in the durable outbox under its own operation id', () => {
+    expect(isDurableSharedTimelineOperationKind('clips.split')).toBe(true)
+    expect(parseDurableSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, expected, creates: [create] }] } })).toMatchObject({ kind: 'clips.split' })
+  })
+
+  test('rejects a split with no right half, or without the bounds it expects the clip to have', () => {
+    expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, expected, creates: [] }] } })).toBeNull()
+    expect(parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, creates: [create] }] } })).toBeNull()
+  })
+
+  test('drops a nested create operation id and keeps the expected bounds', () => {
+    const operation = parseSharedTimelineOperation({ kind: 'clips.split', payload: { operationId: 'op-1', splits: [{ timing, expected, creates: [{ ...create, operationId: 'nested' }] }] } })
+
+    if (operation?.kind !== 'clips.split') throw new Error('Expected the split to parse')
+    expect(operation.payload.splits[0]?.creates[0]?.operationId).toBeUndefined()
+    expect(operation.payload.splits[0]?.expected).toEqual(expected)
   })
 })

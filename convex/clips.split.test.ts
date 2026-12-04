@@ -79,3 +79,65 @@ test("a failing second write rolls the first back, so no half-applied split rema
   await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverSplit, failing)).rejects.toThrow("Clip split target");
   expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 8]]);
 });
+
+const expectedBounds = { startSec: 2, duration: 8 };
+
+const withExpected = (args: ReturnType<typeof splitArgs>) => ({
+  ...args,
+  splits: args.splits.map((split) => ({ ...split, expected: expectedBounds })),
+});
+
+test("refuses a half created on a track other than the source clip's", async () => {
+  const world = await seed();
+  const otherTrack = await world.t.run((ctx) => ctx.db.insert("tracks", { projectId, name: "Other", index: 1, kind: "instrument" }));
+  const args = withExpected(splitArgs(world));
+  const moved = { ...args, splits: args.splits.map((split) => ({ ...split, creates: split.creates.map((create) => ({ ...create, trackId: String(otherTrack) })) })) };
+
+  await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverSplit, moved)).rejects.toThrow("same track");
+  expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 8]]);
+});
+
+test("refuses a split with no right half instead of only trimming the clip", async () => {
+  const world = await seed();
+  const args = withExpected(splitArgs(world));
+  const empty = { ...args, splits: args.splits.map((split) => ({ ...split, creates: [] })) };
+
+  await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverSplit, empty)).rejects.toThrow("at least one");
+  expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 8]]);
+});
+
+test("refuses a second split planned against the clip as it was before the first one", async () => {
+  const world = await seed();
+  const user = world.t.withIdentity({ subject: owner });
+
+  await user.mutation(api.clips.serverSplit, withExpected(splitArgs(world, "split-1")));
+  await expect(user.mutation(api.clips.serverSplit, withExpected(splitArgs(world, "split-2")))).rejects.toThrow("changed");
+  expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 3], [5, 5]]);
+});
+
+test("on a frozen track the trim keeps the fade-out the clip had and the right half joins the clip's window", async () => {
+  const world = await seed();
+
+  await world.t.run(async (ctx) => {
+    await ctx.db.patch(world.clipId, { fades: { fadeInSec: 0, fadeOutSec: 1, fadeInCurve: 0, fadeOutCurve: 0 } });
+
+    await ctx.db.insert("trackFreezes", {
+      projectId, trackId: world.trackId, freezeId: "freeze-1", state: "frozen", startedBy: owner, createdAt: 1, renderedBpm: 120,
+      renderedWith: { runtime: "browser", timeSignature: { numerator: 4, denominator: 4 }, sampleRate: 48_000, tail: { thresholdDbfs: -60, holdSec: 0.5, maximumSec: 10 } },
+      segments: [{ id: "seg-1", assetKey: "freeze-asset-1", startSec: 0, durationSec: 40, sampleRate: 48_000, channelCount: 2 }],
+      windows: [{ id: "w1", segmentId: "seg-1", contentOriginFileSec: 2, bodyEndFileSec: 10, tailEndFileSec: 12 }],
+      clipWindows: [{ clipKey: String(world.clipId), windowId: "w1" }],
+      lockedInputsFingerprint: "locked", clipsFingerprintAtFreeze: "clips",
+    });
+  });
+
+  const args = withExpected(splitArgs(world));
+  const frozen = { ...args, splits: args.splits.map((split) => ({ ...split, creates: split.creates.map((create) => ({ ...create, freezeSourceClipKey: String(world.clipId) })) })) };
+  const ids = await world.t.withIdentity({ subject: owner }).mutation(api.clips.serverSplit, frozen);
+  const freeze = await world.t.run((ctx) => ctx.db.query("trackFreezes").first());
+  const rows = await clipRows(world.t);
+
+  expect(rows.map((row) => [row.startSec, row.duration])).toEqual([[2, 3], [5, 5]]);
+  expect(rows[0]?.fades?.fadeOutSec).toBe(1);
+  expect(freeze?.clipWindows?.find((entry) => entry.clipKey === String(ids[0]))?.windowId).toBe("w1");
+});

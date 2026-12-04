@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { splitClip } from '@daw-browser/timeline-core/split-clip'
-import { planTimelineSplit, timelineSplitTarget } from './timeline-split'
+import { createSplitGate, planTimelineSplit, timelineSplitTarget } from './timeline-split'
 import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
 
 const BPM = 120
@@ -128,4 +128,18 @@ test('a single clip target splits that clip at the marker whatever tracks the ma
 
   expect(planned.map((entry) => entry.clip.id)).toEqual(['audio-1'])
   expect(plan({ cuts: [30], clipId: 'audio-1' })).toEqual([])
+})
+
+test('a clip is refused a second split until the first one has finished', () => {
+  const gate = createSplitGate()
+  const [first] = plan({ cuts: [3], clipId: 'audio-1' })
+  const [second] = plan({ cuts: [4], clipId: 'audio-1' })
+
+  if (!first || !second) throw new Error('Expected both splits to plan')
+  const release = gate.claim([first])
+
+  expect(release).toBeDefined()
+  expect(gate.claim([second])).toBeUndefined()
+  release?.()
+  expect(gate.claim([second])).toBeDefined()
 })

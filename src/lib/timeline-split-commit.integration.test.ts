@@ -2,7 +2,11 @@
 // Local projects run over IndexedDB with the real history replay; cloud projects run the one shared operation against a fake publisher.
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
-import type { JsonValue, SharedTimelineOperation } from '@daw-browser/shared'
+import { isJsonObject, type JsonValue, type SharedTimelineOperation } from '@daw-browser/shared'
+import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
+import { buildClipCreateHistoryEntry } from '~/lib/clip-create'
+import type { HistoryEntry } from '~/lib/undo/types'
+import { installFetch } from '~/test-support/install-fetch'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
@@ -218,4 +222,98 @@ test('a cloud split that the server refuses changes nothing locally and records 
   await expect(run).rejects.toThrow('Forbidden')
   expect(inserted).toEqual([])
   expect(timings).toEqual([])
+})
+
+test('a local split keeps the fades of the right half in storage', async () => {
+  const seeded = await seedMidiProject()
+  await createLocalTimelineRepository(seeded.projectId).updateClip({ clipId: seeded.clip.id, fades: { fadeInSec: 0, fadeOutSec: 1, fadeInCurve: 0, fadeOutCurve: 0 } })
+  await splitLocal(seeded.projectId, await rowTrack(seeded.projectId), timelineSplitTarget(null, { sec: 5, trackIds: [seeded.keys.id] }))
+  const rows = await clipRows(seeded.projectId, seeded.keys.id)
+
+  expect(rows.map((row) => row.fades?.fadeOutSec ?? 0)).toEqual([0, 1])
+})
+
+test('a local split whose source clip is gone before the trim takes its right half back and records nothing', async () => {
+  const seeded = await seedMidiProject()
+  const tracks = await rowTrack(seeded.projectId)
+  const plan = planTimelineSplit({ tracks, bpm: BPM, canSplitClip: () => true, target: timelineSplitTarget(null, { sec: 5, trackIds: [seeded.keys.id] }) })
+  await createLocalTimelineRepository(seeded.projectId).deleteClip(seeded.clip.id)
+
+  await expect(commitTimelineSplit({
+    projectId: seeded.projectId,
+    userId: undefined,
+    plan,
+    insertLocalClip: noop,
+    removeLocalClips: noop,
+    commitClipTiming: noop,
+    audioBufferCache: writer,
+  })).rejects.toThrow()
+
+  expect(await clipRows(seeded.projectId, seeded.keys.id)).toEqual([])
+})
+
+test('a split that cannot be put back reports the failed compensation with the error that stopped it', async () => {
+  const seeded = await seedFrozenProject()
+  const tracks = await rowTrack(seeded.projectId)
+
+  const withFadeOut = tracks.map((track) => ({
+    ...track,
+    clips: track.clips.map((clip) => clip.id === seeded.clipA.id ? { ...clip, fades: { fadeInSec: 0, fadeOutSec: 1, fadeInCurve: 0, fadeOutCurve: 0 } } : clip),
+  }))
+
+  // The frozen clip A trims, the unfrozen Drums clip is gone, so the trim of A must be put back, and A's frozen fade-out cannot be written.
+  const plan = planTimelineSplit({ tracks: withFadeOut, bpm: BPM, canSplitClip: () => true, target: { cuts: [1, 4], trackIds: new Set([seeded.keys.id, seeded.drums.id]) } })
+  expect(plan.map((planned) => planned.clip.id)).toEqual([seeded.clipA.id, seeded.drumsClip.id])
+  await createLocalTimelineRepository(seeded.projectId).deleteClip(seeded.drumsClip.id)
+
+  await expect(commitTimelineSplit({
+    projectId: seeded.projectId,
+    userId: undefined,
+    plan,
+    insertLocalClip: noop,
+    removeLocalClips: noop,
+    commitClipTiming: noop,
+    audioBufferCache: writer,
+  })).rejects.toBeInstanceOf(AggregateError)
+})
+
+test('a cloud redo recreates the half on a frozen track from the clip it was cut from', async () => {
+  const bodies: JsonValue[] = []
+
+  const restoreFetch = installFetch(async (_url, init) => {
+    const body: JsonValue = JSON.parse(init?.body?.toString() ?? 'null')
+    bodies.push(body)
+
+    return new Response(JSON.stringify(isJsonObject(body) && body.kind === 'clips.create' ? 'clip-3' : { status: 'applied' }), { status: 200 })
+  })
+
+  try {
+    const [planned] = planTimelineSplit({ tracks: cloudTracks(), bpm: BPM, canSplitClip: () => true, target: timelineSplitTarget(null, { sec: 5, trackIds: ['track-1'] }) })
+
+    if (!planned) throw new Error('Expected a planned split')
+
+    const entry: HistoryEntry = {
+      type: 'section-edit',
+      projectId: 'project-cloud-1',
+      data: {
+        entries: planned.creates.map((clip) => buildClipCreateHistoryEntry({
+          projectId: 'project-cloud-1',
+          trackId: planned.trackId,
+          trackRef: planned.trackRef,
+          clipId: 'clip-2',
+          clip,
+          freezeSourceClipKey: trackFreezeClipKey(planned.clip),
+        })),
+      },
+    }
+
+    for (const child of entry.data.entries) if (child.type === 'clip-create') child.data.clip.currentId = undefined
+
+    await execRedo(entry, { ...runDeps('project-cloud-1', cloudTracks), userId: 'user-1' })
+
+    const create = bodies.find((body) => isJsonObject(body) && body.kind === 'clips.create')
+    expect(create).toMatchObject({ payload: { freezeSourceClipKey: 'clip-ref-1' } })
+  } finally {
+    restoreFetch()
+  }
 })

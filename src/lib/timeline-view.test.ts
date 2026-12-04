@@ -81,6 +81,12 @@ describe('timeline view contracts', () => {
     }
   })
 
+  test('falls back to 4/4 bar timing for unsupported denominators', () => {
+    const unsupported = { numerator: 6, denominator: 3 }
+    expect(musicalBarLabelAtTime(2, 120, unsupported)).toBe(2)
+    expect(selectTimelineGridIntervals(100, 120, 16, true, unsupported).majorSec).toBe(2)
+  })
+
   test('selects readable shared grid intervals', () => {
     const musical = selectTimelineGridIntervals(10, 120, 16, true)
     expect(musical.minorSec * 10).toBeGreaterThanOrEqual(8)

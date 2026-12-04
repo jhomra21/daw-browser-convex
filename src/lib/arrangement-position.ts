@@ -2,7 +2,9 @@ import {
   BEATS_PER_BAR,
   SIXTEENTHS_PER_BEAT,
   barsBeatsSixteenthsParts,
+  normalizedTimeSignature,
   sixteenthsAtTime,
+  sixteenthsPerBeat,
   timeAtSixteenths,
 } from '~/lib/musical-time-format'
 import type { TimeSignature } from '@daw-browser/timeline-core/types'
@@ -15,9 +17,15 @@ export const positionFieldMax: Record<PositionField, number> = {
   sixteenth: SIXTEENTHS_PER_BEAT,
 }
 
-export const positionFieldMaximum = (field: PositionField, timeSignature: TimeSignature) => (
-  field === 'beat' ? timeSignature.numerator : positionFieldMax[field]
-)
+export const positionFieldMaximum = (field: PositionField, timeSignature: TimeSignature) => {
+  const signature = normalizedTimeSignature(timeSignature)
+
+  if (field === 'beat') return signature.numerator
+
+  if (field === 'sixteenth') return sixteenthsPerBeat(signature)
+
+  return positionFieldMax[field]
+}
 
 // 1-based, matching formatBarsBeatsSixteenths.
 export const arrangementPositionFields = (
@@ -42,9 +50,12 @@ export const timeAfterFieldChange = (
   const clamped = Math.max(1, Math.min(positionFieldMaximum(field, timeSignature), Math.round(value)))
   const next = { ...current, [field]: clamped }
 
-  const sixteenths = ((next.bar - 1) * timeSignature.numerator + next.beat - 1) * SIXTEENTHS_PER_BEAT + next.sixteenth - 1
+  const signature = normalizedTimeSignature(timeSignature)
+  const perBeat = sixteenthsPerBeat(signature)
+  const sixteenthsPerBar = signature.numerator * perBeat
+  const sixteenths = (next.bar - 1) * sixteenthsPerBar + (next.beat - 1) * perBeat + next.sixteenth - 1
 
-  return timeAtSixteenths(sixteenths, bpm, timeSignature)
+  return timeAtSixteenths(sixteenths, bpm, signature)
 }
 
 export const parsePositionDraft = (draft: string) => {

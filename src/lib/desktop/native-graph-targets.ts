@@ -47,6 +47,17 @@ export const graphStructure = (snapshot: LivePlaybackSnapshot | undefined) => JS
   snapshot?.mixer.sidechainRoutes,
 ])
 
+// The Stretch-warped audio clips with the tempo they stretch at: what a prepared session's Stretch assets were made for.
+// Empty when nothing stretches, so a tempo change alone does not retire a session without Stretch assets.
+export const stretchedClips = (snapshot: LivePlaybackSnapshot | undefined) => {
+  const clips = (snapshot?.tracks ?? []).flatMap((track) => track.clips.flatMap((clip) =>
+    clip.midi === undefined && clip.audioWarp?.enabled === true && clip.audioWarp.mode === "stretch"
+      ? [[track.id, clip.id, clip.startSec, clip.duration, clip.bufferOffsetSec, clip.leftPadSec, clip.sourceAssetKey, clip.audioWarp]]
+      : []))
+
+  return clips.length === 0 ? "" : JSON.stringify([snapshot?.bpm, clips])
+}
+
 // The tracks whose sampled instrument regions a prepared graph holds native state for.
 export const sampledInstrumentTrackIds = (snapshot: LivePlaybackSnapshot): readonly string[] =>
   Object.entries(snapshot.mixer.fx.trackFx ?? {}).flatMap(([trackId, entry]) =>

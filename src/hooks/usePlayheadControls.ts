@@ -38,6 +38,7 @@ type Options = {
     reportFault?: (fault: NativePlaybackFault, options?: { retainPlayback: true }) => void
     instrumentBudget?: SampledInstrumentRegionBudget
     onInstrumentPreparation?: (trackIds: readonly string[], status: NativeInstrumentPreparation) => void
+    createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
     acceptance?: PlaybackAcceptanceObserver
   }
   portableBrowserPlayback?: {

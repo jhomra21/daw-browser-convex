@@ -37,7 +37,7 @@ type PlaybackSnapshotCompilerInput = {
   // A browser session cannot host a VST3, so the tracks that use one are left out of its snapshot.
   browserSession: boolean
   playbackRevision: () => number
-  // A browser session waits for the stretch of frozen tracks that is still being prepared ahead of it.
+  // A play waits for the stretch of frozen tracks that is still being prepared ahead of it, in a browser or native session.
   frozenStretch?: Pick<FrozenStretchPrewarm, "settled">
   // The values controllers hold now, by automation target key: what an instrument is compiled at while its lane is overridden.
   heldValues: Accessor<ReadonlyMap<string, number>>
@@ -124,7 +124,7 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
         bpm: snapshotBpm,
       });
 
-      if (browserSession) await frozenStretch?.settled();
+      await frozenStretch?.settled();
 
       const playbackTracks = silenceTracks(frozen.tracks, await missingFrozenTrackIds(compiledProjectId, snapshotTracks));
       const { silenced } = browserVst3Tracks(playbackTracks, browserSession ? frozen.processors : []);

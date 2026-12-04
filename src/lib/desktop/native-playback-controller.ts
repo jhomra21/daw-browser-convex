@@ -101,6 +101,7 @@ import type { ScheduleHost, ScheduleRevisionCandidate } from "./native-schedule-
 import {
   graphStructure,
   processorMembership,
+  stretchedClips,
   sampledInstrumentTrackIds,
   sampledKindId,
   liveInstrumentNodes,
@@ -1315,6 +1316,9 @@ export const createNativePlaybackController = (input: {
           || refreshed.snapshot.assets.some((asset) => !installedSources.has(asset.assetId))
           // Only an adoption that failed leaves the structure behind: the one case a resume prepares for it.
           || graphStructure(refreshed.snapshot) !== graphStructure(preparedSnapshot)
+          // The session holds Stretch assets prepared for the clips and tempo it compiled: a derived frozen clip or a tempo
+          // change that alters them has no asset to play.
+          || stretchedClips(refreshed.snapshot) !== stretchedClips(preparedSnapshot)
           || processorMembership(refreshed.snapshot) !== processorMembership(preparedSnapshot)) {
           preparedProjectGeneration = undefined
         } else {

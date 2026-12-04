@@ -704,6 +704,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       },
       instrumentBudget: sampledInstrumentSession.aggregateBudget,
       onInstrumentPreparation: sampledInstrumentSession.setNativePreparation,
+      createPreparedStretchRepository: frozenStretch.createRepository,
       reportFault: (fault) => {
         switch (fault.kind) {
           case "delivery-refused":

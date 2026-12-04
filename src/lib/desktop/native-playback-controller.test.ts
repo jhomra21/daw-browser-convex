@@ -20175,5 +20175,36 @@ for (const [firstBpm, secondBpm] of [[120, 100], [100, 140], [140, 90]]) {
       await controller.pause(0)
       expect(faults).toEqual([])
     } finally { await controller.dispose() }
-  })
+    // The resumed session stretches the 20 s file for real, about 11 s per audio minute.
+  }, 60_000)
 }
+
+test("a frozen track with Stretch-warped clips resumes at an unchanged tempo without preparing again", async () => {
+  const fixture = createBridge(undefined, false, false, "failed", 48_000)
+  const frames = 20 * 48_000
+  const file = new TestAudioBuffer([new Float32Array(frames), new Float32Array(frames)], 48_000)
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    getProjectGeneration: () => 0,
+    createBuffer: (channels, length, sampleRate) => new TestAudioBuffer(Array.from({ length: channels }, () => new Float32Array(length)), sampleRate),
+    resolveSource: async () => createAudioPcmSourceDescriptor({ identity: "freeze-asset-1", durationSec: 20, frameCount: frames, sampleRate: 48_000, channelCount: 2, source: file }),
+    reportUnavailable: true,
+    compileSnapshot: async (transport) => {
+      const freeze = makeFreeze()
+      const frozen = { ...makeTrack("t1", [makeMidiClip("c1", 2, 4)]), freeze }
+
+      return compileLivePlaybackSnapshot({
+        ...input(), bpm: 100, transport, tracks: [{ ...frozen, kind: "audio", clips: deriveFrozenTrackClips(frozen, freeze, 100) }],
+      })
+    },
+  })
+
+  try {
+    await expect(controller.start(input().transport)).resolves.toBe("started")
+    const prepares = fixture.calls.filter((call) => call === "begin").length
+    await controller.pause(0)
+    await expect(controller.start(input().transport)).resolves.toBe("started")
+    expect(fixture.calls.filter((call) => call === "begin")).toHaveLength(prepares)
+  } finally { await controller.dispose() }
+}, 60_000)

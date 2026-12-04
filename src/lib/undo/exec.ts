@@ -26,6 +26,7 @@ import { readQueuedClipDeletionRecoveryIds } from '~/lib/shared-outbox-history'
 import { applyMidiMappingEntry } from './midi-mapping-entry'
 import { applyTrackBounceCloudEntry, applyTrackFlattenCloudEntry, applyTrackFlattenEntry } from './track-flatten-entry'
 import { applyTrackFreezeEntry } from './track-freeze-entry'
+import { applyDeviceDeleteEntry } from './device-delete-entry'
 import { buildHistoryRefIndex, resolveClipId, resolveRemovedTrackId, resolveStoredTrackId, resolveTrackId, resolveTrackRoutingSnapshot } from './refs'
 import type { EffectParamsByEffect, EffectType, HistoryEntry, MidiNoteHistoryChange } from './types'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
@@ -1106,6 +1107,7 @@ const HISTORY_ENTRIES: HistoryEntryDefinitions = {
   'track-bounce-cloud': { apply: (entry, deps, direction) => applyTrackBounceCloudEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },
   'track-flatten-cloud': { apply: (entry, deps, direction) => applyTrackFlattenCloudEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },
   'track-freeze-change': { apply: (entry, deps, direction) => applyTrackFreezeEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },
+  'device-delete': { apply: applyDeviceDeleteEntry },
 }
 
 const entryOf = <Type extends HistoryEntry['type']>(type: Type): HistoryEntryDefinition<Type> => HISTORY_ENTRIES[type]

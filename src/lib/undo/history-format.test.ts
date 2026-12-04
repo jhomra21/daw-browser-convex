@@ -78,6 +78,7 @@ const entryOfEveryType = (): EntryOfEveryType => {
     'automation-envelope-change': { type: 'automation-envelope-change', projectId, data: { before: null, after: envelope } },
     'midi-mapping-change': { type: 'midi-mapping-change', projectId, data: { before: mapping, after: { ...mapping, outputMin: 1, outputMax: 0 } } },
     'track-freeze-change': { type: 'track-freeze-change', projectId, data: { trackRef: 'track-1', before: null, after: makeFreeze({ trackId: 'track-1' }) } },
+    'device-delete': { type: 'device-delete', projectId, data: { trackRef: 'track-1', device: { kind: 'effect', effectKind: 'compressor', instanceId: 'compressor-1' }, recoveryId: 'recovery-1' } },
     'track-flatten-cloud': {
       type: 'track-flatten-cloud',
       projectId,

@@ -203,6 +203,12 @@
       "redo",
       "The track's devices changed since this freeze was rendered. Freeze the track again."
     ],
+    "device-delete": [
+      "undo",
+      "Control client is unavailable for device deletion history.",
+      "redo",
+      "Control client is unavailable for device deletion history."
+    ],
     "track-flatten-cloud": [
       "undo",
       "Track not found for track-flatten-cloud history entry",
@@ -255,6 +261,7 @@
     "automation-envelope-change": 2,
     "midi-mapping-change": 2,
     "track-freeze-change": 2,
+    "device-delete": 2,
     "track-flatten-cloud": 2,
     "track-bounce": 2,
     "track-bounce-cloud": 2,

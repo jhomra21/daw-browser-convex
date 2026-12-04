@@ -211,6 +211,19 @@ export type TrackBounceCloudHistoryEntry = {
   data: { trackRef: TrackRef; assetKeys: string[]; name: string; clips: FlattenWireClip[]; before: FlattenSnapshot }
 }
 
+// A device the user can delete from a track or from the master chain. An instrument is identified by its track alone.
+export type DeviceRef =
+  | { kind: 'effect'; effectKind: AudioEffectKind; instanceId: string }
+  | { kind: 'instrument' }
+
+// One delete of an effect or an instrument. The delete went through project control and captured a recovery: undo restores that
+// recovery (the device with its position, params, automation and sidechain routes), and redo deletes the device again, which captures the next one.
+export type DeviceDeleteHistoryEntry = {
+  type: 'device-delete'
+  projectId: string
+  data: { trackRef?: TrackRef; device: DeviceRef; recoveryId: string }
+}
+
 export type HistoryEntry =
   | {
       type: 'section-edit'
@@ -446,6 +459,7 @@ export type HistoryEntry =
   | TrackFlattenCloudHistoryEntry
   | TrackBounceHistoryEntry
   | TrackBounceCloudHistoryEntry
+  | DeviceDeleteHistoryEntry
 
 export type MergeKey = string
 

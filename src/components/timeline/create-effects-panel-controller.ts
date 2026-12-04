@@ -16,7 +16,7 @@ import type { createDrumRackBufferSync } from "~/lib/drum-rack-buffer-sync";
 import { convexApi, useConvexQuery } from "~/lib/convex";
 import { SampledInstrumentAssetSlotsExceededError, SampledInstrumentBudgetExceededError } from "~/lib/sampled-instrument-region-budget";
 import type { OptimisticGrantWrite } from "~/lib/optimistic-grant-scope";
-import type { EffectParamsByEffect, EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from "~/lib/undo/types";
+import type { DeviceRef, EffectParamsByEffect, EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from "~/lib/undo/types";
 import type { AudioEffectChainPreset } from "~/lib/audio-effect-chain-presets";
 import { withInstrumentOverride, type ExportEffectsProjection } from "~/lib/export/export-effect-rows";
 import type { ExportRenderStateSnapshot } from "~/lib/desired-playback-state";
@@ -102,6 +102,7 @@ type EffectsPanelControllerOptions = {
   onEffectInstanceParamsReplayChange?: (replay: EffectsPanelAudioEffects["replayInstanceParams"] | undefined) => void;
   onLocalSaveFailed?: (projectId: string, message: string) => void;
   onEffectError?: (title: string, message: string) => void;
+  deleteDevice?: (targetId: Track["id"] | "master", device: DeviceRef) => Promise<boolean>;
   onDeviceInsertActionsChange?: (actions: TimelineDeviceInsertActions) => void;
   onExportSnapshotChange?: (snapshot: EffectsPanelExportSnapshot | undefined) => void;
   spectrumProvider?: Accessor<((targetId: string, listener: (frame: SpectrumFrame | null) => void, settings: SpectrumSettings) => () => void) | undefined>;
@@ -238,6 +239,7 @@ export function createEffectsPanelController(options: EffectsPanelControllerOpti
       onEffectParamsCommitted: options.onEffectParamsCommitted,
       onLocalSaveFailed: options.onLocalSaveFailed,
       onEffectError: options.onEffectError,
+      deleteDevice: options.deleteDevice,
     },
     currentTargetId,
     resolveTrackByTargetId,

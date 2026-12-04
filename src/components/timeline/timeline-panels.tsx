@@ -15,7 +15,7 @@ import TimelineBottomPanelShell, { type TimelineBottomPanelShellControls } from 
 import ExportDialog from '~/components/timeline/ExportDialog'
 import { frozenClipLockReason } from '~/lib/freeze/frozen-clip-lock'
 import type { OptimisticGrantWrite } from '~/lib/optimistic-grant-scope'
-import type { EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from '~/lib/undo/types'
+import type { DeviceRef, EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from '~/lib/undo/types'
 import type { NativeBuiltInParameterPayload } from '~/lib/processor-edit-semantics'
 import type { BpmDetectionService } from '~/lib/bpm-detection-service'
 import type { Clip, ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
@@ -81,6 +81,7 @@ export type TimelinePanelsProps = {
     onEffectInstanceParamsReplayChange?: (replay: EffectsPanelAudioEffects['replayInstanceParams'] | undefined) => void
     onLocalSaveFailed?: (projectId: string, message: string) => void
     onEffectError?: (title: string, message: string) => void
+    onDeleteDevice?: (targetId: Track['id'] | 'master', device: DeviceRef) => Promise<boolean>
     onDeviceInsertActionsChange?: (actions: TimelineDeviceInsertActions) => void
     onExportSnapshotChange?: (snapshot: EffectsPanelExportSnapshot | undefined) => void
     onEffectChainElementChange?: (element: HTMLElement | undefined) => void
@@ -238,6 +239,7 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
         onEffectInstanceParamsReplayChange={panels().effectsPanel.onEffectInstanceParamsReplayChange}
         onLocalSaveFailed={panels().effectsPanel.onLocalSaveFailed}
         onEffectError={panels().effectsPanel.onEffectError}
+        onDeleteDevice={panels().effectsPanel.onDeleteDevice}
         onDeviceInsertActionsChange={panels().effectsPanel.onDeviceInsertActionsChange}
         onExportSnapshotChange={panels().effectsPanel.onExportSnapshotChange}
         onEffectChainElementChange={panels().effectsPanel.onEffectChainElementChange}

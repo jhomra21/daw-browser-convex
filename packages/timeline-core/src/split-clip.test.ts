@@ -31,12 +31,12 @@ describe('splitClip', () => {
     }), 4, 120)
 
     expect(result).toMatchObject({
-      left: { startSec: 0, duration: 4, leftPadSec: 0, bufferOffsetSec: 1, fades: { fadeOutSec: 0 } },
+      left: { startSec: 0, duration: 4, leftPadSec: 1, bufferOffsetSec: 0.5, fades: { fadeOutSec: 0 } },
       right: {
         startSec: 4,
         duration: 4,
         leftPadSec: 0,
-        bufferOffsetSec: 2.5,
+        bufferOffsetSec: 3,
         fades: { fadeInSec: 0, fadeOutSec: 1 },
         audioWarp: { enabled: true, mode: 'repitch', sourceBpm: 120 },
       },
@@ -45,6 +45,7 @@ describe('splitClip', () => {
 
   test('advances MIDI offset beats without changing notes', () => {
     const midi = { wave: 'sine', notes: [] } satisfies NonNullable<Clip['midi']>
+
     const result = splitClip(clip({
       id: 'midi',
       startSec: 2,

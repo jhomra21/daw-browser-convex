@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import type { Clip as TimelineClip } from '@daw-browser/timeline-core/types'
 import type { ProjectSnapshotV2 } from '@daw-browser/control'
-import { buildSectionClipFragments } from '../../../src/lib/timeline-section-edit'
-import { buildTimelineRangeDeletePatchV1 } from './timeline-range-delete'
+import { buildSectionClipFragments } from './timeline-section-edit'
+import { buildTimelineRangeDeletePatchV1 } from '../../packages/control-core/src/timeline-range-delete'
 
 type Snapshot = Omit<ProjectSnapshotV2, 'version' | 'midiMappings' | 'trackFreezes'>
+
 type SnapshotClip = Snapshot['clips'][number]
 
 const audioClip = (): SnapshotClip => ({
@@ -68,6 +69,7 @@ const sectionFragment = (clip: SnapshotClip, rangeStartSec: number, rangeEndSec:
     fades: clip.fades,
     midi: clip.midi,
   }
+
   const [fragment] = buildSectionClipFragments({
     tracks: [{ id: clip.trackId, name: 'Track 1', volume: 1, clips: [timelineClip] }],
     section: { range: { startSec: rangeStartSec, endSec: rangeEndSec }, trackIds: [clip.trackId] },

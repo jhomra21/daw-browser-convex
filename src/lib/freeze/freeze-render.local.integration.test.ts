@@ -38,6 +38,7 @@ import { createFreezeController } from './freeze-controller'
 import { createOpfsFreezeSpool } from './freeze-output-targets'
 import { chord, createFreezeRenderHarness, installFreezeRenderEnvironment, keysReverb, keysSynth, TEST_BPM } from '~/test-support/freeze-render-harness'
 import { installFakeOpfs, listFakeOpfsFiles } from '~/test-support/fake-opfs'
+import { installFetch } from '~/test-support/install-fetch'
 import { compareRenders, peakOf, readFloat32Wav, rmsOf } from '~/test-support/freeze-parity'
 import { execRedo, execUndo, type Deps } from '~/lib/undo/exec'
 import { convexApi, convexClient } from '~/lib/convex'
@@ -393,10 +394,9 @@ test('backs up a Track Freeze render asset that has never been uploaded', async 
   expect((await world.controller.freeze(world.keys.id)).type).toBe('frozen')
   const freezeAssets = await world.freezeAssets()
   expect(freezeAssets.length).toBeGreaterThan(0)
-  const originalFetch = globalThis.fetch
   let uploadedForm: FormData | undefined
 
-  globalThis.fetch = Object.assign(async (_input: URL | RequestInfo, init?: RequestInit) => {
+  const restoreFetch = installFetch(async (_input: URL | RequestInfo, init?: RequestInit) => {
     if (init?.body instanceof FormData) uploadedForm = init.body
 
     return Response.json({
@@ -407,13 +407,13 @@ test('backs up a Track Freeze render asset that has never been uploaded', async 
         `projects/${world.projectId}/assets/${asset.id}/freeze.wav`,
       ])),
     })
-  }, { preconnect: originalFetch.preconnect })
+  })
 
   try {
     expect(await runProjectBackup(world.projectId)).toMatchObject({ ok: true })
     expect(uploadedForm?.get(`asset:${freezeAssets[0]?.id}`)).toBeInstanceOf(File)
   } finally {
-    globalThis.fetch = originalFetch
+    restoreFetch()
   }
 })
 

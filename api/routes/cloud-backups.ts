@@ -11,8 +11,13 @@ import type { App } from '../app-types'
 import type { ApiConvexClient } from '../convex-auth'
 import { hashFile } from '../hash-file'
 import { parseJsonBody } from '../json-body'
-import { requireAuthenticatedConvexForApi, requireProjectDeleteOwnerContextForApi } from '../project-access'
+import {
+  requireAuthenticatedConvexForApi,
+  requireProjectDeleteOwnerContextForApi,
+  requireProjectRoleContextForApi,
+} from '../project-access'
 import { deleteR2Keys, drainProjectPrefixDelete, drainR2DeleteQueue } from '../r2-delete-queue'
+import { createR2ObjectResponse } from '../r2-object-response'
 import { z } from 'zod'
 
 type BackupAssetUploadValidation =
@@ -341,6 +346,29 @@ export function registerCloudBackupRoutes(app: App) {
     console.error('Cloud backup fetch error', err)
 
     return c.json({ error: 'Failed to fetch backup' }, 500)
+  }
+})
+
+  app.get('/api/cloud-backups/:projectId/assets/:assetId', async (c) => {
+  try {
+    const projectId = c.req.param('projectId')
+    const access = await requireProjectRoleContextForApi(c, projectId, ['owner', 'editor', 'viewer'])
+
+    if (!access) return c.json({ error: 'Forbidden' }, 403)
+
+    const row = await access.convex.query(convexApi.cloudBackups.getLatest, { projectId })
+    const cloudKey = row?.manifest.assets.find((asset) => asset.id === c.req.param('assetId'))?.cloudKey
+
+    if (!cloudKey || !isValidCloudBackupAssetKey(projectId, cloudKey)) return c.json({ error: 'Not found' }, 404)
+    const object = await c.env.daw_audio_samples.get(cloudKey, { range: c.req.raw.headers })
+
+    if (!object) return c.json({ error: 'Not found' }, 404)
+
+    return createR2ObjectResponse(object, 'private, no-store')
+  } catch (err) {
+    console.error('Cloud backup asset fetch error', err)
+
+    return c.json({ error: 'Failed to fetch backup asset' }, 500)
   }
 })
 

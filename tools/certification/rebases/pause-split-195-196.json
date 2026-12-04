@@ -1,0 +1,123 @@
+{
+ "name": "pause-split-195-196",
+ "sequence": 188,
+ "createdAt": "2026-12-04T18:07:36.373Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "public/audio-core/daw-audio-core.manifest.json",
+   "from": "064b68b409d8b3f6f8db0448253840dd4d9eca1c1afb6570d72aa240eb9bd39e",
+   "to": "e9e94c470f1813837ec9dd1ec4141919ce72262d555317a873963b4fa762f7f1"
+  },
+  {
+   "file": "public/audio-core/daw-audio-core.wasm",
+   "from": "9b82e7e3ab3a9a2ba366abef81663164a18dc05f3123e3e5fdee5fdc0d387219",
+   "to": "a7187d72e478264c3ab3b7711ded327f7fa09b6231c10542779ca1226207e82e"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "value"
+   ],
+   "old": "e357a21a270bd8d8212f0d1297c5123b595fab6d38bccea2fbf133f4fbb96e16",
+   "new": "92ce278fdafac309f6a10de9bc5ea9c96d4f4a4fb22426e7625542abe9bd6e7a"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.wasm"
+   ],
+   "old": "9b82e7e3ab3a9a2ba366abef81663164a18dc05f3123e3e5fdee5fdc0d387219",
+   "new": "a7187d72e478264c3ab3b7711ded327f7fa09b6231c10542779ca1226207e82e"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm"
+   ],
+   "old": "9b82e7e3ab3a9a2ba366abef81663164a18dc05f3123e3e5fdee5fdc0d387219",
+   "new": "a7187d72e478264c3ab3b7711ded327f7fa09b6231c10542779ca1226207e82e"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.manifest.json"
+   ],
+   "old": "064b68b409d8b3f6f8db0448253840dd4d9eca1c1afb6570d72aa240eb9bd39e",
+   "new": "e9e94c470f1813837ec9dd1ec4141919ce72262d555317a873963b4fa762f7f1"
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-pause-release.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 2,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-pause-release.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 2,
+    "skip": 0,
+    "fail": 0
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "b23cf5104066a19fbeedf83f5f57c2b65918a512",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "206124f943c561810d60f43fc79e833c63aa492be8e1bec33993898e999cb8ac",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "206124f943c561810d60f43fc79e833c63aa492be8e1bec33993898e999cb8ac",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b9-bless/live",
+   "resultSha256": "9859a42ad78de66edebbce3034c00a840331d48a70655eaf790d1a3f5e2ee7e1",
+   "seconds": 1848.6007118750001,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

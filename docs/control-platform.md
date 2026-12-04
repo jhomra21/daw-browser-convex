@@ -53,6 +53,11 @@ clip edits are legal on a frozen track and only mark the freeze as edited. Neith
 are idempotent by key and capture a recovery. V2 snapshots expose frozen tracks in
 `trackFreezes`. Cloud and desktop project control list both actions.
 
+`track.mix.set` accepts optional linear volume (`0..2`), stereo pan (`-1..1`),
+mute, and solo fields. V2 snapshots expose pan on each track, defaulting to
+`0` when older project data has no stored pan. The V1 mutation and snapshot
+contracts remain compatible.
+
 ## Project control and desktop runtime are different APIs
 
 Project control changes durable project state. Desktop runtime operations control the attached Electron host.

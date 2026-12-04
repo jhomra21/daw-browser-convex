@@ -24,6 +24,7 @@ import { freezeAssetRow } from '~/lib/freeze/local-freeze-test-support'
 import { localControlTrackFreezeFingerprints } from './local-control-track-freezes'
 import { projectLocalControlSnapshotV1, projectLocalControlSnapshotV2 } from './local-control-projector'
 import { executeLocalControlRequestV1 } from './local-control-execution'
+import { createLocalControlService } from './local-control-service'
 import { withLocalControlTransaction } from './local-control-state'
 import { parseLocalProjectStoredJsonValue } from './local-control-model'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
@@ -68,6 +69,73 @@ const snapshotV2 = (projectId: string) => withLocalControlTransaction(projectId,
     revision: context.state.revision,
   })
 ))
+
+test('local control previews and commits pan and projects unset pan as centered', async () => {
+  const project = await createLocalProject(`Pan control ${crypto.randomUUID()}`)
+  const service = createLocalControlService({ actor: { subject: 'pan-test', tokenIdentifier: 'pan-test' } })
+
+  const created = await service.commit({
+    version: 'v1',
+    projectId: project.id,
+    idempotencyKey: 'create-pan-track',
+    actions: [{ kind: 'track.create', clientRef: 'pan-track', trackKind: 'audio' }],
+  })
+
+  const trackId = created.resolvedRefs.find((entry) => entry.clientRef === 'pan-track')?.id
+
+  if (!trackId) throw new Error('Expected a created track.')
+
+  expect((await service.snapshotV2({ projectId: project.id })).tracks.find((track) => track.id === trackId)?.pan).toBe(0)
+  const action = { kind: 'track.mix.set', track: { source: 'persisted', id: trackId }, pan: 0.4 }
+
+  expect((await service.preview({ version: 'v1', projectId: project.id, actions: [action] })).applied).toBe(true)
+  expect((await service.commit({
+    version: 'v1',
+    projectId: project.id,
+    idempotencyKey: 'set-pan-track',
+    actions: [action],
+  })).applied).toBe(true)
+  const storedTrack = (await (await openLocalProjectDb(project.id)).getAll('entities')).find((row) => row.id === trackId)
+
+  expect(storedTrack?.value).toMatchObject({ pan: 0.4 })
+  expect((await service.snapshotV2({ projectId: project.id })).tracks.find((track) => track.id === trackId)?.pan).toBe(0.4)
+  const deletion = { kind: 'track.delete', track: { source: 'persisted', id: trackId } }
+
+  const beforeDelete = await service.snapshotV2({ projectId: project.id })
+
+  const approval = await service.requestApproval({
+    version: 'v1',
+    projectId: project.id,
+    expectedRevision: beforeDelete.project.revision,
+    actions: [deletion],
+  })
+
+  const deleted = await service.commit({
+    version: 'v1',
+    projectId: project.id,
+    expectedRevision: beforeDelete.project.revision,
+    idempotencyKey: 'delete-pan-track',
+    approvalToken: approval.approvalToken,
+    actions: [deletion],
+  })
+
+  const recoveryId = deleted.recoveries[0]?.id
+
+  if (!recoveryId) throw new Error('Expected a track recovery.')
+
+  const beforeRestore = await service.snapshotV2({ projectId: project.id })
+
+  const restored = await service.commit({
+    version: 'v1',
+    projectId: project.id,
+    expectedRevision: beforeRestore.project.revision,
+    idempotencyKey: 'restore-pan-track',
+    actions: [{ kind: 'recovery.restore', recovery: { id: recoveryId } }],
+  })
+
+  const restoredTrackId = restored.restored[0]?.entities.find((entity) => entity.entity === 'track')?.restoredId
+  expect((await service.snapshotV2({ projectId: project.id })).tracks.find((track) => track.id === restoredTrackId)?.pan).toBe(0.4)
+})
 
 test('executes sequential client references and persists the canonical result', async () => {
   const project = await createLocalProject(`Execution ${crypto.randomUUID()}`)

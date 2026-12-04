@@ -248,6 +248,7 @@ const recoveryTrackStateSchemaV1 = z.object({
   color: trackColorSchema.optional(),
   mixer: z.object({
     volume: finiteNumberSchema.min(0).max(2),
+    pan: finiteNumberSchema.min(-1).max(1).optional(),
     muted: z.boolean().optional(),
     soloed: z.boolean().optional(),
     channelRole: trackRoleSchema,

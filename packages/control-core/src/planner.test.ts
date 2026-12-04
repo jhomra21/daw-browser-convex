@@ -7,6 +7,9 @@ import {
 } from "./planner";
 import {
   controlLimitsV1,
+  canonicalRecoveryPayloadV1,
+  parseRecoveryPayload,
+  recoveryPayloadSchemaV1,
   projectSnapshotSchemaV1,
   projectSnapshotSchemaV2,
   type ControlActionV1,
@@ -193,6 +196,7 @@ test("preserves the planned snapshot version and V2 MIDI envelope", () => {
   const v2 = projectSnapshotSchemaV2.parse({
     ...snapshot(),
     version: "v2",
+    tracks: snapshot().tracks.map((track: ProjectSnapshotV1['tracks'][number]) => ({ ...track, pan: 0 })),
     processors: [],
     clips: [{
       ...snapshot().clips[0],
@@ -217,6 +221,48 @@ test("preserves the planned snapshot version and V2 MIDI envelope", () => {
   const preservedV2: ProjectSnapshotV2 = v2Plan.snapshot
   expect(preservedV2.version).toBe("v2")
   expect(preservedV2.clips[0]?.midi?.notes[0]?.channel).toBe(2)
+})
+
+test("restores a historical track recovery without pan centered", () => {
+  const storedPayload = canonicalRecoveryPayloadV1(recoveryPayloadSchemaV1.parse({
+    version: 1,
+    kind: "track.delete",
+    data: {
+      rootTrackId: "track-2",
+      tracks: [{
+        id: "track-2",
+        track: {
+          projectId: "project-1",
+          name: "Recovered",
+          index: 1,
+          mixer: { volume: 0.6, channelRole: "track", sends: [] },
+        },
+        ownership: { projectId: "project-1", localActorSubject: "local-user" },
+      }],
+      clips: [],
+      effects: [],
+      automation: [],
+      sidechains: [],
+      survivors: [],
+    },
+  }))
+
+  const payload = parseRecoveryPayload(storedPayload)
+
+  const base = projectSnapshotSchemaV2.parse({
+    ...snapshot(),
+    version: "v2",
+    tracks: snapshot().tracks.map((track: ProjectSnapshotV1['tracks'][number]) => ({ ...track, pan: 0 })),
+    processors: [],
+  })
+
+  const planned = planControlRequestV1(
+    base,
+    { projectId: "project-1", actions: [{ kind: "recovery.restore", recovery: { id: "recovery-1" } }] },
+    new Map([["recovery-1", recovery(payload)]]),
+  )
+
+  expect(planned.snapshot.tracks.find((track) => track.name === "Recovered")?.pan).toBe(0)
 })
 
 test("keeps expanded MIDI unchanged for a matching legacy action", () => {

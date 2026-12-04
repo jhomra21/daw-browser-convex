@@ -106,6 +106,7 @@ export const isTrack = (value: JsonValue): value is TimelineTrackRow => (
   && isJsonString(value.name)
   && isJsonNumber(value.index)
   && isJsonNumber(value.volume)
+  && (value.pan === undefined || (isJsonNumber(value.pan) && value.pan >= -1 && value.pan <= 1))
   && isJsonBoolean(value.muted)
   && isJsonBoolean(value.soloed)
   && Array.isArray(value.sends)
@@ -251,6 +252,7 @@ const projectLocalControlSnapshot = <Snapshot>(
       channelRole: track.channelRole,
       groupId: track.groupId,
       volume: track.volume,
+      pan: track.pan ?? 0,
       muted: track.muted,
       soloed: track.soloed,
       outputTargetId: track.outputTargetId,

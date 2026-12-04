@@ -623,6 +623,36 @@ test('keeps exact V1 recovery bytes and rejects expanded MIDI fields', () => {
   })).toThrow()
 })
 
+test('accepts historical track recovery payloads without pan', () => {
+  const payload = canonicalRecoveryPayloadV1({
+    version: 1,
+    kind: 'track.delete',
+    data: {
+      rootTrackId: 'track-1',
+      tracks: [{
+        id: 'track-1',
+        track: {
+          projectId: 'project-1',
+          name: 'Track',
+          index: 0,
+          mixer: { volume: 0.8, channelRole: 'track', sends: [] },
+        },
+        ownership: { projectId: 'project-1', ownerUserId: 'owner-1' },
+      }],
+      clips: [],
+      effects: [],
+      automation: [],
+      sidechains: [],
+      survivors: [],
+    },
+  })
+
+  expect(parseRecoveryPayload(payload)).toMatchObject({
+    kind: 'track.delete',
+    data: { tracks: [{ track: { mixer: { volume: 0.8 } } }] },
+  })
+})
+
 test('parses and hashes a 501-note canonical V1 recovery without applying V2 write limits', async () => {
   const legacy = recoveryPayloadSchemaV1.parse({
     version: 1,
@@ -1061,6 +1091,16 @@ test('parses every Phase 5B action strictly', () => {
     processor: persisted('external-plugin:instance-1'),
     changes: [{ parameterId: 1, normalizedValue: Number.NaN }],
   }).success).toBe(false)
+  expect(controlActionSchemaV1.safeParse({
+    kind: 'track.mix.set',
+    track: persisted('track-1'),
+    pan: -1,
+  }).success).toBe(true)
+  expect(controlActionSchemaV1.safeParse({
+    kind: 'track.mix.set',
+    track: persisted('track-1'),
+    pan: 1.01,
+  }).success).toBe(false)
 
   for (const parameterId of [0, 0x7fff_ffff, 0x8000_0000, 0xffff_ffff]) {
     expect(controlActionSchemaV1.safeParse({
@@ -1120,6 +1160,7 @@ test('exposes canonical aliases over the existing high-fidelity V2 contracts', (
   )
 
   const parsedV2 = projectSnapshotSchemaV2.parse({ ...snapshot, version: 'v2' })
+  expect(parsedV2.tracks.every((track) => track.pan === 0)).toBe(true)
   expect(canonicalProjectSnapshotSchema).toBe(projectSnapshotSchemaV2)
   expect(canonicalProjectSnapshotSchema.parse({ ...snapshot, version: 'v2' })).toEqual(parsedV2)
 })

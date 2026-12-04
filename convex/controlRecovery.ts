@@ -104,7 +104,7 @@ type TrackBundleRecoveryData = Extract<RecoveryPayload, {
 
 type MergedRecoveryTrack = Doc<"tracks"> & Pick<
   Doc<"mixerChannels">,
-  "volume" | "muted" | "soloed" | "channelRole" | "outputTargetId" | "sends"
+  "volume" | "pan" | "muted" | "soloed" | "channelRole" | "outputTargetId" | "sends"
 >;
 
 type RecoveryClipSource = {
@@ -128,6 +128,7 @@ const trackStatePayload = (row: MergedRecoveryTrack): RecoveryTrackState => ({
   color: row.color,
   mixer: {
     volume: row.volume,
+    pan: row.pan ?? 0,
     muted: row.muted,
     soloed: row.soloed,
     channelRole: row.channelRole === "track" || row.channelRole === "group" || row.channelRole === "return"
@@ -482,6 +483,7 @@ export const captureRecoveryPayload = async (
       return {
         ...track,
         volume: channel.volume,
+        pan: channel.pan,
         muted: channel.muted,
         soloed: channel.soloed,
         channelRole: channel.channelRole,
@@ -1071,6 +1073,7 @@ const restoreTrackBundle = async (
     await ctx.db.patch(id, groupId === undefined ? {} : { groupId });
     await ctx.db.insert("mixerChannels", {
       projectId: entry.track.projectId, trackId: id, volume: entry.track.mixer.volume,
+      pan: entry.track.mixer.pan ?? 0,
       muted: entry.track.mixer.muted,
       soloed: entry.track.mixer.soloed,
       channelRole: entry.track.mixer.channelRole,

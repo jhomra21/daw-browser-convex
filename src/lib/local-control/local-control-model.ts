@@ -222,6 +222,7 @@ export const materializeLocalControlSnapshot = (
       name: item.name,
       index: item.index,
       volume: item.volume,
+      pan: item.pan,
       muted: item.muted,
       soloed: item.soloed,
       kind: item.kind,

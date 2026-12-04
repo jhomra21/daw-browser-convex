@@ -389,6 +389,7 @@ const trackPayload = (projectId: string, track: ProjectSnapshotV2['tracks'][numb
     color: track.color,
     mixer: {
       volume: track.volume,
+      pan: track.pan,
       muted: track.muted,
       soloed: track.soloed,
       channelRole: track.channelRole,

@@ -83,6 +83,7 @@ const trackMixActionSchema = z.object({
   kind: z.literal('track.mix.set'),
   track: trackRefSchemaV1,
   volume: finiteNumberSchema.min(0).max(2).optional().describe('Optional linear volume, from 0 through 2.'),
+  pan: finiteNumberSchema.min(-1).max(1).optional().describe('Optional stereo pan, from -1 (left) through 1 (right).'),
   muted: z.boolean().optional().describe('Optional mute state.'),
   soloed: z.boolean().optional().describe('Optional solo state.'),
 }).strict().refine((action) => Object.keys(action).length > 2, 'Track mix action must change a value.')

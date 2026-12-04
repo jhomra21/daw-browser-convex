@@ -34,6 +34,7 @@ export type ControlProjectSnapshotInput = {
     channelRole: string;
     groupId?: unknown;
     volume: number;
+    pan?: number;
     muted?: boolean;
     soloed?: boolean;
     outputTargetId?: unknown;
@@ -237,6 +238,7 @@ const projectControlSnapshotCore = <Snapshot>(
       channelRole: track.channelRole === "group" || track.channelRole === "return" ? track.channelRole : "track",
       groupId: track.groupId ? String(track.groupId) : undefined,
       volume: track.volume,
+      pan: track.pan ?? 0,
       muted: effectiveControlMixerBoolean(track.muted),
       soloed: effectiveControlMixerBoolean(track.soloed),
       outputTargetId: track.outputTargetId ? String(track.outputTargetId) : undefined,
@@ -422,7 +424,7 @@ const projectControlSnapshotCore = <Snapshot>(
       masterVolume: input.masterVolume,
       updatedAt: input.project.updatedAt,
     },
-    tracks,
+    tracks: version === "v2" ? tracks : tracks.map(({ pan: _pan, ...track }) => track),
     clips,
     processors: [...processors, ...externalProcessors].sort((left, right) => (
       compareControlSnapshotText(

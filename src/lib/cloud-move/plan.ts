@@ -1,5 +1,16 @@
+import { sha256 } from '@noble/hashes/sha2.js'
 import { externalPluginEntityKind } from '@daw-browser/external-plugins'
-import { isJsonNumber, isJsonObject, isJsonString, parseJsonValue } from '@daw-browser/shared'
+import {
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  isTrackChannelRole,
+  isTrackKind,
+  type JsonValue,
+  type TrackChannelRole,
+  type TrackKind,
+} from '@daw-browser/shared'
 import type { LocalProjectAssetRow, LocalProjectEntityRow, LocalProjectStateRow } from '~/lib/local-project-db'
 import {
   AUTOMATION_ROW_KIND,
@@ -9,6 +20,7 @@ import {
   TRACK_FREEZE_ROW_KIND,
   TRACK_ROW_KIND,
 } from '~/lib/local-project-rows'
+import { parseLocalProjectStoredJsonValue } from '~/lib/local-control/local-control-model'
 import { LOCAL_MIDI_MAPPINGS_KEY } from '~/lib/local-control/local-control-midi-mappings'
 
 export type CloudMoveRows = {
@@ -20,45 +32,77 @@ export type CloudMoveRows = {
 export type CloudMoveStepKind =
   | 'project.create'
   | 'project.settings'
+  | 'master.volume'
   | 'asset.upload'
   | 'track.create'
-  | 'track.group'
+  | 'track.layout'
   | 'clip.create'
   | 'effects.restoreChain'
+  | 'master.effects'
   | 'track.mix'
   | 'sidechain.set'
   | 'automation.set'
-  | 'midi.mappings'
+  | 'midi.mapping'
   | 'freeze.set'
   | 'verify'
+
+/** The local track row as the executor writes it: every field of a cloud track, mixer channel and routing. */
+export type CloudMoveTrack = {
+  id: string
+  name: string
+  index: number
+  kind: TrackKind
+  channelRole: TrackChannelRole
+  color?: string
+  collapsed: boolean
+  volume: number
+  muted: boolean
+  soloed: boolean
+  groupId?: string
+  outputTargetId?: string
+  sends: Array<{ targetId: string; amount: number; tap?: 'pre-fx' | 'pre-fader' | 'post-fader' }>
+}
 
 export type CloudMoveStep = {
   phase: number
   kind: CloudMoveStepKind
   /** Local row id the step reads; absent for project-wide steps. */
   localId?: string
+  /** On `track.create` and `track.mix`: the row to write. */
+  track?: CloudMoveTrack
+  /**
+   * Idempotency key of every write the step makes. Matches `^[A-Za-z0-9._~-]{8,128}$`, the shape the upload and control
+   * writers accept, and is derived from the cloud project id and the step, so a resumed move sends the same key.
+   */
   operationId: string
 }
 
-export type CloudMoveBlocker = { reason: 'vst3'; trackId: string; trackName: string }
+export type CloudMoveBlocker =
+  | { reason: 'vst3'; trackId: string; trackName: string }
+  | { reason: 'missing-audio'; clipId: string; clipName: string; trackId: string; trackName: string }
 
-export type CloudMovePreflight = {
-  blockers: CloudMoveBlocker[]
-  /** Not blocking: the clips keep their missing state in the cloud project. */
-  missingAssets: Array<{ id: string; name: string }>
-}
+export type CloudMovePreflight = { blockers: CloudMoveBlocker[] }
 
 const MASTER_TARGET = 'master'
 
 const jsonObject = (row: LocalProjectEntityRow) => {
-  const value = parseJsonValue(row.value)
+  const value = parseLocalProjectStoredJsonValue(row.value)
 
   return isJsonObject(value) ? value : undefined
 }
 
 const byId = <Row extends { id: string }>(left: Row, right: Row) => left.id.localeCompare(right.id)
 
-type TrackInfo = { id: string; name: string; index: number; groupId?: string }
+type TrackInfo = CloudMoveTrack
+
+const sendTaps = ['pre-fx', 'pre-fader', 'post-fader'] as const
+
+const readSends = (value: JsonValue | undefined): TrackInfo['sends'] => (Array.isArray(value) ? value : []).flatMap((send) => {
+  if (!isJsonObject(send) || !isJsonString(send.targetId) || !isJsonNumber(send.amount)) return []
+  const tap = sendTaps.find((candidate) => candidate === send.tap)
+
+  return [{ targetId: send.targetId, amount: send.amount, tap }]
+})
 
 const readTracks = (entities: readonly LocalProjectEntityRow[]): TrackInfo[] => entities.flatMap((row) => {
   if (row.kind !== TRACK_ROW_KIND) return []
@@ -70,7 +114,16 @@ const readTracks = (entities: readonly LocalProjectEntityRow[]): TrackInfo[] => 
     id: row.id,
     name: isJsonString(value.name) ? value.name : row.id,
     index: isJsonNumber(value.index) ? value.index : 0,
+    kind: isTrackKind(value.kind) ? value.kind : 'audio',
+    channelRole: isTrackChannelRole(value.channelRole) ? value.channelRole : 'track',
+    color: isJsonString(value.color) ? value.color : undefined,
+    collapsed: isJsonBoolean(value.collapsed) ? value.collapsed : false,
+    volume: isJsonNumber(value.volume) ? value.volume : 1,
+    muted: isJsonBoolean(value.muted) ? value.muted : false,
+    soloed: isJsonBoolean(value.soloed) ? value.soloed : false,
     groupId: isJsonString(value.groupId) ? value.groupId : undefined,
+    outputTargetId: isJsonString(value.outputTargetId) ? value.outputTargetId : undefined,
+    sends: readSends(value.sends),
   }]
 })
 
@@ -123,19 +176,33 @@ export const preflightCloudMove = (rows: CloudMoveRows): CloudMovePreflight => {
     }
   }
 
-  const blockers = [...vst3Targets].sort().map((trackId): CloudMoveBlocker => ({
+  const vst3Blockers = [...vst3Targets].sort().map((trackId): CloudMoveBlocker => ({
     reason: 'vst3',
     trackId,
     trackName: names.get(trackId) ?? (trackId === MASTER_TARGET ? 'Master' : trackId),
   }))
 
-  const missingAssets = rows.assets
-    .filter((asset) => asset.missing)
-    .map((asset) => ({ id: asset.id, name: asset.name }))
-    .sort(byId)
+  const readableAssets = new Set(rows.assets.filter((asset) => !asset.missing).map((asset) => asset.id))
 
-  return { blockers, missingAssets }
+  // A clip whose audio file is gone cannot be created in the cloud, so it stops the move instead of landing as an empty clip.
+  const missingAudioBlockers = rows.entities
+    .filter((row) => row.kind === CLIP_ROW_KIND)
+    .sort(byId)
+    .flatMap((row): CloudMoveBlocker[] => {
+      const assetId = fieldOf(row, 'sourceAssetId') ?? fieldOf(row, 'sourceAssetKey')
+      const trackId = fieldOf(row, 'trackId') ?? ''
+
+      if (assetId === undefined || readableAssets.has(assetId)) return []
+
+      return [{ reason: 'missing-audio', clipId: row.id, clipName: fieldOf(row, 'name') ?? row.id, trackId, trackName: names.get(trackId) ?? trackId }]
+    })
+
+  return { blockers: [...vst3Blockers, ...missingAudioBlockers] }
 }
+
+const operationKey = (cloudProjectId: string, kind: CloudMoveStepKind, localId: string | undefined) => (
+  `mv-${Array.from(sha256(new TextEncoder().encode(`${cloudProjectId}\0${kind}\0${localId ?? ''}`)).slice(0, 20), (byte) => byte.toString(16).padStart(2, '0')).join('')}`
+)
 
 /**
  * Ordered steps of the move (phases 0-10). Pure and deterministic: the same rows and cloud id always give the same
@@ -143,11 +210,10 @@ export const preflightCloudMove = (rows: CloudMoveRows): CloudMovePreflight => {
  */
 export const planCloudMove = (input: { cloudProjectId: string; rows: CloudMoveRows }): CloudMoveStep[] => {
   const { cloudProjectId, rows } = input
-  const op = (suffix: string) => `move:${cloudProjectId}:${suffix}`
   const steps: CloudMoveStep[] = []
 
-  const add = (phase: number, kind: CloudMoveStepKind, localId?: string, suffix = localId ?? kind) => {
-    steps.push({ phase, kind, localId, operationId: op(suffix) })
+  const add = (phase: number, kind: CloudMoveStepKind, localId?: string, track?: CloudMoveTrack) => {
+    steps.push({ phase, kind, localId, track, operationId: operationKey(cloudProjectId, kind, localId) })
   }
 
   const tracks = orderTracks(readTracks(rows.entities))
@@ -155,16 +221,17 @@ export const planCloudMove = (input: { cloudProjectId: string; rows: CloudMoveRo
   const ofKind = (kind: string) => rows.entities.filter((row) => row.kind === kind).sort(byId)
   const uploadable = rows.assets.filter((asset) => !asset.missing).sort(byId)
 
-  add(0, 'project.create', undefined, 'project')
-  add(1, 'project.settings', undefined, 'settings')
+  add(0, 'project.create')
+  add(1, 'project.settings')
+  add(1, 'master.volume')
 
   for (const asset of uploadable) {
     if (asset.sourceKind !== 'freeze') add(2, 'asset.upload', asset.id)
   }
 
-  for (const track of tracks) add(3, 'track.create', track.id)
+  for (const track of tracks) add(3, 'track.create', track.id, track)
 
-  if (tracks.some((track) => track.groupId !== undefined)) add(3, 'track.group', undefined, 'groups')
+  add(3, 'track.layout')
 
   const clips = ofKind(CLIP_ROW_KIND).sort((a, b) => (
     (trackOrder.get(fieldOf(a, 'trackId') ?? '') ?? Infinity) - (trackOrder.get(fieldOf(b, 'trackId') ?? '') ?? Infinity)
@@ -175,30 +242,35 @@ export const planCloudMove = (input: { cloudProjectId: string; rows: CloudMoveRo
 
   const effectTargets = new Set(ofKind(EFFECT_ROW_KIND).flatMap((row) => fieldOf(row, 'targetId') ?? []))
 
-  const chainTargets = [
-    ...tracks.filter((track) => effectTargets.has(track.id)).map((track) => track.id),
-    ...(effectTargets.has(MASTER_TARGET) ? [MASTER_TARGET] : []),
-  ]
+  // A new instrument track starts with a default synth, so an instrument track is restored even when it has no rows of its own.
+  for (const track of tracks) {
+    if (effectTargets.has(track.id) || track.kind === 'instrument') add(5, 'effects.restoreChain', track.id)
+  }
 
-  for (const targetId of chainTargets) add(5, 'effects.restoreChain', targetId, `effects:${targetId}`)
+  if (effectTargets.has(MASTER_TARGET)) add(5, 'master.effects')
 
-  for (const track of tracks) add(6, 'track.mix', track.id, `mix:${track.id}`)
+  for (const track of tracks) add(6, 'track.mix', track.id, track)
 
   for (const route of ofKind(SIDECHAIN_ROW_KIND)) add(6, 'sidechain.set', route.id)
 
-  for (const envelope of ofKind(AUTOMATION_ROW_KIND)) add(7, 'automation.set', envelope.id, `automation:${envelope.id}`)
+  for (const envelope of ofKind(AUTOMATION_ROW_KIND)) add(7, 'automation.set', envelope.id)
 
-  const mappings = rows.projectState.find((row) => row.key === LOCAL_MIDI_MAPPINGS_KEY)?.value
+  const stored = rows.projectState.find((row) => row.key === LOCAL_MIDI_MAPPINGS_KEY)?.value
+  const mappings = stored === undefined ? undefined : parseLocalProjectStoredJsonValue(stored)
 
-  if (Array.isArray(mappings) && mappings.length > 0) add(8, 'midi.mappings', undefined, 'midi')
+  const mappingIds = (Array.isArray(mappings) ? mappings : []).flatMap((mapping) => (
+    isJsonObject(mapping) && isJsonString(mapping.id) ? [mapping.id] : []
+  ))
+
+  for (const mappingId of mappingIds.sort()) add(8, 'midi.mapping', mappingId)
 
   for (const asset of uploadable) {
     if (asset.sourceKind === 'freeze') add(9, 'asset.upload', asset.id)
   }
 
-  for (const freeze of ofKind(TRACK_FREEZE_ROW_KIND)) add(9, 'freeze.set', freeze.id, `freeze:${freeze.id}`)
+  for (const freeze of ofKind(TRACK_FREEZE_ROW_KIND)) add(9, 'freeze.set', freeze.id)
 
-  add(10, 'verify', undefined, 'verify')
+  add(10, 'verify')
 
   return steps
 }

@@ -14,6 +14,8 @@ const track = (id: string, index: number, extra: JsonObject = {}) => entity('tra
   id, index, name: `Name ${id}`, volume: 0.8, muted: false, soloed: false, kind: 'audio', channelRole: 'track', sends: [], ...extra,
 })
 
+const operationKeyPattern = /^[A-Za-z0-9._~-]{8,128}$/
+
 const clip = (id: string, trackId: string, extra: JsonObject = {}) => entity('clip', id, {
   id, trackId, startSec: 0, duration: 1, name: id, ...extra,
 })
@@ -33,7 +35,7 @@ const rows = (overrides: Partial<CloudMoveRows> = {}): CloudMoveRows => ({
     entity('track-freeze', 'track:child', { trackId: 'track:child' }),
   ],
   assets: [asset('asset:1'), asset('asset:freeze', { sourceKind: 'freeze' })],
-  projectState: [{ key: 'midi-mappings', value: [{ id: 'm1' }], updatedAt: 1 }],
+  projectState: [{ key: 'midi-mappings', value: [{ id: 'm1' }, { id: 'm2' }], updatedAt: 1 }],
   ...overrides,
 })
 
@@ -52,14 +54,63 @@ test('orders groups before children, assets before clips, freeze last', () => {
   expect(steps.at(-1)?.phase).toBe(10)
 })
 
-test('operation ids are deterministic and follow the move convention', () => {
+test('operation keys are deterministic, unique and accepted by the upload and control writers', () => {
   const first = plan()
   const second = plan({ ...rows(), entities: [...rows().entities].reverse() })
 
   expect(second).toEqual(first)
-  expect(first.find((step) => step.kind === 'clip.create')?.operationId).toBe('move:cloud1:clip:1')
-  expect(first.find((step) => step.kind === 'freeze.set')?.operationId).toBe('move:cloud1:freeze:track:child')
+  expect(first.every((step) => operationKeyPattern.test(step.operationId))).toBe(true)
   expect(new Set(first.map((step) => step.operationId)).size).toBe(first.length)
+  expect(plan().map((step) => step.operationId)).toEqual(first.map((step) => step.operationId))
+  expect(planCloudMove({ cloudProjectId: 'cloud2', rows: rows() }).some((step) => first.some((other) => other.operationId === step.operationId))).toBe(false)
+})
+
+test('operation keys stay valid for long project and row ids', () => {
+  const longId = `clip:${'x'.repeat(400)}`
+  const steps = planCloudMove({ cloudProjectId: 'p'.repeat(300), rows: rows({ entities: [clip(longId, 'track:child'), track('track:child', 1)] }) })
+
+  expect(steps.every((step) => operationKeyPattern.test(step.operationId))).toBe(true)
+  expect(new Set(steps.map((step) => step.operationId)).size).toBe(steps.length)
+})
+
+test('track steps carry the full track row the executor writes', () => {
+  const full = track('track:full', 0, {
+    kind: 'instrument', channelRole: 'return', color: 'track-3', collapsed: true, volume: 0.5, muted: true, soloed: true,
+    outputTargetId: 'track:group', groupId: 'track:group', sends: [{ targetId: 'track:child', amount: 0.25, tap: 'pre-fader' }],
+  })
+
+  const created = planCloudMove({ cloudProjectId: 'cloud1', rows: rows({ entities: [full, track('track:group', 1), track('track:child', 2)] }) })
+    .find((step) => step.kind === 'track.create' && step.localId === 'track:full')
+
+  expect(created?.track).toEqual({
+    id: 'track:full', name: 'Name track:full', index: 0, kind: 'instrument', channelRole: 'return', color: 'track-3', collapsed: true,
+    volume: 0.5, muted: true, soloed: true, groupId: 'track:group', outputTargetId: 'track:group',
+    sends: [{ targetId: 'track:child', amount: 0.25, tap: 'pre-fader' }],
+  })
+})
+
+test('the master chain and master volume have their own steps, not a track restore', () => {
+  const steps = plan(rows({ entities: [...rows().entities, entity('effect', 'master:effect:fx2', { id: 'master:effect:fx2', targetId: 'master', effect: 'master-reverb', instanceId: 'fx2', params: {}, index: 0 })] }))
+
+  expect(steps.filter((step) => step.kind === 'master.effects').map((step) => step.phase)).toEqual([5])
+  expect(steps.filter((step) => step.kind === 'master.volume').map((step) => step.phase)).toEqual([1])
+  expect(steps.some((step) => step.kind === 'effects.restoreChain' && step.localId === 'master')).toBe(false)
+  expect(plan().some((step) => step.kind === 'master.effects')).toBe(false)
+})
+
+test('an instrument track is restored even when it has no effect rows of its own', () => {
+  const steps = plan(rows({ entities: [track('track:keys', 0, { kind: 'instrument' }), track('track:plain', 1)] }))
+
+  expect(steps.filter((step) => step.kind === 'effects.restoreChain').map((step) => step.localId)).toEqual(['track:keys'])
+})
+
+test('one layout step sets order, groups and outputs after every track exists, and each midi mapping has a step', () => {
+  const steps = plan()
+  const layout = steps.findIndex((step) => step.kind === 'track.layout')
+
+  expect(layout).toBeGreaterThan(steps.map((step) => step.kind).lastIndexOf('track.create'))
+  expect(layout).toBeLessThan(steps.findIndex((step) => step.kind === 'clip.create'))
+  expect(steps.filter((step) => step.kind === 'midi.mapping').map((step) => step.localId)).toEqual(['m1', 'm2'])
 })
 
 test('freeze assets are uploaded in the freeze phase, not with samples', () => {
@@ -76,11 +127,26 @@ test('preflight blocks tracks with a VST3 insert and lists their names', () => {
   expect(result.blockers).toEqual([{ reason: 'vst3', trackId: 'track:child', trackName: 'Name track:child' }])
 })
 
-test('preflight lists missing assets without blocking', () => {
+test('preflight blocks clips whose audio file is missing and names the clip and track', () => {
   const result = preflightCloudMove(rows({ assets: [asset('asset:1', { missing: true })] }))
 
+  expect(result.blockers).toEqual([{ reason: 'missing-audio', clipId: 'clip:1', clipName: 'clip:1', trackId: 'track:child', trackName: 'Name track:child' }])
+})
+
+test('preflight blocks a clip whose asset row is gone, and lists these blockers after the VST3 ones', () => {
+  const vst3 = entity('external-plugin', 'plugin1', { instanceId: 'plugin1', targetId: 'track:group' })
+  const result = preflightCloudMove({ ...rows({ assets: [] }), entities: [...rows().entities, vst3] })
+
+  expect(result.blockers.map((blocker) => blocker.reason)).toEqual(['vst3', 'missing-audio'])
+})
+
+test('preflight lets a MIDI clip and an unused missing asset through', () => {
+  const result = preflightCloudMove(rows({
+    entities: [clip('clip:midi', 'track:child', { midi: { wave: 'sine', notes: [] } }), track('track:child', 0)],
+    assets: [asset('asset:orphan', { missing: true })],
+  }))
+
   expect(result.blockers).toEqual([])
-  expect(result.missingAssets).toEqual([{ id: 'asset:1', name: 'asset:1.wav' }])
 })
 
 test('missing assets are not uploaded', () => {

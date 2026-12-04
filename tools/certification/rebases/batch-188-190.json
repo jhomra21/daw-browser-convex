@@ -1,0 +1,75 @@
+{
+ "name": "batch-188-190",
+ "sequence": 185,
+ "createdAt": "2026-12-04T15:32:15.246Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "public/audio-worklets/daw-portable-audio-core-host-v2.js",
+   "from": "efd163e788279fc9ba2126ed59fca1b68e05b5a644bd713fa74b35126c9520ec",
+   "to": "fbfdea4bd9642d34cc920c079812f39969ad92c447b26e0c3ec9067e0185a49e"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-sampler-clip.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 1,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-sampler-clip.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 1,
+    "skip": 0,
+    "fail": 0
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "8a7af9da665fabb21db697d66eeebd840e0b15e0",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "9dbe5891000f8fcfea88bbc7a82baf7d017c5b7dff6a7545ffe447986009014b",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "9dbe5891000f8fcfea88bbc7a82baf7d017c5b7dff6a7545ffe447986009014b",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b6-bless/live",
+   "resultSha256": "5d73a10ceb6e197b0d8e760a46d2c5b2c931cea4c8a70e0b66cf79e94bd31117",
+   "seconds": 1697.067145208,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

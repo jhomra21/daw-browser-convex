@@ -14,6 +14,7 @@ type KeyboardHandlers = {
   onSpace: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  onSelectAllClips: () => void;
   onCopy: () => boolean;
   onPaste: () => boolean;
   onAddAudioTrack: () => void;
@@ -228,6 +229,23 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
     matches: (e) => mod(e) && keyIs(e, "v"),
     run: ({ e, handlers }) => {
       if (handlers.onPaste()) consume(e);
+    },
+  },
+  {
+    id: "select-all",
+    matches: (e) => mod(e) && !e.altKey && !e.shiftKey && keyIs(e, "a"),
+    run: ({ e, path, handlers, menuOwnsCommandKey }) => {
+      if (menuOwnsCommandKey) return;
+      consume(e);
+
+      const localTarget = path.find((target): target is Element => (
+        target instanceof Element && isLocalTimelineKeyboardTarget(target)
+      ));
+
+      const localOwner = localTarget?.closest('[data-timeline-keyboard-local="true"]');
+
+      if (localOwner) localOwner.dispatchEvent(new Event("timeline-local-select-all"));
+      else handlers.onSelectAllClips();
     },
   },
   {

@@ -294,6 +294,14 @@ window.midiFixture = {
   requestLocalDuplicate: () => {
     document.querySelector('[data-timeline-keyboard-local="true"]')?.dispatchEvent(new Event('timeline-local-duplicate'))
   },
+  selectAllNotes: () => {
+    const root = document.querySelector('[data-timeline-keyboard-local="true"]')
+    if (!(root instanceof HTMLElement)) throw new Error('MIDI editor root was not mounted.')
+    root.focus()
+    const event = new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true })
+    root.dispatchEvent(event)
+    return { prevented: event.defaultPrevented }
+  },
   pressDuplicateKey: () => {
     const root = document.querySelector('[data-timeline-keyboard-local="true"]')
     if (!(root instanceof HTMLElement)) throw new Error('MIDI editor root was not mounted.')
@@ -495,6 +503,12 @@ test('MIDI editor pointer-created notes persist in local IndexedDB and survive r
     await read(z.object({ ok: z.literal(true) }), '(async () => { await midiFixture.reload(); return { ok: true } })()')
     reloaded = await read(midiSchema, 'midiFixture.read()')
     trace.push({ step: 'editor-remounted', detail: 'Real editor remounted from newly loaded production IndexedDB repository snapshot.' })
+
+    expect(await read(z.object({ prevented: z.boolean() }), 'midiFixture.selectAllNotes()')).toEqual({ prevented: true })
+    const allSelectedIds = await read(z.array(z.string()), 'midiFixture.selectedNoteIds()')
+    const allNoteIds = (await read(midiSchema, 'midiFixture.read()')).notes.map((note) => note.id).filter((id): id is string => id !== undefined)
+    trace.push({ step: 'select-all-notes', detail: `Ctrl+A selected ${JSON.stringify(allSelectedIds)} from ${JSON.stringify(allNoteIds)}.` })
+    expect(allSelectedIds).toEqual(allNoteIds)
 
     const moveTo = async (column: number, row: number) => {
       const point = await read(pointSchema, `midiFixture.gridPoint(${column}, ${row})`)

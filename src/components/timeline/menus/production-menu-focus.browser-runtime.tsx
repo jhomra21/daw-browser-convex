@@ -125,6 +125,7 @@ const dispose = render(() => {
     onSpace: record("timeline:space"),
     onDelete: record("timeline:delete"),
     onDuplicate: record("timeline:duplicate"),
+    onSelectAllClips: record("timeline:select-all"),
     onCopy: () => { calls.push("timeline:copy");
 
  return true; },

@@ -190,14 +190,21 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
     setSelectedNoteIds(copies.map((note) => note.id))
   }
 
+  const selectAllNotes = () => setSelectedNoteIds(notes().map((note) => note.id))
+
   const onLocalDuplicateRequest = () => duplicateSelectedNotes()
+  const onLocalSelectAllRequest = () => selectAllNotes()
   onSettled(() => {
     const currentRoot = root
 
     if (!currentRoot) return
     currentRoot.addEventListener('timeline-local-duplicate', onLocalDuplicateRequest)
+    currentRoot.addEventListener('timeline-local-select-all', onLocalSelectAllRequest)
 
-    const removeListener = () => currentRoot.removeEventListener('timeline-local-duplicate', onLocalDuplicateRequest)
+    const removeListener = () => {
+      currentRoot.removeEventListener('timeline-local-duplicate', onLocalDuplicateRequest)
+      currentRoot.removeEventListener('timeline-local-select-all', onLocalSelectAllRequest)
+    }
 
     return removeListener
   })
@@ -207,8 +214,28 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
       window.dispatchEvent(new Event('timeline-local-duplicate-state-change'))
     },
   )
+  createEffect(
+    () => notes(),
+    () => {
+      window.dispatchEvent(new Event('timeline-local-duplicate-state-change'))
+    },
+  )
 
   const onEditorKeyDown = (event: KeyboardEvent) => {
+    if (
+      (event.metaKey || event.ctrlKey)
+      && !event.altKey
+      && !event.shiftKey
+      && event.key.toLowerCase() === 'a'
+      && !(event.metaKey && isMacDesktop())
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      selectAllNotes()
+
+      return
+    }
+
     if (
       (event.metaKey || event.ctrlKey)
       && !event.altKey
@@ -746,6 +773,7 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
       class="flex flex-col h-full min-h-0 bg-app-surface outline-none"
       data-timeline-keyboard-local="true"
       data-timeline-keyboard-duplicate-enabled={persistence.canPersist() && selectedNoteIds().length > 0 ? 'true' : 'false'}
+      data-timeline-keyboard-select-all-enabled={notes().length > 0 ? 'true' : 'false'}
       onPointerDown={focusEditorOnPointerDown}
       onKeyDown={onEditorKeyDown}
       onClick={stopEditorEvent}

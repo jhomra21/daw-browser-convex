@@ -25,6 +25,13 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
         <MenubarSeparator />
         <MenubarItem
           class={nativeMenuItemClass}
+          onSelect={edit().onSelectAllClips}
+        >
+          <span>Select All</span>
+          <MenubarShortcut>Ctrl/Cmd + A</MenubarShortcut>
+        </MenubarItem>
+        <MenubarItem
+          class={nativeMenuItemClass}
           onSelect={edit().onDuplicateSelection}
         >
           <span>Duplicate</span>

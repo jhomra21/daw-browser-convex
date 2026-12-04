@@ -55,6 +55,7 @@ const dispose = render(() => {
     onSpace: record('space'),
     onDelete: record('delete'),
     onDuplicate: record('duplicate'),
+    onSelectAllClips: record('select-all'),
     onCopy: () => { calls.push('copy');
 
  return true },
@@ -143,6 +144,7 @@ const scenarios = () => {
   results.endPlayhead = playheadSec === 12
   check('backspace', arrangement, { key: 'Backspace' }, ['delete'])
   check('duplicate', arrangement, { key: 'd', ctrlKey: true }, ['duplicate'])
+  check('select-all', arrangement, { key: 'a', ctrlKey: true }, ['select-all'])
   check('transport', arrangement, { key: ' ', code: 'Space' }, ['space'])
   check('follow-shortcut', arrangement, { key: 'F', altKey: true, shiftKey: true }, ['follow'])
   check('follow-windows-shortcut', arrangement, { key: 'F', ctrlKey: true, shiftKey: true }, ['follow'])
@@ -155,6 +157,7 @@ const scenarios = () => {
   editable.contentEditable = 'true'
   arrangement.append(editable, host)
   check('contenteditable', editable, { key: 'z', ctrlKey: true }, [])
+  check('editable-select-all', input, { key: 'a', ctrlKey: true }, [])
   check('shadow-editable', shadowInput, { key: ' ', code: 'Space' }, [])
   calls.length = 0
 

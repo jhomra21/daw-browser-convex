@@ -163,6 +163,9 @@ const isTrackEffectSnapshot = (value: JsonValue) => {
   ))))
 }
 
+const isDeviceRef = (value: JsonValue) => isJsonObject(value)
+  && (value.kind === 'instrument' || (value.kind === 'effect' && isAudioEffectKind(value.effectKind) && isString(value.instanceId)))
+
 type HistoryEntryOf<Type extends HistoryEntry['type']> = Extract<HistoryEntry, { type: Type }>
 
 type ValidateContext = { allowSectionEdit: boolean; version: number }
@@ -358,6 +361,11 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
       && (data.before === null || parseTrackFreeze(data.before) !== undefined)
       && (data.after === null || parseTrackFreeze(data.after) !== undefined)
       && (data.before !== null || data.after !== null),
+  },
+  'device-delete': {
+    validate: (data) => isString(data.recoveryId)
+      && isDeviceRef(data.device)
+      && (data.trackRef === undefined ? isJsonObject(data.device) && data.device.kind === 'effect' : isString(data.trackRef)),
   },
 }
 

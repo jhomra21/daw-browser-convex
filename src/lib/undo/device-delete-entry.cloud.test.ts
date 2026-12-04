@@ -14,8 +14,9 @@ import schema from '../../../convex/schema'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createProjectControlClient } from '~/lib/project-control-client'
 import { unusedHistoryActions } from '~/test-support/unused-history-actions'
-import { buildDeviceDeleteHistoryEntry, removeDevice, type DeviceRef } from './device-delete-entry'
+import { buildDeviceDeleteHistoryEntry, removeDevice } from './device-delete-entry'
 import { execRedo, execUndo, type Deps } from './exec'
+import type { DeviceRef } from './types'
 
 const modules = {
   './_generated/api.ts': () => import('../../../convex/_generated/api'),
@@ -29,7 +30,7 @@ const modules = {
 
 const persisted = (id: string) => ({ source: 'persisted' as const, id })
 
-const seed = async () => {
+const seed = async (trackKind: 'audio' | 'instrument') => {
   const projectId = `cloud-device-delete-${crypto.randomUUID()}`
   const t = convexTest(schema, modules)
   const user = t.withIdentity({ subject: 'owner-1' })
@@ -42,26 +43,29 @@ const seed = async () => {
     version: 'v1', projectId, expectedRevision: snapshot.project.revision, idempotencyKey: crypto.randomUUID(), actions,
   }))
 
-  await act([{ kind: 'track.create', name: 'Keys', trackKind: 'instrument' }])
-  const keys = (await control.snapshotV2()).tracks.find((track) => track.name === 'Keys')
+  await act([{ kind: 'track.create', name: 'Track', trackKind }])
+  const track = (await control.snapshotV2()).tracks.find((candidate) => candidate.name === 'Track')
 
-  if (!keys) throw new Error('Expected the Keys track.')
-  const target = { kind: 'track' as const, track: persisted(keys.id) }
+  if (!track) throw new Error('Expected the track.')
+  const target = { kind: 'track' as const, track: persisted(track.id) }
+  let gateInstanceId = ''
 
-  await act([
-    { kind: 'instrument.set', target, instrumentKind: 'synth' },
-    { kind: 'effect.upsert', clientRef: 'utility', target, effectKind: 'utility' },
-    { kind: 'effect.upsert', clientRef: 'gate', target, effectKind: 'gate' },
-    { kind: 'effect.upsert', clientRef: 'compressor', target, effectKind: 'compressor' },
-  ])
+  if (trackKind === 'instrument') await act([{ kind: 'instrument.set', target, instrumentKind: 'synth' }])
+  else {
+    await act([
+      { kind: 'effect.upsert', clientRef: 'utility', target, effectKind: 'utility' },
+      { kind: 'effect.upsert', clientRef: 'gate', target, effectKind: 'gate' },
+      { kind: 'effect.upsert', clientRef: 'compressor', target, effectKind: 'compressor' },
+    ])
 
-  const gate = (await control.snapshotV2()).processors.find((processor) => processor.processor.kind === 'gate')
+    const gate = (await control.snapshotV2()).processors.find((processor) => processor.processor.kind === 'gate')
 
-  if (!gate?.instanceId) throw new Error('Expected a gate effect.')
-  const gateInstanceId = gate.instanceId
-  await act([{ kind: 'automation.set', target, effect: persisted(gate.id), parameterId: 'gate.thresholdDb', enabled: true, points: [] }])
+    if (!gate?.instanceId) throw new Error('Expected a gate effect.')
+    gateInstanceId = gate.instanceId
+    await act([{ kind: 'automation.set', target, effect: persisted(gate.id), parameterId: 'gate.thresholdDb', enabled: true, points: [] }])
+  }
 
-  const runtimeTracks: Track[] = [{ id: keys.id, name: keys.name, volume: 1, clips: [], kind: 'instrument', channelRole: 'track', sends: [] }]
+  const runtimeTracks: Track[] = [{ id: track.id, name: track.name, volume: 1, clips: [], kind: trackKind, channelRole: 'track', sends: [] }]
 
   const deps: Deps = {
     convexClient: client, convexApi, getTracks: () => runtimeTracks, getHistoryEntries: () => [], projectId, userId: 'owner-1',
@@ -75,24 +79,24 @@ const seed = async () => {
   }
 
   const deleteDevice = async (device: DeviceRef) => {
-    const recoveryId = await removeDevice(control, projectId, { trackId: keys.id, device })
+    const recoveryId = await removeDevice(control, projectId, { trackId: track.id, device })
 
     if (!recoveryId) throw new Error('Expected the delete to capture a recovery.')
 
-    return buildDeviceDeleteHistoryEntry({ projectId, tracks: runtimeTracks, targetId: keys.id, device, recoveryId })
+    return buildDeviceDeleteHistoryEntry({ projectId, tracks: runtimeTracks, targetId: track.id, device, recoveryId })
   }
 
   return { gateInstanceId, deps, stateOf, deleteDevice }
 }
 
 test('cloud: deleting a device from the middle of the chain: undo restores it in place with its automation; redo deletes it; undo works again', async () => {
-  const world = await seed()
+  const world = await seed('audio')
   const before = await world.stateOf()
-  expect(before.processors.map((processor) => processor.processor.kind)).toEqual(['instrument', 'utility', 'gate', 'compressor'])
+  expect(before.processors.map((processor) => processor.processor.kind)).toEqual(['utility', 'gate', 'compressor'])
 
   const entry = await world.deleteDevice({ kind: 'effect', effectKind: 'gate', instanceId: world.gateInstanceId })
   const deleted = await world.stateOf()
-  expect(deleted.processors.map((processor) => processor.processor.kind)).toEqual(['instrument', 'utility', 'compressor'])
+  expect(deleted.processors.map((processor) => processor.processor.kind)).toEqual(['utility', 'compressor'])
   expect(deleted.automation).toEqual([])
 
   await execUndo(entry, world.deps)
@@ -104,12 +108,13 @@ test('cloud: deleting a device from the middle of the chain: undo restores it in
 })
 
 test('cloud: deleting an instrument: undo restores it, redo deletes it again', async () => {
-  const world = await seed()
+  const world = await seed('instrument')
   const before = await world.stateOf()
+  expect(before.processors.map((processor) => processor.processor.kind)).toEqual(['instrument'])
 
   const entry = await world.deleteDevice({ kind: 'instrument' })
   const deleted = await world.stateOf()
-  expect(deleted.processors.map((processor) => processor.processor.kind)).toEqual(['utility', 'gate', 'compressor'])
+  expect(deleted.processors).toEqual([])
 
   await execUndo(entry, world.deps)
   expect(await world.stateOf()).toEqual(before)

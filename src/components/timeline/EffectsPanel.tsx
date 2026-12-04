@@ -12,7 +12,7 @@ import type { AudioEngine, EngineDisposition, SpectrumFrame } from "@daw-browser
 import type { OptimisticGrantWrite } from "~/lib/optimistic-grant-scope";
 import type { createDrumRackBufferSync } from "~/lib/drum-rack-buffer-sync";
 import type { createSamplerBufferSync, NativeInstrumentRetryIdentity } from "~/lib/sampler-buffer-sync";
-import type { EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from "~/lib/undo/types";
+import type { DeviceRef, EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from "~/lib/undo/types";
 import type { NativeBuiltInParameterPayload } from "~/lib/processor-edit-semantics";
 import TimelineBottomPanelShell, { type TimelineBottomPanelShellControls } from "~/components/timeline/TimelineBottomPanelShell";
 import TimelineBottomPanelFooter from "~/components/timeline/TimelineBottomPanelFooter";
@@ -77,6 +77,7 @@ type EffectsPanelProps = {
   onEffectInstanceParamsReplayChange?: Parameters<typeof createEffectsPanelController>[0]["onEffectInstanceParamsReplayChange"];
   onLocalSaveFailed?: (projectId: string, message: string) => void;
   onEffectError?: (title: string, message: string) => void;
+  onDeleteDevice?: (targetId: Track["id"] | "master", device: DeviceRef) => Promise<boolean>;
   onDeviceInsertActionsChange?: (actions: TimelineDeviceInsertActions) => void;
   onExportSnapshotChange?: Parameters<typeof createEffectsPanelController>[0]["onExportSnapshotChange"];
   onEffectChainElementChange?: (element: HTMLElement | undefined) => void;
@@ -143,6 +144,7 @@ type EffectsPanelInstrumentSectionProps = {
   onSelectInstrumentAutomationParameter?: (parameterId: string) => void;
   onManualSynthAutomationOverride?: (parameterId: string) => void;
   deviceCollapse: ReturnType<typeof createEffectsPanelDeviceCollapse>;
+  onDeleteInstrument: () => void;
 };
 
 const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProps> = (props) => (
@@ -199,6 +201,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
           identity={deviceCollapseIdentity.instrument(props.instrument.state.activeInstrument()?.instanceId ?? "drum-rack")}
           canWrite={props.instrument.canWrite}
           collapse={props.deviceCollapse}
+          onDelete={props.onDeleteInstrument}
           menuItems={() => [
             { kind: "label", label: "Drum Rack" },
             { kind: "item", label: "Reset device", disabled: !props.instrument.canWrite, onSelect: props.instrument.state.drumRack.reset },
@@ -231,6 +234,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
           identity={deviceCollapseIdentity.instrument(props.instrument.state.activeInstrument()?.instanceId ?? "sampler")}
           canWrite={props.instrument.canWrite}
           collapse={props.deviceCollapse}
+          onDelete={props.onDeleteInstrument}
           menuItems={() => [
             { kind: "label", label: "Sampler" },
             { kind: "item", label: "Reset device", disabled: !props.instrument.canWrite, onSelect: props.instrument.state.sampler.reset },
@@ -262,6 +266,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
           identity={deviceCollapseIdentity.instrument(props.instrument.state.activeInstrument()?.instanceId ?? "granular")}
           canWrite={props.instrument.canWrite}
           collapse={props.deviceCollapse}
+          onDelete={props.onDeleteInstrument}
           menuItems={() => [
             { kind: "label", label: "Granular" },
             { kind: "item", label: "Reset device", disabled: !props.instrument.canWrite, onSelect: props.instrument.state.granular.reset },
@@ -288,6 +293,7 @@ const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProp
           identity={deviceCollapseIdentity.instrument(props.instrument.state.synth.instanceId() ?? "synth")}
           canWrite={props.instrument.canWrite}
           collapse={props.deviceCollapse}
+          onDelete={props.onDeleteInstrument}
           menuItems={() => [
             { kind: "label", label: "Synth" },
             { kind: "item", label: "Reset device", disabled: !props.instrument.canWrite, onSelect: props.instrument.state.synth.reset },
@@ -866,6 +872,7 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
     onEffectInstanceParamsReplayChange: (replay) => props.onEffectInstanceParamsReplayChange?.(replay),
     onLocalSaveFailed: (projectId, message) => props.onLocalSaveFailed?.(projectId, message),
     onEffectError: (title, message) => props.onEffectError?.(title, message),
+    deleteDevice: async (targetId, device) => await props.onDeleteDevice?.(targetId, device) ?? false,
     onDeviceInsertActionsChange: (actions) => props.onDeviceInsertActionsChange?.(actions),
     onExportSnapshotChange: (snapshot) => props.onExportSnapshotChange?.(snapshot),
     spectrumProvider: () => props.spectrumProvider,
@@ -1076,6 +1083,9 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
                         onSelectInstrumentAutomationParameter={(parameterId) => props.onSelectAutomationParameter?.(props.selectedFXTarget, parameterId)}
                         onManualSynthAutomationOverride={(parameterId) => props.onManualAutomationOverride?.(props.selectedFXTarget, parameterId)}
                         deviceCollapse={deviceCollapse}
+                        onDeleteInstrument={() => {
+                          void settleReportedAction(props.onDeleteDevice?.(props.selectedFXTarget, { kind: "instrument" }) ?? Promise.resolve(false));
+                        }}
                       />
                     </Show>
                     <EffectsPanelEffectCards

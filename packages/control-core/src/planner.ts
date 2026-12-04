@@ -1346,8 +1346,9 @@ export function planControlRequestV1(
           || !('trackId' in removedTarget && entry.targetTrackId === removedTarget.trackId)
         ))
 
+        // The instrument and the arpeggiator share the target's index space, so the chain closes up around them: a restore at the removed index is then exact.
         const remaining = snapshot.processors
-          .filter((entry) => same(entry.target, removedTarget) && isAudioEffectKind(entry.processor.kind))
+          .filter((entry) => same(entry.target, removedTarget))
           .sort((left, right) => left.index - right.index || (left.id < right.id ? -1 : 1))
 
         remaining.forEach((entry, index) => { entry.index = index })

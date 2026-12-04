@@ -51,7 +51,7 @@ import { createAudioEffectInstanceId, deleteLocalEffectInstance, reorderLocalAud
 import { createLocalEffectsView, type LocalEffectsViewSource } from "~/components/timeline/create-local-effects-view";
 import type { SharedTimelineOperation } from "~/lib/shared-timeline-operations-api";
 import { publishDurableEffectsOperation } from "~/lib/shared-outbox-publishers";
-import type { EffectParamsByEffect, EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from "~/lib/undo/types";
+import type { DeviceRef, EffectParamsByEffect, EffectParamsCommitOptions, EffectParamsCommitPayload, EffectType } from "~/lib/undo/types";
 import type { AudioEffectChainPresetStep } from "~/lib/audio-effect-chain-presets";
 import { createLocalTimelineRepository } from "~/lib/timeline-repository/local-timeline-repository";
 import type { ExportEffectRow, ExportEffectsProjection } from "~/lib/export/export-effect-rows";
@@ -108,6 +108,8 @@ type EffectsPanelAudioEffectsContext = {
   onEffectParamsCommitted?: <Effect extends EffectType>(payload: EffectParamsCommitPayload<Effect>, projectId?: string, options?: EffectParamsCommitOptions) => void | Promise<void>;
   onLocalSaveFailed?: (projectId: string, message: string) => void;
   onEffectError?: (title: string, message: string) => void;
+  // Deletes a device through project control, so the delete is one undo step; a device built alone deletes its own rows.
+  deleteDevice?: (targetId: Track["id"] | "master", device: DeviceRef) => Promise<boolean>;
 };
 
 // Shared by the kinds whose panel binding is exactly add/change/reset/toggle over one params type.
@@ -1113,7 +1115,9 @@ export function createEffectsPanelAudioDevice(
     if (projectLifetime() !== lifetime) return false;
 
     try {
-      const deleted = await deleteInstanceFromTarget(targetId, instance, projectId);
+      const deleted = context.deleteDevice
+        ? await context.deleteDevice(targetId, { kind: "effect", effectKind: instance.kind, instanceId: persistedInstanceIdForTarget(targetId, instance) })
+        : await deleteInstanceFromTarget(targetId, instance, projectId);
 
       if (projectLifetime() !== lifetime) return false;
 
@@ -1124,7 +1128,8 @@ export function createEffectsPanelAudioDevice(
         return false;
       }
 
-      await persistReorder(targetId, nextOrder, lifetime);
+      // Project control closes up the chain itself; the fallback delete leaves that to this reorder.
+      if (!context.deleteDevice) await persistReorder(targetId, nextOrder, lifetime);
 
       if (projectLifetime() !== lifetime) return false;
       owner.discard(effectTarget(targetId, instance));

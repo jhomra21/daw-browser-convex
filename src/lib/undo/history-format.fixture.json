@@ -583,6 +583,19 @@
       }
     },
     {
+      "type": "device-delete",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "device": {
+          "kind": "effect",
+          "effectKind": "compressor",
+          "instanceId": "compressor-1"
+        },
+        "recoveryId": "recovery-1"
+      }
+    },
+    {
       "type": "track-flatten-cloud",
       "projectId": "project:history-format",
       "data": {
@@ -970,6 +983,19 @@
             }
           ]
         }
+      }
+    },
+    {
+      "type": "device-delete",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "device": {
+          "kind": "effect",
+          "effectKind": "compressor",
+          "instanceId": "compressor-1"
+        },
+        "recoveryId": "recovery-1"
       }
     },
     {

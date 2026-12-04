@@ -53,6 +53,7 @@ import { useMidiTrackRecording } from "~/hooks/useMidiTrackRecording";
 import { buildClipFadesHistoryEntry, buildClipMidiNotesHistoryEntry } from "~/lib/undo/builders";
 import type { MidiEditorNote } from "~/lib/midi-editor-grid";
 import createTimelineEffectCommit from "~/components/timeline/create-timeline-effect-commit";
+import createTimelineDeviceDelete from "~/components/timeline/create-timeline-device-delete";
 import { createProcessorEditRegistry } from "~/components/timeline/create-processor-edit-registry";
 import { createBrowserVst3DisabledTracks } from "~/components/timeline/create-browser-vst3-disabled-tracks";
 import { createPlaybackSnapshotCompiler } from "~/components/timeline/create-playback-snapshot-compiler";
@@ -1051,6 +1052,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   };
 
   const effectCommit = createTimelineEffectCommit({ projectId, tracks: renderTracks, pushHistory });
+  const deleteDevice = createTimelineDeviceDelete({ projectId, userId, tracks: renderTracks, convexClient, convexApi, pushHistory, notify });
 
   let scrollRef: HTMLDivElement | undefined;
   let fileInputRef: HTMLInputElement | undefined;
@@ -2504,6 +2506,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         bottomPanel.setOpen(true);
       },
       onEffectParamsCommitted: effectCommit.committed,
+      onDeleteDevice: deleteDevice,
       onStructuralPlaybackChange,
       usesLegacyAudioEngine,
       projectGeneration: mountedProjectGeneration,

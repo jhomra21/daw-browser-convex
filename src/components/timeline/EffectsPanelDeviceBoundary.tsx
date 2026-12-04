@@ -1,7 +1,8 @@
-import type { Component } from "solid-js";
+import { Show, type Component } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import TimelineContextMenu, { type TimelineContextMenuItem } from "~/components/timeline/context-menu/timeline-context-menu";
 import { DeviceCollapseProvider, safeDeviceContentId, type createEffectsPanelDeviceCollapse, type DeviceCollapseIdentity } from "~/components/timeline/create-effects-panel-device-collapse";
+import { EffectsPanelInstrumentFrame } from "~/components/timeline/EffectsPanelInstrumentFrame";
 import { instanceLimit } from "~/lib/desktop/vst-instance-failures";
 
 export const EffectsPanelDeviceBoundary: Component<{
@@ -11,6 +12,8 @@ export const EffectsPanelDeviceBoundary: Component<{
   canWrite: boolean;
   collapse: ReturnType<typeof createEffectsPanelDeviceCollapse>;
   menuItems: () => TimelineContextMenuItem[];
+  // Set on the instrument, the one device of its track: its menu gets Delete device and Delete on the focused device removes it.
+  onDelete?: () => void;
   children: JSX.Element;
 }> = (props) => {
   const identity = () => props.identity;
@@ -27,6 +30,7 @@ export const EffectsPanelDeviceBoundary: Component<{
       <TimelineContextMenu
         items={() => [
           ...props.menuItems(),
+          ...(props.onDelete ? [{ kind: "item" as const, label: "Delete device", disabled: !props.canWrite, onSelect: props.onDelete }] : []),
           { kind: "separator" },
           {
             kind: "item",
@@ -35,7 +39,9 @@ export const EffectsPanelDeviceBoundary: Component<{
           },
         ]}
       >
-        {props.children}
+        <Show when={props.onDelete} fallback={props.children}>
+          {(onDelete) => <EffectsPanelInstrumentFrame canWrite={props.canWrite} onDelete={onDelete()}>{props.children}</EffectsPanelInstrumentFrame>}
+        </Show>
       </TimelineContextMenu>
     </DeviceCollapseProvider>
   );

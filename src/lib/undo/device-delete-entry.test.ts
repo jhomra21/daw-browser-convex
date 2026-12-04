@@ -10,16 +10,19 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
 import { readControlErrorV1, type ControlActionV1 } from '@daw-browser/control'
+import { createDefaultSynthParams } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { freezeAssetRow } from '~/lib/freeze/local-freeze-test-support'
 import { makeFreeze } from '~/lib/freeze/freeze-test-fixtures'
 import { setLocalTrackFreeze } from '~/lib/freeze/local-track-freeze-store'
 import { convexApi, convexClient } from '~/lib/convex'
+import { setLocalEffect } from '~/lib/local-effects'
 import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
 import { createProjectControlClient } from '~/lib/project-control-client'
 import { unusedHistoryActions } from '~/test-support/unused-history-actions'
-import { buildDeviceDeleteHistoryEntry, removeDevice, type DeviceRef } from './device-delete-entry'
+import { buildDeviceDeleteHistoryEntry, removeDevice } from './device-delete-entry'
 import { execRedo, execUndo, type Deps } from './exec'
+import type { DeviceRef } from './types'
 
 const persisted = (id: string) => ({ source: 'persisted' as const, id })
 const FROZEN = 'This track is frozen. Unfreeze it to change its devices.'
@@ -41,11 +44,13 @@ const seed = async () => {
   const target = { kind: 'track' as const, track: persisted(keys.id) }
 
   await act([
-    { kind: 'instrument.set', target, instrumentKind: 'synth' },
     { kind: 'effect.upsert', clientRef: 'utility', target, effectKind: 'utility' },
     { kind: 'effect.upsert', clientRef: 'gate', target, effectKind: 'gate' },
     { kind: 'effect.upsert', clientRef: 'compressor', target, effectKind: 'compressor' },
   ])
+
+  // The instrument is stored the way the app stores it, beside a chain whose indexes start at 0.
+  await setLocalEffect(project.id, keys.id, 'instrument', { kind: 'synth', instanceId: `synth:${keys.id}`, params: createDefaultSynthParams() })
 
   const effectOf = async (kind: string) => {
     const found = (await control.snapshotV2()).processors.find((processor) => processor.processor.kind === kind && 'trackId' in processor.target && processor.target.trackId === keys.id)
@@ -70,12 +75,15 @@ const seed = async () => {
     persistLocalMix: () => undefined, grantTrackWrite: () => undefined, grantClipWrite: () => undefined, controlClient: control, actions: unusedHistoryActions,
   }
 
-  // What a replay must reproduce: the chain in order with its params, and the automation and routes that name a device. Row ids are new after a restore.
+  // What a replay must reproduce: the chain in order with its params, and the automation and routes that name a device. Row ids are new after a
+  // restore, and a restored instrument shifts the chain's indexes by one, so a position is the order, not the index.
   const stateOf = async () => {
     const snapshot = await control.snapshotV2()
+    const onKeys = snapshot.processors.filter((processor) => 'trackId' in processor.target && processor.target.trackId === keys.id)
 
     return {
-      processors: snapshot.processors.filter((processor) => 'trackId' in processor.target && processor.target.trackId === keys.id).map(({ id: _id, ...processor }) => processor),
+      chain: onKeys.filter((processor) => processor.processor.kind !== 'instrument').toSorted((left, right) => left.index - right.index).map(({ id: _id, index: _index, ...processor }) => processor),
+      instrument: onKeys.filter((processor) => processor.processor.kind === 'instrument').map(({ id: _id, index: _index, ...processor }) => processor),
       automation: snapshot.automation.filter((entry) => 'trackId' in entry.target && entry.target.trackId === keys.id),
       sidechains: snapshot.sidechains,
     }
@@ -95,13 +103,14 @@ const seed = async () => {
 test('deleting a device from the middle of the chain: undo restores it in place with its params and automation; redo deletes it; undo works again', async () => {
   const world = await seed()
   const before = await world.stateOf()
-  expect(before.processors.map((processor) => processor.processor.kind)).toEqual(['instrument', 'utility', 'gate', 'compressor'])
+  expect(before.chain.map((processor) => processor.processor.kind)).toEqual(['utility', 'gate', 'compressor'])
+  expect(before.instrument).toHaveLength(1)
   expect(before.automation).toHaveLength(1)
 
   const entry = await world.deleteDevice({ kind: 'effect', effectKind: 'gate', instanceId: world.gate.instanceId })
   expect(entry).toMatchObject({ type: 'device-delete', data: { trackRef: world.keys.id, device: { kind: 'effect', effectKind: 'gate', instanceId: world.gate.instanceId } } })
   const deleted = await world.stateOf()
-  expect(deleted.processors.map((processor) => processor.processor.kind)).toEqual(['instrument', 'utility', 'compressor'])
+  expect(deleted.chain.map((processor) => processor.processor.kind)).toEqual(['utility', 'compressor'])
   expect(deleted.automation).toEqual([])
 
   await execUndo(entry, world.deps)
@@ -137,7 +146,8 @@ test('deleting an instrument: undo restores it with its params, redo deletes it 
   const entry = await world.deleteDevice({ kind: 'instrument' })
   expect(entry).toMatchObject({ type: 'device-delete', data: { trackRef: world.keys.id, device: { kind: 'instrument' } } })
   const deleted = await world.stateOf()
-  expect(deleted.processors.map((processor) => processor.processor.kind)).toEqual(['utility', 'gate', 'compressor'])
+  expect(deleted.chain.map((processor) => processor.processor.kind)).toEqual(['utility', 'gate', 'compressor'])
+  expect(deleted.instrument).toEqual([])
 
   await execUndo(entry, world.deps)
   expect(await world.stateOf()).toEqual(before)
@@ -172,8 +182,8 @@ test('a frozen track refuses to delete a device or its instrument with the freez
   const devices: DeviceRef[] = [{ kind: 'effect', effectKind: 'gate', instanceId: world.gate.instanceId }, { kind: 'instrument' }]
 
   for (const device of devices) {
-    const refusal = await removeDevice(world.control, world.project.id, { trackId: world.keys.id, device }).then(() => undefined, (error: unknown) => error)
-    expect(readControlErrorV1(refusal)?.message).toBe(FROZEN)
+    const refusal = await removeDevice(world.control, world.project.id, { trackId: world.keys.id, device }).then(() => undefined, readControlErrorV1)
+    expect(refusal?.message).toBe(FROZEN)
   }
 
   expect(await world.stateOf()).toEqual(before)

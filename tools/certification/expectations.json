@@ -24,7 +24,7 @@
    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts": "551caf24fefa2b5c697faff9c3b37053c095364366d68cc26c24254628d9fac3",
    "tools/acceptance/ae-08-processor-state-fuzz-host.ts": "13e168d8424d5167a9b4b00d272b15826ad1a33417478ff3d28dab6c8c7f7f56",
    "src/components/timeline/create-timeline-effect-commit.ts": "d484104548d68392c418cb02098eebbfc0880cb18e65d3cee92fd57a557beef9",
-   "src/components/Timeline.tsx": "b8960da48a1920227c37591505c668907f269184c5a0e668a7aec335ff33aa47",
+   "src/components/Timeline.tsx": "94424d969a1485a3e2d71887e93c5c702b9053bd0e4e636452406d5c9e77839b",
    "src/components/Timeline.test.ts": "696ee6ade05492ec5cec9eb6c1912466501c73199ae8049c331393d431d3aa1d",
    "src/lib/desktop/native-playback-lifecycle.browser.test.ts": "aff5e382921482627095d4b01441a044fec4168a2303c2590a2403cbc77edfe8",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-runner.ts": "b235c55943deae01731def5a9b36e02ea01d2d30b0b751ed59b1ba88ee9f7fe8",
@@ -54,11 +54,11 @@
    "src/hooks/pointer-gesture-ownership.browser.test.ts": "a1a04710c05e3dc2324824ff087eeaab4de12260c213b58eeeb676269e3c0d04",
    "native/audio-core/src/audio_core.cpp": "b5b01c55142bae810988fc06179cf5e5bb09ef152f3d53bd6e5748c97e1bdf4e",
    "native/audio-core/include/daw/audio_core.h": "de7114d35373c5f53701b6da211eecf7de46c0ed3202bd3d38d54a99b7678b03",
-   "native/audio-core/tests/audio_core_test.cpp": "808b82d143af0eea792f759cbcc457a1a58834780c945628ba77ba0c841f10c7",
+   "native/audio-core/tests/audio_core_test.cpp": "cd9a78178d6c0fd8f27be874accdfb7461bf10e8dcbb9a787a99cf026e4451a0",
    "native/audio-host-macos/tests/audio_host_test.cpp": "e1b2ce13a09f7477892e091b2c99a378eed73fa5a1ab0556686005f3e55ae4de",
    "native/audio-host-macos/tests/realtime_callback_guard.test.ts": "de262d58142afc5e94bd95cd1ab06de3478465434cc92455b74a024ea69ea075",
-   "public/audio-core/daw-audio-core.wasm": "a7187d72e478264c3ab3b7711ded327f7fa09b6231c10542779ca1226207e82e",
-   "public/audio-core/daw-audio-core.manifest.json": "e9e94c470f1813837ec9dd1ec4141919ce72262d555317a873963b4fa762f7f1",
+   "public/audio-core/daw-audio-core.wasm": "a285f7a7ec90652d4d2c93f08a1fbcc137e785adf214297ef229346bcab02fe5",
+   "public/audio-core/daw-audio-core.manifest.json": "adc2ae021d993d649e50bfbd2b1c8745190bdc576a6cecec7fb525134a511e21",
    "public/audio-worklets/daw-portable-graph-envelope-v3.js": "1d08c60952958db91a2dfc7fabec764da6bc42a85bf132a79fc7e932b76a55a5",
    "public/audio-worklets/daw-portable-audio-core-host-v2.js": "fbfdea4bd9642d34cc920c079812f39969ad92c447b26e0c3ec9067e0185a49e",
    "public/audio-worklets/daw-portable-audio-core-processor-v2.js": "0c597b80b1c295c0ac739c613ae98ad3b5c6f92fcab99b3dbec088aefc4085b3",
@@ -3706,11 +3706,11 @@
    "judge": {
     "kind": "stdout",
     "exit": 0,
-    "value": "92ce278fdafac309f6a10de9bc5ea9c96d4f4a4fb22426e7625542abe9bd6e7a",
+    "value": "f9bf85116de9ec8277f5a7b0e4bdfa45000d37d3bdd0893fe23e3ac71a1e0aa4",
     "files": {
-     "public/audio-core/daw-audio-core.wasm": "a7187d72e478264c3ab3b7711ded327f7fa09b6231c10542779ca1226207e82e",
-     "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm": "a7187d72e478264c3ab3b7711ded327f7fa09b6231c10542779ca1226207e82e",
-     "public/audio-core/daw-audio-core.manifest.json": "e9e94c470f1813837ec9dd1ec4141919ce72262d555317a873963b4fa762f7f1"
+     "public/audio-core/daw-audio-core.wasm": "a285f7a7ec90652d4d2c93f08a1fbcc137e785adf214297ef229346bcab02fe5",
+     "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm": "a285f7a7ec90652d4d2c93f08a1fbcc137e785adf214297ef229346bcab02fe5",
+     "public/audio-core/daw-audio-core.manifest.json": "adc2ae021d993d649e50bfbd2b1c8745190bdc576a6cecec7fb525134a511e21"
     }
    }
   },

@@ -367,6 +367,25 @@ export function buildTrackVolumeHistoryEntry(input: {
   }
 }
 
+export function buildTrackPanHistoryEntry(input: {
+  projectId: string
+  track: Track
+  scope: HistoryScope
+  from: number
+  to: number
+}): Extract<HistoryEntry, { type: 'track-pan' }> {
+  return {
+    type: 'track-pan',
+    projectId: input.projectId,
+    data: {
+      trackRef: getTrackHistoryRef(input.track),
+      scope: input.scope,
+      from: input.from,
+      to: input.to,
+    },
+  }
+}
+
 export function buildTrackBooleanHistoryEntry(input: {
   type: 'track-mute' | 'track-solo'
   projectId: string

@@ -34,14 +34,13 @@ import { localEffectRowId, restoreLocalTrackEffectChain, setLocalEffect, setLoca
 import { deleteLocalAutomationEnvelope, setLocalAutomationEnvelope } from "~/lib/local-automation";
 import { buildSharedClipCreateOperation, buildSharedTrackCreateOperation, isAppliedSharedTimelineOperationResult, publishSharedTimelineOperation, type SharedTimelineOperation } from "~/lib/shared-timeline-operations-api";
 import { createLocalTimelineRepository } from "~/lib/timeline-repository/local-timeline-repository";
-import { buildTrackCreateMutationInput, buildTrackDeleteMutationInput, buildTrackMixMutationInput, buildTrackPanMutationInput, buildTrackVolumeMutationInput } from "~/lib/track-mutation-args";
-import { buildTrackRoutingMutationInput } from "~/lib/track-routing-state";
-import type { LocalMixPatch } from "~/lib/timeline-storage";
+import { buildTrackCreateMutationInput, buildTrackDeleteMutationInput } from "~/lib/track-mutation-args";
 import type { Track, TrackRouting } from "@daw-browser/timeline-core/types";
 import { normalizeClipFades, type ClipFades } from "@daw-browser/timeline-core/clip-fades";
 import type { Deps } from "./exec";
 import type { HistoryEntry, TrackAudioEffectSnapshot, TrackAutomationSnapshot, TrackEffectSnapshot } from "./types";
 import { buildHistoryRefIndex, resolveTrackId } from "./refs";
+import { persistHistoryTrackPan } from "./track-mix-history-persistence";
 
 type ClipMove = { clipId: string; trackId: Track["id"]; startSec: number };
 
@@ -967,87 +966,4 @@ export const persistHistoryClipMovesOrThrow = async (
   );
 
   assert(result?.status === "applied", message);
-};
-
-export const persistHistoryTrackRouting = async (deps: Deps, trackId: Track["id"], routing: TrackRouting) => {
-  if (isLocalHistoryProject(deps)) {
-    await createLocalTimelineRepository(deps.projectId).updateTrack({
-      trackId,
-      outputTargetId: routing.outputTargetId ?? null,
-      sends: routing.sends ?? [],
-    });
-
-    return;
-  }
-
-  await deps.convexClient.mutation(
-    deps.convexApi.tracks.setRouting,
-    buildTrackRoutingMutationInput({
-      trackId,
-      routing: { sends: routing.sends ?? [], outputTargetId: routing.outputTargetId },
-    }),
-  );
-};
-
-export const persistHistoryTrackMixState = async (
-  deps: Pick<Deps, "convexClient" | "convexApi" | "userId">,
-  trackId: Track["id"],
-  mix: { muted?: boolean; soloed?: boolean },
-) => {
-  if (mix.muted === undefined && mix.soloed === undefined) return;
-  await deps.convexClient.mutation(deps.convexApi.tracks.setMix, buildTrackMixMutationInput({
-    trackId,
-    muted: mix.muted,
-    soloed: mix.soloed,
-  }));
-};
-
-export const persistHistoryTrackVolume = async (
-  deps: Deps,
-  trackId: Track["id"],
-  volume: number,
-  scope?: "local" | "shared",
-) => {
-  if (isLocalHistoryProject(deps)) {
-    await createLocalTimelineRepository(deps.projectId).updateTrack({ trackId, volume });
-  } else if (scope === "local") {
-    deps.persistLocalMix(deps.projectId, trackId, { volume } satisfies LocalMixPatch);
-  } else {
-    await deps.convexClient.mutation(
-      deps.convexApi.tracks.setVolume,
-      buildTrackVolumeMutationInput({ trackId, volume }),
-    );
-  }
-};
-
-export const persistHistoryTrackPan = async (
-  deps: Deps,
-  trackId: Track["id"],
-  pan: number,
-) => {
-  if (isLocalHistoryProject(deps)) {
-    await createLocalTimelineRepository(deps.projectId).updateTrack({ trackId, pan });
-
-    return;
-  }
-
-  await deps.convexClient.mutation(
-    deps.convexApi.tracks.serverSetPan,
-    buildTrackPanMutationInput({ trackId, pan }),
-  );
-};
-
-export const persistHistoryTrackMix = async (
-  deps: Deps,
-  trackId: Track["id"],
-  patch: { muted?: boolean; soloed?: boolean },
-  scope?: "local" | "shared",
-) => {
-  if (isLocalHistoryProject(deps)) {
-    await createLocalTimelineRepository(deps.projectId).updateTrack({ trackId, ...patch });
-  } else if (scope !== "local") {
-    await persistHistoryTrackMixState(deps, trackId, patch);
-  } else {
-    deps.persistLocalMix(deps.projectId, trackId, patch);
-  }
 };

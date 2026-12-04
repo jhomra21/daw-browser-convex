@@ -10,6 +10,7 @@ export type LocalMixPatch = Partial<{
   muted: boolean
   soloed: boolean
   volume: number
+  pan: number
   sends: TrackSend[]
   outputTargetId: TrackId | null
 }>
@@ -48,20 +49,19 @@ export const stripSharedTrackLocalOverrides = (
     if (
       entry.muted === undefined
       && entry.soloed === undefined
+      && entry.pan === undefined
       && entry.sends === undefined
       && entry.outputTargetId === undefined
     ) continue
 
     if (!next) next = { ...map }
 
-    if (entry.volume === undefined) {
+    if (entry.volume === undefined && entry.pan === undefined) {
       delete next[trackId]
       continue
     }
 
-    next[trackId] = {
-      volume: entry.volume,
-    }
+    next[trackId] = { volume: entry.volume, pan: entry.pan }
   }
 
   return next ?? map

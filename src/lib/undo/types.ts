@@ -371,6 +371,11 @@ export type HistoryEntry =
       data: { trackRef: TrackRef; scope: HistoryScope; from: number; to: number }
     }
   | {
+      type: 'track-pan'
+      projectId: string
+      data: { trackRef: TrackRef; scope: HistoryScope; from: number; to: number }
+    }
+  | {
       type: 'track-mute'
       projectId: string
       data: { trackRef: TrackRef; scope: HistoryScope; from: boolean; to: boolean }

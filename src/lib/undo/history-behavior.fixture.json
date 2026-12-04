@@ -112,6 +112,12 @@
       "applyTrackVolume",
       "ok"
     ],
+    "track-pan": [
+      "undo",
+      "ok",
+      "redo",
+      "ok"
+    ],
     "track-mute": [
       "undo",
       "cancelTrackMixWrite",
@@ -249,6 +255,7 @@
     "track-clip-create": 2,
     "track-delete": 2,
     "track-volume": 1,
+    "track-pan": 1,
     "track-mute": 1,
     "track-solo": 1,
     "track-routing": 1,

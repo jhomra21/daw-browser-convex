@@ -273,6 +273,10 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
     validate: (data) => isString(data.trackRef) && isScope(data.scope) && isNumber(data.from) && isNumber(data.to),
     merge: keepFirstFrom,
   },
+  'track-pan': {
+    validate: (data) => isString(data.trackRef) && isScope(data.scope) && isNumber(data.from) && isNumber(data.to),
+    merge: keepFirstFrom,
+  },
   'track-mute': { validate: isTrackMixData, merge: keepFirstFrom },
   'track-solo': { validate: isTrackMixData, merge: keepFirstFrom },
   'track-routing': {

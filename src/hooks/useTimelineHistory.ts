@@ -18,6 +18,7 @@ import { RECORDING_TARGET_LOCKED_BADGE, type RecordingTargetLock } from '~/lib/t
 import { createProjectControlClient } from '~/lib/project-control-client'
 import {
   applyTrackMixStateInHistoryModel,
+  applyTrackPanInHistoryModel,
   applyTrackPatchInHistoryModel,
   applyTrackRoutingInHistoryModel,
   applyTrackVolumeInHistoryModel,
@@ -399,6 +400,9 @@ export function useTimelineHistory(
         cancelTrackVolumeWrite: (trackId) => {
           runVisibleAction(scopeKey, () => sourceActions.cancelTrackVolumeWrite(trackId))
         },
+        cancelTrackPanWrite: (trackId) => {
+          runVisibleAction(scopeKey, () => sourceActions.cancelTrackPanWrite?.(trackId))
+        },
         cancelTrackRoutingWrite: (trackId) => {
           runVisibleAction(scopeKey, () => sourceActions.cancelTrackRoutingWrite(trackId))
         },
@@ -408,6 +412,10 @@ export function useTimelineHistory(
         applyTrackVolume: (trackId, volume, scopeValue) => {
           applyTrackVolumeInHistoryModel(workingTracks, trackId, volume)
           runVisibleAction(scopeKey, () => sourceActions.applyTrackVolume(trackId, volume, scopeValue))
+        },
+        applyTrackPan: (trackId, pan, scopeValue) => {
+          applyTrackPanInHistoryModel(workingTracks, trackId, pan)
+          runVisibleAction(scopeKey, () => sourceActions.applyTrackPan?.(trackId, pan, scopeValue))
         },
         applyTrackMixState: (trackId, patch, scopeValue) => {
           applyTrackMixStateInHistoryModel(workingTracks, trackId, patch)

@@ -33,7 +33,7 @@ export const arrangementPositionFields = (
   bpm: number,
   timeSignature?: TimeSignature,
 ): Record<PositionField, number> => {
-  const { bar, beat, sixteenth } = barsBeatsSixteenthsParts(sixteenthsAtTime(timeSec, bpm, timeSignature), timeSignature)
+  const { bar, beat, sixteenth } = barsBeatsSixteenthsParts(sixteenthsAtTime(timeSec, bpm), timeSignature)
 
   return { bar: bar + 1, beat: beat + 1, sixteenth: sixteenth + 1 }
 }
@@ -55,7 +55,7 @@ export const timeAfterFieldChange = (
   const sixteenthsPerBar = signature.numerator * perBeat
   const sixteenths = (next.bar - 1) * sixteenthsPerBar + (next.beat - 1) * perBeat + next.sixteenth - 1
 
-  return timeAtSixteenths(sixteenths, bpm, signature)
+  return timeAtSixteenths(sixteenths, bpm)
 }
 
 export const parsePositionDraft = (draft: string) => {

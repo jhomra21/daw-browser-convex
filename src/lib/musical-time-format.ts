@@ -32,7 +32,6 @@ const SIXTEENTH_EPSILON = 1e-9
 export const sixteenthsAtTime = (
   timeSec: number,
   bpm: number,
-  _timeSignature: TimeSignature = DEFAULT_TIME_SIGNATURE,
 ) => {
   const validInput = Number.isFinite(timeSec) && Number.isFinite(bpm) && bpm > 0
   const safeSec = validInput ? Math.max(0, timeSec) : 0
@@ -44,7 +43,6 @@ export const sixteenthsAtTime = (
 export const timeAtSixteenths = (
   sixteenths: number,
   bpm: number,
-  _timeSignature: TimeSignature = DEFAULT_TIME_SIGNATURE,
 ) => sixteenths / SIXTEENTHS_PER_BEAT * 60 / Math.max(1e-6, bpm)
 
 // Zero-based bar index. The ruler label and the playhead share this bar boundary.
@@ -55,7 +53,7 @@ export const barIndexAtTime = (
 ) => {
   const signature = normalizedTimeSignature(timeSignature)
 
-  return Math.floor(sixteenthsAtTime(timeSec, bpm, signature) / (signature.numerator * sixteenthsPerBeat(signature)))
+  return Math.floor(sixteenthsAtTime(timeSec, bpm) / (signature.numerator * sixteenthsPerBeat(signature)))
 }
 
 export const barsBeatsSixteenthsParts = (
@@ -78,7 +76,7 @@ export const formatBarsBeatsSixteenths = (
   bpm: number,
   timeSignature: TimeSignature = DEFAULT_TIME_SIGNATURE,
 ) => {
-  const { bar, beat, sixteenth } = barsBeatsSixteenthsParts(sixteenthsAtTime(timeSec, bpm, timeSignature), timeSignature)
+  const { bar, beat, sixteenth } = barsBeatsSixteenthsParts(sixteenthsAtTime(timeSec, bpm), timeSignature)
 
   return `${bar + 1}.${beat + 1}.${sixteenth + 1}`
 }
@@ -89,7 +87,7 @@ export const formatBarsBeatsSixteenthsDuration = (
   bpm: number,
   timeSignature: TimeSignature = DEFAULT_TIME_SIGNATURE,
 ) => {
-  const { bar, beat, sixteenth } = barsBeatsSixteenthsParts(sixteenthsAtTime(durationSec, bpm, timeSignature), timeSignature)
+  const { bar, beat, sixteenth } = barsBeatsSixteenthsParts(sixteenthsAtTime(durationSec, bpm), timeSignature)
 
   return `${bar}.${beat}.${sixteenth}`
 }

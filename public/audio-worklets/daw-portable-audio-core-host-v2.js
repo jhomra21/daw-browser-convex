@@ -178,6 +178,8 @@ export class DawPortableAudioCoreHost {
     // The project tempo; 0 until the session sends one, which the core plays at 120 bpm.
     this.tempoBpm = 0
     this.transportRunning = false
+    // Set once a transport message stops the transport; a host that has not been told yet renders its schedule as it is.
+    this.transportStopped = false
     this.transportFrame = 0
     this.transportProcessOrigin = 0
     this.pendingTransportRequestId = 0
@@ -619,6 +621,7 @@ export class DawPortableAudioCoreHost {
 
       if (epochChanged) this.resetInstrumentEvents(true)
       this.transportRunning = message.running
+      this.transportStopped = !message.running
       this.transportFrame = message.frame
       this.transportProcessOrigin = this.framesProcessed
       this.lastTransportPositionFrame = message.frame
@@ -2848,6 +2851,9 @@ export class DawPortableAudioCoreHost {
       }
     }
 
+    // The host renders while the transport is stopped, with the block start frozen: scheduled notes are held for the
+    // transport to start, as a stopped transport plays none of the clip, and only live events sound.
+    const instrumentEndFrame = this.transportStopped ? -Infinity : endFrame
     const liveView = this.instrumentEventByteCount > 0 ? this.instrumentEventView : null
     const liveCount = liveView ? liveView.getUint32(0, true) : 0
     // A full scheduled quantum owns all 256 slots. Defer the entire live
@@ -2856,7 +2862,7 @@ export class DawPortableAudioCoreHost {
 
     while (scheduledEnd < this.scheduleInstrumentEvents.length
       && scheduledEnd - this.scheduleInstrumentCursor <= 256
-      && this.scheduleInstrumentEvents[scheduledEnd].frame < endFrame) scheduledEnd += 1
+      && this.scheduleInstrumentEvents[scheduledEnd].frame < instrumentEndFrame) scheduledEnd += 1
     const liveLimit = this.instrumentLiveDeferred || scheduledEnd - this.scheduleInstrumentCursor + liveCount <= 256 ? liveCount : 0
     this.materializedLiveInstrumentCount = liveLimit
     let liveCursor = 0
@@ -2868,7 +2874,7 @@ export class DawPortableAudioCoreHost {
 
       // Merge immediate instrument controls with the schedule, rather than
       // discarding them whenever a timeline schedule is materialized.
-      if (liveCursor < liveLimit && (!event || event.frame >= endFrame || liveFrame < Math.max(0, event.frame - startFrame)
+      if (liveCursor < liveLimit && (!event || event.frame >= instrumentEndFrame || liveFrame < Math.max(0, event.frame - startFrame)
         || 256 - instrumentCount <= liveLimit - liveCursor)) {
         for (let word = 0; word < 48; word += 4) {
           this.scheduleInstrumentEventView.setUint32(4 + instrumentCount * 48 + word, liveView.getUint32(4 + liveCursor * 48 + word, true), true)
@@ -2879,7 +2885,7 @@ export class DawPortableAudioCoreHost {
         continue
       }
 
-      if (!event || event.frame >= endFrame) break
+      if (!event || event.frame >= instrumentEndFrame) break
       const offset = 4 + instrumentCount * 48
       this.scheduleInstrumentEventView.setBigUint64(offset, event.nodeId, true)
       this.scheduleInstrumentEventView.setBigUint64(offset + 8, event.noteId, true)

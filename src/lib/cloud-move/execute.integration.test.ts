@@ -26,6 +26,7 @@ import { api } from '../../../convex/_generated/api'
 import schema from '../../../convex/schema'
 import { createFloat32WavFile } from '~/lib/freeze/freeze-wav-fixture'
 import { freezeKeys } from '~/lib/freeze/freeze-cloud-test-support'
+import { assetCloudIdMappingRows } from '~/lib/local-cloud-id-map'
 import { setLocalAutomationEnvelope } from '~/lib/local-automation'
 import { createLocalControlService } from '~/lib/local-control/local-control-service'
 import { LOCAL_MIDI_MAPPINGS_KEY } from '~/lib/local-control/local-control-midi-mappings'
@@ -326,6 +327,35 @@ test('cancel deletes the half-built cloud project and clears the journal; the lo
   await expectEqualSnapshots(world, again)
   report.set('cancel', { cancelledProject: state?.cloudProjectId, afterCancel: counts })
 }, 600_000)
+
+// A backup keeps its own asset mapping: the move's mapping must not replace it, resume must not lose it and cancel must not delete it.
+test('the move leaves the backup asset mapping rows byte-identical through a full move, a resume and a cancel', async () => {
+  await reset()
+  const db = await openLocalProjectDb(fixture.projectId)
+  await Promise.all(assetCloudIdMappingRows([{ localId: fixture.asset.id, cloudId: 'backup-project-asset-key' }]).map((row) => db.put('syncState', row)))
+  const backupRows = async () => JSON.stringify((await syncRows(fixture.projectId)).filter((row) => row.key.startsWith('cloud-id:') || row.key.startsWith('local-id:')))
+  const seeded = await backupRows()
+
+  expect(JSON.parse(seeded).length).toBeGreaterThan(0)
+
+  const world = makeWorld()
+  const faulty = instrument(world.user, { name: 'clips:serverCreate', nth: 2, when: 'before' })
+
+  await expect(move(world, faulty.convex)).rejects.toThrow(/injected/)
+  expect(await backupRows()).toBe(seeded)
+
+  const resumed = await move(world)
+
+  expect(await backupRows()).toBe(seeded)
+  expect(resumed.ids.assets.get(fixture.asset.id)).not.toBe('backup-project-asset-key')
+
+  await reset()
+  const cancelled = makeWorld()
+  await expect(move(cancelled, instrument(cancelled.user, { name: 'clips:serverCreate', nth: 2, when: 'before' }).convex)).rejects.toThrow(/injected/)
+  await cancelCloudMove({ projectId: fixture.projectId, convex: cancelled.user })
+
+  expect(await backupRows()).toBe(seeded)
+})
 
 test('a clip whose audio file is missing blocks the move before anything is written to the cloud', async () => {
   const project = await createLocalProject('Missing audio')

@@ -77,9 +77,12 @@ afterAll(async () => {
 const buildLocalProject = async () => {
   const local = await freezeKeys()
   const { projectId, repository, keys } = local
+  const aux = (await repository.loadSnapshot()).tracks.find((track) => track.name === 'Aux')
+
+  if (!aux) throw new Error('The Aux return is missing.')
   const group = await repository.createTrack({ kind: 'audio', name: 'Group', channelRole: 'group' })
   const drums = await repository.createTrack({ kind: 'audio', name: 'Drums', groupId: group.id, volume: 0.6, muted: true })
-  const bass = await repository.createTrack({ kind: 'audio', name: 'Bass', soloed: true, color: 'track-3', sends: [{ targetId: local.aux.id, amount: 0.4, tap: 'pre-fader' }] })
+  const bass = await repository.createTrack({ kind: 'audio', name: 'Bass', soloed: true, color: 'track-3', sends: [{ targetId: aux.id, amount: 0.4, tap: 'pre-fader' }] })
   const lead = await repository.createTrack({ kind: 'instrument', name: 'Lead' })
   const wav = await createFloat32WavFile({ name: 'loop.wav', frames: 48_000 })
 
@@ -106,6 +109,7 @@ const buildLocalProject = async () => {
 
   const wet = getAutomationParameterDescriptor('reverb.wet')
   const volume = getAutomationParameterDescriptor('volume')
+
   if (!wet || !volume) throw new Error('Automation descriptors are missing.')
 
   await setLocalAutomationEnvelope(projectId, envelope({ kind: 'track', trackId: bass.id }, 'volume', 0.8))
@@ -266,12 +270,13 @@ const faults: Array<{ label: string; fault: Fault }> = [
 ]
 
 test('after a failure, a resume continues from the journal without duplicate rows and ends equal', async () => {
+  await reset()
   const clean = makeWorld()
   const counting = instrument(clean.user)
   await move(clean, counting.convex)
   const baseline = await cloudCounts(clean)
   const lastSnapshotRead = counting.counts.get('control:snapshotV2') ?? 0
-  const results: Record<string, object> = {}
+  const results = new Map<string, object>()
 
   const cases = [...faults, { label: 'after phase 9 (before the verify read)', fault: { name: 'control:snapshotV2', nth: lastSnapshotRead, when: 'before' as const } }]
 
@@ -290,10 +295,10 @@ test('after a failure, a resume continues from the journal without duplicate row
     expect(resumed.cloudProjectId).toBe(interrupted?.cloudProjectId ?? '')
     expect(await cloudCounts(world)).toEqual(baseline)
     await expectEqualSnapshots(world, resumed)
-    results[label] = { interruptedAtPhase: interrupted?.phase, rows: await cloudCounts(world) }
+    results.set(label, { interruptedAtPhase: interrupted?.phase, rows: await cloudCounts(world) })
   }
 
-  report.set('resume', results)
+  report.set('resume', Object.fromEntries(results))
 }, 900_000)
 
 test('cancel deletes the half-built cloud project and clears the journal; the local project is untouched', async () => {

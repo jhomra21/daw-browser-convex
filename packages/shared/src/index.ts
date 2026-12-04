@@ -100,6 +100,8 @@ export * from './granular-params'
 
 export * from './granular-automation'
 
+export * from './automation-parameter-rebase'
+
 
 export * from './shared-timeline-operations'
 

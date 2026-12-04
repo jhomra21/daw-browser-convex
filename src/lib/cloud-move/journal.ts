@@ -4,7 +4,10 @@ import type { LocalProjectStoredValue, LocalProjectSyncStateRow } from '~/lib/lo
 const PREFIX = 'cloud-move:'
 const STATE_KEY = `${PREFIX}state`
 const DONE_KEY = `${PREFIX}done`
-const CURSOR_PREFIX = `${PREFIX}cursor:`
+const MAP_PREFIX = `${PREFIX}map:`
+
+/** Entities the move creates under cloud ids. Assets are mapped by the backup rows (`cloud-id:asset:`), which a backup may keep. */
+export type CloudMoveMappedKind = 'track' | 'clip'
 
 export type CloudMoveState = {
   cloudProjectId: string
@@ -40,9 +43,14 @@ export const cloudMoveDoneRow = (done: CloudMoveDone, updatedAt: number): LocalP
   updatedAt,
 })
 
-export const cloudMoveCursorRow = (phase: number, cursor: number, updatedAt: number): LocalProjectSyncStateRow => ({
-  key: `${CURSOR_PREFIX}${phase}`,
-  value: cursor,
+/** One local id mapped to the cloud id the move created for it. Lives under the move prefix so a backup never carries it. */
+export const cloudMoveMapRow = (
+  kind: CloudMoveMappedKind,
+  mapping: { localId: string; cloudId: string },
+  updatedAt: number,
+): LocalProjectSyncStateRow => ({
+  key: `${MAP_PREFIX}${kind}:${mapping.localId}`,
+  value: mapping.cloudId,
   updatedAt,
 })
 
@@ -68,19 +76,26 @@ export const readCloudMoveDone = (rows: readonly LocalProjectSyncStateRow[]): Cl
     : undefined
 }
 
-export const readCloudMoveCursors = (rows: readonly LocalProjectSyncStateRow[]): Map<number, number> => {
-  const cursors = new Map<number, number>()
+export const readCloudMoveMap = (
+  rows: readonly LocalProjectSyncStateRow[],
+  kind: CloudMoveMappedKind,
+): Map<string, string> => {
+  const prefix = `${MAP_PREFIX}${kind}:`
+  const cloudIds = new Map<string, string>()
 
   for (const row of rows) {
-    if (!row.key.startsWith(CURSOR_PREFIX)) continue
-    const phase = Number(row.key.slice(CURSOR_PREFIX.length))
-    const cursor = parseJsonValue(row.value)
+    const cloudId = parseJsonValue(row.value)
 
-    if (Number.isInteger(phase) && isJsonNumber(cursor)) cursors.set(phase, cursor)
+    if (row.key.startsWith(prefix) && isJsonString(cloudId)) cloudIds.set(row.key.slice(prefix.length), cloudId)
   }
 
-  return cursors
+  return cloudIds
 }
+
+/** The rows of an unfinished move: state and map. The done marker stays, as it records a move that finished. */
+export const unfinishedCloudMoveKeys = (rows: readonly LocalProjectSyncStateRow[]) => (
+  rows.flatMap((row) => isCloudMoveSyncStateKey(row.key) && row.key !== DONE_KEY ? [row.key] : [])
+)
 
 /** Returns the stored journal when there is one, so a retry reuses its cloud id; otherwise starts at phase 0 with a fresh id. */
 export const beginCloudMove = (

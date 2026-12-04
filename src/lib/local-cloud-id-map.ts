@@ -1,7 +1,7 @@
 import type { LocalProjectStoredValue, LocalProjectSyncStateRow } from '~/lib/local-project-db'
 import { isJsonNumber, isJsonObject, isJsonString, parseJsonValue, type JsonValue } from '@daw-browser/shared'
 
-type CloudMappedEntityKind = 'track' | 'clip' | 'asset'
+type CloudMappedEntityKind = 'asset'
 
 type CloudIdMapping = {
   kind: CloudMappedEntityKind
@@ -15,9 +15,7 @@ const keyFor = (kind: CloudMappedEntityKind, localId: string) => `cloud-id:${kin
 const indexKeyFor = (kind: CloudMappedEntityKind, cloudId: string) => `local-id:${kind}:${cloudId}`
 const now = () => Date.now()
 
-const isCloudMappedEntityKind = (value: JsonValue | undefined): value is CloudMappedEntityKind => (
-  value === 'track' || value === 'clip' || value === 'asset'
-)
+const isCloudMappedEntityKind = (value: JsonValue | undefined): value is CloudMappedEntityKind => value === 'asset'
 
 const createCloudIdMapping = (
   kind: CloudMappedEntityKind,
@@ -74,16 +72,6 @@ export const assetCloudIdMappingRows = (
   mappings: Iterable<CloudIdMappingInput>,
   updatedAt = now(),
 ) => cloudIdMappingRows('asset', mappings, updatedAt)
-
-export const trackCloudIdMappingRows = (
-  mappings: Iterable<CloudIdMappingInput>,
-  updatedAt = now(),
-) => cloudIdMappingRows('track', mappings, updatedAt)
-
-export const clipCloudIdMappingRows = (
-  mappings: Iterable<CloudIdMappingInput>,
-  updatedAt = now(),
-) => cloudIdMappingRows('clip', mappings, updatedAt)
 
 const isMapping = (value: LocalProjectStoredValue | undefined): value is CloudIdMapping => {
   const parsed = parseJsonValue(value)

@@ -1,0 +1,462 @@
+{
+ "name": "persona-fixes",
+ "sequence": 180,
+ "createdAt": "2026-12-04T02:15:00.910Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "packages/audio-engine/src/portable-wasm-host.test.ts",
+   "from": "22a958fd437f06177e1aac67dc224b3e96f697b875c6c5a9854a66f129ad5ccb",
+   "to": "4c6a11eb45fd290e67a2b3aa46e9eb3488b25f38066af086abe23d8cc68930e6"
+  },
+  {
+   "file": "public/audio-worklets/daw-portable-audio-core-host-v2.js",
+   "from": "2706780e253f6380d40c553fef4003b093b80dcc10519602e7c5fbf0370f1dce",
+   "to": "efd163e788279fc9ba2126ed59fca1b68e05b5a644bd713fa74b35126c9520ec"
+  },
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "e04f39667702311bdb8637c72010ae14a093c7b44ebaa97df519983a45ea8aee",
+   "to": "20d7aec55df545719846de1e3417ab645753236867ed71539dbb57f4e880c7fe"
+  },
+  {
+   "file": "src/hooks/useTimelinePlayback.ts",
+   "from": "54809c7b0d427296510903b603dd6b60be98f7d1b33a9cf2d700dca8d60d8db8",
+   "to": "84e2ae478fa1f1582805ccb48a4afa8aa22d2dc73ae6cef9d1d63dc31f0bd586"
+  },
+  {
+   "file": "src/lib/desktop/native-graph-targets.ts",
+   "from": "b565a0ae5bfde95f9eaea61ebebdfb9a731e4769d0e1b2bdca2f7d6c19f4ec5c",
+   "to": "c589e47d2a394680baf0eb3d0bd83641d1f69faa5499a7f97bfcd8886082520c"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-controller.test.ts",
+   "from": "d1b788455b63b9e47c7521b4ef7c152fe559b11106337a755ca303d73e6a0caf",
+   "to": "76c154299e08c2d5419f9e05ea153f404c6187f3b2c198791902609344a48702"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-controller.ts",
+   "from": "3324bba97fc97d5948367bf07d26cf08626bbfdd14b1a65aa2e9c8281dd05c30",
+   "to": "5d844d4db58c1a7f062f721de27c4e04abea21ba43c485086e2b73a2dab22524"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 835,
+   "new": 839
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 735,
+   "new": 739
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "traces",
+    "controller",
+    "treeSha256"
+   ],
+   "old": "1463c4758aac6b9aa3ddb11f9d142863705dc78a8517fd67d5a419635c406303",
+   "new": "3609bda1d613fe0f9876b3a8f17bfeb10ee060c6e9e856c36a51d12b1190fb46"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "traces",
+    "hook",
+    "treeSha256"
+   ],
+   "old": "d6b26572e8b1f72fbb66653ee8633b7c5dae85bdce5451ec0680d7b7500c065a",
+   "new": "615c31e09506bce29bb289cef9252f37336186036aaadcc92b07876909576afe"
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-controller",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 735,
+   "new": 739
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 734,
+   "new": 738
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-controller",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 769,
+   "new": 773
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 837,
+   "new": 841
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 836,
+   "new": 840
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:475:mutant:host",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 18,
+   "new": 19
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:475:mutant:host",
+    "expect",
+    "counts",
+    "fail"
+   ],
+   "old": 4,
+   "new": 3
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:475:mutant:host",
+    "expect",
+    "fails"
+   ],
+   "old": [
+    "B6f5 a sounding Synth note survives an adoption publish and ends at its note-off on the built core",
+    "B6f5 the v2 host keeps a pending live acknowledgement across an adoption publish on the built core",
+    "B6f5 the v2 host seeds a held automation value at an adoption publish on the built core",
+    "B6f5 the v2 host swaps a schedule staged for the prepared revision in at an adoption publish on the built core"
+   ],
+   "new": [
+    "B6f5 a sounding Synth note survives an adoption publish and ends at its note-off on the built core",
+    "B6f5 the v2 host seeds a held automation value at an adoption publish on the built core",
+    "B6f5 the v2 host swaps a schedule staged for the prepared revision in at an adoption publish on the built core"
+   ]
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-portable-wasm",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 117,
+   "new": 120
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-host.test.ts",
+    "pass"
+   ],
+   "old": 92,
+   "new": 95
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-host.test.ts",
+    "pass"
+   ],
+   "old": 92,
+   "new": 95
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [
+   "packages/audio-engine/src/portable-wasm-host.test.ts::B6f5 the v2 host keeps a pending live acknowledgement across an adoption publish on the built core"
+  ],
+  "nowPassingRuling": "acceptance-reports/ae-08-phase-5-2026-10-18/PARENT-RULING-P8-BLESS-BLOCKERS.md",
+  "allowedRemovals": null,
+  "scope": "--full --allow-now-passing packages/audio-engine/src/portable-wasm-host.test.ts::B6f5 the v2 host keeps a pending live acknowledgement across an adoption publish on the built core",
+  "provenance": {
+   "scope": [
+    "--full",
+    "--allow-now-passing",
+    "packages/audio-engine/src/portable-wasm-host.test.ts::B6f5 the v2 host keeps a pending live acknowledgement across an adoption publish on the built core"
+   ],
+   "head": "1de6f2fe8a9c2cfd7f1c49b97c042d8d539f8d76",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "61549fabc4cbbb82bbe2df8a163cdc6ef8d3bdb010bdc7d8d641671bf7323ccc",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "61549fabc4cbbb82bbe2df8a163cdc6ef8d3bdb010bdc7d8d641671bf7323ccc",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/pf-bless2/live",
+   "resultSha256": "0e31c44ec00d54158d0785a63331c5fab23ded1fd0b23cc0ad7c498f84db2b85",
+   "seconds": 1625.6486100000002,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

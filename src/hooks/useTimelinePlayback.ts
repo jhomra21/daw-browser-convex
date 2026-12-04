@@ -220,6 +220,7 @@ export function useTimelinePlayback(
     getDesiredProcessorState: nativeOptions?.getDesiredProcessorState,
     getProcessorTarget: nativeOptions?.getProcessorTarget,
     resolveSource: nativeOptions?.resolveAudioSource,
+    createPreparedStretchRepository: nativeOptions?.createPreparedStretchRepository,
     reportUnavailable: requiresNativeAudio,
     observer: nativeObserver,
     instrumentBudget: nativeOptions?.instrumentBudget,

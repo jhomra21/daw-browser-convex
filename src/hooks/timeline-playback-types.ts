@@ -29,6 +29,7 @@ export type NativePlaybackOptions = {
   instrumentBudget?: Parameters<typeof createNativePlaybackController>[0]['instrumentBudget']
   onInstrumentPreparation?: Parameters<typeof createNativePlaybackController>[0]['onInstrumentPreparation']
   resolveAudioSource?: AudioPcmSourceResolver
+  createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
   keepLatencyNodeIds?: Accessor<ReadonlySet<string>>
   playbackInputs?: Accessor<object>
   getDesiredProcessorState?: Parameters<typeof createNativePlaybackController>[0]["getDesiredProcessorState"]

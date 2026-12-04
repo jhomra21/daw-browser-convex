@@ -129,6 +129,21 @@ test("preview is write-free and commit replays persisted client refs", async () 
   expect(replay).toEqual({ ...first, idempotencyReplay: true });
 });
 
+test("preview and commit persist track pan and expose it in the V2 snapshot", async () => {
+  const t = await setup();
+  const track = await addTrack(t, { name: "Pan", index: 0 });
+  const action = { kind: "track.mix.set", track: { source: "persisted", id: String(track) }, pan: -0.65 };
+
+  expect((await t.withIdentity({ subject: owner }).query(api.control.snapshotV2, { projectId })).tracks[0]?.pan).toBe(0);
+  expect((await t.withIdentity({ subject: owner }).query(api.control.previewV1, {
+    request: { version: "v1", projectId, actions: [action] },
+  })).applied).toBe(true);
+  expect((await t.withIdentity({ subject: owner }).mutation(api.control.commitV1, {
+    request: request([action], "set-track-pan"),
+  })).applied).toBe(true);
+  expect((await t.withIdentity({ subject: owner }).query(api.control.snapshotV2, { projectId })).tracks[0]?.pan).toBe(-0.65);
+});
+
 test("plans and executes a legacy MIDI no-op against the expanded cloud snapshot", async () => {
   const t = await setup();
   const track = await addTrack(t, { name: "Instrument", index: 0, kind: "instrument" });

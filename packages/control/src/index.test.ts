@@ -1061,6 +1061,16 @@ test('parses every Phase 5B action strictly', () => {
     processor: persisted('external-plugin:instance-1'),
     changes: [{ parameterId: 1, normalizedValue: Number.NaN }],
   }).success).toBe(false)
+  expect(controlActionSchemaV1.safeParse({
+    kind: 'track.mix.set',
+    track: persisted('track-1'),
+    pan: -1,
+  }).success).toBe(true)
+  expect(controlActionSchemaV1.safeParse({
+    kind: 'track.mix.set',
+    track: persisted('track-1'),
+    pan: 1.01,
+  }).success).toBe(false)
 
   for (const parameterId of [0, 0x7fff_ffff, 0x8000_0000, 0xffff_ffff]) {
     expect(controlActionSchemaV1.safeParse({

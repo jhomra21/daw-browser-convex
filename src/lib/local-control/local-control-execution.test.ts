@@ -24,6 +24,7 @@ import { freezeAssetRow } from '~/lib/freeze/local-freeze-test-support'
 import { localControlTrackFreezeFingerprints } from './local-control-track-freezes'
 import { projectLocalControlSnapshotV1, projectLocalControlSnapshotV2 } from './local-control-projector'
 import { executeLocalControlRequestV1 } from './local-control-execution'
+import { createLocalControlService } from './local-control-service'
 import { withLocalControlTransaction } from './local-control-state'
 import { parseLocalProjectStoredJsonValue } from './local-control-model'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
@@ -68,6 +69,31 @@ const snapshotV2 = (projectId: string) => withLocalControlTransaction(projectId,
     revision: context.state.revision,
   })
 ))
+
+test('local control previews and commits pan and projects unset pan as centered', async () => {
+  const project = await createLocalProject(`Pan control ${crypto.randomUUID()}`)
+  const service = createLocalControlService({ actor: { subject: 'pan-test', tokenIdentifier: 'pan-test' } })
+  const created = await service.commit({
+    version: 'v1',
+    projectId: project.id,
+    idempotencyKey: 'create-pan-track',
+    actions: [{ kind: 'track.create', clientRef: 'pan-track', trackKind: 'audio' }],
+  })
+  const trackId = created.resolvedRefs.find((entry) => entry.clientRef === 'pan-track')?.id
+
+  if (!trackId) throw new Error('Expected a created track.')
+
+  expect((await service.snapshotV2({ projectId: project.id })).tracks[0]?.pan).toBe(0)
+  const action = { kind: 'track.mix.set', track: { source: 'persisted', id: trackId }, pan: 0.4 }
+  expect((await service.preview({ version: 'v1', projectId: project.id, actions: [action] })).applied).toBe(true)
+  expect((await service.commit({
+    version: 'v1',
+    projectId: project.id,
+    idempotencyKey: 'set-pan',
+    actions: [action],
+  })).applied).toBe(true)
+  expect((await service.snapshotV2({ projectId: project.id })).tracks[0]?.pan).toBe(0.4)
+})
 
 test('executes sequential client references and persists the canonical result', async () => {
   const project = await createLocalProject(`Execution ${crypto.randomUUID()}`)

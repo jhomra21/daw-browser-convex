@@ -27,11 +27,12 @@ export default function NewProjectDialog(props: NewProjectDialogProps) {
   const [name, setName] = createSignal('')
   const [kind, setKind] = createSignal<ProjectKind>('local')
 
+  // Only opening resets the fields: a project list that refreshes while the dialog is open must not replace a typed name.
   createEffect(
-    () => ({ open: props.open, nextName: props.nextName }),
-    ({ open, nextName }) => {
+    () => props.open,
+    (open) => {
       if (!open) return
-      setName(nextName)
+      setName(props.nextName)
       setKind('local')
     },
   )
@@ -42,7 +43,7 @@ export default function NewProjectDialog(props: NewProjectDialogProps) {
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            props.onConfirm(kind(), name())
+            props.onConfirm(kind(), name().trim())
           }}
         >
           <DialogHeader>

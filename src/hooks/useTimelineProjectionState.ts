@@ -37,6 +37,8 @@ type UseTimelineProjectionStateOptions = {
 
 type UseTimelineProjectionStateReturn = {
   reconcileLocalSnapshot: (snapshot: TimelineSnapshot) => void
+  /** Like `reconcileLocalSnapshot`, for a snapshot that replaced stored rows beside the timeline: its clips win over pending creates and committed edits of the same id. */
+  adoptLocalSnapshot: (snapshot: TimelineSnapshot) => void
   hasReflectableOverlays: () => boolean
   pendingTrackEntriesById: Accessor<Map<Track['id'], PendingTrackEntry>>
   pendingClipCreatesById: Accessor<Map<string, PendingClipCreate>>
@@ -378,11 +380,21 @@ export function useTimelineProjectionState(
     })
   }
 
+  const reconcileLocalSnapshot = (snapshot: TimelineSnapshot) => reconcile({
+    tracks: snapshot.tracks.map((track) => ({ ...track, _id: track.id })),
+    clips: snapshot.clips.map((clip) => ({ ...clip, _id: clip.id })),
+  })
+
   return {
-    reconcileLocalSnapshot: (snapshot) => reconcile({
-      tracks: snapshot.tracks.map((track) => ({ ...track, _id: track.id })),
-      clips: snapshot.clips.map((clip) => ({ ...clip, _id: clip.id })),
-    }),
+    reconcileLocalSnapshot,
+    adoptLocalSnapshot: (snapshot) => {
+      reconcileLocalSnapshot(snapshot)
+      const stored = new Set(snapshot.clips.map((clip) => clip.id))
+      const withoutStored = <Value>(current: Map<string, Value>) => new Map([...current].filter(([clipId]) => !stored.has(clipId)))
+
+      setPendingClipCreatesById(withoutStored)
+      setCommittedClipEditsById(withoutStored)
+    },
     hasReflectableOverlays: () => (
       committedClipEditsById().size > 0
       || pendingTrackEntriesById().size > 0

@@ -978,7 +978,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     rescheduleChangedClips,
     pauseTimelineFollow,
     refreshLocalTimeline: async () => {
-      await mediaRecovery.reloadLocalTimeline();
+      await mediaRecovery.reloadLocalTimeline({ authoritative: true });
       await Promise.resolve();
     },
     cancelTrackVolumeWrite,
@@ -1709,7 +1709,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   const freezeCommands = createTimelineFreezeCommands({
-    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, notify, showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline(),
+    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, notify, showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     runtime: requiresNativeAudio ? "desktop" : "browser",
     manualVstOverrideActive: (trackId) => automation.heldExternalLaneTrackIds().has(trackId),
     timeSignature: () => ({ numerator: fullView.data?.project.timeSignatureNumerator ?? 4, denominator: fullView.data?.project.timeSignatureDenominator ?? 4 }),

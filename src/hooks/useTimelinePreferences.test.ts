@@ -11,9 +11,10 @@ afterEach(resetHermeticBrowserEnvironment)
 
 const actor = { subject: 'local:00000000-0000-4000-8000-000000000000' }
 
-const until = async (read: () => unknown, expected: unknown) => {
+const until = async <Value>(read: () => Value, expected: Value) => {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     flush()
+
     if (JSON.stringify(read()) === JSON.stringify(expected)) return
     await Bun.sleep(5)
   }
@@ -75,6 +76,7 @@ test('a UI edit persists to the metadata row and the control snapshot sees it as
   const after = await (async () => {
     for (let attempt = 0; attempt < 200; attempt += 1) {
       const current = await service.snapshot({ projectId: project.id })
+
       if (current.project.timeSignature.numerator === 6) return current
       await Bun.sleep(5)
     }

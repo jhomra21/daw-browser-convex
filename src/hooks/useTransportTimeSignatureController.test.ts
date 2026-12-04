@@ -106,9 +106,11 @@ test('a local commit persists and the grid uses the new signature', async () => 
     onChange: preferences.setTimeSignature,
   }))
 
+  flush()
   const majorSec = () => selectTimelineGridIntervals(100, 120, 4, true, preferences.timeSignature()).majorSec
   expect(majorSec()).toBe(2)
   controller.setNumeratorDraft('7/8')
+  flush()
   controller.commit()
   flush()
   expect(preferences.timeSignature()).toEqual({ numerator: 7, denominator: 8 })

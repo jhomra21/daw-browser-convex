@@ -11,6 +11,10 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { Menubar } from "~/components/ui/menubar";
 import { useTransportTempoController } from "~/hooks/useTransportTempoController";
+import {
+  useTransportTimeSignatureController,
+  type TransportTimeSignatureController,
+} from "~/hooks/useTransportTimeSignatureController";
 import { cn } from "~/lib/utils";
 import { nativeMenuTriggerClass } from "./toolbar-context";
 import type { TransportControlsProps } from "~/hooks/transport-types";
@@ -57,6 +61,46 @@ type TransportBarController = {
   gridDenominator: number;
   onChangeGridDenominator: (next: number) => void;
   bpm: number;
+  timeSignatureField: TransportTimeSignatureController;
+};
+
+const TimeSignatureInput: Component<{
+  field: TransportTimeSignatureController;
+  part: "numerator" | "denominator";
+}> = (props) => {
+  const draft = () => props.part === "numerator" ? props.field.numeratorDraft() : props.field.denominatorDraft();
+  const setDraft = (value: string) => props.part === "numerator" ? props.field.setNumeratorDraft(value) : props.field.setDenominatorDraft(value);
+
+  return (
+    <input
+      type="text"
+      value={draft()}
+      size={Math.max(draft().length, 1) + 1}
+      disabled={!props.field.editable()}
+      aria-label={`Time signature ${props.part}`}
+      inputmode="numeric"
+      class="w-auto appearance-none border border-border bg-timeline-surface px-1 py-1 text-center text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary disabled:opacity-50"
+      onFocus={() => props.field.setEditing(true)}
+      onBlur={() => {
+        if (props.field.editing()) props.field.commit();
+        props.field.setEditing(false);
+      }}
+      onInput={(event) => setDraft(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          props.field.commit();
+          props.field.setEditing(false);
+          event.currentTarget.blur();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          props.field.revert();
+          props.field.setEditing(false);
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
 };
 
 export const TransportBar: Component<{ transport: TransportBarController }> = (
@@ -167,6 +211,11 @@ export const TransportBar: Component<{ transport: TransportBarController }> = (
           />
           <span class="text-xs text-muted-foreground">BPM</span>
         </label>
+        <div role="group" aria-label="Time signature" class="flex items-center gap-0.5 pr-1 text-xs text-muted-foreground">
+          <TimeSignatureInput field={transport().timeSignatureField} part="numerator" />
+          <span aria-hidden="true">/</span>
+          <TimeSignatureInput field={transport().timeSignatureField} part="denominator" />
+        </div>
         <Button
           variant="ghost"
           size="icon"
@@ -379,6 +428,12 @@ const TransportControls: Component<TransportControlsProps> = (props) => {
     onChangeBpm: (bpm) => props.timeline.onChangeBpm(bpm),
   });
 
+  const timeSignatureField = useTransportTimeSignatureController({
+    timeSignature: () => props.timeline.timeSignature,
+    editable: () => props.timeline.timeSignatureEditable,
+    onChange: (next) => props.timeline.onChangeTimeSignature(next),
+  });
+
   return (
     <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border bg-timeline-background p-2">
       <div class="justify-self-start flex items-center gap-1">
@@ -414,6 +469,7 @@ const TransportControls: Component<TransportControlsProps> = (props) => {
         <ArrangementPosition
           playheadSec={props.playback.playheadSec}
           bpm={props.timeline.bpm}
+          timeSignature={props.timeline.timeSignature}
           onLocate={props.playback.onLocate}
         />
         <TransportBar
@@ -429,6 +485,7 @@ const TransportControls: Component<TransportControlsProps> = (props) => {
             beginTempoDrag: tempo.beginTempoDrag,
             updateTempoDrag: tempo.updateTempoDrag,
             endTempoDrag: tempo.endTempoDrag,
+            timeSignatureField,
           }}
         />
       </div>

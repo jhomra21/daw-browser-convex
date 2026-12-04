@@ -66,7 +66,7 @@ window.saveFixture = {
           recording: { isRecording: false, onToggleRecord: noop },
           onAddAudio: noop, tracksMenu: {},
           timeline: {
-            bpm: 120, onChangeBpm: noop, metronomeEnabled: false, onToggleMetronome: noop, gridEnabled: true,
+            bpm: 120, onChangeBpm: noop, timeSignature: { numerator: 4, denominator: 4 }, timeSignatureEditable: true, onChangeTimeSignature: noop, metronomeEnabled: false, onToggleMetronome: noop, gridEnabled: true,
             onToggleGrid: noop, gridDenominator: 4, onChangeGridDenominator: noop, loopEnabled: false, onToggleLoop: noop,
           },
           automation: { overrideCount: 0 },

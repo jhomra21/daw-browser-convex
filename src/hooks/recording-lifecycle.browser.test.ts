@@ -864,6 +864,10 @@ window.playScenarios = async () => {
         gridDenominator: 4,
         onChangeGridDenominator: () => {},
         bpm: 120,
+        timeSignatureField: {
+          numeratorDraft: () => '4', setNumeratorDraft: () => {}, denominatorDraft: () => '4', setDenominatorDraft: () => {},
+          editable: () => true, editing: () => false, setEditing: () => {}, commit: () => {}, revert: () => {},
+        },
       },
     }), transportHost)
   flush()

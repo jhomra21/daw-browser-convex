@@ -1703,6 +1703,10 @@ const Timeline: Component<TimelineProps> = (props) => {
     }
   };
 
+  // The cloud setting is the owner's, like the other project settings; a local project is always its own.
+  const canChangeTimeSignature = () => !localProject.cloudMoveActive()
+    && (isLocalId("project", projectId()) || currentProjectRole() === "owner");
+
   const changeBpm = (next: number) => {
     if (!localProject.cloudMoveActive()) setBpm(clampBpm(next));
   };
@@ -2377,6 +2381,9 @@ const Timeline: Component<TimelineProps> = (props) => {
     timeline: {
       bpm: bpm(),
       onChangeBpm: changeBpm,
+      timeSignature: timeSignature(),
+      timeSignatureEditable: canChangeTimeSignature(),
+      onChangeTimeSignature: setTimeSignature,
       metronomeEnabled: metronomeEnabled(),
       onToggleMetronome: () => setMetronomeEnabled((prev) => !prev),
       gridEnabled: gridEnabled(),
@@ -2741,6 +2748,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         dropTargetLane={browserDropTargetLane() ?? dropTargetLane()}
         browserDropTargetTrackId={browserDropTargetTrackId()}
         bpm={bpm()}
+        timeSignature={timeSignature()}
         gridDenominator={gridDenominator()}
         gridEnabled={gridEnabled()}
         loopEnabled={loopEnabled()}

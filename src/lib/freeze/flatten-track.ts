@@ -36,7 +36,11 @@ export const flattenRefusalMessage = (reason: FlattenRefusal) => {
  * warped clip does in Live.
  */
 export const flattenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bpm: number): Clip[] =>
-  deriveFrozenTrackClips(track, freeze, bpm).map((clip) => ({ ...clip, audioWarp: { enabled: true, mode: 'stretch', sourceBpm: freeze.renderedBpm } }))
+  deriveFrozenTrackClips(track, freeze, bpm).map((clip) => ({
+    ...clip,
+    name: `${track.name} (Flattened)`,
+    audioWarp: { enabled: true, mode: 'stretch', sourceBpm: freeze.renderedBpm },
+  }))
 
 /** The fields of a flattened clip the server stores: it reads the source's length, rate and channels from the asset itself. */
 export type FlattenWireClip = Pick<Clip, 'id' | 'name' | 'color' | 'startSec' | 'duration' | 'historyRef' | 'leftPadSec' | 'bufferOffsetSec' | 'fades'> & { sourceAssetKey: string; audioWarp: AudioWarp }

@@ -115,7 +115,7 @@ export const renderFreezeGroups = async (input: {
 
         throw error instanceof NativeExternalAttachmentError
           ? new FreezeRenderError('vst3-unavailable', error.message, { cause: error })
-          : new FreezeRenderError('render-failed', error instanceof Error ? error.message : 'The freeze could not be prepared.', { cause: error })
+          : new FreezeRenderError('render-failed', error instanceof Error ? error.message : `The freeze could not be prepared: ${String(error)}`, { cause: error })
       }
 
       const vst3 = freezeVst3Records(prepared.snapshot.renderStateSnapshot)

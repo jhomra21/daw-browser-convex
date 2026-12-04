@@ -53,6 +53,7 @@ const dispose = render(() => {
   useTimelineKeyboard({
     enabled: () => true,
     onSpace: record('space'),
+    onContinuePlayback: record('continue-playback'),
     onDelete: record('delete'),
     onDuplicate: record('duplicate'),
     onSelectAllClips: record('select-all'),

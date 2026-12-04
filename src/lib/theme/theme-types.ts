@@ -48,6 +48,7 @@ export type DawThemeTokenName =
   | "timeline-grid-minor"
   | "timeline-grid-major"
   | "timeline-playhead"
+  | "timeline-insert-marker"
   | "clip-audio"
   | "clip-audio-foreground"
   | "clip-midi"
@@ -108,6 +109,7 @@ export const dawThemeTokenNames: readonly DawThemeTokenName[] = [
   "timeline-grid-minor",
   "timeline-grid-major",
   "timeline-playhead",
+  "timeline-insert-marker",
   "clip-audio",
   "clip-audio-foreground",
   "clip-midi",

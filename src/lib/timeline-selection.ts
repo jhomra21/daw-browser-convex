@@ -1,6 +1,7 @@
 import type { Accessor, Setter } from 'solid-js'
 
 import type { SelectedClip, Track } from '@daw-browser/timeline-core/types'
+import type { InsertMarker } from '~/lib/insert-marker'
 import { isTimelineRangeSelectionEqual, type TimelineRangeSelection } from '~/lib/timeline-range-selection'
 
 export type TimelineSelectionController = {
@@ -9,6 +10,8 @@ export type TimelineSelectionController = {
   selectedClipIds: Accessor<Set<string>>
   selectedFXTarget: Accessor<Track['id'] | 'master'>
   rangeSelection: Accessor<TimelineRangeSelection | null>
+  insertMarker: Accessor<InsertMarker>
+  setInsertMarker: (value: InsertMarker | ((current: InsertMarker) => InsertMarker)) => void
   selectPrimaryClip: (input: { trackId: Track['id']; clipId: string }, options?: { preserveClipIds?: boolean }) => void
   appendClipToSelection: (input: { trackId: Track['id']; clipId: string }) => void
   selectClipGroup: (input: { trackId: Track['id']; clipIds: string[]; primaryClipId?: string }) => void

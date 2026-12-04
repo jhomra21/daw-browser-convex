@@ -633,10 +633,13 @@ const Timeline: Component<TimelineProps> = (props) => {
     reserveStop,
     updateNativeLoop,
     setPlayhead,
+    isStopped,
     requestPlay,
+    requestPlayFromStopPosition,
+    placeInsertMarker,
+    seekPlayhead,
+    locateInsertMarker,
     startScrub,
-    moveScrub,
-    stopScrub,
     setScrollElement,
     restartTimelineSchedule,
     awaitPlaybackPreparation,
@@ -658,6 +661,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     loopEndSec,
     pixelsPerSecond,
     visibleStartSec: () => timelineViewportStartSec(),
+    insertMarker: { sec: () => selection.insertMarker().sec, set: selection.setInsertMarker },
     preflightPlayback: async () => {
       const currentProjectId = projectId();
 
@@ -1334,6 +1338,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     notify,
     onRangeSelectionPointerDown: (trackId, event) =>
       extendRangeSelectionToPointer(event, { element: scrollRef, trackId }),
+    placeInsertMarker,
   });
 
   const clipResize = useClipResize({
@@ -1515,10 +1520,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     gridDenominator,
     pixelsPerSecond,
     visibleStartSec: () => timelineViewport.visibleRange().startSec,
-    isPlaying,
-    startScrub,
-    moveScrub,
-    stopScrub,
+    placeInsertMarker,
   });
 
   const marqueeRect = timelineSelection.marqueeRect;
@@ -1628,7 +1630,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   const recordingTransport = createRecordingTransportPolicy({
     audio: recordingControls,
     midi: midiRecording,
-    playback: { isPlaying, play: requestPlay, pause: handlePause, reserveStop },
+    playback: { isPlaying, play: requestPlay, playFromStopPosition: requestPlayFromStopPosition, pause: handlePause, reserveStop },
     armedTrack: () => renderTracks().find((track) => track.id === recordArmTrackId()),
     notify,
     project: {
@@ -1711,7 +1713,7 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   // The ruler's locate: Follow resumes so the view recenters on the new position.
   const locatePlayhead = (sec: number) => {
-    setPlayhead(Math.max(0, sec), renderTracks());
+    locateInsertMarker(Math.max(0, sec));
     setFollowPaused(false);
   };
 
@@ -1732,6 +1734,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     enabled: () => props.dashboardView() === null,
     onFreezeTrack: () => freezeCommands.forTrack(selection.selectedTrackId() || undefined).run(),
     onSpace: recordingTransport.space,
+    onContinuePlayback: recordingTransport.continueFromStop,
     onDelete: () => {
       // Recording settlement already reported any failure before rejecting.
       deleteTimelineSelectionSafely().catch(() => undefined);
@@ -2232,6 +2235,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       projectId,
       mountedProjectGeneration,
       isPlaying,
+      isStopped,
       playheadSec,
       tracks: renderTracks,
       audioEngine,
@@ -2258,7 +2262,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       reconcileMountedLocalTimeline,
       ensureMountedLocalMedia,
       isMountedLocalMediaReady: mediaRecovery.mountedLocalMediaReady,
-      setPlayhead: (seconds) => setPlayhead(seconds, renderTracks()),
+      setPlayhead: seekPlayhead,
     }));
 
     onCleanup(unregisterHostController);
@@ -2302,6 +2306,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       onPlay: recordingTransport.play,
       onPause: handleTransportPause,
       onStop: handleTransportStop,
+      onStopDoubleClick: () => locatePlayhead(0),
     },
     recording: {
       isRecording: isRecording(),

@@ -13,6 +13,8 @@ export type LoopOptions = {
   loopStartSec?: Accessor<number>
   loopEndSec?: Accessor<number>
   getTracks?: Accessor<Track[]>
+  // Where Stop returns the playhead to; 0 when the caller has no insert marker.
+  insertMarkerSec?: Accessor<number>
   preflightPlayback?: () => Promise<boolean>
 }
 

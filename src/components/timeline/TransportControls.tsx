@@ -37,6 +37,7 @@ type TransportBarController = {
   onPlay: () => void;
   onPause: () => void;
   onStop: () => void;
+  onStopDoubleClick: () => void;
   tempoDraft: Accessor<string>;
   setTempoDraft: (value: string) => void;
   tempoEditing: Accessor<boolean>;
@@ -117,6 +118,7 @@ export const TransportBar: Component<{ transport: TransportBarController }> = (
         variant="ghost"
         size="icon"
         onClick={transport().onStop}
+        onDblClick={transport().onStopDoubleClick}
         aria-label="Stop"
         class={centerIconButtonClass}
       >

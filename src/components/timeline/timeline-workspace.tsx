@@ -588,6 +588,7 @@ export default function TimelineWorkspace(props: Props) {
                     rowLayouts: props.trackLayout.scrollingRows,
                     trackAreaHeight: trackAreaHeight(),
                     range: props.selection.rangeSelection(),
+                    insertMarker: props.selection.insertMarker(),
                   }}
                   recording={props.recording}
                 />

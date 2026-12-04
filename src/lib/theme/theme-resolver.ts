@@ -50,6 +50,7 @@ const resolveVariantTokens = (variant: DawThemeVariant, mode: "light" | "dark") 
     "timeline-grid-minor": dark ? withAlpha("#ffffff", "14") : withAlpha("#111827", "1a"),
     "timeline-grid-major": dark ? withAlpha("#ffffff", "29") : withAlpha("#111827", "33"),
     "timeline-playhead": palette.error,
+    "timeline-insert-marker": primary,
     "clip-audio": palette.success,
     "clip-audio-foreground": dark ? "#111827" : "#ffffff",
     "clip-midi": primary,

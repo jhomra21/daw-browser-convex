@@ -17,6 +17,7 @@ const toolbar: TransportControlsProps = {
     onPlay: record("transport:play"),
     onPause: record("transport:pause"),
     onStop: record("transport:stop"),
+    onStopDoubleClick: record("transport:stop-double-click"),
   },
   onAddAudio: record("transport:add-audio"),
   tracksMenu: {
@@ -123,6 +124,7 @@ const dispose = render(() => {
   useTimelineKeyboard({
     enabled: () => true,
     onSpace: record("timeline:space"),
+    onContinuePlayback: record("timeline:continue-playback"),
     onDelete: record("timeline:delete"),
     onDuplicate: record("timeline:duplicate"),
     onSelectAllClips: record("timeline:select-all"),

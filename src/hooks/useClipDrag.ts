@@ -29,6 +29,8 @@ import { buildSharedClipCreateManyOperation, publishSharedTimelineOperation } fr
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import { clampNudgeDeltaSec } from '~/lib/timeline-keyboard-navigation'
 import { gridStepSec } from '~/lib/timeline-utils'
+import { isClickWithoutDrag, type InsertMarker } from '~/lib/insert-marker'
+import { timelineTimeAtViewportX } from '~/hooks/useTimelineSelection'
 import type { TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
 import type { Track, Clip, TrackId } from '@daw-browser/timeline-core/types'
 import type { HistoryEntry } from '~/lib/undo/types'
@@ -80,6 +82,8 @@ type ClipDragOptions = {
   grantWrite?: (trackId: Track['id'], scope?: OptimisticGrantScope | null) => void
   grantClipWrites?: (clipIds: Iterable<string>, scope?: OptimisticGrantScope | null) => void
   onRangeSelectionPointerDown?: (trackId: Track['id'], event: PointerEvent) => boolean
+  // A click on a clip, without a drag, places the insert marker on the clip's track at the click time.
+  placeInsertMarker: (marker: InsertMarker) => void
 }
 
 export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
@@ -106,6 +110,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
     grantWrite,
     grantClipWrites,
     onRangeSelectionPointerDown,
+    placeInsertMarker,
   } = options
 
   const persistence = createClipDragPersistence({
@@ -125,6 +130,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
   // continuations compare their captured gesture with this before writing.
   let gesture: { projectId: string; userId: string } | null = null
   let dragDeltaX = 0
+  let pressPoint = { x: 0, y: 0 }
   let draggingIds: { trackId: Track['id']; clipId: string } | null = null
   let addedTrackDuringDrag: Track['id'] | null = null
   let prePositions = new Map<string, { clipId: string; trackId: Track['id']; startSec: number }>()
@@ -353,6 +359,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
     const rect = scroll.getBoundingClientRect()
     const leftPx = (clip.startSec - (options.visibleStartSec?.() ?? 0)) * options.pixelsPerSecond()
     dragDeltaX = event.clientX - (rect.left + leftPx)
+    pressPoint = { x: event.clientX, y: event.clientY }
     beginPointerDrag(event)
   }
 
@@ -515,6 +522,17 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
       resetDragState()
 
       return
+    }
+
+    if (isClickWithoutDrag(pressPoint, { x: event.clientX, y: event.clientY })) {
+      placeInsertMarker({
+        sec: Math.max(0, timelineTimeAtViewportX(
+          event.clientX - scroll.getBoundingClientRect().left,
+          options.pixelsPerSecond(),
+          options.visibleStartSec?.() ?? 0,
+        )),
+        trackIds: [activeDraggingIds.trackId],
+      })
     }
 
     const { desiredStart, laneIdx: initialLaneIdx } = readDragPointer({

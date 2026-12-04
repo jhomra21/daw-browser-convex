@@ -846,6 +846,7 @@ window.playScenarios = async () => {
           window.transportBarCalls.stop += 1
           window.lastTransportAction = policy.stop()
         },
+        onStopDoubleClick: () => {},
         tempoDraft: () => '120',
         setTempoDraft: () => {},
         tempoEditing: () => false,

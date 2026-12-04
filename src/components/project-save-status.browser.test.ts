@@ -62,7 +62,7 @@ window.saveFixture = {
       surfaces.append(
         createComponent(TransportControls, {
           projectMenu,
-          playback: { isPlaying: false, get playheadSec() { return playhead() }, onLocate: noop, onPlay: noop, onPause: noop, onStop: noop },
+          playback: { isPlaying: false, get playheadSec() { return playhead() }, onLocate: noop, onPlay: noop, onPause: noop, onStop: noop, onStopDoubleClick: noop },
           recording: { isRecording: false, onToggleRecord: noop },
           onAddAudio: noop, tracksMenu: {},
           timeline: {

@@ -45,6 +45,7 @@ export type TransportControlsProps = {
     onPlay: () => void;
     onPause: () => void;
     onStop: () => void;
+    onStopDoubleClick: () => void;
   };
   recording: {
     isRecording: boolean;

@@ -4,6 +4,7 @@ import type { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
 import type { PreparedStretchArtifactRepository } from '@daw-browser/audio-engine/prepared-stretch-store'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { useTimelinePlayback } from './useTimelinePlayback'
+import { createInsertMarkerLocator, type InsertMarker } from '~/lib/insert-marker'
 import type { LivePlaybackCompileContext, LivePlaybackSnapshotCompilation, LivePlaybackTransport } from '~/lib/live-playback-snapshot'
 import type { AudioPcmSourceResolver } from '~/lib/audio-pcm-source-resolver'
 import type { SampledInstrumentRegionBudget } from '~/lib/sampled-instrument-region-budget'
@@ -21,6 +22,10 @@ type Options = {
   loopEndSec?: Accessor<number>
   pixelsPerSecond: Accessor<number>
   visibleStartSec?: Accessor<number>
+  insertMarker: {
+    sec: Accessor<number>
+    set: (update: (current: InsertMarker) => InsertMarker) => void
+  }
   preflightPlayback?: () => Promise<boolean>
   requiresNativeAudio?: boolean
   nativePlayback?: {
@@ -49,15 +54,22 @@ type Options = {
   }
 }
 
-export function usePlayheadControls({ audioEngine, tracks, bpm, resolveAudioSource, loopEnabled, loopStartSec, loopEndSec, pixelsPerSecond, visibleStartSec, preflightPlayback, requiresNativeAudio, nativePlayback, portableBrowserPlayback }: Options) {
+export function usePlayheadControls({ audioEngine, tracks, bpm, resolveAudioSource, loopEnabled, loopStartSec, loopEndSec, pixelsPerSecond, visibleStartSec, insertMarker, preflightPlayback, requiresNativeAudio, nativePlayback, portableBrowserPlayback }: Options) {
   const playback = useTimelinePlayback(audioEngine, {
     bpm,
     loopEnabled,
     loopStartSec,
     loopEndSec,
     getTracks: tracks,
+    insertMarkerSec: insertMarker.sec,
     preflightPlayback,
   }, nativePlayback ? { ...nativePlayback, requiresNativeAudio, resolveAudioSource } : undefined, portableBrowserPlayback ? { ...portableBrowserPlayback, resolveAudioSource } : undefined)
+
+  const locator = createInsertMarkerLocator({
+    isPlaying: playback.isPlaying,
+    setMarker: insertMarker.set,
+    seek: (sec) => playback.setPlayhead(sec, tracks()),
+  })
 
   let scrollEl: HTMLDivElement | undefined
   let scrubbing = false
@@ -83,8 +95,7 @@ export function usePlayheadControls({ audioEngine, tracks, bpm, resolveAudioSour
   const moveScrub = (clientX: number) => {
     if (!scrubbing || !scrollEl) return
     const rect = scrollEl.getBoundingClientRect()
-    const sec = Math.max(0, (visibleStartSec?.() ?? 0) + (clientX - rect.left) / pixelsPerSecond())
-    playback.setPlayhead(sec, tracks())
+    locator.scrub(Math.max(0, (visibleStartSec?.() ?? 0) + (clientX - rect.left) / pixelsPerSecond()))
   }
 
   const onScrubEnd = () => {
@@ -94,8 +105,7 @@ export function usePlayheadControls({ audioEngine, tracks, bpm, resolveAudioSour
   const startScrub = (clientX: number, options?: { listen?: boolean }) => {
     if (!scrollEl) return
     const rect = scrollEl.getBoundingClientRect()
-    const sec = Math.max(0, (visibleStartSec?.() ?? 0) + (clientX - rect.left) / pixelsPerSecond())
-    playback.setPlayhead(sec, tracks())
+    locator.scrub(Math.max(0, (visibleStartSec?.() ?? 0) + (clientX - rect.left) / pixelsPerSecond()))
     scrubbing = true
 
     if (options?.listen === false || scrubListenersActive) return
@@ -109,6 +119,10 @@ export function usePlayheadControls({ audioEngine, tracks, bpm, resolveAudioSour
     await playback.handlePlay(tracks())
   }
 
+  const requestPlayFromStopPosition = async () => {
+    await playback.playFromStopPosition(tracks())
+  }
+
   onCleanup(() => {
     stopScrub()
   })
@@ -116,6 +130,10 @@ export function usePlayheadControls({ audioEngine, tracks, bpm, resolveAudioSour
   return {
     ...playback,
     requestPlay,
+    requestPlayFromStopPosition,
+    placeInsertMarker: locator.place,
+    seekPlayhead: locator.scrub,
+    locateInsertMarker: locator.locate,
     startScrub,
     moveScrub,
     stopScrub,

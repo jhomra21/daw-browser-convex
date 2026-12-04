@@ -2819,3 +2819,89 @@ test('W-C9-inst-5 a ninth replacement inside one blend window has its publish re
   expect({ first8, ninth, retried: adoptAfter(11, 128) })
     .toEqual({ first8: Array.from({ length: 8 }, () => ['published']), ninth: ['rejected'], retried: ['published'] })
 })
+
+// A live parameter edit leaves an override the host appends to every block. A locate to a new epoch renders before its schedule
+// is installed, and that block's override events must reach the core with the byte count they occupy.
+const startUtilityHostPlaying = async () => {
+  const { DawPortableAudioCoreHost } = await import(hostV2Url.href)
+  const messages: PortableWasmStatusMessage[] = []
+  const host = new DawPortableAudioCoreHost({ sampleRate: 48_000, postMessage: (message: PortableWasmStatusMessage) => messages.push(message), close: () => undefined })
+  expect(await host.initialize({ wasmBytes: await Bun.file(wasmUrl).arrayBuffer(), contractHash: 'test-contract', maxFramesPerBlock: 128 })).toBe(true)
+  const utilityState = new Uint8Array(64)
+  const utilityView = new DataView(utilityState.buffer)
+  utilityView.setUint32(0, 1, true)
+  utilityView.setFloat32(24, 1, true)
+  utilityView.setFloat32(56, 120, true)
+  const base = portableTrackGraph(['track'])
+
+  const graph = { ...base, nodes: base.nodes.map((node) => node.id === 'track' ? { ...node, processorOrder: [{
+    id: 'track-utility', instanceId: 31, kind: 'utility', kindId: 1, stateVersion: 2, state: utilityState,
+    parameterTargets: [{ id: 'gainDb', target: 1 }], bypassed: false, latencyFrames: 0, tailFrames: 0,
+  }] } : node) }
+
+  host.handleMessage({ version: 2, type: 'prepare-graph', requestId: 1, snapshot: graph })
+  host.handleMessage({ version: 2, type: 'publish-graph', requestId: 2, revision: 1 })
+  host.handleMessage({ version: 2, type: 'transport', requestId: 3, epoch: 1, running: false, frame: 0 })
+  host.handleMessage({ version: 2, type: 'install-schedule', requestId: 4, schedule: {
+    revision: 1, transportEpoch: 1, sampleRateHz: 48_000, bpm: 120, timeOrigin: { timelineSec: 0, frame: 0 }, events: [],
+  } })
+  playConstantSources(host, messages, 2, 1, [{ nodeId: 'track', value: 0.5 }])
+  host.handleMessage({ version: 2, type: 'transport', requestId: 5, epoch: 1, running: true, frame: 0 })
+  renderLeft(host); renderLeft(host)
+
+  return { host, messages }
+}
+
+type UtilityHost = Awaited<ReturnType<typeof startUtilityHostPlaying>>['host']
+
+const editUtilityGain = (host: UtilityHost) =>
+  host.handleMessage({ version: 2, type: 'processor-events', requestId: 7, revision: 1, epoch: 1, sequence: 1,
+    events: [{ processorInstanceId: 31, parameterTarget: 1, frameOffset: 0, value: -6 }] })
+
+const stopAt256 = (host: UtilityHost) => {
+  host.handleMessage({ version: 2, type: 'transport', requestId: 6, epoch: 1, running: false, frame: 256 })
+  renderLeft(host); renderLeft(host)
+}
+
+// Play on a kept session is a locate to the next epoch, stopped, acknowledged once a block renders.
+const locateToEpoch2 = (host: UtilityHost) => {
+  host.handleMessage({ version: 2, type: 'transport', requestId: 8, epoch: 2, running: false, frame: 0 })
+  renderLeft(host); renderLeft(host)
+}
+
+const epoch2Applied: PortableWasmStatusMessage = { version: 2, type: 'transport-applied', requestId: 8, epoch: 2, result: 'applied' }
+
+test('play after a parameter edit while stopped starts the transport on the built core', async () => {
+  const { host, messages } = await startUtilityHostPlaying()
+  stopAt256(host)
+  editUtilityGain(host)
+  renderLeft(host); renderLeft(host)
+  locateToEpoch2(host)
+  expect(messages).toContainEqual(epoch2Applied)
+})
+
+test('a locate after a parameter edit made while playing, then a stop, is applied on the built core', async () => {
+  const { host, messages } = await startUtilityHostPlaying()
+  editUtilityGain(host)
+  renderLeft(host); renderLeft(host)
+  stopAt256(host)
+  locateToEpoch2(host)
+  expect(messages).toContainEqual(epoch2Applied)
+})
+
+test('replacing sources after a stopped parameter edit and a locate is replaced on the built core', async () => {
+  const { host, messages } = await startUtilityHostPlaying()
+  stopAt256(host)
+  editUtilityGain(host)
+  renderLeft(host); renderLeft(host)
+  host.handleMessage({ version: 2, type: 'transport', requestId: 8, epoch: 2, running: false, frame: 0 })
+  const frames = 48_000
+  host.handleMessage({ version: 2, type: 'replace-sources', requestId: 9, revision: 1, epoch: 2, prepared: [], ordinary: [{
+    version: 1, epoch: 2, sequence: 1, sourceNodeId: 'track', assetId: 'constant-0.5',
+    startFrame: 0, stopFrame: frames, sourceOffsetFrame: 0, sourceFrameCount: frames, gain: 1,
+    fadeInStartFrame: 0, fadeInEndFrame: 0, fadeOutStartFrame: frames, fadeOutEndFrame: frames,
+  }] })
+  renderLeft(host); renderLeft(host)
+  expect(messages).toContainEqual({ version: 2, type: 'sources-replaced', requestId: 9, revision: 1, epoch: 2, result: 'replaced' })
+  expect(messages).toContainEqual(epoch2Applied)
+})

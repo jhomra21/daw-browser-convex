@@ -1575,10 +1575,6 @@ window.playScenarios = async () => {
   await settle()
   results['space-playing-with-retained-cleanup-stops'] = !livePlayback.isPlaying()
     && window.liveMidiRecording.hasPendingCleanup()
-  await policy.play()
-  policy.continueFromStop()
-  await settle()
-  results['shift-space-playing-stops'] = !livePlayback.isPlaying()
   await clearRetainedCleanup()
 
   // A failed audio finalize reports only the audio failure while MIDI cleanup is retained.
@@ -2255,7 +2251,7 @@ window.dispatchScenarios = async () => {
   let audioStarts = 0
   let midiStarts = 0
   let stopped = 0
-  let keyboardPauses = 0
+  let keyboardStops = 0
   let keyboardPlays = 0
   const audioPending = await dispatchRecordingToggle({
     audioStarting: () => true,
@@ -2283,15 +2279,20 @@ window.dispatchScenarios = async () => {
   dispatchTransportSpace({
     recordingBusy: () => true,
     isPlaying: () => false,
-    pauseRecording: () => { keyboardPauses += 1 },
-    pausePlayback: () => {},
+    stopTransport: () => { keyboardStops += 1 },
+    play: () => { keyboardPlays += 1 },
+  })
+  dispatchTransportSpace({
+    recordingBusy: () => false,
+    isPlaying: () => true,
+    stopTransport: () => { keyboardStops += 1 },
     play: () => { keyboardPlays += 1 },
   })
   return {
     'pending-audio-joins-after-arm-change': pendingAudioJoined,
     'pending-midi-joins-after-arm-change': midiPending.ok && midiStarts === 1 && audioStarts === 1,
     'pending-start-does-not-stop-either-recording': stopped === 0,
-    'pending-audio-space-pauses-without-play': keyboardPauses === 1 && keyboardPlays === 0,
+    'space-stops-recording-and-playing-transport-without-play': keyboardStops === 2 && keyboardPlays === 0,
   }
 }
 

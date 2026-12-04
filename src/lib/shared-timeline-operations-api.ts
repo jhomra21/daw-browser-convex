@@ -129,6 +129,14 @@ export const buildSharedClipCreateOperation = (
   payload: { ...payload, operationId: crypto.randomUUID() },
 })
 
+export const buildSharedClipSplitOperation = (
+  payload: Omit<Extract<SharedTimelineOperation, { kind: 'clips.split' }>['payload'], 'operationId'>,
+  operationId: string,
+): Extract<SharedTimelineOperation, { kind: 'clips.split' }> => ({
+  kind: 'clips.split',
+  payload: { ...payload, operationId },
+})
+
 export const buildSharedClipCreateManyOperation = (
   payload: Omit<Extract<SharedTimelineOperation, { kind: 'clips.createMany' }>['payload'], 'operationId'>,
   operationId: string,

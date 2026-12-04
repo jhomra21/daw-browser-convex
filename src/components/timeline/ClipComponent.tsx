@@ -47,6 +47,9 @@ export type ClipContextMenuActions = {
   selectClip: (trackId: Track["id"], clipId: string) => void;
   duplicateSelectedClips: () => void;
   deleteSelectedClips: () => void;
+  // Splits the clip at the insert marker, which must lie strictly inside it.
+  splitClip: (clipId: string) => void;
+  canSplitClip: (clipId: string) => boolean;
 };
 
 type ClipComponentProps = {
@@ -229,6 +232,13 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       { kind: "label", label: props.clip.name },
       { kind: "item", label: props.clip.midi ? "Open MIDI editor" : "Open sample editor", onSelect: openClip },
       { kind: "separator" },
+      {
+        kind: "item",
+        label: props.contextMenu.canSplitClip(props.clip.id) ? "Split" : "Split (insert marker is not inside this clip)",
+        shortcut: "⌘E",
+        disabled: !props.contextMenu.canSplitClip(props.clip.id),
+        onSelect: () => props.contextMenu.splitClip(props.clip.id),
+      },
       {
         kind: "item",
         label: "Duplicate",

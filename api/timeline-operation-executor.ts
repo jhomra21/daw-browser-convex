@@ -159,6 +159,15 @@ export const executeTimelineOperation = async (
         })),
         operationId: operation.payload.operationId,
       })
+    case 'clips.split':
+      return await context.convex.mutation(convexApi.clips.serverSplit, {
+        projectId: context.projectId,
+        operationId: operation.payload.operationId,
+        splits: operation.payload.splits.map((split) => ({
+          timing: split.timing,
+          creates: split.creates.map((item) => ({ ...item, projectId: context.projectId })),
+        })),
+      })
     case 'clips.removeMany':
       try {
         return await context.convex.mutation(convexApi.clips.serverRemoveMany, {

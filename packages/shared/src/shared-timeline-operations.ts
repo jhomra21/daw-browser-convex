@@ -79,6 +79,16 @@ export type TrackRouting = {
   sends?: Array<{ targetId: string; amount: number; tap?: 'pre-fx' | 'pre-fader' | 'post-fader' }>
 }
 
+export type SharedClipTimingPayload = {
+  clipId: string
+  startSec: number
+  duration: number
+  leftPadSec?: number
+  bufferOffsetSec?: number
+  midiOffsetBeats?: number
+  fades?: SharedClipFades
+}
+
 export type SharedTimelineClipCreatePayload = {
   trackId: string
   startSec: number
@@ -133,7 +143,9 @@ export type SharedTimelineOperation =
   | { kind: 'clips.createMany'; payload: { items: SharedTimelineClipCreatePayload[]; operationId?: string } }
   | { kind: 'clips.removeMany'; payload: { clipIds: string[]; operationId: string } }
   | { kind: 'clips.moveMany'; payload: { moves: MoveClipInput[] } }
-  | { kind: 'clips.setTiming'; payload: { clipId: string; startSec: number; duration: number; leftPadSec?: number; bufferOffsetSec?: number; midiOffsetBeats?: number; fades?: SharedClipFades } }
+  | { kind: 'clips.setTiming'; payload: SharedClipTimingPayload }
+  // Every right half of a split and the trim of the clip it was cut from, applied as one all-or-nothing write.
+  | { kind: 'clips.split'; payload: { splits: Array<{ timing: SharedClipTimingPayload; creates: SharedTimelineClipCreatePayload[] }>; operationId: string } }
   | { kind: 'clips.setTimingAndAudioWarp'; payload: { clipId: string; startSec: number; duration: number; leftPadSec?: number; bufferOffsetSec?: number; midiOffsetBeats?: number; audioWarp?: AudioWarpPayload; fades?: SharedClipFades } }
   | { kind: 'clips.setAudioWarp'; payload: { clipId: string; audioWarp: AudioWarpPayload } }
   | { kind: 'clips.setGain'; payload: { clipId: string; gain: number } }
@@ -803,6 +815,46 @@ const parseClipTiming = (payload: JsonObject): SharedTimelineOperation | null =>
   const timing = readClipTimingPayload(payload)
 
   return timing ? { kind: 'clips.setTiming', payload: timing } : null
+}
+
+const parseClipSplit = (payload: JsonObject): SharedTimelineOperation | null => {
+  const operationId = readOptionalString(payload.operationId)
+
+  if (!operationId || !Array.isArray(payload.splits) || payload.splits.length === 0) return null
+
+  const splits = payload.splits.flatMap((split) => {
+    if (!isJsonObject(split) || !isJsonObject(split.timing) || !Array.isArray(split.creates)) return []
+    const timing = readClipTimingPayload(split.timing)
+
+    const creates = split.creates.flatMap((create) => {
+      const clipPayload = readSharedTimelineClipCreatePayload(create)
+
+      return clipPayload ? [clipPayload] : []
+    })
+
+    return timing && creates.length === split.creates.length ? [{ timing, creates }] : []
+  })
+
+  return splits.length === payload.splits.length ? { kind: 'clips.split', payload: { splits, operationId } } : null
+}
+
+const readClipSplitTargets = (payload: JsonValue): SharedTimelineOperationTargets => {
+  if (!isJsonObject(payload) || !Array.isArray(payload.splits)) return emptyTargets()
+  const targets = emptyTargets()
+
+  for (const split of payload.splits) {
+    if (!isJsonObject(split)) continue
+
+    if (isJsonObject(split.timing) && isJsonString(split.timing.clipId)) targets.clipIds.add(split.timing.clipId)
+
+    if (!Array.isArray(split.creates)) continue
+
+    for (const create of split.creates) {
+      if (isJsonObject(create) && isJsonString(create.trackId)) targets.trackIds.add(create.trackId)
+    }
+  }
+
+  return targets
 }
 
 const parseClipTimingAndAudioWarp = (payload: JsonObject): SharedTimelineOperation | null => {
@@ -1608,6 +1660,7 @@ const sharedTimelineOperationDescriptors: OperationDescriptor[] = [
     targets: readClipIdTargets,
     durableQueue: true,
   },
+  { kind: 'clips.split', parse: parseClipSplit, targets: readClipSplitTargets, durableQueue: false },
   {
     kind: 'clips.setTimingAndAudioWarp',
     parse: parseClipTimingAndAudioWarp,

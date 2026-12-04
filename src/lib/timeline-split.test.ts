@@ -46,7 +46,7 @@ const track = (id: string, clips: RuntimeClip[]): RuntimeTrack => ({
 })
 
 const tracks = [track('t1', [audioClip()]), track('t2', [midiClip()])]
-const allowed = () => true
+const allowed = (_clipId: string) => true
 
 const plan = (target: Parameters<typeof planTimelineSplit>[0]['target'], canSplitClip = allowed) => (
   planTimelineSplit({ tracks, bpm: BPM, canSplitClip, target })
@@ -81,7 +81,8 @@ test('splits a MIDI clip at the marker and moves the right half into the clip by
   const [planned] = plan(timelineSplitTarget(null, { sec: 2, trackIds: ['t2'] }))
   const expected = splitClip(midiClip(), 2, BPM)
 
-  expect(planned?.left).toEqual(expected?.left)
+  if (!expected) throw new Error('the MIDI clip must split at 2s')
+  expect(planned?.left).toEqual(expected.left)
   expect(planned?.creates[0]?.startSec).toBe(2)
   expect(planned?.creates[0]?.duration).toBe(6)
   expect(planned?.creates[0]?.timing?.midiOffsetBeats).toBe(3 + 2 * BPM / 60)

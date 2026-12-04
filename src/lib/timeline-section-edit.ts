@@ -42,8 +42,8 @@ const intersectsRange = (
   range: TimelineTimeRange,
 ) => item.startSec < range.endSec && item.endSec > range.startSec
 
-const buildTrimmedClipCreateSnapshot = (
-  clip: Clip<AudioBuffer>,
+export const buildTrimmedClipCreateSnapshot = (
+  clip: Clip<AudioBuffer | null>,
   input: { startSec: number; endSec: number; bpm: number; preserveHistoryRef?: boolean },
 ): ClipCreateSnapshot => {
   const startSplit = splitClip({

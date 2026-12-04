@@ -505,7 +505,7 @@ export function buildCreatedClipSelection(created: readonly BatchClipCreateResul
   }
 }
 
-function buildClipCreateHistoryEntry(input: {
+export function buildClipCreateHistoryEntry(input: {
   projectId: string
   trackId: TrackId
   trackRef?: string

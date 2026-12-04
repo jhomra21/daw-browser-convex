@@ -189,7 +189,13 @@ const splitCloud = (publish: (operation: SharedTimelineOperation) => Promise<Jso
 
 test('a cloud split publishes the create and the trim as one operation, then projects them', async () => {
   const operations: SharedTimelineOperation[] = []
-  const { run, inserted, timings } = splitCloud(async (operation) => { operations.push(operation); return ['clip-2'] })
+
+  const { run, inserted, timings } = splitCloud(async (operation) => {
+    operations.push(operation)
+
+    return ['clip-2']
+  })
+
   const result = await run
 
   expect(operations).toHaveLength(1)

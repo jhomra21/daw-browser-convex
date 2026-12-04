@@ -13,6 +13,8 @@ import { buildTrackDeleteMutationInput } from '~/lib/track-mutation-args'
 import { createProjectControlClient, isProjectControlError, isProjectControlRevisionConflict } from '~/lib/project-control-client'
 import type { ControlActionV1, ControlCommitRequestV1 } from '@daw-browser/control'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
+import { commitTimelineSplit } from '~/lib/timeline-split-commit'
+import { planTimelineSplit, timelineSplitTarget, type PlannedClipSplit, type SplitTarget } from '~/lib/timeline-split'
 import { createTimelineClipWriteAdapter } from '~/lib/timeline-clip-write-adapter'
 import { createTimelineAutomationWriteAdapter } from '~/lib/timeline-automation-write-adapter'
 import { createTimelineSectionClipboard, type TimelineSectionClipboard } from '~/lib/timeline-section-clipboard'
@@ -48,7 +50,7 @@ type TimelineClipActionsOptions = {
   tracks: Accessor<RuntimeTrack[]>
   insertLocalClip: (trackId: Track['id'], clip: RuntimeClip) => void
   removeLocalClips: (clipIds: Iterable<string>) => void
-  commitClipTiming: (clipId: string, patch: { startSec: number; duration: number; leftPadSec?: number; bufferOffsetSec?: number; midiOffsetBeats?: number }) => void
+  commitClipTiming: (clipId: string, patch: { startSec: number; duration: number; leftPadSec?: number; bufferOffsetSec?: number; midiOffsetBeats?: number; fades?: Clip['fades'] }) => void
   commitClipAudioWarp: (clipId: string, audioWarp: Clip['audioWarp']) => void
   removeLocalTrack: (trackId: Track['id']) => void
   canWriteClip: (clipId: string) => boolean
@@ -80,6 +82,10 @@ type TimelineClipActionsHandlers = {
   deleteSelectedClips: () => Promise<void>
   duplicateSelectedClips: () => Promise<void>
   duplicateTimelineSelection: () => Promise<void>
+  splitTimelineSelection: () => Promise<void>
+  splitClipAtInsertMarker: (clipId: string) => Promise<void>
+  canSplitTimelineSelection: () => boolean
+  canSplitClipAtInsertMarker: (clipId: string) => boolean
   deleteTimelineSelection: () => Promise<void>
   copyTimelineSelection: () => boolean
   pasteTimelineSelection: () => boolean
@@ -101,6 +107,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     insertLocalClip,
     removeLocalClips,
     removeLocalTrack,
+    commitClipTiming,
     canWriteClip,
     canWriteTrack,
     canEditClip,
@@ -349,6 +356,46 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     }
   }
 
+  const splitPlan = (target: SplitTarget) => planTimelineSplit({
+    tracks: tracks(),
+    bpm: bpm(),
+    canSplitClip: (clipId) => canWriteClip(clipId) && (!canEditClip || canEditClip(clipId)),
+    target,
+  })
+
+  const timelineSplitPlan = () => splitPlan(timelineSplitTarget(selection.rangeSelection(), selection.insertMarker()))
+
+  const clipSplitPlan = (clipId: string) => splitPlan({ cuts: [selection.insertMarker().sec], clipId })
+
+  const splitClips = async (plan: PlannedClipSplit[]) => {
+    const rid = projectId()
+
+    if (!rid || plan.length === 0) return
+
+    const split = await commitTimelineSplit({
+      projectId: rid,
+      userId: userId(),
+      plan,
+      insertLocalClip,
+      removeLocalClips,
+      commitClipTiming,
+      audioBufferCache: audioBufferCache.writer,
+      bufferOf: (clip) => clip.buffer ?? audioBufferCache.getBuffer(clip.id) ?? null,
+      publish: (operation) => publishSharedTimelineOperation(rid, operation),
+      grantClipWrites,
+    }).catch(refuseFrozenEdit('Split refused'))
+
+    if (!split) return
+    historyPush(split.entry)
+    const nextSelection = buildCreatedClipSelection(split.created)
+
+    if (nextSelection) selection.selectClipGroup(nextSelection)
+  }
+
+  const splitTimelineSelection = () => splitClips(timelineSplitPlan())
+
+  const splitClipAtInsertMarker = (clipId: string) => splitClips(clipSplitPlan(clipId))
+
   const rangeAutomationFragments = (trackIds: Track['id'][], range: { startSec: number; endSec: number }) => {
     const selectedTrackIds = new Set(trackIds)
 
@@ -430,7 +477,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     })
   }
 
-  const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null, destinationStartSec: number) => {
+const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null, destinationStartSec: number) => {
     const rid = projectId()
 
     if (!clipboard || !rid) return
@@ -794,6 +841,10 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     deleteSelectedClips,
     duplicateSelectedClips,
     duplicateTimelineSelection,
+    splitTimelineSelection,
+    splitClipAtInsertMarker,
+    canSplitTimelineSelection: () => timelineSplitPlan().length > 0,
+    canSplitClipAtInsertMarker: (clipId) => clipSplitPlan(clipId).length > 0,
     deleteTimelineSelection,
     copyTimelineSelection,
     pasteTimelineSelection,

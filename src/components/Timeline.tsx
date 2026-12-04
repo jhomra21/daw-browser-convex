@@ -1446,6 +1446,10 @@ const Timeline: Component<TimelineProps> = (props) => {
     deleteSelectedClips,
     duplicateSelectedClips,
     duplicateTimelineSelection,
+    splitTimelineSelection,
+    splitClipAtInsertMarker,
+    canSplitTimelineSelection,
+    canSplitClipAtInsertMarker,
     deleteTimelineSelection,
     copyTimelineSelection,
     pasteTimelineSelection,
@@ -1741,6 +1745,9 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
     onDuplicate: () => {
       void duplicateTimelineSelection();
+    },
+    onSplit: () => {
+      void splitTimelineSelection();
     },
     onSelectAllClips: selectAllTimelineClips,
     onCopy: copyTimelineSelection,
@@ -2395,6 +2402,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       canUndo: canUndo(),
       canRedo: canRedo(),
       canDuplicateSelection: canDuplicateSelection(),
+      canSplitSelection: canSplitTimelineSelection(),
       canDeleteSelection: canDeleteSelection(),
       // Copy uses the same predicate as duplicate: a range or a writable selected clip.
       canCopySelection: canDuplicateSelection(),
@@ -2406,6 +2414,9 @@ const Timeline: Component<TimelineProps> = (props) => {
       },
       onDuplicateSelection: () => {
         void duplicateTimelineSelection();
+      },
+      onSplitSelection: () => {
+        void splitTimelineSelection();
       },
       onCopySelection: () => {
         copyTimelineSelection();
@@ -2762,6 +2773,10 @@ const Timeline: Component<TimelineProps> = (props) => {
           deleteSelectedClips: () => {
             void deleteSelectedClips();
           },
+          splitClip: (clipId) => {
+            void splitClipAtInsertMarker(clipId);
+          },
+          canSplitClip: canSplitClipAtInsertMarker,
         }}
         ensureClipBuffer={clipBuffers.preload}
         resolveAudioSource={resolveAudioSource}

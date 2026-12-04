@@ -14,6 +14,7 @@ export const timelineKeyboardShortcutsForPlatform = (
   { section: "Transport", keys: "Space", label: "Play or pause" },
   { section: "Transport", keys: "Shift + Space", label: "Continue playback from where it stopped" },
   { section: "Edit", keys: "Delete / Backspace", label: "Delete selection" },
+  { section: "Edit", keys: "Ctrl/Cmd + E", label: "Split clips at the insert marker or time selection" },
   { section: "Edit", keys: "Ctrl/Cmd + D", label: "Duplicate selection" },
   { section: "Edit", keys: "Ctrl/Cmd + Z", label: "Undo" },
   { section: "Edit", keys: redoShortcutKeys(isMac), label: "Redo" },

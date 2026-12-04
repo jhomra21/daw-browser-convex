@@ -284,6 +284,17 @@ type ClipTimingMutationInput = {
   fades?: Partial<ClipFades>
 }
 
+const buildClipRowTimingPatch = (clip: Doc<'clips'>, input: ClipTimingMutationInput) => {
+  const patch = buildClipTimingPatch(input)
+
+  if (input.fades && !clip.midi) patch.fades = normalizeClipFades(input.fades, input.duration)
+  else if (clip.fades) patch.fades = normalizeClipFades(clip.fades, input.duration)
+
+  if (input.audioWarp !== undefined) patch.audioWarp = normalizeAudioWarp(input.audioWarp)
+
+  return patch
+}
+
 const applyClipTimingPatch = async (
   ctx: MutationCtx,
   clipId: Id<'clips'>,
@@ -296,17 +307,10 @@ const applyClipTimingPatch = async (
 
   if (await isTrackLockedByOther(ctx, access.clip.trackId, userId)) return { status: 'rejected' as const }
 
-  const patch = buildClipTimingPatch(input)
-
-  if (input.fades && !access.clip.midi) patch.fades = normalizeClipFades(input.fades, input.duration)
-  else if (access.clip.fades) patch.fades = normalizeClipFades(access.clip.fades, input.duration)
-
-  if (input.audioWarp !== undefined) patch.audioWarp = normalizeAudioWarp(input.audioWarp)
-
   const result = await editProjectIf(ctx, access.clip.projectId, () => setClipTimingRow(ctx, {
     projectId: access.clip.projectId,
     clipId,
-    patch,
+    patch: buildClipRowTimingPatch(access.clip, input),
   }), (written) => written.snapshotChanged)
 
   if (!result.changed) return { status: 'noop' as const }
@@ -1419,31 +1423,33 @@ export const serverSetMidiAndTiming = mutation({
   },
 })
 
+const clipCreateItemValidator = v.object({
+  projectId: v.string(),
+  trackId: v.string(),
+  startSec: v.number(),
+  duration: v.number(),
+  name: v.optional(v.string()),
+  sampleUrl: v.optional(v.string()),
+  assetKey: v.optional(v.string()),
+  sourceKind: v.optional(v.string()),
+  durationSec: v.optional(v.number()),
+  sampleRate: v.optional(v.number()),
+  channelCount: v.optional(v.number()),
+  leftPadSec: v.optional(v.number()),
+  midi: v.optional(midiValidator),
+  bufferOffsetSec: v.optional(v.number()),
+  audioWarp: v.optional(audioWarpValidator),
+  gain: v.optional(v.number()),
+  fades: v.optional(clipFadesValidator),
+  midiOffsetBeats: v.optional(v.number()),
+  color: v.optional(v.string()),
+  clipKind: v.optional(v.string()),
+  freezeSourceClipKey: v.optional(v.string()),
+})
+
 export const serverCreateMany = mutation({
   args: {
-    items: v.array(v.object({
-      projectId: v.string(),
-      trackId: v.string(),
-      startSec: v.number(),
-      duration: v.number(),
-      name: v.optional(v.string()),
-      sampleUrl: v.optional(v.string()),
-      assetKey: v.optional(v.string()),
-      sourceKind: v.optional(v.string()),
-      durationSec: v.optional(v.number()),
-      sampleRate: v.optional(v.number()),
-      channelCount: v.optional(v.number()),
-      leftPadSec: v.optional(v.number()),
-      midi: v.optional(midiValidator),
-      bufferOffsetSec: v.optional(v.number()),
-      audioWarp: v.optional(audioWarpValidator),
-      gain: v.optional(v.number()),
-      fades: v.optional(clipFadesValidator),
-      midiOffsetBeats: v.optional(v.number()),
-      color: v.optional(v.string()),
-      clipKind: v.optional(v.string()),
-      freezeSourceClipKey: v.optional(v.string()),
-    })),
+    items: v.array(clipCreateItemValidator),
     operationId: v.optional(v.string()),
   },
   handler: async (ctx, { items, operationId }) => {
@@ -1474,6 +1480,70 @@ export const serverCreateMany = mutation({
           }
 
           if (createdIds.some(Boolean)) edit.stamp()
+
+          return createdIds
+        })
+      },
+    })
+  },
+})
+
+// One transaction: any refusal throws, which rolls back every create and trim already written for the split.
+export const serverSplit = mutation({
+  args: {
+    projectId: v.string(),
+    operationId: v.string(),
+    splits: v.array(v.object({
+      timing: v.object({
+        clipId: v.string(),
+        startSec: v.number(),
+        duration: v.number(),
+        leftPadSec: v.optional(v.number()),
+        bufferOffsetSec: v.optional(v.number()),
+        midiOffsetBeats: v.optional(v.number()),
+        fades: v.optional(clipFadesValidator),
+      }),
+      creates: v.array(clipCreateItemValidator),
+    })),
+  },
+  handler: async (ctx, { projectId, operationId, splits }) => {
+    const userId = await requireAuthenticatedUserId(ctx)
+
+    return await runSharedOperationOnce(ctx, {
+      projectId,
+      userId,
+      operationId,
+      isResult: (value): value is Id<'clips'>[] => Array.isArray(value),
+      run: async () => {
+        if (splits.length === 0) fail('validation', 'Clip split requires at least one clip.')
+
+        return await withProjectEdit(ctx, projectId, async (edit) => {
+          const createdIds: Id<'clips'>[] = []
+
+          for (const { timing, creates } of splits) {
+            const clipId = ctx.db.normalizeId('clips', timing.clipId)
+
+            if (!clipId) fail('not-found', `Clip split target was not found: ${timing.clipId}.`)
+            const access = await getClipWriteAccess(ctx, clipId, userId)
+
+            if (!access || access.clip.projectId !== projectId) fail('forbidden', 'Actor cannot split this clip.')
+
+            if (await isTrackLockedByOther(ctx, access.clip.trackId, userId)) fail('forbidden', 'Actor cannot split clips on a locked track.')
+
+            for (const item of creates) {
+              const trackId = ctx.db.normalizeId('tracks', item.trackId)
+
+              if (!trackId || item.projectId !== projectId) fail('validation', 'Clip split halves must belong to the requested project.')
+              const created = await createOwnedClip(ctx, { ...item, trackId, userId })
+
+              if (!created) fail('forbidden', 'Actor cannot split this clip.')
+              createdIds.push(created)
+            }
+
+            await setClipTimingRow(ctx, { projectId, clipId, patch: buildClipRowTimingPatch(access.clip, timing) })
+          }
+
+          edit.stamp()
 
           return createdIds
         })

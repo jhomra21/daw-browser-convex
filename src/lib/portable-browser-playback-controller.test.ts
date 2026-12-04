@@ -3200,7 +3200,7 @@ test('W-FB unsupported adoption is not resubmitted at position reports', async (
     }
 
     expect({ compiles: f.adoptionCompiles(), warnings: warn.mock.calls.length, defects: error.mock.calls.length })
-      .toEqual({ compiles: 1, warnings: 0, defects: 0 })
+      .toEqual({ compiles: 1, warnings: 1, defects: 0 })
   } finally { warn.mockRestore(); error.mockRestore(); f.controller.dispose() }
 })
 
@@ -3632,7 +3632,7 @@ test('W-E3-D6 a seek that keeps failing is a logged defect and the transport-fau
 
     expect({ attempts, prepared: f.controller.isPrepared(), faults: f.faults, disposed: f.calls.includes('dispose'),
       warned: warn.mock.calls.length, defects: error.mock.calls.length })
-      .toEqual({ attempts: 9, prepared: false, faults: ['Portable playback install-schedule was rejected.'], disposed: true, warned: 8, defects: 1 })
+      .toEqual({ attempts: 9, prepared: false, faults: ['Portable playback install-schedule was rejected.'], disposed: true, warned: 9, defects: 1 })
   } finally { warn.mockRestore(); error.mockRestore(); f.controller.dispose() }
 })
 

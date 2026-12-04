@@ -143,6 +143,9 @@ const scenarios = () => {
   results.endPlayhead = playheadSec === 12
   check('backspace', arrangement, { key: 'Backspace' }, ['delete'])
   check('duplicate', arrangement, { key: 'd', ctrlKey: true }, ['duplicate'])
+  calls.length = 0
+  const selectAllPrevented = send(arrangement, { key: 'a', ctrlKey: true })
+  results.selectAll = selectAllPrevented
   check('transport', arrangement, { key: ' ', code: 'Space' }, ['space'])
   check('follow-shortcut', arrangement, { key: 'F', altKey: true, shiftKey: true }, ['follow'])
   check('follow-windows-shortcut', arrangement, { key: 'F', ctrlKey: true, shiftKey: true }, ['follow'])

@@ -20,6 +20,8 @@ const user = {
 
 let storedManifest: ProjectManifest | undefined
 let createdCloudProject: { projectId: string; name?: string } | undefined
+let readerRole: 'owner' | 'editor' | 'viewer' | null = null
+let latestBackup: { manifest: ProjectManifest; manifestVersion: string } | null = null
 
 mock.module('../project-access', () => ({
   requireAuthenticatedConvexForApi: async () => ({
@@ -47,6 +49,10 @@ mock.module('../project-access', () => ({
     },
   }),
   requireProjectDeleteOwnerContextForApi: async () => null,
+  requireProjectRoleContextForApi: async () => readerRole && {
+    user,
+    convex: { query: async () => latestBackup },
+  },
 }))
 
 mock.module('../r2-delete-queue', () => ({
@@ -173,4 +179,99 @@ test('rejects a new asset without an uploaded file part', async () => {
 
   expect(response.status).toBe(400)
   expect(await response.json()).toEqual({ error: 'Missing backup asset upload' })
+})
+
+const backupAsset = (id: string, cloudKey?: string): ProjectManifest['assets'][number] => ({
+  id,
+  name: 'sample.wav',
+  mimeType: 'audio/wav',
+  sizeBytes: 10,
+  storagePath: `${id}.wav`,
+  createdAt: 100,
+  updatedAt: 100,
+  cloudKey,
+})
+
+const readBackupAsset = async (assetId: string, headers?: Record<string, string>) => {
+  const requestedKeys: string[] = []
+  const application = new Hono<ApiBindings>()
+  application.use('*', async (context, next) => {
+    context.set('user', user)
+    await next()
+  })
+  registerCloudBackupRoutes(application)
+
+  const response = await application.request(`https://control.example/api/cloud-backups/project-1/assets/${assetId}`, { headers }, {
+    daw_audio_samples: {
+      get: async (key: string, options?: { range?: Headers }) => {
+        requestedKeys.push(key)
+        const bytes = new TextEncoder().encode('0123456789')
+        const range = /^bytes=(\d+)-(\d+)$/.exec(options?.range?.get('range') ?? '')
+        const offset = range ? Number(range[1]) : undefined
+        const length = range ? Number(range[2]) - Number(range[1]) + 1 : undefined
+
+        return {
+          body: new Blob([range ? bytes.slice(offset, offset! + length!) : bytes]).stream(),
+          size: bytes.byteLength,
+          httpMetadata: { contentType: 'audio/wav' },
+          range: range ? { offset, length } : undefined,
+        }
+      },
+    },
+  } satisfies ApiBindings['Bindings'])
+
+  return { response, requestedKeys }
+}
+
+const withBackup = (...assets: ProjectManifest['assets']) => {
+  readerRole = 'viewer'
+  latestBackup = { manifest: { ...createManifest(assets[0]), assets }, manifestVersion: 'version-1' }
+}
+
+test('serves a backup asset to a project member from the key in the latest manifest', async () => {
+  const cloudKey = 'projects/project-1/assets/asset-1/uuid-hash.wav'
+  withBackup(backupAsset('asset-1', cloudKey))
+  const { response, requestedKeys } = await readBackupAsset('asset-1')
+
+  expect(response.status).toBe(200)
+  expect(await response.text()).toBe('0123456789')
+  expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+  expect(requestedKeys).toEqual([cloudKey])
+})
+
+test('serves a Range request for a backup asset', async () => {
+  withBackup(backupAsset('asset-1', 'projects/project-1/assets/asset-1/uuid-hash.wav'))
+  const { response } = await readBackupAsset('asset-1', { Range: 'bytes=2-4' })
+
+  expect(response.status).toBe(206)
+  expect(response.headers.get('Content-Range')).toBe('bytes 2-4/10')
+  expect(await response.text()).toBe('234')
+})
+
+test('refuses a backup asset to a user without access to the project', async () => {
+  withBackup(backupAsset('asset-1', 'projects/project-1/assets/asset-1/uuid-hash.wav'))
+  readerRole = null
+  const { response, requestedKeys } = await readBackupAsset('asset-1')
+
+  expect(response.status).toBe(403)
+  expect(requestedKeys).toEqual([])
+})
+
+test('does not read R2 for an asset the latest manifest does not list', async () => {
+  withBackup(backupAsset('asset-1', 'projects/project-1/assets/asset-1/uuid-hash.wav'))
+  const { response, requestedKeys } = await readBackupAsset('asset-2')
+
+  expect(response.status).toBe(404)
+  expect(requestedKeys).toEqual([])
+})
+
+test('does not read R2 for a manifest asset without a valid project cloud key', async () => {
+  withBackup(backupAsset('asset-1'), backupAsset('asset-2', 'projects/another-project/assets/asset-2/x.wav'))
+
+  for (const assetId of ['asset-1', 'asset-2']) {
+    const { response, requestedKeys } = await readBackupAsset(assetId)
+
+    expect(response.status).toBe(404)
+    expect(requestedKeys).toEqual([])
+  }
 })

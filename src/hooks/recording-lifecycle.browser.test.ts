@@ -1560,7 +1560,7 @@ window.playScenarios = async () => {
     && noticeTotal() - noticesBeforeRecord === 1
   await clearRetainedCleanup()
 
-  // Space plays a stopped transport and pauses a playing one, even while cleanup is retained.
+  // Space plays a stopped transport and stops a playing one, even while cleanup is retained.
   await retainCancelledClip()
   await livePlayback.handleStop()
   const startsBeforeSpace = playCalls.filter(call => call === 'start').length
@@ -1573,8 +1573,12 @@ window.playScenarios = async () => {
     && window.liveMidiRecording.hasPendingCleanup()
   policy.space()
   await settle()
-  results['space-playing-with-retained-cleanup-pauses'] = !livePlayback.isPlaying()
+  results['space-playing-with-retained-cleanup-stops'] = !livePlayback.isPlaying()
     && window.liveMidiRecording.hasPendingCleanup()
+  await policy.play()
+  policy.continueFromStop()
+  await settle()
+  results['shift-space-playing-stops'] = !livePlayback.isPlaying()
   await clearRetainedCleanup()
 
   // A failed audio finalize reports only the audio failure while MIDI cleanup is retained.

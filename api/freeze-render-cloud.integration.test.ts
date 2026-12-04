@@ -177,6 +177,7 @@ const setup = async (bucketOptions: Parameters<typeof createBucket>[0] = {}) => 
     projectId,
     userId: userA,
     project: { kind: 'cloud', port },
+    runtime: 'browser',
     exportService: service,
     readTrack: async (trackId) => (tracks = await refresh()).find((track) => track.id === trackId),
     getSidechainRoutes: () => [],

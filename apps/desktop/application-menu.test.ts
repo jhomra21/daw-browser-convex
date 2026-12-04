@@ -87,6 +87,7 @@ describe("native application menu", () => {
       expect.objectContaining({ id: applicationMenuItemIds.copy, accelerator: "CmdOrCtrl+C" }),
       expect.objectContaining({ id: applicationMenuItemIds.paste, accelerator: "CmdOrCtrl+V" }),
       expect.objectContaining({ id: applicationMenuItemIds.selectAll, accelerator: "CmdOrCtrl+A" }),
+      expect.objectContaining({ id: applicationMenuItemIds.split, accelerator: "CmdOrCtrl+E" }),
       expect.objectContaining({ id: applicationMenuItemIds.duplicate, accelerator: "CmdOrCtrl+D" }),
       expect.objectContaining({ id: applicationMenuItemIds.midiMapMode, accelerator: "Command+M" }),
       expect.objectContaining({ id: applicationMenuItemIds.loop, accelerator: "CmdOrCtrl+L" }),
@@ -101,6 +102,7 @@ describe("native application menu", () => {
     expect(windowsTemplate).toContainEqual(expect.objectContaining({ label: "Help", role: "help" }))
     const windowsEditMenu = windowsTemplate.find((item) => item.label === "Edit")
     expect(windowsEditMenu?.submenu?.[0]).toMatchObject({ id: applicationMenuItemIds.undo, accelerator: "CmdOrCtrl+Z", registerAccelerator: false })
+    expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.split)).toMatchObject({ accelerator: "CmdOrCtrl+E", registerAccelerator: false })
     expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.delete)).toMatchObject({ accelerator: "Delete", registerAccelerator: false })
     expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.copy)).toMatchObject({ accelerator: "CmdOrCtrl+C", registerAccelerator: false })
     const windowsViewMenu = windowsTemplate.find((item) => item.label === "View")
@@ -148,6 +150,7 @@ describe("native application menu", () => {
       canPaste: false,
       canSelectAll: true,
       canDuplicateSelection: true,
+      canSplitSelection: true,
       canDeleteSelection: false,
       editableFocused: false,
       signedIn: true,
@@ -163,6 +166,7 @@ describe("native application menu", () => {
     expect(fake.items.get(applicationMenuItemIds.undo)?.enabled).toBe(true)
     expect(fake.items.get(applicationMenuItemIds.redo)?.enabled).toBe(false)
     expect(fake.items.get(applicationMenuItemIds.duplicate)?.enabled).toBe(true)
+    expect(fake.items.get(applicationMenuItemIds.split)?.enabled).toBe(true)
     expect(fake.items.get(applicationMenuItemIds.delete)?.enabled).toBe(false)
     expect(fake.items.get(applicationMenuItemIds.cut)?.enabled).toBe(false)
     expect(fake.items.get(applicationMenuItemIds.copy)?.enabled).toBe(true)
@@ -223,7 +227,7 @@ describe("native application menu", () => {
       canCopy: true,
       canPaste: true,
       canSelectAll: true,
-      canDuplicateSelection: false,
+      canDuplicateSelection: false, canSplitSelection: false,
       canDeleteSelection: false,
       editableFocused: true,
       signedIn: false,
@@ -272,7 +276,7 @@ describe("native application menu", () => {
       canCopy: true,
       canPaste: false,
       canSelectAll: true,
-      canDuplicateSelection: true,
+      canDuplicateSelection: true, canSplitSelection: true,
       canDeleteSelection: false,
       editableFocused: false,
       signedIn: true,
@@ -305,7 +309,7 @@ describe("native application menu", () => {
 
     const state: DesktopApplicationMenuState = {
       ready: true, canExportArchive: false, canUndo: false, canRedo: false, canCut: false, canCopy: false,
-      canPaste: false, canSelectAll: false, canDuplicateSelection: false, canDeleteSelection: false,
+      canPaste: false, canSelectAll: false, canDuplicateSelection: false, canSplitSelection: false, canDeleteSelection: false,
       editableFocused: false, signedIn: false, metronomeEnabled: false, loopEnabled: false, gridEnabled: false,
       followEnabled: false, syncMix: false, gridDenominator: 4,
     }

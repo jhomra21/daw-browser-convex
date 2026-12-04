@@ -58,12 +58,14 @@ const toolbar: TransportControlsProps = {
     canUndo: true,
     canRedo: true,
     canDuplicateSelection: true,
+    canSplitSelection: true,
     canDeleteSelection: true,
     canCopySelection: true,
     canPasteSelection: true,
     canSelectAllClips: true,
     onDeleteSelection: record("edit:delete"),
     onDuplicateSelection: record("edit:duplicate"),
+    onSplitSelection: record("edit:split"),
     onCopySelection: record("edit:copy"),
     onPasteSelection: record("edit:paste"),
     onSelectAllClips: record("edit:select-all"),
@@ -127,6 +129,7 @@ const dispose = render(() => {
     onContinuePlayback: record("timeline:continue-playback"),
     onDelete: record("timeline:delete"),
     onDuplicate: record("timeline:duplicate"),
+    onSplit: record("timeline:split"),
     onSelectAllClips: record("timeline:select-all"),
     onCopy: () => { calls.push("timeline:copy");
 

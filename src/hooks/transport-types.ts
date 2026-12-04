@@ -81,12 +81,14 @@ export type TransportControlsProps = {
     canUndo: boolean;
     canRedo: boolean;
     canDuplicateSelection: boolean;
+    canSplitSelection: boolean;
     canDeleteSelection: boolean;
     canCopySelection: boolean;
     canPasteSelection: boolean;
     canSelectAllClips: boolean;
     onDeleteSelection: () => void;
     onDuplicateSelection: () => void;
+    onSplitSelection: () => void;
     onCopySelection: () => void;
     onPasteSelection: () => void;
     onSelectAllClips: () => void;

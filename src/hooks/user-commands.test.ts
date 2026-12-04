@@ -8,6 +8,11 @@ describe("user commands", () => {
     expect(Object.keys(userCommands).sort()).toEqual([...desktopApplicationMenuCommands].sort());
   });
 
+  test("split is a menu command so the native menu and the in-app menu run the same behavior", () => {
+    expect(desktopApplicationMenuCommands).toContain("split");
+    expect(Object.keys(userCommands)).toContain("split");
+  });
+
   test("grid denominator commands match the grid options", () => {
     const commandDenominators = desktopApplicationMenuCommands
       .filter((command) => command.startsWith("set-grid-denominator-"))

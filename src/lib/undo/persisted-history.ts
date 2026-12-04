@@ -4,7 +4,7 @@ import type { HistoryEntry, PersistedHistory } from '~/lib/undo/types'
 import { serializeJsonValue } from '~/lib/json'
 import { z } from 'zod'
 
-const PERSISTED_HISTORY_VERSION = 8 as const
+export const PERSISTED_HISTORY_VERSION = 8 as const
 const READABLE_PERSISTED_HISTORY_VERSIONS: ReadonlySet<number> = new Set([2, 3, 4, 5, 6, PERSISTED_HISTORY_VERSION])
 
 type PersistedHistoryEnvelope = {

@@ -1,7 +1,7 @@
 import type { SharedTimelineOperationKind } from '~/lib/shared-timeline-operations-api'
 import type { LocalProjectStoredValue } from '~/lib/local-project-db'
 import type { Track } from '@daw-browser/timeline-core/types'
-import type { TrackAutomationSnapshot, TrackEffectSnapshot } from '~/lib/undo/types'
+import type { HistoryEntry, TrackAutomationSnapshot, TrackEffectSnapshot } from '~/lib/undo/types'
 
 export type SharedOutboxStatus = 'pending' | 'failed' | 'dead-letter' | 'completed'
 
@@ -29,10 +29,13 @@ export type SharedOutboxEntry = {
   updatedAt: number
 }
 
-export type SharedOutboxCompletion = {
-  kind: 'tracks.ungroup'
-  tracks: Track[]
-  groupTrack: Track
-  effects: TrackEffectSnapshot
-  automation: TrackAutomationSnapshot
-}
+export type SharedOutboxCompletion =
+  | {
+      kind: 'tracks.ungroup'
+      tracks: Track[]
+      groupTrack: Track
+      effects: TrackEffectSnapshot
+      automation: TrackAutomationSnapshot
+    }
+  // The split's undo entry, without the ids of the clips the server creates; they come with the result.
+  | { kind: 'clips.split'; entry: Extract<HistoryEntry, { type: 'section-edit' }> }

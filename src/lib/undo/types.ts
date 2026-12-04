@@ -263,6 +263,7 @@ export type HistoryEntry =
           midi?: any
           timing?: ClipOffsets
           deleteOperationId?: string
+          freezeSourceClipKey?: string
         }
       }
     }

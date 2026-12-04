@@ -56,6 +56,7 @@ const dispose = render(() => {
     onContinuePlayback: record('continue-playback'),
     onDelete: record('delete'),
     onDuplicate: record('duplicate'),
+    onSplit: record('split'),
     onSelectAllClips: record('select-all'),
     onCopy: () => { calls.push('copy');
 
@@ -151,8 +152,12 @@ const scenarios = () => {
   check('follow-windows-shortcut', arrangement, { key: 'F', ctrlKey: true, shiftKey: true }, ['follow'])
   check('button-space', button, { key: ' ', code: 'Space' }, ['space'])
   check('button-duplicate', button, { key: 'd', ctrlKey: true }, ['duplicate'])
+  check('split', arrangement, { key: 'e', ctrlKey: true }, ['split'])
+  check('export-is-not-split', arrangement, { key: 'e', ctrlKey: true, shiftKey: true }, ['export'])
+  check('editable-split', input, { key: 'e', ctrlKey: true }, [])
   arrangement.setAttribute('data-timeline-keyboard-local', 'true')
   check('local-delete', arrangement, { key: 'Delete' }, [])
+  check('local-split', arrangement, { key: 'e', ctrlKey: true }, [])
   arrangement.removeAttribute('data-timeline-keyboard-local')
   const editable = document.createElement('div')
   editable.contentEditable = 'true'

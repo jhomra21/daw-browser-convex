@@ -71,6 +71,17 @@ const assertValidClipCreateResult = (
   }
 
   if (
+    operation.kind === 'clips.split'
+    && (
+      !Array.isArray(result)
+      || result.length !== operation.payload.splits.reduce((count, split) => count + split.creates.length, 0)
+      || result.some((item) => item === null)
+    )
+  ) {
+    throw new SharedTimelineOperationRejectedError('The split was rejected.')
+  }
+
+  if (
     operation.kind === 'clips.createMany'
     && (
       !Array.isArray(result)
@@ -127,6 +138,14 @@ export const buildSharedClipCreateOperation = (
 ): Extract<SharedTimelineOperation, { kind: 'clips.create' }> => ({
   kind: 'clips.create',
   payload: { ...payload, operationId: crypto.randomUUID() },
+})
+
+export const buildSharedClipSplitOperation = (
+  payload: Omit<Extract<SharedTimelineOperation, { kind: 'clips.split' }>['payload'], 'operationId'>,
+  operationId: string,
+): Extract<SharedTimelineOperation, { kind: 'clips.split' }> => ({
+  kind: 'clips.split',
+  payload: { ...payload, operationId },
 })
 
 export const buildSharedClipCreateManyOperation = (

@@ -455,7 +455,7 @@ export const persistHistoryRestoreUngroup = async (deps: Pick<Deps, "projectId">
 export const createHistoryClip = async (
   deps: Deps,
   trackId: Track["id"],
-  clip: ClipCreateSnapshot & { clipRef?: string; currentId?: string; legacyHistory?: boolean },
+  clip: ClipCreateSnapshot & { clipRef?: string; currentId?: string; legacyHistory?: boolean; freezeSourceClipKey?: string },
 ) => {
   if (isLocalHistoryProject(deps)) {
     const clipRef = clip.clipRef ?? clip.currentId;
@@ -482,6 +482,7 @@ export const createHistoryClip = async (
   const operation = buildSharedClipCreateOperation(buildClipCreatePayload({
     projectId: deps.projectId,
     trackId,
+    freezeSourceClipKey: clip.freezeSourceClipKey,
     clip: {
       ...clip,
       midi: clip.midi ? sanitizeLegacyMidiClipForCreate(clip.midi) : undefined,

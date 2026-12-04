@@ -1,6 +1,8 @@
 import { AUDIO_EFFECT_KINDS, midiClipReadSchema } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
-import type { TrackAutomationSnapshot, TrackEffectSnapshot } from '~/lib/undo/types'
+import { isHistoryEntryValue } from '~/lib/undo/history-entry-format'
+import { PERSISTED_HISTORY_VERSION } from '~/lib/undo/persisted-history'
+import type { HistoryEntry, TrackAutomationSnapshot, TrackEffectSnapshot } from '~/lib/undo/types'
 import { z } from 'zod'
 
 export const finiteNumberSchema = z.number().refine(Number.isFinite)
@@ -112,10 +114,21 @@ const trackEffectSnapshotSchema = z.object({
   arp: z.json().optional(),
 })
 
-export const sharedOutboxCompletionSchema = z.object({
+const ungroupCompletionSchema = z.object({
   kind: z.literal('tracks.ungroup'),
   tracks: z.array(z.custom<Track>((value) => timelineTrackSchema.safeParse(value).success)),
   groupTrack: z.custom<Track>((value) => timelineTrackSchema.safeParse(value).success),
   effects: z.custom<TrackEffectSnapshot>((value) => trackEffectSnapshotSchema.safeParse(value).success),
   automation: z.custom<TrackAutomationSnapshot>((value) => z.array(automationEnvelopeSchema).safeParse(value).success),
 })
+
+const splitCompletionSchema = z.object({
+  kind: z.literal('clips.split'),
+  entry: z.custom<Extract<HistoryEntry, { type: 'section-edit' }>>((value) => {
+    const json = z.json().safeParse(JSON.parse(JSON.stringify(value)))
+
+    return json.success && isHistoryEntryValue(json.data, true, PERSISTED_HISTORY_VERSION)
+  }),
+})
+
+export const sharedOutboxCompletionSchema = z.discriminatedUnion('kind', [ungroupCompletionSchema, splitCompletionSchema])

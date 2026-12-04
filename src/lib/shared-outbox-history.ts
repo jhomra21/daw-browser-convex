@@ -1,7 +1,7 @@
 import { loadHistory, saveHistory } from '~/lib/timeline-storage'
 import { buildCommittedSharedUngroupHistoryEntry, readSharedUngroupResult } from '~/lib/undo/shared-ungroup-history'
 import type { HistoryEntry } from '~/lib/undo/types'
-import type { JsonValue } from '@daw-browser/shared'
+import { assert, assertDefined, type JsonValue } from '@daw-browser/shared'
 import type { SharedOutboxCompletion } from '~/lib/shared-outbox-entry'
 import { z } from 'zod'
 
@@ -85,6 +85,13 @@ const publishHistoryUpdate = (update: SharedOutboxHistoryUpdate) => {
   return false
 }
 
+const pushCompletedHistoryEntry = (entry: { projectId: string; userId: string }, historyEntry: HistoryEntry) => {
+  if (publishHistoryUpdate({ kind: 'entry', entry: historyEntry })) return
+  const scope = { projectId: entry.projectId, userId: entry.userId }
+  const history = loadHistory(scope)
+  saveHistory(scope, { undo: [...history.undo, historyEntry].slice(-50), redo: [] })
+}
+
 export const completeUngroup = (
   entry: { projectId: string; userId: string; completion?: SharedOutboxCompletion },
   result: JsonValue,
@@ -100,10 +107,37 @@ export const completeUngroup = (
     result: committed,
   })
 
-  if (publishHistoryUpdate({ kind: 'entry', entry: historyEntry })) return
-  const scope = { projectId: entry.projectId, userId: entry.userId }
-  const history = loadHistory(scope)
-  saveHistory(scope, { undo: [...history.undo, historyEntry].slice(-50), redo: [] })
+  pushCompletedHistoryEntry(entry, historyEntry)
+}
+
+type SplitHistoryEntry = Extract<HistoryEntry, { type: 'section-edit' }>
+
+// The split's undo entry is built before the server answers; the clip ids of its halves come with the answer.
+export const stampSplitHistoryEntry = (entry: SplitHistoryEntry, clipIds: readonly string[]): SplitHistoryEntry => {
+  const remaining = [...clipIds]
+
+  const entries = entry.data.entries.map((child) => {
+    if (child.type !== 'clip-create') return child
+    const id = assertDefined(remaining.shift(), 'The split returned too few clips.')
+
+    return { ...child, data: { ...child.data, clip: { ...child.data.clip, clipRef: id, currentId: id } } }
+  })
+
+  assert(remaining.length === 0, 'The split returned too many clips.')
+
+  return { ...entry, data: { entries } }
+}
+
+// A split the caller no longer awaits: the undo entry it built is finished with the ids the server gave the halves.
+export const completeSplit = (
+  entry: { projectId: string; userId: string; completion?: SharedOutboxCompletion },
+  result: JsonValue,
+) => {
+  if (entry.completion?.kind !== 'clips.split') return
+  const ids = z.array(z.string()).safeParse(result)
+
+  if (!ids.success) throw new Error('Queued clip split was not applied.')
+  pushCompletedHistoryEntry(entry, stampSplitHistoryEntry(entry.completion.entry, ids.data))
 }
 
 const clipDeletionResultSchema = z.object({

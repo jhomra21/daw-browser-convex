@@ -3,6 +3,8 @@
 // outcome of each goes to acceptance-reports/track-freeze-local/clip-edit-paths.json.
 //
 // - a split, duplicate, paste or drag-duplicate loses its source clip     -> the item carries freezeSourceClipKey; the window is mapped
+// - a split leaves its right half outside the frozen window                -> the right half joins the window of the clip it was cut from
+// - a split of a clip with a fade-out edits the fades the track locks       -> the trim keeps the fades the clip had
 // - a clip copied from another track plays nothing on the frozen track     -> refused with the windowless message, no clip row written
 // - a section copied from a frozen track pastes without its window         -> fragments carry the key of their source clip
 // - a section copied before the track was frozen pastes onto it            -> refused: its key has no window
@@ -19,10 +21,12 @@ import { buildDuplicateClipCreateItems } from '~/lib/clip-drag-session'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { buildSectionClipFragments } from '~/lib/timeline-section-edit'
 import { createTimelineClipWriteAdapter } from '~/lib/timeline-clip-write-adapter'
-import { clearLocalTrackFreeze, listLocalTrackFreezes } from './local-track-freeze-store'
+import { clearLocalTrackFreeze, listLocalTrackFreezes, setLocalTrackFreeze } from './local-track-freeze-store'
 import { FrozenEditRefusedError } from './local-frozen-edit-guard'
 import { frozenClipLockReason } from './frozen-clip-lock'
 import { frozenMoveRefusal } from './frozen-clip-moves'
+import { commitTimelineSplit } from '~/lib/timeline-split-commit'
+import { planTimelineSplit, timelineSplitTarget } from '~/lib/timeline-split'
 import { createScenarioReport, seedFrozenProject } from './local-freeze-test-support'
 import { makeClip, makeFreeze, makeTrack } from './freeze-test-fixtures'
 
@@ -182,4 +186,61 @@ test('the clip and MIDI panels are locked for a clip on a frozen track and open 
   expect(frozenClipLockReason([keys, plain], 'd1')).toBeUndefined()
   expect(frozenClipLockReason([keys, plain], 'missing')).toBeUndefined()
   report.record('panels/locked-reason', 'locked-clip-setting')
+})
+
+test('a split on a frozen track keeps both halves in the window of the clip it was cut from', async () => {
+  const seeded = await seedFrozenProject()
+  const snapshot = await seeded.repository.loadSnapshot()
+  const keys = snapshot.tracks.find((track) => track.id === seeded.keys.id)
+
+  if (!keys) throw new Error('Seeded track is missing')
+  const tracks = [{ ...keys, clips: snapshot.clips.filter((clip) => clip.trackId === keys.id).map((clip) => ({ ...clip, buffer: null })) }]
+
+  const result = await commitTimelineSplit({
+    projectId: seeded.projectId,
+    userId: undefined,
+    plan: planTimelineSplit({ tracks, bpm: 120, canSplitClip: () => true, target: timelineSplitTarget(null, { sec: 4, trackIds: [keys.id] }) }),
+    insertLocalClip: () => undefined,
+    removeLocalClips: () => undefined,
+    commitClipTiming: () => undefined,
+    audioBufferCache: writer,
+  })
+
+  const freeze = (await listLocalTrackFreezes(seeded.projectId))[0]
+  const rows = await clipRows(seeded.projectId, seeded.keys.id)
+  const right = rows.find((row) => row.startSec === 4)
+
+  expect(rows.map((row) => [row.startSec, row.duration])).toEqual([[2, 2], [4, 2], [10, 4]])
+  expect(freeze?.clipWindowIds[seeded.clipA.historyRef]).toBe('w1')
+  expect(freeze?.clipWindowIds[right?.historyRef ?? '']).toBe('w1')
+  expect(result?.created).toHaveLength(1)
+  report.record('split/both-halves-keep-window', 'accepted')
+})
+
+test('a split of a frozen clip that has a fade-out trims it without changing the fades the track locks', async () => {
+  const seeded = await seedFrozenProject()
+  await clearLocalTrackFreeze(seeded.projectId, seeded.keys.id)
+  await seeded.repository.updateClip({ clipId: seeded.clipA.id, fades: { fadeInSec: 0, fadeOutSec: 1, fadeInCurve: 0, fadeOutCurve: 0 } })
+  await setLocalTrackFreeze(seeded.projectId, seeded.freeze)
+  const snapshot = await seeded.repository.loadSnapshot()
+  const keys = snapshot.tracks.find((track) => track.id === seeded.keys.id)
+
+  if (!keys) throw new Error('Seeded track is missing')
+  const tracks = [{ ...keys, freeze: seeded.freeze, clips: snapshot.clips.filter((clip) => clip.trackId === keys.id).map((clip) => ({ ...clip, buffer: null })) }]
+
+  await commitTimelineSplit({
+    projectId: seeded.projectId,
+    userId: undefined,
+    plan: planTimelineSplit({ tracks, bpm: 120, canSplitClip: () => true, target: timelineSplitTarget(null, { sec: 4, trackIds: [keys.id] }) }),
+    insertLocalClip: () => undefined,
+    removeLocalClips: () => undefined,
+    commitClipTiming: () => undefined,
+    audioBufferCache: writer,
+  })
+
+  const rows = await clipRows(seeded.projectId, seeded.keys.id)
+
+  expect(rows.map((row) => [row.startSec, row.duration])).toEqual([[2, 2], [4, 2], [10, 4]])
+  expect(rows.find((row) => row.id === seeded.clipA.id)?.fades?.fadeOutSec).toBe(1)
+  report.record('split/fade-out-kept-on-frozen-track', 'accepted')
 })

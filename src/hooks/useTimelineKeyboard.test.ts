@@ -88,6 +88,7 @@ test("routes only the exact browser chord and preserves editable-target exclusio
       onContinuePlayback: () => {},
       onDelete: () => {},
       onDuplicate: () => {},
+      onSplit: () => {},
       onSelectAllClips: () => {},
       onCopy: () => false,
       onPaste: () => false,
@@ -181,6 +182,7 @@ test("Shift+Space continues playback from where it stopped and plain Space keeps
       onContinuePlayback: () => { calls.push("continue"); },
       onDelete: noop,
       onDuplicate: noop,
+      onSplit: noop,
       onSelectAllClips: noop,
       onCopy: () => false,
       onPaste: () => false,
@@ -220,4 +222,64 @@ test("lists Shift+Space as continuing playback from where it stopped", () => {
   const shortcut = timelineKeyboardShortcutsForPlatform(false).find((entry) => entry.keys === "Shift + Space");
 
   expect(shortcut?.label).toBe("Continue playback from where it stopped");
+});
+
+test("Ctrl/Cmd+E routes to split, is ignored in text fields, and leaves Cmd+Shift+E to export", () => {
+  const previousElement = globalThis.Element;
+  const previousHTMLElement = globalThis.HTMLElement;
+  Reflect.set(globalThis, "Element", TestElement);
+  Reflect.set(globalThis, "HTMLElement", TestElement);
+
+  const calls: string[] = [];
+  const noop = () => {};
+
+  try {
+    const onKeyDown = createTimelineKeyboardHandler({
+      enabled: () => true,
+      onSpace: noop,
+      onContinuePlayback: noop,
+      onDelete: noop,
+      onDuplicate: noop,
+      onSplit: () => { calls.push("split"); },
+      onSelectAllClips: noop,
+      onCopy: () => false,
+      onPaste: () => false,
+      onAddAudioTrack: noop,
+      onAddReturnTrack: noop,
+      onAddGroupTrack: noop,
+      onGroupSelectedTracks: noop,
+      onUngroupSelectedTrack: noop,
+      onAddInstrumentTrack: noop,
+      onOpenExport: () => { calls.push("export"); },
+      onFreezeTrack: noop,
+      onToggleFollow: noop,
+      onToggleLoop: noop,
+      onLocateStart: noop,
+      onLocateEnd: noop,
+      onNudgeClips: () => false,
+      onNavigateClips: () => false,
+      executeExtensionShortcut: () => false,
+      onUndo: noop,
+      onRedo: noop,
+    });
+
+    const ctrlE = createKeyboardEvent(new TestElement("DIV"), { key: "e", ctrlKey: true });
+    onKeyDown(ctrlE);
+    expect(ctrlE.defaultPrevented).toBeTrue();
+    onKeyDown(createKeyboardEvent(new TestElement("DIV"), { key: "E", ctrlKey: true }));
+    onKeyDown(createKeyboardEvent(new TestElement("INPUT"), { key: "e", ctrlKey: true }));
+    onKeyDown(createKeyboardEvent(new TestElement("DIV"), { key: "e" }));
+    onKeyDown(createKeyboardEvent(new TestElement("DIV"), { key: "e", ctrlKey: true, shiftKey: true }));
+
+    expect(calls).toEqual(["split", "split", "export"]);
+  } finally {
+    Reflect.set(globalThis, "Element", previousElement);
+    Reflect.set(globalThis, "HTMLElement", previousHTMLElement);
+  }
+});
+
+test("lists Ctrl/Cmd+E as splitting at the insert marker or the time selection", () => {
+  const shortcut = timelineKeyboardShortcutsForPlatform(false).find((entry) => entry.keys === "Ctrl/Cmd + E");
+
+  expect(shortcut?.label).toBe("Split clips at the insert marker or time selection");
 });

@@ -32,6 +32,14 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
         </MenubarItem>
         <MenubarItem
           class={nativeMenuItemClass}
+          disabled={!edit().canSplitSelection}
+          onSelect={edit().onSplitSelection}
+        >
+          <span>Split</span>
+          <MenubarShortcut>Ctrl/Cmd + E</MenubarShortcut>
+        </MenubarItem>
+        <MenubarItem
+          class={nativeMenuItemClass}
           onSelect={edit().onDuplicateSelection}
         >
           <span>Duplicate</span>

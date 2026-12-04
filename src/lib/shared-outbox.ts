@@ -20,7 +20,7 @@ import { sharedOutboxCompletionSchema } from '~/lib/shared-outbox-completion-sch
 import type { SharedOutboxCompletion, SharedOutboxEntry, SharedOutboxKind } from '~/lib/shared-outbox-entry'
 import { ResumableAudioUploadHttpError } from './resumable-audio-uploader'
 import { removeLocalRetryFile } from '~/lib/local-assets'
-import { completeUngroup, attachQueuedClipDeletionRecoveries } from '~/lib/shared-outbox-history'
+import { completeSplit, completeUngroup, attachQueuedClipDeletionRecoveries } from '~/lib/shared-outbox-history'
 import { uploadedAudioClipPayloadSchema, readUploadedAudioClipPayload, uploadSharedAudioClipAsset } from '~/lib/shared-outbox-uploaded-audio'
 import { wakeSettlementObservers } from '~/lib/shared-outbox-settlement'
 
@@ -828,7 +828,11 @@ const drainSharedOutbox = async (
       if (!heartbeat.isOwned() || !await renewClaim(projectId, entry)) break
       const completionOwner = entry.id === callerCompletionOperationId ? 'caller' : 'background'
 
-      if (completionOwner === 'background') completeUngroup(entry, result)
+      if (completionOwner === 'background') {
+        completeUngroup(entry, result)
+        completeSplit(entry, result)
+      }
+
       attachQueuedClipDeletionRecoveries(entry, result)
       await completeClaimedEntry(projectId, entry, result, completionOwner)
       results.set(entry.id, result)

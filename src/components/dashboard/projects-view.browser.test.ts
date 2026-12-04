@@ -91,6 +91,7 @@ window.projectFixture = {
         canManageSharing: false,
         projects: config.projects,
         onOpenProject: (projectId) => calls.opened.push(projectId),
+        onRestoreCloudBackup: () => calls.opened.push('restore'),
         onCreateProject: () => {},
         onDeleteProject: () => {},
         onRenameProject: () => {},
@@ -466,6 +467,43 @@ test('the project list names each kind of project instead of printing the stored
 
     expect(text).toContain('Cloud project')
     expect(text).not.toContain('local-only')
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('a backup shell with no local entry is listed as a Cloud backup that can be restored; one held locally is listed once under its local label', async () => {
+  const directory = `${evidenceDirectory}/backup-shell`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-backup-shell-${crypto.randomUUID()}`)
+
+  const read = async <Schema extends z.ZodType>(schema: Schema, script: string) => (
+    schema.parse(JSON.parse(await run('eval', `(async () => JSON.stringify(await ${script}))()`).then((text) => JSON.parse(text))))
+  )
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.mountCurrent({ signedIn: true, projects: [
+      { projectId: 'project:current', name: 'Held here', mode: 'backup' },
+      { projectId: 'project:other-device', name: 'From laptop' },
+    ] })`)
+
+    const rows = await read(z.object({ held: z.number(), shell: z.number(), cloudBackup: z.number(), localBackup: z.number() }), `({
+      held: document.body.innerText.split('Held here').length - 1,
+      shell: document.body.innerText.split('From laptop').length - 1,
+      cloudBackup: document.body.innerText.split('Cloud backup').length - 1,
+      localBackup: document.body.innerText.split('Local · cloud backup').length - 1,
+    })`)
+
+    expect(rows).toEqual({ held: 2, shell: 1, cloudBackup: 1, localBackup: 2 })
+    expect(await run('eval', `${buttonNamed('Restore cloud backup')} === undefined`)).toContain('true')
+
+    await run('eval', `projectFixture.mountCurrent({ signedIn: true, projects: [{ projectId: 'project:current', name: 'From laptop' }] })`)
+    expect(await run('eval', `${buttonNamed('Restore cloud backup')}?.disabled`)).toContain('false')
+    await run('eval', `${buttonNamed('Restore cloud backup')}?.click()`)
+    expect(await read(z.object({ opened: z.array(z.string()) }), 'projectFixture.counts()')).toEqual({ opened: ['restore'] })
   } finally {
     await run('close').catch(() => '')
   }

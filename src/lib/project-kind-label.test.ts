@@ -37,6 +37,13 @@ test('a local project that is moving or whose move was interrupted', () => {
   expect(projectKindLabel({ local: true, mode: 'backup', move: 'moving' }).label).toBe('Moving to cloud...')
 })
 
+test('a cloud backup of a local project from another device', () => {
+  expect(projectKindLabel({ local: false, cloudBackupOnly: true })).toEqual({
+    label: 'Cloud backup',
+    help: 'A private backup of a local project from another device. Open it and restore it to work on it here.',
+  })
+})
+
 test('the raw mode strings never reach the screen', () => {
   const shown = [
     projectKindLabel({ local: true, mode: 'local-only' }),

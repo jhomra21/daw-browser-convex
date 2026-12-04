@@ -75,14 +75,14 @@ test('a UI edit persists to the metadata row and the control snapshot sees it as
   const after = await (async () => {
     for (let attempt = 0; attempt < 200; attempt += 1) {
       const current = await service.snapshot({ projectId: project.id })
-      if (current.project.timeSignatureNumerator === 6) return current
+      if (current.project.timeSignature.numerator === 6) return current
       await Bun.sleep(5)
     }
 
     throw new Error('The edit never reached the control snapshot.')
   })()
 
-  expect(after.project.timeSignatureDenominator).toBe(8)
+  expect(after.project.timeSignature).toEqual({ numerator: 6, denominator: 8 })
   expect(after.project.revision).toBe(before.project.revision + 1)
 })
 

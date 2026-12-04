@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
 import type { Track } from '@daw-browser/timeline-core/types'
 import Timeline from '~/components/Timeline'
+import { DEFAULT_TIME_SIGNATURE } from '~/lib/musical-time-format'
 import { createPlaybackSnapshotCompiler } from '~/components/timeline/create-playback-snapshot-compiler'
 import { AppPreferencesProvider } from '~/context/app-preferences'
 import { MidiAccessProvider } from '~/context/midi-access'
@@ -111,6 +112,7 @@ const run = async () => {
       fullView: { data: undefined },
       renderTracks: () => tracks,
       bpm: () => 120,
+      timeSignature: () => DEFAULT_TIME_SIGNATURE,
       sidechainRoutes: () => [],
       masterVolume: { volume },
       effectsExportSnapshot: () => undefined,

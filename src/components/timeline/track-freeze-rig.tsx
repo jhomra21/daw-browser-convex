@@ -6,6 +6,7 @@ import { ColorModeProvider } from '@kobalte/core/color-mode'
 import { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { Track } from '@daw-browser/timeline-core/types'
+import { DEFAULT_TIME_SIGNATURE } from '~/lib/musical-time-format'
 import { createPlaybackSnapshotCompiler } from '~/components/timeline/create-playback-snapshot-compiler'
 import { AppPreferencesProvider } from '~/context/app-preferences'
 import { MidiAccessProvider } from '~/context/midi-access'
@@ -217,7 +218,7 @@ export const playScenario = async (input: { projectId: string; tracks: () => Tra
   let revision = 0
 
   const compile = createPlaybackSnapshotCompiler({
-    projectId: () => input.projectId, userId: () => '', fullView: { data: undefined }, renderTracks: input.tracks, bpm: input.bpm,
+    projectId: () => input.projectId, userId: () => '', fullView: { data: undefined }, renderTracks: input.tracks, bpm: input.bpm, timeSignature: () => DEFAULT_TIME_SIGNATURE,
     sidechainRoutes: () => [], masterVolume: { volume }, effectsExportSnapshot: () => undefined, processorEdits: { sequence: () => 0 },
     localExternalProcessors: createLocalExternalProcessorCache(), browserSession: true, playbackRevision: () => ++revision, heldValues: () => new Map(),
     frozenStretch: input.prewarm,

@@ -281,6 +281,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     bpm,
     setBpm,
     clampBpm,
+    timeSignature,
+    setTimeSignature,
     gridEnabled,
     setGridEnabled,
     gridDenominator,
@@ -468,10 +470,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   );
 
   const nativePlaybackInputs = createMemo(() => pickNativePlaybackInputs({
-    timeSignature: {
-      numerator: fullView.data?.project.timeSignatureNumerator ?? 4,
-      denominator: fullView.data?.project.timeSignatureDenominator ?? 4,
-    },
+    timeSignature: timeSignature(),
     automationEnvelopes: fullView.data?.automationEnvelopes,
     masterVolume: masterVolume.volume(),
     automation: getPlaybackAutomationPatches(),
@@ -490,6 +489,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     fullView,
     renderTracks,
     bpm,
+    timeSignature,
     sidechainRoutes,
     masterVolume,
     effectsExportSnapshot,
@@ -515,10 +515,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       ?? new AudioBuffer({ numberOfChannels: channels, length: frames, sampleRate })
     ),
     getBpm: bpm,
-    getTimeSignature: () => ({
-      numerator: fullView.data?.project.timeSignatureNumerator ?? 4,
-      denominator: fullView.data?.project.timeSignatureDenominator ?? 4,
-    }),
+    getTimeSignature: timeSignature,
     getMasterVolume: () => masterVolume.volume(),
     getProjectId: projectId,
     getUserId: userId,
@@ -1731,7 +1728,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, notify, showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     runtime: requiresNativeAudio ? "desktop" : "browser",
     manualVstOverrideActive: (trackId) => automation.heldExternalLaneTrackIds().has(trackId),
-    timeSignature: () => ({ numerator: fullView.data?.project.timeSignatureNumerator ?? 4, denominator: fullView.data?.project.timeSignatureDenominator ?? 4 }),
+    timeSignature,
   });
 
   useTimelineKeyboard({

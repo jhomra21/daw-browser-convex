@@ -8,7 +8,7 @@ import {
   type JsonValue,
   type ProjectManifestPluginArtifact,
 } from '@daw-browser/shared'
-import { notifyLocalProjectChanged } from '~/lib/local-project-changes'
+import { notifyLocalProjectChanged, notifyLocalProjectStateChanged } from '~/lib/local-project-changes'
 import { withLocalProjectAssetLock, withLocalStorageRootLock } from '~/lib/local-project-asset-lock'
 import {
   deleteLocalProjectAssetFiles,
@@ -629,6 +629,36 @@ export const renameLocalProject = async (
   notifyLocalProjectChanged(projectId)
 
   return next
+}
+
+export const loadLocalProjectTimeSignature = async (
+  projectId: string,
+): Promise<LocalControlProjectMetadata['timeSignature'] | undefined> => {
+  const row = await (await openLocalProjectDb(projectId)).get('projectState', LOCAL_CONTROL_PROJECT_METADATA_KEY)
+
+  return row === undefined ? undefined : readControlProjectMetadata(row.value)?.timeSignature
+}
+
+// The control snapshot digest covers the signature, so its next read counts this edit as a new revision, as it does for tempo.
+export const setLocalProjectTimeSignature = async (
+  projectId: string,
+  timeSignature: LocalControlProjectMetadata['timeSignature'],
+): Promise<void> => {
+  if (!isCanonicalLocalControlTimeSignature(timeSignature)) throw new Error('The time signature is not supported.')
+  const project = await getLocalProject(projectId)
+
+  if (!project) throw new Error('The local project does not exist.')
+  const metadata = await ensureControlProjectMetadata(project)
+
+  if (!metadata) throw new Error('The local project metadata is unreadable.')
+  const projectDb = await openLocalProjectDb(projectId)
+
+  await projectDb.put('projectState', {
+    key: LOCAL_CONTROL_PROJECT_METADATA_KEY,
+    value: { ...metadata, timeSignature: { numerator: timeSignature.numerator, denominator: timeSignature.denominator } },
+    updatedAt: now(),
+  })
+  notifyLocalProjectStateChanged(projectId)
 }
 
 export const setLocalProjectMode = async (

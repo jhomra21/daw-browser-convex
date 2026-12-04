@@ -1,5 +1,27 @@
 import { expect, test } from 'bun:test'
-import { normalizeDefaultSampleCatalogItem, readAudioSourceMetadata } from './useProjectSamples'
+import { buildProjectSampleInventory, normalizeDefaultSampleCatalogItem, readAudioSourceMetadata } from './useProjectSamples'
+
+const cloudRow = (assetKey: string, sourceKind: string) => ({
+  assetKey,
+  sourceKind,
+  url: `/api/samples/project-1/${assetKey}`,
+  name: assetKey,
+  duration: 5.8,
+  sampleRate: 48_000,
+  channelCount: 2,
+  ownerUserId: 'user-1',
+  createdAt: 1,
+})
+
+test('cloud sample inventory leaves a Track Freeze render out of the sample list without failing', () => {
+  const inventory = buildProjectSampleInventory([cloudRow('kick', 'upload'), cloudRow('freeze-render', 'freeze')])
+
+  expect(inventory.map((item) => item.assetKey)).toEqual(['kick'])
+})
+
+test('cloud sample inventory still rejects a malformed non-freeze row', () => {
+  expect(() => buildProjectSampleInventory([cloudRow('bad', 'mystery')])).toThrow('Invalid sample inventory row')
+})
 
 test('local sample inventory preserves authoritative mono channel metadata', () => {
   expect(readAudioSourceMetadata({

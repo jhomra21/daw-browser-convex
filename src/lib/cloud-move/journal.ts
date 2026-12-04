@@ -6,8 +6,8 @@ const STATE_KEY = `${PREFIX}state`
 const DONE_KEY = `${PREFIX}done`
 const MAP_PREFIX = `${PREFIX}map:`
 
-/** Entities the move creates under cloud ids. Assets are mapped by the backup rows (`cloud-id:asset:`), which a backup may keep. */
-export type CloudMoveMappedKind = 'track' | 'clip'
+/** Entities the move creates under cloud ids. Never stored as `cloud-id:` rows: those belong to backups and name the backup's cloud project. */
+export type CloudMoveMappedKind = 'track' | 'clip' | 'asset'
 
 export type CloudMoveState = {
   cloudProjectId: string

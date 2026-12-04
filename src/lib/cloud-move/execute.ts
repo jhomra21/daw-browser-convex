@@ -1,6 +1,5 @@
 import { projectSnapshotSchemaV2 } from '@daw-browser/control'
 import { convexApi, type convexClient } from '~/lib/convex'
-import { assetCloudIdMappingRows, readCloudIdsByLocalId } from '~/lib/local-cloud-id-map'
 import { readLocalAssetBytes } from '~/lib/local-assets'
 import { createLocalControlService } from '~/lib/local-control/local-control-service'
 import { exportLocalProjectRows, openLocalProjectDb, type LocalProjectAssetRow } from '~/lib/local-project-db'
@@ -10,6 +9,7 @@ import {
   cloudMoveDoneRow,
   cloudMoveMapRow,
   cloudMoveStateRow,
+  type CloudMoveMappedKind,
   readCloudMoveMap,
   readCloudMoveState,
   unfinishedCloudMoveKeys,
@@ -73,7 +73,7 @@ export const runCloudMove = async (input: {
   const ids = {
     tracks: readCloudMoveMap(rows.syncState, 'track'),
     clips: readCloudMoveMap(rows.syncState, 'clip'),
-    assets: readCloudIdsByLocalId(rows.syncState, 'asset'),
+    assets: readCloudMoveMap(rows.syncState, 'asset'),
   }
 
   await db.put('syncState', cloudMoveStateRow(state, Date.now()))
@@ -87,6 +87,11 @@ export const runCloudMove = async (input: {
       .then((snapshot) => new Set(snapshot.assets.map((asset) => asset.id)))
 
     return (await cloudAssetIds).has(assetKey)
+  }
+
+  const mapped = async (kind: CloudMoveMappedKind, localId: string, cloudId: string) => {
+    ({ track: ids.tracks, clip: ids.clips, asset: ids.assets })[kind].set(localId, cloudId)
+    await db.put('syncState', cloudMoveMapRow(kind, { localId, cloudId }, Date.now()))
   }
 
   const uploadAsset = async (step: CloudMoveStep) => {
@@ -103,14 +108,9 @@ export const runCloudMove = async (input: {
     if (bytes.status !== 'ready') throw new Error(`The audio file of ${asset.name} cannot be read.`)
     const { assetKey } = await input.upload({ projectId: cloudProjectId, idempotencyKey: step.operationId, asset, file: bytes.file })
 
-    ids.assets.set(assetId, assetKey)
-    await Promise.all(assetCloudIdMappingRows([{ localId: assetId, cloudId: assetKey }]).map((row) => db.put('syncState', row)))
+    await mapped('asset', assetId, assetKey)
   }
 
-  const mapped = async (kind: 'track' | 'clip', localId: string, cloudId: string) => {
-    (kind === 'track' ? ids.tracks : ids.clips).set(localId, cloudId)
-    await db.put('syncState', cloudMoveMapRow(kind, { localId, cloudId }, Date.now()))
-  }
 
   const context = { convex, name: state.name, local, cloudProjectId, ids, steps, mapped, uploadAsset }
   const last = steps.reduce((phase, step) => Math.max(phase, step.phase), 0)

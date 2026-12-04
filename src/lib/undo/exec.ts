@@ -275,6 +275,7 @@ async function applyTrackUngroupEntry(entry: Extract<HistoryEntry, { type: 'trac
         name: groupSnapshot.name,
         index: groupSnapshot.index,
         volume: groupSnapshot.volume,
+        pan: groupSnapshot.pan,
         muted: groupSnapshot.muted,
         soloed: groupSnapshot.soloed,
         kind: groupSnapshot.kind,

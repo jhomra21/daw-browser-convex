@@ -201,7 +201,7 @@ test('a backup carries the record and the freeze asset, and a restored project k
   expect(await listLocalTrackFreezes(restoredId)).toEqual([seeded.freeze])
   const db = await openLocalProjectDb(restoredId)
   expect((await db.get('assets', seeded.asset.id))?.sourceKind).toBe('freeze')
-  const restoredTrack = await db.get('entities', `track:${seeded.keys.id}`)
+  const restoredTrack = await db.get('entities', ['track', seeded.keys.id])
   expect(restoredTrack?.value).toMatchObject({ pan: 0.4 })
   expect(await attempt(() => deleteLocalAsset(restoredId, seeded.asset.id))).toBe('asset-referenced')
   report.record('backup/round-trip', 'identical')

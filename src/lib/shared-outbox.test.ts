@@ -187,6 +187,7 @@ test('sanitizes legacy queued MIDI through the strict endpoint and continues wit
   expect(requests.map((request) => request.url)).toEqual([
     `/api/projects/${encodeURIComponent(projectId)}/timeline/operations`,
     `/api/projects/${encodeURIComponent(projectId)}/timeline/operations`,
+    `/api/projects/${encodeURIComponent(projectId)}/timeline/operations`,
   ])
   expect(requests[0]?.operation).toMatchObject({
     kind: 'clips.create',

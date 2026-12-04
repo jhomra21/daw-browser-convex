@@ -16,6 +16,7 @@ export type TimelineTrackRow = {
   name: string
   index: number
   volume: number
+  pan?: number
   muted: boolean
   soloed: boolean
   kind: TrackKind
@@ -70,6 +71,7 @@ export type CreateTrackInput = {
   name?: string
   index?: number
   volume?: number
+  pan?: number
   muted?: boolean
   soloed?: boolean
   kind?: TrackKind
@@ -145,6 +147,7 @@ export type UpdateTrackInput = {
   name?: string
   index?: number
   volume?: number
+  pan?: number
   muted?: boolean
   soloed?: boolean
   outputTargetId?: TimelineTrackId | null

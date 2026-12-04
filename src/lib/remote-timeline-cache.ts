@@ -61,6 +61,7 @@ const toTrackRow = (track: FullTimelineView['tracks'][number], index: number, up
     name: track.name,
     index: track.index ?? index,
     volume: track.volume,
+    pan: track.pan ?? 0,
     muted: track.muted ?? false,
     soloed: track.soloed ?? false,
     kind: normalizeTrackKind(track.kind),

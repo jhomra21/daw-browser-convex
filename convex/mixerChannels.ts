@@ -11,6 +11,7 @@ export type MixerSend = {
 
 export type MergedTrackDoc = Doc<"tracks"> & {
   volume: number;
+  pan?: number;
   muted?: boolean;
   soloed?: boolean;
   lockedBy?: string;
@@ -26,6 +27,7 @@ export type MergedTrackDocWithMixerChannel = MergedTrackDoc & {
 
 type MixerChannelState = {
   volume: number;
+  pan?: number;
   muted?: boolean;
   soloed?: boolean;
   lockedBy?: string;
@@ -85,6 +87,7 @@ function buildMixerChannelStateRecord(fields: MixerChannelStateOverrides = {}, n
 
   return {
     volume,
+    pan: fields.pan,
     muted: fields.muted,
     soloed: fields.soloed,
     lockedBy: lockState.lockedBy,
@@ -167,6 +170,7 @@ function mergeTrackWithMixerState(
   const merged = {
     ...track,
     volume: definedChannel.volume,
+    pan: definedChannel.pan ?? 0,
     muted: definedChannel.muted,
     soloed: definedChannel.soloed,
     lockedBy: lockState.lockedBy,

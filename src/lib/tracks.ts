@@ -5,7 +5,7 @@ import {
 } from '~/lib/shared-timeline-operations-api'
 import { buildTrackCreateHistoryEntry } from '~/lib/undo/builders'
 import type { HistoryEntry } from '~/lib/undo/types'
-import { isJsonString, trackCreationCollapsed } from '@daw-browser/shared'
+import { isJsonString, normalizeMixerPan, trackCreationCollapsed } from '@daw-browser/shared'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
 
 type CreateLocalTrackOptions = {
@@ -19,6 +19,7 @@ type CreateLocalTrackOptions = {
   collapsed?: boolean
   color?: string
   volume?: number
+  pan?: number
   muted?: boolean
   soloed?: boolean
   lockedBy?: string | null
@@ -54,6 +55,7 @@ export function createLocalTrack(options: CreateLocalTrackOptions): Track {
     historyRef: options.historyRef ?? options.id,
     name: options.name ?? `Track ${options.index + 1}`,
     volume: Number.isFinite(volume) ? volume : 0.8,
+    pan: options.pan === undefined ? 0 : normalizeMixerPan(options.pan),
     clips: options.clips ?? [],
     muted: options.muted ?? false,
     soloed: options.soloed ?? false,
@@ -87,6 +89,7 @@ function ensureLocalTrack(options: EnsureLocalTrackOptions): Track {
     collapsed: options.collapsed,
     color: options.color,
     volume: options.volume,
+    pan: options.pan,
     muted: options.muted,
     soloed: options.soloed,
     lockedBy: options.lockedBy,

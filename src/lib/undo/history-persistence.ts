@@ -34,7 +34,7 @@ import { localEffectRowId, restoreLocalTrackEffectChain, setLocalEffect, setLoca
 import { deleteLocalAutomationEnvelope, setLocalAutomationEnvelope } from "~/lib/local-automation";
 import { buildSharedClipCreateOperation, buildSharedTrackCreateOperation, isAppliedSharedTimelineOperationResult, publishSharedTimelineOperation, type SharedTimelineOperation } from "~/lib/shared-timeline-operations-api";
 import { createLocalTimelineRepository } from "~/lib/timeline-repository/local-timeline-repository";
-import { buildTrackCreateMutationInput, buildTrackDeleteMutationInput, buildTrackMixMutationInput, buildTrackVolumeMutationInput } from "~/lib/track-mutation-args";
+import { buildTrackCreateMutationInput, buildTrackDeleteMutationInput, buildTrackMixMutationInput, buildTrackPanMutationInput, buildTrackVolumeMutationInput } from "~/lib/track-mutation-args";
 import { buildTrackRoutingMutationInput } from "~/lib/track-routing-state";
 import type { LocalMixPatch } from "~/lib/timeline-storage";
 import type { Track, TrackRouting } from "@daw-browser/timeline-core/types";
@@ -149,6 +149,7 @@ export const createHistoryTrack = async (
     index: number;
     name?: string;
     volume?: number;
+    pan?: number;
     muted?: boolean;
     soloed?: boolean;
     kind?: Track["kind"];
@@ -166,6 +167,7 @@ export const createHistoryTrack = async (
       name: track.name,
       index: track.index,
       volume: track.volume,
+      pan: track.pan,
       muted: track.muted,
       soloed: track.soloed,
       kind: track.kind,
@@ -201,6 +203,10 @@ export const createHistoryTrack = async (
 
   const result = await publishSharedTimelineOperation(deps.projectId, operation);
   assert(isJsonString(result), "Failed to create history track");
+
+  if (track.pan !== undefined) {
+    await persistHistoryTrackPan(deps, result, track.pan);
+  }
 
   return { trackId: result, index };
 };
@@ -299,6 +305,7 @@ type RestoreUngroupInput = {
     name: string
     index: number
     volume: number
+    pan?: number
     muted?: boolean
     soloed?: boolean
     kind?: Track["kind"]
@@ -386,6 +393,7 @@ export const persistHistoryRestoreUngroup = async (deps: Pick<Deps, "projectId">
         name: input.group.name,
         index: input.group.index,
         volume: input.group.volume,
+        pan: input.group.pan,
         muted: input.group.muted ?? false,
         soloed: input.group.soloed ?? false,
         kind: input.group.kind ?? "audio",
@@ -421,6 +429,7 @@ export const persistHistoryRestoreUngroup = async (deps: Pick<Deps, "projectId">
           collapsed: input.group.collapsed,
           color: input.group.color,
           volume: input.group.volume,
+          pan: input.group.pan,
           muted: input.group.muted,
           soloed: input.group.soloed,
           outputTargetId: input.group.routing.outputTargetId,
@@ -1009,6 +1018,23 @@ export const persistHistoryTrackVolume = async (
       buildTrackVolumeMutationInput({ trackId, volume }),
     );
   }
+};
+
+export const persistHistoryTrackPan = async (
+  deps: Deps,
+  trackId: Track["id"],
+  pan: number,
+) => {
+  if (isLocalHistoryProject(deps)) {
+    await createLocalTimelineRepository(deps.projectId).updateTrack({ trackId, pan });
+
+    return;
+  }
+
+  await deps.convexClient.mutation(
+    deps.convexApi.tracks.serverSetPan,
+    buildTrackPanMutationInput({ trackId, pan }),
+  );
 };
 
 export const persistHistoryTrackMix = async (

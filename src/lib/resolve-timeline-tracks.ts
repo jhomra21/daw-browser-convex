@@ -30,6 +30,7 @@ export type TimelineViewTrackLike<TTrackId extends string = Track['id']> = {
   _id: TTrackId
   name?: string
   index: number
+  pan?: number
   kind?: string
   groupId?: TTrackId
   collapsed?: boolean
@@ -444,6 +445,7 @@ export function resolveTimelineTracks(options: ResolveTimelineTracksOptions): Ru
         namesByHistoryRef: options.client.tracks.namesByHistoryRef,
       }),
       volume: serverVolume ?? localTrackRow?.volume ?? 0.8,
+      pan: trackRow.pan ?? localTrackRow?.pan ?? 0,
       clips: [],
       muted: trackRow.muted ?? false,
       soloed: trackRow.soloed ?? false,

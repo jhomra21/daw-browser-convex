@@ -4,7 +4,7 @@ import {
   type LocalProjectEntityRow,
   type LocalProjectStoredValue,
 } from '~/lib/local-project-db'
-import { audioWarpEqual, canonicalTrackCreation, createLocalClipId, createLocalTrackId, hasTrackGroupCycle, hasValidReturnTrackPartition, isLocalProjectAssetKey, isSidechainCapableKind, midiClipEquals, normalizeAudioWarp, normalizeLegacyMidiClip, normalizeMidiClip, normalizeTrackRouting, sanitizeAudioSourceKind, bestEffort } from '@daw-browser/shared'
+import { audioWarpEqual, canonicalTrackCreation, createLocalClipId, createLocalTrackId, hasTrackGroupCycle, hasValidReturnTrackPartition, isLocalProjectAssetKey, isSidechainCapableKind, midiClipEquals, normalizeAudioWarp, normalizeLegacyMidiClip, normalizeMidiClip, normalizeMixerPan, normalizeTrackRouting, sanitizeAudioSourceKind, bestEffort } from '@daw-browser/shared'
 import { notifyLocalProjectChanged } from '~/lib/local-project-changes'
 import { flushRegisteredLocalProjectWrites } from '~/lib/local-project-write-flushers'
 import {
@@ -75,6 +75,7 @@ const isTrackRow = (value: LocalProjectStoredValue): value is TimelineTrackRow =
     && Number.isFinite(value.index)
     && isStoredNumber(value.volume)
     && Number.isFinite(value.volume)
+    && (value.pan === undefined || (isStoredNumber(value.pan) && Number.isFinite(value.pan) && value.pan >= -1 && value.pan <= 1))
     && isStoredBoolean(value.muted)
     && isStoredBoolean(value.soloed)
     && (value.kind === 'audio' || value.kind === 'instrument')
@@ -185,6 +186,7 @@ const trackPersistenceFieldsEqual = (left: TimelineTrackRow, right: TimelineTrac
   left.name === right.name
   &&
   left.volume === right.volume
+  && (left.pan ?? 0) === (right.pan ?? 0)
   && left.muted === right.muted
   && left.soloed === right.soloed
   && left.groupId === right.groupId
@@ -523,6 +525,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
       name: input.name,
       index: creation.creationIndex,
       volume: input.volume,
+      pan: input.pan === undefined ? undefined : normalizeMixerPan(input.pan),
       muted: input.muted,
       soloed: input.soloed,
       kind: input.kind,
@@ -657,6 +660,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
       ...row.value,
       name: input.name?.trim() || row.value.name,
       volume: input.volume ?? row.value.volume,
+      pan: input.pan === undefined ? row.value.pan : normalizeMixerPan(input.pan),
       index: input.index ?? row.value.index,
       muted: input.muted ?? row.value.muted,
       soloed: input.soloed ?? row.value.soloed,

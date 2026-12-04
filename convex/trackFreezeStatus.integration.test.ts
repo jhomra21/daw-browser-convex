@@ -124,19 +124,28 @@ test("a collaborator's change to a locked input or a clip shows in the next stat
 test('setPan clamps values, rejects non-finite input, no-ops unchanged values, and permits editors on frozen tracks', async () => {
   const world = await setup()
 
+  await world.user.mutation(api.tracks.setPan, { trackId: world.track, pan: -4 })
+  expect(await world.t.run(async (ctx) => (
+    (await ctx.db.query('mixerChannels').first())?.pan
+  ))).toBe(-1)
+
   await world.editorUser.mutation(api.tracks.serverSetPan, { trackId: String(world.track), pan: 4 })
   expect(await world.t.run(async (ctx) => (
     (await ctx.db.query('mixerChannels').first())?.pan
   ))).toBe(1)
 
   await world.editorUser.mutation(api.tracks.serverSetPan, { trackId: String(world.track), pan: 0.3 })
+
   const beforeNoop = await world.t.run(async (ctx) => (
-    (await ctx.db.query('mixerChannels').first())?._id
+    (await ctx.db.query('projects').first())?.revision
   ))
+
   await world.editorUser.mutation(api.tracks.serverSetPan, { trackId: String(world.track), pan: 0.3 })
+
   const afterNoop = await world.t.run(async (ctx) => (
-    (await ctx.db.query('mixerChannels').first())?._id
+    (await ctx.db.query('projects').first())?.revision
   ))
+
   expect(afterNoop).toBe(beforeNoop)
 
   await expect(world.editorUser.mutation(api.tracks.serverSetPan, {

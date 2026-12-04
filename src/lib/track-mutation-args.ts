@@ -40,6 +40,16 @@ export function buildTrackVolumeMutationInput(input: {
   }
 }
 
+export function buildTrackPanMutationInput(input: {
+  trackId: TrackId
+  pan: number
+}): FunctionArgs<typeof convexApi.tracks.serverSetPan> {
+  return {
+    trackId: toCloudTrackId(input.trackId),
+    pan: input.pan,
+  }
+}
+
 export function buildTrackMixMutationInput(input: {
   trackId: TrackId
   muted?: boolean

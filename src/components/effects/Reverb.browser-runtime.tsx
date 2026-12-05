@@ -109,6 +109,24 @@ const run = async () => {
   key(slider('Dry/Wet'), 'ArrowUp')
   scenarios['an-automatable-knob-reports-a-manual-override'] = lastChange()?.wet === 0.26 && overrides.join() === 'reverb.decaySec,reverb.wet'
 
+  // Typed entry keeps the same device knob focused for the next keyboard step; Escape discards without blurring it.
+  const decayKnob = slider('Decay')
+  decayKnob?.focus()
+  key(decayKnob, '3')
+  key(decayKnob, 'Enter')
+  await settle()
+  key(decayKnob, 'ArrowUp')
+  await settle()
+  scenarios['typed-device-knob-keeps-focus-for-the-next-arrow'] = lastChange()?.decaySec === 3.05
+    && decayKnob?.isConnected === true && document.activeElement === decayKnob
+
+  const sizeKnob = slider('Size')
+  sizeKnob?.focus()
+  key(sizeKnob, '9')
+  key(sizeKnob, 'Escape')
+  await settle()
+  scenarios['typed-device-knob-escape-keeps-focus'] = sizeKnob?.isConnected === true && document.activeElement === sizeKnob
+
   // Every continuous control shows the automation state of its parameter: the dot on a knob whose parameter has an envelope.
   const automatable: [string, string][] = [
     ['Early Reflections Amount', 'reflectionModAmountMs'], ['Early Reflections Rate', 'reflectionModRateHz'], ['Shape', 'reflectionShape'],

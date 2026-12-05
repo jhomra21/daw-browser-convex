@@ -56,6 +56,7 @@ const key = (slider: HTMLInputElement | null, type: 'keydown' | 'keyup', keyName
     && control.commits[0]?.[0] === 0.5
     && control.commits[0]?.[1] === 1
     && control.previews.length === 1
+  results['typed-volume-enter-keeps-focus'] = document.activeElement === control.slider
 }
 
 {
@@ -85,7 +86,8 @@ const key = (slider: HTMLInputElement | null, type: 'keydown' | 'keyup', keyName
   flush()
   key(control.slider, 'keydown', 'Escape')
   flush()
-  results['volume-escape-discards-draft'] = control.commits.length === 0 && control.value() === '0.0'
+  results['volume-escape-discards-draft-and-keeps-focus'] = control.commits.length === 0 && control.value() === '0.0'
+    && document.activeElement === control.slider
 }
 
 Object.defineProperty(window, '__browserFixtureResults', { value: results })

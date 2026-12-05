@@ -36,7 +36,7 @@ const mount = (initial: number, disabled = false) => {
       mapTargetKey="track-1"
       onSelect={() => { calls.selects += 1 }}
       onPreview={(next) => { calls.previews.push(next); setValue(next) }}
-      onCommit={(next, previous) => { calls.commits.push([next, previous]) }}
+      onCommit={(next, previous) => { calls.commits.push([next, previous]); setValue(next) }}
       onCancel={(previous) => { calls.cancels.push(previous); setValue(previous) }}
     />
   ), host)
@@ -127,6 +127,10 @@ for (const [pan, expected] of [[-1, '100L'], [-0.25, '25L'], [0, 'C'], [0.5, '50
   key(knob, 'keydown', 'Enter')
   flush()
   results['typed-pan-commits-one-undo-entry'] = calls.commits.length === 1 && calls.commits[0]?.[0] === 0.25
+  key(knob, 'keydown', 'ArrowUp')
+  flush()
+  results['typed-pan-enter-keeps-focus-and-arrows-adjust-one-step'] = document.activeElement === knob
+    && calls.previews.at(-1) === 0.26
 }
 
 {
@@ -146,7 +150,8 @@ for (const [pan, expected] of [[-1, '100L'], [-0.25, '25L'], [0, 'C'], [0.5, '50
   flush()
   key(discarded.knob, 'keydown', 'Escape')
   flush()
-  results['typed-pan-escape-discards'] = discarded.calls.commits.length === 0 && discarded.text() === '25R'
+  results['typed-pan-escape-discards-and-keeps-focus'] = discarded.calls.commits.length === 0 && discarded.text() === '25R'
+    && document.activeElement === discarded.knob
 }
 
 {

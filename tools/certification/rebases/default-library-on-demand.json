@@ -1,0 +1,49 @@
+{
+ "name": "default-library-on-demand",
+ "sequence": 195,
+ "createdAt": "2026-12-05T05:42:33.034Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/effects/Granular.tsx",
+   "from": "4e84b6b3bc7e473d5ef92654531ac1f467a98f0a34e896a39117e6b967a2cff8",
+   "to": "cf35390130a86ba13836370dbc52acea965a590d5c708e247e6e6fa7fcff4c50"
+  },
+  {
+   "file": "src/components/effects/Sampler.tsx",
+   "from": "ab6d5fa4a4b17636775b9057ab339fd6a72190898a6575b2533328caefa73968",
+   "to": "f18ce858f36d99d261795a60e7e058a23cbd2f6cb8d47d0a14adb2c58d79bbff"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "d939b776c6c1fcf3afe531434cd8b953ca9b08c9",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "ab4445112629b9f44f6b2ec8d311d9928b2e818744d6e4a94bcd0532f061161f",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "ab4445112629b9f44f6b2ec8d311d9928b2e818744d6e4a94bcd0532f061161f",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b16-bless/live",
+   "resultSha256": "f5db2f0c3f421bbfb2f7ebb55082cff1431d6a4a149c2553cba3006e0b9b0351",
+   "seconds": 1995.528493334,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

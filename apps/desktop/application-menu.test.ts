@@ -129,6 +129,15 @@ describe("native application menu", () => {
     })
   })
 
+  test("places Insert MIDI Clip(s) in the Tracks menu", () => {
+    const template = createApplicationMenuTemplate("darwin", () => {})
+    const tracksMenu = template.find((item) => item.label === "Tracks")
+
+    expect(tracksMenu?.submenu?.find((item) => item.label === "Insert MIDI Clip(s)")).toMatchObject({
+      accelerator: "CmdOrCtrl+Shift+M",
+    })
+  })
+
   test("mutates one installed menu for live state", () => {
     const sent: unknown[] = []
 

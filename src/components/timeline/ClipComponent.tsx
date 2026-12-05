@@ -42,6 +42,7 @@ import {
   getVisibleMidiNoteProjection,
 } from "~/lib/timeline-midi-rendering";
 import TimelineContextMenu, { type TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
+import { isClipMovePress } from "./clip-gesture-target";
 
 export type ClipContextMenuActions = {
   selectClip: (trackId: Track["id"], clipId: string) => void;
@@ -607,7 +608,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           ? "border-dashed opacity-60 pointer-events-none"
           : props.isSelected
             ? "ring-1 ring-blue-400/80"
-            : "hover:brightness-110 cursor-grab",
+            : "hover:brightness-110",
       )}
       style={{
         top: "0px",
@@ -650,6 +651,17 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           e.preventDefault();
           selectedTapStart = undefined;
           openFromDoubleTap();
+
+          return;
+        }
+
+        if (!isClipMovePress(
+          e.target,
+          e.currentTarget,
+          clipWidthPx(),
+          LANE_HEIGHT - 1,
+        )) {
+          selectedTapStart = undefined;
 
           return;
         }
@@ -799,9 +811,10 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       )}
       <div
         class={cn(
-          "absolute left-0 right-0 top-0 z-20 pointer-events-none",
+          "absolute left-0 right-0 top-0 z-10 cursor-grab touch-none",
           isGhost() ? "bg-background/20" : "bg-background/35",
         )}
+        data-clip-title-bar="true"
         style={{ height: `${CLIP_TITLE_HEADER_H}px` }}
       >
         <div class="truncate p-1 text-xs leading-none text-foreground">

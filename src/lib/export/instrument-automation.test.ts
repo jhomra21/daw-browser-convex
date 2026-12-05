@@ -66,7 +66,8 @@ const lane = (parameterId: string, points: readonly (readonly [timeSec: number, 
 
 const playback = (tracks: RuntimeTrack[], fx: ExportFx, automationEnvelopes: AutomationEnvelope[]) => compilePortableFrameSchedule({
   revision: 1, transportEpoch: 1, sampleRateHz, bpm, timeOrigin: { timelineSec: 0, frame: 0 }, rangeEndSec: seconds, tracks,
-  automationEnvelopes, instruments: instrumentIdentities(fx.trackFx), arpeggiators: new Map(), stableNoteIds: true,
+  automationEnvelopes, instruments: instrumentIdentities(fx.trackFx),
+  noteTrackIds: new Set(instrumentIdentities(fx.trackFx).keys()), arpeggiators: new Map(), stableNoteIds: true,
 }).events
 
 const exported = (tracks: RuntimeTrack[], fx: ExportFx, automationEnvelopes: AutomationEnvelope[]) => compileExportSchedule({

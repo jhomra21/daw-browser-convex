@@ -3,7 +3,7 @@ import { getAutomationEnvelopeSchedulePlan } from '@daw-browser/audio-engine/aut
 import { getScheduledMidiEvents } from '@daw-browser/audio-engine/audio-scheduling'
 import type { InstrumentIdentity } from '@daw-browser/audio-engine/instrument-automation'
 import { eventsForPortableFrameBlock, isPortableFrameScheduleCurrent, portableFrameAtTimelineTime } from '@daw-browser/audio-engine/portable-frame-scheduling'
-import type { AutomationEnvelope } from '@daw-browser/shared'
+import { synthAutomationKey, type AutomationEnvelope } from '@daw-browser/shared'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { compilePortableFrameSchedule, compilePortableFrameScheduleWindow, createPortableFrameScheduleWindowCompiler } from '~/lib/portable-frame-schedule'
 
@@ -57,15 +57,33 @@ const input = {
   tracks: [track],
   automationEnvelopes: [automation],
   instruments: new Map<string, InstrumentIdentity>([['track-a', { kind: 'synth', instanceId: 'synth-a' }]]),
+  noteTrackIds: new Set(['track-a']),
   arpeggiators: new Map(),
 }
 
 test('a MIDI clip on a track without an instrument produces no instrument events', () => {
-  const schedule = compilePortableFrameSchedule({ ...input, instruments: new Map() })
+  const schedule = compilePortableFrameSchedule({ ...input, instruments: new Map(), noteTrackIds: new Set() })
 
   expect(schedule.events.filter((event) =>
     event.target.kind === 'instrument' && event.target.trackId === track.id,
   )).toEqual([])
+})
+
+test('a native instrument track can receive notes without claiming a Synth identity', () => {
+  const synthLane: AutomationEnvelope = {
+    ...automation,
+    parameterId: synthAutomationKey(track.id, 'native-instance', 'filter.frequency'),
+  }
+
+  const schedule = compilePortableFrameSchedule({
+    ...input,
+    instruments: new Map(),
+    noteTrackIds: new Set([track.id]),
+    automationEnvelopes: [synthLane],
+  })
+
+  expect(schedule.events.some((event) => event.type === 'note-on')).toBe(true)
+  expect(schedule.events.filter((event) => event.type === 'instrument-parameter')).toEqual([])
 })
 
 // Failure modes: callback-end note-offs, seek seeds,

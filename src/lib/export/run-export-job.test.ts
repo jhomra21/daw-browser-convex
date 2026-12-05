@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test"
 import "fake-indexeddb/auto"
-import { createDefaultArpeggiatorParams, createDefaultDrumRackParams, createDefaultGranularParams, createDefaultLimiterParams, createDefaultSamplerParams, type SamplerZone } from "@daw-browser/shared"
+import { createDefaultArpeggiatorParams, createDefaultDrumRackParams, createDefaultGranularParams, createDefaultLimiterParams, createDefaultSamplerParams, createDefaultSynthParams, type SamplerZone } from "@daw-browser/shared"
 import type { ExportFx } from "@daw-browser/audio-engine/export-mixdown"
 import * as exportMixdown from "@daw-browser/audio-engine/export-mixdown"
 import type { StreamTargetChunk } from "mediabunny"
@@ -1945,10 +1945,16 @@ test("a portable mixdown and its stems pass the arpeggiated notes playback compi
     }],
   }
 
-  const arpState = {
-    ...renderStateSnapshot,
-    fx: { ...renderStateSnapshot.fx, trackFx: { lead: { instances: [], arp: { ...createDefaultArpeggiatorParams(), rate: "1/8" as const, gate: 0.5 } } } },
+  const arpFx: ExportFx = {
+    ...renderStateSnapshot.fx,
+    trackFx: { lead: {
+      instances: [],
+      arp: { ...createDefaultArpeggiatorParams(), rate: "1/8" as const, gate: 0.5 },
+      instrument: { kind: "synth", instanceId: "synth:lead", params: createDefaultSynthParams() },
+    } },
   }
+
+  const arpState = { ...renderStateSnapshot, fx: arpFx }
 
   const expected = compileExportNoteEvents({
     tracks: [lead],

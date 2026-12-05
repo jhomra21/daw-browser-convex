@@ -451,11 +451,12 @@ const buildNativeScheduleCoordinator = (input: {
   const loop = loopFramesForTransport(input.snapshot.transport, input.sampleRateHz)
   const arpeggiators = new Map(Object.entries(input.snapshot.mixer.fx.trackFx ?? {}).map(([trackId, fx]) => [trackId, fx.arp]))
 
-  const scheduleInstruments = new Map(instrumentIdentities(input.snapshot.mixer.fx.trackFx))
+  const scheduleInstruments = instrumentIdentities(input.snapshot.mixer.fx.trackFx)
+  const noteTrackIds = new Set(scheduleInstruments.keys())
 
   for (const attachment of input.snapshot.nativeExternalAttachmentPlan?.attachments ?? []) {
     if (attachment.role !== "instrument") continue
-    scheduleInstruments.set(attachment.graphNodeId, { kind: "synth", instanceId: attachment.instanceId })
+    noteTrackIds.add(attachment.graphNodeId)
   }
 
   const compilePortableWindow = createPortableFrameScheduleWindowCompiler({
@@ -466,6 +467,7 @@ const buildNativeScheduleCoordinator = (input: {
     tracks: input.snapshot.tracks,
     automationEnvelopes: input.snapshot.mixer.automationEnvelopes,
     instruments: scheduleInstruments,
+    noteTrackIds,
     arpeggiators,
   })
 

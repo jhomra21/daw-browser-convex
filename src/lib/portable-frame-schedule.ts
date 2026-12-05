@@ -107,6 +107,7 @@ const compileSinglePortableFrameSchedule = (
   }
 
   for (const track of input.tracks) {
+    if (!input.instruments.has(track.id)) continue
     const instrumentExpression: InstrumentExpressionEvent[] = []
 
     for (const clip of track.clips) {

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { getAutomationEnvelopeSchedulePlan } from '@daw-browser/audio-engine/automation'
 import { getScheduledMidiEvents } from '@daw-browser/audio-engine/audio-scheduling'
+import type { InstrumentIdentity } from '@daw-browser/audio-engine/instrument-automation'
 import { eventsForPortableFrameBlock, isPortableFrameScheduleCurrent, portableFrameAtTimelineTime } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import type { AutomationEnvelope } from '@daw-browser/shared'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
@@ -55,12 +56,12 @@ const input = {
   rangeEndSec: 2,
   tracks: [track],
   automationEnvelopes: [automation],
-  instruments: new Map(),
+  instruments: new Map<string, InstrumentIdentity>([['track-a', { kind: 'synth', instanceId: 'synth-a' }]]),
   arpeggiators: new Map(),
 }
 
 test('a MIDI clip on a track without an instrument produces no instrument events', () => {
-  const schedule = compilePortableFrameSchedule(input)
+  const schedule = compilePortableFrameSchedule({ ...input, instruments: new Map() })
 
   expect(schedule.events.filter((event) =>
     event.target.kind === 'instrument' && event.target.trackId === track.id,

@@ -6,6 +6,7 @@ import schema from "./schema";
 
 const owner = "backup-owner";
 const projectId = "backup-project";
+
 const manifest: ProjectManifest = {
   schemaVersion: PROJECT_MANIFEST_SCHEMA_VERSION,
   projectId,
@@ -20,6 +21,7 @@ const manifest: ProjectManifest = {
   syncState: [],
   externalPluginArtifacts: [],
 };
+
 const modules = {
   "./_generated/api.ts": () => import("./_generated/api"),
   "./cloudBackups.ts": () => import("./cloudBackups"),

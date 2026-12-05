@@ -95,6 +95,7 @@ export const checkConflict = query({
     const userId = await requireAuthenticatedUserId(ctx);
     await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
     await assertProjectNotDeleting(ctx, projectId);
+
     if (manifest.entityCount !== manifest.entities.length) {
       fail("validation", "Project manifest entity count does not match entities.");
     }
@@ -118,6 +119,7 @@ export const upsertLatest = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
     await assertProjectNotDeleting(ctx, projectId);
+
     if (manifest.entityCount !== manifest.entities.length) {
       fail("validation", "Project manifest entity count does not match entities.");
     }
@@ -135,6 +137,7 @@ export const upsertLatest = mutation({
     const supersededCloudKeys = readSupersededCloudKeys(projectId, existingManifest, normalizedManifest);
     const queuedDeletedCloudKeys = [...new Set([...(pendingDeletedCloudKeys ?? []), ...supersededCloudKeys])];
     const project = await requireProjectRow(ctx, projectId);
+
     if (queuedDeletedCloudKeys.some((key) => !isValidR2DeleteKey(projectId, project.storageNamespace, "backup-asset", key))) {
       fail("validation", "Invalid R2 delete key.");
     }

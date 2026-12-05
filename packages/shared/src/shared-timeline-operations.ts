@@ -103,6 +103,9 @@ export type SharedClipConsolidateSource = {
   duration: number
   midiOffsetBeats?: number
   midiDigest: string
+  // What the planner copies into the merged clip.
+  name?: string
+  color?: string
 }
 
 // The merged clip and the clips it replaces, all on one track.
@@ -876,8 +879,9 @@ const readConsolidateSource = (value: JsonValue): SharedClipConsolidateSource | 
   const bounds = readFiniteBounds(value)
 
   if (!bounds || (value.midiOffsetBeats !== undefined && !isJsonNumber(value.midiOffsetBeats))) return null
+  if ((value.name !== undefined && !isJsonString(value.name)) || (value.color !== undefined && !isJsonString(value.color))) return null
 
-  return { clipId: value.clipId, ...bounds, midiOffsetBeats: value.midiOffsetBeats, midiDigest: value.midiDigest }
+  return { clipId: value.clipId, ...bounds, midiOffsetBeats: value.midiOffsetBeats, midiDigest: value.midiDigest, name: readOptionalString(value.name), color: readOptionalString(value.color) }
 }
 
 const parseClipConsolidate = (payload: JsonObject): SharedTimelineOperation | null => {

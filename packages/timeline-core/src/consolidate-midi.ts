@@ -9,7 +9,8 @@ export type ConsolidatedMidiClip = {
   midi: MidiClip
 }
 
-type Window = { source: ConsolidateSource; startSec: number; endSec: number }
+type Span = Pick<Clip, 'startSec' | 'duration'>
+type Window<Source extends Span> = { source: Source; startSec: number; endSec: number }
 
 const EPSILON = 1e-9
 
@@ -19,18 +20,27 @@ export const consolidateRefusals = {
   frozen: 'Consolidate creates a new clip, which a frozen track does not allow. Unfreeze the track first.',
   notMidi: 'Consolidate only merges MIDI clips into a MIDI clip.',
   stale: 'The clips changed since Consolidate was planned. Try again.',
+  overlap: 'Clips overlap; move them apart before consolidating',
+  pressure: 'Consolidate cannot keep this poly pressure and channel pressure on the same notes. Merge the clips separately.',
 }
 
 // Events carry beats on the clip's own timeline; midiOffsetBeats hides the first beats of it.
 // The window is the part of the clip that survives (the whole clip, or the part inside a time range).
-const windowsOf = (clips: readonly ConsolidateSource[], range: { startSec: number; endSec: number } | undefined) => (
-  clips.flatMap((source): Window[] => {
+const windowsOf = <Source extends Span>(clips: readonly Source[], range: { startSec: number; endSec: number } | undefined) => (
+  clips.flatMap((source): Window<Source>[] => {
     const startSec = Math.max(source.startSec, range?.startSec ?? source.startSec)
     const endSec = Math.min(source.startSec + source.duration, range?.endSec ?? source.startSec + source.duration)
 
     return endSec - startSec > EPSILON ? [{ source, startSec, endSec }] : []
   })
 )
+
+// Live never lays two clips over each other on a track, so windows that share time are not merged.
+export const consolidateOverlaps = (clips: readonly Span[], range?: { startSec: number; endSec: number }) => {
+  const windows = windowsOf(clips, range).sort((left, right) => left.startSec - right.startSec)
+
+  return windows.some((window, index) => index > 0 && window.startSec < (windows[index - 1]?.endSec ?? -Infinity) - EPSILON)
+}
 
 // One id may exist once in a clip; a duplicated clip brings the same ids a second time.
 const uniqueId = (id: string | undefined, seen: Set<string>) => {
@@ -86,7 +96,8 @@ const createStreamKind = <Event extends ValueEvent>(streamKey: (event: Event) =>
       }
 
       for (const [key, event] of carried) {
-        if (event.value !== 0 && !setAtStart.has(key)) merged.push({ ...event, id: undefined, beat: base + windowStart })
+        // A carried zero is kept: it can still take a note back from another stream of it.
+        if (!setAtStart.has(key)) merged.push({ ...event, id: undefined, beat: base + windowStart })
       }
 
       for (const event of events ?? []) {
@@ -114,6 +125,36 @@ const createStreamKind = <Event extends ValueEvent>(streamKey: (event: Event) =>
       return merged.length > 0 ? merged.sort((left, right) => left.beat - right.beat) : undefined
     },
   }
+}
+
+// A pressure set for a note by poly pressure and channel pressure plays the poly value last. Merged, an earlier clip's poly pressure on a
+// member channel would reach the notes of a later clip on that pitch, and playing only a channel pressure there, so the merge is refused.
+const memberPressure = (window: Window<ConsolidateSource>, bpm: number) => {
+  const { source } = window
+  const offset = source.midiOffsetBeats ?? 0
+  const toBeat = (window.endSec - source.startSec) * bpm / 60
+  const played = (event: { beat: number; channel?: number }) => event.beat - offset < toBeat && (event.channel ?? 1) >= 2
+
+  return {
+    poly: new Set((source.midi.polyPressure ?? []).filter(played).map((event) => `${event.channel}:${event.pitch}`)),
+    channel: new Set((source.midi.channelPressure ?? []).filter(played).map((event) => event.channel)),
+    notes: new Set(source.midi.notes.map((note) => `${note.channel ?? 1}:${note.pitch}`)),
+  }
+}
+
+export const consolidateRefusal = (input: {
+  clips: readonly ConsolidateSource[]
+  bpm: number
+  range?: { startSec: number; endSec: number }
+}) => {
+  if (consolidateOverlaps(input.clips, input.range)) return consolidateRefusals.overlap
+  const windows = windowsOf(input.clips, input.range).sort((left, right) => left.startSec - right.startSec).map((window) => memberPressure(window, input.bpm))
+
+  const leaks = windows.some((earlier, index) => earlier.poly.size > 0 && windows.slice(index + 1).some((later) => (
+    [...earlier.poly].some((key) => later.notes.has(key) && later.channel.has(Number(key.split(':')[0])))
+  )))
+
+  return leaks ? consolidateRefusals.pressure : undefined
 }
 
 // Merges MIDI clips into the one clip spanning their windows. A note keeps the part of it that plays inside its clip's window;

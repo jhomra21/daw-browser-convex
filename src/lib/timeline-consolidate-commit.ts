@@ -76,6 +76,8 @@ const consolidateCloud = async (input: ConsolidateCommitInput, items: BatchClipC
           duration: clip.duration,
           midiOffsetBeats: clip.midiOffsetBeats,
           midiDigest: hashMidiClipSyncV1(clip.midi),
+          name: clip.name,
+          color: clip.color,
         }] : [])
 
         return { creates: own, sources }

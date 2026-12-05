@@ -23,7 +23,7 @@ import { audioWarpValidator, clipFadesValidator, midiValidator } from './validat
 import { recoveryRetention } from './retention'
 import { normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { hashCanonicalJsonSyncV1, hashMidiClipSyncV1 } from '@daw-browser/control'
-import { consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
+import { consolidateOverlaps, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, readActiveTrackFreeze, type FrozenWindowSource } from './trackFreezeGuards'
 
 type ClipMidiInput = LegacyMidiClip
@@ -1720,6 +1720,8 @@ export const serverConsolidate = mutation({
         duration: v.number(),
         midiOffsetBeats: v.optional(v.number()),
         midiDigest: v.string(),
+        name: v.optional(v.string()),
+        color: v.optional(v.string()),
       })),
     })),
   },
@@ -1775,9 +1777,15 @@ export const serverConsolidate = mutation({
               || clip.duration !== planned.duration
               || (clip.midiOffsetBeats ?? 0) !== (planned.midiOffsetBeats ?? 0)
               || hashMidiClipSyncV1(clip.midi) !== planned.midiDigest
+              || clip.name !== planned.name
+              || clip.color !== planned.color
             ) fail('revision-conflict', consolidateRefusals.stale)
             removeIds.push(clipId)
           }
+
+          const [merged] = items
+
+          if (merged && consolidateOverlaps(sources, { startSec: merged.startSec, endSec: merged.startSec + merged.duration })) fail('validation', consolidateRefusals.overlap)
         }
 
         const deletion = await removeManyForUser(ctx, removeIds, userId, projectId, operationId)

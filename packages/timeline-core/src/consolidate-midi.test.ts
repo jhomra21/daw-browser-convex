@@ -57,18 +57,14 @@ describe('consolidateMidiClips', () => {
     expect(result?.midi.notes.map((entry) => entry.id)).toEqual(['onStart', 'inside'])
   })
 
-  test('keeps notes of overlapping clips from both clips', () => {
+  test('keeps the notes of clips that touch', () => {
     const result = consolidateMidiClips({
       bpm: BPM,
-      clips: [
-        source(0, 4, { notes: [note('a', 4, 1)] }),
-        source(2, 4, { notes: [note('b', 0, 1)] }),
-      ],
+      clips: [source(0, 2, { notes: [note('a', 0, 1)] }), source(2, 2, { notes: [note('b', 0, 1)] })],
     })
 
-    expect(result?.startSec).toBe(0)
-    expect(result?.duration).toBe(6)
-    expect(result?.midi.notes).toEqual([note('a', 4, 1), note('b', 4, 1)])
+    expect(result?.duration).toBe(4)
+    expect(result?.midi.notes).toEqual([note('a', 0, 1), note('b', 4, 1)])
   })
 
   test('a time range trims every clip to the range and spans the trimmed windows', () => {

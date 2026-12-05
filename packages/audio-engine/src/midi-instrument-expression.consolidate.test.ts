@@ -138,8 +138,8 @@ test('a rest of one instrument-wide bend stream does not land after the next cli
 
 const polyThenChannelPressure = (noteAPitch: number) => {
   const sources = [
-    clip(0, 4, { polyPressure: [{ beat: 0, pitch: 60, value: 0.9, channel: 2 }] }),
-    clip(4, 4, { channelPressure: [{ beat: 0, value: 0.7, channel: 2 }] }),
+    clip(0, 4, { polyPressure: [{ beat: 0, pitch: 60, value: 0.9, channel: 2 }], notes: [{ beat: 1, length: 2, pitch: 60, channel: 2 }] }),
+    clip(4, 4, { channelPressure: [{ beat: 0, value: 0.7, channel: 2 }], notes: [{ beat: 1, length: 2, pitch: noteAPitch, channel: 2 }] }),
   ]
 
   const notes: ExpressionNote[] = [

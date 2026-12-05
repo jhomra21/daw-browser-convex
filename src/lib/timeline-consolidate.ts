@@ -1,4 +1,4 @@
-import { consolidateMidiClips, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
+import { consolidateMidiClips, consolidateRefusal, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { MAX_MIDI_PERFORMANCE_EVENTS, type ClipCreateSnapshot } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
@@ -52,13 +52,21 @@ export const planMidiConsolidate = (input: {
 
   if (mergeable.some(({ track }) => track.freeze)) return refuse(consolidateRefusals.frozen)
 
+  const sourcesOf = ({ clips }: { clips: RuntimeClip[] }) => clips.flatMap((clip) => clip.midi ? [{ ...clip, midi: clip.midi }] : [])
+
+  for (const entry of mergeable) {
+    const reason = consolidateRefusal({ bpm: input.bpm, range: range ?? undefined, clips: sourcesOf(entry) })
+
+    if (reason) return refuse(reason)
+  }
+
   const plan = mergeable.flatMap(({ track, clips }): PlannedMidiConsolidation[] => {
     const sources = clips.toSorted((left, right) => left.startSec - right.startSec)
 
     const merged = consolidateMidiClips({
       bpm: input.bpm,
       range: range ?? undefined,
-      clips: sources.flatMap((clip) => clip.midi ? [{ ...clip, midi: clip.midi }] : []),
+      clips: sourcesOf({ clips: sources }),
     })
 
     const [first] = sources

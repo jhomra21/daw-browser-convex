@@ -292,6 +292,7 @@ test("an answer replayed from the stored result names the clips that no longer e
 
 test("a redo at the recovery limit is refused like the child-by-child replay refuses it", async () => {
   const world = await seed();
+
   // Undo left the merged clip's recovery behind; redo re-creates the merged clip and deletes the two sources again, which needs two free slots.
   const rows = await world.t.run(async (ctx) => {
     const ids = [];

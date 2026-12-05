@@ -48,7 +48,7 @@ export const apply = mutation({
     const userId = await requireAuthenticatedUserId(ctx)
     await requireProjectRole(ctx, projectId, userId, ['owner', 'editor'])
 
-    return await runSharedOperationOnce(ctx, {
+    const result = await runSharedOperationOnce(ctx, {
       projectId,
       userId,
       operationId,
@@ -105,5 +105,16 @@ export const apply = mutation({
         return { createdIds, restoredClipIds, recoveries: removed?.recoveries ?? [] }
       },
     })
+
+    // A stored result is answered again after a lost reply, possibly after other edits: say which of its clips are gone now, so the caller never shows them.
+    const absentClipIds: string[] = []
+
+    for (const clipId of [...result.createdIds, ...result.restoredClipIds]) {
+      const id = ctx.db.normalizeId('clips', clipId)
+
+      if (!id || !(await ctx.db.get(id))) absentClipIds.push(clipId)
+    }
+
+    return { ...result, absentClipIds }
   },
 })

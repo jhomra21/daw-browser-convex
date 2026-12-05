@@ -24,6 +24,7 @@ const resultSchema = z.object({
   createdIds: z.array(z.string()),
   restoredClipIds: z.array(z.string()),
   recoveries: z.array(z.object({ sourceClipId: z.string(), recoveryId: z.string() })),
+  absentClipIds: z.array(z.string()),
 })
 
 type Result = z.infer<typeof resultSchema>
@@ -71,12 +72,13 @@ const stageClipCreate = (entry: Extract<HistoryEntry, { type: 'clip-create' }>, 
     const clipId = result.createdIds[position]
 
     if (!clipId) throw new Error('Failed to recreate clip')
+    const present = !result.absentClipIds.includes(clipId)
 
     return {
       removed: [],
-      added: [{ trackId, clip: buildLocalClip({ id: clipId, clip }) }],
+      added: present ? [{ trackId, clip: buildLocalClip({ id: clipId, clip }) }] : [],
       timings: [],
-      settle: () => { clip.currentId = clipId },
+      settle: () => { clip.currentId = present ? clipId : undefined },
     }
   }
 }
@@ -129,7 +131,7 @@ const stageClipDelete = (entry: Extract<HistoryEntry, { type: 'clip-delete' }>, 
       if (!clipId) throw new Error('Failed to restore deleted cloud clip.')
 
       return { clipId, trackId, item }
-    })
+    }).filter(({ clipId }) => !result.absentClipIds.includes(clipId))
 
     const clipIdByRef = new Map(restored.map(({ clipId, item }) => [item.clip.clipRef, clipId]))
 
@@ -240,6 +242,11 @@ export const applyAtomicClipSection = async (section: SectionEntry, children: re
 
   // One synchronous step, before any await: the server already holds the new state, so the local overlays must switch with it.
   // The sources and the merged clip, or the original and its halves, never show together.
+  // The mutation promise cannot resolve later than the rows reach the screen: convex@1.51.0 src/browser/sync/client.ts:472-475
+  // resolves it (request_manager.ts:169-175, removeCompleted) and then, in the same onMessage call, publishes the query results to
+  // the onUpdate listeners (simple_client.ts:447-486); useConvexQuery writes them with setQueryData (src/lib/convex.ts:106-113) and
+  // TanStack's notifyManager hands them to subscribers in a setTimeout(0) task (query-core notifyManager.ts:17,35). This
+  // continuation is a microtask of the message task, so the swap lands before the rows are observable and no frame separates them.
   const removed = projections.flatMap((projection) => projection.removed)
 
   if (removed.length > 0) deps.actions.removeLocalClips(removed)
@@ -252,11 +259,17 @@ export const applyAtomicClipSection = async (section: SectionEntry, children: re
     if (timing.audioWarp) deps.actions.commitClipAudioWarp(clipId, timing.audioWarp)
   }
 
-  for (const { clip } of added) {
-    if (clip.sampleUrl) await deps.ensureClipBuffer?.(clip.id, clip.sampleUrl)
-  }
+  const changedIds = [...added.map(({ clip }) => clip.id), ...timings.map(({ clipId }) => clipId)]
+  const loads = added.flatMap(({ clip }) => clip.sampleUrl ? [deps.ensureClipBuffer?.(clip.id, clip.sampleUrl)] : [])
 
-  deps.actions.rescheduleChangedClips([...added.map(({ clip }) => clip.id), ...timings.map(({ clipId }) => clipId)])
+  // The history step is complete once both timelines hold the section, so the caller can move and persist the entry. Audio
+  // loads on afterwards; a failed load leaves a clip without its buffer, which the clip's own media status shows, not a failed replay.
+  if (loads.length === 0) deps.actions.rescheduleChangedClips(changedIds)
+  else {
+    void Promise.all(loads)
+      .catch((error) => console.error('[Timeline] Section audio failed to load', error))
+      .then(() => deps.actions.rescheduleChangedClips(changedIds))
+  }
 
   return true
 }

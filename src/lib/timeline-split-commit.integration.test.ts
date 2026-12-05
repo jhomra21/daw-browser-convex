@@ -292,7 +292,7 @@ test('a cloud redo recreates the half on a frozen track from the clip it was cut
     const [, args] = arguments_
     requests.push(JSON.parse(JSON.stringify(args)))
 
-    return { createdIds: ['clip-3'], restoredClipIds: [], recoveries: [] }
+    return { createdIds: ['clip-3'], restoredClipIds: [], recoveries: [], absentClipIds: [] }
   })
 
   try {

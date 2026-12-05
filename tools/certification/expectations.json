@@ -2446,7 +2446,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/live-mixer-runtime.test.ts": {
-      "pass": 70,
+      "pass": 72,
       "skip": 0,
       "fail": 0
      },
@@ -2709,6 +2709,11 @@
       "pass": 9,
       "skip": 0,
       "fail": 0
+     },
+     "packages/audio-engine/src/mixer/native-pan-gains.test.ts": {
+      "pass": 1,
+      "skip": 0,
+      "fail": 0
      }
     }
    }
@@ -2908,7 +2913,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 499,
+     "pass": 513,
      "skip": 3,
      "fail": 0
     },
@@ -3350,7 +3355,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/live-mixer-runtime.test.ts": {
-      "pass": 70,
+      "pass": 72,
       "skip": 0,
       "fail": 0
      },
@@ -3611,6 +3616,11 @@
      },
      "packages/audio-engine/src/midi-instrument-expression.consolidate.test.ts": {
       "pass": 9,
+      "skip": 0,
+      "fail": 0
+     },
+     "packages/audio-engine/src/mixer/native-pan-gains.test.ts": {
+      "pass": 1,
       "skip": 0,
       "fail": 0
      }

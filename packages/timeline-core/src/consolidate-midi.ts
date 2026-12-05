@@ -10,6 +10,7 @@ export type ConsolidatedMidiClip = {
 }
 
 type Span = Pick<Clip, 'startSec' | 'duration'>
+
 type Window<Source extends Span> = { source: Source; startSec: number; endSec: number }
 
 const EPSILON = 1e-9

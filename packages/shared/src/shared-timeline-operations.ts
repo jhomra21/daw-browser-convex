@@ -879,6 +879,7 @@ const readConsolidateSource = (value: JsonValue): SharedClipConsolidateSource | 
   const bounds = readFiniteBounds(value)
 
   if (!bounds || (value.midiOffsetBeats !== undefined && !isJsonNumber(value.midiOffsetBeats))) return null
+
   if ((value.name !== undefined && !isJsonString(value.name)) || (value.color !== undefined && !isJsonString(value.color))) return null
 
   return { clipId: value.clipId, ...bounds, midiOffsetBeats: value.midiOffsetBeats, midiDigest: value.midiDigest, name: readOptionalString(value.name), color: readOptionalString(value.color) }

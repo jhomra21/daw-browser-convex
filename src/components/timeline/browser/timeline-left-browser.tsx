@@ -552,7 +552,8 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
       </div>
 
       <Show when={props.browser.activeTab === "assets"}>
-        <div class="flex h-8 shrink-0 items-center border-t border-border px-2">
+        {/* Right-aligned: the floating Room Chat button sits over the footer's left end. */}
+        <div class="flex h-8 shrink-0 items-center justify-end border-t border-border px-2">
           <button
             type="button"
             aria-label="Preview"

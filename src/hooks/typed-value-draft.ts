@@ -29,7 +29,7 @@ export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
   const onKeyDown = (event: KeyboardEvent) => {
     if (options.disabled?.() || event.metaKey || event.ctrlKey || event.altKey) return false
 
-    if (/^[\d.+-]$/.test(event.key)) {
+    if (/^(?:[\d.+%-]|[A-Za-z])$/.test(event.key)) {
       event.preventDefault()
       setDraft((current) => (current ?? '') + event.key)
 

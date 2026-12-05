@@ -36,7 +36,7 @@ const fxFor = (trackId: string): ExportFx => ({
   trackFx: {
     [trackId]: {
       instances: [],
-      instrument: { kind: 'synth', instanceId: `synth:${trackId}`, params: createDefaultSynthParams() },
+      instrument: { kind: 'synth', instanceId: `synth-${trackId}`, params: createDefaultSynthParams() },
     },
   },
 })
@@ -45,10 +45,13 @@ const automationFor = (trackId: string): AutomationEnvelope[] => [{
   id: 'filter-frequency',
   projectId: 'project',
   target: { kind: 'track', trackId },
-  targetKey: `track:${trackId}:synth-instrument:synth:${trackId}:filter.frequency`,
-  parameterId: `synth-instrument:synth:${trackId}:filter.frequency`,
+  targetKey: `track:${trackId}:synth-instrument:${trackId}:synth-${trackId}:filter.frequency`,
+  parameterId: `synth-instrument:${trackId}:synth-${trackId}:filter.frequency`,
   enabled: true,
-  points: [{ id: 'point', timeSec: 0, value: 1_000, interpolation: 'hold' }],
+  points: [
+    { id: 'start', timeSec: 0, value: 8_000, interpolation: 'hold' },
+    { id: 'end', timeSec: 0.5, value: 300, interpolation: 'hold' },
+  ],
   updatedAt: 1,
 }]
 

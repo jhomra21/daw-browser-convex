@@ -2,6 +2,7 @@ import { usesZeroAwareLog, zeroAwareLogFraction, zeroAwareLogValue, ZERO_AWARE_L
 import { Show } from 'solid-js'
 import { useMidiMapMode } from '~/context/midi-map-mode'
 import { useSteppedValueControl } from '~/hooks/useSteppedValueControl'
+import { parseTypedValue, useTypedValueDraft } from '~/hooks/typed-value-draft'
 import { cn } from '~/lib/utils'
 
 type KnobProps = {
@@ -120,8 +121,13 @@ export default function Knob(props: KnobProps) {
     },
   })
 
+  const typedValue = useTypedValueDraft({
+    parse: (text) => parseTypedValue(text, { min: props.min, max: props.max, unit: props.unit ?? '' }),
+    onCommit: control.commitTypedValue,
+    disabled: () => (props.disabled ?? false) || mapMode.active(),
+  })
   const visualValue = control.visualValue
-  const displayValue = () => props.valueLabel ?? formatValue()
+  const displayValue = () => typedValue.draft() ?? props.valueLabel ?? formatValue()
   
   const getAngle = () => {
     return valueToArcFraction(visualValue()) * KNOB_ARC_SWEEP_DEGREES + KNOB_ARC_START_DEGREES
@@ -234,9 +240,14 @@ export default function Knob(props: KnobProps) {
           if (mapAssignable()) return mapMode.setAnchor(event.currentTarget)
           control.onPointerDown(event)
         }}
-        onKeyDown={control.handleKeyDown}
+        onKeyDown={(event) => {
+          if (!typedValue.onKeyDown(event)) control.handleKeyDown(event)
+        }}
         onKeyUp={control.handleKeyUp}
-        onBlur={control.handleBlur}
+        onBlur={() => {
+          typedValue.onBlur()
+          control.handleBlur()
+        }}
         onWheel={control.handleWheel}
         onDblClick={handleDoubleClick}
         onContextMenu={(e) => e.preventDefault()}

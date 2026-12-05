@@ -19,6 +19,7 @@ type UseSteppedValueControlOptions = {
   min: () => number
   max: () => number
   step: () => number
+  fineStep?: () => number
   disabled: () => boolean
   onValueChange: (value: number) => void
   valueFromDrag: (context: DragValueContext) => number
@@ -57,10 +58,11 @@ export function useSteppedValueControl(options: UseSteppedValueControlOptions) {
   // The wheel is a separate holder: it never ends a drag or key hold that is open at the same time.
   const wheelGesture = useParameterGesture({ idleMs: WHEEL_IDLE_MS })
   const visualValue = () => dragValue() ?? options.value()
-  const normalizeValue = (value: number) => quantizeSteppedValue(value, options.min(), options.max(), options.step())
+  const normalizeValue = (value: number, step = options.step()) =>
+    quantizeSteppedValue(value, options.min(), options.max(), step)
 
-  const show = (value: number) => {
-    const finalValue = normalizeValue(value)
+  const show = (value: number, step = options.step()) => {
+    const finalValue = normalizeValue(value, step)
     setDragValue(finalValue)
     gesture.tick(() => options.onValueChange(finalValue))
   }
@@ -130,13 +132,16 @@ export function useSteppedValueControl(options: UseSteppedValueControlOptions) {
       return
     }
 
+    const keyboardStep = event.shiftKey
+      ? options.fineStep?.() ?? options.step() / 10
+      : options.step()
     const largeStep = options.step() * 10
 
     const nextValue = {
-      ArrowUp: visualValue() + options.step(),
-      ArrowRight: visualValue() + options.step(),
-      ArrowDown: visualValue() - options.step(),
-      ArrowLeft: visualValue() - options.step(),
+      ArrowUp: visualValue() + keyboardStep,
+      ArrowRight: visualValue() + keyboardStep,
+      ArrowDown: visualValue() - keyboardStep,
+      ArrowLeft: visualValue() - keyboardStep,
       PageUp: visualValue() + largeStep,
       PageDown: visualValue() - largeStep,
       Home: options.min(),
@@ -151,7 +156,7 @@ export function useSteppedValueControl(options: UseSteppedValueControlOptions) {
       gesture.open()
     }
 
-    show(nextValue)
+    show(nextValue, event.key.startsWith('Arrow') ? keyboardStep : options.step())
   }
 
   const handleKeyUp = (event: KeyboardEvent) => {
@@ -176,8 +181,14 @@ export function useSteppedValueControl(options: UseSteppedValueControlOptions) {
     gesture.once(() => options.onValueChange(normalizeValue(value)))
   }
 
+  const commitTypedValue = (value: number) => {
+    const clampedValue = Math.max(options.min(), Math.min(options.max(), value))
+    gesture.once(() => options.onValueChange(clampedValue))
+  }
+
   return {
     commitValue,
+    commitTypedValue,
     handleBlur,
     handleKeyDown,
     handleKeyUp,

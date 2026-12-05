@@ -20,6 +20,7 @@ import { useTimelineMixerController } from './useTimelineMixerController'
 // - flushing pending writes saves an older send value last                     -> latest-send-wins
 // - dragging a send through 0 turns a pre-fx send into post-fader              -> tap-survives-zero
 // - separate gestures within the merge window become one undo entry            -> one-entry-per-gesture
+// - an output edit within the debounce drops a queued send's undo entry         -> output-keeps-send-entry
 const sourceId = 'track:source'
 const returnA = 'track:return-a'
 const returnB = 'track:return-b'
@@ -223,6 +224,21 @@ test('separate send gestures in quick succession each make an undo entry', async
     }
 
     expect(manager.snapshot().undo).toHaveLength(3)
+  } finally {
+    world.close()
+  }
+})
+
+test('an output change within the debounce of a send keeps the send undo entry', async () => {
+  const world = await open()
+
+  try {
+    const { controller, manager } = world
+
+    controller.updateTrackSendAmount(sourceId, returnA, 0.5)
+    controller.updateTrackOutputTargetId(sourceId, groupId)
+    await Bun.sleep(200)
+    expect(manager.snapshot().undo).toHaveLength(2)
   } finally {
     world.close()
   }

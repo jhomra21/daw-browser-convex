@@ -15,13 +15,16 @@ import { useTimelineMixerController } from './useTimelineMixerController'
 // - a send write cancels or replaces a pending output change                   -> output-survives-send
 // - separate gestures within the merge window become one undo entry          -> one-entry-per-gesture
 // - the overlay of a send stays until the whole routing matches the server     -> overlay-clears-per-send
+// - undoing one send cancels another send's pending write                      -> cancel-only-that-send
+// - undoing a send stages the historical routing over a collaborator's send    -> stage-only-that-send
+// - resetting the only send to zero shows no pending state                     -> reset-only-send
 const sourceId = 'source'
 const returnA = 'return-a'
 const returnB = 'return-b'
 const groupId = 'group'
 
-const tracks: Track[] = [
-  { id: sourceId, name: 'Source', volume: 0.8, clips: [], channelRole: 'track' },
+const tracksWith = (sends: Track['sends'] = []): Track[] => [
+  { id: sourceId, name: 'Source', volume: 0.8, clips: [], channelRole: 'track', sends },
   { id: returnA, name: 'A', volume: 0.8, clips: [], channelRole: 'return' },
   { id: returnB, name: 'B', volume: 0.8, clips: [], channelRole: 'return' },
   { id: groupId, name: 'Group', volume: 0.8, clips: [], channelRole: 'group' },
@@ -34,7 +37,8 @@ const serverState = (sends: Array<{ targetId: string; amount: number }>): Server
   serverRouting: new Map([[sourceId, { sends, outputTargetId: undefined }]]),
 })
 
-const open = async () => {
+const open = async (sends: Track['sends'] = []) => {
+  const tracks = tracksWith(sends)
   const published: Array<{ kind: string; payload: unknown }> = []
 
   const publish = spyOn(publishers, 'publishDurableSharedTimelineOperation').mockImplementation(async (input) => {
@@ -123,6 +127,46 @@ test('separate send gestures in quick succession each make an undo entry', async
     }
 
     expect(world.manager.snapshot().undo).toHaveLength(3)
+  } finally {
+    world.close()
+  }
+})
+
+test('cancelling one send write leaves another send write of the track pending', async () => {
+  const world = await open()
+
+  try {
+    world.controller.updateTrackSendAmount(sourceId, returnA, 0.5)
+    world.controller.updateTrackSendAmount(sourceId, returnB, 0.4)
+    world.controller.cancelTrackRoutingWrite(sourceId, returnB)
+    await Bun.sleep(200)
+    expect(world.published).toEqual([{ kind: 'tracks.setSendAmount', payload: { trackId: sourceId, targetId: returnA, amount: 0.5 } }])
+  } finally {
+    world.close()
+  }
+})
+
+test('applying one send shows it over the current routing and keeps a collaborator send', async () => {
+  const world = await open([{ targetId: returnB, amount: 0.7 }])
+
+  try {
+    world.controller.applyTrackSend(sourceId, { targetId: returnA, amount: 0.4, tap: 'pre-fx' })
+    flushChain()
+
+    expect(world.controller.pendingSharedTrackRouting().get(sourceId)?.sends.toSorted((left, right) => left.targetId.localeCompare(right.targetId)))
+      .toEqual([{ targetId: returnA, amount: 0.4, tap: 'pre-fx' }, { targetId: returnB, amount: 0.7 }])
+  } finally {
+    world.close()
+  }
+})
+
+test('resetting the only send to zero shows it removed while the write is pending', async () => {
+  const world = await open([{ targetId: returnA, amount: 0.5 }])
+
+  try {
+    world.controller.updateTrackSendAmount(sourceId, returnA, 0)
+    flushChain()
+    expect(world.controller.pendingSharedTrackRouting().get(sourceId)?.sends).toEqual([])
   } finally {
     world.close()
   }

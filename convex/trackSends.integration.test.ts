@@ -171,3 +171,19 @@ test("a send refused because the track is locked maps to a permanent failure the
 
   expect(timelineOperationFailure(refusal)).toMatchObject({ status: 403, message: "Track locked by another user" });
 });
+
+test("a send written with a tap stores it, and a tap outside the three is refused", async () => {
+  const world = await setup();
+  const client = world.t.withIdentity({ subject: owner });
+
+  await client.mutation(api.tracks.setSendAmount, { trackId: world.source, targetId: world.returnA, amount: 0.5, tap: "pre-fx" });
+  await client.mutation(api.tracks.serverSetSendAmount, { trackId: String(world.source), targetId: String(world.returnB), amount: 0.25, tap: "pre-fader" });
+  expect(await sendsOf(world, world.source)).toEqual([
+    { targetId: world.returnA, amount: 0.5, tap: "pre-fx" },
+    { targetId: world.returnB, amount: 0.25, tap: "pre-fader" },
+  ]);
+
+  await expect(client.mutation(api.tracks.serverSetSendAmount, {
+    trackId: String(world.source), targetId: String(world.returnA), amount: 0.5, tap: "loud",
+  })).rejects.toThrow();
+});

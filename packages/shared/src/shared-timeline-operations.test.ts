@@ -778,3 +778,13 @@ describe('clips.split review fixes', () => {
     expect(operation.payload.splits[0]?.expected).toEqual(expected)
   })
 })
+
+describe('per-send writer', () => {
+  test('carries an optional tap and rejects an unknown one', () => {
+    const send = (tap?: JsonValue) => parseSharedTimelineOperation({ kind: 'tracks.setSendAmount', payload: { trackId: 't', targetId: 'r', amount: 0.5, tap } })
+
+    expect(send('pre-fx')).toEqual({ kind: 'tracks.setSendAmount', payload: { trackId: 't', targetId: 'r', amount: 0.5, tap: 'pre-fx' } })
+    expect(send()).toMatchObject({ payload: { amount: 0.5 } })
+    expect(send('loud')).toBeNull()
+  })
+})

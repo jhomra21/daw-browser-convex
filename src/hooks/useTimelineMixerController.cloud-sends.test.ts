@@ -48,7 +48,7 @@ const open = async (sends: Track['sends'] = []) => {
   })
 
   const restoreWindow = installHermeticWindow({ clearTimeout, setTimeout })
-  const [server, setServer] = createSignal<ServerTrackState | null>(serverState([]))
+  const [server, setServer] = createSignal<ServerTrackState | null>(serverState(sends ?? []))
   const manager = createUndoManager({})
   let dispose: () => void = () => undefined
 

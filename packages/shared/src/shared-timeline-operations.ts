@@ -197,7 +197,7 @@ export type SharedTimelineOperation =
   | { kind: 'tracks.applyColorBatch'; payload: { trackUpdates: Array<{ trackId: string; color?: string | null }>; clipUpdates: Array<{ clipId: string; color: string }> } }
   | { kind: 'tracks.setVolume'; payload: { trackId: string; volume: number } }
   | { kind: 'tracks.setPan'; payload: { trackId: string; pan: number } }
-  | { kind: 'tracks.setSendAmount'; payload: { trackId: string; targetId: string; amount: number } }
+  | { kind: 'tracks.setSendAmount'; payload: { trackId: string; targetId: string; amount: number; tap?: 'pre-fx' | 'pre-fader' | 'post-fader' } }
   | { kind: 'tracks.setMix'; payload: { trackId: string; muted?: boolean; soloed?: boolean } }
   | { kind: 'mixer.setMasterVolume'; payload: { volume: number } }
   | { kind: 'effects.setEqParams'; payload: { trackId: string; params: EqParams; instanceId: string; paramsVersion?: number } }
@@ -1318,7 +1318,8 @@ const parseTrackPan = (payload: JsonObject): SharedTimelineOperation | null => (
 
 const parseTrackSendAmount = (payload: JsonObject): SharedTimelineOperation | null => (
   isJsonString(payload.trackId) && isJsonString(payload.targetId) && isJsonNumber(payload.amount)
-    ? { kind: 'tracks.setSendAmount', payload: { trackId: payload.trackId, targetId: payload.targetId, amount: payload.amount } }
+  && (payload.tap === undefined || payload.tap === 'pre-fx' || payload.tap === 'pre-fader' || payload.tap === 'post-fader')
+    ? { kind: 'tracks.setSendAmount', payload: { trackId: payload.trackId, targetId: payload.targetId, amount: payload.amount, tap: payload.tap } }
     : null
 )
 

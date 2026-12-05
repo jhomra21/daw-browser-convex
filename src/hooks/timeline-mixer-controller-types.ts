@@ -5,6 +5,7 @@ import type { LocalMixPatch } from '~/lib/timeline-storage'
 import type { PendingTrackMixState } from '~/lib/timeline-mixer-pending'
 import type { HistoryEntry } from '~/lib/undo/types'
 import type { RecordingTargetLock } from '~/lib/track-recording-target'
+import type { SendChange } from '~/lib/track-routing-state'
 
 export type LocalTrackRouting = TrackRouting & { sends: TrackSend[] }
 
@@ -52,7 +53,8 @@ export type UseTimelineMixerControllerReturn = {
   pendingSharedTrackMix: Accessor<Map<Track['id'], PendingTrackMixState>>
   cancelTrackVolumeWrite: (trackId: Track['id']) => void
   cancelTrackPanWrite: (trackId: Track['id']) => void
-  cancelTrackRoutingWrite: (trackId: Track['id']) => void
+  // With a send target, cancels only that send's write.
+  cancelTrackRoutingWrite: (trackId: Track['id'], sendTargetId?: Track['id']) => void
   cancelTrackMixWrite: (trackId: Track['id']) => void
   applyTrackVolume: (trackId: Track['id'], volume: number, scope?: 'local' | 'shared') => void
   applyTrackPan: (trackId: Track['id'], pan: number, scope?: 'local' | 'shared') => void
@@ -67,6 +69,8 @@ export type UseTimelineMixerControllerReturn = {
     issuedAt?: number,
   ) => void
   applyTrackRouting: (trackId: Track['id'], routing: LocalTrackRouting) => void
+  // Shows one send over the track's current routing, as an undo of that send does.
+  applyTrackSend: (trackId: Track['id'], send: SendChange) => void
   // A volume or pan set by a mapped controller is saved without an undo entry.
   setTrackVolume: (trackId: Track['id'], volume: number, options?: { undoable?: false }) => void
   setTrackPan: (trackId: Track['id'], pan: number, options?: { undoable?: false }) => void

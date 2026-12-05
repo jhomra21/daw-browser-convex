@@ -2,7 +2,7 @@ import type { FunctionArgs } from 'convex/server'
 import { toCloudTrackId } from '~/lib/cloud-id-args'
 import type { convexApi } from '~/lib/convex'
 import type { TrackRoutingSnapshot } from '~/lib/undo/types'
-import type { TrackId, TrackRouting } from '@daw-browser/timeline-core/types'
+import type { TrackId, TrackRouting, TrackSend } from '@daw-browser/timeline-core/types'
 
 export function isTrackRoutingEqual(left: TrackRoutingSnapshot, right: TrackRoutingSnapshot) {
   if (left.outputTargetId !== right.outputTargetId) return false
@@ -25,26 +25,27 @@ export function isTrackRoutingEqual(left: TrackRoutingSnapshot, right: TrackRout
   return true
 }
 
-// The one send a routing change sets, when nothing else differs, so a cloud undo can write that send alone.
-export function readSoleSendChange(before: TrackRouting, after: TrackRouting): { targetId: TrackId; amount: number } | undefined {
+export type SendChange = { targetId: TrackId; amount: number; tap?: TrackSend['tap'] }
+
+const tapOf = (send: TrackSend) => send.tap ?? 'post-fader'
+
+// The one send a routing change sets, when nothing else differs, so a cloud undo can write that send alone. A send
+// that stays carries its tap explicitly, because the server keeps the tap it has when none is given.
+export function readSoleSendChange(before: TrackRouting, after: TrackRouting): SendChange | undefined {
   if (before.outputTargetId !== after.outputTargetId) return undefined
   const beforeSends = before.sends ?? []
   const afterSends = after.sends ?? []
   const targetIds = new Set([...beforeSends, ...afterSends].map((send) => send.targetId))
-  let change: { targetId: TrackId; amount: number } | undefined
+  let change: SendChange | undefined
 
   for (const targetId of targetIds) {
     const was = beforeSends.find((send) => send.targetId === targetId)
     const now = afterSends.find((send) => send.targetId === targetId)
 
-    if (was && now && was.amount === now.amount && was.tap === now.tap) continue
+    if (was && now && was.amount === now.amount && tapOf(was) === tapOf(now)) continue
 
-    // The server keeps a send's tap while the send exists, and has none for a send it dropped, so a tap change or a
-    // restored send with a tap needs the whole routing.
-    const tapChanged = was && now ? was.tap !== now.tap : !was && now?.tap !== undefined && now.tap !== 'post-fader'
-
-    if (change || tapChanged) return undefined
-    change = { targetId, amount: now?.amount ?? 0 }
+    if (change) return undefined
+    change = { targetId, amount: now?.amount ?? 0, tap: now && tapOf(now) }
   }
 
   return change

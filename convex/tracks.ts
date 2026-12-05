@@ -639,7 +639,7 @@ export const setTrackRoutingRow = async (
 // Patches one send, so two collaborators changing different sends of a track do not overwrite each other.
 export const setTrackSendAmountRow = async (
   ctx: MutationCtx,
-  input: { projectId: string; trackId: Id<"tracks">; targetId: Id<"tracks">; amount: number },
+  input: { projectId: string; trackId: Id<"tracks">; targetId: Id<"tracks">; amount: number; tap?: SendTap },
 ) => {
   if (!Number.isFinite(input.amount)) fail("validation", "Send amount must be finite.");
   const track = await ctx.db.get(input.trackId);
@@ -663,7 +663,7 @@ export const setTrackSendAmountRow = async (
     {
       sends: [
         ...channel.sends.filter((send) => send.targetId !== input.targetId),
-        { targetId: input.targetId, amount: input.amount, tap: current?.tap },
+        { targetId: input.targetId, amount: input.amount, tap: input.tap ?? current?.tap },
       ],
     },
     tracksInRoom,
@@ -981,7 +981,7 @@ export const setRouting = mutation({
 const setTrackSendAmountForUser = async (
   ctx: MutationCtx,
   userId: string,
-  input: { trackId: Id<"tracks">; targetId: Id<"tracks">; amount: number },
+  input: { trackId: Id<"tracks">; targetId: Id<"tracks">; amount: number; tap?: SendTap },
 ) => {
   // Refusals are typed so the shared outbox dead-letters a replayed send instead of retrying it at the head of its queue.
   const access = await getTrackWriteAccess(ctx, input.trackId, userId);
@@ -994,21 +994,21 @@ const setTrackSendAmountForUser = async (
 };
 
 export const setSendAmount = mutation({
-  args: { trackId: v.id("tracks"), targetId: v.id("tracks"), amount: v.number() },
+  args: { trackId: v.id("tracks"), targetId: v.id("tracks"), amount: v.number(), tap: v.optional(sendTapValidator) },
   handler: async (ctx, input) => {
     await setTrackSendAmountForUser(ctx, await requireAuthenticatedUserId(ctx), input);
   },
 });
 
 export const serverSetSendAmount = mutation({
-  args: { trackId: v.string(), targetId: v.string(), amount: v.number() },
-  handler: async (ctx, { trackId, targetId, amount }) => {
+  args: { trackId: v.string(), targetId: v.string(), amount: v.number(), tap: v.optional(sendTapValidator) },
+  handler: async (ctx, { trackId, targetId, amount, tap }) => {
     const userId = await requireAuthenticatedUserId(ctx);
     const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
     const normalizedTargetId = ctx.db.normalizeId("tracks", targetId);
 
     if (!normalizedTrackId || !normalizedTargetId) throw new Error("Track not found.");
-    await setTrackSendAmountForUser(ctx, userId, { trackId: normalizedTrackId, targetId: normalizedTargetId, amount });
+    await setTrackSendAmountForUser(ctx, userId, { trackId: normalizedTrackId, targetId: normalizedTargetId, amount, tap });
   },
 });
 

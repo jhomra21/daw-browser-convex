@@ -897,6 +897,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     applyTrackPan,
     applyTrackMixState,
     applyTrackRouting,
+    applyTrackSend,
     setTrackVolume,
     setTrackPan,
     handleToggleTrackMute,
@@ -1007,6 +1008,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         sends: routing.sends ?? [],
         outputTargetId: routing.outputTargetId,
       }),
+    applyTrackSend,
     applyTrackPatch: (trackId, patch) => {
       const currentTracks = renderTracks();
       const track = currentTracks.find((entry) => entry.id === trackId);

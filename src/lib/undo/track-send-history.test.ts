@@ -136,7 +136,7 @@ test('undoing a send cancels only that send write and applies only that send', a
 
   await world.run(entry, 'undo', { sends: [{ targetId: returnA, amount: 0.9 }, { targetId: returnB, amount: 0.7 }] })
   expect(world.cancelled).toEqual([[source, returnA]])
-  expect(world.applied).toEqual([{ kind: 'send', value: { targetId: returnA, amount: 0.5, tap: undefined } }])
+  expect(world.applied).toEqual([{ kind: 'send', value: { targetId: returnA, amount: 0.5, tap: 'post-fader' } }])
 })
 
 test('undoing the removal of a pre-fx send restores it with its tap and leaves the collaborator send', async () => {
@@ -151,7 +151,7 @@ test('undoing the removal of a pre-fx send restores it with its tap and leaves t
   )
 
   await world.run(entry, 'undo', { sends: [{ targetId: returnB, amount: 0.7 }] })
-  expect(await world.readSends()).toEqual([{ targetId: returnB, amount: 0.7, tap: undefined }, { targetId: returnA, amount: 0.5, tap: 'pre-fx' }])
+  expect(await world.readSends()).toEqual([{ targetId: returnA, amount: 0.5, tap: 'pre-fx' }, { targetId: returnB, amount: 0.7, tap: undefined }])
   expect(world.applied).toEqual([{ kind: 'send', value: { targetId: returnA, amount: 0.5, tap: 'pre-fx' } }])
 })
 

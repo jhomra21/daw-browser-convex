@@ -1,8 +1,10 @@
 import { isJsonObject, isLocalId, type JsonValue } from '@daw-browser/shared'
 import { publishDurableSharedTimelineOperation } from '~/lib/shared-outbox-publishers'
 import type { UpdateTrackInput } from '~/lib/timeline-repository/types'
-import type { TrackRouting } from '@daw-browser/timeline-core/types'
+import type { TrackRouting, TrackSend } from '@daw-browser/timeline-core/types'
 import { z } from 'zod'
+
+type SendTap = TrackSend['tap']
 
 type TrackWriteContext = {
   projectId: string
@@ -28,7 +30,7 @@ type TrackWrites = {
   setVolume: (trackId: string, volume: number) => Promise<void | JsonValue>
   setPan: (trackId: string, pan: number) => Promise<void | JsonValue>
   // Only the cloud patches one send; a local project has one writer and saves the whole routing.
-  setSendAmount: (trackId: string, targetId: string, amount: number) => Promise<void | JsonValue>
+  setSendAmount: (trackId: string, targetId: string, amount: number, tap?: SendTap) => Promise<void | JsonValue>
   setMix: (trackId: string, patch: { muted?: boolean; soloed?: boolean }) => Promise<TrackMixWriteResult | undefined>
 }
 
@@ -81,7 +83,7 @@ const createCloudTrackWrites = (projectId: string, userId: string): TrackWrites 
     }),
     setVolume: (trackId, volume) => publish({ kind: 'tracks.setVolume', payload: { trackId, volume } }),
     setPan: (trackId, pan) => publish({ kind: 'tracks.setPan', payload: { trackId, pan } }),
-    setSendAmount: (trackId, targetId, amount) => publish({ kind: 'tracks.setSendAmount', payload: { trackId, targetId, amount } }),
+    setSendAmount: (trackId, targetId, amount, tap) => publish({ kind: 'tracks.setSendAmount', payload: { trackId, targetId, amount, tap } }),
     setMix: async (trackId, patch) => readTrackMixWriteResult(await publish({
       kind: 'tracks.setMix',
       payload: { trackId, muted: patch.muted, soloed: patch.soloed },

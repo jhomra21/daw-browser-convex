@@ -12,12 +12,14 @@ import {
   assertDefined,
   isJsonObject,
   isJsonString,
+  isLocalId,
   trackCreationCollapsed,
   type AutomationEnvelope,
 } from '@daw-browser/shared'
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import { normalizeTrackRouting } from '@daw-browser/timeline-core/track-routing'
 import { createLocalTrack } from '~/lib/tracks'
+import { isTrackRoutingEqual, readSoleSendChange, type SendChange } from '~/lib/track-routing-state'
 import type { Track, TrackRouting } from '@daw-browser/timeline-core/types'
 import {
   applyTrackClipCreateEntry,
@@ -105,12 +107,13 @@ export type Deps = {
     refreshLocalTimeline?: () => Promise<void>
     cancelTrackVolumeWrite: (trackId: Track['id']) => void
     cancelTrackPanWrite?: (trackId: Track['id']) => void
-    cancelTrackRoutingWrite: (trackId: Track['id']) => void
+    cancelTrackRoutingWrite: (trackId: Track['id'], sendTargetId?: Track['id']) => void
     cancelTrackMixWrite: (trackId: Track['id']) => void
     applyTrackVolume: (trackId: Track['id'], volume: number, scope?: 'local' | 'shared') => void
     applyTrackPan?: (trackId: Track['id'], pan: number, scope?: 'local' | 'shared') => void
     applyTrackMixState: (trackId: Track['id'], patch: { muted?: boolean; soloed?: boolean }, scope?: 'local' | 'shared') => void
     applyTrackRouting: (trackId: Track['id'], routing: TrackRouting) => void
+    applyTrackSend?: (trackId: Track['id'], send: SendChange) => void
     applyTrackPatch: (trackId: Track['id'], patch: Partial<Pick<Track, 'groupId' | 'outputTargetId' | 'color'>> & { index?: number }) => void
     applyAutomationEnvelope: (envelope: AutomationEnvelope | undefined, targetKey: string) => void
   }
@@ -179,10 +182,21 @@ async function applyTrackRoutingEntry(entry: Extract<HistoryEntry, { type: 'trac
   const track = requireResolved(tracks.find((entryValue) => entryValue.id === trackId), 'Track not found for track-routing history entry')
   const routing = resolveTrackRoutingSnapshot(index, { sends: patch?.sends ?? [], outputTargetRef: patch?.outputTargetRef })
   const normalizedRouting = normalizeTrackRouting(track, routing, tracks)
-  const replaced = resolveTrackRoutingSnapshot(index, pickDirectionalValue(direction, entry.data.to, entry.data.from))
-  deps.actions.cancelTrackRoutingWrite(trackId)
-  await persistHistoryTrackRouting(deps, trackId, normalizedRouting, normalizeTrackRouting(track, replaced, tracks))
-  deps.actions.applyTrackRouting(trackId, normalizedRouting)
+  const replaced = normalizeTrackRouting(track, resolveTrackRoutingSnapshot(index, pickDirectionalValue(direction, entry.data.to, entry.data.from)), tracks)
+
+  const cloud = !isLocalId('project', deps.projectId)
+
+  // On a cloud project nothing is left to undo when both sides normalize equal, such as after the send's return track
+  // was deleted; writing the routing then would only overwrite a collaborator's change.
+  if (cloud && isTrackRoutingEqual(replaced, normalizedRouting)) return
+
+  // A cloud entry that moved one send touches only that send, so a collaborator's change to the others survives.
+  const sendChange = cloud ? readSoleSendChange(replaced, normalizedRouting) : undefined
+  deps.actions.cancelTrackRoutingWrite(trackId, sendChange?.targetId)
+  await persistHistoryTrackRouting(deps, trackId, normalizedRouting, sendChange)
+
+  if (sendChange) deps.actions.applyTrackSend?.(trackId, sendChange)
+  else deps.actions.applyTrackRouting(trackId, normalizedRouting)
 }
 
 async function applyTrackColorEntry(entry: Extract<HistoryEntry, { type: 'track-color' }>, deps: Deps, direction: HistoryDirection) {

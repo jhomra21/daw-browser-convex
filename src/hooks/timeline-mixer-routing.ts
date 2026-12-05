@@ -13,12 +13,11 @@ import { RECORDING_TARGET_LOCKED_BADGE } from '~/lib/track-recording-target'
 import {
   createTimelineMixerControllerMap as createControllerMap,
   type LocalTrackRouting,
-  type ServerTrackState,
   type UseTimelineMixerControllerOptions,
 } from './timeline-mixer-controller-types'
 import { deleteMissingKeys, readTrackRoutingSnapshot } from './timeline-mixer-controller-state'
 import { changedRouting, markOwnRouting, type OwnRouting, settlePendingRouting } from './timeline-mixer-pending-sends'
-import { createWriteLedger, writeLedgerKey } from './timeline-mixer-write-ledger'
+import { createWriteVersions, writeVersionKey } from './timeline-mixer-write-versions'
 import type { ObserveWrite } from './timeline-mixer-write-outcome'
 
 type SendGesture = { targetId: Track['id']; start?: TrackSend }
@@ -30,8 +29,8 @@ const withSend = (routing: LocalTrackRouting, targetId: Track['id'], send?: Trac
 
 const sendTimerKey = (trackId: Track['id'], targetId: Track['id']) => `${trackId}\u0000${targetId}`
 
-const outputKey = (trackId: Track['id']) => writeLedgerKey(trackId, 'output')
-const sendKey = (trackId: Track['id'], targetId: Track['id']) => writeLedgerKey(trackId, `send:${targetId}`)
+const outputKey = (trackId: Track['id']) => writeVersionKey(trackId, 'output')
+const sendKey = (trackId: Track['id'], targetId: Track['id']) => writeVersionKey(trackId, `send:${targetId}`)
 
 const ownKeys = (trackId: Track['id'], own: OwnRouting) => [
   ...(own.output ? [outputKey(trackId)] : []),
@@ -65,7 +64,7 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
   // it here (a send dragged to 0 leaves the routing, and its tap with it).
   const pendingSendGesture = new Map<Track['id'], SendGesture>()
   const pendingOwnRouting = new Map<Track['id'], OwnRouting>()
-  const ledger = createWriteLedger()
+  const versions = createWriteVersions()
 
   const getTrackRoutingSnapshot = (trackId: Track['id']): LocalTrackRouting => {
     return readTrackRoutingSnapshot({
@@ -95,7 +94,7 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
     const shown = getTrackRoutingSnapshot(trackId)
     const changed = changedRouting(shown, normalized)
 
-    for (const key of ownKeys(trackId, changed)) ledger.touch(key)
+    for (const key of ownKeys(trackId, changed)) versions.touch(key)
     pendingOwnRouting.set(trackId, markOwnRouting(pendingOwnRouting.get(trackId), changed))
 
     if (isTrackRoutingEqual(shown, normalized)) return normalized
@@ -130,20 +129,23 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
     const timers = perSend ? sendTimers : routingTimers
     const timerKey = perSend ? sendTimerKey(trackId, send.targetId) : trackId
 
-    const own = pendingOwnRouting.get(trackId)
-    const write = ledger.issue(perSend ? [sendKey(trackId, send.targetId)] : own ? ownKeys(trackId, own) : [])
+    const issuedOwn = pendingOwnRouting.get(trackId)
+    const owned = versions.issue(perSend ? [sendKey(trackId, send.targetId)] : issuedOwn ? ownKeys(trackId, issuedOwn) : [])
 
-    // A refused write leaves nothing to wait for: the server's value shows again at once.
+    // A refused write leaves nothing to wait for: the server's value shows again at once. Only the entries this write
+    // still owns go; an edit made since keeps its overlay.
     const refused = () => {
-      const owned = new Set(write.owned())
-      const released = own && { output: owned.has(outputKey(trackId)), sends: new Set([...own.sends].filter((targetId) => owned.has(sendKey(trackId, targetId)))) }
+      const keys = new Set(owned())
+      const own = pendingOwnRouting.get(trackId)
 
-      if (released) sharedRouting.update((current) => reconcile(current, [trackId], () => released))
+      if (!own) return
+      const released = { output: keys.has(outputKey(trackId)), sends: new Set([...own.sends].filter((targetId) => keys.has(sendKey(trackId, targetId)))) }
+      sharedRouting.update((current) => reconcile(current, [trackId], released))
     }
 
     scheduleProjectTrackWrite(timers, timerKey, (trackWrites, observe) =>
       (perSend ? trackWrites.setSendAmount(trackId, send.targetId, send.amount, send.tap) : trackWrites.setRouting(trackId, routing)).then((result) => {
-        observe(result, { applied: write.accepted, refused })
+        observe(result, refused)
 
         return result
       }).catch((error) => {
@@ -282,11 +284,11 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
     setTrackRouting(trackId, { ...current, outputTargetId })
   }
 
-  // Drops what the server now holds, or what a finished write leaves to it, from the pending routing of these tracks.
+  // Drops what the server now holds, or what a refused write leaves to it, from the pending routing of these tracks.
   const reconcile = (
     current: Map<Track['id'], LocalTrackRouting>,
     trackIds: Iterable<Track['id']>,
-    finishedOf: (trackId: Track['id'], own: OwnRouting) => OwnRouting,
+    refused: OwnRouting = { output: false, sends: new Set() },
   ) => {
     const serverState = options.serverTrackState()
 
@@ -303,7 +305,7 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
       if (!routing || !serverValue) continue
       const normalized = normalizeTrackRouting(index.trackById.get(trackId), routing, routingTracks)
       const own = pendingOwnRouting.get(trackId)
-      const settled = own && settlePendingRouting(normalized, serverValue, own, finishedOf(trackId, own))
+      const settled = own && settlePendingRouting(normalized, serverValue, own, refused, pendingSendGesture.get(trackId)?.targetId)
 
       if (own && settled) {
         pendingOwnRouting.set(trackId, settled.own)
@@ -321,18 +323,9 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
     return next ?? current
   }
 
-  // A finished write settles at the first server snapshot after it; a track list change re-reads the same snapshot.
-  let reconciledSnapshot: ServerTrackState | null = null
-
   createEffect(() => ({ serverState: options.serverTrackState(), routingTracks: options.tracks(), index: trackIndex() }), ({ serverState }) => {
     if (!serverState) return
-    const isNewSnapshot = serverState !== reconciledSnapshot
-    reconciledSnapshot = serverState
-
-    sharedRouting.update((current) => reconcile(current, current.keys(), (trackId, own) => ({
-      output: isNewSnapshot && own.output && ledger.consume(outputKey(trackId)),
-      sends: new Set([...own.sends].filter((targetId) => isNewSnapshot && ledger.consume(sendKey(trackId, targetId)))),
-    })))
+    sharedRouting.update((current) => reconcile(current, current.keys()))
   })
 
   return {
@@ -344,7 +337,6 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
       pendingLocalRoutingHistoryVersion.clear()
       pendingSendGesture.clear()
       pendingOwnRouting.clear()
-      ledger.reset()
     },
     prune: (trackIds: Set<Track['id']>) => {
       sharedRouting.update((current) => pruneMapToKeys(current, trackIds))

@@ -19,8 +19,8 @@ import {
 import { createTimelineMixerPendingViews } from './timeline-mixer-pending-views'
 import { createPendingTrackMixOps, readMixIssuedAt } from './timeline-mixer-pending-mix'
 import { createTimelineMixerRouting } from './timeline-mixer-routing'
-import { createWriteLedger, writeLedgerKey } from './timeline-mixer-write-ledger'
-import { onWriteOutcome, type ObserveWrite } from './timeline-mixer-write-outcome'
+import { createWriteVersions, writeVersionKey } from './timeline-mixer-write-versions'
+import { createWriteOutcomes, type ObserveWrite } from './timeline-mixer-write-outcome'
 import { deleteMissingKeys, readTrackMixSnapshot, readTrackPanSnapshot } from './timeline-mixer-controller-state'
 
 // The controller reads its own pending writes in the same call (snapshots, equality checks), so each map is a plain
@@ -32,9 +32,11 @@ export function useTimelineMixerController(
   const sharedPans = createControllerMap<number>()
   const sharedMix = createControllerMap<PendingTrackMixState>()
   const mixWriteAts = createControllerMap<PendingTrackMixWriteAt>()
-  const volumeLedger = createWriteLedger()
-  const panLedger = createWriteLedger()
-  const mixLedger = createWriteLedger()
+  const volumeVersions = createWriteVersions()
+  const panVersions = createWriteVersions()
+  const mixVersions = createWriteVersions()
+  // Queued writes are followed to their outcome until the controller goes.
+  const writeOutcomes = createWriteOutcomes()
   const volumeTimers = new Map<Track['id'], ScheduledTrackWrite>()
   const panTimers = new Map<Track['id'], ScheduledTrackWrite>()
   const mixTimers = new Map<Track['id'], ScheduledTrackWrite>()
@@ -130,7 +132,7 @@ export function useTimelineMixerController(
       writeLocalTrack: (input) => localWrites.queueLocalTrackUpdate(projectId, input),
     })
 
-    writeQueue.scheduleTrackWrite(timers, trackId, () => write(trackWrites, (result, outcome) => onWriteOutcome(result, { projectId, userId }, outcome)).then(() => undefined, (cause) => {
+    writeQueue.scheduleTrackWrite(timers, trackId, () => write(trackWrites, (result, refused) => writeOutcomes.observe(result, { projectId, userId }, refused)).then(() => undefined, (cause) => {
       options.onLocalSaveFailed?.(projectId, cause instanceof Error ? cause.message : 'Local mix could not be saved.')
       throw cause
     }), afterWrite)
@@ -153,7 +155,7 @@ export function useTimelineMixerController(
       return
     }
 
-    volumeLedger.touch(trackId)
+    volumeVersions.touch(trackId)
     sharedVolumes.update((current) => {
       if (current.get(trackId) === volume) return current
       const next = new Map(current)
@@ -163,20 +165,26 @@ export function useTimelineMixerController(
     })
   }
 
-  const persistTrackVolume = (trackId: Track['id'], volume: number, afterWrite?: () => void) => {
-    const write = volumeLedger.issue([trackId])
-
-    const refused = () => sharedVolumes.update((current) => {
-      if (current.get(trackId) !== volume) return current
+  // A refused write drops its track's overlay entry, unless an edit made since owns it.
+  const releaseOwned = <T,>(shared: { update: (fn: (current: Map<Track['id'], T>) => Map<Track['id'], T>) => void }, owned: () => string[], trackId: Track['id']) => {
+    if (owned().length === 0) return
+    shared.update((current) => {
+      if (!current.has(trackId)) return current
       const next = new Map(current)
       next.delete(trackId)
 
       return next
     })
+  }
+
+  const persistTrackVolume = (trackId: Track['id'], volume: number, afterWrite?: () => void) => {
+    const owned = volumeVersions.issue([trackId])
+
+    const refused = () => releaseOwned(sharedVolumes, owned, trackId)
 
     scheduleProjectTrackWrite(volumeTimers, trackId, (trackWrites, observe) =>
       trackWrites.setVolume(trackId, volume).then((result) => {
-        observe(result, { applied: write.accepted, refused })
+        observe(result, refused)
 
         return result
       }).catch((error) => {
@@ -202,7 +210,7 @@ export function useTimelineMixerController(
       return
     }
 
-    panLedger.touch(trackId)
+    panVersions.touch(trackId)
     sharedPans.update((current) => {
       if (current.get(trackId) === pan) return current
       const next = new Map(current)
@@ -213,19 +221,13 @@ export function useTimelineMixerController(
   }
 
   const persistTrackPan = (trackId: Track['id'], pan: number, afterWrite?: () => void) => {
-    const write = panLedger.issue([trackId])
+    const owned = panVersions.issue([trackId])
 
-    const refused = () => sharedPans.update((current) => {
-      if (current.get(trackId) !== pan) return current
-      const next = new Map(current)
-      next.delete(trackId)
-
-      return next
-    })
+    const refused = () => releaseOwned(sharedPans, owned, trackId)
 
     scheduleProjectTrackWrite(panTimers, trackId, (trackWrites, observe) =>
       trackWrites.setPan(trackId, pan).then((result) => {
-        observe(result, { applied: write.accepted, refused })
+        observe(result, refused)
 
         return result
       }).catch((error) => {
@@ -356,9 +358,9 @@ export function useTimelineMixerController(
       return
     }
 
-    if (patch.muted !== undefined) mixLedger.touch(writeLedgerKey(trackId, 'muted'))
+    if (patch.muted !== undefined) mixVersions.touch(writeVersionKey(trackId, 'muted'))
 
-    if (patch.soloed !== undefined) mixLedger.touch(writeLedgerKey(trackId, 'soloed'))
+    if (patch.soloed !== undefined) mixVersions.touch(writeVersionKey(trackId, 'soloed'))
     markTrackMixWriteAt(trackId, {
       muted: patch.muted !== undefined ? true : undefined,
       soloed: patch.soloed !== undefined ? true : undefined,
@@ -374,22 +376,24 @@ export function useTimelineMixerController(
     const muted = pendingMix?.muted
     const soloed = pendingMix?.soloed
 
-    const write = mixLedger.issue([
-      ...(muted === undefined ? [] : [writeLedgerKey(trackId, 'muted')]),
-      ...(soloed === undefined ? [] : [writeLedgerKey(trackId, 'soloed')]),
+    const owned = mixVersions.issue([
+      ...(muted === undefined ? [] : [writeVersionKey(trackId, 'muted')]),
+      ...(soloed === undefined ? [] : [writeVersionKey(trackId, 'soloed')]),
     ])
 
     const refused = () => {
-      if (muted !== undefined) clearPendingTrackMixField(trackId, 'muted', muted)
+      const keys = new Set(owned())
 
-      if (soloed !== undefined) clearPendingTrackMixField(trackId, 'soloed', soloed)
+      if (muted !== undefined && keys.has(writeVersionKey(trackId, 'muted'))) clearPendingTrackMixField(trackId, 'muted', muted)
+
+      if (soloed !== undefined && keys.has(writeVersionKey(trackId, 'soloed'))) clearPendingTrackMixField(trackId, 'soloed', soloed)
     }
 
     scheduleProjectTrackWrite(mixTimers, trackId, (trackWrites, observe) =>
       trackWrites.setMix(trackId, { muted, soloed })
         .then((result) => {
           if (result?.status === 'applied' || result?.status === 'noop') {
-            observe(result, { applied: write.accepted, refused })
+            observe(result, refused)
 
             return
           }
@@ -529,9 +533,9 @@ export function useTimelineMixerController(
 
     if (nextPatch.muted === undefined && nextPatch.soloed === undefined) return
 
-    if (nextPatch.muted !== undefined) mixLedger.touch(writeLedgerKey(trackId, 'muted'))
+    if (nextPatch.muted !== undefined) mixVersions.touch(writeVersionKey(trackId, 'muted'))
 
-    if (nextPatch.soloed !== undefined) mixLedger.touch(writeLedgerKey(trackId, 'soloed'))
+    if (nextPatch.soloed !== undefined) mixVersions.touch(writeVersionKey(trackId, 'soloed'))
     clearTrackMixWriteAt(trackId, {
       muted: nextPatch.muted !== undefined ? true : undefined,
       soloed: nextPatch.soloed !== undefined ? true : undefined,
@@ -601,9 +605,7 @@ export function useTimelineMixerController(
       })
     sharedVolumes.set(new Map())
     sharedPans.set(new Map())
-    volumeLedger.reset()
-    panLedger.reset()
-    mixLedger.reset()
+    writeOutcomes.dispose()
     routing.clearPending()
     sharedMix.set(new Map())
     mixWriteAts.set(new Map())
@@ -671,9 +673,7 @@ export function useTimelineMixerController(
       for (const [trackId, volume] of current) {
         const serverVolume = serverState.serverVolumes.get(trackId)
 
-        const settled = volumeLedger.consume(trackId)
-
-        if (!settled && (serverVolume === undefined || Math.abs(serverVolume - volume) >= 1e-6)) continue
+        if (serverVolume === undefined || Math.abs(serverVolume - volume) >= 1e-6) continue
 
         if (!next) next = new Map(current)
         next.delete(trackId)
@@ -689,9 +689,7 @@ export function useTimelineMixerController(
       let next: Map<Track['id'], number> | null = null
 
       for (const [trackId, pan] of current) {
-        const settled = panLedger.consume(trackId)
-
-        if (!settled && serverState.serverPans?.get(trackId) !== pan) continue
+        if (serverState.serverPans?.get(trackId) !== pan) continue
 
         if (!next) next = new Map(current)
         next.delete(trackId)
@@ -709,14 +707,11 @@ export function useTimelineMixerController(
       for (const [trackId, mix] of current) {
         const nextMix: PendingTrackMixState = {}
 
-        const mutedSettled = mixLedger.consume(writeLedgerKey(trackId, 'muted'))
-        const soloedSettled = mixLedger.consume(writeLedgerKey(trackId, 'soloed'))
-
-        if (mix.muted !== undefined && !mutedSettled && mix.muted !== serverState.serverMuted.get(trackId)) {
+        if (mix.muted !== undefined && mix.muted !== serverState.serverMuted.get(trackId)) {
           nextMix.muted = mix.muted
         }
 
-        if (mix.soloed !== undefined && !soloedSettled && mix.soloed !== serverState.serverSoloed.get(trackId)) {
+        if (mix.soloed !== undefined && mix.soloed !== serverState.serverSoloed.get(trackId)) {
           nextMix.soloed = mix.soloed
         }
 
@@ -754,6 +749,7 @@ export function useTimelineMixerController(
   })
 
   onCleanup(() => {
+    writeOutcomes.dispose()
     void flushAllTimers().catch(() => undefined)
     localWrites.cleanup()
   })

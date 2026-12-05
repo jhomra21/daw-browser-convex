@@ -96,10 +96,19 @@ export type SharedClipSplitPayload = {
   creates: SharedTimelineClipCreatePayload[]
 }
 
+// A source clip as the consolidate was planned against it: a clip that changed since is refused rather than merged from a stale plan.
+export type SharedClipConsolidateSource = {
+  clipId: string
+  startSec: number
+  duration: number
+  midiOffsetBeats?: number
+  midiDigest: string
+}
+
 // The merged clip and the clips it replaces, all on one track.
 export type SharedClipConsolidatePayload = {
   creates: SharedTimelineClipCreatePayload[]
-  removeClipIds: string[]
+  sources: SharedClipConsolidateSource[]
 }
 
 export type SharedTimelineClipCreatePayload = {
@@ -862,14 +871,28 @@ const parseClipSplit = (payload: JsonObject): SharedTimelineOperation | null => 
   return splits.length === payload.splits.length ? { kind: 'clips.split', payload: { splits, operationId } } : null
 }
 
+const readConsolidateSource = (value: JsonValue): SharedClipConsolidateSource | null => {
+  if (!isJsonObject(value) || !isJsonString(value.clipId) || !isJsonString(value.midiDigest)) return null
+  const bounds = readFiniteBounds(value)
+
+  if (!bounds || (value.midiOffsetBeats !== undefined && !isJsonNumber(value.midiOffsetBeats))) return null
+
+  return { clipId: value.clipId, ...bounds, midiOffsetBeats: value.midiOffsetBeats, midiDigest: value.midiDigest }
+}
+
 const parseClipConsolidate = (payload: JsonObject): SharedTimelineOperation | null => {
   const operationId = readOptionalString(payload.operationId)
 
   if (!operationId || !Array.isArray(payload.consolidations) || payload.consolidations.length === 0) return null
 
   const consolidations = payload.consolidations.flatMap((consolidation) => {
-    if (!isJsonObject(consolidation) || !Array.isArray(consolidation.creates) || !Array.isArray(consolidation.removeClipIds)) return []
-    const removeClipIds = consolidation.removeClipIds.filter(isJsonString)
+    if (!isJsonObject(consolidation) || !Array.isArray(consolidation.creates) || !Array.isArray(consolidation.sources)) return []
+
+    const sources = consolidation.sources.flatMap((source) => {
+      const read = readConsolidateSource(source)
+
+      return read ? [read] : []
+    })
 
     // The one operation id covers every create, so a create's own id is dropped.
     const creates = consolidation.creates.flatMap((create) => {
@@ -878,8 +901,8 @@ const parseClipConsolidate = (payload: JsonObject): SharedTimelineOperation | nu
       return clipPayload ? [{ ...clipPayload, operationId: undefined }] : []
     })
 
-    return creates.length > 0 && creates.length === consolidation.creates.length && removeClipIds.length > 0 && removeClipIds.length === consolidation.removeClipIds.length
-      ? [{ creates, removeClipIds }]
+    return creates.length > 0 && creates.length === consolidation.creates.length && sources.length > 0 && sources.length === consolidation.sources.length
+      ? [{ creates, sources }]
       : []
   })
 
@@ -893,8 +916,8 @@ const readClipConsolidateTargets = (payload: JsonValue): SharedTimelineOperation
   for (const consolidation of payload.consolidations) {
     if (!isJsonObject(consolidation)) continue
 
-    for (const clipId of Array.isArray(consolidation.removeClipIds) ? consolidation.removeClipIds : []) {
-      if (isJsonString(clipId)) targets.clipIds.add(clipId)
+    for (const source of Array.isArray(consolidation.sources) ? consolidation.sources : []) {
+      if (isJsonObject(source) && isJsonString(source.clipId)) targets.clipIds.add(source.clipId)
     }
 
     for (const create of Array.isArray(consolidation.creates) ? consolidation.creates : []) {

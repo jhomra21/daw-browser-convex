@@ -1,4 +1,4 @@
-import { consolidateMidiClips } from '@daw-browser/timeline-core/consolidate-midi'
+import { consolidateMidiClips, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { MAX_MIDI_PERFORMANCE_EVENTS, type ClipCreateSnapshot } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
@@ -46,11 +46,11 @@ export const planMidiConsolidate = (input: {
     return clips.length > 0 ? [{ track, clips }] : []
   })
 
-  if (picked.some(({ clips }) => clips.some((clip) => !clip.midi))) return refuse('Consolidate of audio clips is not available yet')
-  // One clip is only worth merging when the range cuts it, which trims it and keeps its outside parts.
-  const mergeable = picked.filter(({ clips }) => clips.length > 1 || (range !== null && clips.some((clip) => clip.startSec < range.startSec || clip.startSec + clip.duration > range.endSec)))
+  if (picked.some(({ clips }) => clips.some((clip) => !clip.midi))) return refuse(consolidateRefusals.audio)
+  // A time range makes its clip even around one clip; selected clips need two to merge.
+  const mergeable = range ? picked : picked.filter(({ clips }) => clips.length > 1)
 
-  if (mergeable.some(({ track }) => track.freeze)) return refuse('Consolidate creates a new clip, which a frozen track does not allow. Unfreeze the track first.')
+  if (mergeable.some(({ track }) => track.freeze)) return refuse(consolidateRefusals.frozen)
 
   const plan = mergeable.flatMap(({ track, clips }): PlannedMidiConsolidation[] => {
     const sources = clips.toSorted((left, right) => left.startSec - right.startSec)

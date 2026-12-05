@@ -66,7 +66,7 @@ export const classifyBulkClipDeleteError = <Failure>(error: Failure): TimelineOp
 
   if (typed.code === 'forbidden' || typed.code === 'authorization') return new TimelineOperationTargetError(typed.message, 403)
 
-  if (typed.code === 'validation' || typed.code === 'not-found' || typed.code === 'limit-exceeded') {
+  if (typed.code === 'validation' || typed.code === 'not-found' || typed.code === 'limit-exceeded' || typed.code === 'revision-conflict') {
     return new TimelineOperationTargetError(typed.message)
   }
 
@@ -174,7 +174,7 @@ export const executeTimelineOperation = async (
         projectId: context.projectId,
         operationId: operation.payload.operationId,
         consolidations: operation.payload.consolidations.map((consolidation) => ({
-          removeClipIds: consolidation.removeClipIds,
+          sources: consolidation.sources,
           creates: consolidation.creates.map((item) => ({ ...item, projectId: context.projectId })),
         })),
       })

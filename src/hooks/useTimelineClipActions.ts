@@ -22,6 +22,7 @@ import { createTimelineAutomationWriteAdapter } from '~/lib/timeline-automation-
 import { createTimelineSectionClipboard, type TimelineSectionClipboard } from '~/lib/timeline-section-clipboard'
 import { flushMidiProjectWrites } from '~/lib/midi/editor-persistence'
 import { frozenRefusalOf } from '~/lib/freeze/frozen-edit-refusal'
+import { consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
 import {
   buildAutomationFragment,
@@ -161,6 +162,14 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
 
     if (!message) throw error
     notify(title, message)
+  }
+
+  // A server refusal reaches the client inside the HTTP error text, so it is found by its message.
+  const refuseConsolidate = (error: Error): undefined => {
+    const message = Object.values(consolidateRefusals).find((refusal) => error.message.includes(refusal)) ?? frozenRefusalOf(error)
+
+    if (!message) throw error
+    notify('Consolidate refused', message)
   }
 
   const onClipPointerUp = (trackId: Track['id'], clipId: string, event: PointerEvent) => {
@@ -464,7 +473,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
       removeLocalClips,
       audioBufferCache: audioBufferCache.writer,
       grantClipWrites,
-    }).catch(refuseFrozenEdit('Consolidate refused')).finally(() => {
+    }).catch(refuseConsolidate).finally(() => {
       for (const clipId of sourceIds) consolidating.delete(clipId)
     })
 

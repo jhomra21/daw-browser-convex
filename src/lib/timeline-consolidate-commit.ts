@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { hashMidiClipSyncV1 } from '@daw-browser/control'
 import { isLocalId } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { buildClipCreateHistoryEntry, createProjectedClips, createProjectedLocalClips, type BatchClipCreateItem } from '~/lib/clip-create'
@@ -69,7 +70,15 @@ const consolidateCloud = async (input: ConsolidateCommitInput, items: BatchClipC
         const own = creates.slice(offset, offset + planned.creates.length)
         offset += planned.creates.length
 
-        return { creates: own, removeClipIds: planned.sources.map((clip) => clip.id) }
+        const sources = planned.sources.flatMap((clip) => clip.midi ? [{
+          clipId: clip.id,
+          startSec: clip.startSec,
+          duration: clip.duration,
+          midiOffsetBeats: clip.midiOffsetBeats,
+          midiDigest: hashMidiClipSyncV1(clip.midi),
+        }] : [])
+
+        return { creates: own, sources }
       })
 
       const result = consolidateResultSchema.parse(await publishSharedTimelineOperation(

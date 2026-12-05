@@ -13,6 +13,14 @@ type Window = { source: ConsolidateSource; startSec: number; endSec: number }
 
 const EPSILON = 1e-9
 
+// The refusals the planner and the cloud mutation share, so one text reaches the user whichever side refuses.
+export const consolidateRefusals = {
+  audio: 'Consolidate of audio clips is not available yet',
+  frozen: 'Consolidate creates a new clip, which a frozen track does not allow. Unfreeze the track first.',
+  notMidi: 'Consolidate only merges MIDI clips into a MIDI clip.',
+  stale: 'The clips changed since Consolidate was planned. Try again.',
+}
+
 // Events carry beats on the clip's own timeline; midiOffsetBeats hides the first beats of it.
 // The window is the part of the clip that survives (the whole clip, or the part inside a time range).
 const windowsOf = (clips: readonly ConsolidateSource[], range: { startSec: number; endSec: number } | undefined) => (
@@ -32,8 +40,85 @@ const uniqueId = (id: string | undefined, seen: Set<string>) => {
   return id
 }
 
+// Playback holds the last value of a stream (a bend or pressure per channel, poly pressure per pitch and channel, the mod wheel on CC 1, slide on
+// CC 74) into the next window, and rests it to 0 at the end of the clip. These keys follow compileClipInstrumentExpression.
+const MOD_WHEEL_CC = 1
+const SLIDE_CC = 74
+
+type ValueEvent = { id?: string; beat: number; value: number }
+
+const channelKey = (event: { channel?: number }) => String(event.channel ?? '')
+
+const ccKey = (event: MidiCcEvent) => {
+  if (event.controller === MOD_WHEEL_CC) return 'mod-wheel'
+
+  return event.controller === SLIDE_CC ? `slide:${channelKey(event)}` : undefined
+}
+
+// The events of one kind in the merged clip. A rest is held back until every window is in, so it never lands on a beat a later window sets itself.
+const createStreamKind = <Event extends ValueEvent>(streamKey: (event: Event) => string | undefined) => {
+  const merged: Event[] = []
+  const rests: Array<{ key: string; event: Event }> = []
+
+  return {
+    merged,
+    // Moves the events of one source window into the merged clip, opening it with the value its streams carry in.
+    addWindow: (events: readonly Event[] | undefined, window: { offset: number; fromBeat: number; toBeat: number; base: number; seen: Set<string> }) => {
+      const { offset, toBeat, base, seen } = window
+      const windowStart = Math.max(0, window.fromBeat)
+      // The value each stream plays with when the window opens, and the value it is left at when the window closes.
+      const carried = new Map<string, Event>()
+      const open = new Map<string, Event>()
+      const setAtStart = new Set<string>()
+
+      for (const event of events ?? []) {
+        const key = streamKey(event)
+        const beat = event.beat - offset
+
+        if (key === undefined || beat >= toBeat) continue
+
+        // The latest event wins; of events at one beat, the later one in the clip.
+        if (!((open.get(key)?.beat ?? -Infinity) > event.beat)) open.set(key, event)
+
+        if (beat < windowStart && !((carried.get(key)?.beat ?? -Infinity) > event.beat)) carried.set(key, event)
+
+        if (Math.abs(beat - windowStart) <= EPSILON) setAtStart.add(key)
+      }
+
+      for (const [key, event] of carried) {
+        if (event.value !== 0 && !setAtStart.has(key)) merged.push({ ...event, id: undefined, beat: base + windowStart })
+      }
+
+      for (const event of events ?? []) {
+        const beat = event.beat - offset
+
+        if (beat >= windowStart && beat < toBeat) merged.push({ ...event, id: uniqueId(event.id, seen), beat: base + beat })
+      }
+
+      for (const [key, event] of open) {
+        if (event.value !== 0) rests.push({ key, event: { ...event, id: undefined, beat: base + toBeat, value: 0 } })
+      }
+    },
+    // A rest at the merged clip's own end is the clip ending, which playback already does.
+    finish: (lastBeat: number) => {
+      const set = new Set(merged.flatMap((event) => {
+        const key = streamKey(event)
+
+        return key === undefined ? [] : [`${key}@${Math.round(event.beat * 1e6)}`]
+      }))
+
+      for (const { key, event } of rests) {
+        if (event.beat < lastBeat - EPSILON && !set.has(`${key}@${Math.round(event.beat * 1e6)}`)) merged.push(event)
+      }
+
+      return merged.length > 0 ? merged.sort((left, right) => left.beat - right.beat) : undefined
+    },
+  }
+}
+
 // Merges MIDI clips into the one clip spanning their windows. A note keeps the part of it that plays inside its clip's window;
-// a note or event that begins or ends exactly on a window edge adds no sound there and is dropped.
+// a note or event that begins or ends exactly on a window edge adds no sound there and is dropped. Each window opens with the
+// expression value playback carries into it, and a clip end rests what it left open so it does not reach the next clip.
 export const consolidateMidiClips = (input: {
   clips: readonly ConsolidateSource[]
   bpm: number
@@ -43,15 +128,16 @@ export const consolidateMidiClips = (input: {
   const [first] = windows
 
   if (!first) return null
-  const startSec = first.startSec
-  const endSec = Math.max(...windows.map((window) => window.endSec))
+  // A time range is the clip's bounds, empty space included; without one the clip spans what is merged.
+  const startSec = input.range?.startSec ?? first.startSec
+  const endSec = input.range?.endSec ?? Math.max(...windows.map((window) => window.endSec))
   const beatsPerSec = input.bpm / 60
   const seen = new Set<string>()
   const notes: MidiNote[] = []
-  const cc: MidiCcEvent[] = []
-  const pitchBends: MidiPitchBendEvent[] = []
-  const channelPressure: MidiChannelPressureEvent[] = []
-  const polyPressure: MidiPolyPressureEvent[] = []
+  const cc = createStreamKind<MidiCcEvent>(ccKey)
+  const pitchBends = createStreamKind<MidiPitchBendEvent>(channelKey)
+  const channelPressure = createStreamKind<MidiChannelPressureEvent>(channelKey)
+  const polyPressure = createStreamKind<MidiPolyPressureEvent>((event) => `${channelKey(event)}:${event.pitch}`)
 
   for (const window of windows) {
     const { source } = window
@@ -60,6 +146,7 @@ export const consolidateMidiClips = (input: {
     const toBeat = (window.endSec - source.startSec) * beatsPerSec
     // Where beat 0 of this clip sits in the new clip.
     const base = (source.startSec - startSec) * beatsPerSec
+    const placement = { offset, fromBeat, toBeat, base, seen }
 
     for (const entry of source.midi.notes) {
       const playStart = Math.max(0, entry.beat - offset)
@@ -69,20 +156,13 @@ export const consolidateMidiClips = (input: {
       if (to - from > EPSILON) notes.push({ ...entry, id: uniqueId(entry.id, seen), beat: base + from, length: to - from })
     }
 
-    const rebase = <Event extends { id?: string; beat: number }>(events: readonly Event[] | undefined, into: Event[]) => {
-      for (const event of events ?? []) {
-        const beat = event.beat - offset
-
-        if (beat >= Math.max(0, fromBeat) && beat < toBeat) into.push({ ...event, id: uniqueId(event.id, seen), beat: base + beat })
-      }
-    }
-
-    rebase(source.midi.cc, cc)
-    rebase(source.midi.pitchBends, pitchBends)
-    rebase(source.midi.channelPressure, channelPressure)
-    rebase(source.midi.polyPressure, polyPressure)
+    cc.addWindow(source.midi.cc, placement)
+    pitchBends.addWindow(source.midi.pitchBends, placement)
+    channelPressure.addWindow(source.midi.channelPressure, placement)
+    polyPressure.addWindow(source.midi.polyPressure, placement)
   }
 
+  const lastBeat = (endSec - startSec) * beatsPerSec
   const { wave, gain, inputChannel, mappings } = first.source.midi
 
   return {
@@ -94,10 +174,10 @@ export const consolidateMidiClips = (input: {
       inputChannel,
       mappings,
       notes,
-      cc: cc.length > 0 ? cc : undefined,
-      pitchBends: pitchBends.length > 0 ? pitchBends : undefined,
-      channelPressure: channelPressure.length > 0 ? channelPressure : undefined,
-      polyPressure: polyPressure.length > 0 ? polyPressure : undefined,
+      cc: cc.finish(lastBeat),
+      pitchBends: pitchBends.finish(lastBeat),
+      channelPressure: channelPressure.finish(lastBeat),
+      polyPressure: polyPressure.finish(lastBeat),
     },
   }
 }

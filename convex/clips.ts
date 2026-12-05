@@ -22,8 +22,9 @@ import { fail } from './errors'
 import { audioWarpValidator, clipFadesValidator, midiValidator } from './validators'
 import { recoveryRetention } from './retention'
 import { normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
-import { hashCanonicalJsonSyncV1 } from '@daw-browser/control'
-import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, type FrozenWindowSource } from './trackFreezeGuards'
+import { hashCanonicalJsonSyncV1, hashMidiClipSyncV1 } from '@daw-browser/control'
+import { consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
+import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, readActiveTrackFreeze, type FrozenWindowSource } from './trackFreezeGuards'
 
 type ClipMidiInput = LegacyMidiClip
 
@@ -1713,7 +1714,13 @@ export const serverConsolidate = mutation({
     operationId: v.string(),
     consolidations: v.array(v.object({
       creates: v.array(clipCreateItemValidator),
-      removeClipIds: v.array(v.string()),
+      sources: v.array(v.object({
+        clipId: v.string(),
+        startSec: v.number(),
+        duration: v.number(),
+        midiOffsetBeats: v.optional(v.number()),
+        midiDigest: v.string(),
+      })),
     })),
   },
   handler: async (ctx, { projectId, operationId, consolidations }) => {
@@ -1731,27 +1738,44 @@ export const serverConsolidate = mutation({
         const removeIds: Id<'clips'>[] = []
         const creates: Array<{ item: (typeof consolidations)[number]['creates'][number]; trackId: Id<'tracks'> }> = []
 
-        for (const { creates: items, removeClipIds } of consolidations) {
-          if (items.length === 0 || removeClipIds.length === 0) fail('validation', 'Clip consolidation requires a new clip and clips to remove.')
-          const trackIds = new Set<string>()
+        for (const { creates: items, sources } of consolidations) {
+          if (items.length === 0 || sources.length === 0) fail('validation', 'Clip consolidation requires a new clip and clips to remove.')
+          const trackIds = new Set<Id<'tracks'>>()
 
           for (const item of items) {
             const trackId = ctx.db.normalizeId('tracks', item.trackId)
 
             if (!trackId || item.projectId !== projectId) fail('validation', 'Consolidated clips must belong to the requested project.')
+
+            if (!item.midi || (item.clipKind ?? 'midi') !== 'midi') fail('validation', consolidateRefusals.notMidi)
             trackIds.add(trackId)
             creates.push({ item, trackId })
           }
 
-          for (const clipText of removeClipIds) {
-            const clipId = ctx.db.normalizeId('clips', clipText)
+          for (const trackId of trackIds) {
+            if (await readActiveTrackFreeze(ctx, trackId)) fail('validation', consolidateRefusals.frozen)
+          }
 
-            if (!clipId) fail('not-found', `Clip consolidation target was not found: ${clipText}.`)
+          for (const planned of sources) {
+            const clipId = ctx.db.normalizeId('clips', planned.clipId)
+
+            if (!clipId) fail('not-found', `Clip consolidation target was not found: ${planned.clipId}.`)
             const access = await getClipWriteAccess(ctx, clipId, userId)
 
             if (!access || access.clip.projectId !== projectId) fail('forbidden', 'Actor cannot consolidate this clip.')
 
             if (!trackIds.has(access.clip.trackId) || trackIds.size !== 1) fail('validation', 'Consolidated clips must stay on the same track as their sources.')
+            const { clip } = access
+
+            if (!clip.midi) fail('validation', consolidateRefusals.notMidi)
+
+            // A collaborator's edit since the plan would be deleted with the source and replaced by the merge made without it.
+            if (
+              clip.startSec !== planned.startSec
+              || clip.duration !== planned.duration
+              || (clip.midiOffsetBeats ?? 0) !== (planned.midiOffsetBeats ?? 0)
+              || hashMidiClipSyncV1(clip.midi) !== planned.midiDigest
+            ) fail('revision-conflict', consolidateRefusals.stale)
             removeIds.push(clipId)
           }
         }

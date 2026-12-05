@@ -47,6 +47,8 @@ const session = (browser: Browser) => {
     label: (selector: string) => read(z.string(), `document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-label') ?? ''`),
     disabled: (selector: string) => read(z.boolean(), `(() => { const el = document.querySelector(${JSON.stringify(selector)}); return el === null || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('data-disabled') })()`),
     when: (expression: string) => browser('wait', '--fn', expression).catch((error) => { throw new Error(`${expression}: ${error}`) }),
+    // A wait that reports instead of throwing, for a change the edit under test may fail to make.
+    soon: (expression: string) => browser('wait', '--fn', expression).then(() => true, () => false),
     move,
     click: async (point: { x: number; y: number }, button?: 'right') => {
       await move(point.x, point.y)
@@ -205,6 +207,103 @@ const viewer = async (ui: Session) => {
 
   return results
 }
+
+// Edits made while other things are happening: two locators on one time, keys on a focused marker, a collaborator's edit under a rename.
+const interactions = async (browser: Browser, ui: Session, kind: 'local' | 'cloud') => {
+  const results: Record<string, boolean> = {}
+  const check = (name: string, ok: boolean) => { results[`${kind}-${name}`] = ok }
+  const storedIds = async () => (await ui.locators()).map((locator) => locator.id).sort().join()
+  const calls = () => ui.read(z.array(z.string()), 'window.__locatorFixture.keyboardCalls()')
+
+  // Verse lands on Chorus's time. Clicking the Verse marker and pressing Delete Locator must remove Verse.
+  await ui.mount(kind)
+  await ui.when(`!!document.querySelector('[data-locator-id="locator-verse"]')`)
+  const ruler = await ui.boxOf(ui.ruler)
+  await ui.drag(await ui.markerPoint('locator-verse'), { x: ruler.x + 604, y: ruler.y + ruler.height - 6 })
+  await ui.when(`window.__locatorFixture.history().length === 1`)
+  await ui.when(`Math.abs(document.querySelector('[data-locator-id="locator-verse"]').getBoundingClientRect().x - ${ruler.x + 600}) < 2`)
+  check('drag-onto-same-time', (await ui.locators()).every((locator) => locator.timeSec === 6))
+  await ui.click(await ui.markerPoint('locator-verse'))
+  await browser('click', ui.button('Delete locator'))
+  await ui.soon(`window.__locatorFixture.history().length === 2`)
+  check('delete-removes-the-clicked-locator', await storedIds() === 'locator-chorus')
+
+  // A playhead update does not scan the list once per marker.
+  await ui.mount(kind)
+  await ui.when(`!!document.querySelector('[data-locator-id="locator-verse"]')`)
+  await browser('eval', 'window.__locatorFixture.resetRulerReads()')
+  await ui.click(await ui.markerPoint('locator-chorus'))
+  check('playhead-update-does-not-scan-per-marker', await ui.read(z.number(), 'window.__locatorFixture.rulerReads()') === 0)
+
+  // Keys on a focused marker belong to it, not to the arrangement or the transport.
+  await ui.click(await ui.markerPoint('locator-chorus'))
+  await browser('press', 'Shift+Tab')
+  check('shift-tab-reaches-verse', await ui.read(z.boolean(), `document.activeElement?.getAttribute('data-locator-id') === 'locator-verse'`))
+  await browser('press', 'Space')
+  check('space-locates', await ui.playhead() === 2)
+  await browser('press', 'Enter')
+  check('enter-locates', await ui.playhead() === 2)
+  await ui.click(await ui.markerPoint('locator-chorus'))
+  await browser('press', 'Shift+Tab')
+  await browser('press', 'Enter')
+  check('enter-locates-from-elsewhere', await ui.soon('window.__locatorFixture.playhead() === 2'))
+  check('keys-leave-the-transport-alone', (await calls()).length === 0)
+  await browser('press', 'Delete')
+  await ui.soon(`window.__locatorFixture.history().length === 1`)
+  check('delete-removes-the-focused-locator', await storedIds() === 'locator-chorus')
+  check('delete-skips-arrangement-deletion', (await calls()).length === 0)
+  await ui.click(await ui.markerPoint('locator-chorus'))
+  await browser('press', 'Backspace')
+  await ui.soon(`window.__locatorFixture.history().length === 2`)
+  check('backspace-removes-the-focused-locator', await storedIds() === '')
+  check('backspace-skips-arrangement-deletion', (await calls()).length === 0)
+
+  // A collaborator's edit leaves a rename in progress alone.
+  await ui.mount(kind)
+  await ui.when(`!!document.querySelector('[data-locator-id="locator-chorus"]')`)
+  const name = '[aria-label="Locator name"]'
+  await browser('dblclick', ui.marker('locator-chorus'))
+  await ui.when(`document.activeElement === document.querySelector('[aria-label="Locator name"]')`)
+  await browser('fill', name, 'Draft')
+  await browser('eval', 'window.__locatorFixture.externalEdit("locator-verse", 3).then(() => "ok")')
+  await ui.when(`document.querySelector('[data-locator-id="locator-verse"]').getBoundingClientRect().x > ${ruler.x + 299}`)
+  const draftKept = () => ui.read(z.boolean(), `document.activeElement === document.querySelector('[aria-label="Locator name"]') && document.activeElement.value === 'Draft'`)
+  check('unrelated-update-keeps-draft-and-focus', await draftKept())
+  await browser('eval', 'window.__locatorFixture.externalEdit("locator-chorus", 7).then(() => "ok")')
+  await ui.when(`document.querySelector('[data-locator-id="locator-chorus"]').getBoundingClientRect().x > ${ruler.x + 699}`)
+  check('own-time-update-keeps-draft-and-focus', await draftKept())
+  await browser('press', 'Enter')
+  await ui.soon(`window.__locatorFixture.history().length === 1`)
+  const chorus = (await ui.locators()).find((locator) => locator.id === 'locator-chorus')
+  check('draft-commits-after-updates', chorus?.name === 'Draft' && chorus.timeSec === 7)
+
+  // A marker's leading edge is the marker, even where a grid line runs through it.
+  await ui.mount(kind)
+  await ui.when(`!!document.querySelector('[data-locator-id="locator-verse"]')`)
+  const edge = await ui.boxOf(ui.marker('locator-verse'))
+
+  for (const inset of [0.5, 1.5]) {
+    check(`edge-${inset}px-hits-the-marker`, await ui.read(z.boolean(), `document.elementFromPoint(${edge.x + inset}, ${edge.y + edge.height / 2})?.closest('[data-locator-id]')?.getAttribute('data-locator-id') === 'locator-verse'`))
+  }
+
+  return results
+}
+
+test('two locators on one time, keys on a focused marker, collaborator edits and the marker edge hold on local and cloud projects', async () => {
+  const outcome: Record<string, boolean> = {}
+
+  await runBrowserFixture(new URL('./locators.browser-runtime.tsx', import.meta.url), {
+    styled: true,
+    interact: async (browser) => {
+      const ui = session(browser)
+      Object.assign(outcome, await interactions(browser, ui, 'local'), await interactions(browser, ui, 'cloud'))
+      await browser('eval', `window.__browserFixtureResults = ${JSON.stringify(outcome)}`)
+    },
+  })
+
+  expect(Object.entries(outcome).filter(([, ok]) => !ok).map(([name]) => name)).toEqual([])
+  expect(Object.keys(outcome).length).toBeGreaterThan(30)
+}, 300_000)
 
 test('locators render, locate, drag, rename, set, delete, jump and undo through real input on local and cloud projects', async () => {
   const outcome: Record<string, boolean> = {}

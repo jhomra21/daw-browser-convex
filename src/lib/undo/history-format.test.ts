@@ -141,7 +141,10 @@ const matchesFixture = (url: string, actual: string) => {
 }
 
 const history = () => {
-  const entries = Object.values(entryOfEveryType())
+  const every = entryOfEveryType()
+  // A section edit a lost response left half replayed keeps the id its retry must reuse.
+  const pending: HistoryEntry = { ...every['section-edit'], data: { entries: [every['clip-create']], atomicOperation: { direction: 'undo', operationId: 'section:abc:1' } } }
+  const entries = [...Object.values(every), pending]
 
   return { undo: entries, redo: entries.toReversed() }
 }

@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
 import { getFunctionName } from 'convex/server'
 import { z } from 'zod'
-import { isJsonObject, type JsonValue } from '@daw-browser/shared'
+import { isJsonObject, type JsonValue, type MidiClip } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { convexApi, convexClient } from '~/lib/convex'
 import { installFetch } from '~/test-support/install-fetch'
@@ -15,6 +15,9 @@ import { planTimelineSplit, timelineSplitTarget } from '~/lib/timeline-split'
 import { commitTimelineSplit } from '~/lib/timeline-split-commit'
 import type { HistoryEntry } from './types'
 import { execRedo, execUndo } from './exec'
+import { normalizePersistedHistory, serializePersistedHistory } from './persisted-history'
+import { resolveTimelineTracks, type ClipTimelinePatch } from '~/lib/resolve-timeline-tracks'
+import type { RuntimeClip } from '~/lib/timeline-runtime-types'
 
 const BPM = 120
 const projectId = 'project-cloud-section'
@@ -23,7 +26,7 @@ const writer = { storeBuffer: noop, storeBuffers: noop, removeBuffer: noop }
 
 type ServerClip = { id: string; trackId: string; startSec: number; duration: number }
 
-const midi = { wave: 'sine' as const, notes: [] }
+const midi: MidiClip = { wave: 'sine', notes: [] }
 
 const keys = (clips: RuntimeTrack['clips']): RuntimeTrack => ({ id: 'track-1', name: 'Keys', volume: 0.8, kind: 'instrument', clips })
 
@@ -37,6 +40,7 @@ const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerC
   const clips = new Map(initialServer.map((item) => [item.id, item]))
   const recoveries = new Map(recoverable.map((item, index) => [`rec-${index + 1}`, item]))
   const calls: string[] = []
+  const results = new Map<string, JsonValue>()
   const exposed: Array<{ server: number[]; local: number[] }> = []
   let counter = 0
 
@@ -98,11 +102,16 @@ const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerC
     // All or nothing: every id is checked before anything is written.
     'clipSectionEdit:apply': (args: JsonValue) => {
       const input = z.object({
+        operationId: z.string(),
         deleteClipIds: z.array(z.string()),
         restoreRecoveryIds: z.array(z.string()),
         creates: z.array(createItem),
         timings: z.array(timing),
       }).parse(args)
+
+      const first = results.get(input.operationId)
+
+      if (first) return first
 
       for (const id of [...input.deleteClipIds, ...input.timings.map((item) => item.clipId)]) if (!clips.has(id)) throw new Error(`No clip ${id}`)
 
@@ -111,7 +120,10 @@ const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerC
       const restoredClipIds = input.restoreRecoveryIds.map(restore)
       input.timings.forEach(retime)
 
-      return { createdIds: input.creates.map(create), restoredClipIds, recoveries: taken }
+      const result = { createdIds: input.creates.map(create), restoredClipIds, recoveries: taken }
+      results.set(input.operationId, result)
+
+      return result
     },
   }
 
@@ -391,6 +403,95 @@ test('offline, a section replays child by child', async () => {
   } finally {
     if (original) Object.defineProperty(globalThis.navigator, 'onLine', original)
     else Reflect.deleteProperty(globalThis.navigator, 'onLine')
+    world.done()
+  }
+})
+
+// A split whose halves carry a sample url, so every replay waits on an audio buffer before it settles.
+const sampled = async () => {
+  const world = await split()
+
+  for (const child of section(world.entries[0]).data.entries) if (child.type === 'clip-create') child.data.clip.sampleUrl = `/api/samples/${projectId}/half.wav`
+
+  return world
+}
+
+// What the timeline shows: the real resolver over the server's rows and the local overlays the replay writes.
+const resolveShown = (world: ReturnType<typeof createWorld>, overlays: { removed: Set<string>; edits: Map<string, ClipTimelinePatch>; creates: Map<string, { trackId: string; clip: RuntimeClip }> }) => {
+  const resolved = resolveTimelineTracks({
+    projectId,
+    server: {
+      localSnapshot: {
+        projectId,
+        tracks: [{ id: 'track-1', historyRef: 'track-1', index: 0, name: 'Keys', volume: 0.8, muted: false, soloed: false, kind: 'instrument', channelRole: 'track', sends: [], createdAt: 0, updatedAt: 0 }],
+        clips: [...world.clips.values()].map((item) => ({ id: item.id, trackId: item.trackId, historyRef: item.id, name: item.id, startSec: item.startSec, duration: item.duration, color: '#fff', midi, createdAt: 0, updatedAt: 0 })),
+      },
+    },
+    client: {
+      mix: { syncMix: true, writableTrackIds: new Set(), localByTrackId: {}, pendingSharedTrackVolumes: new Map(), pendingSharedTrackPans: new Map(), pendingSharedTrackRouting: new Map(), pendingSharedMixByTrackId: new Map() },
+      tracks: { pendingEntriesById: new Map(), removedIds: new Set(), pendingLocksById: new Map(), historyRefsById: new Map(), namesByHistoryRef: new Map() },
+      clips: { pendingCreatesById: overlays.creates, removedIds: overlays.removed, committedEditsById: overlays.edits, draftEditsById: new Map(), previewByTrackId: new Map(), historyRefsById: new Map() },
+    },
+    buffers: { getBuffer: () => undefined, getMediaStatus: () => undefined },
+  })
+
+  return resolved.flatMap((track) => track.clips.map((item) => item.duration)).sort()
+}
+
+test('a split redo never shows the original untrimmed beside its half while an audio buffer loads', async () => {
+  const world = await sampled()
+  const entry = section(world.entries[0])
+  const overlays = { removed: new Set<string>(), edits: new Map<string, ClipTimelinePatch>(), creates: new Map<string, { trackId: string; clip: RuntimeClip }>() }
+  const shown: number[][] = []
+  const base = world.deps()
+
+  const deps: ReturnType<typeof world.deps> = {
+    ...base,
+    ensureClipBuffer: async () => { shown.push(resolveShown(world, overlays)) },
+    actions: {
+      ...base.actions,
+      insertLocalClip: (trackId, inserted) => { overlays.creates.set(inserted.id, { trackId, clip: inserted }); base.actions.insertLocalClip(trackId, inserted) },
+      removeLocalClips: (ids) => { const list = [...ids]; for (const id of list) overlays.removed.add(id); base.actions.removeLocalClips(list) },
+      commitClipTiming: (clipId, patch) => { overlays.edits.set(clipId, patch); base.actions.commitClipTiming(clipId, patch) },
+    },
+  }
+
+  try {
+    await execUndo(entry, deps)
+    await execRedo(entry, deps)
+
+    expect(shown.length).toBeGreaterThan(0)
+    for (const durations of shown) expect(durations.includes(8) && durations.includes(5)).toBe(false)
+    expect(resolveShown(world, overlays)).toEqual([3, 5])
+  } finally {
+    world.done()
+  }
+})
+
+test('a section replayed again after its response was lost, and the history reloaded, finds the same operation applied', async () => {
+  const world = await split()
+  const entry = section(world.entries[0])
+  const send = convexClient.mutation.bind(convexClient)
+  let lose = true
+
+  Reflect.set(convexClient, 'mutation', async (reference: Parameters<typeof getFunctionName>[0], args: JsonValue) => {
+    const result = await send(reference, args)
+
+    if (lose) { lose = false; throw new Error('connection lost') }
+
+    return result
+  })
+
+  try {
+    await expect(execUndo(entry, world.deps())).rejects.toThrow('connection lost')
+    const reloaded = normalizePersistedHistory(JSON.parse(JSON.stringify(serializePersistedHistory({ undo: [entry], redo: [] })))).undo
+    world.entries.splice(0, world.entries.length, ...reloaded)
+
+    await execUndo(section(reloaded[0]), world.deps())
+
+    expect(world.serverDurations()).toEqual([8])
+    expect(world.localDurations()).toEqual([8])
+  } finally {
     world.done()
   }
 })

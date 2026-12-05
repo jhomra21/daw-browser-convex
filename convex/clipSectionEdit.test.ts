@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { convexTest } from "convex-test";
 import { readControlErrorV1 } from "@daw-browser/control";
+import type { MidiClip } from "@daw-browser/shared";
 
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -15,7 +16,7 @@ const modules = {
 const owner = "owner-1";
 const viewer = "viewer-1";
 const projectId = "project-1";
-const midi = { wave: "sine" as const, notes: [] };
+const midi: MidiClip = { wave: "sine", notes: [] };
 
 const seed = async () => {
   const t = convexTest(schema, modules);
@@ -178,4 +179,100 @@ test("a timing that changes nothing is refused like the single-clip replay refus
   })).rejects.toThrow();
 
   expect(await clipRows(world)).toEqual([["A", 2, 2], ["B", 6, 2]]);
+});
+
+const revision = (world: World) => world.t.run(async (ctx) => (await ctx.db.query("projects").collect())[0]?.revision);
+
+test("a viewer who owns a track is refused when creating a clip on it, and nothing changes", async () => {
+  const world = await seed();
+
+  const mine = await world.t.run(async (ctx) => {
+    const trackId = await ctx.db.insert("tracks", { projectId, name: "Mine", index: 1, kind: "instrument" });
+    await ctx.db.insert("ownerships", { projectId, ownerUserId: viewer, trackId });
+
+    return trackId;
+  });
+
+  const refusal = await world.t.withIdentity({ subject: viewer }).mutation(api.clipSectionEdit.apply, {
+    ...empty, projectId, operationId: "viewer-create", creates: [{ ...newClip(world), trackId: String(mine) }],
+  }).then(() => undefined, readControlErrorV1);
+
+  expect(refusal).toMatchObject({ code: "forbidden" });
+  expect(await clipRows(world)).toEqual([["A", 2, 2], ["B", 6, 2]]);
+});
+
+test("a user without a project role who owns a track is refused when creating a clip on it", async () => {
+  const world = await seed();
+
+  const theirs = await world.t.run(async (ctx) => {
+    const trackId = await ctx.db.insert("tracks", { projectId, name: "Theirs", index: 1, kind: "instrument" });
+    await ctx.db.insert("ownerships", { projectId, ownerUserId: "stranger-1", trackId });
+
+    return trackId;
+  });
+
+  const refusal = await world.t.withIdentity({ subject: "stranger-1" }).mutation(api.clipSectionEdit.apply, {
+    ...empty, projectId, operationId: "stranger-create", creates: [{ ...newClip(world), trackId: String(theirs) }],
+  }).then(() => undefined, readControlErrorV1);
+
+  expect(refusal).toMatchObject({ code: "forbidden" });
+  expect(await clipRows(world)).toEqual([["A", 2, 2], ["B", 6, 2]]);
+});
+
+test("restores before it deletes, so a full recovery list still takes a consolidate undo", async () => {
+  const world = await seed();
+
+  const rows = await world.t.run(async (ctx) => {
+    const ids = [];
+
+    for (let index = 0; index < 126; index += 1) {
+      const clipId = await ctx.db.insert("clips", { projectId, trackId: world.trackId, startSec: 20 + index, duration: 1, midi, name: `Filler ${index}` });
+      await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId });
+      ids.push(clipId);
+    }
+
+    return ids;
+  });
+
+  const sources = await world.user.mutation(api.clips.removeMany, { projectId, clipIds: [world.clipA, world.clipB], operationId: "sources" });
+
+  for (let start = 0; start < rows.length; start += 50) {
+    await world.user.mutation(api.clips.removeMany, { projectId, clipIds: rows.slice(start, start + 50), operationId: `filler-${start}` });
+  }
+
+  expect(await recoveryCount(world)).toBe(128);
+
+  const merged = await world.t.run(async (ctx) => {
+    const clipId = await ctx.db.insert("clips", { projectId, trackId: world.trackId, startSec: 2, duration: 6, midi, name: "Merged" });
+    await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId });
+
+    return clipId;
+  });
+
+  await world.user.mutation(api.clipSectionEdit.apply, {
+    ...empty, projectId, operationId: "undo", deleteClipIds: [String(merged)], restoreRecoveryIds: sources.recoveries.map((recovery) => recovery.recoveryId),
+  });
+
+  expect(await clipRows(world)).toEqual([["A", 2, 2], ["B", 6, 2]]);
+  expect(await recoveryCount(world)).toBe(127);
+});
+
+test("stamps the project revision once for a section that deletes and restores", async () => {
+  const world = await seed();
+  const sources = await world.user.mutation(api.clips.removeMany, { projectId, clipIds: [world.clipA, world.clipB], operationId: "sources" });
+
+  const merged = await world.t.run(async (ctx) => {
+    const clipId = await ctx.db.insert("clips", { projectId, trackId: world.trackId, startSec: 2, duration: 6, midi, name: "Merged" });
+    await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId });
+
+    return clipId;
+  });
+
+  const before = await revision(world);
+
+  await world.user.mutation(api.clipSectionEdit.apply, {
+    ...empty, projectId, operationId: "undo", deleteClipIds: [String(merged)], restoreRecoveryIds: sources.recoveries.map((recovery) => recovery.recoveryId),
+  });
+
+  expect(await revision(world)).toBe((before ?? 0) + 1);
 });

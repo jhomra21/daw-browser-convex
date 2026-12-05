@@ -69,9 +69,26 @@ test("a whole-routing write and a group edit on a track locked by another user a
   const world = await setup();
   const client = world.t.withIdentity({ subject: owner });
 
+  expect(await codeOf(client.mutation(api.tracks.serverSetVolume, { trackId: String(world.locked), volume: 0.5 }))).toBe("forbidden");
+  expect(await codeOf(client.mutation(api.tracks.serverSetPan, { trackId: String(world.locked), pan: 0.5 }))).toBe("forbidden");
   expect(await codeOf(client.mutation(api.tracks.serverSetRouting, { trackId: String(world.locked), sends: [] }))).toBe("forbidden");
   expect(await codeOf(client.mutation(api.tracks.setRouting, { trackId: world.locked, sends: [] }))).toBe("forbidden");
   expect(await codeOf(client.mutation(api.tracks.serverSetGroup, { trackId: String(world.locked), groupId: String(world.group) }))).toBe("forbidden");
+});
+
+test("the user who holds a track lock may write its volume and pan", async () => {
+  const world = await setup();
+  const client = world.t.withIdentity({ subject: owner });
+
+  await world.t.run(async (ctx) => {
+    const channel = await ctx.db.query("mixerChannels").withIndex("by_track", (query) => query.eq("trackId", world.locked)).unique();
+
+    if (!channel) throw new Error("Expected locked mixer channel.");
+    await ctx.db.patch(channel._id, { lockedBy: owner });
+  });
+
+  await expect(client.mutation(api.tracks.serverSetVolume, { trackId: String(world.locked), volume: 0.5 })).resolves.toBeNull();
+  await expect(client.mutation(api.tracks.serverSetPan, { trackId: String(world.locked), pan: 0.5 })).resolves.toBeNull();
 });
 
 test("a viewer's volume, pan, routing and group writes are forbidden", async () => {
@@ -93,4 +110,18 @@ test("a volume, pan or routing write to a deleted track is not-found", async () 
   expect(await codeOf(client.mutation(api.tracks.serverSetVolume, { trackId, volume: 0.5 }))).toBe("not-found");
   expect(await codeOf(client.mutation(api.tracks.serverSetPan, { trackId, pan: 0.5 }))).toBe("not-found");
   expect(await codeOf(client.mutation(api.tracks.serverSetRouting, { trackId, sends: [] }))).toBe("not-found");
+});
+
+test("routing writes to missing output and send targets are not-found", async () => {
+  const world = await setup();
+  const client = world.t.withIdentity({ subject: owner });
+
+  expect(await codeOf(client.mutation(api.tracks.serverSetRouting, {
+    trackId: String(world.source),
+    outputTargetId: "missing-output-target",
+  }))).toBe("not-found");
+  expect(await codeOf(client.mutation(api.tracks.serverSetRouting, {
+    trackId: String(world.source),
+    sends: [{ targetId: "missing-send-target", amount: 0.5 }],
+  }))).toBe("not-found");
 });

@@ -39,7 +39,7 @@ const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerC
   const clips = new Map(initialServer.map((item) => [item.id, item]))
   const recoveries = new Map(recoverable.map((item, index) => [`rec-${index + 1}`, item]))
   const calls: string[] = []
-  const results = new Map<string, JsonValue>()
+  const results = new Map<string, { createdIds: string[]; restoredClipIds: string[]; recoveries: Array<{ sourceClipId: string; recoveryId: string }> }>()
   const exposed: Array<{ server: number[]; local: number[] }> = []
   let counter = 0
 
@@ -108,9 +108,14 @@ const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerC
         timings: z.array(timing),
       }).parse(args)
 
+      // Computed on every answer, cached or fresh: the server reports which of the ids it hands back no longer exist.
+      const withAbsent = (result: { createdIds: string[]; restoredClipIds: string[]; recoveries: Array<{ sourceClipId: string; recoveryId: string }> }) => (
+        { ...result, absentClipIds: [...result.createdIds, ...result.restoredClipIds].filter((id) => !clips.has(id)) }
+      )
+
       const first = results.get(input.operationId)
 
-      if (first) return first
+      if (first) return withAbsent(first)
 
       for (const id of [...input.deleteClipIds, ...input.timings.map((item) => item.clipId)]) if (!clips.has(id)) throw new Error(`No clip ${id}`)
 
@@ -122,7 +127,7 @@ const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerC
       const result = { createdIds: input.creates.map(create), restoredClipIds, recoveries: taken }
       results.set(input.operationId, result)
 
-      return result
+      return withAbsent(result)
     },
   }
 
@@ -497,6 +502,88 @@ test('a section replayed again after its response was lost, and the history relo
     expect(world.serverDurations()).toEqual([8])
     expect(world.localDurations()).toEqual([8])
   } finally {
+    world.done()
+  }
+})
+
+// A split redo whose reply was lost: the server applied it, then another actor deleted the new half, then the app reloaded.
+test('a cached reply after a reload does not project a clip the server no longer has', async () => {
+  const world = await split()
+  const entry = section(world.entries[0])
+  const send = convexClient.mutation.bind(convexClient)
+  let lose = false
+
+  try {
+    await execUndo(entry, world.deps())
+    Reflect.set(convexClient, 'mutation', async (reference: Parameters<typeof getFunctionName>[0], args: JsonValue) => {
+      const result = await send(reference, args)
+
+      if (lose) { lose = false; throw new Error('connection lost') }
+
+      return result
+    })
+
+    lose = true
+    await expect(execRedo(entry, world.deps())).rejects.toThrow('connection lost')
+    expect(world.serverDurations()).toEqual([3, 5])
+
+    for (const [id, item] of world.clips) if (item.duration === 5) world.clips.delete(id)
+    const reloaded = normalizePersistedHistory(JSON.parse(JSON.stringify(serializePersistedHistory({ undo: [], redo: [entry] })))).redo
+    world.entries.splice(0, world.entries.length, ...reloaded)
+
+    await execRedo(section(reloaded[0]), world.deps())
+
+    expect(world.serverDurations()).toEqual([3])
+    expect(world.localDurations()).toEqual([3])
+  } finally {
+    world.done()
+  }
+})
+
+// What the history runner waits on: the executor returns once the timelines hold the section, media loads on afterwards.
+test('a redo finishes as soon as the timeline holds the section, while a half\'s audio is still loading', async () => {
+  const world = await sampled()
+  const entry = section(world.entries[0])
+  let release: () => void = noop
+  const held = new Promise<void>((resolve) => { release = resolve })
+  const rescheduled = Promise.withResolvers<string[]>()
+  const base = world.deps()
+
+  const deps: ReturnType<typeof world.deps> = {
+    ...base,
+    ensureClipBuffer: () => held,
+    actions: { ...base.actions, rescheduleChangedClips: (ids) => rescheduled.resolve([...ids]) },
+  }
+
+  try {
+    await execUndo(entry, base)
+    await execRedo(entry, deps)
+
+    expect(entry.data.atomicOperation).toBeUndefined()
+    expect(world.localDurations()).toEqual([3, 5])
+    release()
+    expect((await rescheduled.promise).length).toBeGreaterThan(0)
+  } finally {
+    release()
+    world.done()
+  }
+})
+
+test('a redo still succeeds when a half\'s audio fails to load', async () => {
+  const world = await sampled()
+  const entry = section(world.entries[0])
+  const base = world.deps()
+  const deps: ReturnType<typeof world.deps> = { ...base, ensureClipBuffer: () => Promise.reject(new Error('decode failed')) }
+  const log = console.error
+  console.error = noop
+
+  try {
+    await execUndo(entry, base)
+    await expect(execRedo(entry, deps)).resolves.toBeUndefined()
+
+    expect(world.localDurations()).toEqual([3, 5])
+  } finally {
+    console.error = log
     world.done()
   }
 })

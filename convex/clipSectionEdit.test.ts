@@ -276,3 +276,52 @@ test("stamps the project revision once for a section that deletes and restores",
 
   expect(await revision(world)).toBe((before ?? 0) + 1);
 });
+
+test("an answer replayed from the stored result names the clips that no longer exist", async () => {
+  const world = await seed();
+  const args = { ...empty, projectId, operationId: "replayed", creates: [newClip(world, { startSec: 4, duration: 4 })], timings: [{ clipId: String(world.clipA), startSec: 2, duration: 1 }] };
+  const first = await world.user.mutation(api.clipSectionEdit.apply, args);
+  expect(first.absentClipIds).toEqual([]);
+
+  await world.t.run((ctx) => ctx.db.delete(ctx.db.normalizeId("clips", first.createdIds[0] ?? "") ?? world.clipA));
+
+  const repeated = await world.user.mutation(api.clipSectionEdit.apply, args);
+  expect(repeated.createdIds).toEqual(first.createdIds);
+  expect(repeated.absentClipIds).toEqual(first.createdIds);
+});
+
+test("a redo at the recovery limit is refused like the child-by-child replay refuses it", async () => {
+  const world = await seed();
+  // Undo left the merged clip's recovery behind; redo re-creates the merged clip and deletes the two sources again, which needs two free slots.
+  const rows = await world.t.run(async (ctx) => {
+    const ids = [];
+
+    for (let index = 0; index < 126; index += 1) {
+      const clipId = await ctx.db.insert("clips", { projectId, trackId: world.trackId, startSec: 20 + index, duration: 1, midi, name: `Filler ${index}` });
+      await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId });
+      ids.push(clipId);
+    }
+
+    return ids;
+  });
+
+  for (let start = 0; start < rows.length; start += 50) {
+    await world.user.mutation(api.clips.removeMany, { projectId, clipIds: rows.slice(start, start + 50), operationId: `filler-${start}` });
+  }
+
+  await world.user.mutation(api.clips.removeMany, { projectId, clipIds: [world.clipA], operationId: "merged-stand-in" });
+  expect(await recoveryCount(world)).toBe(127);
+
+  const extra = await world.t.run(async (ctx) => {
+    const clipId = await ctx.db.insert("clips", { projectId, trackId: world.trackId, startSec: 400, duration: 1, midi, name: "Extra" });
+    await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId });
+
+    return clipId;
+  });
+
+  const separate = await world.user.mutation(api.clips.removeMany, { projectId, clipIds: [world.clipB, extra], operationId: "sources" }).then(() => undefined, readControlErrorV1);
+  const atomic = await world.user.mutation(api.clipSectionEdit.apply, { ...empty, projectId, operationId: "redo", deleteClipIds: [String(world.clipB), String(extra)] }).then(() => undefined, readControlErrorV1);
+
+  expect(separate).toMatchObject({ code: "limit-exceeded" });
+  expect(atomic).toMatchObject({ code: "limit-exceeded" });
+});

@@ -58,7 +58,11 @@ const setup = (options: {
 
   const preview = createBrowserSamplePreview({
     enabled: () => enabled,
-    context: async () => { await options.contextGate; return context },
+    context: async () => {
+      await options.contextGate
+
+      return context
+    },
     load: options.load ?? (async (target) => { loaded.push(target.assetKey);
 
  return buffer }),
@@ -256,16 +260,22 @@ describe("engine sample preview", () => {
     const contextGate = new Promise<void>((resolve) => { openContext = resolve })
     const fetches = new Map<string, () => void>()
 
-    spyOn(globalThis, "fetch").mockImplementation((input) => new Promise((resolve) => {
+    const pendingFetch = (input: RequestInfo | URL) => new Promise<Response>((resolve) => {
       fetches.set(String(input), () => resolve(new Response(new Uint8Array([1]))))
-    }))
+    })
+
+    spyOn(globalThis, "fetch").mockImplementation(Object.assign(pendingFetch, { preconnect: () => {} }))
 
     const preview = createEngineSamplePreview({
       audioEngine: {
         ensureAudio: () => {},
         resume: async () => { await contextGate },
         getAudioContext: () => createFakeContext(),
-        decodeAudioData: () => { decodes += 1; return new Promise(() => {}) },
+        decodeAudioData: () => {
+          decodes += 1
+
+          return new Promise(() => {})
+        },
       },
       projectId: () => "project",
       enabled: () => true,
@@ -280,6 +290,7 @@ describe("engine sample preview", () => {
 
     void preview.select("d", sample("d"))
     await settle()
+
     for (const release of fetches.values()) release()
     await settle()
 

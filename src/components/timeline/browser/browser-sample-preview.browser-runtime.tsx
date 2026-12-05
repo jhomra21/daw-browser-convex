@@ -47,7 +47,7 @@ const [previewEnabled, setPreviewEnabled] = createSignal(true)
 const preview = createBrowserSamplePreview({
   enabled: previewEnabled,
   context: async () => spyContext,
-  load: async () => audioContext.createBuffer(1, audioContext.sampleRate * 5, audioContext.sampleRate),
+  load: async () => audioContext.createBuffer(1, audioContext.sampleRate * 60, audioContext.sampleRate),
 })
 
 const emptyByTab = <Value,>(value: Value) => ({ assets: value, effects: value, 'midi-instruments': value })

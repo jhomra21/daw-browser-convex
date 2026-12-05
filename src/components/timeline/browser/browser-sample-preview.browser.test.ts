@@ -76,7 +76,6 @@ test('Space, Escape and Shift+Enter or Right behave as in Live around the Previe
     styled: true,
     interact: async (browser) => {
       await browser('eval', 'window.__browserFixtureResults = {}')
-      const log = async () => JSON.parse(await browser('eval', 'window.__previewFixture.log()'))
 
       const record = async (name: string, expected: string) => {
         await browser('wait', '50')
@@ -117,7 +116,7 @@ test('Space, Escape and Shift+Enter or Right behave as in Live around the Previe
       await browser('press', 'Escape')
       await browser('wait', '100')
       await browser('eval', "window.__browserFixtureResults['Escape closes the menu'] = document.querySelector('[role=\"menu\"]') === null")
-      console.log('log after menu Escape:', await log())
+      await record('Escape closes the menu and the preview plays on', 'start:1,stop:1,start:2,stop:2,start:3,stop:3,start:4,stop:4,start:5,stop:5,start:6')
     },
   })
 
@@ -131,5 +130,6 @@ test('Space, Escape and Shift+Enter or Right behave as in Live around the Previe
     'with Preview off a new selection stops the forced preview': true,
     'context menu opens': true,
     'Escape closes the menu': true,
+    'Escape closes the menu and the preview plays on': true,
   })
 }, 120_000)

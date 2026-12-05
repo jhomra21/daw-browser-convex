@@ -29,7 +29,7 @@ export type PreviewContext = {
 type BrowserSamplePreviewDependencies = {
   enabled: () => boolean;
   context: () => Promise<PreviewContext | undefined>;
-  load: (sample: SampleDragReference) => Promise<PreviewBuffer | null>;
+  load: (sample: SampleDragReference, signal: AbortSignal) => Promise<PreviewBuffer | null>;
 };
 
 /**
@@ -38,31 +38,39 @@ type BrowserSamplePreviewDependencies = {
  */
 export const createBrowserSamplePreview = (dependencies: BrowserSamplePreviewDependencies) => {
   let active: { id: string; release: () => void } | undefined;
-  // Bumped by every stop, so a load that resolves after its selection was replaced or cancelled can tell.
-  let generation = 0;
+  // Aborted by every stop, so a selection that was replaced or cancelled stops fetching and skips decoding.
+  let loading = new AbortController();
 
   const stop = () => {
-    generation += 1;
+    loading.abort();
+    loading = new AbortController();
     active?.release();
     active = undefined;
   };
 
   const select = async (id: string, sample: SampleDragReference, force = false) => {
-    if (!force && !dependencies.enabled()) return;
-    const stopsPlayingSample = active?.id === id;
+    if (!force && !dependencies.enabled()) {
+      stop();
+
+      return;
+    }
+
+    const stopsPlayingSample = active?.id === id && !force;
 
     stop();
 
     if (stopsPlayingSample) return;
-    const requested = generation;
+    const { signal } = loading;
 
     active = { id, release: () => {} };
 
     try {
       const context = await dependencies.context();
-      const buffer = context ? await dependencies.load(sample) : null;
 
-      if (requested !== generation) return;
+      if (signal.aborted) return;
+      const buffer = context ? await dependencies.load(sample, signal) : null;
+
+      if (signal.aborted) return;
 
       if (!context || !buffer) {
         active = undefined;
@@ -98,16 +106,18 @@ export const createBrowserSamplePreview = (dependencies: BrowserSamplePreviewDep
       }, { once: true });
       source.start();
     } catch (error) {
+      if (signal.aborted) return;
       console.warn("Sample preview failed", error);
-
-      if (requested === generation) active = undefined;
+      active = undefined;
     }
   };
 
   return { select, stop };
 };
 
-export type PreviewEngine = Pick<AudioEngine, "ensureAudio" | "resume" | "getAudioContext" | "decodeAudioData">;
+export type PreviewEngine = Pick<AudioEngine, "ensureAudio" | "resume" | "decodeAudioData"> & {
+  getAudioContext(): PreviewContext | null;
+};
 
 /** The preview wired to the app's audio engine and the same sample loader the clips use; decoded buffers are not retained. */
 export const createEngineSamplePreview = (options: {
@@ -125,9 +135,10 @@ export const createEngineSamplePreview = (options: {
 
       return options.audioEngine.getAudioContext() ?? undefined;
     },
-    load: (sample) => loader.load(
+    load: (sample, signal) => loader.load(
       sample.url,
       (data, targetSampleRate) => options.audioEngine.decodeAudioData(data, targetSampleRate),
+      signal,
     ),
   });
 };

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show, type Component, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show, type Component, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { BrowserAssetsModel, BrowserFolderRow, BrowserItem, BrowserSection, BrowserTreeExpansionState, BrowserTreeRow, TimelineBrowserTab, TimelineLeftBrowserModel } from "~/lib/timeline-browser/browser-types";
 import { timelineBrowserTabLabels, timelineBrowserTabs } from "~/lib/timeline-left-browser-preferences";
@@ -399,6 +399,14 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
   };
 
   onSettled(restoreScrollTop);
+
+  // Bubble phase on the window, so a dialog or menu that consumed Escape (preventDefault) keeps it and the preview plays on.
+  const stopPreviewOnEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && !event.defaultPrevented) props.browser.assets.preview.stop();
+  };
+
+  onSettled(() => window.addEventListener("keydown", stopPreviewOnEscape));
+  onCleanup(() => window.removeEventListener("keydown", stopPreviewOnEscape));
   createEffect(() => props.browser.activeTab, () => untrack(restoreScrollTop));
   const activeTreeExpansion = () => props.browser.treeExpansionByTab[props.browser.activeTab];
   const searchActive = () => props.browser.searchQueryByTab[props.browser.activeTab].trim().length > 0;
@@ -439,9 +447,6 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
     <aside
       class="relative flex h-full shrink-0 flex-col border-r border-border bg-background text-foreground"
       data-timeline-left-browser="1"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") props.browser.assets.preview.stop();
-      }}
       style={{
         width: `${props.browser.widthPx}px`,
         display: props.browser.open ? undefined : "none",
@@ -551,6 +556,7 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
           <button
             type="button"
             aria-label="Preview"
+            data-timeline-keyboard-space="local"
             title="Preview samples when selected"
             aria-pressed={props.browser.assets.preview.enabled() ? "true" : "false"}
             class={["flex h-6 w-6 items-center justify-center hover:bg-app-surface hover:text-foreground", {

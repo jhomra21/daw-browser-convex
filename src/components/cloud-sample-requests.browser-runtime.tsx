@@ -47,7 +47,7 @@ const realFetch = window.fetch.bind(window)
 // The trailing '?' keeps /api/default-samples (the sample list) out of the /api/default-sample?key=... match.
 const sampleKey = (url: string) => Object.entries(urls).find(([, value]) => url.includes(value.split('?')[0] + (value.includes('?') ? '?' : '')))?.[0]
 
-window.fetch = async (input, init) => {
+window.fetch = Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = input instanceof Request ? input.url : String(input)
   const key = sampleKey(url)
 
@@ -79,7 +79,7 @@ window.fetch = async (input, init) => {
   return match
     ? new Response(stream, { status: 206, headers: { ...headers, 'content-range': 'bytes ' + start + '-' + end + '/' + body.length } })
     : new Response(stream, { status: 200, headers })
-}
+}, { preconnect: realFetch.preconnect })
 
 const playLabel = () => document.querySelector('button[aria-label="Play"], button[aria-label="Pause"]')?.getAttribute('aria-label')
 const playhead = () => Number(document.querySelector('[aria-label="Playhead position"]')?.getAttribute('aria-valuenow') ?? 0)

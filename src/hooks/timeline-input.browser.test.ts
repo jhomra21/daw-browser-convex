@@ -5,6 +5,8 @@ import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
 test('live MIDI follows the docked clip and lifecycle, and lane clicks seek only while stopped', async () => {
   const results = await runBrowserFixture(new URL('./timeline-input.browser-runtime.tsx', import.meta.url))
   expect(Object.keys(results).sort()).toEqual([
+    'body-drag-clears-the-clip-selection',
+    'body-drag-selects-time-without-write-access',
     'bpm-change-keeps-held-notes',
     'browser-audition-sends-note-off-after-its-duration',
     'browser-audition-sends-note-on-to-the-portable-session',
@@ -18,6 +20,7 @@ test('live MIDI follows the docked clip and lifecycle, and lane clicks seek only
     'docked-clip-change-force-releases-held-notes',
     'docked-clip-names-the-target',
     'docked-clip-without-midi-yields-no-editor-clip',
+    'horizontal-empty-lane-drag-selects-time-on-that-track',
     'keyboard-note-routes-to-the-docked-clip-track-on-native',
     'midi-input-prepares-the-portable-session',
     'native-preview-reset-force-releases-held-notes',

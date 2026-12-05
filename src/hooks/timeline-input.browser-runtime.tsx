@@ -349,8 +349,7 @@ const runSelectionScenarios = () => {
     trackId, topPx: index * 50, heightPx: 50, clipLaneHeightPx: 50, automationHeightPx: 0, depth: 0,
   }))
 
-  for (const playing of [false, true]) {
-    const label = playing ? 'playing' : 'stopped'
+  const mountLanes = () => {
     const host = document.createElement('div')
     host.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:100px'
     document.body.append(host)
@@ -380,15 +379,52 @@ const runSelectionScenarios = () => {
 
     // Pointer events are handled outside any owner, as in the app, and the selection applies at the flush.
     flush()
-    host.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 120, clientY: 70, pointerId: 1 }))
-    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 122, clientY: 70, pointerId: 1 }))
-    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 122, clientY: 70, pointerId: 1 }))
+
+    return { host, state, placed, unmount: () => { dispose(); host.remove() } }
+  }
+
+  const pointer = (type: string, x: number, y: number) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1 })
+
+  for (const playing of [false, true]) {
+    const label = playing ? 'playing' : 'stopped'
+    const { host, state, placed, unmount } = mountLanes()
+    host.dispatchEvent(pointer('pointerdown', 120, 70))
+    window.dispatchEvent(pointer('pointermove', 122, 70))
+    window.dispatchEvent(pointer('pointerup', 122, 70))
     flush()
     scenarios[`click-selects-the-clicked-track-while-${label}`] = state.selectedTrackId() === 'two'
     scenarios[`click-places-the-insert-marker-on-the-clicked-lane-while-${label}`] =
       placed.length === 1 && placed[0]?.sec === 1.2 && placed[0].trackIds.join() === 'two'
-    dispose()
-    host.remove()
+    unmount()
+  }
+
+  // A press on a clip body is a lane press: it takes no write capability, so a viewer selects time there too.
+  {
+    const { host, state, unmount } = mountLanes()
+    host.dispatchEvent(pointer('pointerdown', 80, 70))
+    window.dispatchEvent(pointer('pointermove', 280, 70))
+    window.dispatchEvent(pointer('pointerup', 280, 70))
+    flush()
+    const range = state.rangeSelection()
+    scenarios['horizontal-empty-lane-drag-selects-time-on-that-track'] =
+      range !== null && range.trackIds.join() === 'two' && range.endSec - range.startSec > 1.5
+    unmount()
+  }
+
+  {
+    const { host, state, unmount } = mountLanes()
+    const clip = document.createElement('div')
+    clip.dataset.timelineClipId = 'clip:body'
+    clip.style.cssText = 'position:absolute;left:100px;top:50px;width:400px;height:50px'
+    host.append(clip)
+    clip.dispatchEvent(pointer('pointerdown', 120, 70))
+    window.dispatchEvent(pointer('pointermove', 320, 70))
+    window.dispatchEvent(pointer('pointerup', 320, 70))
+    flush()
+    const range = state.rangeSelection()
+    scenarios['body-drag-selects-time-without-write-access'] = range !== null && range.trackIds.join() === 'two' && range.endSec - range.startSec > 1.5
+    scenarios['body-drag-clears-the-clip-selection'] = state.selectedClip() === null
+    unmount()
   }
 }
 

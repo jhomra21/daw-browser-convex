@@ -42,6 +42,7 @@ import {
   getVisibleMidiNoteProjection,
 } from "~/lib/timeline-midi-rendering";
 import TimelineContextMenu, { type TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
+import { isClipMovePress } from "./clip-gesture-target";
 
 export type ClipContextMenuActions = {
   selectClip: (trackId: Track["id"], clipId: string) => void;
@@ -132,11 +133,14 @@ const isModifiedClipPress = (event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "m
 const ClipComponent: Component<ClipComponentProps> = (props) => {
   const appPreferences = useAppPreferences();
   let canvasRef: HTMLCanvasElement | undefined;
+  let titleBarRef: HTMLDivElement | undefined;
   let waveformFrame: number | undefined;
 
   let selectedTapStart:
     | { x: number; y: number; at: number }
     | undefined;
+
+  let bodyPressStart: { x: number; y: number } | undefined;
 
   const renderSlice = createMemo(() => getTimelineClipViewportSlice({
     clipStartSec: props.clip.startSec,
@@ -607,7 +611,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           ? "border-dashed opacity-60 pointer-events-none"
           : props.isSelected
             ? "ring-1 ring-blue-400/80"
-            : "hover:brightness-110 cursor-grab",
+            : "hover:brightness-110",
       )}
       style={{
         top: "0px",
@@ -654,6 +658,21 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           return;
         }
 
+        const startsClipMove = isClipMovePress(
+          e.composedPath().filter((target) => target !== undefined),
+          titleBarRef,
+          clipWidthPx(),
+          LANE_HEIGHT - 1,
+        );
+
+        if (!startsClipMove) {
+          selectedTapStart = undefined;
+          bodyPressStart = { x: e.clientX, y: e.clientY };
+
+          return;
+        }
+
+        bodyPressStart = undefined;
         selectedTapStart = props.isSelected && !modified
           ? { x: e.clientX, y: e.clientY, at: performance.now() }
           : undefined;
@@ -677,7 +696,17 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           return;
         }
 
-        props.onPointerUp(props.trackId, props.clip.id, e);
+        const bodyStart = bodyPressStart;
+        bodyPressStart = undefined;
+
+        if (
+          !bodyStart ||
+          (Math.abs(e.clientX - bodyStart.x) <= 4 &&
+            Math.abs(e.clientY - bodyStart.y) <= 4)
+        ) {
+          props.onPointerUp(props.trackId, props.clip.id, e);
+        }
+
         const start = selectedTapStart;
         selectedTapStart = undefined;
 
@@ -695,7 +724,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       data-timeline-clip="1"
       data-timeline-clip-id={props.clip.id}
     >
-      <Show when={hasLeftBoundary()}>
+      <Show when={hasLeftBoundary() && clipWidthPx() >= 8}>
         <div
           class="absolute inset-y-0 left-0 z-20 flex cursor-ew-resize items-center justify-center select-none text-xs text-foreground/80"
           style={{ width: `${handleWidthPx()}px` }}
@@ -709,7 +738,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           <span class="opacity-0 group-hover:opacity-100 pointer-events-none">[</span>
         </div>
       </Show>
-      <Show when={hasRightBoundary()}>
+      <Show when={hasRightBoundary() && clipWidthPx() >= 8}>
         <div
           class="absolute inset-y-0 right-0 z-20 flex cursor-ew-resize items-center justify-center select-none text-xs text-foreground/80"
           style={{ width: `${handleWidthPx()}px` }}
@@ -798,10 +827,12 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         </div>
       )}
       <div
+        ref={(element) => (titleBarRef = element)}
         class={cn(
-          "absolute left-0 right-0 top-0 z-20 pointer-events-none",
+          "absolute left-0 right-0 top-0 z-10 cursor-grab touch-none",
           isGhost() ? "bg-background/20" : "bg-background/35",
         )}
+        data-clip-title-bar="true"
         style={{ height: `${CLIP_TITLE_HEADER_H}px` }}
       >
         <div class="truncate p-1 text-xs leading-none text-foreground">

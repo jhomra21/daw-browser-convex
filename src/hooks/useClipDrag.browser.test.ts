@@ -15,7 +15,7 @@ window.clipDragResults = async () => {
   const errors = []
   window.addEventListener('unhandledrejection', event => { errors.push(String(event.reason)); event.preventDefault() })
   const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
-  for (const scenario of ['cancel', 'release', 'new-gesture', 'project', 'unmount', 'reject-move', 'reject-drop', 'reject-commit', 'success', 'duplicate-cancel', 'duplicate-release', 'cancel-after-create', 'populated-after-create', 'project-after-create']) {
+  for (const scenario of ['cancel', 'release', 'new-gesture', 'project', 'unmount', 'reject-move', 'reject-drop', 'reject-commit', 'success', 'duplicate-cancel', 'duplicate-release', 'cancel-after-create', 'populated-after-create', 'project-after-create', 'viewer']) {
     let dispose
     let tracks = [{ id: 'track:source', name: 'Source', volume: 0.8, kind: 'audio', clips: [{ id: 'clip:source', name: 'Clip', startSec: 0, duration: 2, offsetSec: 0, color: '#ffffff' }] }]
     let drafts = []
@@ -73,7 +73,7 @@ window.clipDragResults = async () => {
             tracks = tracks.map(track => ({ ...track, clips: [...track.clips.filter(clip => clip.id !== move.clipId), ...(track.id === move.trackId ? [{ ...clip, startSec: move.startSec }] : [])] }))
           }
         },
-        canWriteClip: () => true,
+        canWriteClip: () => scenario !== 'viewer',
         selection: useTimelineSelectionState({ projectId, tracks: () => tracks }),
         projectId, userId: () => '', convexClient: {}, convexApi: {},
         getScrollElement: () => scroll, bpm: () => 120, gridEnabled: () => false,
@@ -87,6 +87,17 @@ window.clipDragResults = async () => {
     const start = () => hook.onClipPointerDown('track:source', 'clip:source', pointer('pointerdown', 30))
     const movedToCreatedTrack = () => history.filter(entry => entry.type === 'clips-move').length === 1 && tracks[1]?.clips.length === 1 && tracks.length === 2
     const afterCreate = scenario.endsWith('after-create')
+    if (scenario === 'viewer') {
+      // A viewer's title-bar drag cannot move or create anything.
+      start()
+      window.dispatchEvent(pointer('pointermove', 320))
+      window.dispatchEvent(pointer('pointerup', 320))
+      await settle()
+      results['viewer:cannot-move'] = !hook.isDragging() && history.length === 0 && requests.length === 0 && drafts.length === 0 && tracks[0].clips[0].startSec === 0
+      dispose()
+      scroll.remove()
+      continue
+    }
     start()
     window.dispatchEvent(pointer(scenario === 'reject-drop' ? 'pointerup' : 'pointermove'))
     if (scenario === 'success') window.dispatchEvent(pointer('pointermove', 320))

@@ -4,7 +4,7 @@ import { useConvexQuery, convexApi } from '~/lib/convex'
 import { useQuery } from '@tanstack/solid-query'
 import { getPersistedAudioSource, type AudioSourceKind, type AudioSourceMetadata } from '~/lib/audio-source'
 import { isLocalId, sanitizeAudioSourceKind } from '@daw-browser/shared'
-import { ensureDefaultSampleMetadata, loadCachedDefaultSampleMetadata } from '~/lib/default-sample-cache'
+import { loadCachedDefaultSampleMetadata } from '~/lib/default-sample-cache'
 import { listLocalAssets } from '~/lib/local-assets'
 import { listLocalAssetFolders } from '~/lib/local-asset-folders'
 import { getProjectDirectoryHandle } from '~/lib/local-project-db'
@@ -572,22 +572,6 @@ export function useProjectSamples(options: UseProjectSamplesArgs): UseProjectSam
         const next = new Map<string, AudioSourceMetadata>()
 
         for (const { sample, source } of cachedSources) {
-          if (source) {
-            next.set(sample.key, source)
-          }
-        }
-
-        const uncachedSources = await Promise.all(list
-          .filter((sample) => !next.has(sample.key) && !sample.source)
-          .map(async (sample) => ({
-            sample,
-            source: await ensureDefaultSampleMetadata({
-              assetKey: sample.assetKey,
-              url: sample.url,
-            }),
-          })))
-
-        for (const { sample, source } of uncachedSources) {
           if (source) {
             next.set(sample.key, source)
           }

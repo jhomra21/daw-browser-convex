@@ -19,6 +19,7 @@ const assetKey = 'asset-probe'
 const urls = {
   asset: '/api/samples/' + projectId + '/' + assetKey,
   builtIn: '/api/default-sample?key=default%2Fprobe.wav',
+  unusedBuiltIn: '/api/default-sample?key=default%2Funused.wav',
 }
 
 const wav = () => {
@@ -49,6 +50,14 @@ const sampleKey = (url: string) => Object.entries(urls).find(([, value]) => url.
 
 window.fetch = Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = input instanceof Request ? input.url : String(input)
+
+  if (url.includes('/api/default-samples')) {
+    return Response.json({ samples: [
+      { key: 'default/probe.wav', assetKey: 'asset:default:default/probe.wav', sourceKind: 'url', name: 'probe.wav', url: urls.builtIn },
+      { key: 'default/unused.wav', assetKey: 'asset:default:default/unused.wav', sourceKind: 'url', name: 'unused.wav', url: urls.unusedBuiltIn },
+    ] })
+  }
+
   const key = sampleKey(url)
 
   if (!key) return realFetch(input, init)
@@ -160,6 +169,8 @@ const main = async () => {
 
   Object.defineProperty(window, '__browserFixtureData', { value: { fileBytes: body.length, afterOpen, afterPlay, startMs } })
   Object.defineProperty(window, '__browserFixtureResults', { value: {
+    'unused default samples are not requested on project open': (afterOpen.unusedBuiltIn?.requests ?? 0) === 0,
+    'a default sample used by clips is downloaded once': (afterPlay.builtIn?.requests ?? 0) === 1,
     'each sample url is requested once': Object.keys(urls).every((key) => (afterPlay[key]?.requests ?? 0) <= 1) && requests(afterPlay) > 0,
     'each sample url is downloaded in full at most once': fullDownloads(afterPlay) <= Object.keys(urls).length,
     'transport moves after play': startMs !== null && playLabel() === 'Pause',

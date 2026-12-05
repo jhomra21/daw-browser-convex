@@ -1,24 +1,28 @@
 import { isJsonNumber, isJsonObject, isJsonString, sanitizeAudioSourceKind, type AudioSourceKind, type JsonValue } from '@daw-browser/shared'
+import type { AudioSourceMetadata } from './audio-source'
 
 export const SAMPLE_DRAG_DATA_TYPE = 'application/x-mediabunny-sample'
 
-export type SampleDragData = {
+export type SampleDragReference = {
   url: string
   name?: string
-  duration: number
+  mimeType?: string
+  duration?: number
   assetKey: string
   sourceKind: AudioSourceKind
-  source: {
-    durationSec: number
-    sampleRate: number
-    channelCount: number
-  }
+  source?: AudioSourceMetadata
 }
 
-export function serializeSampleDragData(sample: SampleDragData): string {
+export type SampleDragData = SampleDragReference & {
+  duration: number
+  source: AudioSourceMetadata
+}
+
+export function serializeSampleDragData(sample: SampleDragReference): string {
   return JSON.stringify({
     url: sample.url,
     name: sample.name,
+    mimeType: sample.mimeType,
     duration: sample.duration,
     assetKey: sample.assetKey,
     sourceKind: sample.sourceKind,
@@ -26,7 +30,7 @@ export function serializeSampleDragData(sample: SampleDragData): string {
   })
 }
 
-export function parseSampleDragData(raw: string): SampleDragData | null {
+export function parseSampleDragData(raw: string): SampleDragReference | null {
   try {
     const input: JsonValue = JSON.parse(raw)
 
@@ -36,13 +40,24 @@ export function parseSampleDragData(raw: string): SampleDragData | null {
     const sourceKind = isJsonString(input.sourceKind) ? sanitizeAudioSourceKind(input.sourceKind) : undefined
     const source = input.source
 
-    if (!(isJsonNumber(duration) && duration > 0)) return null
+    if (duration !== undefined && !(isJsonNumber(duration) && duration > 0)) return null
 
     if (!isJsonString(input.url) || !input.url) return null
 
     if (!isJsonString(assetKey) || !assetKey) return null
 
     if (!sourceKind) return null
+
+    if (source === undefined) {
+      return {
+        url: input.url,
+        name: isJsonString(input.name) ? input.name : undefined,
+        mimeType: isJsonString(input.mimeType) ? input.mimeType : undefined,
+        duration: undefined,
+        assetKey,
+        sourceKind,
+      }
+    }
 
     if (!isJsonObject(source)) return null
     const durationSec = source.durationSec
@@ -58,7 +73,8 @@ export function parseSampleDragData(raw: string): SampleDragData | null {
     return {
       url: input.url,
       name: isJsonString(input.name) ? input.name : undefined,
-      duration,
+      mimeType: isJsonString(input.mimeType) ? input.mimeType : undefined,
+      duration: isJsonNumber(duration) ? duration : undefined,
       assetKey,
       sourceKind,
       source: { durationSec, sampleRate, channelCount },

@@ -7,12 +7,13 @@ import { isLocalId } from '@daw-browser/shared'
 import { frozenEditRefusalMessages } from '@daw-browser/control-core'
 import { canTrackReceiveAudioClip, getTrackChannelRole } from '@daw-browser/timeline-core/track-routing'
 import type { OptimisticGrantScope } from '~/lib/optimistic-grant-scope'
-import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, type SampleDragData } from '~/lib/sample-drag-data'
+import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, type SampleDragReference } from '~/lib/sample-drag-data'
 import { clientYToTimelineTrackY, calcNonOverlapStart, quantizeSecToGrid, calcNonOverlapStartGridAligned } from '~/lib/timeline-utils'
 import { trackIndexAtY, type TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { createAudioImportTransaction } from '~/lib/timeline-audio-import'
 import { readAudioFileMetadata } from '~/lib/media/audio-file-metadata'
+import { resolveDefaultSampleReference } from '~/lib/default-sample-cache'
 import { buildTrackClipCreateHistoryEntry } from '~/lib/undo/builders'
 import { isAbortError } from '~/lib/dom-errors'
 import type { HistoryEntry } from '~/lib/undo/types'
@@ -22,7 +23,7 @@ import type { TimelineSelectionController } from '~/lib/timeline-selection'
 import type { UploadToR2 } from '~/lib/clip-media-types'
 import type { ImportFileOutcome, ImportProjectBinding, ImportSummary } from '~/lib/import-summary'
 
-export type InsertSampleInput = SampleDragData
+export type InsertSampleInput = SampleDragReference
 
 type CreateTimelineTrack = (
   options?: { kind?: TrackKind; channelRole?: TrackChannelRole },
@@ -424,8 +425,11 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
       input: InsertSampleInput | null,
     ) => {
       if (!input) return false
+      const resolvedInput = await resolveDefaultSampleReference(input)
+
+      if (!resolvedInput) return false
       assertCurrentImport(binding)
-      const placement = await resolveDropPlacement(event.clientX, event.clientY, input.duration, binding)
+      const placement = await resolveDropPlacement(event.clientX, event.clientY, resolvedInput.duration, binding)
 
       if (!placement) return false
 
@@ -443,12 +447,12 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
       await audioImportTransaction.createAudioSourceClip({
         trackId: placement.track.id,
         startSec: placement.startSec,
-        duration: input.duration,
-        source: input.source,
-        url: input.url,
-        name: input.name,
-        assetKey: input.assetKey,
-        sourceKind: input.sourceKind,
+        duration: resolvedInput.duration,
+        source: resolvedInput.source,
+        url: resolvedInput.url,
+        name: resolvedInput.name,
+        assetKey: resolvedInput.assetKey,
+        sourceKind: resolvedInput.sourceKind,
         autoCreatedTrack: placement.autoCreatedTrack,
       })
 
@@ -627,20 +631,23 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
   }
 
   const handleInsertSample = async (input: InsertSampleInput) => {
+    const sample = await resolveDefaultSampleReference(input)
+
+    if (!sample) return
     const targetTrack = await ensureTargetAudioTrack(undefined, '[Import] Cannot insert audio into this track')
 
     if (!targetTrack) return
-    const startSec = resolveClipStartSec(targetTrack.track, playheadSec(), input.duration)
+    const startSec = resolveClipStartSec(targetTrack.track, playheadSec(), sample.duration)
 
     await audioImportTransaction.createAudioSourceClip({
       trackId: targetTrack.track.id,
       startSec,
-      duration: input.duration,
-      source: input.source,
-      url: input.url,
-      name: input.name,
-      assetKey: input.assetKey,
-      sourceKind: input.sourceKind,
+      duration: sample.duration,
+      source: sample.source,
+      url: sample.url,
+      name: sample.name,
+      assetKey: sample.assetKey,
+      sourceKind: sample.sourceKind,
       autoCreatedTrack: targetTrack.autoCreated ? targetTrack.track : undefined,
     })
   }

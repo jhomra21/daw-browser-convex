@@ -6,6 +6,7 @@ import EffectShell from "~/components/effects/EffectShell";
 import SimplerView from "~/components/effects/SimplerView";
 import { ChoiceMenu } from "~/components/ui/device-control";
 import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE } from "~/lib/sample-drag-data";
+import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
 import type { SamplerLoadStatus } from "~/lib/sampler-buffer-sync";
 
 type SamplerProps = {
@@ -44,13 +45,16 @@ const Sampler: Component<SamplerProps> = (props) => {
     return props.buffers()?.get(zone.id);
   };
 
-  const drop = (event: DragEvent) => {
+  const drop = async (event: DragEvent) => {
     if (!props.canWrite) return;
     const raw = event.dataTransfer?.getData(SAMPLE_DRAG_DATA_TYPE);
-    const sample = raw ? parseSampleDragData(raw) : undefined;
+    const reference = raw ? parseSampleDragData(raw) : undefined;
+
+    if (!reference) return;
+    event.preventDefault();
+    const sample = await resolveDefaultSampleReference(reference);
 
     if (!sample) return;
-    event.preventDefault();
 
     if (props.params.zones.length === 0) setView("simpler");
     props.onAddZone({

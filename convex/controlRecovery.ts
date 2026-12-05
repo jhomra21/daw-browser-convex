@@ -782,12 +782,16 @@ export const createRecovery = async (
 
 export const loadRecovery = async (
   ctx: RecoveryCtx,
-  input: { projectId: string; id: string },
+  input: { projectId: string; id: string; actionIndex?: number },
 ): Promise<{ row: Doc<"controlRecoveries">; payload: RecoveryPayload }> => {
   const id = ctx.db.normalizeId("controlRecoveries", input.id);
   const row = id ? await ctx.db.get(id) : null;
 
   if (!row || row.projectId !== input.projectId || row.consumedAt !== undefined || row.expiresAt <= Date.now()) {
+    if (input.actionIndex !== undefined) {
+      throw new ControlDomainError("not-found", "Recovery is unavailable.", input.actionIndex)
+    }
+
     fail("not-found", "Recovery is unavailable.");
   }
 

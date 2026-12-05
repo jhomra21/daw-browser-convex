@@ -331,9 +331,9 @@ const result = <Snapshot extends PlanningSnapshot>(
 })
 
 const requestedRecoveries = async (ctx: any, request: { projectId: string; actions: any[] }) => {
-  const entries = await Promise.all(request.actions.flatMap((action) => (
+  const entries = await Promise.all(request.actions.flatMap((action, actionIndex) => (
     action.kind === "recovery.restore"
-      ? [loadRecovery(ctx, { projectId: request.projectId, id: action.recovery.id })]
+      ? [loadRecovery(ctx, { projectId: request.projectId, id: action.recovery.id, actionIndex })]
       : []
   )))
 
@@ -514,6 +514,8 @@ export const previewV1 = query({
         return fail(error.code, error.message, error.actionIndex, error.details)
       }
 
+      if (readControlErrorV1(error)) throw error
+
       return fail("internal", "Control preflight failed.")
     }
 
@@ -569,6 +571,8 @@ export const requestApprovalV1 = mutation({
     } catch (error) {
       if (error instanceof ControlDomainError) return fail(error.code, error.message, error.actionIndex, error.details)
 
+      if (readControlErrorV1(error)) throw error
+
       return fail("internal", "Control preflight failed.")
     }
 
@@ -579,12 +583,6 @@ export const requestApprovalV1 = mutation({
     }
 
     const requestDigest = await controlRequestDigestV1(parsed)
-
-    try {
-      await validateRecoveryDrafts(ctx, { projectId: parsed.projectId, actions: parsed.actions })
-    } catch {
-      return fail("limit-exceeded", "Recovery payload exceeds recovery limits.")
-    }
 
     let recoveries: Map<string, LoadedRecovery>
 
@@ -598,6 +596,15 @@ export const requestApprovalV1 = mutation({
     }
 
     const controlPlan = plan(snapshot, parsed, recoveries)
+
+    try {
+      await validateRecoveryDrafts(ctx, { projectId: parsed.projectId, actions: parsed.actions })
+    } catch (error) {
+      if (readControlErrorV1(error)) throw error
+
+      return fail("limit-exceeded", "Recovery payload exceeds recovery limits.")
+    }
+
     const requirement = controlApprovalRequirementV1(controlPlan, requestDigest)
 
     if (!requirement.required) return fail("validation", "Approval requires a material destructive action.")
@@ -684,6 +691,8 @@ export const commitV1 = mutation({
       if (error instanceof ControlDomainError) {
         return fail(error.code, error.message, error.actionIndex, error.details)
       }
+
+      if (readControlErrorV1(error)) throw error
 
       return fail("internal", "Control preflight failed.")
     }

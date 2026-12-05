@@ -160,7 +160,7 @@ const assertSegmentAssets = async (ctx: MutationCtx, row: Doc<"trackFreezes">, a
 const assertRenderCurrent = async (ctx: MutationCtx, input: { track: Doc<"tracks">; row: Doc<"trackFreezes">; assetKeys: readonly string[] }) => {
   await assertSegmentAssets(ctx, input.row, input.assetKeys);
 
-  if (!input.row.renderedWith) fail("validation", "Rendering freeze row has no render settings.");
+  if (!input.row.renderedWith) throw new Error("Rendering freeze row has no render settings.");
 
   const fingerprints = await readTrackFreezeFingerprints(ctx, input.track, { sampleRate: input.row.renderedWith.sampleRate, tail: input.row.renderedWith.tail });
 

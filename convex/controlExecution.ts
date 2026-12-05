@@ -454,7 +454,7 @@ export async function executeControlPlanV1(
       case "timeline.range.delete": {
         const patch = timelineRangeDelete
 
-        if (!patch) fail("not-found", "Timeline range delete patch is unavailable.")
+        if (!patch) throw new Error("Timeline range delete patch is unavailable.")
 
         for (const deletion of patch.clipDeletes) {
           const clipId = requiredId(ctx, "clips", deletion.clipId)
@@ -489,7 +489,7 @@ export async function executeControlPlanV1(
           const source = await ctx.db.get(sourceId)
           const ownership = await ctx.db.query("ownerships").withIndex("by_clip", (query: any) => query.eq("clipId", sourceId)).unique()
 
-          if (!source || !ownership) fail("not-found", "Range fragment source is unavailable.")
+          if (!source || !ownership) throw new Error("Range fragment source is unavailable.")
           const windowId = await frozenWindowForNewClip(ctx, source.trackId, { clipKey: clipFreezeKey(source) })
           const { _id, _creationTime, ...sourceFields } = source
 
@@ -529,7 +529,7 @@ export async function executeControlPlanV1(
             && row.parameterId === update.identity.parameterId
           ))
 
-          if (!current) fail("not-found", "Automation envelope was not found.")
+          if (!current) throw new Error("Automation envelope was not found.")
           await guardFrozenDeviceAutomation(ctx, current.trackId, current.parameterId)
           await ctx.db.patch(current._id, { enabled: update.after.enabled, points: update.after.points, ...automationValuesVersionStamp(current.parameterId), updatedAt: Date.now() })
         }
@@ -794,7 +794,7 @@ export async function executeControlPlanV1(
           createdClips: deferredRangeRecovery.createdClips.map((creation: any) => {
             const id = clipRefs.get(creation.id)
 
-            if (!id) fail("not-found", "Range fragment ID is unavailable.")
+            if (!id) throw new Error("Range fragment ID is unavailable.")
 
             return { ...creation, id: String(id) }
           }),

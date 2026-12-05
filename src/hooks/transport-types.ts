@@ -75,6 +75,7 @@ export type TransportControlsProps = {
     onChangeGridDenominator: (n: number) => void;
     loopEnabled: boolean;
     onToggleLoop: () => void;
+    onLoopSelection?: () => void;
     zoom: {
       onIn: () => void
       onOut: () => void

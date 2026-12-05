@@ -6,6 +6,7 @@ import type { RuntimeTrack } from "~/lib/timeline-runtime-types"
 import { createDefaultGranularParams, createDefaultReverbParams, createDefaultSynthParams, externalAutomationParameterId, type AutomationEnvelope } from "@daw-browser/shared"
 import type { NativeExternalAttachmentPlan } from "@daw-browser/plugin-host-protocol"
 import type { NativeScheduleProgress } from "@daw-browser/audio-engine/native-host-wire"
+import { nativeGraphNodeId } from "@daw-browser/audio-engine/native-host-wire"
 import { arrangementFrameForLoop } from "@daw-browser/audio-engine/loop-frame-schedule"
 import {
   createNativeScheduleCoordinator,
@@ -829,6 +830,74 @@ const coordinatorFor = (
     }),
   }
 }
+
+test("native VST3 instrument tracks retain their MIDI schedule without a built-in instrument", async () => {
+  const builtinSnapshot = snapshotFor(instrumentTrack)
+
+  const snapshot: LivePlaybackSnapshot = {
+    ...builtinSnapshot,
+    mixer: {
+      ...builtinSnapshot.mixer,
+      fx: {
+        ...builtinSnapshot.mixer.fx,
+        trackFx: { instrument: { instances: [] } },
+      },
+    },
+    nativeExternalAttachmentPlan: {
+      version: 2,
+      attachments: [{
+        instanceId: "00000000-0000-4000-8000-000000000001",
+        graphNodeId: "instrument",
+        nativeGraphNodeId: "1",
+        stageIndex: 0,
+        sourceIndex: 0,
+        catalogIdentity: {
+          format: "vst3",
+          classId: "test.class",
+          vendorId: "test.vendor",
+          architecture: "arm64",
+          scannerCatalogVersion: 2,
+        },
+        bundleFingerprint: "a".repeat(64),
+        binaryFingerprint: "b".repeat(64),
+        role: "instrument",
+        inputBuses: [],
+        outputBuses: [{ name: "Stereo", channels: 2, enabled: true }],
+        workerTransport: {
+          slotCount: 2,
+          maximumFrames: 512,
+          inputChannels: 0,
+          outputChannels: 2,
+          maximumEventsPerBlock: 256,
+        },
+        declaredLatencyFrames: 0,
+        declaredTailFrames: null,
+        bypassed: false,
+        stateRevision: 0,
+      }],
+    },
+  }
+
+  const { fixture, coordinator } = coordinatorFor(snapshot)
+
+  await coordinator.prime(0)
+  await coordinator.coverThrough(120_000)
+
+  const events = fixture.payloads.flatMap((payload) => {
+    const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength)
+
+    return Array.from({ length: view.getUint32(44, true) }, (_, index) => ({
+      nodeId: view.getBigUint64(72 + index * 48, true),
+      frame: view.getUint32(72 + index * 48 + 28, true),
+      type: view.getUint32(72 + index * 48 + 32, true),
+      note: view.getUint32(72 + index * 48 + 40, true),
+    }))
+  })
+
+  expect(events).toContainEqual({ nodeId: nativeGraphNodeId("instrument"), frame: 0, type: 1, note: 60 })
+  expect(instrumentEventsFrom(fixture.payloads).map((event) => event.type)).toContain(2)
+  coordinator.dispose()
+})
 
 const attachmentPlan: NativeExternalAttachmentPlan = {
   version: 1,

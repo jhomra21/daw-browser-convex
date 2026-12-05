@@ -652,6 +652,9 @@ export const setTrackSendAmountRow = async (
   const tracksInRoom = await listProjectTracksWithMixerChannels(ctx, input.projectId);
   const target = tracksInRoom.find((candidate) => candidate._id === input.targetId);
 
+  // A return deleted while its send write was queued leaves nothing to send to; the write has nothing left to do.
+  if (!target && !(await ctx.db.get(input.targetId))) return { changed: false, status: "noop" as const };
+
   if (sanitizeChannelRole(channel.channelRole) !== "track" || sanitizeChannelRole(target?.channelRole) !== "return") {
     fail("validation", "A send goes from a track to a return track.");
   }

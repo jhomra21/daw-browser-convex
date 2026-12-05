@@ -130,20 +130,37 @@ test("a send to a missing, non-return or own track is refused, and returns and g
   const world = await setup();
   const client = world.t.withIdentity({ subject: owner });
 
-  const missing = await world.t.run(async (ctx) => {
-    const id = await ctx.db.insert("tracks", { projectId: "other-project", name: "Elsewhere", index: 0, kind: "audio" });
-    await ctx.db.delete(id);
-
-    return id;
-  });
-
-  for (const targetId of [world.group, world.source, missing]) {
+  for (const targetId of [world.group, world.source]) {
     await expect(client.mutation(api.tracks.setSendAmount, { trackId: world.source, targetId, amount: 0.5 })).rejects.toThrow();
   }
 
   await expect(client.mutation(api.tracks.setSendAmount, { trackId: world.returnA, targetId: world.returnB, amount: 0.5 })).rejects.toThrow();
   await expect(client.mutation(api.tracks.setSendAmount, { trackId: world.group, targetId: world.returnB, amount: 0.5 })).rejects.toThrow();
   expect(await sendsOf(world, world.source)).toEqual([]);
+});
+
+test("a send to a return track that was deleted is a no-op, not a refusal", async () => {
+  const world = await setup();
+  const client = world.t.withIdentity({ subject: owner });
+  await world.t.run(async (ctx) => await ctx.db.delete(world.returnA));
+
+  await client.mutation(api.tracks.setSendAmount, { trackId: world.source, targetId: world.returnA, amount: 0 });
+  await client.mutation(api.tracks.serverSetSendAmount, { trackId: String(world.source), targetId: String(world.returnA), amount: 0.5 });
+  expect(await sendsOf(world, world.source)).toEqual([]);
+});
+
+test("a send to a track in another project is still refused", async () => {
+  const world = await setup();
+  const client = world.t.withIdentity({ subject: owner });
+
+  const elsewhere = await world.t.run(async (ctx) => {
+    const id = await ctx.db.insert("tracks", { projectId: "other-project", name: "Elsewhere", index: 0, kind: "audio" });
+    await ctx.db.insert("mixerChannels", { projectId: "other-project", trackId: id, volume: 0.8, channelRole: "return", sends: [] });
+
+    return id;
+  });
+
+  await expect(client.mutation(api.tracks.setSendAmount, { trackId: world.source, targetId: elsewhere, amount: 0.5 })).rejects.toThrow();
 });
 
 test("a viewer and a track locked by another user cannot set a send", async () => {

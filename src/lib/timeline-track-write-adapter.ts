@@ -27,8 +27,8 @@ type TrackWrites = {
   setRouting: (trackId: string, routing: TrackRouting) => Promise<void | JsonValue>
   setVolume: (trackId: string, volume: number) => Promise<void | JsonValue>
   setPan: (trackId: string, pan: number) => Promise<void | JsonValue>
-  // The cloud patches the one send; a local project has one writer, so it stores the track's whole routing.
-  setSendAmount: (trackId: string, targetId: string, amount: number, routing: TrackRouting) => Promise<void | JsonValue>
+  // Only the cloud patches one send; a local project has one writer and saves the whole routing.
+  setSendAmount: (trackId: string, targetId: string, amount: number) => Promise<void | JsonValue>
   setMix: (trackId: string, patch: { muted?: boolean; soloed?: boolean }) => Promise<TrackMixWriteResult | undefined>
 }
 
@@ -41,7 +41,7 @@ const createLocalTrackWrites = (writeLocalTrack: TrackWriteContext['writeLocalTr
   }),
   setVolume: (trackId, volume) => writeLocalTrack({ trackId, volume }),
   setPan: (trackId, pan) => writeLocalTrack({ trackId, pan }),
-  setSendAmount: (trackId, _targetId, _amount, routing) => writeLocalTrack({ trackId, sends: routing.sends ?? [] }),
+  setSendAmount: () => Promise.reject(new Error('A local project saves a send with its whole routing.')),
   setMix: async (trackId, patch) => {
     await writeLocalTrack({ trackId, muted: patch.muted, soloed: patch.soloed })
 

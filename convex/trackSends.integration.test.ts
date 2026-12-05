@@ -162,18 +162,12 @@ test("a viewer and a track locked by another user cannot set a send", async () =
   expect(await sendsOf(world, world.locked)).toEqual([]);
 });
 
-test("a refused send replay maps to a permanent failure the outbox dead-letters", async () => {
+test("a send refused because the track is locked maps to a permanent failure the outbox dead-letters", async () => {
   const world = await setup();
-  const refusals: unknown[] = [];
 
-  for (const run of [
-    () => world.t.withIdentity({ subject: owner }).mutation(api.tracks.serverSetSendAmount, {
-      trackId: String(world.locked), targetId: String(world.returnA), amount: 0.5,
-    }),
-  ]) {
-    await run().catch((error: unknown) => { refusals.push(error); });
-  }
+  const refusal = await world.t.withIdentity({ subject: owner }).mutation(api.tracks.serverSetSendAmount, {
+    trackId: String(world.locked), targetId: String(world.returnA), amount: 0.5,
+  }).then(() => undefined, (error: Error) => error);
 
-  expect(refusals).toHaveLength(1);
-  expect(timelineOperationFailure(refusals[0])).toMatchObject({ status: 403, message: "Track locked by another user" });
+  expect(timelineOperationFailure(refusal)).toMatchObject({ status: 403, message: "Track locked by another user" });
 });

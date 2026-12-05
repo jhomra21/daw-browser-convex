@@ -16,6 +16,7 @@ import {
   sanitizeTrackRouting,
 } from "./trackRouting";
 import { getTrackWriteAccess, requireTrackOwnerForWrite } from "./trackWrites";
+import { fail } from "./errors";
 import { getClipWriteAccess } from "./clipWrites";
 import { requireProjectRole } from "./projectAccess";
 import { requireAuthenticatedUserId } from "./identity";
@@ -640,7 +641,7 @@ export const setTrackSendAmountRow = async (
   ctx: MutationCtx,
   input: { projectId: string; trackId: Id<"tracks">; targetId: Id<"tracks">; amount: number },
 ) => {
-  if (!Number.isFinite(input.amount)) throw new RangeError("Send amount must be finite.");
+  if (!Number.isFinite(input.amount)) fail("validation", "Send amount must be finite.");
   const track = await ctx.db.get(input.trackId);
 
   if (!track || track.projectId !== input.projectId) {
@@ -652,7 +653,7 @@ export const setTrackSendAmountRow = async (
   const target = tracksInRoom.find((candidate) => candidate._id === input.targetId);
 
   if (sanitizeChannelRole(channel.channelRole) !== "track" || sanitizeChannelRole(target?.channelRole) !== "return") {
-    throw new Error("A send goes from a track to a return track.");
+    fail("validation", "A send goes from a track to a return track.");
   }
 
   const current = channel.sends.find((send) => send.targetId === input.targetId);
@@ -982,8 +983,13 @@ const setTrackSendAmountForUser = async (
   userId: string,
   input: { trackId: Id<"tracks">; targetId: Id<"tracks">; amount: number },
 ) => {
-  const { track } = await requireTrackOwnerForWrite(ctx, input.trackId, userId);
-  await requireTrackNotLockedByOther(ctx, track, userId);
+  // Refusals are typed so the shared outbox dead-letters a replayed send instead of retrying it at the head of its queue.
+  const access = await getTrackWriteAccess(ctx, input.trackId, userId);
+
+  if (!access) fail("forbidden", "Only the track owner can update this track.");
+  const { track } = access;
+
+  if (await isTrackLockedByOther(ctx, track, userId)) fail("forbidden", "Track locked by another user");
   await editProject(ctx, track.projectId, () => setTrackSendAmountRow(ctx, { projectId: track.projectId, ...input }));
 };
 

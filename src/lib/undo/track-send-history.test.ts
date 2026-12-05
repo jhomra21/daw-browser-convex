@@ -82,7 +82,9 @@ test('undoing and redoing a send writes only that send', async () => {
 
     if (!id) throw new Error('Expected the source track.')
 
-    return (await ctx.db.query('mixerChannels').withIndex('by_track', (query) => query.eq('trackId', id)).first())?.sends
+    const channel = await ctx.db.query('mixerChannels').withIndex('by_track', (query) => query.eq('trackId', id)).first()
+
+    return channel?.sends.map((send) => ({ targetId: String(send.targetId), amount: send.amount }))
   })
 
   await execUndo(entry, deps)

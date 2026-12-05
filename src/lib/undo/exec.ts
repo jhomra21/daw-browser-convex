@@ -179,8 +179,9 @@ async function applyTrackRoutingEntry(entry: Extract<HistoryEntry, { type: 'trac
   const track = requireResolved(tracks.find((entryValue) => entryValue.id === trackId), 'Track not found for track-routing history entry')
   const routing = resolveTrackRoutingSnapshot(index, { sends: patch?.sends ?? [], outputTargetRef: patch?.outputTargetRef })
   const normalizedRouting = normalizeTrackRouting(track, routing, tracks)
+  const replaced = resolveTrackRoutingSnapshot(index, pickDirectionalValue(direction, entry.data.to, entry.data.from))
   deps.actions.cancelTrackRoutingWrite(trackId)
-  await persistHistoryTrackRouting(deps, trackId, normalizedRouting)
+  await persistHistoryTrackRouting(deps, trackId, normalizedRouting, normalizeTrackRouting(track, replaced, tracks))
   deps.actions.applyTrackRouting(trackId, normalizedRouting)
 }
 

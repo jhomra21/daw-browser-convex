@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import 'fake-indexeddb/auto'
 import { createSignal } from 'solid-js'
 import { createFlushedRoot as createRoot, flushChain } from '~/test-support/create-flushed-root'
@@ -34,17 +34,15 @@ const serverState = (sends: Array<{ targetId: string; amount: number }>): Server
   serverRouting: new Map([[sourceId, { sends, outputTargetId: undefined }]]),
 })
 
-const published: Array<{ kind: string; payload: unknown }> = []
-
-const publish = spyOn(publishers, 'publishDurableSharedTimelineOperation').mockImplementation(async (input) => {
-  published.push({ kind: input.operation.kind, payload: input.operation.payload })
-
-  return { status: 'applied' }
-})
-
-afterEach(() => { published.length = 0 })
-
 const open = async () => {
+  const published: Array<{ kind: string; payload: unknown }> = []
+
+  const publish = spyOn(publishers, 'publishDurableSharedTimelineOperation').mockImplementation(async (input) => {
+    published.push({ kind: input.operation.kind, payload: input.operation.payload })
+
+    return { status: 'applied' }
+  })
+
   const restoreWindow = installHermeticWindow({ clearTimeout, setTimeout })
   const [server, setServer] = createSignal<ServerTrackState | null>(serverState([]))
   const manager = createUndoManager({})
@@ -68,7 +66,7 @@ const open = async () => {
 
   await Bun.sleep(0)
 
-  return { controller, manager, setServer, close: () => { dispose(); restoreWindow(); publish.mockClear() } }
+  return { controller, manager, published, setServer, close: () => { dispose(); restoreWindow(); publish.mockRestore() } }
 }
 
 test('cancelling a track routing write also drops its pending send writes', async () => {
@@ -78,7 +76,7 @@ test('cancelling a track routing write also drops its pending send writes', asyn
     world.controller.updateTrackSendAmount(sourceId, returnA, 0.5)
     world.controller.cancelTrackRoutingWrite(sourceId)
     await Bun.sleep(200)
-    expect(published).toEqual([])
+    expect(world.published).toEqual([])
   } finally {
     world.close()
   }
@@ -92,7 +90,7 @@ test('a send gesture keeps a pending output change of the same track', async () 
     world.controller.previewTrackSendAmount(sourceId, returnA, 0.5)
     world.controller.updateTrackSendAmount(sourceId, returnA, 0.5)
     await Bun.sleep(200)
-    expect(published.map((operation) => operation.kind).sort()).toEqual(['tracks.setRouting', 'tracks.setSendAmount'])
+    expect(world.published.map((operation) => operation.kind).sort()).toEqual(['tracks.setRouting', 'tracks.setSendAmount'])
   } finally {
     world.close()
   }
@@ -104,7 +102,7 @@ test('a collaborator changing another send does not keep this send overlay pendi
   try {
     world.controller.updateTrackSendAmount(sourceId, returnA, 0.5)
     await Bun.sleep(200)
-    expect(published).toEqual([{ kind: 'tracks.setSendAmount', payload: { trackId: sourceId, targetId: returnA, amount: 0.5 } }])
+    expect(world.published).toEqual([{ kind: 'tracks.setSendAmount', payload: { trackId: sourceId, targetId: returnA, amount: 0.5 } }])
     flushChain()
     expect(world.controller.pendingSharedTrackRouting().get(sourceId)?.sends).toEqual([{ targetId: returnA, amount: 0.5 }])
 

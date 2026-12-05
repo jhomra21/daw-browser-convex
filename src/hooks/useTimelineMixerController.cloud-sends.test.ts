@@ -7,6 +7,7 @@ import * as publishers from '~/lib/shared-outbox-publishers'
 import { installHermeticWindow } from '~/lib/test/hermetic-browser-environment'
 import { createUndoManager } from '~/lib/undo/manager'
 import type { Track } from '@daw-browser/timeline-core/types'
+import type { HistoryEntry } from '~/lib/undo/types'
 import type { ServerTrackState } from './timeline-mixer-controller-types'
 import { useTimelineMixerController } from './useTimelineMixerController'
 
@@ -18,6 +19,8 @@ import { useTimelineMixerController } from './useTimelineMixerController'
 // - undoing one send cancels another send's pending write                      -> cancel-only-that-send
 // - undoing a send stages the historical routing over a collaborator's send    -> stage-only-that-send
 // - resetting the only send to zero shows no pending state                     -> reset-only-send
+// - a send added by a collaborator mid-drag lands in the gesture's undo entry     -> history-covers-one-send
+// - an amount edit writes the cached tap over a collaborator's newer one          -> amount-edit-sends-no-tap
 const sourceId = 'source'
 const returnA = 'return-a'
 const returnB = 'return-b'
@@ -38,7 +41,8 @@ const serverState = (sends: Array<{ targetId: string; amount: number }>): Server
 })
 
 const open = async (sends: Track['sends'] = []) => {
-  const tracks = tracksWith(sends)
+  const [currentSends, setSends] = createSignal(sends)
+  const history: HistoryEntry[] = []
   const published: Array<{ kind: string; payload: unknown }> = []
 
   const publish = spyOn(publishers, 'publishDurableSharedTimelineOperation').mockImplementation(async (input) => {
@@ -59,18 +63,21 @@ const open = async (sends: Track['sends'] = []) => {
       projectId: () => 'cloud-send-knobs',
       userId: () => 'user',
       syncMix: () => false,
-      tracks: () => tracks,
+      tracks: () => tracksWith(currentSends()),
       localMix: { byTrackId: () => ({}), apply: () => undefined, persist: () => undefined },
       optimisticTrackIds: () => new Set(),
       canWriteTrack: () => true,
-      pushHistory: (entry, mergeKey, mergeWindowMs) => manager.push(entry, mergeKey, mergeWindowMs),
+      pushHistory: (entry, mergeKey, mergeWindowMs) => {
+        history.push(entry)
+        manager.push(entry, mergeKey, mergeWindowMs)
+      },
       serverTrackState: server,
     })
   })
 
   await Bun.sleep(0)
 
-  return { controller, manager, published, setServer, close: () => { dispose(); restoreWindow(); publish.mockRestore() } }
+  return { controller, manager, history, published, setServer, setSends, close: () => { dispose(); restoreWindow(); publish.mockRestore() } }
 }
 
 test('cancelling a track routing write also drops its pending send writes', async () => {
@@ -167,6 +174,39 @@ test('resetting the only send to zero shows it removed while the write is pendin
     world.controller.updateTrackSendAmount(sourceId, returnA, 0)
     flushChain()
     expect(world.controller.pendingSharedTrackRouting().get(sourceId)?.sends).toEqual([])
+  } finally {
+    world.close()
+  }
+})
+
+test('a send added by a collaborator during the drag stays out of the gesture undo entry', async () => {
+  const world = await open()
+
+  try {
+    world.controller.previewTrackSendAmount(sourceId, returnA, 0.5)
+    world.setSends([{ targetId: returnB, amount: 0.7 }])
+    world.setServer(serverState([{ targetId: returnB, amount: 0.7 }]))
+    flushChain()
+    expect(world.controller.pendingSharedTrackRouting().get(sourceId)?.sends.map((send) => send.targetId).toSorted()).toEqual([returnA, returnB])
+    world.controller.updateTrackSendAmount(sourceId, returnA, 0.5)
+
+    const [entry] = world.history
+
+    if (entry?.type !== 'track-routing') throw new Error('Expected a track-routing entry.')
+    expect(entry.data.from.sends.map((send) => send.amount)).toEqual([0.7])
+    expect(entry.data.to.sends.map((send) => send.amount).toSorted()).toEqual([0.5, 0.7])
+  } finally {
+    world.close()
+  }
+})
+
+test('an amount edit writes no tap, so a collaborator tap change survives', async () => {
+  const world = await open([{ targetId: returnA, amount: 0.5, tap: 'pre-fx' }])
+
+  try {
+    world.controller.updateTrackSendAmount(sourceId, returnA, 0.8)
+    await Bun.sleep(200)
+    expect(world.published).toEqual([{ kind: 'tracks.setSendAmount', payload: { trackId: sourceId, targetId: returnA, amount: 0.8 } }])
   } finally {
     world.close()
   }

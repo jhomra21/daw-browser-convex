@@ -21,6 +21,7 @@ import { useTimelineMixerController } from './useTimelineMixerController'
 // - dragging a send through 0 turns a pre-fx send into post-fader              -> tap-survives-zero
 // - separate gestures within the merge window become one undo entry            -> one-entry-per-gesture
 // - an output edit within the debounce drops a queued send's undo entry         -> output-keeps-send-entry
+// - an output edit after a send reuses the baseline from before the send         -> send-ends-output-run
 const sourceId = 'track:source'
 const returnA = 'track:return-a'
 const returnB = 'track:return-b'
@@ -224,6 +225,29 @@ test('separate send gestures in quick succession each make an undo entry', async
     }
 
     expect(manager.snapshot().undo).toHaveLength(3)
+  } finally {
+    world.close()
+  }
+})
+
+test('an output edit after a send does not take the baseline from before the send', async () => {
+  const world = await open()
+
+  try {
+    const { controller, history } = world
+
+    controller.updateTrackOutputTargetId(sourceId, groupId)
+    controller.updateTrackSendAmount(sourceId, returnA, 0.5)
+    controller.updateTrackOutputTargetId(sourceId, undefined)
+    await Bun.sleep(200)
+
+    const lasts = history.map((entry) => {
+      if (entry.type !== 'track-routing') throw new Error('Expected a track-routing entry.')
+
+      return [entry.data.from.outputTargetRef, entry.data.from.sends.length, entry.data.to.outputTargetRef, entry.data.to.sends.length]
+    })
+
+    expect(lasts).toEqual([[undefined, 0, groupId, 0], [groupId, 0, groupId, 1], [groupId, 1, undefined, 1]])
   } finally {
     world.close()
   }

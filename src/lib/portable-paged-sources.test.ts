@@ -5,6 +5,7 @@ import type { PreparedStretchArtifactRepository } from '@daw-browser/audio-engin
 import type { AudioPcmSourceDescriptor } from '@daw-browser/shared'
 import { preparePagedSources } from '~/lib/portable-paged-sources'
 import type { PortableSession } from '~/lib/portable-paged-sources'
+import type { PreparedPortableSource } from '@daw-browser/audio-engine/portable-session-compiler'
 
 const asset: AudioAssetRef = {
   version: audioCoreContractVersion,
@@ -23,13 +24,7 @@ const descriptor: AudioPcmSourceDescriptor = {
   readPages: async function* () {},
 }
 
-const repository: PreparedStretchArtifactRepository = {
-  find: async () => null,
-  acquireLease: async () => { throw new Error('unused') },
-  read: async function* () {},
-}
-
-const source = (sourceNodeId: string, sequence: number) => ({
+const source = (sourceNodeId: string, sequence: number): PreparedPortableSource => ({
   version: audioCoreContractVersion,
   epoch: 1,
   sequence,
@@ -49,6 +44,14 @@ const source = (sourceNodeId: string, sequence: number) => ({
 
 const disposed = () => new Error('Portable playback session was disposed.')
 const unused = async () => { throw new Error('unused') }
+
+const repository: PreparedStretchArtifactRepository = {
+  find: async () => null,
+  acquireLease: async () => { throw new Error('unused') },
+  begin: unused,
+  read: async function* () {},
+  cleanupSession: unused,
+}
 
 // The second source's range fails after the first one is prepared, so the first preparation has to be released.
 const sessionDisposedDuringRelease = (released: number[], failure: Error): PortableSession => {

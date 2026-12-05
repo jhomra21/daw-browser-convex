@@ -1,0 +1,390 @@
+// Undo and redo of a clip-only section edit (consolidate, split) on a cloud project is one server mutation: the server
+// and the timeline never show both the merged clip and its sources, or the original and its halves.
+import 'fake-indexeddb/auto'
+import { expect, test } from 'bun:test'
+import { getFunctionName } from 'convex/server'
+import { z } from 'zod'
+import { isJsonObject, type JsonValue } from '@daw-browser/shared'
+import type { Track } from '@daw-browser/timeline-core/types'
+import { convexApi, convexClient } from '~/lib/convex'
+import { installFetch } from '~/test-support/install-fetch'
+import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { planMidiConsolidate } from '~/lib/timeline-consolidate'
+import { commitTimelineConsolidate } from '~/lib/timeline-consolidate-commit'
+import { planTimelineSplit, timelineSplitTarget } from '~/lib/timeline-split'
+import { commitTimelineSplit } from '~/lib/timeline-split-commit'
+import type { HistoryEntry } from './types'
+import { execRedo, execUndo } from './exec'
+
+const BPM = 120
+const projectId = 'project-cloud-section'
+const noop = () => undefined
+const writer = { storeBuffer: noop, storeBuffers: noop, removeBuffer: noop }
+
+type ServerClip = { id: string; trackId: string; startSec: number; duration: number }
+
+const midi = { wave: 'sine' as const, notes: [] }
+
+const keys = (clips: RuntimeTrack['clips']): RuntimeTrack => ({ id: 'track-1', name: 'Keys', volume: 0.8, kind: 'instrument', clips })
+
+const clip = (id: string, startSec: number, duration: number): RuntimeTrack['clips'][number] => (
+  { id, historyRef: `ref-${id}`, name: id, buffer: null, startSec, duration, color: '#fff', midi }
+)
+
+// The local timeline the UI reads; each server call also records what both sides show at that moment.
+const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerClip[], recoverable: ServerClip[]) => {
+  const track = keys(initialLocal)
+  const clips = new Map(initialServer.map((item) => [item.id, item]))
+  const recoveries = new Map(recoverable.map((item, index) => [`rec-${index + 1}`, item]))
+  const calls: string[] = []
+  const exposed: Array<{ server: number[]; local: number[] }> = []
+  let counter = 0
+
+  const durations = (items: Iterable<{ duration: number }>) => [...items].map((item) => item.duration).sort()
+  const snapshot = () => exposed.push({ server: durations(clips.values()), local: durations(track.clips) })
+
+  const take = (id: string) => {
+    const found = clips.get(id)
+
+    if (!found) throw new Error(`No clip ${id}`)
+    clips.delete(id)
+    const recoveryId = `rec-new-${++counter}`
+    recoveries.set(recoveryId, found)
+
+    return { sourceClipId: id, recoveryId }
+  }
+
+  const restore = (recoveryId: string) => {
+    const found = recoveries.get(recoveryId)
+
+    if (!found) throw new Error(`No recovery ${recoveryId}`)
+    recoveries.delete(recoveryId)
+    const id = `restored-${++counter}`
+    clips.set(id, { ...found, id })
+
+    return id
+  }
+
+  const create = (item: { trackId: string; startSec: number; duration: number }) => {
+    const id = `created-${++counter}`
+    clips.set(id, { id, trackId: item.trackId, startSec: item.startSec, duration: item.duration })
+
+    return id
+  }
+
+  const retime = (item: { clipId: string; startSec: number; duration: number }) => {
+    const found = clips.get(item.clipId)
+
+    if (!found) throw new Error(`No clip ${item.clipId}`)
+    clips.set(item.clipId, { ...found, startSec: item.startSec, duration: item.duration })
+  }
+
+  const timing = z.object({ clipId: z.string(), startSec: z.number(), duration: z.number() })
+  const createItem = z.object({ trackId: z.string(), startSec: z.number(), duration: z.number() })
+
+  const handlers = {
+    'clips:removeMany': (args: JsonValue) => {
+      const input = z.object({ clipIds: z.array(z.string()) }).parse(args)
+      const taken = input.clipIds.map(take)
+
+      return { removedClipIds: input.clipIds, recoveries: taken, skippedClipIds: [], skipped: [] }
+    },
+    'clips:restoreDeleted': (args: JsonValue) => ({ status: 'applied', clipId: restore(z.object({ recoveryId: z.string() }).parse(args).recoveryId) }),
+    'clips:setTiming': (args: JsonValue) => { retime(timing.parse(args)); return { status: 'applied' } },
+    // All or nothing: every id is checked before anything is written.
+    'clipSectionEdit:apply': (args: JsonValue) => {
+      const input = z.object({
+        deleteClipIds: z.array(z.string()),
+        restoreRecoveryIds: z.array(z.string()),
+        creates: z.array(createItem),
+        timings: z.array(timing),
+      }).parse(args)
+
+      for (const id of [...input.deleteClipIds, ...input.timings.map((item) => item.clipId)]) if (!clips.has(id)) throw new Error(`No clip ${id}`)
+
+      for (const id of input.restoreRecoveryIds) if (!recoveries.has(id)) throw new Error(`No recovery ${id}`)
+      const taken = input.deleteClipIds.map(take)
+      const restoredClipIds = input.restoreRecoveryIds.map(restore)
+      input.timings.forEach(retime)
+
+      return { createdIds: input.creates.map(create), restoredClipIds, recoveries: taken }
+    },
+  }
+
+  const originalMutation = convexClient.mutation
+
+  Reflect.set(convexClient, 'mutation', async (reference: Parameters<typeof getFunctionName>[0], args: unknown) => {
+    const name = getFunctionName(reference)
+    const handler = Object.entries(handlers).find(([key]) => key === name)?.[1]
+
+    if (!handler) throw new Error(`Unexpected mutation ${name}`)
+    calls.push(name)
+    snapshot()
+    const result = handler(JSON.parse(JSON.stringify(args)))
+    snapshot()
+
+    return result
+  })
+
+  const restoreFetch = installFetch(async (_url, init) => {
+    const body: JsonValue = JSON.parse(init?.body?.toString() ?? 'null')
+
+    if (!isJsonObject(body) || body.kind !== 'clips.create') throw new Error('Unexpected shared operation')
+    calls.push('shared:clips.create')
+    snapshot()
+    const id = create(createItem.parse(body.payload))
+    snapshot()
+
+    return new Response(JSON.stringify(id), { status: 200 })
+  })
+
+  const deps = (): Parameters<typeof execUndo>[1] => ({
+    convexClient,
+    convexApi,
+    getTracks: () => [track],
+    getHistoryEntries: () => entries,
+    projectId,
+    userId: 'user-1',
+    persistLocalMix: noop,
+    grantTrackWrite: noop,
+    grantClipWrite: noop,
+    actions: {
+      insertLocalTrack: noop,
+      removeLocalTrack: noop,
+      insertLocalClip: (_trackId: Track['id'], inserted: RuntimeTrack['clips'][number]) => { track.clips.push(inserted) },
+      replaceLocalClip: noop,
+      removeLocalClips: (ids: Iterable<string>) => {
+        const removed = new Set(ids)
+        track.clips = track.clips.filter((item) => !removed.has(item.id))
+      },
+      commitClipMoves: noop,
+      commitClipTiming: (clipId: string, patch: { startSec: number; duration: number }) => {
+        track.clips = track.clips.map((item) => item.id === clipId ? { ...item, startSec: patch.startSec, duration: patch.duration } : item)
+      },
+      commitClipAudioWarp: noop,
+      commitClipFades: noop,
+      commitClipMidi: noop,
+      rescheduleChangedClips: noop,
+      cancelTrackVolumeWrite: noop,
+      cancelTrackRoutingWrite: noop,
+      cancelTrackMixWrite: noop,
+      applyTrackVolume: noop,
+      applyTrackMixState: noop,
+      applyTrackRouting: noop,
+      applyTrackPatch: noop,
+      applyAutomationEnvelope: noop,
+    },
+  })
+
+  const entries: HistoryEntry[] = []
+
+  return {
+    track,
+    clips,
+    recoveries,
+    calls,
+    exposed,
+    deps,
+    entries,
+    serverDurations: () => durations(clips.values()),
+    localDurations: () => durations(track.clips),
+    done: () => {
+      Reflect.set(convexClient, 'mutation', originalMutation)
+      restoreFetch()
+    },
+  }
+}
+
+const section = (entry: HistoryEntry | undefined) => {
+  if (entry?.type !== 'section-edit') throw new Error('Expected a section-edit entry')
+
+  return entry
+}
+
+// A consolidated project: the merged clip (6s) is on the server and in the timeline, the 2s sources wait in recovery.
+const consolidated = async () => {
+  const tracks = [keys([clip('clip-1', 2, 2), clip('clip-2', 6, 2)])]
+  const restoreFetch = installFetch(async () => new Response(JSON.stringify({ createdIds: ['clip-3'], recoveries: [{ sourceClipId: 'clip-1', recoveryId: 'rec-1' }, { sourceClipId: 'clip-2', recoveryId: 'rec-2' }] }), { status: 200 }))
+  let entry: HistoryEntry | undefined
+
+  try {
+    const result = await commitTimelineConsolidate({
+      projectId,
+      userId: 'user-1',
+      tracks,
+      plan: planMidiConsolidate({ tracks, bpm: BPM, canEditClip: () => true, selectedClipIds: new Set(['clip-1', 'clip-2']), range: null }).plan,
+      insertLocalClip: noop,
+      removeLocalClips: noop,
+      audioBufferCache: writer,
+    })
+
+    entry = result?.entry
+  } finally {
+    restoreFetch()
+  }
+
+  const world = createWorld([clip('clip-3', 2, 6)], [{ id: 'clip-3', trackId: 'track-1', startSec: 2, duration: 6 }], [
+    { id: 'clip-1', trackId: 'track-1', startSec: 2, duration: 2 },
+    { id: 'clip-2', trackId: 'track-1', startSec: 6, duration: 2 },
+  ])
+
+  world.entries.push(section(entry))
+
+  return world
+}
+
+const neverBoth = (world: ReturnType<typeof createWorld>, merged: number) => {
+  for (const seen of world.exposed) {
+    for (const side of [seen.server, seen.local]) expect(side.includes(merged) && side.some((duration) => duration !== merged)).toBe(false)
+  }
+}
+
+test('undoing a cloud consolidate is one server mutation and never shows the merged clip with its sources', async () => {
+  const world = await consolidated()
+
+  try {
+    await execUndo(world.entries[0]!, world.deps())
+
+    expect(world.calls).toEqual(['clipSectionEdit:apply'])
+    expect(world.serverDurations()).toEqual([2, 2])
+    expect(world.localDurations()).toEqual([2, 2])
+    neverBoth(world, 6)
+  } finally {
+    world.done()
+  }
+})
+
+test('undo, redo and undo again keep every clip id and recovery id right', async () => {
+  const world = await consolidated()
+  const entry = section(world.entries[0])
+
+  try {
+    await execUndo(entry, world.deps())
+    await execRedo(entry, world.deps())
+
+    expect(world.serverDurations()).toEqual([6])
+    expect(world.localDurations()).toEqual([6])
+    const create = entry.data.entries.find((child) => child.type === 'clip-create')
+    const deletion = entry.data.entries.find((child) => child.type === 'clip-delete')
+    const serverIds = [...world.clips.keys()]
+    expect(create?.type === 'clip-create' ? create.data.clip.currentId : undefined).toBe(serverIds[0])
+    expect(world.track.clips.map((item) => item.id)).toEqual(serverIds)
+    expect(deletion?.type === 'clip-delete' ? deletion.data.items.map((item) => item.clip.recoveryId).sort() : []).toEqual([...world.recoveries.keys()].sort())
+    expect(deletion?.type === 'clip-delete' ? deletion.data.recreatedClips : undefined).toEqual([])
+
+    await execUndo(entry, world.deps())
+
+    expect(world.serverDurations()).toEqual([2, 2])
+    expect(world.localDurations()).toEqual([2, 2])
+    expect(world.recoveries.size).toBe(1)
+    expect(world.calls).toEqual(['clipSectionEdit:apply', 'clipSectionEdit:apply', 'clipSectionEdit:apply'])
+    neverBoth(world, 6)
+  } finally {
+    world.done()
+  }
+})
+
+// A split: the original (8s) was trimmed to 3s and a 5s half was created.
+const split = async () => {
+  const tracks = [keys([clip('clip-1', 2, 8)])]
+  const restoreFetch = installFetch(async () => new Response(JSON.stringify(['clip-2']), { status: 200 }))
+  let entry: HistoryEntry | undefined
+
+  try {
+    const result = await commitTimelineSplit({
+      projectId,
+      userId: 'user-1',
+      plan: planTimelineSplit({ tracks, bpm: BPM, canSplitClip: () => true, target: timelineSplitTarget(null, { sec: 5, trackIds: ['track-1'] }) }),
+      insertLocalClip: noop,
+      removeLocalClips: noop,
+      commitClipTiming: noop,
+      audioBufferCache: writer,
+    })
+
+    entry = result?.entry
+  } finally {
+    restoreFetch()
+  }
+
+  const world = createWorld([clip('clip-1', 2, 3), clip('clip-2', 5, 5)], [
+    { id: 'clip-1', trackId: 'track-1', startSec: 2, duration: 3 },
+    { id: 'clip-2', trackId: 'track-1', startSec: 5, duration: 5 },
+  ], [])
+
+  world.entries.push(section(entry))
+
+  return world
+}
+
+test('undoing and redoing a cloud split is one server mutation each and never shows the original beside its half', async () => {
+  const world = await split()
+  const entry = section(world.entries[0])
+
+  try {
+    await execUndo(entry, world.deps())
+    expect(world.calls).toEqual(['clipSectionEdit:apply'])
+    expect(world.serverDurations()).toEqual([8])
+    expect(world.localDurations()).toEqual([8])
+
+    await execRedo(entry, world.deps())
+    expect(world.calls).toEqual(['clipSectionEdit:apply', 'clipSectionEdit:apply'])
+    expect(world.serverDurations()).toEqual([3, 5])
+    expect(world.localDurations()).toEqual([3, 5])
+    neverBoth(world, 8)
+  } finally {
+    world.done()
+  }
+})
+
+test('a section with a child that is not a clip create, delete or timing replays child by child', async () => {
+  const world = await consolidated()
+  const entry = section(world.entries[0])
+  entry.data.entries.unshift({ type: 'track-volume', projectId, data: { trackRef: 'track-1', scope: 'local', from: 0.5, to: 0.9 } })
+
+  try {
+    await execUndo(entry, world.deps())
+
+    expect(world.calls).toEqual(['clips:restoreDeleted', 'clips:restoreDeleted', 'clips:removeMany'])
+    expect(world.serverDurations()).toEqual([2, 2])
+  } finally {
+    world.done()
+  }
+})
+
+test('a clip deletion whose recovery the outbox still holds replays child by child', async () => {
+  const world = await consolidated()
+  const entry = section(world.entries[0])
+
+  for (const child of entry.data.entries) {
+    if (child.type !== 'clip-delete') continue
+
+    for (const item of child.data.items) {
+      item.clip.recoveryOperationId = 'queued-delete'
+      item.clip.recoverySourceClipId = item.clip.clipRef
+      item.clip.recoveryId = undefined
+    }
+  }
+
+  try {
+    await expect(execUndo(entry, world.deps())).rejects.toThrow()
+    expect(world.calls).not.toContain('clipSectionEdit:apply')
+  } finally {
+    world.done()
+  }
+})
+
+test('offline, a section replays child by child', async () => {
+  const world = await consolidated()
+  const original = Object.getOwnPropertyDescriptor(globalThis.navigator, 'onLine')
+  Object.defineProperty(globalThis.navigator, 'onLine', { configurable: true, value: false })
+
+  try {
+    await execUndo(world.entries[0]!, world.deps())
+
+    expect(world.calls).toEqual(['clips:restoreDeleted', 'clips:restoreDeleted', 'clips:removeMany'])
+  } finally {
+    if (original) Object.defineProperty(globalThis.navigator, 'onLine', original)
+    else Reflect.deleteProperty(globalThis.navigator, 'onLine')
+    world.done()
+  }
+})

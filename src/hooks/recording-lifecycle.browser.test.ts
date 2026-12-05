@@ -2193,7 +2193,7 @@ const surfaceRowModel = {
   returnTracks: () => [surfaceTracks[1]], handleTrackCollapseClick: noop, isTrackDragBlockedTarget: () => false,
   startTrackDrag: noop, updateTrackDrag: noop, finishTrackDrag: noop, cancelTrackDrag: noop,
   suppressTrackClickId: () => undefined, setSuppressTrackClickId: noop, meters: {},
-  displayVolume: () => 1, displaySendAmount: () => 0, displayMeterLevel: () => 0, quantizeVolume: volume => volume,
+  displayVolume: () => 1, displayPan: () => 0, displaySendAmount: () => 0, displayMeterLevel: () => 0, quantizeVolume: volume => volume,
   trackVolumeAutomationTargetKey: id => 'track:' + id, previewTrackVolume: noop, commitTrackVolume: noop,
   startAutomationResize: noop, handleOutputTargetChange: noop,
 }

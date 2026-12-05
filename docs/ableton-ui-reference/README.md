@@ -40,7 +40,7 @@ Only `midi-note-editor-layout.png`, `midi-velocity-marker.png`, and `control-bar
 | `control-bar-loop-controls.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/TransportControls.tsx` | Control Bar loop controls: loop start, length, and loop toggle. |
 | `mixer-arrangement-view.png` | https://www.ableton.com/en/live-manual/12/mixing/ | `src/components/timeline/TrackSidebar.tsx` | Mixer strips in Arrangement View under the track headers. |
 | `track-headers.png` | https://www.ableton.com/en/live-manual/12/mixing/ | `src/components/timeline/TrackSidebarRow.tsx` | Track headers with numbered callouts. |
-| `mixer-sends.png` | https://www.ableton.com/en/live-manual/12/mixing/ | `src/components/timeline/TrackSidebarRow.tsx` | Send controls in the mixer. |
+| `mixer-sends.png` | https://www.ableton.com/en/live-manual/12/mixing/ | `src/components/timeline/TrackSidebarRow.tsx` | Send controls in the mixer. Ours are the knobs in the track header's View > Mixer section (`TrackSendKnobs.tsx`), one per return. |
 | `device-view.png` | https://www.ableton.com/en/live-manual/12/live-concepts/ | `src/components/timeline/EffectsPanel.tsx` | Device View under the clip view, showing the device chain. |
 | `device-chain-rack-chain-list.png` | https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/ | `src/components/timeline/EffectsPanel.tsx` | Rack chain list beside the rack devices. |
 | `drum-rack-pad-view.png` | https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/ | `src/components/effects/DrumRack.tsx` | Drum Rack Pad View: the pad grid with chain selection. |

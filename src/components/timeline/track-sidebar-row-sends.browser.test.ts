@@ -6,5 +6,5 @@ test('a track header shows one send knob per return in dB, resets and types like
   const results = await runBrowserFixture(new URL('./track-sidebar-row-sends.browser-runtime.tsx', import.meta.url), { styled: true })
 
   expect(Object.entries(results).filter(([, passed]) => !passed).map(([name]) => name)).toEqual([])
-  expect(Object.keys(results)).toHaveLength(17)
+  expect(Object.keys(results)).toHaveLength(18)
 }, 120_000)

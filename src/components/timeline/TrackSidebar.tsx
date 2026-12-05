@@ -38,7 +38,7 @@ import {
   clampAutomationLaneHeight,
 } from "~/lib/timeline-utils";
 import { cn } from "~/lib/utils";
-import type { Track, TrackSend } from "@daw-browser/timeline-core/types";
+import type { Track } from "@daw-browser/timeline-core/types";
 import type { TimelineWorkspaceAutomationModel } from "~/hooks/useTimelineAutomationController";
 import {
   trackLayoutRowAtY,
@@ -52,10 +52,7 @@ import {
   TIMELINE_DEFAULT_GROUP_COLOR,
   TIMELINE_DEFAULT_TRACK_COLOR,
 } from "~/lib/preferences/app-preferences";
-import {
-  getReturnSendTargets,
-  resolveSendTargetId,
-} from "./track-send-targets";
+import { getReturnSendTargets } from "./track-send-targets";
 import { trackNumberById } from "~/lib/track-sidebar-mixer";
 import TrackSidebarRow from "./TrackSidebarRow";
 import type { RecordingTargetLock } from "~/lib/track-recording-target";
@@ -80,7 +77,17 @@ export type TrackSidebarProps = {
     frozenTracks: Accessor<ReadonlyMap<Track["id"], FrozenTrackStatus>>;
     freeze: TimelineFreezeCommands;
     canWriteTrackRouting: (trackId: Track["id"]) => boolean;
-    onTrackSendsChange: (trackId: Track["id"], sends: TrackSend[]) => void;
+    onSendPreview: (
+      trackId: Track["id"],
+      targetId: Track["id"],
+      amount: number,
+    ) => void;
+    onSendChange: (
+      trackId: Track["id"],
+      targetId: Track["id"],
+      amount: number,
+    ) => void;
+    onSendCancel: (trackId: Track["id"]) => void;
     onTrackOutputTargetChange: (
       trackId: Track["id"],
       outputTargetId?: Track["id"],
@@ -156,10 +163,6 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
   });
 
   const [selectedOutputTargets, setSelectedOutputTargets] = createSignal<
-    Map<Track["id"], string>
-  >(new Map());
-
-  const [selectedSendTargets, setSelectedSendTargets] = createSignal<
     Map<Track["id"], string>
   >(new Map());
 
@@ -488,28 +491,6 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
   const outputTargetName = (track: Track) =>
     groupTrackNames().get(selectedOutputTargetId(track)) ?? "Master";
 
-  const actualSendTargetId = (track: Track) => {
-    const targetId =
-      track.sends?.find((send) => send.amount > 0.0001)?.targetId ?? "";
-
-    return resolveSendTargetId(targetId, undefined, returnTracks());
-  };
-
-  const selectedSendTargetId = (track: Track) =>
-    resolveSendTargetId(
-      actualSendTargetId(track),
-      selectedSendTargets().get(track.id),
-      returnTracks(),
-    );
-
-  const sendTargetName = (track: Track) => {
-    const targetId = selectedSendTargetId(track);
-
-    if (!targetId) return "None";
-
-    return returnTrackNames().get(targetId) ?? "None";
-  };
-
   const pruneOutputTargets = (current: Map<Track["id"], string>) => {
     let next: Map<Track["id"], string> | null = null;
 
@@ -529,33 +510,10 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     return next ?? current;
   };
 
-  const pruneSendTargets = (current: Map<Track["id"], string>) => {
-    let next: Map<Track["id"], string> | null = null;
-
-    for (const [trackId, targetId] of current) {
-      const track = sidebar().trackById.get(trackId);
-
-      if (
-        !track ||
-        actualSendTargetId(track) === targetId ||
-        (targetId && !returnTrackNames().has(targetId))
-      ) {
-        if (!next) next = new Map(current);
-        next.delete(trackId);
-      }
-    }
-
-    return next ?? current;
-  };
-
   createEffect(
-    () => ({
-      outputs: pruneOutputTargets(untrack(selectedOutputTargets)),
-      sends: pruneSendTargets(untrack(selectedSendTargets)),
-    }),
-    ({ outputs, sends }) => {
+    () => pruneOutputTargets(untrack(selectedOutputTargets)),
+    (outputs) => {
       setSelectedOutputTargets(outputs);
-      setSelectedSendTargets(sends);
     },
   );
 
@@ -746,59 +704,6 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     sidebar().onTrackOutputTargetChange(track.id, outputTargetId);
   };
 
-  const handleSendTargetChange = (track: Track, targetId: string) => {
-    if (!canWriteTrackRouting(track)) return;
-
-    const returnTrack = returnTracks().find(
-      (candidate) => candidate.id === targetId,
-    );
-
-    if (targetId && !returnTrack) {
-      setSelectedSendTargets((current) => {
-        if (!current.has(track.id)) return current;
-        const next = new Map(current);
-        next.delete(track.id);
-
-        return next;
-      });
-
-      return;
-    }
-
-    const nextTargetId = returnTrack?.id ?? "";
-    setSelectedSendTargets((current) =>
-      current.get(track.id) === nextTargetId
-        ? current
-        : new Map(current).set(track.id, nextTargetId),
-    );
-    const existingSends = track.sends ?? [];
-
-    if (!returnTrack) {
-      sidebar().onTrackSendsChange(track.id, []);
-
-      return;
-    }
-
-    const currentTargetId = actualSendTargetId(track);
-
-    const existingAmount = existingSends.find(
-      (send) => send.targetId === returnTrack.id,
-    )?.amount;
-
-    const amount =
-      existingAmount !== undefined && existingAmount > 0.0001
-        ? existingAmount
-        : 1;
-
-    sidebar().onTrackSendsChange(track.id, [
-      ...existingSends.filter(
-        (send) =>
-          send.targetId !== currentTargetId && send.targetId !== returnTrack.id,
-      ),
-      { targetId: returnTrack.id, amount },
-    ]);
-  };
-
   const displayVolume = (track: Track) => {
     return (
       props.automation
@@ -818,6 +723,11 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     sidebar().trackById.get(track.id)?.pan ??
     track.pan ??
     0;
+
+  const displaySendAmount = (track: Track, targetId: Track["id"]) =>
+    (sidebar().trackById.get(track.id) ?? track).sends?.find(
+      (send) => send.targetId === targetId,
+    )?.amount ?? 0;
 
   const trackVolumeAutomationTargetKey = (trackId: Track["id"]) =>
     automationTargetKey({ kind: "track", trackId }, "volume");
@@ -948,11 +858,9 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 resolveGroupColor,
                 displayTrackName,
                 outputTargetName,
-                sendTargetName,
                 groupTracks,
                 canWriteTrackRouting,
                 selectedOutputTargetId,
-                selectedSendTargetId,
                 returnTracks,
                 handleTrackCollapseClick,
                 isTrackDragBlockedTarget,
@@ -965,6 +873,7 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 meters,
                 displayVolume,
                 displayPan,
+                displaySendAmount,
                 displayMeterLevel,
                 quantizeVolume,
                 trackVolumeAutomationTargetKey,
@@ -972,7 +881,6 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 commitTrackVolume,
                 startAutomationResize,
                 handleOutputTargetChange,
-                handleSendTargetChange,
               }}
             />
           );

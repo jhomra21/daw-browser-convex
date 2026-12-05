@@ -43,7 +43,6 @@ import type {
   TimeSignature,
   Track,
   TrackId,
-  TrackSend,
 } from "@daw-browser/timeline-core/types";
 import type { TimelineTrackIndex } from "@daw-browser/timeline-core/track-index";
 import type { RuntimeTrack } from "~/lib/timeline-runtime-types";
@@ -198,7 +197,17 @@ type Props = {
     freeze: TimelineFreezeCommands;
     canWriteTrackRouting: (trackId: Track["id"]) => boolean;
     onTrackClick: (trackId: Track["id"]) => void;
-    onTrackSendsChange: (trackId: Track["id"], sends: TrackSend[]) => void;
+    onSendPreview: (
+      trackId: Track["id"],
+      targetId: Track["id"],
+      amount: number,
+    ) => void;
+    onSendChange: (
+      trackId: Track["id"],
+      targetId: Track["id"],
+      amount: number,
+    ) => void;
+    onSendCancel: (trackId: Track["id"]) => void;
     onTrackOutputTargetChange: (
       trackId: Track["id"],
       outputTargetId?: Track["id"],
@@ -791,7 +800,9 @@ export default function TimelineWorkspace(props: Props) {
           frozenTracks,
           freeze: props.sidebar.freeze,
           canWriteTrackRouting: props.sidebar.canWriteTrackRouting,
-          onTrackSendsChange: props.sidebar.onTrackSendsChange,
+          onSendPreview: props.sidebar.onSendPreview,
+          onSendChange: props.sidebar.onSendChange,
+          onSendCancel: props.sidebar.onSendCancel,
           onTrackOutputTargetChange:
             props.sidebar.onTrackOutputTargetChange,
           onVolumePreview: props.sidebar.onVolumePreview,

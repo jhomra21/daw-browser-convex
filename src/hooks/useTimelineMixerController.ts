@@ -11,20 +11,18 @@ import { buildTrackBooleanHistoryEntry, buildTrackPanHistoryEntry, buildTrackRou
 import { normalizeTrackRouting } from '@daw-browser/timeline-core/track-routing'
 import { isTrackRoutingEqual } from '~/lib/track-routing-state'
 import { RECORDING_TARGET_LOCKED_BADGE } from '~/lib/track-recording-target'
-import type { Track, TrackSend } from '@daw-browser/timeline-core/types'
+import type { Track } from '@daw-browser/timeline-core/types'
 import {
   createTimelineMixerControllerMap as createControllerMap,
   type LocalTrackRouting,
   type PendingLocalTrackMixHistory,
-  type PendingTrackMixField,
   type PendingTrackMixWriteAt,
   type UseTimelineMixerControllerOptions,
   type UseTimelineMixerControllerReturn,
 } from './timeline-mixer-controller-types'
 import { createTimelineMixerPendingViews } from './timeline-mixer-pending-views'
+import { createPendingTrackMixOps, readMixIssuedAt } from './timeline-mixer-pending-mix'
 import { readTrackMixSnapshot, readTrackPanSnapshot, readTrackRoutingSnapshot } from './timeline-mixer-controller-state'
-
-const readMixIssuedAt = () => globalThis.performance?.now() ?? Date.now()
 
 // The controller reads its own pending writes in the same call (snapshots, equality checks), so each map is a plain
 // variable it owns; the signal only publishes the map to the memos and effects that derive from it.
@@ -39,6 +37,7 @@ export function useTimelineMixerController(
   const volumeTimers = new Map<Track['id'], ScheduledTrackWrite>()
   const panTimers = new Map<Track['id'], ScheduledTrackWrite>()
   const routingTimers = new Map<Track['id'], ScheduledTrackWrite>()
+  const sendTimers = new Map<string, ScheduledTrackWrite>()
   const mixTimers = new Map<Track['id'], ScheduledTrackWrite>()
   const pendingLocalRoutingHistoryFrom = new Map<Track['id'], LocalTrackRouting>()
   const pendingLocalRoutingHistoryVersion = new Map<Track['id'], number>()
@@ -47,6 +46,8 @@ export function useTimelineMixerController(
   const pendingLocalPanHistoryFrom = new Map<Track['id'], number>()
   const pendingLocalPanHistoryVersion = new Map<Track['id'], number>()
   const pendingTrackPanFrom = new Map<Track['id'], number>()
+  // The routing a send gesture started from: previews overwrite the pending routing, so the commit's undo entry reads it here.
+  const pendingSendGestureFrom = new Map<Track['id'], LocalTrackRouting>()
   const pendingLocalMixHistory = new Map<Track['id'], PendingLocalTrackMixHistory>()
   const trackIndex = createMemo(() => createTimelineTrackIndex(options.tracks()))
   // A local project's writes land later through its write queue, so history is pushed after the write and coalesced per
@@ -121,6 +122,7 @@ export function useTimelineMixerController(
     await writeQueue.flushTimers(volumeTimers)
     await writeQueue.flushTimers(panTimers)
     await writeQueue.flushTimers(routingTimers)
+    await writeQueue.flushTimers(sendTimers)
     await writeQueue.flushTimers(mixTimers)
   }
 
@@ -153,106 +155,7 @@ export function useTimelineMixerController(
     }
   }
 
-  const updatePendingTrackMix = (
-    trackId: Track['id'],
-    update: (current: PendingTrackMixState | undefined) => PendingTrackMixState | null,
-  ) => {
-    sharedMix.update((current) => {
-      const nextValue = update(current.get(trackId))
-
-      if (nextValue) {
-        const previous = current.get(trackId)
-
-        if (previous?.muted === nextValue.muted && previous?.soloed === nextValue.soloed) {
-          return current
-        }
-
-        const next = new Map(current)
-        next.set(trackId, nextValue)
-
-        return next
-      }
-
-      if (!current.has(trackId)) return current
-      const next = new Map(current)
-      next.delete(trackId)
-
-      return next
-    })
-  }
-
-  const clearPendingTrackMixField = (
-    trackId: Track['id'],
-    field: PendingTrackMixField,
-    expectedValue: boolean,
-  ) => {
-    updatePendingTrackMix(trackId, (current) => {
-      if (!current || current[field] !== expectedValue) return current ?? null
-      const next: PendingTrackMixState = {}
-
-      if (field !== 'muted' && current.muted !== undefined) next.muted = current.muted
-
-      if (field !== 'soloed' && current.soloed !== undefined) next.soloed = current.soloed
-
-      return next.muted !== undefined || next.soloed !== undefined ? next : null
-    })
-  }
-
-  const markTrackMixWriteAt = (
-    trackId: Track['id'],
-    patch: Partial<Record<PendingTrackMixField, boolean>>,
-    issuedAt = readMixIssuedAt(),
-  ) => {
-    if (patch.muted === undefined && patch.soloed === undefined) return
-    mixWriteAts.update((current) => {
-      const previous = current.get(trackId)
-
-      const nextValue = {
-        muted: patch.muted !== undefined ? issuedAt : previous?.muted,
-        soloed: patch.soloed !== undefined ? issuedAt : previous?.soloed,
-      } satisfies PendingTrackMixWriteAt
-
-      if (previous?.muted === nextValue.muted && previous?.soloed === nextValue.soloed) {
-        return current
-      }
-
-      const next = new Map(current)
-      next.set(trackId, nextValue)
-
-      return next
-    })
-  }
-
-  const clearTrackMixWriteAt = (
-    trackId: Track['id'],
-    fields: Partial<Record<PendingTrackMixField, boolean>>,
-  ) => {
-    if (fields.muted === undefined && fields.soloed === undefined) return
-    mixWriteAts.update((current) => {
-      const previous = current.get(trackId)
-
-      if (!previous) return current
-
-      const nextValue = {
-        muted: fields.muted === undefined && previous.muted !== undefined ? previous.muted : undefined,
-        soloed: fields.soloed === undefined && previous.soloed !== undefined ? previous.soloed : undefined,
-      } satisfies PendingTrackMixWriteAt
-
-      if (previous.muted === nextValue.muted && previous.soloed === nextValue.soloed) {
-        return current
-      }
-
-      const next = new Map(current)
-
-      if (nextValue.muted === undefined && nextValue.soloed === undefined) {
-        next.delete(trackId)
-      } else {
-        next.set(trackId, nextValue)
-      }
-
-      return next
-    })
-  }
+  const { updatePendingTrackMix, clearPendingTrackMixField, markTrackMixWriteAt, clearTrackMixWriteAt } = createPendingTrackMixOps(sharedMix, mixWriteAts)
 
   const persistLocalTrackRouting = (trackId: Track['id'], routing: LocalTrackRouting) => {
     const localRoutingPatch: LocalMixPatch = {
@@ -287,9 +190,20 @@ export function useTimelineMixerController(
     })
   }
 
-  const persistTrackRouting = (trackId: Track['id'], routing: LocalTrackRouting, afterWrite?: () => void) => {
-    scheduleProjectTrackWrite(routingTimers, trackId, (trackWrites) =>
-      trackWrites.setRouting(trackId, routing).catch((error) => {
+  type SendAmountWrite = { targetId: Track['id']; amount: number }
+
+  // Each send has its own timer, so committing one send within the debounce of another does not replace its write.
+  const persistTrackRouting = (
+    trackId: Track['id'],
+    routing: LocalTrackRouting,
+    afterWrite?: () => void,
+    send?: SendAmountWrite,
+  ) => {
+    const timers = send ? sendTimers : routingTimers
+    const timerKey = send ? `${trackId}:${send.targetId}` : trackId
+
+    scheduleProjectTrackWrite(timers, timerKey, (trackWrites) =>
+      (send ? trackWrites.setSendAmount(trackId, send.targetId, send.amount, routing) : trackWrites.setRouting(trackId, routing)).catch((error) => {
         sharedRouting.update((current) => {
           const pending = current.get(trackId)
 
@@ -305,13 +219,14 @@ export function useTimelineMixerController(
     )
   }
 
-  const setTrackRouting = (trackId: Track['id'], next: LocalTrackRouting) => {
+  const setTrackRouting = (trackId: Track['id'], next: LocalTrackRouting, send?: SendAmountWrite) => {
     const projectId = options.projectId()
     const track = getTrack(trackId)
 
     if (!track || !options.canWriteTrack(trackId)) return
 
-    const previous = getTrackRoutingSnapshot(trackId)
+    const previous = pendingSendGestureFrom.get(trackId) ?? getTrackRoutingSnapshot(trackId)
+    pendingSendGestureFrom.delete(trackId)
     const normalized = normalizeTrackRouting(track, next, options.tracks())
 
     if (isTrackRoutingEqual(previous, normalized)) return
@@ -359,14 +274,35 @@ export function useTimelineMixerController(
       )
     }
 
-    persistTrackRouting(trackId, normalized, localProject ? pushHistory : undefined)
+    persistTrackRouting(trackId, normalized, localProject ? pushHistory : undefined, send)
 
     if (!localProject) pushHistory()
   }
 
-  const updateTrackSends = (trackId: Track['id'], sends: TrackSend[]) => {
+  const routingWithSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number): LocalTrackRouting => {
     const current = getTrackRoutingSnapshot(trackId)
-    setTrackRouting(trackId, { ...current, sends })
+    const tap = current.sends.find((send) => send.targetId === targetId)?.tap
+
+    return { ...current, sends: [...current.sends.filter((send) => send.targetId !== targetId), { targetId, amount, tap }] }
+  }
+
+  const previewTrackSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number) => {
+    if (!getTrack(trackId) || !options.canWriteTrack(trackId)) return
+
+    if (!pendingSendGestureFrom.has(trackId)) pendingSendGestureFrom.set(trackId, getTrackRoutingSnapshot(trackId))
+    applyTrackRouting(trackId, routingWithSendAmount(trackId, targetId, amount), false)
+  }
+
+  const cancelTrackSendAmount = (trackId: Track['id']) => {
+    const from = pendingSendGestureFrom.get(trackId)
+    pendingSendGestureFrom.delete(trackId)
+
+    if (from) applyTrackRouting(trackId, from, false)
+  }
+
+  // The cloud patches this one send, so a collaborator's change to another send of the track is kept.
+  const updateTrackSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number) => {
+    setTrackRouting(trackId, routingWithSendAmount(trackId, targetId, amount), { targetId, amount })
   }
 
   const updateTrackOutputTargetId = (trackId: Track['id'], outputTargetId?: Track['id']) => {
@@ -991,7 +927,9 @@ export function useTimelineMixerController(
     setTrackPan,
     handleToggleTrackMute,
     handleToggleTrackSolo,
-    updateTrackSends,
+    previewTrackSendAmount,
+    cancelTrackSendAmount,
+    updateTrackSendAmount,
     updateTrackOutputTargetId,
   }
 }

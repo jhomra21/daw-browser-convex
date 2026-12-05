@@ -2182,20 +2182,20 @@ const surfaceRowModel = {
   appPreferences: { timeline: {
     defaultTrackColor: () => '#3b82f6', defaultTrackColorInput: () => '#3b82f6',
     defaultGroupColor: () => '#a3a3a3', defaultGroupColorInput: () => '#a3a3a3',
-    mixer: () => false,
+    mixer: () => true,
   } },
   depthByTrackId: () => new Map(), trackNumbersById: () => new Map(surfaceTracks.map((track, index) => [track.id, index + 1])),
   layoutByTrackId: () => new Map(), ancestorGroupColorBandsByTrackId: () => new Map(),
   defaultGroupColor: () => '#a3a3a3', resolveGroupColor: color => color ?? '#a3a3a3',
-  displayTrackName: track => track.name, outputTargetName: () => 'Group', sendTargetName: () => 'None',
+  displayTrackName: track => track.name, outputTargetName: () => 'Group',
   groupTracks: () => [surfaceTracks[0]], canWriteTrackRouting: () => true,
-  selectedOutputTargetId: track => track.outputTargetId ?? '', selectedSendTargetId: () => '',
+  selectedOutputTargetId: track => track.outputTargetId ?? '',
   returnTracks: () => [surfaceTracks[1]], handleTrackCollapseClick: noop, isTrackDragBlockedTarget: () => false,
   startTrackDrag: noop, updateTrackDrag: noop, finishTrackDrag: noop, cancelTrackDrag: noop,
   suppressTrackClickId: () => undefined, setSuppressTrackClickId: noop, meters: {},
-  displayVolume: () => 1, displayMeterLevel: () => 0, quantizeVolume: volume => volume,
+  displayVolume: () => 1, displaySendAmount: () => 0, displayMeterLevel: () => 0, quantizeVolume: volume => volume,
   trackVolumeAutomationTargetKey: id => 'track:' + id, previewTrackVolume: noop, commitTrackVolume: noop,
-  startAutomationResize: noop, handleOutputTargetChange: noop, handleSendTargetChange: noop,
+  startAutomationResize: noop, handleOutputTargetChange: noop,
 }
 const surfaceLaneProps = track => ({
   track, layout: { topPx: 0, heightPx: 48, clipLaneHeightPx: 48, automationHeightPx: 0 }, groupClipOverview: [],
@@ -2256,7 +2256,10 @@ window.surfaceSet = async phase => {
   laneMenu.dispose()
   await macrotask()
   return {
-    outputs: selects(surfaceHosts.row.host).map(select => ({ disabled: select.disabled, title: select.title })),
+    outputs: [
+      ...selects(surfaceHosts.row.host).map(select => ({ disabled: select.disabled, title: select.title })),
+      ...[...surfaceHosts.row.host.querySelectorAll('[role="slider"][aria-label*=" send "]')].map(knob => ({ disabled: knob.getAttribute('aria-disabled') === 'true', title: knob.closest('[title]')?.title ?? '' })),
+    ],
     otherOutputs: selects(surfaceHosts.other.host).map(select => select.disabled),
     status: status(surfaceHosts.row.host),
     otherStatus: status(surfaceHosts.other.host),

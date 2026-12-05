@@ -635,6 +635,45 @@ export const setTrackRoutingRow = async (
   return { changed: true, status: "applied" as const };
 }
 
+// Patches one send, so two collaborators changing different sends of a track do not overwrite each other.
+export const setTrackSendAmountRow = async (
+  ctx: MutationCtx,
+  input: { projectId: string; trackId: Id<"tracks">; targetId: Id<"tracks">; amount: number },
+) => {
+  if (!Number.isFinite(input.amount)) throw new RangeError("Send amount must be finite.");
+  const track = await ctx.db.get(input.trackId);
+
+  if (!track || track.projectId !== input.projectId) {
+    return { changed: false, status: "not-found" as const };
+  }
+
+  const channel = await ensureMixerChannelForTrack(ctx, track);
+  const tracksInRoom = await listProjectTracksWithMixerChannels(ctx, input.projectId);
+  const target = tracksInRoom.find((candidate) => candidate._id === input.targetId);
+
+  if (sanitizeChannelRole(channel.channelRole) !== "track" || sanitizeChannelRole(target?.channelRole) !== "return") {
+    throw new Error("A send goes from a track to a return track.");
+  }
+
+  const current = channel.sends.find((send) => send.targetId === input.targetId);
+
+  const { sends } = sanitizeTrackRouting<Id<"tracks">>(
+    { _id: input.trackId, channelRole: channel.channelRole, groupId: track.groupId },
+    {
+      sends: [
+        ...channel.sends.filter((send) => send.targetId !== input.targetId),
+        { targetId: input.targetId, amount: input.amount, tap: current?.tap },
+      ],
+    },
+    tracksInRoom,
+  );
+
+  if (mixerSendsEqual(sends, channel.sends)) return { changed: false, status: "noop" as const };
+  await ctx.db.patch(channel._id, { sends });
+
+  return { changed: true, status: "applied" as const };
+}
+
 const wouldCreateGroupCycle = async (ctx: any, trackId: any, proposedGroupId: any) => {
   let current = proposedGroupId;
 
@@ -935,6 +974,35 @@ export const setRouting = mutation({
   },
   handler: async (ctx, input) => {
     await setTrackRoutingForUser(ctx, await requireAuthenticatedUserId(ctx), input);
+  },
+});
+
+const setTrackSendAmountForUser = async (
+  ctx: MutationCtx,
+  userId: string,
+  input: { trackId: Id<"tracks">; targetId: Id<"tracks">; amount: number },
+) => {
+  const { track } = await requireTrackOwnerForWrite(ctx, input.trackId, userId);
+  await requireTrackNotLockedByOther(ctx, track, userId);
+  await editProject(ctx, track.projectId, () => setTrackSendAmountRow(ctx, { projectId: track.projectId, ...input }));
+};
+
+export const setSendAmount = mutation({
+  args: { trackId: v.id("tracks"), targetId: v.id("tracks"), amount: v.number() },
+  handler: async (ctx, input) => {
+    await setTrackSendAmountForUser(ctx, await requireAuthenticatedUserId(ctx), input);
+  },
+});
+
+export const serverSetSendAmount = mutation({
+  args: { trackId: v.string(), targetId: v.string(), amount: v.number() },
+  handler: async (ctx, { trackId, targetId, amount }) => {
+    const userId = await requireAuthenticatedUserId(ctx);
+    const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
+    const normalizedTargetId = ctx.db.normalizeId("tracks", targetId);
+
+    if (!normalizedTrackId || !normalizedTargetId) throw new Error("Track not found.");
+    await setTrackSendAmountForUser(ctx, userId, { trackId: normalizedTrackId, targetId: normalizedTargetId, amount });
   },
 });
 

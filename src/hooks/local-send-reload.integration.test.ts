@@ -11,7 +11,6 @@ import { useTimelineLocalMix } from './useTimelineLocalMix'
 import { useTimelineMixerController } from './useTimelineMixerController'
 import {
   getReturnSendTargets,
-  resolveSendTargetId,
 } from '~/components/timeline/track-send-targets'
 import {
   installHermeticWindow,
@@ -68,7 +67,6 @@ describe('local send reload path', () => {
     ]
 
     expect(getReturnSendTargets(tracks)).toEqual([])
-    expect(resolveSendTargetId(thirdTrackId, thirdTrackId, getReturnSendTargets(tracks))).toBe('')
 
     const restoreWindow = installHermeticWindow({ clearTimeout, setTimeout })
 
@@ -102,11 +100,7 @@ describe('local send reload path', () => {
 
         void (async () => {
           await new Promise((settle) => setTimeout(settle, 10))
-          controller.updateTrackSends(firstTrackId, [{
-            targetId: thirdTrackId,
-            amount: 0.75,
-            tap: 'pre-fader',
-          }])
+          controller.updateTrackSendAmount(firstTrackId, thirdTrackId, 0.75)
           await new Promise((settle) => setTimeout(settle, 200))
           const reloaded = await repository.loadSnapshot()
           expect(reloaded.tracks.find((track) => track.id === firstTrackId)?.sends).toEqual([])
@@ -220,18 +214,13 @@ describe('local send reload path', () => {
           setMixerTracks(() => renderTracks)
           flush()
           expect(untrack(() => getReturnSendTargets(mixerTracks()()).map((track) => track.id))).toEqual([returnTrackId])
-          controller.updateTrackSends(sourceTrackId, [{
-            targetId: returnTrackId,
-            amount: 1,
-            tap: 'pre-fader',
-          }])
+          controller.updateTrackSendAmount(sourceTrackId, returnTrackId, 1)
           await new Promise((settle) => setTimeout(settle, 200))
           const persisted = await repository.loadSnapshot()
           const persistedSource = persisted.tracks.find((track) => track.id === sourceTrackId)
           expect(persistedSource?.sends).toEqual([{
             targetId: returnTrackId,
             amount: 1,
-            tap: 'pre-fader',
           }])
 
           const reopened = resolveTimelineTracks({
@@ -246,7 +235,7 @@ describe('local send reload path', () => {
 
           expect(reopened.find((track) => track.id === sourceTrackId)?.sends).toEqual(persistedSource?.sends)
 
-          controller.updateTrackSends(sourceTrackId, [])
+          controller.updateTrackSendAmount(sourceTrackId, returnTrackId, 0)
           await new Promise((settle) => setTimeout(settle, 200))
           const cleared = await repository.loadSnapshot()
           expect(cleared.tracks.find((track) => track.id === sourceTrackId)?.sends).toEqual([])
@@ -367,7 +356,6 @@ describe('local send reload path', () => {
     })
 
     expect(reopened.find((track) => track.id === sourceTrackId)?.sends).toEqual([])
-    const returnTargets = getReturnSendTargets(reopened)
-    expect(resolveSendTargetId(normalTargetTrackId, normalTargetTrackId, returnTargets)).toBe('')
+    expect(getReturnSendTargets(reopened)).toEqual([])
   })
 })

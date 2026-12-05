@@ -58,7 +58,7 @@ const model = {
     onPanPreview: noop, onPanChange: noop, onPanCancel: noop,
     onSendPreview: (trackId: string, targetId: string, amount: number) => calls.push(`preview:${sendKey(trackId, targetId, amount)}`),
     onSendChange: (trackId: string, targetId: string, amount: number) => calls.push(`commit:${sendKey(trackId, targetId, amount)}`),
-    onSendCancel: (trackId: string, targetId: string) => calls.push(`cancel:${trackId}:${targetId}`),
+    onSendCancel: (trackId: string) => calls.push(`cancel:${trackId}`),
     tracks, allTracks: tracks, trackById: new Map(tracks.map((track) => [track.id, track])),
     trackLayout: { scrollingRows: [], returnRows: [], displayTrackIds: [], scrollingHeightPx: 0, returnHeightPx: 0 },
     scrollElement: () => undefined, contentHeightPx: 0, sidebarWidth: 260, bottomOffsetPx: 0, stickyFooterHeightPx: 0,
@@ -166,7 +166,9 @@ calls.length = 0
 const dragging = sendKnob('track-a', 'Delay')
 
 pointer(dragging, 'pointerdown', 200)
+
 pointer(window, 'pointermove', 190)
+
 pointer(window, 'pointermove', 180)
 
 const beforeRelease = [...calls]
@@ -200,9 +202,13 @@ calls.length = 0
 const garbage = sendKnob('track-typed', 'Reverb')
 
 garbage?.focus()
+
 key(garbage, 'keydown', 'x')
+
 flush()
+
 key(garbage, 'keydown', 'Escape')
+
 flush()
 
 results['typed-escape-discards'] = calls.length === 0

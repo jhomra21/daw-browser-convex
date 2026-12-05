@@ -72,7 +72,8 @@ export function mixerVolumeToSliderPosition(value: number): number {
   )
 }
 
-export function mixerSliderPositionToVolume(position: number): number {
+/** The gain at a fader position, not rounded to the volume's 0.01 step; 0 at the bottom. */
+export function mixerSliderPositionToGain(position: number): number {
   const normalizedPosition = clamp(
     Number.isFinite(position) ? position : 0,
     0,
@@ -81,9 +82,12 @@ export function mixerSliderPositionToVolume(position: number): number {
 
   if (normalizedPosition === 0) return 0
 
-  const db =
+  return linearFromDb(
     MIXER_VOLUME_MIN_DB +
-    normalizedPosition * (MIXER_VOLUME_MAX_DB - MIXER_VOLUME_MIN_DB)
+      normalizedPosition * (MIXER_VOLUME_MAX_DB - MIXER_VOLUME_MIN_DB),
+  )
+}
 
-  return normalizeMixerVolume(linearFromDb(db))
+export function mixerSliderPositionToVolume(position: number): number {
+  return normalizeMixerVolume(mixerSliderPositionToGain(position))
 }

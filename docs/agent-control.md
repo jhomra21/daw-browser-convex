@@ -134,6 +134,9 @@ master.volume.set
 with `0` meaning centered and also the default for older tracks without a
 stored pan value.
 
+`track.routing.set` send amounts are stored clamped to `0..1` (the schema accepts up to `2`); an amount at or
+under `0.0001` removes the send.
+
 ### Clips and timeline
 
 ```text

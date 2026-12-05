@@ -27,6 +27,8 @@ type TrackWrites = {
   setRouting: (trackId: string, routing: TrackRouting) => Promise<void | JsonValue>
   setVolume: (trackId: string, volume: number) => Promise<void | JsonValue>
   setPan: (trackId: string, pan: number) => Promise<void | JsonValue>
+  // The cloud patches the one send; a local project has one writer, so it stores the track's whole routing.
+  setSendAmount: (trackId: string, targetId: string, amount: number, routing: TrackRouting) => Promise<void | JsonValue>
   setMix: (trackId: string, patch: { muted?: boolean; soloed?: boolean }) => Promise<TrackMixWriteResult | undefined>
 }
 
@@ -39,6 +41,7 @@ const createLocalTrackWrites = (writeLocalTrack: TrackWriteContext['writeLocalTr
   }),
   setVolume: (trackId, volume) => writeLocalTrack({ trackId, volume }),
   setPan: (trackId, pan) => writeLocalTrack({ trackId, pan }),
+  setSendAmount: (trackId, _targetId, _amount, routing) => writeLocalTrack({ trackId, sends: routing.sends ?? [] }),
   setMix: async (trackId, patch) => {
     await writeLocalTrack({ trackId, muted: patch.muted, soloed: patch.soloed })
 
@@ -51,6 +54,7 @@ const signedOutTrackWrites: TrackWrites = {
   setRouting: async () => undefined,
   setVolume: async () => undefined,
   setPan: async () => undefined,
+  setSendAmount: async () => undefined,
   setMix: async () => undefined,
 }
 
@@ -77,6 +81,7 @@ const createCloudTrackWrites = (projectId: string, userId: string): TrackWrites 
     }),
     setVolume: (trackId, volume) => publish({ kind: 'tracks.setVolume', payload: { trackId, volume } }),
     setPan: (trackId, pan) => publish({ kind: 'tracks.setPan', payload: { trackId, pan } }),
+    setSendAmount: (trackId, targetId, amount) => publish({ kind: 'tracks.setSendAmount', payload: { trackId, targetId, amount } }),
     setMix: async (trackId, patch) => readTrackMixWriteResult(await publish({
       kind: 'tracks.setMix',
       payload: { trackId, muted: patch.muted, soloed: patch.soloed },

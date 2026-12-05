@@ -72,7 +72,10 @@ export type UseTimelineMixerControllerReturn = {
   setTrackPan: (trackId: Track['id'], pan: number, options?: { undoable?: false }) => void
   handleToggleTrackMute: (trackId: Track['id']) => void
   handleToggleTrackSolo: (trackId: Track['id']) => void
-  updateTrackSends: (trackId: Track['id'], sends: TrackSend[]) => void
+  // A send knob gesture: previews while it lasts, then one commit (one undo entry) or a cancel back to where it began.
+  previewTrackSendAmount: (trackId: Track['id'], targetId: Track['id'], amount: number) => void
+  cancelTrackSendAmount: (trackId: Track['id']) => void
+  updateTrackSendAmount: (trackId: Track['id'], targetId: Track['id'], amount: number) => void
   updateTrackOutputTargetId: (trackId: Track['id'], outputTargetId?: Track['id']) => void
 }
 

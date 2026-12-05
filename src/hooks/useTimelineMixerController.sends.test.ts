@@ -29,8 +29,7 @@ const open = async () => {
   const repository = createLocalTimelineRepository(projectId)
 
   for (const [index, track] of tracks().entries()) {
-    await repository.createTrack({ id: track.id, index })
-    await repository.updateTrack({ trackId: track.id, channelRole: track.channelRole })
+    await repository.createTrack({ id: track.id, index, channelRole: track.channelRole })
   }
 
   const restoreWindow = installHermeticWindow({ clearTimeout, setTimeout })
@@ -133,7 +132,7 @@ test('a cancelled gesture restores the amount before it and records nothing', as
     history.length = 0
 
     controller.previewTrackSendAmount(sourceId, returnA, 0.9)
-    controller.cancelTrackSendAmount(sourceId, returnA)
+    controller.cancelTrackSendAmount(sourceId)
     flushChain()
     expect(controller.pendingSharedTrackRouting().get(sourceId)?.sends).toEqual([{ targetId: returnA, amount: 0.5 }])
 

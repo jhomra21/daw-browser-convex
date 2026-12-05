@@ -197,6 +197,7 @@ export type SharedTimelineOperation =
   | { kind: 'tracks.applyColorBatch'; payload: { trackUpdates: Array<{ trackId: string; color?: string | null }>; clipUpdates: Array<{ clipId: string; color: string }> } }
   | { kind: 'tracks.setVolume'; payload: { trackId: string; volume: number } }
   | { kind: 'tracks.setPan'; payload: { trackId: string; pan: number } }
+  | { kind: 'tracks.setSendAmount'; payload: { trackId: string; targetId: string; amount: number } }
   | { kind: 'tracks.setMix'; payload: { trackId: string; muted?: boolean; soloed?: boolean } }
   | { kind: 'mixer.setMasterVolume'; payload: { volume: number } }
   | { kind: 'effects.setEqParams'; payload: { trackId: string; params: EqParams; instanceId: string; paramsVersion?: number } }
@@ -1315,6 +1316,20 @@ const parseTrackPan = (payload: JsonObject): SharedTimelineOperation | null => (
     : null
 )
 
+const parseTrackSendAmount = (payload: JsonObject): SharedTimelineOperation | null => (
+  isJsonString(payload.trackId) && isJsonString(payload.targetId) && isJsonNumber(payload.amount)
+    ? { kind: 'tracks.setSendAmount', payload: { trackId: payload.trackId, targetId: payload.targetId, amount: payload.amount } }
+    : null
+)
+
+const readSendAmountTargets = (payload: JsonValue) => {
+  if (!isJsonObject(payload) || !isJsonString(payload.trackId) || !isJsonString(payload.targetId)) return emptyTargets()
+  const targets = trackTargets(payload.trackId)
+  targets.trackIds.add(payload.targetId)
+
+  return targets
+}
+
 const parseTrackMix = (payload: JsonObject): SharedTimelineOperation | null => (
   isJsonString(payload.trackId)
     ? {
@@ -1785,6 +1800,7 @@ const sharedTimelineOperationDescriptors: OperationDescriptor[] = [
   }, durableQueue: true },
   { kind: 'tracks.setVolume', parse: parseTrackVolume, targets: readTrackIdTargets, durableQueue: true },
   { kind: 'tracks.setPan', parse: parseTrackPan, targets: readTrackIdTargets, durableQueue: true },
+  { kind: 'tracks.setSendAmount', parse: parseTrackSendAmount, targets: readSendAmountTargets, durableQueue: true },
   { kind: 'tracks.setMix', parse: parseTrackMix, targets: readTrackIdTargets, durableQueue: true },
   { kind: 'mixer.setMasterVolume', parse: parseMasterVolume, targets: emptyTargets, durableQueue: true },
   { kind: 'effects.setEqParams', parse: parseTrackEq, targets: readTrackIdTargets, durableQueue: true },

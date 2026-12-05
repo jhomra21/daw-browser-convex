@@ -2182,6 +2182,7 @@ const surfaceRowModel = {
   appPreferences: { timeline: {
     defaultTrackColor: () => '#3b82f6', defaultTrackColorInput: () => '#3b82f6',
     defaultGroupColor: () => '#a3a3a3', defaultGroupColorInput: () => '#a3a3a3',
+    mixer: () => false,
   } },
   depthByTrackId: () => new Map(), trackNumbersById: () => new Map(surfaceTracks.map((track, index) => [track.id, index + 1])),
   layoutByTrackId: () => new Map(), ancestorGroupColorBandsByTrackId: () => new Map(),

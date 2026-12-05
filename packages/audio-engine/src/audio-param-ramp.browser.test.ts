@@ -89,15 +89,31 @@ Object.assign(window, { gainRamp: ramp, applyLiveMixerGraph, createLiveMixerRunt
         const copiedCurveSample = curveRendered.getChannelData(0)[Math.floor(0.055 * sampleRate)];
         return { before, after, largestAdjacentStep, copiedCurveSample, duration: window.gainRamp.LIVE_GAIN_RAMP_SEC };
       };
+      const createPanNodes = (context, inputGain) => {
+        const splitter = context.createChannelSplitter(2);
+        const left = context.createGain();
+        const right = context.createGain();
+        const merger = context.createChannelMerger(2);
+        inputGain.channelCount = 2;
+        inputGain.channelCountMode = 'explicit';
+        inputGain.channelInterpretation = 'speakers';
+        splitter.connect(left, 0);
+        splitter.connect(right, 1);
+        left.connect(merger, 0, 0);
+        right.connect(merger, 0, 1);
+        return { splitter, left, right, merger };
+      };
       window.renderMixerAutomation = async () => {
         const sampleRate = 48000;
-        const context = new OfflineAudioContext(1, sampleRate / 2, sampleRate);
+        const context = new OfflineAudioContext(2, sampleRate / 2, sampleRate);
         const source = context.createConstantSource();
+        const trackGain = context.createGain();
         const track = {
           input: context.createGain(),
           postFx: context.createGain(),
           mute: context.createGain(),
-          gain: context.createGain(),
+          gain: trackGain,
+          pan: createPanNodes(context, trackGain),
           output: context.createGain(),
         };
         const masterInput = context.createGain();
@@ -206,6 +222,8 @@ Object.assign(window, { gainRamp: ramp, applyLiveMixerGraph, createLiveMixerRunt
           sampleRate,
           destination: context.destination,
           createGain: () => context.createGain(),
+          createChannelSplitter: (count) => context.createChannelSplitter(count),
+          createChannelMerger: (count) => context.createChannelMerger(count),
           createDelay: () => context.createDelay(),
           createConstantSource: () => context.createConstantSource(),
         };
@@ -328,7 +346,7 @@ Object.assign(window, { gainRamp: ramp, applyLiveMixerGraph, createLiveMixerRunt
       };
       window.renderSendEdgeTransitions = async () => {
         const sampleRate = 48000;
-        const context = new OfflineAudioContext(1, sampleRate / 2, sampleRate);
+        const context = new OfflineAudioContext(2, sampleRate / 2, sampleRate);
         const source = context.createConstantSource();
         const sourceNodes = {
           input: context.createGain(),
@@ -337,6 +355,7 @@ Object.assign(window, { gainRamp: ramp, applyLiveMixerGraph, createLiveMixerRunt
           gain: context.createGain(),
           output: context.createGain(),
         };
+        sourceNodes.pan = createPanNodes(context, sourceNodes.gain);
         const returns = ['return-zero', 'return-removed'].map(() => ({
           input: context.createGain(),
           postFx: context.createGain(),
@@ -344,6 +363,7 @@ Object.assign(window, { gainRamp: ramp, applyLiveMixerGraph, createLiveMixerRunt
           gain: context.createGain(),
           output: context.createGain(),
         }));
+        returns.forEach((nodes) => { nodes.pan = createPanNodes(context, nodes.gain); });
         const masterInput = context.createGain();
         const edgeRuntimes = new Map();
         source.offset.value = 1;
@@ -450,13 +470,17 @@ Object.assign(window, { gainRamp: ramp, applyLiveMixerGraph, createLiveMixerRunt
           const sampleRate = 48000;
           const context = new OfflineAudioContext(1, sampleRate / 5, sampleRate);
           const source = context.createConstantSource();
-          const nodes = () => ({
-            input: context.createGain(),
-            postFx: context.createGain(),
-            mute: context.createGain(),
-            gain: context.createGain(),
-            output: context.createGain(),
-          });
+          const nodes = () => {
+            const gain = context.createGain();
+            return {
+              input: context.createGain(),
+              postFx: context.createGain(),
+              mute: context.createGain(),
+              gain,
+              pan: createPanNodes(context, gain),
+              output: context.createGain(),
+            };
+          };
           const track = nodes();
           const returnTrack = nodes();
           const masterInput = context.createGain();
@@ -523,11 +547,13 @@ Object.assign(window, { gainRamp: ramp, applyLiveMixerGraph, createLiveMixerRunt
         const sampleRate = 48000;
         const context = new OfflineAudioContext(1, sampleRate / 5, sampleRate);
         const source = context.createConstantSource();
+        const gain = context.createGain();
         const track = {
           input: context.createGain(),
           postFx: context.createGain(),
           mute: context.createGain(),
-          gain: context.createGain(),
+          gain,
+          pan: createPanNodes(context, gain),
           output: context.createGain(),
         };
         const masterInput = context.createGain();
@@ -694,7 +720,7 @@ Object.assign(window, { gainRamp: ramp, applyLiveMixerGraph, createLiveMixerRunt
     expect(sendEdges.countAfterRemovalCleanup).toBe(3)
     expect(sendEdges.largestStep).toBeLessThan(0.05)
     expect(sendEdges.midpointAfterRampReversal).toBeGreaterThan(0.6)
-    expect(sendEdges.afterFade).toBeCloseTo(1, 2)
+    expect(sendEdges.afterFade).toBeCloseTo(2, 2)
 
     const tapMutes = z.object({
       preFx: z.object({ before: z.number(), midpoint: z.number(), after: z.number() }),

@@ -7,6 +7,8 @@ import { createLiveMixerRuntime, findExternalSidechainTarget, sidechainRouteIden
 
 const createTestAudio = () => {
   let failNextParameterWrite = false
+  const gains: Array<{ gain: { value: number; linearRampToValueAtTime: (value: number, time: number) => void }; channelCount: number; channelCountMode: string; channelInterpretation: string }> = []
+  const splitters: Array<{ channelCount: number; channelCountMode: string; channelInterpretation: string }> = []
 
   const createParam = (value = 1) => {
     let currentValue = value
@@ -42,19 +44,39 @@ const createTestAudio = () => {
     return node
   }
 
-  const createGain = () => Object.assign(createNode(), { gain: createParam() })
+  const createGain = () => {
+    const gain = Object.assign(createNode(), { gain: createParam(), channelCount: 2, channelCountMode: 'max', channelInterpretation: 'speakers' })
+    gains.push(gain)
+
+    return gain
+  }
+
+  const createChannelSplitter = () => {
+    const splitter = Object.assign(createNode(), { channelCount: 2 })
+    splitters.push(splitter)
+
+    return splitter
+  }
+
+  const createChannelMerger = createNode
+  const createStereoPanner = () => Object.assign(createNode(), { pan: createParam(0) })
 
   const context = Object.assign(Object.create(null), {
     currentTime: 0,
     sampleRate: 48_000,
     destination: Object.assign(createNode(), { maxChannelCount: 2 }),
     createGain,
+    createChannelSplitter,
+    createChannelMerger,
+    createStereoPanner,
     createDelay: () => Object.assign(createNode(), { delayTime: createParam(0) }),
   })
 
   return {
     context,
     masterInput: createGain(),
+    gains,
+    splitters,
     failNextParameterWrite: () => {
       failNextParameterWrite = true
     },
@@ -96,6 +118,33 @@ const track = (id: string, volume: number, options?: { muted?: boolean; soloed?:
 })
 
 describe('live mixer publication recovery transitions', () => {
+  test('recording monitor follows the track pan, including live pan changes', () => {
+    const { runtime, audio } = createRuntime()
+    const source = Object.assign(Object.create(null), { connect: () => {}, disconnect: () => {} })
+
+    runtime.updateTrackGains([{ ...track('track-a', 0.8), pan: -0.75 }])
+    runtime.connectRecordingMonitor('track-a', source)
+
+    expect(audio.gains.slice(-2).map((gain) => gain.gain.value)).not.toEqual([1, 1])
+    expect(audio.gains.some((gain) => gain.channelCount === 2 && gain.channelCountMode === 'explicit' && gain.channelInterpretation === 'speakers')).toBe(true)
+
+    runtime.updateTrackGains([{ ...track('track-a', 0.8), pan: 0.5 }])
+
+    const updatedGainValues = audio.gains.map((gain) => gain.gain.value)
+    expect(updatedGainValues).toContain(Math.cos(3 * Math.PI / 8) * Math.SQRT2)
+    expect(updatedGainValues).toContain(Math.sin(3 * Math.PI / 8) * Math.SQRT2)
+  })
+
+  test('recording monitor keeps a centred mono input at unity in both channels', () => {
+    const { runtime, audio } = createRuntime()
+    const source = Object.assign(Object.create(null), { connect: () => {}, disconnect: () => {} })
+
+    runtime.updateTrackGains([track('track-a', 0.8)])
+    runtime.connectRecordingMonitor('track-a', source)
+
+    expect(audio.gains.slice(-2).map((gain) => gain.gain.value)).toEqual([1, 1])
+  })
+
   test('fault bypass preserves a failed publication mark for an equal retry', async () => {
     const f = createFxTransitionHarness('track')
     let fail = false

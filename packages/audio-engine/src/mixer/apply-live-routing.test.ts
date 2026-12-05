@@ -35,6 +35,14 @@ const createNode = () => {
 }
 
 const createGain = () => Object.assign(createNode(), { gain: createParam(1) })
+
+const createPanner = () => ({
+  splitter: createNode(),
+  left: createGain(),
+  right: createGain(),
+  merger: createNode(),
+})
+
 const createDelay = () => Object.assign(createNode(), { delayTime: createParam() })
 
 type FakeRetirementSource = {
@@ -91,8 +99,8 @@ const createRoutingFixture = () => {
   const masterInput = createGain()
 
   const trackNodes = new Map([
-    ['dry', { input: createGain(), postFx: createGain(), gain: createGain(), output: createGain() }],
-    ['return', { input: createGain(), postFx: createGain(), gain: createGain(), output: createGain() }],
+    ['dry', { input: createGain(), postFx: createGain(), gain: createGain(), pan: createPanner(), output: createGain() }],
+    ['return', { input: createGain(), postFx: createGain(), gain: createGain(), pan: createPanner(), output: createGain() }],
   ])
 
   const edgeRuntimes = new Map()
@@ -193,13 +201,13 @@ describe('live mixer edge runtime', () => {
       ]),
     })
 
-    const dry = { input: createGain(), postFx: createGain(), gain: createGain(), output: createGain() }
+    const dry = { input: createGain(), postFx: createGain(), gain: createGain(), pan: createPanner(), output: createGain() }
 
     const trackNodes = new Map([
       ['dry', dry],
-      ['pre-fx', { input: createGain(), postFx: createGain(), gain: createGain(), output: createGain() }],
-      ['pre-fader', { input: createGain(), postFx: createGain(), gain: createGain(), output: createGain() }],
-      ['post-fader', { input: createGain(), postFx: createGain(), gain: createGain(), output: createGain() }],
+      ['pre-fx', { input: createGain(), postFx: createGain(), gain: createGain(), pan: createPanner(), output: createGain() }],
+      ['pre-fader', { input: createGain(), postFx: createGain(), gain: createGain(), pan: createPanner(), output: createGain() }],
+      ['post-fader', { input: createGain(), postFx: createGain(), gain: createGain(), pan: createPanner(), output: createGain() }],
     ])
 
     const edgeRuntimes = new Map()

@@ -64,6 +64,12 @@ type TrackNodeGroup = {
   postFx: GainNode
   mute: GainNode
   gain: GainNode
+  pan: {
+    splitter: ChannelSplitterNode
+    left: GainNode
+    right: GainNode
+    merger: ChannelMergerNode
+  }
   output: GainNode
 }
 
@@ -92,6 +98,7 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
   const postFxOutputs = new Map<string, GainNode>()
   const muteGains = new Map<string, GainNode>()
   const gains = new Map<string, GainNode>()
+  const pans = new Map<string, TrackNodeGroup['pan']>()
   const outputs = new Map<string, GainNode>()
   const trackNodeReleases = new Map<string, Array<() => void>>()
   const routingTransitionOwners = new Map<string, GainTransitionOwner>()
@@ -237,7 +244,8 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
       })
       nodes.postFx.connect(nodes.mute)
       nodes.mute.connect(nodes.gain)
-      nodes.gain.connect(nodes.output)
+      nodes.gain.connect(nodes.pan.splitter)
+      nodes.pan.merger.connect(nodes.output)
       stateFor(trackId).drainRetired()
     }
 
@@ -307,6 +315,28 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
       trackNodeReleases.get(trackId)?.push(observeResource(options.resourceObserver, 'audio-nodes', output))
     }
 
+    let pan = pans.get(trackId)
+
+    if (!pan) {
+      const splitter = ctx.createChannelSplitter(2)
+      const left = ctx.createGain()
+      const right = ctx.createGain()
+      const merger = ctx.createChannelMerger(2)
+      gain.channelCount = 2
+      gain.channelCountMode = 'explicit'
+      gain.channelInterpretation = 'speakers'
+      splitter.connect(left, 0)
+      splitter.connect(right, 1)
+      left.connect(merger, 0, 0)
+      right.connect(merger, 0, 1)
+      pan = { splitter, left, right, merger }
+      pans.set(trackId, pan)
+
+      for (const node of [splitter, left, right, merger]) {
+        trackNodeReleases.get(trackId)?.push(observeResource(options.resourceObserver, 'audio-nodes', node))
+      }
+    }
+
     let postFx = postFxOutputs.get(trackId)
 
     if (!postFx) {
@@ -324,7 +354,7 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
       void chainAdmissions.get(trackId)?.replay((instances) => runTrackFxInstances(trackId, instances, ctx), 'dropped')?.catch(() => undefined)
     }
 
-    return { input, postFx, mute, gain, output }
+    return { input, postFx, mute, gain, pan, output }
   }
 
   const bypassStaticWorklet = (
@@ -456,16 +486,19 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
     routingTransitionOwners.delete(trackId)
     const gain = gains.get(trackId)
     const mute = muteGains.get(trackId)
+    const pan = pans.get(trackId)
     const input = inputs.get(trackId)
     const postFx = postFxOutputs.get(trackId)
     const output = outputs.get(trackId)
-    const removedNodes = new Set([gain, mute, input, postFx, output].flatMap((node) => node ? [node] : []))
+    const panNodes = pan ? [pan.splitter, pan.left, pan.right, pan.merger] : []
+    const removedNodes = new Set<AudioNode>([gain, mute, input, postFx, output, ...panNodes].flatMap((node) => node ? [node] : []))
     removeLiveMixerEdgesForNodes(edgeRuntimes, removedNodes)
     removeLiveMixerEdgesForNodes(sidechainEdges, removedNodes)
     removeLiveMixerEdgesForNodes(cueEdges, removedNodes)
-    disconnectAudioNodes([gain, mute])
+    disconnectAudioNodes([gain, mute, ...(pan ? [pan.splitter, pan.left, pan.right, pan.merger] : [])])
     gains.delete(trackId)
     muteGains.delete(trackId)
+    pans.delete(trackId)
     appliedStaticGains.delete(trackId)
     dirtyStaticGainTargets.delete(trackId)
     disconnectAudioNodes([input])

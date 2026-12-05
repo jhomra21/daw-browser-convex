@@ -19,6 +19,14 @@ const toolbar: TransportControlsProps = {
     onStop: record("transport:stop"),
     onStopDoubleClick: record("transport:stop-double-click"),
   },
+  locators: {
+    atPlayhead: undefined,
+    canEdit: true,
+    onSet: record("locators:set"),
+    onDelete: record("locators:delete"),
+    onPrevious: record("locators:previous"),
+    onNext: record("locators:next"),
+  },
   onAddAudio: record("transport:add-audio"),
   tracksMenu: {
     syncMix: false,

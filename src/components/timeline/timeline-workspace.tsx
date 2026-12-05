@@ -11,6 +11,7 @@ import {
 import type { JSX } from "@solidjs/web";
 import GridOverlay from "~/components/timeline/GridOverlay";
 import TimelineRuler from "~/components/timeline/TimelineRuler";
+import type { LocatorRulerModel } from "./create-timeline-locators";
 import ArrangementOverview from "~/components/timeline/ArrangementOverview";
 import TrackLane from "~/components/timeline/TrackLane";
 import { createFrozenTrackStatus } from "~/components/timeline/create-frozen-track-status";
@@ -139,6 +140,7 @@ type Props = {
   loopEndSec: number;
   playheadSec: number;
   onLocatePlayhead: (sec: number) => void;
+  locators: LocatorRulerModel;
   onSetLoopRegion: (startSec: number, endSec: number) => void;
   onLanePointerDown: JSX.EventHandler<HTMLDivElement, PointerEvent>;
   onReturnPointerDown: JSX.EventHandler<HTMLDivElement, PointerEvent>;
@@ -554,6 +556,7 @@ export default function TimelineWorkspace(props: Props) {
                 onSetLoopRegion={props.onSetLoopRegion}
                 playheadSec={props.playheadSec}
                 onLocatePlayhead={props.onLocatePlayhead}
+                locators={props.locators}
               />
 
               <div

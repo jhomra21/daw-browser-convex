@@ -1,0 +1,44 @@
+{
+ "name": "locators-ui",
+ "sequence": 200,
+ "createdAt": "2026-12-05T21:19:56.650Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "aa7d8ba8706960e6950f2faa0766228be85b4b41f7fd9338387ef363024a95cb",
+   "to": "7169ab332d6eecb20662bd9f51fea9aa116f769cbd2d311d5442a885a171f9dd"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "93763da6c3932f4fc41dc34650abfc26e50989ad",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "d56b8c3ab792fd94b7d1aa860a2137461edf27fa361636e09265262478346911",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "d56b8c3ab792fd94b7d1aa860a2137461edf27fa361636e09265262478346911",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b21-bless/live",
+   "resultSha256": "c9b07f3c6650401a515474b328e9cfb8954e0df6d8cc0560c2b7f0cac02ed880",
+   "seconds": 1789.4134275,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

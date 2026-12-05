@@ -1,6 +1,6 @@
 
 import { describe, expect, test } from 'bun:test'
-import { collectTimelineMarkerIndices } from './TimelineRuler'
+import { collectTimelineMarkerIndices } from '~/lib/timeline-marker-indices'
 
 describe('TimelineRuler marker slots', () => {
   test('updates primitive marker slots when interval and visible length change', () => {

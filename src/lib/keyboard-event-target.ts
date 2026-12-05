@@ -10,6 +10,12 @@ export const isLocalTimelineKeyboardTarget = (target: EventTarget | null) => (
   && target.closest('[data-timeline-keyboard-local="true"]') !== null
 )
 
+// A control that activates on Space itself, so Space must not also toggle the transport.
+export const isLocalSpaceKeyboardTarget = (target: EventTarget | null) => (
+  target instanceof Element
+  && target.closest('[data-timeline-keyboard-space="local"]') !== null
+)
+
 // Arrow and Home keys drive the arrangement only from the page itself or a clip, never from a control that uses them.
 export const isArrangementKeyboardTarget = (path: readonly EventTarget[]) => {
   const target = path[0]

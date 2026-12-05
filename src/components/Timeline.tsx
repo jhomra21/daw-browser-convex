@@ -129,6 +129,8 @@ import {
 } from "~/lib/external-plugins";
 import { localVstStateOwnerId } from "~/lib/external-plugin-artifacts";
 import TimelineChrome from "./timeline/timeline-chrome";
+import { createTimelineLocators } from "./timeline/create-timeline-locators";
+import { createProjectControlClient } from "~/lib/project-control-client";
 import AppMessageDialog, {
   type AppMessageDialogState,
 } from "./timeline/app-message-dialog";
@@ -1757,6 +1759,20 @@ const Timeline: Component<TimelineProps> = (props) => {
     setFollowPaused(false);
   };
 
+  const locatorControl = createMemo(() => createProjectControlClient({ projectId: projectId(), userId: userId(), convexClient, convexApi }));
+
+  const locators = createTimelineLocators({
+    projectId,
+    control: locatorControl,
+    cloudLocators: () => fullView.data?.locators,
+    canEdit: canCreateTrack,
+    pushHistory,
+    playheadSec,
+    endSec: () => timelineContentEndSec(renderTracks()),
+    locate: locatePlayhead,
+    notify,
+  });
+
   const navigateClips = createClipNavigator({
     tracks: renderTracks,
     selection,
@@ -2346,6 +2362,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   const transportProps = () => ({
+    locators: locators.transport(),
     playback: {
       isPlaying: isPlaying(),
       isPlayPending: isPlayPending(),
@@ -2801,6 +2818,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         loopEndSec={loopEndSec()}
         playheadSec={playheadSec()}
         onLocatePlayhead={locatePlayhead}
+        locators={locators.ruler}
         onSetLoopRegion={(s, e) => setLoopRegion(s, e)}
         onLanePointerDown={handleLanePointerDown}
         onReturnPointerDown={handleReturnPointerDown}

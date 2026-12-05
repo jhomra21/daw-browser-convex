@@ -62,7 +62,15 @@ test('a built-in library sample dropped on a cloud track creates its clip', asyn
 
   const clipId = await executeTimelineOperation({ projectId, convex: asOwner }, operation)
 
-  expect(typeof clipId).toBe('string')
   const clips = await t.run((ctx) => ctx.db.query('clips').collect())
+  expect(clipId).toBe(clips[0]?._id)
   expect(clips.map((clip) => clip.sourceAssetKey)).toEqual([assetKey])
+  expect(clips.map((clip) => clip.sampleUrl)).toEqual(['/api/default-sample?key=Formidable%20Melodic%20Loop%20Piano%20Verse.wav'])
+})
+
+test('an asset that is neither a project asset nor a built-in sample is still refused', async () => {
+  const { asOwner, trackId } = await seed()
+  const operation = dropOperation(String(trackId), 'asset:unknown', '/api/samples/clip-create-project/asset%3Aunknown')
+
+  await expect(executeTimelineOperation({ projectId, convex: asOwner }, operation)).rejects.toThrow()
 })

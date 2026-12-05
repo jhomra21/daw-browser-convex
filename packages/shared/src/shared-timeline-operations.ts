@@ -96,6 +96,12 @@ export type SharedClipSplitPayload = {
   creates: SharedTimelineClipCreatePayload[]
 }
 
+// The merged clip and the clips it replaces, all on one track.
+export type SharedClipConsolidatePayload = {
+  creates: SharedTimelineClipCreatePayload[]
+  removeClipIds: string[]
+}
+
 export type SharedTimelineClipCreatePayload = {
   trackId: string
   startSec: number
@@ -153,6 +159,8 @@ export type SharedTimelineOperation =
   | { kind: 'clips.setTiming'; payload: SharedClipTimingPayload }
   // Every right half of a split and the trim of the clip it was cut from, applied as one all-or-nothing write.
   | { kind: 'clips.split'; payload: { splits: SharedClipSplitPayload[]; operationId: string } }
+  // The merged clips are created and their source clips deleted as one all-or-nothing write.
+  | { kind: 'clips.consolidate'; payload: { consolidations: SharedClipConsolidatePayload[]; operationId: string } }
   | { kind: 'clips.setTimingAndAudioWarp'; payload: { clipId: string; startSec: number; duration: number; leftPadSec?: number; bufferOffsetSec?: number; midiOffsetBeats?: number; audioWarp?: AudioWarpPayload; fades?: SharedClipFades } }
   | { kind: 'clips.setAudioWarp'; payload: { clipId: string; audioWarp: AudioWarpPayload } }
   | { kind: 'clips.setGain'; payload: { clipId: string; gain: number } }
@@ -852,6 +860,49 @@ const parseClipSplit = (payload: JsonObject): SharedTimelineOperation | null => 
   })
 
   return splits.length === payload.splits.length ? { kind: 'clips.split', payload: { splits, operationId } } : null
+}
+
+const parseClipConsolidate = (payload: JsonObject): SharedTimelineOperation | null => {
+  const operationId = readOptionalString(payload.operationId)
+
+  if (!operationId || !Array.isArray(payload.consolidations) || payload.consolidations.length === 0) return null
+
+  const consolidations = payload.consolidations.flatMap((consolidation) => {
+    if (!isJsonObject(consolidation) || !Array.isArray(consolidation.creates) || !Array.isArray(consolidation.removeClipIds)) return []
+    const removeClipIds = consolidation.removeClipIds.filter(isJsonString)
+
+    // The one operation id covers every create, so a create's own id is dropped.
+    const creates = consolidation.creates.flatMap((create) => {
+      const clipPayload = readSharedTimelineClipCreatePayload(create)
+
+      return clipPayload ? [{ ...clipPayload, operationId: undefined }] : []
+    })
+
+    return creates.length > 0 && creates.length === consolidation.creates.length && removeClipIds.length > 0 && removeClipIds.length === consolidation.removeClipIds.length
+      ? [{ creates, removeClipIds }]
+      : []
+  })
+
+  return consolidations.length === payload.consolidations.length ? { kind: 'clips.consolidate', payload: { consolidations, operationId } } : null
+}
+
+const readClipConsolidateTargets = (payload: JsonValue): SharedTimelineOperationTargets => {
+  if (!isJsonObject(payload) || !Array.isArray(payload.consolidations)) return emptyTargets()
+  const targets = emptyTargets()
+
+  for (const consolidation of payload.consolidations) {
+    if (!isJsonObject(consolidation)) continue
+
+    for (const clipId of Array.isArray(consolidation.removeClipIds) ? consolidation.removeClipIds : []) {
+      if (isJsonString(clipId)) targets.clipIds.add(clipId)
+    }
+
+    for (const create of Array.isArray(consolidation.creates) ? consolidation.creates : []) {
+      if (isJsonObject(create) && isJsonString(create.trackId)) targets.trackIds.add(create.trackId)
+    }
+  }
+
+  return targets
 }
 
 const readClipSplitTargets = (payload: JsonValue): SharedTimelineOperationTargets => {
@@ -1701,6 +1752,8 @@ const sharedTimelineOperationDescriptors: OperationDescriptor[] = [
     durableQueue: true,
   },
   { kind: 'clips.split', parse: parseClipSplit, targets: readClipSplitTargets, durableQueue: true },
+  // Not queued: the undo entry needs the recovery ids of the deleted sources, which only the server's answer holds.
+  { kind: 'clips.consolidate', parse: parseClipConsolidate, targets: readClipConsolidateTargets, durableQueue: false },
   {
     kind: 'clips.setTimingAndAudioWarp',
     parse: parseClipTimingAndAudioWarp,

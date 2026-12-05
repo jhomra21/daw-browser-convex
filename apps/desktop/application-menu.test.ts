@@ -252,7 +252,7 @@ describe("native application menu", () => {
       canCopy: true,
       canPaste: true,
       canSelectAll: true,
-      canDuplicateSelection: false, canSplitSelection: false,
+      canDuplicateSelection: false, canSplitSelection: false, canConsolidateSelection: false,
       canDeleteSelection: false,
       editableFocused: true,
       signedIn: false,
@@ -302,7 +302,7 @@ describe("native application menu", () => {
       canCopy: true,
       canPaste: false,
       canSelectAll: true,
-      canDuplicateSelection: true, canSplitSelection: true,
+      canDuplicateSelection: true, canSplitSelection: true, canConsolidateSelection: true,
       canDeleteSelection: false,
       editableFocused: false,
       signedIn: true,
@@ -336,7 +336,7 @@ describe("native application menu", () => {
 
     const state: DesktopApplicationMenuState = {
       ready: true, canExportArchive: false, canUndo: false, canRedo: false, canCut: false, canCopy: false,
-      canPaste: false, canSelectAll: false, canDuplicateSelection: false, canSplitSelection: false, canDeleteSelection: false,
+      canPaste: false, canSelectAll: false, canDuplicateSelection: false, canSplitSelection: false, canConsolidateSelection: false, canDeleteSelection: false,
       editableFocused: false, signedIn: false, metronomeEnabled: false, loopEnabled: false, gridEnabled: false,
       followEnabled: false, mixerEnabled: false, syncMix: false, gridDenominator: 4,
     }

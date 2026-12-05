@@ -40,6 +40,17 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
         </MenubarItem>
         <MenubarItem
           class={nativeMenuItemClass}
+          disabled={!edit().consolidate.enabled}
+          onSelect={edit().consolidate.run}
+        >
+          <span>Consolidate</span>
+          <MenubarShortcut>Ctrl/Cmd + J</MenubarShortcut>
+        </MenubarItem>
+        <Show when={edit().consolidate.reason}>
+          {(reason) => <div class="px-2 pb-1 text-xs text-muted-foreground">{reason()}</div>}
+        </Show>
+        <MenubarItem
+          class={nativeMenuItemClass}
           onSelect={() => runUserCommand("loop-selection", toolbar())}
         >
           <span>Loop Selection</span>

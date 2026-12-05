@@ -6,6 +6,7 @@
   "exports": {
     "./audio-clip-time-map": "./src/audio-clip-time-map.ts",
     "./audio-timeline-trim": "./src/audio-timeline-trim.ts",
+    "./consolidate-midi": "./src/consolidate-midi.ts",
     "./clip-fades": "./src/clip-fades.ts",
     "./clip-placement": "./src/clip-placement.ts",
     "./project-defaults": "./src/project-defaults.ts",

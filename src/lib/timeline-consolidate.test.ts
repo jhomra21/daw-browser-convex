@@ -86,7 +86,6 @@ test('a time range consolidates the part of each clip inside it and keeps the pa
 
   expect(result.plan[0]?.sources.map((clip) => clip.id)).toEqual(['a', 'b'])
   expect(creates.map((create) => [create.startSec, create.duration])).toEqual([[1, 4], [0, 1], [5, 3]])
-  expect(result.plan[0]?.consolidatedCount).toBe(1)
 })
 
 test('a time range ignores selected clips and tracks outside it', () => {

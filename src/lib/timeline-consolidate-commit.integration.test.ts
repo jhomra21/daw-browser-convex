@@ -8,7 +8,9 @@ import { installFetch } from '~/test-support/install-fetch'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
-import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { FrozenEditRefusedError } from '~/lib/freeze/local-frozen-edit-guard'
+import { seedFrozenProject } from '~/lib/freeze/local-freeze-test-support'
+import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { execRedo, execUndo } from '~/lib/undo/exec'
 import { planMidiConsolidate } from './timeline-consolidate'
 import { commitTimelineConsolidate } from './timeline-consolidate-commit'
@@ -124,21 +126,16 @@ test('one history entry holds the create and the delete, and one undo restores b
   expect((await clipRows(seeded.projectId, seeded.keys.id)).map((row) => [row.startSec, row.duration])).toEqual([[2, 6]])
 })
 
-test('a local consolidate that cannot delete a source takes the merged clip back and records nothing', async () => {
-  const seeded = await seed()
-  const tracks = await rowTracks(seeded.projectId)
-  const plan = planMidiConsolidate({ tracks, bpm: BPM, canEditClip: () => true, selectedClipIds: new Set([seeded.first.id, seeded.second.id]), range: null }).plan
-  const [source] = plan[0]?.sources ?? []
-
-  if (!source) throw new Error('Expected a source')
-  const ghost: RuntimeClip = { ...source, id: 'missing-clip' }
-  const broken = plan.map((item) => ({ ...item, sources: [ghost, ...item.sources.slice(1)] }))
+test('a local consolidate on a frozen track is refused before anything is written', async () => {
+  const seeded = await seedFrozenProject()
+  const tracks = (await rowTracks(seeded.projectId)).filter((track) => track.id === seeded.keys.id)
+  const plan = planMidiConsolidate({ tracks, bpm: BPM, canEditClip: () => true, selectedClipIds: new Set([seeded.clipA.id, seeded.clipB.id]), range: null }).plan
 
   await expect(commitTimelineConsolidate({
-    projectId: seeded.projectId, userId: undefined, tracks, plan: broken, insertLocalClip: noop, removeLocalClips: noop, audioBufferCache: writer,
-  })).rejects.toThrow()
+    projectId: seeded.projectId, userId: undefined, tracks, plan, insertLocalClip: noop, removeLocalClips: noop, audioBufferCache: writer,
+  })).rejects.toBeInstanceOf(FrozenEditRefusedError)
 
-  expect((await clipRows(seeded.projectId, seeded.keys.id)).map((row) => row.id).sort()).toEqual([seeded.first.id, seeded.second.id].sort())
+  expect((await clipRows(seeded.projectId, seeded.keys.id)).map((row) => row.id)).toEqual([seeded.clipA.id, seeded.clipB.id])
 })
 
 const cloudTracks = (): RuntimeTrack[] => [{

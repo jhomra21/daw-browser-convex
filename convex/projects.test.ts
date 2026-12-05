@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { convexTest } from "convex-test";
+import { readControlErrorV1 } from "@daw-browser/control";
 
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -57,4 +58,18 @@ test("stores the supplied owned room name", async () => {
     .find((row) => row.projectId === "project-create-with-name"));
 
   expect(project?.name).toBe("Cloud");
+});
+
+test("reports an existing project owned by another user as a typed conflict", async () => {
+  const t = convexTest(schema, modules);
+  await t.withIdentity({ subject: "owner-existing-project" }).mutation(
+    api.projects.createOwnedRoom,
+    { projectId: "project-already-owned" },
+  );
+
+  const error = await t.withIdentity({ subject: "other-owner" })
+    .mutation(api.projects.createOwnedRoom, { projectId: "project-already-owned" })
+    .then(() => undefined, readControlErrorV1);
+
+  expect(error).toMatchObject({ code: "conflict", message: "Project already exists." });
 });

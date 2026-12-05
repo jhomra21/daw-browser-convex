@@ -1,4 +1,4 @@
-import type { Component } from "solid-js";
+import { createSignal, type Component } from "solid-js";
 import { formatMixerPan } from "@daw-browser/shared";
 import Knob from "~/components/ui/knob";
 import { ParameterGestureProvider } from "~/components/effects/effect-parameter-interaction";
@@ -23,10 +23,27 @@ type MixerPanKnobProps = {
 // One percent of full pan per step, the resolution of the "25L" text.
 const PAN_STEP = 0.01;
 
+const parsePanValue = (text: string) => {
+  const normalized = text.trim().toUpperCase();
+
+  if (normalized === "C") return 0;
+
+  const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([LR])?$/.exec(normalized);
+  const percentage = Number(match?.[1]);
+
+  if (!Number.isFinite(percentage)) return null;
+
+  const side = match?.[2];
+  const direction = side === "L" ? -1 : side === "R" ? 1 : Math.sign(percentage);
+
+  return Math.max(-1, Math.min(1, (Math.abs(percentage) / 100) * direction));
+};
+
 // The knob reports a gesture through the owner contract every device control uses; this owner turns one gesture into
 // previews while it lasts and a single commit when it ends, and a one-off value (double-click) into a single commit.
 const MixerPanKnob: Component<MixerPanKnobProps> = (props) => {
   const mapMode = useMidiMapMode();
+  const [draft, setDraft] = createSignal<string | null>(null);
   let gesture: { startValue: number; latest: number } | undefined;
   let oneOff = false;
 
@@ -87,6 +104,8 @@ const MixerPanKnob: Component<MixerPanKnobProps> = (props) => {
           bipolar
           resetValue={0}
           showValue={false}
+          parseValue={parsePanValue}
+          onValueDraftChange={setDraft}
           disabled={props.disabled}
           automated={props.automated}
           automationRange={props.automationRange}
@@ -99,7 +118,7 @@ const MixerPanKnob: Component<MixerPanKnobProps> = (props) => {
         />
       </ParameterGestureProvider>
       <output class="w-8 text-left font-mono text-xxs leading-none text-foreground" aria-hidden="true">
-        {formatMixerPan(props.value)}
+        {draft() ?? formatMixerPan(props.value)}
       </output>
     </div>
   );

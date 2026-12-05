@@ -9,6 +9,7 @@ type TypedValueOptions = {
 type UseTypedValueDraftOptions = {
   parse: (text: string) => number | null
   onCommit: (value: number) => void
+  onDraftChange?: (draft: string | null | ((current: string | null) => string | null)) => void
   disabled?: () => boolean
 }
 
@@ -25,13 +26,19 @@ export function parseTypedValue(text: string, options: TypedValueOptions): numbe
 
 export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
   const [draft, setDraft] = createSignal<string | null>(null)
+  const updateDraft = (value: string | null) => {
+    setDraft(value)
+    options.onDraftChange?.(value)
+  }
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (options.disabled?.() || event.metaKey || event.ctrlKey || event.altKey) return false
 
-    if (/^(?:[\d.+%-]|[A-Za-z])$/.test(event.key)) {
+    if (/^(?:[\d.+% -]|[A-Za-z])$/.test(event.key)) {
       event.preventDefault()
-      setDraft((current) => (current ?? '') + event.key)
+      const append = (current: string | null) => (current ?? '') + event.key
+      setDraft(append)
+      options.onDraftChange?.(append)
 
       return true
     }
@@ -40,7 +47,9 @@ export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
 
     if (event.key === 'Backspace') {
       event.preventDefault()
-      setDraft((current) => current?.slice(0, -1) ?? null)
+      const removeLast = (current: string | null) => current?.slice(0, -1) ?? null
+      setDraft(removeLast)
+      options.onDraftChange?.(removeLast)
 
       return true
     }
@@ -50,14 +59,14 @@ export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
       const value = options.parse(draft() ?? '')
 
       if (value !== null) options.onCommit(value)
-      setDraft(null)
+      updateDraft(null)
 
       return true
     }
 
     if (event.key === 'Escape') {
       event.preventDefault()
-      setDraft(null)
+      updateDraft(null)
 
       return true
     }
@@ -67,7 +76,7 @@ export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
 
   return {
     draft,
-    onBlur: () => setDraft(null),
+    onBlur: () => updateDraft(null),
     onKeyDown,
   }
 }

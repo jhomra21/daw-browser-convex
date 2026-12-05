@@ -17,6 +17,8 @@ type KnobProps = {
   valueLabel?: string
   resetValue?: number
   unit?: string
+  parseValue?: (text: string) => number | null
+  onValueDraftChange?: (draft: string | null | ((current: string | null) => string | null)) => void
   disabled?: boolean
   onValueChange: (value: number) => void
   logarithmic?: boolean
@@ -122,8 +124,11 @@ export default function Knob(props: KnobProps) {
   })
 
   const typedValue = useTypedValueDraft({
-    parse: (text) => parseTypedValue(text, { min: props.min, max: props.max, unit: props.unit ?? '' }),
+    parse: (text) => props.parseValue
+      ? props.parseValue(text)
+      : parseTypedValue(text, { min: props.min, max: props.max, unit: props.unit ?? '' }),
     onCommit: control.commitTypedValue,
+    onDraftChange: props.onValueDraftChange,
     disabled: () => (props.disabled ?? false) || mapMode.active(),
   })
   const visualValue = control.visualValue

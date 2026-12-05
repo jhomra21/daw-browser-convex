@@ -31,7 +31,6 @@ import { MappingBrowser } from "~/components/midi/MappingBrowser";
 import { useMidiMapMode } from "~/context/midi-map-mode";
 import TimelineOverlays from "~/components/timeline/timeline-overlays";
 import { isClipWithinRenderRange } from "~/components/timeline/clip-render-range";
-import { DEFAULT_TIME_SIGNATURE } from "~/lib/musical-time-format";
 import { resolveClipTabStopId } from "~/lib/timeline-keyboard-navigation";
 import {
   DEFAULT_AUTOMATION_LANE_HEIGHT,
@@ -41,6 +40,7 @@ import {
 import type { AudioEngine } from "@daw-browser/audio-engine/audio-engine";
 import type { TimelineSelectionController } from "~/lib/timeline-selection";
 import type {
+  TimeSignature,
   Track,
   TrackId,
   TrackSend,
@@ -132,6 +132,7 @@ type Props = {
   dropTargetLane: number | null;
   browserDropTargetTrackId: Track["id"] | null;
   bpm: number;
+  timeSignature: TimeSignature;
   gridDenominator: number;
   gridEnabled: boolean;
   loopEnabled: boolean;
@@ -399,7 +400,7 @@ export default function TimelineWorkspace(props: Props) {
         {(visibleTrack) => (
           <TrackLane
             track={visibleTrack()}
-            timeSignature={DEFAULT_TIME_SIGNATURE}
+            timeSignature={props.timeSignature}
             groupClipOverview={
               groupClipOverviewByTrackId().get(laneProps.row.trackId) ?? []
             }
@@ -527,7 +528,7 @@ export default function TimelineWorkspace(props: Props) {
                 durationSec={props.durationSec}
                 bpm={props.bpm}
                 denom={props.gridDenominator}
-                timeSignature={DEFAULT_TIME_SIGNATURE}
+                timeSignature={props.timeSignature}
                 gridEnabled={props.gridEnabled}
                 pixelsPerSecond={props.pixelsPerSecond}
                 visibleRange={props.viewport.visibleRange}
@@ -577,6 +578,7 @@ export default function TimelineWorkspace(props: Props) {
                     visibleStartSec: props.viewport.visibleRange.startSec,
                     viewportWidthPx: props.viewport.width,
                     bpm: props.bpm,
+                    timeSignature: props.timeSignature,
                     gridDenominator: props.gridDenominator,
                     gridEnabled: props.gridEnabled,
                     loopEnabled: props.loopEnabled,
@@ -648,7 +650,7 @@ export default function TimelineWorkspace(props: Props) {
                     viewportWidthPx={props.viewport.width}
                     bpm={props.bpm}
                     denom={props.gridDenominator}
-                    timeSignature={DEFAULT_TIME_SIGNATURE}
+                    timeSignature={props.timeSignature}
                     enabled={props.gridEnabled}
                   />
                   <Show
@@ -714,7 +716,7 @@ export default function TimelineWorkspace(props: Props) {
                       viewportWidthPx={props.viewport.width}
                       bpm={props.bpm}
                       denom={props.gridDenominator}
-                      timeSignature={DEFAULT_TIME_SIGNATURE}
+                      timeSignature={props.timeSignature}
                       enabled={props.gridEnabled}
                     />
                     <div class="absolute left-0 right-0 bottom-0 h-px bg-timeline-surface-muted" />
@@ -735,7 +737,7 @@ export default function TimelineWorkspace(props: Props) {
                         )}
                         durationSec={props.durationSec}
                         bpm={props.bpm}
-                        timeSignature={DEFAULT_TIME_SIGNATURE}
+                        timeSignature={props.timeSignature}
                         pixelsPerSecond={props.pixelsPerSecond}
                         visibleStartSec={props.viewport.visibleRange.startSec}
                         viewportWidthPx={props.viewport.width}

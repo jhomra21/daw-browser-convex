@@ -182,12 +182,27 @@ test('falls back from invalid metadata signatures while preserving canonical bou
         version: 1,
         name: 'Boundary',
         updatedAt: 2,
-        timeSignature: { numerator: 32, denominator: 32 },
+        timeSignature: { numerator: 32, denominator: 16 },
       },
       updatedAt: 2,
     }],
     revision: 0,
   })
 
-  expect(boundary.project.timeSignature).toEqual({ numerator: 32, denominator: 32 })
+  expect(boundary.project.timeSignature).toEqual({ numerator: 32, denominator: 16 })
+
+  const unsupported = projectLocalControlSnapshotV1({
+    projectId: 'project-1',
+    fallbackMetadata: metadata,
+    entities: [],
+    assets: [],
+    projectState: [{
+      key: 'control-project-metadata',
+      value: { version: 1, name: 'Thirty-second', updatedAt: 2, timeSignature: { numerator: 4, denominator: 32 } },
+      updatedAt: 2,
+    }],
+    revision: 0,
+  })
+
+  expect(unsupported.project.timeSignature).toEqual({ numerator: 4, denominator: 4 })
 })

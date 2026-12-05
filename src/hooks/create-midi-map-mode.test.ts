@@ -8,12 +8,16 @@ import { createProjectControlClient } from '~/lib/project-control-client'
 import { commitProjectAction } from '~/lib/project-control-commit'
 import { mappingDraft } from '~/lib/midi/midi-mapping-edit'
 import type { HistoryEntry } from '~/lib/undo/types'
+import { installHermeticWindow } from '~/lib/test/hermetic-browser-environment'
 import { createMidiMapMode } from './create-midi-map-mode'
 
-// Map Mode listens for its shortcut on the window; the edits under test never touch it.
-beforeAll(() => Reflect.set(globalThis, 'window', { addEventListener: () => undefined, removeEventListener: () => undefined }))
+// Map Mode listens for its shortcut on the window; the edits under test never touch it. Earlier files can leave `window` as a
+// non-writable property, which a plain assignment skips without error, so the stub is defined and restored as a property.
+let restoreWindow = () => {}
 
-afterAll(() => Reflect.deleteProperty(globalThis, 'window'))
+beforeAll(() => { restoreWindow = installHermeticWindow({}) })
+
+afterAll(() => restoreWindow())
 
 const setup = async () => {
   const project = await createLocalProject(`Map mode ${crypto.randomUUID()}`)

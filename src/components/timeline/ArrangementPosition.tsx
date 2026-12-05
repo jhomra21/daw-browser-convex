@@ -1,9 +1,10 @@
 import { For, createSignal, type Component } from "solid-js";
+import type { TimeSignature } from "@daw-browser/timeline-core/types";
 import { useSteppedValueControl } from "~/hooks/useSteppedValueControl";
 import {
   arrangementPositionFields,
   parsePositionDraft,
-  positionFieldMax,
+  positionFieldMaximum,
   timeAfterFieldChange,
   type PositionField,
 } from "~/lib/arrangement-position";
@@ -19,18 +20,19 @@ const PositionFieldControl: Component<{
   field: PositionField;
   playheadSec: number;
   bpm: number;
+  timeSignature: TimeSignature;
   onLocate: (sec: number) => void;
 }> = (props) => {
   const [draft, setDraft] = createSignal<string | null>(null);
-  const value = () => arrangementPositionFields(props.playheadSec, props.bpm)[props.field];
+  const value = () => arrangementPositionFields(props.playheadSec, props.bpm, props.timeSignature)[props.field];
 
   const control = useSteppedValueControl({
     value,
     min: () => 1,
-    max: () => positionFieldMax[props.field],
+    max: () => positionFieldMaximum(props.field, props.timeSignature),
     step: () => 1,
     disabled: () => false,
-    onValueChange: (next) => props.onLocate(timeAfterFieldChange(props.playheadSec, props.bpm, props.field, next)),
+    onValueChange: (next) => props.onLocate(timeAfterFieldChange(props.playheadSec, props.bpm, props.field, next, props.timeSignature)),
     // 0.25 value per pixel dragged up: about four pixels per step.
     valueFromDrag: ({ startValue, startPosition, currentPosition, fine }) =>
       startValue + (startPosition.y - currentPosition.y) * (fine ? 0.05 : 0.25),
@@ -49,7 +51,7 @@ const PositionFieldControl: Component<{
       aria-label={`Arrangement position ${fieldLabels[props.field]}`}
       aria-valuenow={value()}
       aria-valuemin={1}
-      aria-valuemax={positionFieldMax[props.field]}
+      aria-valuemax={positionFieldMaximum(props.field, props.timeSignature)}
       class="min-w-[1.25ch] cursor-ns-resize px-0.5 text-center tabular-nums text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
       onPointerDown={(event) => {
         event.currentTarget.focus();
@@ -92,6 +94,7 @@ const fields: PositionField[] = ["bar", "beat", "sixteenth"];
 const ArrangementPosition: Component<{
   playheadSec: number;
   bpm: number;
+  timeSignature: TimeSignature;
   onLocate: (sec: number) => void;
 }> = (props) => (
   <div role="group" aria-label="Arrangement position" class="flex items-center border border-border bg-timeline-surface px-1 py-1 text-xs text-muted-foreground">
@@ -103,6 +106,7 @@ const ArrangementPosition: Component<{
             field={field}
             playheadSec={props.playheadSec}
             bpm={props.bpm}
+            timeSignature={props.timeSignature}
             onLocate={props.onLocate}
           />
         </>

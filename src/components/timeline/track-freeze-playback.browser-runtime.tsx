@@ -38,6 +38,7 @@ import { createLocalAssetId } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
 import type { JsonValue } from '@daw-browser/shared'
 import Timeline from '~/components/Timeline'
+import { DEFAULT_TIME_SIGNATURE } from '~/lib/musical-time-format'
 import { createPlaybackSnapshotCompiler } from '~/components/timeline/create-playback-snapshot-compiler'
 import { AppPreferencesProvider } from '~/context/app-preferences'
 import { MidiAccessProvider } from '~/context/midi-access'
@@ -60,7 +61,7 @@ const membershipOf = async (projectId: string, browserSession: boolean, tracks: 
   const [volume] = createSignal(1)
 
   const compile = createPlaybackSnapshotCompiler({
-    projectId: () => projectId, userId: () => '', fullView: { data: undefined }, renderTracks: () => tracks, bpm: () => renderedBpm,
+    projectId: () => projectId, userId: () => '', fullView: { data: undefined }, renderTracks: () => tracks, bpm: () => renderedBpm, timeSignature: () => DEFAULT_TIME_SIGNATURE,
     sidechainRoutes: () => [], masterVolume: { volume }, effectsExportSnapshot: () => undefined, processorEdits: { sequence: () => 0 },
     localExternalProcessors: createLocalExternalProcessorCache(), browserSession, playbackRevision: () => 1, heldValues: () => new Map(),
   })

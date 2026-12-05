@@ -1,14 +1,13 @@
 import { type Component, For, Show, createMemo } from 'solid-js'
 import type { TimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import { LANE_HEIGHT } from '~/lib/timeline-utils'
-import type { Track } from '@daw-browser/timeline-core/types'
+import type { TimeSignature, Track } from '@daw-browser/timeline-core/types'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { insertMarkerRows, type InsertMarker } from '~/lib/insert-marker'
 import type { TimelineRangeSelection } from '~/lib/timeline-range-selection'
 import type { TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
 import RecordingPreview, { clipRecordingPreviewToViewport } from '~/components/timeline/RecordingPreview'
 import GridOverlay from '~/components/timeline/GridOverlay'
-import { DEFAULT_TIME_SIGNATURE } from '~/lib/musical-time-format'
 import {
   intersectTimelineRangeWithViewport,
   projectTimelineTimeToViewport,
@@ -25,6 +24,7 @@ type TimelineOverlaysProps = {
     visibleStartSec: number
     viewportWidthPx: number
     bpm: number
+    timeSignature: TimeSignature
     gridDenominator: number
     gridEnabled: boolean
     loopEnabled: boolean
@@ -165,7 +165,7 @@ const TimelineOverlays: Component<TimelineOverlaysProps> = (props) => {
         viewportWidthPx={props.timeline.viewportWidthPx}
         bpm={props.timeline.bpm}
         denom={props.timeline.gridDenominator}
-        timeSignature={DEFAULT_TIME_SIGNATURE}
+        timeSignature={props.timeline.timeSignature}
         enabled={props.timeline.gridEnabled}
       />
       <Show when={rangeProjection()}>

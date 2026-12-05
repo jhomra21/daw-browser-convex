@@ -1,0 +1,225 @@
+{
+ "name": "pan-engine-undo-timesig",
+ "sequence": 191,
+ "createdAt": "2026-12-05T01:37:38.097Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "packages/audio-engine/src/native-host-wire.test.ts",
+   "from": "da6d574a644e4a63e7af70e2179a2996fef3d7aa8a78f94a7e3dbab9184e900a",
+   "to": "fb65a3af9980532c19fa1a1b960a59b7fd3eab08c5dc9617d4b92bb580466d09"
+  },
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "94424d969a1485a3e2d71887e93c5c702b9053bd0e4e636452406d5c9e77839b",
+   "to": "6ab026e5a0ddf0d120493c61516267e374d399412e9fb10ec87798cd7a75064d"
+  },
+  {
+   "file": "src/lib/live-processor-control.ts",
+   "from": "391a8fdfcbb69bce0cbaefbbd798120b0c6f79048c0ca402e4ee07af887dd5c8",
+   "to": "1a8ca68e0f1a05afbd8e7567529d53ef24341e3e48ae60d111619ba6645be5d3"
+  },
+  {
+   "file": "src/lib/portable-browser-playback-controller.test.ts",
+   "from": "a5bb8a063606fff2b60531cc96445d68a94a1aec88334180c1aebcfbc9015048",
+   "to": "966831c0eb8739bf60257828c911bd7eaab1b6f3e67da16713a5724b3eb1be37"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "traces",
+    "controller",
+    "treeSha256"
+   ],
+   "old": "3609bda1d613fe0f9876b3a8f17bfeb10ee060c6e9e856c36a51d12b1190fb46",
+   "new": "608d6d105391aea0dfe06b73e70ba6a0304da88c542a1edb99dcac1caad484e0"
+  },
+  {
+   "path": [
+    "traces",
+    "hook",
+    "treeSha256"
+   ],
+   "old": "cd67c603079fda740a61fef3d4c4a1a1899f509932eeedb5cfe78d3153016f6b",
+   "new": "3a9aa5d4c68b183ee880dd4546a9d03ad23aa646f89a39e564a2132e118116dd"
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-coordinator",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 118,
+   "new": 119
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 490,
+   "new": 495
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wire",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 23,
+   "new": 24
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/native-host-wire.test.ts",
+    "pass"
+   ],
+   "old": 23,
+   "new": 24
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-export-pan.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 3,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-split-sources.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 2,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/mixer/mixer-pan.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 3,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/native-host-wire.test.ts",
+    "pass"
+   ],
+   "old": 23,
+   "new": 24
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-export-pan.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 3,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-split-sources.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 2,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/mixer/mixer-pan.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 3,
+    "skip": 0,
+    "fail": 0
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "99482e8a102e682acae3371a2c2eeb9534962d37",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "6b408bb4547f70bc8f13ce1a6df5902dad3a453cef96a9969871c140bf8e6bd4",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "6b408bb4547f70bc8f13ce1a6df5902dad3a453cef96a9969871c140bf8e6bd4",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b12-bless/live",
+   "resultSha256": "6f5acbb1d4c2ce1fcae7dcadd414725623d5f09a4bdf45f3a4bb7117c3a9960f",
+   "seconds": 1732.058957083,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

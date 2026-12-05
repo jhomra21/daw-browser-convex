@@ -32,6 +32,9 @@ const toolbar: TransportControlsProps = {
   timeline: {
     bpm: 120,
     onChangeBpm: () => {},
+    timeSignature: { numerator: 4, denominator: 4 },
+    timeSignatureEditable: true,
+    onChangeTimeSignature: () => {},
     metronomeEnabled: false,
     onToggleMetronome: record("view:metronome"),
     gridEnabled: false,

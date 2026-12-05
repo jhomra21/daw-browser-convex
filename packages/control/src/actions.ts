@@ -55,9 +55,7 @@ const projectSettingsActionSchema = z.object({
   kind: z.literal('project.settings.set'),
   tempoBpm: finiteNumberSchema.int().min(30).max(300).optional(),
   timeSignatureNumerator: finiteNumberSchema.int().min(1).max(32).optional(),
-  timeSignatureDenominator: z.union([
-    z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(16), z.literal(32),
-  ]).optional(),
+  timeSignatureDenominator: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(8), z.literal(16)]).optional(),
   loopEnabled: z.boolean().optional(),
   loopStartSec: secondsSchema.optional(),
   loopEndSec: secondsSchema.optional(),

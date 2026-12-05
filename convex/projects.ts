@@ -110,7 +110,7 @@ export async function setProjectTimelineSettingsRow(
     ? project.timeSignatureDenominator
     : input.timeSignatureDenominator;
 
-  if (![1, 2, 4, 8, 16, 32].includes(timeSignatureDenominator)) {
+  if (![1, 2, 4, 8, 16].includes(timeSignatureDenominator)) {
     throw new Error("Unsupported time signature denominator.");
   }
 

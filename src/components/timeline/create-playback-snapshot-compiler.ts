@@ -1,6 +1,6 @@
 import { maxVst3WorkerFrames } from "@daw-browser/plugin-host-protocol"
 import type { Accessor } from "solid-js"
-import type { ExternalSidechainRoute, Track } from "@daw-browser/timeline-core/types"
+import type { ExternalSidechainRoute, TimeSignature, Track } from "@daw-browser/timeline-core/types"
 import { isLocalId } from "@daw-browser/shared"
 import { browserVst3Tracks } from "~/lib/browser-vst3-tracks"
 import { applyTrackFreezes } from "~/lib/freeze/apply-track-freezes"
@@ -29,6 +29,7 @@ type PlaybackSnapshotCompilerInput = {
   fullView: Pick<ReturnType<typeof useTimelineData>["fullView"], "data">
   renderTracks: Accessor<Track[]>
   bpm: Accessor<number>
+  timeSignature: Accessor<TimeSignature>
   sidechainRoutes: Accessor<ExternalSidechainRoute[]>
   masterVolume: Pick<ReturnType<typeof useTimelineMasterVolume>, "volume">
   effectsExportSnapshot: Accessor<EffectsPanelExportSnapshot | undefined>
@@ -50,6 +51,7 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
     fullView,
     renderTracks,
     bpm,
+    timeSignature,
     sidechainRoutes,
     masterVolume,
     effectsExportSnapshot,
@@ -75,10 +77,7 @@ export const createPlaybackSnapshotCompiler = (input: PlaybackSnapshotCompilerIn
       const snapshotTracks = renderTracks();
       const snapshotBpm = bpm();
 
-      const snapshotTimeSignature = {
-        numerator: fullView.data?.project.timeSignatureNumerator ?? 4,
-        denominator: fullView.data?.project.timeSignatureDenominator ?? 4,
-      };
+      const snapshotTimeSignature = timeSignature();
 
       const snapshotSidechains = effects?.snapshotSidechainRoutes() ?? sidechainRoutes();
 

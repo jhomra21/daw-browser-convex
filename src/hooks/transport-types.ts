@@ -1,4 +1,5 @@
 import type { Accessor } from "solid-js";
+import type { TimeSignature } from "@daw-browser/timeline-core/types";
 import type { ProjectMutationOutcome, TimelineProject } from "~/hooks/useTimelineData";
 import type { CloudBackupStatus } from "~/lib/project-save-status";
 import type { DashboardView } from "~/lib/dashboard-view";
@@ -59,6 +60,9 @@ export type TransportControlsProps = {
   timeline: {
     bpm: number;
     onChangeBpm: (next: number) => void;
+    timeSignature: TimeSignature;
+    timeSignatureEditable: boolean;
+    onChangeTimeSignature: (next: TimeSignature) => void;
     metronomeEnabled: boolean;
     onToggleMetronome: () => void;
     gridEnabled: boolean;

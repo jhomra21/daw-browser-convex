@@ -14,6 +14,9 @@ import { isLocalId } from '@daw-browser/shared'
 import { clampBpm as clampBpmValue, DEFAULT_BPM, DEFAULT_GRID, DEFAULT_LOOP } from '@daw-browser/timeline-core/project-defaults'
 import { projectPreferenceStorage } from '~/lib/project-preference-storage'
 import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
+import { loadLocalProjectTimeSignature, setLocalProjectTimeSignature } from '~/lib/local-project-db'
+import { DEFAULT_TIME_SIGNATURE } from '~/lib/musical-time-format'
+import type { TimeSignature } from '@daw-browser/timeline-core/types'
 
 import { useProjectPersistedState } from './useProjectPersistedState'
 
@@ -25,6 +28,8 @@ type UseTimelinePreferencesOptions = {
     loopEnabled: boolean
     loopStartSec: number
     loopEndSec: number
+    timeSignatureNumerator: number
+    timeSignatureDenominator: number
   } | undefined>
   onCloudTimelineSettingsChange?: (
     projectId: string,
@@ -33,6 +38,8 @@ type UseTimelinePreferencesOptions = {
       loopEnabled: boolean
       loopStartSec: number
       loopEndSec: number
+      timeSignatureNumerator: number
+      timeSignatureDenominator: number
     }>,
   ) => void
 }
@@ -45,6 +52,8 @@ type UseTimelinePreferencesReturn = {
   bpm: Accessor<number>
   setBpm: (value: number) => void
   clampBpm: (value: number) => number
+  timeSignature: Accessor<TimeSignature>
+  setTimeSignature: (value: TimeSignature) => void
   gridEnabled: Accessor<boolean>
   setGridEnabled: (value: boolean | ((current: boolean) => boolean)) => void
   gridDenominator: Accessor<number>
@@ -77,6 +86,20 @@ export function useTimelinePreferences(
   const bpmState = useProjectPersistedState<number>({
     projectId: options.projectId,
     ...projectPreferenceStorage('bpm', () => DEFAULT_BPM),
+    subscribeToChanges: subscribeToLocalProjectChanges,
+    onSaveAsyncError: onLocalSaveError,
+  })
+
+  // A local project keeps its signature in the control metadata row, which control writes and validates.
+  const timeSignatureState = useProjectPersistedState<TimeSignature>({
+    projectId: options.projectId,
+    createInitial: () => DEFAULT_TIME_SIGNATURE,
+    load: () => DEFAULT_TIME_SIGNATURE,
+    loadAsync: async (projectId) => isLocalId('project', projectId) ? await loadLocalProjectTimeSignature(projectId) : undefined,
+    saveAsync: async (projectId, value) => {
+      if (isLocalId('project', projectId)) await setLocalProjectTimeSignature(projectId, value)
+    },
+    save: () => undefined,
     subscribeToChanges: subscribeToLocalProjectChanges,
     onSaveAsyncError: onLocalSaveError,
   })
@@ -122,6 +145,32 @@ export function useTimelinePreferences(
     const projectId = options.projectId()
 
     if (projectId) options.onCloudTimelineSettingsChange?.(projectId, { tempoBpm: value })
+  }
+
+  const timeSignature = (): TimeSignature => {
+    if (isLocalProject()) return timeSignatureState.value()
+    const settings = cloudTimelineSettings()
+
+    return settings
+      ? { numerator: settings.timeSignatureNumerator, denominator: settings.timeSignatureDenominator }
+      : DEFAULT_TIME_SIGNATURE
+  }
+
+  const setTimeSignature = (value: TimeSignature) => {
+    if (isLocalProject()) {
+      timeSignatureState.setValue(value)
+
+      return
+    }
+
+    const projectId = options.projectId()
+
+    if (projectId) {
+      options.onCloudTimelineSettingsChange?.(projectId, {
+        timeSignatureNumerator: value.numerator,
+        timeSignatureDenominator: value.denominator,
+      })
+    }
   }
 
   const gridEnabled = () => gridState.value().enabled
@@ -224,6 +273,8 @@ export function useTimelinePreferences(
     bpm,
     setBpm,
     clampBpm,
+    timeSignature,
+    setTimeSignature,
     gridEnabled,
     setGridEnabled,
     gridDenominator,

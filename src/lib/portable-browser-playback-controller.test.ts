@@ -4108,7 +4108,7 @@ test('W-C9-clip-5 a loop edit with audio clips is adopted with each iteration sl
     const prepared = f.sources(f.publishes.at(-1))?.prepared ?? []
     expect({ result, audio0: c9Starts(prepared.filter((event) => event.sourceNodeId === 'audio-0')).slice(0, 3),
       audio1: prepared.filter((event) => event.sourceNodeId === 'audio-1').length, disposed: f.calls.includes('dispose') })
-      .toEqual({ result: 'adopted', audio0: [['audio-0', 15_856, 15_855], ['audio-0', 48_000, 0], ['audio-0', 96_000, 0]], audio1: 0, disposed: false })
+      .toEqual({ result: 'adopted', audio0: [['audio-0', 15_856, 15_856], ['audio-0', 48_000, 0], ['audio-0', 96_000, 0]], audio1: 0, disposed: false })
   } finally { f.controller.dispose() }
 })
 

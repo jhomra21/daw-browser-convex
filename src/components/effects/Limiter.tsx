@@ -56,7 +56,7 @@ export default function Limiter(props: LimiterProps) {
           <div class="col-start-3 grid">
             <DeviceToggleButton label="Auto" active={props.params.autoRelease} disabled={!props.params.enabled} onClick={() => props.onChange({ autoRelease: !props.params.autoRelease })} />
           </div>
-          <AutomatedKnob label="Link" value={props.params.link} valueLabel={formatDevicePercent(props.params.link)} resetValue={defaults.link} min={0} max={1} step={0.01} disabled={!props.params.enabled} parameterId="limiter.link" automation={props} onValueChange={(link) => props.onChange({ link })} />
+          <AutomatedKnob label="Link" value={props.params.link} percent valueLabel={formatDevicePercent(props.params.link)} resetValue={defaults.link} min={0} max={1} step={0.01} disabled={!props.params.enabled} parameterId="limiter.link" automation={props} onValueChange={(link) => props.onChange({ link })} />
           <div class="col-span-2 grid gap-1">
             <span class="text-center text-2xs uppercase leading-none text-muted-foreground">Lookahead</span>
             <div class="grid grid-cols-3 gap-1">

@@ -52,7 +52,7 @@ export function SafeBassKnob(props: ParamsProps<{ enabled: boolean; safeBass: bo
 }
 
 export function WidthKnob(props: ParamsProps<{ enabled: boolean; width: number }, { width: number }>) {
-  return <AutomatedKnob size={KNOB_SIZE} label="Width" valueLabel={formatDevicePercent(props.params.width)} value={props.params.width} resetValue={1} min={0} max={2} step={0.01} disabled={!props.params.enabled} parameterId={`${props.parameterPrefix}.width`} automation={props.automation} onValueChange={(width) => props.onChange({ width })} />
+  return <AutomatedKnob size={KNOB_SIZE} label="Width" percent valueLabel={formatDevicePercent(props.params.width)} value={props.params.width} resetValue={1} min={0} max={2} step={0.01} disabled={!props.params.enabled} parameterId={`${props.parameterPrefix}.width`} automation={props.automation} onValueChange={(width) => props.onChange({ width })} />
 }
 
 export function OutputKnob(props: ParamsProps<{ enabled: boolean; outputDb: number }, { outputDb: number }>) {
@@ -60,7 +60,7 @@ export function OutputKnob(props: ParamsProps<{ enabled: boolean; outputDb: numb
 }
 
 export function MixKnob(props: ParamsProps<{ enabled: boolean; mix: number }, { mix: number }> & { resetValue: number }) {
-  return <AutomatedKnob size={KNOB_SIZE} label="Dry/Wet" valueLabel={formatDevicePercent(props.params.mix)} value={props.params.mix} resetValue={props.resetValue} min={0} max={1} step={0.01} disabled={!props.params.enabled} parameterId={`${props.parameterPrefix}.mix`} automation={props.automation} onValueChange={(mix) => props.onChange({ mix })} />
+  return <AutomatedKnob size={KNOB_SIZE} label="Dry/Wet" percent valueLabel={formatDevicePercent(props.params.mix)} value={props.params.mix} resetValue={props.resetValue} min={0} max={1} step={0.01} disabled={!props.params.enabled} parameterId={`${props.parameterPrefix}.mix`} automation={props.automation} onValueChange={(mix) => props.onChange({ mix })} />
 }
 
 // The right channel's LFO offset, in degrees of the cycle.

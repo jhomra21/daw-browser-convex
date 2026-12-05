@@ -73,10 +73,10 @@ export default function Utility(props: UtilityProps) {
             <Show
               when={props.params.widthMode === 'mid-side'}
               fallback={
-                <AutomatedKnob size={32} label="Width" valueLabel={formatDevicePercent(props.params.width)} value={props.params.width} resetValue={defaults.width} min={0} max={2} step={0.01} disabled={off()} parameterId="utility.width" automation={props} onValueChange={(width) => props.onChange({ width })} />
+                <AutomatedKnob size={32} label="Width" percent valueLabel={formatDevicePercent(props.params.width)} value={props.params.width} resetValue={defaults.width} min={0} max={2} step={0.01} disabled={off()} parameterId="utility.width" automation={props} onValueChange={(width) => props.onChange({ width })} />
               }
             >
-              <AutomatedKnob size={32} label="Mid/Side" valueLabel={formatDevicePercent(props.params.midSide)} value={props.params.midSide} resetValue={defaults.midSide} min={-1} max={1} step={0.01} bipolar disabled={off()} parameterId="utility.midSide" automation={props} onValueChange={(midSide) => props.onChange({ midSide })} />
+              <AutomatedKnob size={32} label="Mid/Side" percent valueLabel={formatDevicePercent(props.params.midSide)} value={props.params.midSide} resetValue={defaults.midSide} min={-1} max={1} step={0.01} bipolar disabled={off()} parameterId="utility.midSide" automation={props} onValueChange={(midSide) => props.onChange({ midSide })} />
             </Show>
             <DeviceToggleButton class="w-full" label="Mid/Side" ariaLabel="Mid/Side mode" active={props.params.widthMode === 'mid-side'} disabled={off()} onClick={() => props.onChange({ widthMode: props.params.widthMode === 'mid-side' ? 'stereo' : 'mid-side' })} />
           </Show>

@@ -46,7 +46,7 @@ export default function Chorus(props: ChorusProps) {
             <AutomatedKnob size={32} label="Depth" valueLabel={formatDeviceMilliseconds(props.params.depthMs, 1)} value={props.params.depthMs} resetValue={defaults.depthMs} min={0} max={10} step={0.1} disabled={off()} parameterId="chorus.depthMs" automation={props} onValueChange={(depthMs) => props.onChange({ depthMs })} />
             <AutomatedKnob size={32} label="Rate" valueLabel={formatDeviceHertz(props.params.rateHz, 2)} value={props.params.rateHz} resetValue={defaults.rateHz} min={0.01} max={20} step={0.01} logarithmic disabled={off()} parameterId="chorus.rateHz" automation={props} onValueChange={(rateHz) => props.onChange({ rateHz })} />
             <Show when={mixes()} fallback={<div />}>
-              <AutomatedKnob size={32} label="Feedback" valueLabel={formatDevicePercent(props.params.feedback)} value={props.params.feedback} resetValue={defaults.feedback} min={0} max={0.5} step={0.01} disabled={off()} parameterId="chorus.feedback" automation={props} onValueChange={(feedback) => props.onChange({ feedback })} />
+              <AutomatedKnob size={32} label="Feedback" percent valueLabel={formatDevicePercent(props.params.feedback)} value={props.params.feedback} resetValue={defaults.feedback} min={0} max={0.5} step={0.01} disabled={off()} parameterId="chorus.feedback" automation={props} onValueChange={(feedback) => props.onChange({ feedback })} />
             </Show>
             <StereoPhaseKnob parameterPrefix="chorus" params={props.params} resetValue={defaults.stereoPhase} onChange={props.onChange} automation={props} />
             <WidthKnob parameterPrefix="chorus" params={props.params} onChange={props.onChange} automation={props} />

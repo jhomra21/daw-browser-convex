@@ -241,7 +241,7 @@ export default function Reverb(props: ReverbProps) {
               <div class="grid grid-cols-2 justify-items-center">
                 <AutomatedKnob size={26} label="Amount" ariaLabel="Early Reflections Amount" valueLabel={formatDeviceMilliseconds(props.params.reflectionModAmountMs, 1)} value={props.params.reflectionModAmountMs} resetValue={defaults.reflectionModAmountMs} min={REVERB_REFLECTION_MOD_AMOUNT_MS_MIN} max={REVERB_REFLECTION_MOD_AMOUNT_MS_MAX} step={0.1} disabled={off() || !props.params.reflectionSpin} parameterId="reverb.reflectionModAmountMs" automation={props} onValueChange={(reflectionModAmountMs) => change({ reflectionModAmountMs })} />
                 <AutomatedKnob size={26} label="Rate" ariaLabel="Early Reflections Rate" valueLabel={hertz(props.params.reflectionModRateHz)} value={props.params.reflectionModRateHz} resetValue={defaults.reflectionModRateHz} min={REVERB_REFLECTION_MOD_RATE_HZ_MIN} max={REVERB_REFLECTION_MOD_RATE_HZ_MAX} step={0.01} logarithmic disabled={off() || !props.params.reflectionSpin} parameterId="reverb.reflectionModRateHz" automation={props} onValueChange={(reflectionModRateHz) => change({ reflectionModRateHz })} />
-                <AutomatedKnob class="col-span-2" size={26} label="Shape" valueLabel={percent(props.params['reflectionShape'])} value={props.params['reflectionShape']} resetValue={defaults['reflectionShape']} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.reflectionShape" automation={props} onValueChange={(value) => change({ ['reflectionShape']: value })} />
+                <AutomatedKnob class="col-span-2" size={26} label="Shape" percent valueLabel={percent(props.params['reflectionShape'])} value={props.params['reflectionShape']} resetValue={defaults['reflectionShape']} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.reflectionShape" automation={props} onValueChange={(value) => change({ ['reflectionShape']: value })} />
               </div>
             </DeviceSection>
 
@@ -266,7 +266,7 @@ export default function Reverb(props: ReverbProps) {
                   </div>
                 </div>
                 <div class="flex items-center justify-center">
-                  <AutomatedKnob size={26} label="Diffusion" valueLabel={percent(props.params.diffusion)} value={props.params.diffusion} resetValue={defaults.diffusion} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.diffusion" automation={props} onValueChange={(diffusion) => change({ diffusion })} />
+                  <AutomatedKnob size={26} label="Diffusion" percent valueLabel={percent(props.params.diffusion)} value={props.params.diffusion} resetValue={defaults.diffusion} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.diffusion" automation={props} onValueChange={(diffusion) => change({ diffusion })} />
                 </div>
               </div>
             </DeviceSection>
@@ -284,7 +284,7 @@ export default function Reverb(props: ReverbProps) {
               <span class="text-2xs leading-none text-muted-foreground">Smooth</span>
               <ChoiceMenu label="Smooth" choices={SMOOTH_CHOICES} value={props.params.smooth} disabled={off()} onSelect={(smooth) => change({ smooth })} />
             </div>
-            <AutomatedKnob size={26} label="Size" valueLabel={percent(props.params.size)} value={props.params.size} resetValue={defaults.size} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.size" automation={props} onValueChange={(size) => change({ size })} />
+            <AutomatedKnob size={26} label="Size" percent valueLabel={percent(props.params.size)} value={props.params.size} resetValue={defaults.size} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.size" automation={props} onValueChange={(size) => change({ size })} />
             <AutomatedKnob size={26} label="Decay" valueLabel={seconds(props.params.decaySec)} value={props.params.decaySec} resetValue={defaults.decaySec} min={REVERB_DECAY_SEC_MIN} max={REVERB_DECAY_SEC_MAX} step={0.05} disabled={off()} parameterId="reverb.decaySec" automation={props} onValueChange={(decaySec) => change({ decaySec })} />
             <div class="flex w-20 flex-col gap-1">
               <DeviceToggleButton label="Freeze" active={props.params.freeze} disabled={off()} onClick={() => change({ freeze: !props.params.freeze })} />
@@ -302,9 +302,9 @@ export default function Reverb(props: ReverbProps) {
         </div>
 
         <section class="flex min-h-0 flex-col items-center justify-around border-l border-border pl-2" aria-label="Output">
-          <AutomatedKnob size={32} label="Reflect" valueLabel={percent(props.params.reflections)} value={props.params.reflections} resetValue={defaults.reflections} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.reflections" automation={props} onValueChange={(reflections) => change({ reflections })} />
-          <AutomatedKnob size={32} label="Diffuse" valueLabel={percent(props.params.diffuse)} value={props.params.diffuse} resetValue={defaults.diffuse} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.diffuse" automation={props} onValueChange={(diffuse) => change({ diffuse })} />
-          <AutomatedKnob size={32} label="Dry/Wet" valueLabel={percent(props.params.wet)} value={props.params.wet} resetValue={defaults.wet} min={REVERB_WET_MIN} max={REVERB_WET_MAX} step={0.01} disabled={off()} parameterId="reverb.wet" automation={props} onValueChange={(wet) => change({ wet })} />
+          <AutomatedKnob size={32} label="Reflect" percent valueLabel={percent(props.params.reflections)} value={props.params.reflections} resetValue={defaults.reflections} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.reflections" automation={props} onValueChange={(reflections) => change({ reflections })} />
+          <AutomatedKnob size={32} label="Diffuse" percent valueLabel={percent(props.params.diffuse)} value={props.params.diffuse} resetValue={defaults.diffuse} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.diffuse" automation={props} onValueChange={(diffuse) => change({ diffuse })} />
+          <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={percent(props.params.wet)} value={props.params.wet} resetValue={defaults.wet} min={REVERB_WET_MIN} max={REVERB_WET_MAX} step={0.01} disabled={off()} parameterId="reverb.wet" automation={props} onValueChange={(wet) => change({ wet })} />
         </section>
       </div>
     </EffectShell>

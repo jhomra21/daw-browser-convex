@@ -99,7 +99,7 @@ export default function Gate(props: GateProps) {
           </div>
           <div class="grid grid-cols-2 gap-x-4 gap-y-2 px-4">
             <AutomatedKnob label="Ratio" value={props.params.ratio} valueLabel={`${props.params.ratio.toFixed(1)}:1`} resetValue={defaults.ratio} min={1} max={20} step={0.1} disabled={!props.params.enabled} parameterId="gate.ratio" automation={props} onValueChange={(ratio) => props.onChange({ ratio })} />
-            <AutomatedKnob label="Link" value={props.params.link} valueLabel={formatDevicePercent(props.params.link)} resetValue={defaults.link} min={0} max={1} step={0.01} disabled={!props.params.enabled} parameterId="gate.link" automation={props} onValueChange={(link) => props.onChange({ link })} />
+            <AutomatedKnob label="Link" value={props.params.link} percent valueLabel={formatDevicePercent(props.params.link)} resetValue={defaults.link} min={0} max={1} step={0.01} disabled={!props.params.enabled} parameterId="gate.link" automation={props} onValueChange={(link) => props.onChange({ link })} />
           </div>
           <div class="mt-auto grid grid-cols-4 gap-2 border-t border-border pt-2">
             <AutomatedKnob label="Attack" value={props.params.attackMs} valueLabel={formatMs(props.params.attackMs)} resetValue={defaults.attackMs} min={0.1} max={100} step={0.1} disabled={!props.params.enabled} parameterId="gate.attackMs" automation={props} onValueChange={(attackMs) => props.onChange({ attackMs })} />
@@ -116,7 +116,7 @@ export default function Gate(props: GateProps) {
           </select>
           <div class="grid grid-cols-2 gap-1">
             <AutomatedKnob size={28} label="Gain" value={props.params.sidechain.gainDb} valueLabel={formatDb(props.params.sidechain.gainDb)} resetValue={defaults.sidechain.gainDb} min={GATE_SIDECHAIN_GAIN_DB_MIN} max={GATE_SIDECHAIN_GAIN_DB_MAX} step={0.1} disabled={!props.params.enabled || !externalKey()} parameterId="gate.sidechain.gainDb" automation={props} onValueChange={(gainDb) => props.onChange({ sidechain: { ...props.params.sidechain, gainDb } })} />
-            <AutomatedKnob size={28} label="D/W" value={props.params.sidechain.mix} valueLabel={formatDevicePercent(props.params.sidechain.mix)} resetValue={defaults.sidechain.mix} min={0} max={1} step={0.01} disabled={!props.params.enabled || !externalKey()} parameterId="gate.sidechain.mix" automation={props} onValueChange={(mix) => props.onChange({ sidechain: { ...props.params.sidechain, mix } })} />
+            <AutomatedKnob size={28} label="D/W" value={props.params.sidechain.mix} percent valueLabel={formatDevicePercent(props.params.sidechain.mix)} resetValue={defaults.sidechain.mix} min={0} max={1} step={0.01} disabled={!props.params.enabled || !externalKey()} parameterId="gate.sidechain.mix" automation={props} onValueChange={(mix) => props.onChange({ sidechain: { ...props.params.sidechain, mix } })} />
           </div>
           <DeviceToggleButton class="h-6 py-0" label="Filter" active={props.params.sidechain.enabled} disabled={!props.params.enabled} onClick={() => props.onChange({ sidechain: { ...props.params.sidechain, enabled: !props.params.sidechain.enabled } })} />
           <div class="grid grid-cols-3 gap-1">

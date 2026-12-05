@@ -87,7 +87,7 @@ export default function Spectral(props: SpectralProps) {
                 <AutomatedKnob size={KNOB_SIZE} label="Release" value={props.params.gateReleaseMs} valueLabel={formatDeviceMilliseconds(props.params.gateReleaseMs, 0)} resetValue={defaults.gateReleaseMs} min={1} max={5000} step={1} logarithmic disabled={off()} parameterId="spectral.gateReleaseMs" automation={props} onValueChange={(gateReleaseMs) => props.onChange({ gateReleaseMs })} />
               </Match>
               <Match when={props.params.mode === 'morph'}>
-                <AutomatedKnob size={KNOB_SIZE} label="Morph" value={props.params.morph} valueLabel={percent(props.params.morph)} resetValue={defaults.morph} min={0} max={1} step={0.01} disabled={off()} parameterId="spectral.morph" automation={props} onValueChange={(morph) => props.onChange({ morph })} />
+                <AutomatedKnob size={KNOB_SIZE} label="Morph" value={props.params.morph} percent valueLabel={percent(props.params.morph)} resetValue={defaults.morph} min={0} max={1} step={0.01} disabled={off()} parameterId="spectral.morph" automation={props} onValueChange={(morph) => props.onChange({ morph })} />
                 <Show when={props.targetId !== 'master'}>
                   <div class="col-span-2 w-full self-center">
                     <ChoiceMenu label="Sidechain Source" choices={sourceChoices()} value={props.sourceTrackId ?? ''} disabled={off()} onSelect={(source) => props.onSourceChange(source || undefined)} />
@@ -96,21 +96,21 @@ export default function Spectral(props: SpectralProps) {
               </Match>
               <Match when={props.params.mode === 'shift-blur'}>
                 <AutomatedKnob size={KNOB_SIZE} label="Shift" value={props.params.binShift} valueLabel={`${Math.round(props.params.binShift)} bins`} resetValue={defaults.binShift} min={-2048} max={2048} step={1} bipolar disabled={off()} parameterId="spectral.binShift" automation={props} onValueChange={(binShift) => props.onChange({ binShift })} />
-                <AutomatedKnob size={KNOB_SIZE} label="Blur" value={props.params.blur} valueLabel={percent(props.params.blur)} resetValue={defaults.blur} min={0} max={1} step={0.01} disabled={off()} parameterId="spectral.blur" automation={props} onValueChange={(blur) => props.onChange({ blur })} />
+                <AutomatedKnob size={KNOB_SIZE} label="Blur" value={props.params.blur} percent valueLabel={percent(props.params.blur)} resetValue={defaults.blur} min={0} max={1} step={0.01} disabled={off()} parameterId="spectral.blur" automation={props} onValueChange={(blur) => props.onChange({ blur })} />
               </Match>
               <Match when={props.params.mode === 'hpss'}>
                 <AutomatedKnob size={KNOB_SIZE} label="Balance" value={props.params.harmonicPercussiveBalance} valueLabel={props.params.harmonicPercussiveBalance.toFixed(2)} resetValue={defaults.harmonicPercussiveBalance} min={-1} max={1} step={0.01} bipolar disabled={off()} parameterId="spectral.harmonicPercussiveBalance" automation={props} onValueChange={(harmonicPercussiveBalance) => props.onChange({ harmonicPercussiveBalance })} />
               </Match>
               <Match when={props.params.mode === 'noise-reduce'}>
                 <DeviceToggleButton class="h-6 w-full self-center" label="Learn" active={props.params.profileLearn > 0} disabled={off()} onClick={() => props.onChange({ profileLearn: props.params.profileLearn > 0 ? 0 : 1 })} />
-                <AutomatedKnob size={KNOB_SIZE} label="Reduction" value={props.params.noiseReduction} valueLabel={percent(props.params.noiseReduction)} resetValue={defaults.noiseReduction} min={0} max={1} step={0.01} disabled={off()} parameterId="spectral.noiseReduction" automation={props} onValueChange={(noiseReduction) => props.onChange({ noiseReduction })} />
+                <AutomatedKnob size={KNOB_SIZE} label="Reduction" value={props.params.noiseReduction} percent valueLabel={percent(props.params.noiseReduction)} resetValue={defaults.noiseReduction} min={0} max={1} step={0.01} disabled={off()} parameterId="spectral.noiseReduction" automation={props} onValueChange={(noiseReduction) => props.onChange({ noiseReduction })} />
                 <AutomatedKnob size={KNOB_SIZE} label="Floor" value={props.params.noiseFloorDb} valueLabel={`${props.params.noiseFloorDb.toFixed(1)} dB`} resetValue={defaults.noiseFloorDb} min={-60} max={-6} step={0.1} disabled={off()} parameterId="spectral.noiseFloorDb" automation={props} onValueChange={(noiseFloorDb) => props.onChange({ noiseFloorDb })} />
               </Match>
             </Switch>
           </div>
         </div>
         <div class="flex flex-col items-center justify-center border-l border-border pl-2">
-          <AutomatedKnob size={KNOB_SIZE} label="Dry/Wet" value={props.params.mix} valueLabel={percent(props.params.mix)} resetValue={defaults.mix} min={0} max={1} step={0.01} disabled={off()} parameterId="spectral.mix" automation={props} onValueChange={(mix) => props.onChange({ mix })} />
+          <AutomatedKnob size={KNOB_SIZE} label="Dry/Wet" value={props.params.mix} percent valueLabel={percent(props.params.mix)} resetValue={defaults.mix} min={0} max={1} step={0.01} disabled={off()} parameterId="spectral.mix" automation={props} onValueChange={(mix) => props.onChange({ mix })} />
         </div>
       </div>
     </EffectShell>

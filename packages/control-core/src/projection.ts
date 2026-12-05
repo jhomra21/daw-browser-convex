@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { SnapshotTrackFreeze } from "@daw-browser/control";
 import {
+  defaultSampleKeyFromAssetKey,
   normalizeLegacyMidiClip,
   type LegacyMidiClip,
   getAutomationParameterDescriptor,
@@ -258,7 +259,10 @@ const projectControlSnapshotCore = <Snapshot>(
     .map((clip) => {
       const asset = clip.sourceAssetKey ? assetsById.get(clip.sourceAssetKey) : undefined;
 
-      if (clip.sourceAssetKey && !asset && !input.omitUnavailableClipSources) throw new Error("Audio clip references an unavailable asset.");
+      // A built-in sample lives in the shared default catalog, so it has no project asset row to project.
+      const builtIn = defaultSampleKeyFromAssetKey(clip.sourceAssetKey) !== undefined;
+
+      if (clip.sourceAssetKey && !asset && !builtIn && !input.omitUnavailableClipSources) throw new Error("Audio clip references an unavailable asset.");
 
       return {
       id: String(clip._id),

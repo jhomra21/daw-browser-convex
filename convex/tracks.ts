@@ -868,11 +868,13 @@ export const serverCreate = mutation({
 
 const setTrackVolumeForUser = async (ctx: MutationCtx, userId: string, trackId: Id<"tracks">, volume: number) => {
   const { track } = await requireTrackOwnerForWrite(ctx, trackId, userId);
+  await requireTrackNotLockedByOther(ctx, track, userId);
   await editProject(ctx, track.projectId, () => setTrackVolumeRow(ctx, { projectId: track.projectId, trackId, volume }));
 };
 
 const setTrackPanForUser = async (ctx: MutationCtx, userId: string, trackId: Id<"tracks">, pan: number) => {
   const { track } = await requireTrackOwnerForWrite(ctx, trackId, userId);
+  await requireTrackNotLockedByOther(ctx, track, userId);
   await editProject(ctx, track.projectId, () => setTrackPanRow(ctx, { projectId: track.projectId, trackId, pan }));
 };
 
@@ -1040,7 +1042,7 @@ export const serverSetRouting = mutation({
       : ctx.db.normalizeId("tracks", outputTargetId);
 
     if (outputTargetId !== null && outputTargetId !== undefined && !normalizedOutputTargetId) {
-      throw new Error("Output target track not found.");
+      fail("not-found", "Output target track not found.");
     }
 
     const normalizedSends = sends?.flatMap((send) => {
@@ -1050,7 +1052,7 @@ export const serverSetRouting = mutation({
     });
 
     if (sends && normalizedSends?.length !== sends.length) {
-      throw new Error("Send target track not found.");
+      fail("not-found", "Send target track not found.");
     }
 
     await setTrackRoutingForUser(ctx, userId, {

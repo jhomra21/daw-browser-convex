@@ -63,7 +63,7 @@ export default function Arpeggiator(props: ArpeggiatorProps) {
           : <Knob label="ms" valueLabel={`${Math.round(current().freeMs)} ms`} value={current().freeMs} min={1} max={1000} step={1} onValueChange={(freeMs) => props.onChange({ freeMs })} disabled={disabled()} />}
       </div>
       <div class="grid grid-cols-4 items-center justify-items-center gap-3 border-b border-border/50 px-3 py-3">
-        <Knob label="Gate" valueLabel={formatDevicePercent(current().gate)} value={current().gate} min={0.1} max={2} step={0.01} onValueChange={(gate) => props.onChange({ gate })} disabled={disabled()} />
+        <Knob label="Gate" percent valueLabel={formatDevicePercent(current().gate)} value={current().gate} min={0.1} max={2} step={0.01} onValueChange={(gate) => props.onChange({ gate })} disabled={disabled()} />
         <Knob label="Distance" valueLabel={`${current().distance} st`} value={current().distance} min={-48} max={48} step={1} onValueChange={(distance) => props.onChange({ distance })} disabled={disabled()} />
         <Knob label="Steps" valueLabel={String(current().steps)} value={current().steps} min={0} max={16} step={1} onValueChange={(steps) => props.onChange({ steps })} disabled={disabled()} />
         <Knob label="Offset" valueLabel={String(current().patternOffset)} value={current().patternOffset} min={-16} max={16} step={1} onValueChange={(patternOffset) => props.onChange({ patternOffset })} disabled={disabled()} />
@@ -83,7 +83,7 @@ export default function Arpeggiator(props: ArpeggiatorProps) {
         <label class="flex items-center gap-1 text-xs"><input type="checkbox" checked={current().velocityEnabled} onChange={(event) => props.onChange({ velocityEnabled: event.currentTarget.checked })} disabled={disabled()} />Velocity</label>
         <Show when={current().velocityEnabled}>
           <Knob label="Decay" valueLabel={`${current().velocityDecay} steps`} value={current().velocityDecay} min={0} max={32} step={1} onValueChange={(velocityDecay) => props.onChange({ velocityDecay })} disabled={disabled()} />
-          <Knob label="Target" valueLabel={formatDevicePercent(current().velocityTarget)} value={current().velocityTarget} min={0} max={1} step={0.01} onValueChange={(velocityTarget) => props.onChange({ velocityTarget })} disabled={disabled()} />
+          <Knob label="Target" percent valueLabel={formatDevicePercent(current().velocityTarget)} value={current().velocityTarget} min={0} max={1} step={0.01} onValueChange={(velocityTarget) => props.onChange({ velocityTarget })} disabled={disabled()} />
         </Show>
       </div>
       <div class="px-3 py-2">

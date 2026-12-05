@@ -2,7 +2,7 @@ import { usesZeroAwareLog, zeroAwareLogFraction, zeroAwareLogValue, ZERO_AWARE_L
 import { Show } from 'solid-js'
 import { useMidiMapMode } from '~/context/midi-map-mode'
 import { useSteppedValueControl } from '~/hooks/useSteppedValueControl'
-import { parseTypedValue, useTypedValueDraft } from '~/hooks/typed-value-draft'
+import { parsePercentValue, parseTypedValue, useTypedValueDraft } from '~/hooks/typed-value-draft'
 import { cn } from '~/lib/utils'
 
 type KnobProps = {
@@ -17,6 +17,8 @@ type KnobProps = {
   valueLabel?: string
   resetValue?: number
   unit?: string
+  // The value is a fraction shown as a percentage: typed entry reads 50 or 50% as 0.5.
+  percent?: boolean
   parseValue?: (text: string) => number | null
   onValueDraftChange?: (draft: string | null | ((current: string | null) => string | null)) => void
   disabled?: boolean
@@ -126,7 +128,9 @@ export default function Knob(props: KnobProps) {
   const typedValue = useTypedValueDraft({
     parse: (text) => props.parseValue
       ? props.parseValue(text)
-      : parseTypedValue(text, { min: props.min, max: props.max, unit: props.unit ?? '' }),
+      : props.percent
+        ? parsePercentValue(text, props)
+        : parseTypedValue(text, { min: props.min, max: props.max, unit: props.unit ?? '' }),
     onCommit: control.commitTypedValue,
     onDraftChange: (draft) => props.onValueDraftChange?.(draft),
     disabled: () => (props.disabled ?? false) || mapMode.active(),

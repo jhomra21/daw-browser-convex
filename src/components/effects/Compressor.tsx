@@ -215,7 +215,7 @@ export default function Compressor(props: CompressorProps) {
             <For each={ENVELOPE_CURVES}>{(mode) => <DeviceToggleButton label={label(mode)} active={props.params.envelopeCurve === mode} disabled={!props.params.enabled} onClick={() => props.onChange({ envelopeCurve: mode })} />}</For>
           </div>
           <div class="grid grid-cols-2 gap-1">
-            <AutomatedKnob size={32} label="Dry/Wet" valueLabel={formatPercent(props.params.dryWet)} value={props.params.dryWet} resetValue={DEFAULT_PARAMS.dryWet} min={COMPRESSOR_DRY_WET_MIN} max={COMPRESSOR_DRY_WET_MAX} step={0.01} disabled={!props.params.enabled} parameterId="compressor.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />
+            <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={formatPercent(props.params.dryWet)} value={props.params.dryWet} resetValue={DEFAULT_PARAMS.dryWet} min={COMPRESSOR_DRY_WET_MIN} max={COMPRESSOR_DRY_WET_MAX} step={0.01} disabled={!props.params.enabled} parameterId="compressor.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />
             <AutomatedKnob size={32} label="Output" valueLabel={formatDb(props.params.outputDb)} value={props.params.outputDb} resetValue={DEFAULT_PARAMS.outputDb} min={COMPRESSOR_GAIN_DB_MIN} max={COMPRESSOR_GAIN_DB_MAX} step={0.1} bipolar disabled={!props.params.enabled} parameterId="compressor.outputDb" automation={props} onValueChange={(outputDb) => props.onChange({ outputDb })} />
           </div>
         </div>

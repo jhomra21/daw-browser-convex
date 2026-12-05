@@ -45,7 +45,7 @@ export default function LoFi(props: LoFiProps) {
       <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7.5rem] gap-2 px-3 py-2">
         <section class="flex min-w-0 flex-col items-center justify-between border-r border-border pr-2" aria-label="Rate">
           <AutomatedKnob size={36} label="Rate" valueLabel={formatDeviceFrequency(props.params.sampleRateHz, 2)} value={props.params.sampleRateHz} resetValue={defaults.sampleRateHz} min={LOFI_SAMPLE_RATE_HZ_MIN} max={LOFI_SAMPLE_RATE_HZ_MAX} step={1} logarithmic disabled={off()} parameterId="lofi.sampleRateHz" automation={props} onValueChange={(sampleRateHz) => props.onChange({ sampleRateHz })} />
-          <AutomatedKnob size={28} label="Jitter" valueLabel={formatDevicePercent(props.params.jitter)} value={props.params.jitter} resetValue={defaults.jitter} min={0} max={1} step={0.01} disabled={off()} parameterId="lofi.jitter" automation={props} onValueChange={(jitter) => props.onChange({ jitter })} />
+          <AutomatedKnob size={28} label="Jitter" percent valueLabel={formatDevicePercent(props.params.jitter)} value={props.params.jitter} resetValue={defaults.jitter} min={0} max={1} step={0.01} disabled={off()} parameterId="lofi.jitter" automation={props} onValueChange={(jitter) => props.onChange({ jitter })} />
           <div class="flex w-full flex-col gap-1">
             <span class="text-xs font-medium leading-none text-muted-foreground">Filter</span>
             <div class="grid grid-cols-2 gap-1">
@@ -59,7 +59,7 @@ export default function LoFi(props: LoFiProps) {
         <section class="flex min-w-0 flex-col items-center justify-between" aria-label="Bits">
           <AutomatedKnob size={36} label="Bits" valueLabel={`${props.params.bitDepth} bit`} value={props.params.bitDepth} resetValue={defaults.bitDepth} min={2} max={24} step={1} disabled={off()} parameterId="lofi.bitDepth" automation={props} onValueChange={(bitDepth) => props.onChange({ bitDepth })} />
           <AutomatedKnob size={28} label="Noise" valueLabel={formatDeviceDb(props.params.noiseDb, 1)} value={props.params.noiseDb} resetValue={defaults.noiseDb} min={-120} max={-24} step={0.1} disabled={off()} parameterId="lofi.noiseDb" automation={props} onValueChange={(noiseDb) => props.onChange({ noiseDb })} />
-          <AutomatedKnob size={28} label="Dry/Wet" valueLabel={formatDevicePercent(props.params.mix)} value={props.params.mix} resetValue={defaults.mix} min={0} max={1} step={0.01} disabled={off()} parameterId="lofi.mix" automation={props} onValueChange={(mix) => props.onChange({ mix })} />
+          <AutomatedKnob size={28} label="Dry/Wet" percent valueLabel={formatDevicePercent(props.params.mix)} value={props.params.mix} resetValue={defaults.mix} min={0} max={1} step={0.01} disabled={off()} parameterId="lofi.mix" automation={props} onValueChange={(mix) => props.onChange({ mix })} />
         </section>
 
         <section class="flex min-w-0 flex-col justify-center gap-1" aria-label="Quantizer">

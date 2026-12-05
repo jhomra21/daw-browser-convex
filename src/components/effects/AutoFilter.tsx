@@ -62,7 +62,7 @@ export default function AutoFilter(props: AutoFilterProps) {
           <DeviceToggleButton label="24" ariaLabel="24 dB per octave" active={props.params.slope === 24} disabled={off()} onClick={() => props.onChange({ slope: 24 })} />
         </div>
       </div>
-      <AutomatedKnob label="Res" value={props.params.resonance} valueLabel={percent(props.params.resonance)} resetValue={defaults.resonance} min={0} max={1} step={0.01} disabled={off()} parameterId="autofilter.resonance" automation={props} onValueChange={(resonance) => props.onChange({ resonance })} />
+      <AutomatedKnob label="Res" value={props.params.resonance} percent valueLabel={percent(props.params.resonance)} resetValue={defaults.resonance} min={0} max={1} step={0.01} disabled={off()} parameterId="autofilter.resonance" automation={props} onValueChange={(resonance) => props.onChange({ resonance })} />
     </div>
     <div class="grid min-h-0 min-w-0 content-start gap-2">
       <AutoFilterGraph params={props.params} disabled={off()} onChange={props.onChange} />
@@ -85,7 +85,7 @@ export default function AutoFilter(props: AutoFilterProps) {
           </div>
         </Show>
         <AutomatedKnob label="Offset" value={props.params.lfo.phaseOffset} valueLabel={`${Math.round(props.params.lfo.phaseOffset * 360)}°`} resetValue={defaults.lfo.phaseOffset} min={0} max={1} step={0.01} disabled={off()} parameterId="autofilter.lfo.phaseOffset" automation={props} onValueChange={(phaseOffset) => changeLfo({ phaseOffset })} />
-        <AutomatedKnob label={spin() ? 'Spin' : 'Phase'} value={props.params.lfo.stereoPhase} valueLabel={spin() ? `${(props.params.lfo.stereoPhase * 100).toFixed(1)}%` : `${Math.round(props.params.lfo.stereoPhase * 360)}°`} resetValue={defaults.lfo.stereoPhase} min={-0.5} max={0.5} step={0.01} bipolar disabled={off()} parameterId="autofilter.lfo.stereoPhase" automation={props} onValueChange={(stereoPhase) => changeLfo({ stereoPhase })} />
+        <AutomatedKnob label={spin() ? 'Spin' : 'Phase'} percent={spin()} value={props.params.lfo.stereoPhase} valueLabel={spin() ? `${(props.params.lfo.stereoPhase * 100).toFixed(1)}%` : `${Math.round(props.params.lfo.stereoPhase * 360)}°`} resetValue={defaults.lfo.stereoPhase} min={-0.5} max={0.5} step={0.01} bipolar disabled={off()} parameterId="autofilter.lfo.stereoPhase" automation={props} onValueChange={(stereoPhase) => changeLfo({ stereoPhase })} />
       </div>
       <div class="grid grid-cols-[1fr_1fr_1fr_4.5rem] place-items-center border-t border-border pt-2">
         <AutomatedKnob label="Env Amt" value={props.params.envelope.amountOctaves} valueLabel={`${props.params.envelope.amountOctaves.toFixed(2)} oct`} resetValue={defaults.envelope.amountOctaves} min={-6} max={6} step={0.01} bipolar disabled={off()} parameterId="autofilter.envelope.amountOctaves" automation={props} onValueChange={(amountOctaves) => changeEnvelope({ amountOctaves })} />
@@ -101,7 +101,7 @@ export default function AutoFilter(props: AutoFilterProps) {
       <AutomatedKnob label="Drive" value={props.params.driveDb} valueLabel={formatDeviceDb(props.params.driveDb, 1)} resetValue={defaults.driveDb} min={0} max={24} step={0.1} disabled={off()} parameterId="autofilter.driveDb" automation={props} onValueChange={(driveDb) => props.onChange({ driveDb })} />
       <DeviceToggleButton label="Clip" ariaLabel="Soft-clip the output to tame resonance peaks" active={props.params.clip} disabled={off()} class="w-full" onClick={() => props.onChange({ clip: !props.params.clip })} />
       <AutomatedKnob label="Output" value={props.params.outputDb} valueLabel={formatDeviceDb(props.params.outputDb, 1, true)} resetValue={defaults.outputDb} min={-24} max={24} step={0.1} bipolar disabled={off()} parameterId="autofilter.outputDb" automation={props} onValueChange={(outputDb) => props.onChange({ outputDb })} />
-      <AutomatedKnob label="Dry/Wet" value={props.params.mix} valueLabel={percent(props.params.mix)} resetValue={defaults.mix} min={0} max={1} step={0.01} disabled={off()} parameterId="autofilter.mix" automation={props} onValueChange={(mix) => props.onChange({ mix })} />
+      <AutomatedKnob label="Dry/Wet" value={props.params.mix} percent valueLabel={percent(props.params.mix)} resetValue={defaults.mix} min={0} max={1} step={0.01} disabled={off()} parameterId="autofilter.mix" automation={props} onValueChange={(mix) => props.onChange({ mix })} />
     </div>
   </div></EffectShell>
 }

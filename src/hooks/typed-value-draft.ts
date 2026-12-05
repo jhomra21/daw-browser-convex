@@ -24,6 +24,13 @@ export function parseTypedValue(text: string, options: TypedValueOptions): numbe
   return Math.max(options.min, Math.min(options.max, value))
 }
 
+// A fraction shown as a percentage: "50", "50%" and "50 %" all mean 0.5.
+export function parsePercentValue(text: string, range: { min: number, max: number }): number | null {
+  const percent = parseTypedValue(text, { min: range.min * 100, max: range.max * 100, unit: '%' })
+
+  return percent === null ? null : percent / 100
+}
+
 export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
   const [draft, setDraft] = createSignal<string | null>(null)
 

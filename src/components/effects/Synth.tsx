@@ -22,6 +22,7 @@ import {
 import Knob from '~/components/ui/knob'
 import { ChoiceMenu, DeviceToggleButton } from '~/components/ui/device-control'
 import { cn } from '~/lib/utils'
+import { parsePercentValue } from '~/hooks/typed-value-draft'
 import { formatDeviceFrequency, formatDeviceMilliseconds, formatDevicePercent } from '~/lib/device-value-format'
 
 type SynthProps = {
@@ -90,6 +91,14 @@ const formatSeconds = (seconds: number) => (
 )
 
 const formatPercent = formatDevicePercent
+
+// The pan knob reads 0% hard left to 100% hard right, so typed percent maps onto -1..1.
+const parsePanPercent = (text: string) => {
+  const percent = parsePercentValue(text, { min: 0, max: 1 })
+
+  return percent === null ? null : percent * 2 - 1
+}
+
 const formatCents = (value: number) => `${value > 0 ? '+' : ''}${Math.round(value)} ct`
 const formatOctaves = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} oct`
 
@@ -148,6 +157,8 @@ function SynthKnob(props: {
   label: string
   visibleLabel?: string
   value: number
+  percent?: boolean
+  parseValue?: (text: string) => number | null
   valueLabel: string
   resetValue: number
   min: number
@@ -171,6 +182,8 @@ function SynthKnob(props: {
       visibleLabel={props.visibleLabel}
       ariaLabel={props.label}
       value={props.value}
+      percent={props.percent}
+      parseValue={props.parseValue}
       valueLabel={props.valueLabel}
       resetValue={props.resetValue}
       min={props.min}
@@ -272,8 +285,8 @@ function OscillatorPanel(props: {
       <div class="flex h-full flex-col gap-1.5">
         <div class={cn('border-y border-border/60 bg-background/40', !oscillator().enabled && 'opacity-50')}><WavePreview wave={oscillator().wave} morph={oscillator().morph} color={isFirst() ? '#67e8f9' : '#86efac'} /></div>
         <div class="grid grid-cols-5 gap-1 justify-items-center">
-          <SynthKnob label="Level" value={oscillator().level} valueLabel={formatPercent(oscillator().level)} resetValue={defaults().level} {...SYNTH_PARAMETER_LIMITS.oscillatorLevel} step={0.01} parameterId={levelParameterId()} disabled={props.disabled || !oscillator().enabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(level) => update({ level })} />
-          <SynthKnob label="Shape" value={oscillator().morph} valueLabel={formatPercent(oscillator().morph)} resetValue={defaults().morph} {...SYNTH_PARAMETER_LIMITS.oscillatorMorph} step={0.01} disabled={props.disabled || !oscillator().enabled || oscillator().wave === 'sine'} onValueChange={(morph) => update({ morph })} />
+          <SynthKnob label="Level" value={oscillator().level} percent valueLabel={formatPercent(oscillator().level)} resetValue={defaults().level} {...SYNTH_PARAMETER_LIMITS.oscillatorLevel} step={0.01} parameterId={levelParameterId()} disabled={props.disabled || !oscillator().enabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(level) => update({ level })} />
+          <SynthKnob label="Shape" value={oscillator().morph} percent valueLabel={formatPercent(oscillator().morph)} resetValue={defaults().morph} {...SYNTH_PARAMETER_LIMITS.oscillatorMorph} step={0.01} disabled={props.disabled || !oscillator().enabled || oscillator().wave === 'sine'} onValueChange={(morph) => update({ morph })} />
           <SynthKnob label="Octave" visibleLabel="Oct" value={oscillator().octave} valueLabel={`${oscillator().octave > 0 ? '+' : ''}${oscillator().octave} oct`} resetValue={defaults().octave} {...SYNTH_PARAMETER_LIMITS.oscillatorOctave} step={1} bipolar disabled={props.disabled || !oscillator().enabled} onValueChange={(octave) => update({ octave })} />
           <SynthKnob label="Semitone" visibleLabel="Semi" value={oscillator().semitone} valueLabel={`${oscillator().semitone > 0 ? '+' : ''}${oscillator().semitone} st`} resetValue={defaults().semitone} {...SYNTH_PARAMETER_LIMITS.oscillatorSemitone} step={1} bipolar disabled={props.disabled || !oscillator().enabled} onValueChange={(semitone) => update({ semitone })} />
           <SynthKnob label="Detune" value={oscillator().detuneCents} valueLabel={formatCents(oscillator().detuneCents)} resetValue={defaults().detuneCents} {...SYNTH_PARAMETER_LIMITS.oscillatorDetuneCents} step={1} bipolar parameterId={detuneParameterId()} disabled={props.disabled || !oscillator().enabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(detuneCents) => update({ detuneCents })} />
@@ -328,9 +341,9 @@ function FilterPanel(props: {
         <div class={cn('border-y border-border/60 bg-background/40', !props.params.filter.enabled && 'opacity-50')}><FilterPreview curve={{ mode: props.params.filter.mode, slope: props.params.filter.slope, frequencyHz: props.params.filter.frequencyHz, resonance: props.params.filter.resonance, highpassHz: props.params.filter.highpassHz }} /></div>
         <div class="grid grid-cols-5 gap-1 justify-items-center">
           <SynthKnob label="Cutoff" value={props.params.filter.frequencyHz} valueLabel={formatFrequency(props.params.filter.frequencyHz)} resetValue={props.defaults.filter.frequencyHz} {...SYNTH_PARAMETER_LIMITS.filterFrequencyHz} step={1} logarithmic parameterId="filter.frequency" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(frequencyHz) => props.onChange({ filter: { frequencyHz } })} />
-          <SynthKnob label="Resonance" visibleLabel="Res" value={props.params.filter.resonance} valueLabel={formatPercent(props.params.filter.resonance)} resetValue={props.defaults.filter.resonance} {...SYNTH_PARAMETER_LIMITS.filterResonance} step={0.01} parameterId="filter.q" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(resonance) => props.onChange({ filter: { resonance } })} />
+          <SynthKnob label="Resonance" visibleLabel="Res" value={props.params.filter.resonance} percent valueLabel={formatPercent(props.params.filter.resonance)} resetValue={props.defaults.filter.resonance} {...SYNTH_PARAMETER_LIMITS.filterResonance} step={0.01} parameterId="filter.q" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(resonance) => props.onChange({ filter: { resonance } })} />
           <SynthKnob label="High-pass frequency" visibleLabel="HP" value={props.params.filter.highpassHz} valueLabel={props.params.filter.highpassHz <= SYNTH_PARAMETER_LIMITS.filterHighpassHz.min ? 'Off' : formatFrequency(props.params.filter.highpassHz)} resetValue={props.defaults.filter.highpassHz} {...SYNTH_PARAMETER_LIMITS.filterHighpassHz} step={1} logarithmic disabled={filterDisabled()} onValueChange={(highpassHz) => props.onChange({ filter: { highpassHz } })} />
-          <SynthKnob label="Key tracking" visibleLabel="Key" value={props.params.filter.keyTracking} valueLabel={formatPercent(props.params.filter.keyTracking)} resetValue={props.defaults.filter.keyTracking} {...SYNTH_PARAMETER_LIMITS.filterKeyTracking} step={0.01} disabled={filterDisabled()} onValueChange={(keyTracking) => props.onChange({ filter: { keyTracking } })} />
+          <SynthKnob label="Key tracking" visibleLabel="Key" value={props.params.filter.keyTracking} percent valueLabel={formatPercent(props.params.filter.keyTracking)} resetValue={props.defaults.filter.keyTracking} {...SYNTH_PARAMETER_LIMITS.filterKeyTracking} step={0.01} disabled={filterDisabled()} onValueChange={(keyTracking) => props.onChange({ filter: { keyTracking } })} />
           <SynthKnob label="Envelope amount" visibleLabel="Env" value={props.params.filter.envelopeAmountOctaves} valueLabel={formatOctaves(props.params.filter.envelopeAmountOctaves)} resetValue={props.defaults.filter.envelopeAmountOctaves} {...SYNTH_PARAMETER_LIMITS.filterEnvelopeAmountOctaves} step={0.01} bipolar parameterId="filter.envAmount" disabled={filterDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(envelopeAmountOctaves) => props.onChange({ filter: { envelopeAmountOctaves } })} />
         </div>
       </div>
@@ -354,7 +367,7 @@ function EnvelopeDrawer(props: {
       <div class="grid grid-cols-4 gap-1 justify-items-center">
         <SynthKnob label="Attack" visibleLabel="A" value={props.envelope.attackSec} valueLabel={formatSeconds(props.envelope.attackSec)} resetValue={props.defaults.attackSec} {...SYNTH_PARAMETER_LIMITS.envelopeSeconds} step={0.001} logarithmic zeroAwareLogarithmic parameterId={parameterId('attack')} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(attackSec) => props.onChange({ attackSec })} />
         <SynthKnob label="Decay" visibleLabel="D" value={props.envelope.decaySec} valueLabel={formatSeconds(props.envelope.decaySec)} resetValue={props.defaults.decaySec} {...SYNTH_PARAMETER_LIMITS.envelopeSeconds} step={0.001} logarithmic zeroAwareLogarithmic parameterId={parameterId('decay')} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(decaySec) => props.onChange({ decaySec })} />
-        <SynthKnob label="Sustain" visibleLabel="S" value={props.envelope.sustain} valueLabel={formatPercent(props.envelope.sustain)} resetValue={props.defaults.sustain} {...SYNTH_PARAMETER_LIMITS.sustain} step={0.01} parameterId={parameterId('sustain')} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(sustain) => props.onChange({ sustain })} />
+        <SynthKnob label="Sustain" visibleLabel="S" value={props.envelope.sustain} percent valueLabel={formatPercent(props.envelope.sustain)} resetValue={props.defaults.sustain} {...SYNTH_PARAMETER_LIMITS.sustain} step={0.01} parameterId={parameterId('sustain')} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(sustain) => props.onChange({ sustain })} />
         <SynthKnob label="Release" visibleLabel="R" value={props.envelope.releaseSec} valueLabel={formatSeconds(props.envelope.releaseSec)} resetValue={props.defaults.releaseSec} {...SYNTH_PARAMETER_LIMITS.envelopeSeconds} step={0.001} logarithmic zeroAwareLogarithmic parameterId={parameterId('release')} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(releaseSec) => props.onChange({ releaseSec })} />
       </div>
     </div>
@@ -389,8 +402,8 @@ function LfoDrawer(props: {
         </Show>
         <SynthKnob label="Pitch" value={props.params.lfo.pitchCents} valueLabel={formatCents(props.params.lfo.pitchCents)} resetValue={props.defaults.lfo.pitchCents} {...SYNTH_PARAMETER_LIMITS.lfoPitchCents} step={1} bipolar parameterId="lfo.pitchDepth" disabled={lfoDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pitchCents) => props.onChange({ lfo: { pitchCents } })} />
         <SynthKnob label="Filter depth" visibleLabel="Filter" value={props.params.lfo.filterOctaves} valueLabel={formatOctaves(props.params.lfo.filterOctaves)} resetValue={props.defaults.lfo.filterOctaves} {...SYNTH_PARAMETER_LIMITS.lfoFilterOctaves} step={0.01} bipolar parameterId="lfo.filterDepth" disabled={lfoDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(filterOctaves) => props.onChange({ lfo: { filterOctaves } })} />
-        <SynthKnob label="Amp depth" visibleLabel="Amp" value={props.params.lfo.amp} valueLabel={formatPercent(props.params.lfo.amp)} resetValue={props.defaults.lfo.amp} {...SYNTH_PARAMETER_LIMITS.lfoAmp} step={0.01} parameterId="lfo.ampDepth" disabled={lfoDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(amp) => props.onChange({ lfo: { amp } })} />
-        <SynthKnob label="Pan depth" visibleLabel="Pan" value={props.params.lfo.pan} valueLabel={formatPercent(props.params.lfo.pan)} resetValue={props.defaults.lfo.pan} {...SYNTH_PARAMETER_LIMITS.lfoPan} step={0.01} parameterId="lfo.panDepth" disabled={lfoDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ lfo: { pan } })} />
+        <SynthKnob label="Amp depth" visibleLabel="Amp" value={props.params.lfo.amp} percent valueLabel={formatPercent(props.params.lfo.amp)} resetValue={props.defaults.lfo.amp} {...SYNTH_PARAMETER_LIMITS.lfoAmp} step={0.01} parameterId="lfo.ampDepth" disabled={lfoDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(amp) => props.onChange({ lfo: { amp } })} />
+        <SynthKnob label="Pan depth" visibleLabel="Pan" value={props.params.lfo.pan} percent valueLabel={formatPercent(props.params.lfo.pan)} resetValue={props.defaults.lfo.pan} {...SYNTH_PARAMETER_LIMITS.lfoPan} step={0.01} parameterId="lfo.panDepth" disabled={lfoDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ lfo: { pan } })} />
       </div>
     </div>
   )
@@ -414,7 +427,7 @@ function ModulationSlotRow(props: {
       <ChoiceMenu label={`Modulation ${props.index + 1} source`} choices={MODULATION_SOURCES} value={slot().source} disabled={props.disabled === true} onSelect={(source) => update({ source })} />
       <ChoiceMenu label={`Modulation ${props.index + 1} destination`} choices={MODULATION_DESTINATIONS} value={slot().destination} disabled={props.disabled === true} onSelect={(destination) => update({ destination })} />
       <div class="flex h-6 min-w-0 items-center gap-1">
-        <Knob ariaLabel={`Modulation ${props.index + 1} amount`} value={slot().amount} valueLabel={`${Math.round(slot().amount * 100)}%`} resetValue={props.defaults.modulation[props.index].amount} min={-1} max={1} step={0.01} size={13} bipolar disabled={props.disabled || slot().destination === 'none'} showValue={false} onValueChange={(amount) => update({ amount: Math.round(amount * 100) / 100 })} />
+        <Knob percent ariaLabel={`Modulation ${props.index + 1} amount`} value={slot().amount} valueLabel={`${Math.round(slot().amount * 100)}%`} resetValue={props.defaults.modulation[props.index].amount} min={-1} max={1} step={0.01} size={13} bipolar disabled={props.disabled || slot().destination === 'none'} showValue={false} onValueChange={(amount) => update({ amount: Math.round(amount * 100) / 100 })} />
         <span class="w-8 shrink-0 text-right text-2xs tabular-nums text-muted-foreground">{Math.round(slot().amount * 100)}%</span>
       </div>
     </div>
@@ -435,7 +448,7 @@ function ModulationDrawer(props: {
       <div class="grid h-7 grid-cols-[4.5rem_6.5rem_auto] items-center justify-start gap-x-2 border-t border-border/60">
         <span class="col-span-2 text-2xs text-muted-foreground">Vel &gt; Vol</span>
         <div class="flex min-w-0 items-center gap-1">
-          <Knob ariaLabel="Velocity to volume" value={props.params.velocityToVolume} valueLabel={formatPercent(props.params.velocityToVolume)} resetValue={props.defaults.velocityToVolume} min={0} max={1} step={0.01} size={13} disabled={props.disabled} showValue={false} onValueChange={(velocityToVolume) => props.onChange({ velocityToVolume: Math.round(velocityToVolume * 100) / 100 })} />
+          <Knob ariaLabel="Velocity to volume" value={props.params.velocityToVolume} percent valueLabel={formatPercent(props.params.velocityToVolume)} resetValue={props.defaults.velocityToVolume} min={0} max={1} step={0.01} size={13} disabled={props.disabled} showValue={false} onValueChange={(velocityToVolume) => props.onChange({ velocityToVolume: Math.round(velocityToVolume * 100) / 100 })} />
           <span class="w-8 shrink-0 text-right text-2xs tabular-nums text-muted-foreground">{Math.round(props.params.velocityToVolume * 100)}%</span>
         </div>
       </div>
@@ -476,19 +489,19 @@ function VoiceDrawer(props: {
         <SynthKnob label="Transpose" visibleLabel="Transp" value={props.params.transpose} valueLabel={`${props.params.transpose > 0 ? '+' : ''}${props.params.transpose} st`} resetValue={props.defaults.transpose} {...SYNTH_PARAMETER_LIMITS.transpose} step={1} bipolar disabled={props.disabled} onValueChange={(transpose) => props.onChange({ transpose })} />
         <SynthKnob label="Voices" value={props.params.polyphony} valueLabel={String(props.params.polyphony)} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
         <Show when={mode() === 'mono'}>
-          <SynthKnob label="Thickness" visibleLabel="Thick" value={props.params.thickness} valueLabel={formatPercent(props.params.thickness)} resetValue={props.defaults.thickness} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(thickness) => props.onChange({ thickness })} />
+          <SynthKnob label="Thickness" visibleLabel="Thick" value={props.params.thickness} percent valueLabel={formatPercent(props.params.thickness)} resetValue={props.defaults.thickness} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(thickness) => props.onChange({ thickness })} />
           <SynthKnob label="Glide" value={props.params.glideMs} valueLabel={formatSeconds(props.params.glideMs / 1000)} resetValue={props.defaults.glideMs} {...SYNTH_PARAMETER_LIMITS.glideMs} step={1} zeroAwareLogarithmic disabled={props.disabled || !props.params.legato} onValueChange={(glideMs) => props.onChange({ glideMs })} />
         </Show>
         <Show when={mode() === 'stereo'}>
-          <SynthKnob label="Spread" value={props.params.spread} valueLabel={formatPercent(props.params.spread)} resetValue={props.defaults.spread} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(spread) => props.onChange({ spread })} />
+          <SynthKnob label="Spread" value={props.params.spread} percent valueLabel={formatPercent(props.params.spread)} resetValue={props.defaults.spread} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(spread) => props.onChange({ spread })} />
         </Show>
         <Show when={mode() === 'unison'}>
-          <SynthKnob label="Strength" value={props.params.strength} valueLabel={formatPercent(props.params.strength)} resetValue={props.defaults.strength} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(strength) => props.onChange({ strength })} />
+          <SynthKnob label="Strength" value={props.params.strength} percent valueLabel={formatPercent(props.params.strength)} resetValue={props.defaults.strength} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(strength) => props.onChange({ strength })} />
         </Show>
         <SynthKnob label="PB Range" visibleLabel="PB" value={props.params.pitchBendRange} valueLabel={`${props.params.pitchBendRange} st`} resetValue={props.defaults.pitchBendRange} {...SYNTH_PARAMETER_LIMITS.pitchBendRange} step={1} disabled={props.disabled} onValueChange={(pitchBendRange) => props.onChange({ pitchBendRange })} />
-        <SynthKnob label="Drift" value={props.params.drift} valueLabel={formatPercent(props.params.drift)} resetValue={props.defaults.drift} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(drift) => props.onChange({ drift })} />
-        <SynthKnob label="Gain" value={props.params.gain} valueLabel={formatPercent(props.params.gain)} resetValue={props.defaults.gain} {...SYNTH_PARAMETER_LIMITS.gain} step={0.01} parameterId="output.gain" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(gain) => props.onChange({ gain })} />
-        <SynthKnob label="Pan" value={props.params.pan} valueLabel={formatPercent((props.params.pan + 1) / 2)} resetValue={props.defaults.pan} {...SYNTH_PARAMETER_LIMITS.pan} step={0.01} bipolar parameterId="output.pan" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ pan })} />
+        <SynthKnob label="Drift" value={props.params.drift} percent valueLabel={formatPercent(props.params.drift)} resetValue={props.defaults.drift} {...SYNTH_PARAMETER_LIMITS.unit} step={0.01} disabled={props.disabled} onValueChange={(drift) => props.onChange({ drift })} />
+        <SynthKnob label="Gain" value={props.params.gain} percent valueLabel={formatPercent(props.params.gain)} resetValue={props.defaults.gain} {...SYNTH_PARAMETER_LIMITS.gain} step={0.01} parameterId="output.gain" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(gain) => props.onChange({ gain })} />
+        <SynthKnob label="Pan" value={props.params.pan} parseValue={parsePanPercent} valueLabel={formatPercent((props.params.pan + 1) / 2)} resetValue={props.defaults.pan} {...SYNTH_PARAMETER_LIMITS.pan} step={0.01} bipolar parameterId="output.pan" disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(pan) => props.onChange({ pan })} />
       </div>
       <div class="flex shrink-0 flex-col gap-1">
         <DeviceToggleButton label={`Retrig ${props.params.retrigger ? 'On' : 'Off'}`} ariaLabel="Retrigger voices" active={props.params.retrigger} disabled={props.disabled} class="min-h-6 min-w-16" onClick={() => props.onChange({ retrigger: !props.params.retrigger })} />
@@ -513,7 +526,7 @@ function NoiseDrawer(props: {
         <path d="M0 26 L8 12 L16 33 L24 17 L32 39 L40 9 L48 29 L56 14 L64 36 L72 20 L80 41 L88 8 L96 31 L104 15 L112 38 L120 10 L128 28 L136 18 L144 40 L152 12 L160 34 L168 16 L176 37 L184 11 L192 30 L200 14 L208 35 L220 19" fill="none" stroke="#f8fafc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
       </svg>
       <DeviceToggleButton label={props.params.noise.enabled ? 'On' : 'Off'} ariaLabel="Noise enabled" active={props.params.noise.enabled} disabled={props.disabled} class="min-h-6 w-9 shrink-0" onClick={() => props.onChange({ noise: { enabled: !props.params.noise.enabled } })} />
-      <SynthKnob label="Level" value={props.params.noise.level} valueLabel={formatPercent(props.params.noise.level)} resetValue={props.defaults.noise.level} {...SYNTH_PARAMETER_LIMITS.noiseLevel} step={0.01} parameterId="noise.level" disabled={noiseDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(level) => props.onChange({ noise: { level } })} />
+      <SynthKnob label="Level" value={props.params.noise.level} percent valueLabel={formatPercent(props.params.noise.level)} resetValue={props.defaults.noise.level} {...SYNTH_PARAMETER_LIMITS.noiseLevel} step={0.01} parameterId="noise.level" disabled={noiseDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(level) => props.onChange({ noise: { level } })} />
     </div>
   )
 }

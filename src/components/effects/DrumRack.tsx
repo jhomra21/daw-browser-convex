@@ -460,7 +460,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                   />
                   <Knob
                     label="Vel>Vol"
-                    valueLabel={formatDevicePercent(pad().velocityToVolume)}
+                    percent valueLabel={formatDevicePercent(pad().velocityToVolume)}
                     value={pad().velocityToVolume}
                     resetValue={1}
                     min={0}

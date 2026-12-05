@@ -769,7 +769,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
                     commitTrackVolume(
                       track.id,
                       1,
-                      quantizeVolume(track.volume ?? 0.8),
+                      quantizeVolume(sidebar().trackById.get(track.id)?.volume ?? track.volume ?? 0.8),
                     )
                   }
                 />

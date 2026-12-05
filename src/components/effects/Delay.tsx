@@ -132,7 +132,7 @@ function DelayChannel(props: ChannelProps) {
       {/* Offset nudges the synced sixteenths, so it only exists in Sync mode, as in Live. */}
       <Show when={props.sync}>
         <div class="flex justify-center">
-          <AutomatedKnob size={26} label="Offset" ariaLabel={`${props.title} Offset`} valueLabel={percentOffset(props.offsetPercent)} value={props.offsetPercent} resetValue={0} min={DELAY_OFFSET_PERCENT_MIN} max={DELAY_OFFSET_PERCENT_MAX} step={1} bipolar disabled={props.disabled} parameterId={props.offsetParameterId} automation={props.automation} onValueChange={props.onOffset} />
+          <AutomatedKnob size={26} label="Offset" ariaLabel={`${props.title} Offset`} unit="%" valueLabel={percentOffset(props.offsetPercent)} value={props.offsetPercent} resetValue={0} min={DELAY_OFFSET_PERCENT_MIN} max={DELAY_OFFSET_PERCENT_MAX} step={1} bipolar disabled={props.disabled} parameterId={props.offsetParameterId} automation={props.automation} onValueChange={props.onOffset} />
         </div>
       </Show>
     </section>
@@ -209,7 +209,7 @@ export default function Delay(props: DelayProps) {
             />
           </div>
           <section class="flex items-center justify-around gap-2 pt-1" aria-label="Feedback and Freeze">
-            <AutomatedKnob size={26} label="Feedback" valueLabel={formatDevicePercent(props.params.feedback)} value={props.params.feedback} resetValue={defaults.feedback} min={DELAY_FEEDBACK_MIN} max={DELAY_FEEDBACK_MAX} step={0.01} disabled={off()} parameterId="delay.feedback" automation={props} onValueChange={(feedback) => props.onChange({ feedback })} />
+            <AutomatedKnob size={26} label="Feedback" percent valueLabel={formatDevicePercent(props.params.feedback)} value={props.params.feedback} resetValue={defaults.feedback} min={DELAY_FEEDBACK_MIN} max={DELAY_FEEDBACK_MAX} step={0.01} disabled={off()} parameterId="delay.feedback" automation={props} onValueChange={(feedback) => props.onChange({ feedback })} />
             <DeviceToggleButton class="w-16" label="Freeze" active={props.params.freeze} disabled={off()} onClick={() => props.onChange({ freeze: !props.params.freeze })} />
           </section>
         </div>
@@ -252,7 +252,7 @@ export default function Delay(props: DelayProps) {
           </div>
           <DeviceToggleButton label="Ping Pong" active={props.params.pingPong} disabled={off()} onClick={() => props.onChange({ pingPong: !props.params.pingPong })} />
           <div class="flex justify-center">
-            <AutomatedKnob size={32} label="Dry/Wet" valueLabel={formatDevicePercent(props.params.dryWet)} value={props.params.dryWet} resetValue={defaults.dryWet} min={DELAY_DRY_WET_MIN} max={DELAY_DRY_WET_MAX} step={0.01} disabled={off()} parameterId="delay.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />
+            <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={formatDevicePercent(props.params.dryWet)} value={props.params.dryWet} resetValue={defaults.dryWet} min={DELAY_DRY_WET_MIN} max={DELAY_DRY_WET_MAX} step={0.01} disabled={off()} parameterId="delay.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />
           </div>
         </section>
       </div>

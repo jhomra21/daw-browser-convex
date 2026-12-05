@@ -265,17 +265,17 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     () => new Set(allTrackLayout().map((row) => row.trackId)),
   );
 
-  // A row is mounted per track object and reads its pan live (displayPan), so a pan change keeps the row, and the knob
-  // being dragged, mounted instead of replacing the track.
-  const sameExceptPan = (left: Track, right: Track) =>
-    sameData({ ...left, pan: undefined }, { ...right, pan: undefined });
+  // A row is mounted per track object and reads its pan and volume live (displayPan, displayVolume), so a change to either
+  // keeps the row, and the control being dragged or typed into, mounted instead of replacing the track.
+  const sameExceptMixer = (left: Track, right: Track) =>
+    sameData({ ...left, pan: undefined, volume: undefined }, { ...right, pan: undefined, volume: undefined });
 
   const scrollingTracks = createMemo((previous: Track[] = []) =>
     reuseEqualByKey(
       previous,
       sidebar().tracks.filter((track) => getTrackChannelRole(track) !== "return"),
       (track) => track.id,
-      sameExceptPan,
+      sameExceptMixer,
     ),
   );
 
@@ -288,7 +288,7 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
         return track ? [track] : [];
       }),
       (track) => track.id,
-      sameExceptPan,
+      sameExceptMixer,
     ),
   );
 
@@ -711,6 +711,7 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
         .get(
           automationTargetKey({ kind: "track", trackId: track.id }, "volume"),
         ) ??
+      sidebar().trackById.get(track.id)?.volume ??
       track.volume ??
       0.8
     );

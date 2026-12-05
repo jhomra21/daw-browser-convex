@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
 import 'fake-indexeddb/auto'
+import { createSignal } from 'solid-js'
 import { createFlushedRoot as createRoot, flushChain } from '~/test-support/create-flushed-root'
+import { createUndoManager } from '~/lib/undo/manager'
 
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { installHermeticWindow } from '~/lib/test/hermetic-browser-environment'
@@ -14,23 +16,33 @@ import { useTimelineMixerController } from './useTimelineMixerController'
 // - writing one send drops or rewrites another send of the track               -> other-sends-untouched
 // - an amount at or under 0.0001 stays as a silent send                        -> reset-removes-the-send
 // - a cancelled gesture leaves the previewed amount or a history entry behind  -> cancel-restores
+// - a send preview cancels a pending output change                             -> output-survives-send
+// - flushing pending writes saves an older send value last                     -> latest-send-wins
+// - dragging a send through 0 turns a pre-fx send into post-fader              -> tap-survives-zero
+// - separate gestures within the merge window become one undo entry            -> one-entry-per-gesture
 const sourceId = 'track:source'
 const returnA = 'track:return-a'
 const returnB = 'track:return-b'
+const groupId = 'track:group'
 
-const tracks = (): Track[] => [
-  { id: sourceId, name: 'Source', volume: 0.8, clips: [], channelRole: 'track' },
+const tracks = (sends: Track['sends'] = []): Track[] => [
+  { id: sourceId, name: 'Source', volume: 0.8, clips: [], channelRole: 'track', sends },
   { id: returnA, name: 'A', volume: 0.8, clips: [], channelRole: 'return' },
   { id: returnB, name: 'B', volume: 0.8, clips: [], channelRole: 'return' },
+  { id: groupId, name: 'Group', volume: 0.8, clips: [], channelRole: 'group' },
 ]
 
-const open = async () => {
+const open = async (sends: Track['sends'] = []) => {
   const projectId = `project:send-knob-${crypto.randomUUID()}`
   const repository = createLocalTimelineRepository(projectId)
+  const [currentProjectId, setProjectId] = createSignal(projectId)
+  const manager = createUndoManager({})
 
   for (const [index, track] of tracks().entries()) {
     await repository.createTrack({ id: track.id, index, channelRole: track.channelRole })
   }
+
+  if (sends?.length) await repository.updateTrack({ trackId: sourceId, sends })
 
   const restoreWindow = installHermeticWindow({ clearTimeout, setTimeout })
   const history: HistoryEntry[] = []
@@ -40,14 +52,17 @@ const open = async () => {
     dispose = cleanup
 
     return useTimelineMixerController({
-      projectId: () => projectId,
+      projectId: currentProjectId,
       userId: () => '',
       syncMix: () => false,
-      tracks,
+      tracks: () => tracks(sends),
       localMix: { byTrackId: () => ({}), apply: () => undefined, persist: () => undefined },
       optimisticTrackIds: () => new Set(),
       canWriteTrack: () => true,
-      pushHistory: (entry) => { history.push(entry) },
+      pushHistory: (entry, mergeKey, mergeWindowMs) => {
+        history.push(entry)
+        manager.push(entry, mergeKey, mergeWindowMs)
+      },
       serverTrackState: () => null,
     })
   })
@@ -57,7 +72,10 @@ const open = async () => {
   return {
     controller,
     history,
+    manager,
+    leaveProject: () => setProjectId(`project:elsewhere-${crypto.randomUUID()}`),
     saved: async () => (await repository.loadSnapshot()).tracks.find((track) => track.id === sourceId)?.sends,
+    savedOutput: async () => (await repository.loadSnapshot()).tracks.find((track) => track.id === sourceId)?.outputTargetId,
     close: () => { dispose(); restoreWindow() },
   }
 }
@@ -139,6 +157,72 @@ test('a cancelled gesture restores the amount before it and records nothing', as
     await Bun.sleep(200)
     expect(history).toEqual([])
     expect(await world.saved()).toEqual([{ targetId: returnA, amount: 0.5 }])
+  } finally {
+    world.close()
+  }
+})
+
+test('a send preview and commit keep a pending output change of the same track', async () => {
+  const world = await open()
+
+  try {
+    const { controller } = world
+
+    controller.updateTrackOutputTargetId(sourceId, groupId)
+    controller.previewTrackSendAmount(sourceId, returnA, 0.5)
+    controller.updateTrackSendAmount(sourceId, returnA, 0.5)
+    await Bun.sleep(200)
+    expect(await world.savedOutput()).toBe(groupId)
+    expect(await world.saved()).toEqual([{ targetId: returnA, amount: 0.5 }])
+  } finally {
+    world.close()
+  }
+})
+
+test('flushing pending send writes saves the latest amount of every send', async () => {
+  const world = await open()
+
+  try {
+    const { controller } = world
+
+    controller.updateTrackSendAmount(sourceId, returnA, 0.1)
+    controller.updateTrackSendAmount(sourceId, returnB, 0.2)
+    controller.updateTrackSendAmount(sourceId, returnA, 0.3)
+    world.leaveProject()
+    await Bun.sleep(100)
+    expect(await world.saved()).toEqual([{ targetId: returnA, amount: 0.3 }, { targetId: returnB, amount: 0.2 }])
+  } finally {
+    world.close()
+  }
+})
+
+test('dragging a send through zero and back keeps the tap it started with', async () => {
+  const world = await open([{ targetId: returnA, amount: 0.5, tap: 'pre-fx' }])
+
+  try {
+    const { controller } = world
+
+    for (const amount of [0.2, 0, 0.3]) controller.previewTrackSendAmount(sourceId, returnA, amount)
+    controller.updateTrackSendAmount(sourceId, returnA, 0.3)
+    await Bun.sleep(200)
+    expect(await world.saved()).toEqual([{ targetId: returnA, amount: 0.3, tap: 'pre-fx' }])
+  } finally {
+    world.close()
+  }
+})
+
+test('separate send gestures in quick succession each make an undo entry', async () => {
+  const world = await open()
+
+  try {
+    const { controller, manager } = world
+
+    for (const [targetId, amount] of [[returnA, 0.5], [returnB, 0.4], [returnA, 0.8]] as const) {
+      controller.updateTrackSendAmount(sourceId, targetId, amount)
+      await Bun.sleep(200)
+    }
+
+    expect(manager.snapshot().undo).toHaveLength(3)
   } finally {
     world.close()
   }

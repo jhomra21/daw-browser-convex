@@ -21,6 +21,7 @@ const pending = new Map()
 const localPending = []
 const calls = { create: 0, createOptions: null, rename: 0, delete: 0, move: 0, opened: [] }
 const [sessionState, setSessionState] = createSignal('signed-out')
+const [cloudProjects, setCloudProjects] = createSignal([])
 const deferred = (key) => new Promise((resolve, reject) => pending.set(key, { resolve, reject }))
 window.projectFixture = {
   mount: () => {
@@ -32,6 +33,7 @@ window.projectFixture = {
     calls.delete = 0
     calls.move = 0
     calls.opened = []
+    setSessionState('signed-in')
     pending.clear()
     localPending.length = 0
     const [projects, setProjects] = createSignal([{ projectId: 'shared-other', name: 'Other project' }])
@@ -42,7 +44,7 @@ window.projectFixture = {
     const model = {
       projectMenu: {
         currentProjectId: 'shared-current',
-        currentUserId: 'user',
+        get currentUserId() { return window.projectFixture.sessionState() === 'signed-in' ? 'user' : undefined },
         canManageSharing: false,
         get projects() { return projects() },
         onOpenProject: () => {},
@@ -114,6 +116,8 @@ window.projectFixture = {
     document.body.append(host)
     rootDispose = render(() => DashboardProjectsView({ onOpenProject: (projectId) => calls.opened.push(projectId) }), host)
   },
+  cloudProjects,
+  setCloudProjects,
   sessionState,
   setSessionState,
   listLocalProjects: () => new Promise((resolve, reject) => localPending.push({ resolve, reject })),
@@ -158,6 +162,8 @@ window.projectFixture = {
 
           if (id.endsWith('lib/session')) return '\0stub:session.ts'
 
+          if (id.endsWith('lib/convex')) return '\0stub:convex.ts'
+
           if (id.endsWith('lib/cloud-projects-api')) return '\0stub:cloud-projects.ts'
 
           return undefined
@@ -191,6 +197,13 @@ window.projectFixture = {
           if (id === '\0stub:pending-writes.ts') return `export const flushLocalProjectPendingWrites = async () => {}`
 
           if (id === '\0stub:session.ts') return `export const useSessionQuery = () => ({ get data() { const state = window.projectFixture.sessionState(); return state === 'signed-in' ? { user: { id: 'user' } } : state === 'signed-out' ? null : undefined }, get isPending() { return window.projectFixture.sessionState() === 'pending' }, get isLoadingError() { return window.projectFixture.sessionState() === 'error' } })`
+
+          if (id === '\0stub:convex.ts') return `import { createMemo } from 'solid-js'
+            export const convexApi = { projects: { listMineDetailed: {} } }
+            export const useConvexQuery = (_query, source) => {
+              const data = createMemo(() => source() ? window.projectFixture.cloudProjects() : undefined)
+              return { get data() { return data() }, get status() { return data() === undefined ? 'pending' : 'success' } }
+            }`
 
           if (id === '\0stub:cloud-projects.ts') return `export const createCloudProject = async () => ({ projectId: 'cloud-created' })`
 
@@ -559,6 +572,64 @@ test('local dashboard disables New project and hides the sign-out hint while the
     expect(await run('eval', `${buttonNamed('New project')}?.disabled`)).toContain('false')
     await run('eval', `${buttonNamed('New project')}?.click()`)
     expect(await run('eval', `document.querySelector('[role=dialog]')?.textContent?.includes('Cloud')`)).toContain('true')
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('landing dashboard lists signed-in cloud projects and opens the selected project', async () => {
+  const directory = `${evidenceDirectory}/landing-cloud-projects`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-landing-cloud-${crypto.randomUUID()}`)
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.setCloudProjects([{ projectId: 'cloud-one', name: 'Cloud one' }]); projectFixture.setSessionState('signed-in'); projectFixture.mountLocal()`)
+    await run('eval', `projectFixture.resolveLocal(0, [])`)
+    expect(await run('eval', `document.body.innerText.includes('Cloud one')`)).toContain('true')
+    await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Open')?.click()`)
+    expect(await run('eval', `projectFixture.counts().opened[0]`)).toContain('cloud-one')
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('landing dashboard hides cloud projects while signed out or session is pending', async () => {
+  const directory = `${evidenceDirectory}/landing-cloud-session`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-landing-cloud-session-${crypto.randomUUID()}`)
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.setCloudProjects([{ projectId: 'cloud-one', name: 'Cloud one' }]); projectFixture.setSessionState('signed-out'); projectFixture.mountLocal()`)
+    await run('eval', `projectFixture.resolveLocal(0, [])`)
+    expect(await run('eval', `document.body.innerText.includes('Projects')`)).toContain('false')
+    await run('eval', `projectFixture.setSessionState('signed-in'); projectFixture.mountLocal()`)
+    await run('eval', `projectFixture.resolveLocal(1, [])`)
+    expect(await run('eval', `document.body.innerText.includes('Cloud one')`)).toContain('true')
+    await run('eval', `projectFixture.setSessionState('pending')`)
+    expect(await run('eval', `document.body.innerText.includes('Cloud one')`)).toContain('false')
+    expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('false')
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('model dashboard hides the sign-out hint while the session is pending', async () => {
+  const directory = `${evidenceDirectory}/model-session-pending`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-model-pending-${crypto.randomUUID()}`)
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.mount(); projectFixture.setSessionState('pending')`)
+    expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('false')
   } finally {
     await run('close').catch(() => '')
   }

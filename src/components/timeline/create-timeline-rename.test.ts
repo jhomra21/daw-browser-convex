@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
 import type { Track } from '@daw-browser/timeline-core/types'
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
 import { createProjectControlClient, type ProjectControlClient } from '~/lib/project-control-client'
@@ -10,6 +10,13 @@ import { execRedo, execUndo, type Deps } from '~/lib/undo/exec'
 import type { HistoryEntry } from '~/lib/undo/types'
 import { unusedHistoryActions } from '~/test-support/unused-history-actions'
 import { createTimelineRename } from './create-timeline-rename'
+
+// Setters apply at the next flush.
+const editing = (rename: ReturnType<typeof createTimelineRename>) => {
+  flush()
+
+  return rename.editing()
+}
 
 type Scenario = {
   viewer?: boolean
@@ -64,7 +71,11 @@ const setup = async (scenario: Scenario = {}) => {
   const names = async () => {
     const snapshot = await real.snapshotV2()
 
-    return { tracks: snapshot.tracks.map((track) => track.name), clips: snapshot.clips.map((clip) => clip.name).sort() }
+    // A new project starts with a track of its own; only the fixture's tracks are read.
+    return {
+      tracks: [ids.keys, ids.drums].map((id) => snapshot.tracks.find((track) => track.id === id)?.name),
+      clips: snapshot.clips.map((clip) => clip.name).sort(),
+    }
   }
 
   const deps: Deps = {
@@ -87,30 +98,30 @@ const setup = async (scenario: Scenario = {}) => {
 test('Rename resolves one selected clip, then a focused locator, then the selected track, and otherwise does nothing', async () => {
   const clip = await setup({ selectedClipIds: ['intro'], focusedLocatorId: 'locator-1', selectedTrackId: 'keys' })
   expect(clip.rename.start()).toBe(true)
-  expect(clip.rename.editing()).toEqual({ kind: 'clip', id: clip.ids.intro })
+  expect(editing(clip.rename)).toEqual({ kind: 'clip', id: clip.ids.intro })
 
   const locator = await setup({ focusedLocatorId: 'locator-1', selectedTrackId: 'keys' })
   expect(locator.rename.start()).toBe(true)
   expect(locator.renamingLocators).toEqual(['locator-1'])
-  expect(locator.rename.editing()).toBeUndefined()
+  expect(editing(locator.rename)).toBeUndefined()
 
   const track = await setup({ selectedTrackId: 'drums' })
   expect(track.rename.start()).toBe(true)
-  expect(track.rename.editing()).toEqual({ kind: 'track', id: track.ids.drums })
+  expect(editing(track.rename)).toEqual({ kind: 'track', id: track.ids.drums })
 
   const several = await setup({ selectedClipIds: ['intro', 'verse'] })
   expect(several.rename.start()).toBe(false)
-  expect(several.rename.editing()).toBeUndefined()
+  expect(editing(several.rename)).toBeUndefined()
 
   const nothing = await setup()
   expect(nothing.rename.start()).toBe(false)
-  expect(nothing.rename.editing()).toBeUndefined()
+  expect(editing(nothing.rename)).toBeUndefined()
 })
 
 test('a viewer opens no editor, and a track locked by another user refuses with the notice', async () => {
   const viewer = await setup({ viewer: true, selectedTrackId: 'keys' })
   expect(viewer.rename.start()).toBe(true)
-  expect(viewer.rename.editing()).toBeUndefined()
+  expect(editing(viewer.rename)).toBeUndefined()
   expect(viewer.notices).toEqual([])
 
   const viewerLocator = await setup({ viewer: true, focusedLocatorId: 'locator-1' })
@@ -119,17 +130,17 @@ test('a viewer opens no editor, and a track locked by another user refuses with 
 
   const locked = await setup({ lockedBy: 'someone-else', selectedTrackId: 'keys' })
   expect(locked.rename.start()).toBe(true)
-  expect(locked.rename.editing()).toBeUndefined()
+  expect(editing(locked.rename)).toBeUndefined()
   expect(locked.notices).toEqual([['Rename', 'This track is locked by another collaborator.']])
 
   const lockedClip = await setup({ lockedBy: 'someone-else', selectedClipIds: ['intro'] })
   expect(lockedClip.rename.start()).toBe(true)
-  expect(lockedClip.rename.editing()).toBeUndefined()
+  expect(editing(lockedClip.rename)).toBeUndefined()
   expect(lockedClip.notices.length).toBe(1)
 
   const own = await setup({ lockedBy: 'user', selectedTrackId: 'keys' })
   expect(own.rename.start()).toBe(true)
-  expect(own.rename.editing()).toEqual({ kind: 'track', id: own.ids.keys })
+  expect(editing(own.rename)).toEqual({ kind: 'track', id: own.ids.keys })
 })
 
 test('a track rename persists, closes the editor and records one undoable history entry', async () => {
@@ -137,7 +148,7 @@ test('a track rename persists, closes the editor and records one undoable histor
   rename.start()
 
   expect(await rename.finish({ kind: 'track', id: ids.keys }, '  Lead  ')).toBe(true)
-  expect(rename.editing()).toBeUndefined()
+  expect(editing(rename)).toBeUndefined()
   expect((await names()).tracks).toEqual(['Lead', 'Drums'])
   expect(history.map((entry) => entry.type)).toEqual(['name-change'])
   expect(refreshes()).toBe(1)
@@ -170,7 +181,7 @@ test('Escape, an empty name and an unchanged name write nothing and record no hi
 
   rename.start()
   expect(await rename.finish(target, undefined)).toBe(false)
-  expect(rename.editing()).toBeUndefined()
+  expect(editing(rename)).toBeUndefined()
 
   rename.start()
   expect(await rename.finish(target, '   ')).toBe(false)

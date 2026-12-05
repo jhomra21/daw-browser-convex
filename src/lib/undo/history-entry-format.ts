@@ -360,6 +360,12 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
       && (data.after === null || projectLocatorSchema.safeParse(data.after).success)
       && (data.before !== null || data.after !== null),
   },
+  'name-change': {
+    validate: (data) => (data.target === 'track' || data.target === 'clip')
+      && isString(data.ref)
+      && isString(data.from)
+      && isString(data.to),
+  },
   'track-flatten-cloud': {
     validate: (data) => isString(data.trackRef) && isString(data.freezeId) && Array.isArray(data.clips) && data.clips.every(isJsonObject) && isJsonObject(data.before),
   },

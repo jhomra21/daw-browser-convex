@@ -544,6 +544,16 @@
       }
     },
     {
+      "type": "name-change",
+      "projectId": "project:history-format",
+      "data": {
+        "target": "clip",
+        "ref": "clip-1",
+        "from": "Intro",
+        "to": "Hook"
+      }
+    },
+    {
       "type": "locator-change",
       "projectId": "project:history-format",
       "data": {
@@ -1087,6 +1097,16 @@
           "timeSec": 8,
           "name": "Verse"
         }
+      }
+    },
+    {
+      "type": "name-change",
+      "projectId": "project:history-format",
+      "data": {
+        "target": "clip",
+        "ref": "clip-1",
+        "from": "Intro",
+        "to": "Hook"
       }
     },
     {

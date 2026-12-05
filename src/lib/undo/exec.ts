@@ -32,6 +32,7 @@ import { applyAtomicClipSection } from './section-atomic'
 import { flushSharedOutboxOperation } from '~/lib/shared-outbox'
 import { readQueuedClipDeletionRecoveryIds } from '~/lib/shared-outbox-history'
 import { applyLocatorEntry } from './locator-entry'
+import { applyNameEntry } from './name-entry'
 import { applyMidiMappingEntry } from './midi-mapping-entry'
 import { applyTrackBounceCloudEntry, applyTrackFlattenCloudEntry, applyTrackFlattenEntry } from './track-flatten-entry'
 import { applyTrackFreezeEntry } from './track-freeze-entry'
@@ -956,6 +957,7 @@ const HISTORY_ENTRIES: HistoryEntryDefinitions = {
   'automation-envelope-change': { apply: applyAutomationEnvelopeEntry },
   'midi-mapping-change': { apply: applyMidiMappingEntry },
   'locator-change': { apply: applyLocatorEntry },
+  'name-change': { apply: applyNameEntry },
   'track-flatten': { apply: applyTrackFlattenEntry },
   'track-bounce': { apply: applyTrackFlattenEntry },
   'track-bounce-cloud': { apply: (entry, deps, direction) => applyTrackBounceCloudEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },

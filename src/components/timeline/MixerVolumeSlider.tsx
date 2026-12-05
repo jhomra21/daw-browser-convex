@@ -3,11 +3,13 @@ import {
   DEFAULT_MIXER_VOLUME,
   formatMixerVolumeDb,
   mixerSliderPositionToVolume,
+  mixerVolumeFromDb,
   mixerVolumeToSliderPosition,
   MIXER_VOLUME_SLIDER_STEP,
   normalizeMixerVolume,
 } from "@daw-browser/shared";
 import { useMidiMapMode } from "~/context/midi-map-mode";
+import { parseTypedValue, useTypedValueDraft } from "~/hooks/typed-value-draft";
 import { cn } from "~/lib/utils";
 
 type ActivePointer = {
@@ -40,6 +42,22 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
   const [keyboardStartValue, setKeyboardStartValue] = createSignal<
     number | undefined
   >();
+
+  const typedValue = useTypedValueDraft({
+    parse: (text) => parseTypedValue(text, { min: -60, max: 6, unit: "dB" }),
+    disabled: () => props.disabled || mapMode.active(),
+    onCommit: (decibels) => {
+      if (props.disabled || mapMode.active()) return;
+      const previousValue = normalizeMixerVolume(currentValue());
+      const value = mixerVolumeFromDb(decibels);
+
+      setActivePointer();
+      setKeyboardStartValue();
+      props.onSelect();
+      props.onPreview(value);
+      props.onCommit(value, previousValue);
+    },
+  });
 
   const currentValue = () =>
     activePointer()?.value ??
@@ -171,6 +189,10 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
             setKeyboardStartValue(normalizeMixerVolume(props.value));
           props.onPreview(value);
         }}
+        onKeyDown={(event) => {
+          typedValue.onKeyDown(event);
+        }}
+        onBlur={typedValue.onBlur}
         onChange={(event) => {
           event.stopPropagation();
           const startValue = keyboardStartValue();
@@ -205,13 +227,13 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
         ref={(el) => (slider = el)}
         title={props.title}
         aria-label={props.ariaLabel}
-        aria-valuetext={formatMixerVolumeDb(currentValue())}
+        aria-valuetext={typedValue.draft() ?? formatMixerVolumeDb(currentValue())}
       />
       <output
         class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs font-semibold tabular-nums text-black"
         aria-hidden="true"
       >
-        {formatMixerVolumeDb(currentValue())}
+        {typedValue.draft() ?? formatMixerVolumeDb(currentValue())}
       </output>
     </div>
   );

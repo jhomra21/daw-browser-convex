@@ -8,7 +8,7 @@ import {
 import type { ShortcutChord, ShortcutResolutionContext } from "~/lib/extensions";
 import { isMacDesktop } from "~/lib/runtime";
 
-// On desktop macOS the Edit menu owns bare Cmd+Z, Cmd+Shift+Z, Cmd+D and Cmd+E as key equivalents.
+// On desktop macOS the Edit menu owns Cmd+L, Cmd+Z, Cmd+Shift+Z, Cmd+D and Cmd+E as key equivalents.
 type KeyboardHandlers = {
   enabled: Accessor<boolean>;
   onSpace: () => void;
@@ -26,10 +26,12 @@ type KeyboardHandlers = {
   onGroupSelectedTracks: () => void;
   onUngroupSelectedTrack: () => void;
   onAddInstrumentTrack: () => void;
+  onInsertMidiClip?: () => void;
   onOpenExport: () => void;
   onFreezeTrack: () => void;
   onToggleFollow: () => void;
   onToggleLoop: () => void;
+  onLoopSelection?: () => void;
   onLocateStart: () => void;
   onLocateEnd: () => void;
   // The clip actions return false when no clip is selected, leaving the key to its default.
@@ -109,12 +111,14 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
     },
   },
   {
-    id: "toggle-loop",
+    id: "loop-selection",
     matches: (e) => mod(e) && !e.altKey && !e.shiftKey && keyIs(e, "l"),
     run: ({ e, handlers, menuOwnsCommandKey }) => {
       if (menuOwnsCommandKey) return;
       consume(e);
-      handlers.onToggleLoop();
+
+      if (handlers.onLoopSelection) handlers.onLoopSelection();
+      else handlers.onToggleLoop();
     },
   },
   {
@@ -183,6 +187,15 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
     run: ({ e, handlers }) => {
       consume(e);
       handlers.onAddInstrumentTrack();
+    },
+  },
+  {
+    id: "insert-midi-clip",
+    matches: (e) => mod(e) && e.shiftKey && !e.altKey && keyIs(e, "m"),
+    run: ({ e, path, handlers, menuOwnsCommandKey }) => {
+      if (path.some(isLocalTimelineKeyboardTarget) || menuOwnsCommandKey) return;
+      consume(e);
+      handlers.onInsertMidiClip?.();
     },
   },
   {

@@ -98,6 +98,8 @@ export const userCommands: Readonly<Record<DesktopApplicationMenuCommand, UserCo
   "toggle-midi-map-mode": (transport) => transport.midiMapMode.onToggle(),
   "toggle-metronome": (transport) => transport.timeline.onToggleMetronome(),
   "toggle-loop": (transport) => transport.timeline.onToggleLoop(),
+  "loop-selection": (transport) => transport.timeline.onLoopSelection?.(),
+  "insert-midi-clip": (transport) => transport.tracksMenu.onInsertMidiClip?.(),
   "toggle-grid": (transport) => transport.timeline.onToggleGrid(),
   "toggle-follow": (transport) => transport.timeline.onToggleFollow(),
   "toggle-mixer": (transport) => transport.timeline.onToggleMixer(),

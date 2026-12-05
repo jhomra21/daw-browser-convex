@@ -166,6 +166,24 @@ test("shows redo labels for each platform", () => {
   expect(otherShortcuts.find((shortcut) => shortcut.label === "Redo")?.keys).toBe("Ctrl + Y");
 });
 
+test("documents the loop selection shortcut", () => {
+  const shortcuts = timelineKeyboardShortcutsForPlatform(false);
+
+  expect(shortcuts).toContainEqual({
+    section: "Edit",
+    keys: "Ctrl/Cmd + L",
+    label: "Loop Selection",
+  });
+});
+
+test("documents the insert MIDI clip shortcut", () => {
+  expect(timelineKeyboardShortcutsForPlatform(false)).toContainEqual({
+    section: "Tracks",
+    keys: "Ctrl/Cmd + Shift + M",
+    label: "Insert MIDI Clip(s)",
+  });
+});
+
 test("Space and Shift+Space dispatch their transport shortcuts", () => {
   const previousElement = globalThis.Element;
   const previousHTMLElement = globalThis.HTMLElement;

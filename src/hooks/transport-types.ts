@@ -75,6 +75,7 @@ export type TransportControlsProps = {
     onChangeGridDenominator: (n: number) => void;
     loopEnabled: boolean;
     onToggleLoop: () => void;
+    onLoopSelection?: () => void;
     zoom: {
       onIn: () => void
       onOut: () => void
@@ -108,6 +109,7 @@ export type TransportControlsProps = {
     onAddReturnTrack: () => void | Promise<void>;
     onAddGroupTrack: () => void | Promise<void>;
     onAddInstrumentTrack: () => void | Promise<void>;
+    onInsertMidiClip?: () => void;
   };
   projectMenu: TimelineProjectMenuModel;
   browser: {

@@ -74,6 +74,8 @@ export const applicationMenuItemIds = {
   paste: "daw-menu-paste",
   selectAll: "daw-menu-select-all",
   split: "daw-menu-split",
+  loopSelection: "daw-menu-loop-selection",
+  insertMidiClip: "daw-menu-insert-midi-clip",
   duplicate: "daw-menu-duplicate",
   delete: "daw-menu-delete",
   keyboardShortcuts: "daw-menu-keyboard-shortcuts",
@@ -163,6 +165,8 @@ const menuCommands: Readonly<Record<DesktopApplicationMenuCommand, MenuCommandSp
   paste: { id: menuIds.paste, label: "Paste", enabled: (state) => state.canPaste },
   "select-all": { id: menuIds.selectAll, label: "Select All", enabled: (state) => state.canSelectAll },
   split: { id: menuIds.split, label: "Split", enabled: (state) => state.canSplitSelection },
+  "loop-selection": { id: menuIds.loopSelection, label: "Loop Selection" },
+  "insert-midi-clip": { id: menuIds.insertMidiClip, label: "Insert MIDI Clip(s)" },
   duplicate: { id: menuIds.duplicate, label: "Duplicate", enabled: (state) => state.canDuplicateSelection },
   delete: { id: menuIds.delete, label: "Delete", enabled: (state) => state.canDeleteSelection },
   "keyboard-shortcuts": { id: menuIds.keyboardShortcuts, label: "Keyboard Shortcuts" },
@@ -252,6 +256,7 @@ export const createApplicationMenuTemplate = (
       { ...commandItem("paste", sendCommand), ...menuShortcut("CmdOrCtrl+V", { macOwnsKey: true }) },
       { ...commandItem("select-all", sendCommand), ...menuShortcut("CmdOrCtrl+A", { macOwnsKey: true }) },
       separator(),
+      { ...commandItem("loop-selection", sendCommand), ...menuShortcut("CmdOrCtrl+L", { macOwnsKey: true }) },
       { ...commandItem("split", sendCommand), ...menuShortcut("CmdOrCtrl+E", { macOwnsKey: true }) },
       { ...commandItem("duplicate", sendCommand), ...menuShortcut("CmdOrCtrl+D", { macOwnsKey: true }) },
       { ...commandItem("delete", sendCommand), ...menuShortcut("Delete", { macOwnsKey: false }) },
@@ -273,7 +278,7 @@ export const createApplicationMenuTemplate = (
       },
       separator(),
       { ...commandItem("toggle-metronome", sendCommand), type: "checkbox" },
-      { ...commandItem("toggle-loop", sendCommand), type: "checkbox", ...menuShortcut("CmdOrCtrl+L", { macOwnsKey: true }) },
+      { ...commandItem("toggle-loop", sendCommand), type: "checkbox" },
       { ...commandItem("toggle-grid", sendCommand), type: "checkbox" },
       {
         ...commandItem("toggle-follow", sendCommand),
@@ -328,6 +333,8 @@ export const createApplicationMenuTemplate = (
       commandItem("add-return-track", sendCommand),
       commandItem("add-group-track", sendCommand),
       commandItem("add-instrument-track", sendCommand),
+      separator(),
+      { ...commandItem("insert-midi-clip", sendCommand), ...menuShortcut("CmdOrCtrl+Shift+M", { macOwnsKey: true }) },
     ],
   }
 

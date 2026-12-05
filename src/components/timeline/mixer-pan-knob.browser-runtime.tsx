@@ -116,4 +116,56 @@ for (const [pan, expected] of [[-1, '100L'], [-0.25, '25L'], [0, 'C'], [0.5, '50
   results['disabled-knob-says-so'] = knob?.getAttribute('aria-disabled') === 'true'
 }
 
+{
+  const { calls, knob, text } = mount(0)
+
+  knob?.focus()
+
+  for (const character of ['2', '5', 'R']) key(knob, 'keydown', character)
+  flush()
+  results['typed-pan-draft-is-visible'] = text() === '25R' && calls.commits.length === 0
+  key(knob, 'keydown', 'Enter')
+  flush()
+  results['typed-pan-commits-one-undo-entry'] = calls.commits.length === 1 && calls.commits[0]?.[0] === 0.25
+}
+
+{
+  const { calls, knob } = mount(0.25)
+
+  knob?.focus()
+
+  for (const character of ['9', '9', '9', 'L']) key(knob, 'keydown', character)
+  flush()
+  key(knob, 'keydown', 'Enter')
+  flush()
+  results['typed-pan-clamps-to-left-edge'] = calls.commits.length === 1 && calls.commits[0]?.[0] === -1
+
+  const discarded = mount(0.25)
+  discarded.knob?.focus()
+  key(discarded.knob, 'keydown', '9')
+  flush()
+  key(discarded.knob, 'keydown', 'Escape')
+  flush()
+  results['typed-pan-escape-discards'] = discarded.calls.commits.length === 0 && discarded.text() === '25R'
+}
+
+{
+  const center = mount(-0.25)
+  center.knob?.focus()
+  key(center.knob, 'keydown', 'C')
+  flush()
+  key(center.knob, 'keydown', 'Enter')
+  flush()
+  results['typed-pan-center'] = center.calls.commits.length === 1 && center.calls.commits[0]?.[0] === 0
+
+  const percent = mount(0)
+  percent.knob?.focus()
+
+  for (const character of ['-', '2', '5']) key(percent.knob, 'keydown', character)
+  flush()
+  key(percent.knob, 'keydown', 'Enter')
+  flush()
+  results['typed-pan-signed-percent'] = percent.calls.commits.length === 1 && percent.calls.commits[0]?.[0] === -0.25
+}
+
 Object.defineProperty(window, '__browserFixtureResults', { value: results })

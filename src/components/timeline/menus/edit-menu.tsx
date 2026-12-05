@@ -40,6 +40,13 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
         </MenubarItem>
         <MenubarItem
           class={nativeMenuItemClass}
+          onSelect={() => runUserCommand("loop-selection", toolbar())}
+        >
+          <span>Loop Selection</span>
+          <MenubarShortcut>Ctrl/Cmd + L</MenubarShortcut>
+        </MenubarItem>
+        <MenubarItem
+          class={nativeMenuItemClass}
           onSelect={edit().onDuplicateSelection}
         >
           <span>Duplicate</span>

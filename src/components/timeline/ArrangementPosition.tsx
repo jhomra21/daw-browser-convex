@@ -1,6 +1,7 @@
-import { For, createSignal, type Component } from "solid-js";
+import { For, type Component } from "solid-js";
 import type { TimeSignature } from "@daw-browser/timeline-core/types";
 import { useSteppedValueControl } from "~/hooks/useSteppedValueControl";
+import { useTypedValueDraft } from "~/hooks/typed-value-draft";
 import {
   arrangementPositionFields,
   parsePositionDraft,
@@ -23,7 +24,6 @@ const PositionFieldControl: Component<{
   timeSignature: TimeSignature;
   onLocate: (sec: number) => void;
 }> = (props) => {
-  const [draft, setDraft] = createSignal<string | null>(null);
   const value = () => arrangementPositionFields(props.playheadSec, props.bpm, props.timeSignature)[props.field];
 
   const control = useSteppedValueControl({
@@ -38,11 +38,10 @@ const PositionFieldControl: Component<{
       startValue + (startPosition.y - currentPosition.y) * (fine ? 0.05 : 0.25),
   });
 
-  const commitDraft = (text: string) => {
-    const parsed = parsePositionDraft(text);
-
-    if (parsed !== null) control.commitValue(parsed);
-  };
+  const typedValue = useTypedValueDraft({
+    parse: parsePositionDraft,
+    onCommit: control.commitValue,
+  });
 
   return (
     <span
@@ -58,32 +57,15 @@ const PositionFieldControl: Component<{
         control.onPointerDown(event);
       }}
       onKeyDown={(event) => {
-        if (event.metaKey || event.ctrlKey || event.altKey) return;
-
-        if (/^\d$/.test(event.key)) {
-          event.preventDefault();
-          setDraft((current) => (current ?? "") + event.key);
-        } else if (event.key === "Backspace" && draft() !== null) {
-          event.preventDefault();
-          setDraft((current) => current?.slice(0, -1) ?? null);
-        } else if (event.key === "Enter" && draft() !== null) {
-          event.preventDefault();
-          commitDraft(draft() ?? "");
-          setDraft(null);
-        } else if (event.key === "Escape" && draft() !== null) {
-          event.preventDefault();
-          setDraft(null);
-        } else {
-          control.handleKeyDown(event);
-        }
+        if (!typedValue.onKeyDown(event)) control.handleKeyDown(event);
       }}
       onKeyUp={control.handleKeyUp}
       onBlur={() => {
-        setDraft(null);
+        typedValue.onBlur();
         control.handleBlur();
       }}
     >
-      {draft() ?? control.visualValue()}
+      {typedValue.draft() ?? control.visualValue()}
     </span>
   );
 };

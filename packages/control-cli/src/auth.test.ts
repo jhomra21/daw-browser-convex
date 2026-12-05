@@ -163,6 +163,18 @@ describe("control OAuth primitives", () => {
     await successor.release()
   })
 
+  test("recovers a dead lock owner before the lock lifetime expires", async () => {
+    const store = await temporaryStore()
+    await store.write(expired)
+    await writeFile(`${store.path}.refresh.lock`, JSON.stringify({
+      owner: "dead",
+      pid: 999_999,
+      createdAt: Date.now(),
+    }), { mode: 0o600 })
+    const lock = await store.acquireRefreshLock(20)
+    await lock.release()
+  })
+
   test("later login persistence wins after refresh, cleanup, or logout lock holders", async () => {
     const store = await temporaryStore()
 

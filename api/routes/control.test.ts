@@ -637,6 +637,7 @@ test("maps invalid control upload media to validation and parser failures to int
 
       // The V2 snapshot of a project with no locators leaves the field out for clients built before locators.
       expect(body).toEqual(url.endsWith("/v2/projects/project-1/snapshot") ? { ...directResults[index], locators: undefined } : directResults[index])
+
       if (url.endsWith("/v2/projects/project-1/snapshot")) expect(body).not.toHaveProperty("locators")
     }
   })

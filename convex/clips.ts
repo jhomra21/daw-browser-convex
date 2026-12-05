@@ -10,7 +10,7 @@ import { requireAuthenticatedUserId } from './identity'
 import { isClipKindCompatibleWithTrack } from './trackRouting'
 import { getTrackWriteAccess } from './trackWrites'
 import { findSampleRow } from './sampleRows'
-import { audioWarpEqual, type ClipKind, buildClipAudioSourceFields, isJsonString, normalizeAudioSourceMetadataPatch, normalizeAudioWarp, normalizeClipColor, normalizeClipGain, normalizeClipStartSec, normalizeClipTimingPatch, normalizeLegacyMidiClip, normalizeMidiClip, sanitizeAudioSourceKind, type AudioSourceKind, type AudioWarpPayload, type LegacyMidiClip } from '@daw-browser/shared'
+import { audioWarpEqual, type ClipKind, buildClipAudioSourceFields, defaultSampleKeyFromAssetKey, defaultSampleUrl, isJsonString, normalizeAudioSourceMetadataPatch, normalizeAudioWarp, normalizeClipColor, normalizeClipGain, normalizeClipStartSec, normalizeClipTimingPatch, normalizeLegacyMidiClip, normalizeMidiClip, sanitizeAudioSourceKind, type AudioSourceKind, type AudioWarpPayload, type LegacyMidiClip } from '@daw-browser/shared'
 import { runSharedOperationOnce } from './sharedOperationResults'
 import { editProject, editProjectIf, withProjectEdit } from './projectRows'
 import {
@@ -774,11 +774,14 @@ const createOwnedClip = async (
     throw new Error('Audio clips require an asset key')
   }
 
-  const asset = clipKind === 'audio' && sourceMetadata.assetKey
+  // A built-in sample lives in the shared default catalog, not in the project's assets, so it has no row to be authoritative.
+  const defaultSampleKey = defaultSampleKeyFromAssetKey(sourceMetadata.assetKey)
+
+  const asset = clipKind === 'audio' && sourceMetadata.assetKey && !defaultSampleKey
     ? await findSampleRow(ctx, { projectId: item.projectId, assetKey: sourceMetadata.assetKey })
     : null
 
-  if (clipKind === 'audio' && sourceMetadata.assetKey && !asset) {
+  if (clipKind === 'audio' && sourceMetadata.assetKey && !defaultSampleKey && !asset) {
     throw new Error('Audio clips require an authoritative project asset')
   }
 
@@ -805,6 +808,7 @@ const createOwnedClip = async (
   const clipPatch = buildClipCreatePatch(item, canonicalMetadata)
 
   if (asset) clipPatch.sampleUrl = `/api/samples/${encodeURIComponent(item.projectId)}/${encodeURIComponent(asset.assetKey)}`
+  else if (defaultSampleKey) clipPatch.sampleUrl = defaultSampleUrl(defaultSampleKey)
 
   if (clipKind === 'midi' && clipPatch.midi) {
     return (await createMidiClipRow(ctx, {

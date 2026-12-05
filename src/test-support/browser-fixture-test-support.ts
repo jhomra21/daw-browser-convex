@@ -13,6 +13,7 @@ export const runBrowserFixture = async (runtime: URL, options: Omit<FixtureOptio
 
 type FixtureOptions = {
   screenshot?: string
+  interact?: (browser: (...args: string[]) => Promise<string>) => Promise<void>
   // Element screenshots taken once the results are published: output path -> CSS selector of the element to capture.
   screenshots?: Record<string, string>
   // A wider or taller page than the browser's default, for a fixture whose panels are wider than it.
@@ -96,7 +97,11 @@ const runFixture = async (runtime: URL, options: FixtureOptions) => {
     }
 
     if (options.viewport) await browser('set', 'viewport', String(options.viewport.width), String(options.viewport.height))
-    await browser('wait', '--fn', '!!window.__browserFixtureResults || !!window.__browserFixtureError')
+    await browser('wait', '--fn', options.interact
+      ? '!!window.__browserFixtureReady || !!window.__browserFixtureError'
+      : '!!window.__browserFixtureResults || !!window.__browserFixtureError')
+
+    await options.interact?.(browser)
 
     if (options.screenshot) await browser('screenshot', options.screenshot)
 

@@ -184,6 +184,8 @@ test("a send written with a tap stores it, and a tap outside the three is refuse
   ]);
 
   await expect(client.mutation(api.tracks.serverSetSendAmount, {
-    trackId: String(world.source), targetId: String(world.returnA), amount: 0.5, tap: "loud",
+    trackId: String(world.source), targetId: String(world.returnA), amount: 0.5,
+    // @ts-expect-error a tap outside the three is the point of this check
+    tap: "loud",
   })).rejects.toThrow();
 });

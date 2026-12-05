@@ -781,7 +781,10 @@ describe('clips.split review fixes', () => {
 
 describe('per-send writer', () => {
   test('carries an optional tap and rejects an unknown one', () => {
-    const send = (tap?: JsonValue) => parseSharedTimelineOperation({ kind: 'tracks.setSendAmount', payload: { trackId: 't', targetId: 'r', amount: 0.5, tap } })
+    const send = (tap?: string) => parseSharedTimelineOperation({
+      kind: 'tracks.setSendAmount',
+      payload: tap === undefined ? { trackId: 't', targetId: 'r', amount: 0.5 } : { trackId: 't', targetId: 'r', amount: 0.5, tap },
+    })
 
     expect(send('pre-fx')).toEqual({ kind: 'tracks.setSendAmount', payload: { trackId: 't', targetId: 'r', amount: 0.5, tap: 'pre-fx' } })
     expect(send()).toMatchObject({ payload: { amount: 0.5 } })

@@ -7,27 +7,19 @@ import { createTimelineTrackWriteAdapter } from '~/lib/timeline-track-write-adap
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import type { LocalMixPatch } from '~/lib/timeline-storage'
 import { type PendingTrackMixState, pruneMapToKeys } from '~/lib/timeline-mixer-pending'
-import { buildTrackBooleanHistoryEntry, buildTrackPanHistoryEntry, buildTrackRoutingHistoryEntry, buildTrackVolumeHistoryEntry } from '~/lib/undo/builders'
-import { normalizeTrackRouting } from '@daw-browser/timeline-core/track-routing'
-import { isTrackRoutingEqual, type SendChange } from '~/lib/track-routing-state'
-import { RECORDING_TARGET_LOCKED_BADGE } from '~/lib/track-recording-target'
-import type { Track, TrackSend } from '@daw-browser/timeline-core/types'
+import { buildTrackBooleanHistoryEntry, buildTrackPanHistoryEntry, buildTrackVolumeHistoryEntry } from '~/lib/undo/builders'
+import type { Track } from '@daw-browser/timeline-core/types'
 import {
   createTimelineMixerControllerMap as createControllerMap,
-  type LocalTrackRouting,
   type PendingLocalTrackMixHistory,
   type PendingTrackMixWriteAt,
   type UseTimelineMixerControllerOptions,
   type UseTimelineMixerControllerReturn,
 } from './timeline-mixer-controller-types'
 import { createTimelineMixerPendingViews } from './timeline-mixer-pending-views'
-import { markOwnRouting, type OwnRouting, settlePendingRouting } from './timeline-mixer-pending-sends'
 import { createPendingTrackMixOps, readMixIssuedAt } from './timeline-mixer-pending-mix'
-import { readTrackMixSnapshot, readTrackPanSnapshot, readTrackRoutingSnapshot } from './timeline-mixer-controller-state'
-
-type SendGesture = { from: LocalTrackRouting; targetId: Track['id']; tap: TrackSend['tap'] }
-
-const sendTimerKey = (trackId: Track['id'], targetId: Track['id']) => `${trackId}\u0000${targetId}`
+import { createTimelineMixerRouting } from './timeline-mixer-routing'
+import { deleteMissingKeys, readTrackMixSnapshot, readTrackPanSnapshot } from './timeline-mixer-controller-state'
 
 // The controller reads its own pending writes in the same call (snapshots, equality checks), so each map is a plain
 // variable it owns; the signal only publishes the map to the memos and effects that derive from it.
@@ -36,25 +28,16 @@ export function useTimelineMixerController(
 ): UseTimelineMixerControllerReturn {
   const sharedVolumes = createControllerMap<number>()
   const sharedPans = createControllerMap<number>()
-  const sharedRouting = createControllerMap<LocalTrackRouting>()
   const sharedMix = createControllerMap<PendingTrackMixState>()
   const mixWriteAts = createControllerMap<PendingTrackMixWriteAt>()
   const volumeTimers = new Map<Track['id'], ScheduledTrackWrite>()
   const panTimers = new Map<Track['id'], ScheduledTrackWrite>()
-  const routingTimers = new Map<Track['id'], ScheduledTrackWrite>()
-  const sendTimers = new Map<string, ScheduledTrackWrite>()
   const mixTimers = new Map<Track['id'], ScheduledTrackWrite>()
-  const pendingLocalRoutingHistoryFrom = new Map<Track['id'], LocalTrackRouting>()
-  const pendingLocalRoutingHistoryVersion = new Map<Track['id'], number>()
   const pendingLocalVolumeHistoryFrom = new Map<Track['id'], number>()
   const pendingLocalVolumeHistoryVersion = new Map<Track['id'], number>()
   const pendingLocalPanHistoryFrom = new Map<Track['id'], number>()
   const pendingLocalPanHistoryVersion = new Map<Track['id'], number>()
   const pendingTrackPanFrom = new Map<Track['id'], number>()
-  // What a send gesture started from: previews overwrite the pending routing, so the commit reads the routing and the
-  // send's tap here (a send dragged to 0 leaves the routing, and its tap with it).
-  const pendingSendGesture = new Map<Track['id'], SendGesture>()
-  const pendingOwnRouting = new Map<Track['id'], OwnRouting>()
   const pendingLocalMixHistory = new Map<Track['id'], PendingLocalTrackMixHistory>()
   const trackIndex = createMemo(() => createTimelineTrackIndex(options.tracks()))
   // A local project's writes land later through its write queue, so history is pushed after the write and coalesced per
@@ -80,15 +63,6 @@ export function useTimelineMixerController(
   })
 
   const getTrack = (trackId: Track['id']) => trackIndex().trackById.get(trackId)
-
-  const getTrackRoutingSnapshot = (trackId: Track['id']): LocalTrackRouting => {
-    return readTrackRoutingSnapshot({
-      trackId,
-      track: getTrack(trackId),
-      local: options.localMix.byTrackId()[trackId],
-      pending: sharedRouting.current(),
-    })
-  }
 
   const resolveTrackMixSnapshot = (trackId: Track['id']) => {
     return readTrackMixSnapshot({
@@ -128,8 +102,8 @@ export function useTimelineMixerController(
   const flushAllTimers = async () => {
     await writeQueue.flushTimers(volumeTimers)
     await writeQueue.flushTimers(panTimers)
-    await writeQueue.flushTimers(routingTimers)
-    await writeQueue.flushTimers(sendTimers)
+
+    for (const timers of routing.timers) await writeQueue.flushTimers(timers)
     await writeQueue.flushTimers(mixTimers)
   }
 
@@ -156,204 +130,9 @@ export function useTimelineMixerController(
     }), afterWrite)
   }
 
-  const pruneLocalHistoryMap = <T,>(map: Map<Track['id'], T>, trackIds: Set<Track['id']>) => {
-    for (const [trackId] of map) {
-      if (!trackIds.has(trackId)) map.delete(trackId)
-    }
-  }
+  const routing = createTimelineMixerRouting({ options, getTrack, trackIndex, isLocalProject, writeQueue, scheduleProjectTrackWrite })
 
   const { updatePendingTrackMix, clearPendingTrackMixField, markTrackMixWriteAt, clearTrackMixWriteAt } = createPendingTrackMixOps(sharedMix, mixWriteAts)
-
-  const persistLocalTrackRouting = (trackId: Track['id'], routing: LocalTrackRouting) => {
-    const localRoutingPatch: LocalMixPatch = {
-      sends: routing.sends,
-      outputTargetId: routing.outputTargetId ?? null,
-    }
-
-    options.localMix.persist(trackId, localRoutingPatch)
-  }
-
-  // Shows a routing while its write is pending, leaving the writes already scheduled for the track alone.
-  const stagePendingRouting = (trackId: Track['id'], next: LocalTrackRouting) => {
-    const track = getTrack(trackId)
-
-    if (!track) return undefined
-    const normalized = normalizeTrackRouting(track, next, options.tracks())
-
-    const shown = getTrackRoutingSnapshot(trackId)
-    pendingOwnRouting.set(trackId, markOwnRouting(pendingOwnRouting.get(trackId), shown, normalized))
-
-    if (isTrackRoutingEqual(shown, normalized)) return normalized
-
-    sharedRouting.update((current) => new Map(current).set(trackId, normalized))
-
-    return normalized
-  }
-
-  const applyTrackRouting = (trackId: Track['id'], next: LocalTrackRouting, persistLocal = true) => {
-    writeQueue.clearScheduledWrite(routingTimers, trackId)
-    const normalized = stagePendingRouting(trackId, next)
-
-    if (normalized && persistLocal && !options.canWriteTrack(trackId)) persistLocalTrackRouting(trackId, normalized)
-  }
-
-  const clearSendTimers = (trackId: Track['id']) => {
-    for (const key of sendTimers.keys()) {
-      if (key.startsWith(`${trackId}\u0000`)) writeQueue.clearScheduledWrite(sendTimers, key)
-    }
-  }
-
-  // A cloud send has its own timer, so committing one send within the debounce of another does not replace its write.
-  // A local project has one writer, so its track keeps the single routing timer and the latest snapshot wins.
-  const persistTrackRouting = (
-    trackId: Track['id'],
-    routing: LocalTrackRouting,
-    afterWrite?: () => void,
-    send?: SendChange,
-  ) => {
-    const perSend = send && !isLocalProject()
-    const timers = perSend ? sendTimers : routingTimers
-    const timerKey = perSend ? sendTimerKey(trackId, send.targetId) : trackId
-
-    scheduleProjectTrackWrite(timers, timerKey, (trackWrites) =>
-      (perSend ? trackWrites.setSendAmount(trackId, send.targetId, send.amount, send.tap) : trackWrites.setRouting(trackId, routing)).catch((error) => {
-        sharedRouting.update((current) => {
-          const pending = current.get(trackId)
-
-          if (!pending || !isTrackRoutingEqual(pending, routing)) return current
-          const nextRouting = new Map(current)
-          nextRouting.delete(trackId)
-          pendingOwnRouting.delete(trackId)
-
-          return nextRouting
-        })
-        throw error
-      }),
-      afterWrite,
-    )
-  }
-
-  const setTrackRouting = (trackId: Track['id'], next: LocalTrackRouting, send?: SendChange) => {
-    const projectId = options.projectId()
-    const track = getTrack(trackId)
-
-    if (!track || !options.canWriteTrack(trackId)) return
-
-    const previous = pendingSendGesture.get(trackId)?.from ?? getTrackRoutingSnapshot(trackId)
-    pendingSendGesture.delete(trackId)
-    const normalized = normalizeTrackRouting(track, next, options.tracks())
-
-    if (isTrackRoutingEqual(previous, normalized)) return
-
-    const refusal = options.recordingTargetLock?.refuseChange([{
-      trackId, outputTargetId: normalized.outputTargetId, sends: normalized.sends,
-    }])
-
-    if (refusal) {
-      options.notify?.(RECORDING_TARGET_LOCKED_BADGE, refusal)
-
-      return
-    }
-
-    stagePendingRouting(trackId, normalized)
-    const localProject = isLocalProject()
-    // Output changes within the debounce are one undo step; each send gesture is its own.
-    const coalesce = localProject && !send
-    const from = coalesce ? (pendingLocalRoutingHistoryFrom.get(trackId) ?? previous) : previous
-    let historyVersion = 0
-
-    if (coalesce && !pendingLocalRoutingHistoryFrom.has(trackId)) {
-      pendingLocalRoutingHistoryFrom.set(trackId, previous)
-    }
-
-    if (coalesce) {
-      historyVersion = (pendingLocalRoutingHistoryVersion.get(trackId) ?? 0) + 1
-      pendingLocalRoutingHistoryVersion.set(trackId, historyVersion)
-    }
-
-    const pushHistory = () => {
-      if (coalesce) {
-        if (pendingLocalRoutingHistoryVersion.get(trackId) !== historyVersion) return
-        pendingLocalRoutingHistoryFrom.delete(trackId)
-        pendingLocalRoutingHistoryVersion.delete(trackId)
-      }
-
-      if (!projectId || isTrackRoutingEqual(from, normalized)) return
-
-      const entry = buildTrackRoutingHistoryEntry({
-        projectId,
-        track,
-        tracks: options.tracks(),
-        from,
-        to: normalized,
-      })
-
-      if (send) options.pushHistory(entry)
-      else options.pushHistory(entry, `track:routing:${trackId}`, 400)
-    }
-
-    // A local history entry follows its write. The write replaces the track's one routing write, so it also pushes the
-    // entries of the writes it replaced.
-    const replaced = localProject ? routingTimers.get(trackId)?.afterWrite : undefined
-    const afterWrite = localProject ? () => { replaced?.(); pushHistory() } : undefined
-
-    persistTrackRouting(trackId, normalized, afterWrite, send)
-
-    if (!localProject) pushHistory()
-  }
-
-  const routingWithSend = (trackId: Track['id'], send: SendChange): LocalTrackRouting => {
-    const current = getTrackRoutingSnapshot(trackId)
-
-    return { ...current, sends: [...current.sends.filter((entry) => entry.targetId !== send.targetId), send] }
-  }
-
-  const routingWithSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number): LocalTrackRouting => {
-    const gesture = pendingSendGesture.get(trackId)
-    const tap = gesture?.targetId === targetId ? gesture.tap : getTrackRoutingSnapshot(trackId).sends.find((send) => send.targetId === targetId)?.tap
-
-    return routingWithSend(trackId, { targetId, amount, tap })
-  }
-
-  // An undo shows its one send over the routing as it is now, keeping a collaborator's change to the others.
-  const applyTrackSend = (trackId: Track['id'], send: SendChange) => {
-    stagePendingRouting(trackId, routingWithSend(trackId, send))
-  }
-
-  const previewTrackSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number) => {
-    if (!getTrack(trackId) || !options.canWriteTrack(trackId)) return
-
-    if (pendingSendGesture.get(trackId)?.targetId !== targetId) {
-      const from = getTrackRoutingSnapshot(trackId)
-
-      pendingSendGesture.set(trackId, {
-        from,
-        targetId,
-        tap: from.sends.find((send) => send.targetId === targetId)?.tap,
-      })
-    }
-
-    stagePendingRouting(trackId, routingWithSendAmount(trackId, targetId, amount))
-  }
-
-  const cancelTrackSendAmount = (trackId: Track['id']) => {
-    const gesture = pendingSendGesture.get(trackId)
-    pendingSendGesture.delete(trackId)
-
-    if (!gesture) return
-    stagePendingRouting(trackId, gesture.from)
-  }
-
-  // The cloud patches this one send, so a collaborator's change to another send of the track is kept.
-  const updateTrackSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number) => {
-    const next = routingWithSendAmount(trackId, targetId, amount)
-    setTrackRouting(trackId, next, { targetId, amount, tap: next.sends.find((send) => send.targetId === targetId)?.tap })
-  }
-
-  const updateTrackOutputTargetId = (trackId: Track['id'], outputTargetId?: Track['id']) => {
-    const current = getTrackRoutingSnapshot(trackId)
-    setTrackRouting(trackId, { ...current, outputTargetId })
-  }
 
   const applyTrackVolume = (
     trackId: Track['id'],
@@ -770,20 +549,17 @@ export function useTimelineMixerController(
       .catch(() => undefined)
       .finally(() => {
         if (options.projectId() !== projectId) return
-        pendingLocalRoutingHistoryFrom.clear()
-        pendingLocalRoutingHistoryVersion.clear()
+        routing.clearHistory()
         pendingLocalVolumeHistoryFrom.clear()
         pendingLocalVolumeHistoryVersion.clear()
         pendingLocalPanHistoryFrom.clear()
         pendingLocalPanHistoryVersion.clear()
         pendingTrackPanFrom.clear()
         pendingLocalMixHistory.clear()
-        pendingSendGesture.clear()
-        pendingOwnRouting.clear()
       })
     sharedVolumes.set(new Map())
     sharedPans.set(new Map())
-    sharedRouting.set(new Map())
+    routing.clearPending()
     sharedMix.set(new Map())
     mixWriteAts.set(new Map())
   }))
@@ -793,18 +569,14 @@ export function useTimelineMixerController(
     (trackIds) => {
       sharedVolumes.update((current) => pruneMapToKeys(current, trackIds))
       sharedPans.update((current) => pruneMapToKeys(current, trackIds))
-      sharedRouting.update((current) => pruneMapToKeys(current, trackIds))
+      routing.prune(trackIds)
       sharedMix.update((current) => pruneMapToKeys(current, trackIds))
-      pruneLocalHistoryMap(pendingLocalRoutingHistoryFrom, trackIds)
-      pruneLocalHistoryMap(pendingLocalRoutingHistoryVersion, trackIds)
-      pruneLocalHistoryMap(pendingLocalVolumeHistoryFrom, trackIds)
-      pruneLocalHistoryMap(pendingLocalVolumeHistoryVersion, trackIds)
-      pruneLocalHistoryMap(pendingLocalPanHistoryFrom, trackIds)
-      pruneLocalHistoryMap(pendingLocalPanHistoryVersion, trackIds)
-      pruneLocalHistoryMap(pendingTrackPanFrom, trackIds)
-      pruneLocalHistoryMap(pendingLocalMixHistory, trackIds)
-      pruneLocalHistoryMap(pendingSendGesture, trackIds)
-      pruneLocalHistoryMap(pendingOwnRouting, trackIds)
+      deleteMissingKeys(pendingLocalVolumeHistoryFrom, trackIds)
+      deleteMissingKeys(pendingLocalVolumeHistoryVersion, trackIds)
+      deleteMissingKeys(pendingLocalPanHistoryFrom, trackIds)
+      deleteMissingKeys(pendingLocalPanHistoryVersion, trackIds)
+      deleteMissingKeys(pendingTrackPanFrom, trackIds)
+      deleteMissingKeys(pendingLocalMixHistory, trackIds)
     },
   )
 
@@ -880,37 +652,6 @@ export function useTimelineMixerController(
     })
   })
 
-  createEffect(() => ({ serverState: options.serverTrackState(), routingTracks: options.tracks(), index: trackIndex() }), ({ serverState, routingTracks, index }) => {
-    if (!serverState) return
-    sharedRouting.update((current) => {
-      let next: Map<Track['id'], LocalTrackRouting> | null = null
-
-      for (const [trackId, routing] of current) {
-        const normalized = normalizeTrackRouting(index.trackById.get(trackId), routing, routingTracks)
-        const serverValue = serverState.serverRouting.get(trackId)
-
-        if (!serverValue) continue
-
-        const own = pendingOwnRouting.get(trackId)
-        const settled = own && settlePendingRouting(normalized, serverValue, own)
-
-        if (own && settled) {
-          pendingOwnRouting.set(trackId, settled.own)
-          next ??= new Map(current)
-          next.set(trackId, normalizeTrackRouting(index.trackById.get(trackId), settled.routing, routingTracks))
-          continue
-        }
-
-        if (!own && !isTrackRoutingEqual(serverValue, normalized)) continue
-        pendingOwnRouting.delete(trackId)
-        next ??= new Map(current)
-        next.delete(trackId)
-      }
-
-      return next ?? current
-    })
-  })
-
   createEffect(options.serverTrackState, (serverState) => {
     if (!serverState) return
     sharedMix.update((current) => {
@@ -956,7 +697,7 @@ export function useTimelineMixerController(
     tracks: options.tracks,
     sharedVolumes: sharedVolumes.signal,
     sharedPans: sharedPans.signal,
-    sharedRouting: sharedRouting.signal,
+    sharedRouting: routing.pending,
     sharedMix: sharedMix.signal,
   })
 
@@ -977,25 +718,21 @@ export function useTimelineMixerController(
       pendingLocalPanHistoryFrom.delete(trackId)
       pendingLocalPanHistoryVersion.delete(trackId)
     },
-    cancelTrackRoutingWrite: (trackId, sendTargetId) => {
-      if (sendTargetId) return writeQueue.clearScheduledWrite(sendTimers, sendTimerKey(trackId, sendTargetId))
-      writeQueue.clearScheduledWrite(routingTimers, trackId)
-      clearSendTimers(trackId)
-    },
+    cancelTrackRoutingWrite: routing.cancelWrite,
     cancelTrackMixWrite: (trackId) => writeQueue.clearScheduledWrite(mixTimers, trackId),
     applyTrackVolume,
     applyTrackPan,
     applyTrackMixState,
     applyConfirmedTrackMixState,
-    applyTrackRouting,
-    applyTrackSend,
+    applyTrackRouting: routing.applyTrackRouting,
+    applyTrackSend: routing.applyTrackSend,
     setTrackVolume,
     setTrackPan,
     handleToggleTrackMute,
     handleToggleTrackSolo,
-    previewTrackSendAmount,
-    cancelTrackSendAmount,
-    updateTrackSendAmount,
-    updateTrackOutputTargetId,
+    previewTrackSendAmount: routing.previewTrackSendAmount,
+    cancelTrackSendAmount: routing.cancelTrackSendAmount,
+    updateTrackSendAmount: routing.updateTrackSendAmount,
+    updateTrackOutputTargetId: routing.updateTrackOutputTargetId,
   }
 }

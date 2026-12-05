@@ -40,7 +40,7 @@ const open = async () => {
 
   if (!source || !returnA || !returnB) throw new Error('Expected cloud tracks.')
 
-  const roles = { [source]: 'track', [returnA]: 'return', [returnB]: 'return' } as const
+  const roles = new Map<string, 'track' | 'return'>([[source, 'track'], [returnA, 'return'], [returnB, 'return']])
   const client = Object.assign(Object.create(convexClient), { mutation: user.mutation.bind(user) })
   const noop = () => {}
   const cancelled: Array<[string, string | undefined]> = []
@@ -65,7 +65,7 @@ const open = async () => {
     const present = current.tracks ?? [source, returnA, returnB]
 
     const tracks: Track[] = present.map((id) => ({
-      id, historyRef: id, name: id, volume: 0.8, clips: [], channelRole: roles[id as keyof typeof roles],
+      id, historyRef: id, name: id, volume: 0.8, clips: [], channelRole: roles.get(id),
       sends: id === source ? current.sends : undefined,
     }))
 
@@ -117,9 +117,9 @@ test('undoing and redoing a send writes only that send', async () => {
   const now = [{ targetId: returnA, amount: 0.9 }, { targetId: returnB, amount: 0.7 }]
 
   await world.run(entry, 'undo', { sends: now })
-  expect(await world.readSends()).toEqual([{ targetId: returnA, amount: 0.5 }, { targetId: returnB, amount: 0.7 }])
+  expect(await world.readSends()).toEqual([{ targetId: returnA, amount: 0.5, tap: undefined }, { targetId: returnB, amount: 0.7, tap: undefined }])
   await world.run(entry, 'redo', { sends: now })
-  expect(await world.readSends()).toEqual([{ targetId: returnA, amount: 0.9 }, { targetId: returnB, amount: 0.7 }])
+  expect(await world.readSends()).toEqual([{ targetId: returnA, amount: 0.9, tap: undefined }, { targetId: returnB, amount: 0.7, tap: undefined }])
 })
 
 test('undoing a send cancels only that send write and applies only that send', async () => {

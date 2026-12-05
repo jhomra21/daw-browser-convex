@@ -26,9 +26,9 @@ const seed = async () => {
     await ctx.db.insert("mixerChannels", { projectId, trackId, volume: 0.8, channelRole: "track", sends: [] });
     await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, trackId });
     await ctx.db.insert("ownerships", { projectId, ownerUserId: viewer, role: "viewer" });
-    const clipA = await ctx.db.insert("clips", { projectId, trackId, startSec: 2, duration: 2, midi });
+    const clipA = await ctx.db.insert("clips", { projectId, trackId, startSec: 2, duration: 2, midi, name: "Take", color: "#123456" });
     await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId: clipA });
-    const clipB = await ctx.db.insert("clips", { projectId, trackId, startSec: 6, duration: 2, midi });
+    const clipB = await ctx.db.insert("clips", { projectId, trackId, startSec: 6, duration: 2, midi, name: "Take", color: "#123456" });
     await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId: clipB });
 
     return { trackId, clipA, clipB };
@@ -43,7 +43,7 @@ const clipRows = (t: Awaited<ReturnType<typeof seed>>["t"]) => t.run(async (ctx)
 ));
 
 const source = (clipId: string, startSec: number, duration: number, planned = midi) => ({
-  clipId, startSec, duration, midiDigest: hashMidiClipSyncV1(planned),
+  clipId, startSec, duration, midiDigest: hashMidiClipSyncV1(planned), name: "Take", color: "#123456",
 });
 
 const args = (world: Awaited<ReturnType<typeof seed>>, operationId = "consolidate-1") => ({
@@ -123,6 +123,8 @@ for (const [name, patch] of [
   ["moved", { startSec: 6.5 }],
   ["resized", { duration: 3 }],
   ["re-offset", { midiOffsetBeats: 1 }],
+  ["renamed", { name: "Renamed" }],
+  ["recolored", { color: "#ff0000" }],
 ] as const) {
   test(`a source ${name} since the plan is a revision conflict that keeps every clip`, async () => {
     const world = await seed();
@@ -151,4 +153,25 @@ test("a merged clip that is not MIDI is refused", async () => {
 
   await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, { ...base, consolidations: [{ ...base.consolidations[0]!, creates: [audio] }] })).rejects.toThrow(consolidateRefusals.notMidi);
   expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 2], [6, 2]]);
+});
+
+test("sources that overlap once trimmed to the merged clip are refused and every clip is kept", async () => {
+  const world = await seed();
+  await world.t.run((ctx) => ctx.db.patch(world.clipB, { startSec: 3 }));
+  const base = args(world);
+  const overlapping = { ...base, consolidations: [{ ...base.consolidations[0]!, sources: [source(String(world.clipA), 2, 2), source(String(world.clipB), 3, 2)] }] };
+
+  await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, overlapping)).rejects.toThrow(consolidateRefusals.overlap);
+  expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 2], [3, 2]]);
+});
+
+test("sources that overlap only outside the merged clip bounds are merged", async () => {
+  const world = await seed();
+  await world.t.run((ctx) => ctx.db.patch(world.clipB, { startSec: 3 }));
+  const base = args(world);
+  const create = { ...base.consolidations[0]!.creates[0]!, startSec: 4, duration: 1 };
+  const trimmed = { ...base, consolidations: [{ creates: [create], sources: [source(String(world.clipA), 2, 2), source(String(world.clipB), 3, 2)] }] };
+
+  await world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, trimmed);
+  expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[4, 1]]);
 });

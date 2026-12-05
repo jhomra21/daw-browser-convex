@@ -815,6 +815,9 @@ describe('clips.consolidate', () => {
     expect(parse([{ clipId: 'clip-1', duration: 2, midiDigest: 'digest' }])).toBeNull()
     expect(parse([{ ...source('clip-1'), midiOffsetBeats: 'x' }])).toBeNull()
     expect(parse([{ ...source('clip-1'), midiOffsetBeats: 1 }])).not.toBeNull()
+    expect(parse([{ ...source('clip-1'), name: 1 }])).toBeNull()
+    expect(parse([{ ...source('clip-1'), color: 1 }])).toBeNull()
+    expect(parse([{ ...source('clip-1'), name: 'Take', color: '#123456' }])).toMatchObject({ payload: { consolidations: [{ sources: [{ name: 'Take', color: '#123456' }] }] } })
   })
 
   test('rejects a consolidate without an operation id, without anything to remove or create, or with a malformed create', () => {

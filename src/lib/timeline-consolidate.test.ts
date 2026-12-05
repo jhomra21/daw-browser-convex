@@ -121,3 +121,11 @@ test('a merge that would hold more than 500 events is refused with a reason', ()
 
   expect(plan([keys], ['a', 'b']).reason).toBe('The merged clip would hold more than 500 MIDI events')
 })
+
+test('overlapping clips refuse the command with a reason, a time range that trims the overlap away does not', () => {
+  const keys = track('t1', [midiClip('a', 0, 3), midiClip('b', 2, 4)])
+
+  expect(plan([keys], ['a', 'b'])).toEqual({ plan: [], reason: 'Clips overlap; move them apart before consolidating' })
+  expect(plan([keys], [], { startSec: 3, endSec: 6, trackIds: ['t1'], primaryTrackId: 't1' }).reason).toBeUndefined()
+  expect(plan([keys], [], { startSec: 1, endSec: 6, trackIds: ['t1'], primaryTrackId: 't1' }).reason).toBe('Clips overlap; move them apart before consolidating')
+})

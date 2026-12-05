@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { MidiClip } from '@daw-browser/shared'
-import { consolidateMidiClips } from './consolidate-midi'
+import { consolidateMidiClips, consolidateOverlaps, consolidateRefusal, consolidateRefusals } from './consolidate-midi'
 
 // 120 bpm: one beat is 0.5 s.
 const BPM = 120
@@ -144,5 +144,24 @@ describe('consolidateMidiClips', () => {
   test('returns null when no clip has any length inside the range', () => {
     expect(consolidateMidiClips({ bpm: BPM, range: { startSec: 10, endSec: 12 }, clips: [source(0, 2, {})] })).toBeNull()
     expect(consolidateMidiClips({ bpm: BPM, clips: [] })).toBeNull()
+  })
+})
+
+describe('consolidateOverlaps', () => {
+  test('clips that touch or leave a gap do not overlap, clips that share time do', () => {
+    expect(consolidateOverlaps([source(0, 2, {}), source(2, 2, {})])).toBe(false)
+    expect(consolidateOverlaps([source(0, 2, {}), source(5, 2, {})])).toBe(false)
+    expect(consolidateOverlaps([source(0, 3, {}), source(2, 2, {})])).toBe(true)
+    expect(consolidateOverlaps([source(0, 8, {}), source(2, 2, {})])).toBe(true)
+  })
+
+  test('only the part inside the time range counts', () => {
+    expect(consolidateOverlaps([source(0, 3, {}), source(2, 4, {})], { startSec: 3, endSec: 6 })).toBe(false)
+    expect(consolidateOverlaps([source(0, 3, {}), source(2, 4, {})], { startSec: 1, endSec: 6 })).toBe(true)
+  })
+
+  test('the refusal names the overlap', () => {
+    expect(consolidateRefusal({ bpm: BPM, clips: [source(0, 3, {}), source(2, 2, {})] })).toBe(consolidateRefusals.overlap)
+    expect(consolidateRefusals.overlap).toBe('Clips overlap; move them apart before consolidating')
   })
 })

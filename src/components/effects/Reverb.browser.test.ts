@@ -39,6 +39,8 @@ test('the Reverb panel fits the 300 px device, reads every control, gates Flat a
     'the-sections-read-their-values',
     'the-smooth-chooser-writes-smooth',
     'the-toggles-and-choosers-read-their-state',
+    'typed-device-knob-escape-keeps-focus',
+    'typed-device-knob-keeps-focus-for-the-next-arrow',
   ])
   expect(Object.entries(results).filter(([, passed]) => !passed)).toEqual([])
 }, 90_000)

@@ -241,6 +241,7 @@ export default function Knob(props: KnobProps) {
         }}
         onPointerDown={(event) => {
           if (props.disabled) return
+          event.currentTarget.focus({ preventScroll: true })
           props.onAutomationSelect?.()
 
           if (mapAssignable()) return mapMode.setAnchor(event.currentTarget)

@@ -83,6 +83,28 @@ const run = async () => {
   scenarios['every-control-has-an-accessible-name'] = [...host.querySelectorAll<HTMLElement>('button, [role="slider"]')]
     .every((element) => (element.getAttribute('aria-label') ?? element.textContent ?? '').trim() !== '')
 
+  // Typed entry keeps the same device knob focused for the next keyboard step; Escape discards without blurring it.
+  const preDelayKnob = slider('Predelay')
+  preDelayKnob?.focus()
+  key(preDelayKnob, '2')
+  key(preDelayKnob, '5')
+  await settle()
+  key(preDelayKnob, 'Enter')
+  await settle()
+  const committedKnob = preDelayKnob?.isConnected === true && document.activeElement === preDelayKnob
+  key(preDelayKnob, 'ArrowUp')
+  await settle()
+  scenarios['typed-device-knob-keeps-focus-for-the-next-arrow'] = lastChange()?.preDelayMs === 26
+    && committedKnob && preDelayKnob?.isConnected === true && document.activeElement === preDelayKnob
+
+  const sizeKnob = slider('Size')
+  sizeKnob?.focus()
+  key(sizeKnob, '9')
+  await settle()
+  key(sizeKnob, 'Escape')
+  await settle()
+  scenarios['typed-device-knob-escape-keeps-focus'] = sizeKnob?.isConnected === true && document.activeElement === sizeKnob
+
   // Freeze is the gate for Flat and Cut, and it shows on the panel.
   scenarios['flat-and-cut-are-disabled-until-freeze-is-on'] = disabled('Freeze Flat') === true && disabled('Freeze Cut') === true
   named('Freeze')?.click()
@@ -107,7 +129,7 @@ const run = async () => {
   key(slider('Decay'), 'ArrowUp')
   scenarios['a-knob-change-writes-its-param'] = lastChange()?.decaySec === 2.25
   key(slider('Dry/Wet'), 'ArrowUp')
-  scenarios['an-automatable-knob-reports-a-manual-override'] = lastChange()?.wet === 0.26 && overrides.join() === 'reverb.decaySec,reverb.wet'
+  scenarios['an-automatable-knob-reports-a-manual-override'] = lastChange()?.wet === 0.26 && overrides.slice(-2).join() === 'reverb.decaySec,reverb.wet'
 
   // Every continuous control shows the automation state of its parameter: the dot on a knob whose parameter has an envelope.
   const automatable: [string, string][] = [

@@ -162,7 +162,7 @@ test("approval reports an indexed missing clip instead of a recovery size limit"
       projectId,
       actions: [{ kind: "clip.delete", clip: { source: "persisted", id: "bogus" } }],
     },
-  })).rejects.toThrow('"code":"not-found","message":"Clip was not found.","actionIndex":0');
+  })).rejects.toThrow('"code":"not-found","message":"Clip \\"bogus\\" was not found.","actionIndex":0');
 });
 
 test("preview preserves the action index for an unavailable recovery", async () => {

@@ -13,6 +13,7 @@ import {
 } from './clips'
 import { fail } from './errors'
 import { requireAuthenticatedUserId } from './identity'
+import { requireProjectRole } from './projectAccess'
 import { withProjectEdit } from './projectRows'
 import { runSharedOperationOnce } from './sharedOperationResults'
 import { audioWarpValidator, clipFadesValidator } from './validators'
@@ -45,6 +46,7 @@ export const apply = mutation({
   },
   handler: async (ctx, { projectId, operationId, deleteClipIds, restoreRecoveryIds, creates, timings }) => {
     const userId = await requireAuthenticatedUserId(ctx)
+    await requireProjectRole(ctx, projectId, userId, ['owner', 'editor'])
 
     return await runSharedOperationOnce(ctx, {
       projectId,
@@ -54,22 +56,23 @@ export const apply = mutation({
       run: async (): Promise<SectionEditResult> => {
         if (deleteClipIds.length + restoreRecoveryIds.length + creates.length + timings.length === 0) fail('validation', 'A section edit requires at least one change.')
         const removeIds = deleteClipIds.map((clipId) => ctx.db.normalizeId('clips', clipId) ?? fail('validation', `Invalid clip deletion ID: ${clipId}.`))
-        const removed = removeIds.length > 0 ? await removeManyForUser(ctx, removeIds, userId, projectId, operationId) : undefined
         const restoredClipIds: string[] = []
-
-        for (const recoveryId of restoreRecoveryIds) {
-          const restored = await restoreDeletedForUser(ctx, userId, recoveryId)
-
-          if (restored.status === 'rejected') fail('validation', `Clip restore was refused: ${'reason' in restored ? restored.reason : 'the recovery is unavailable'}.`)
-          const restoredId = ctx.db.normalizeId('clips', restored.clipId)
-
-          if (restoredId && (await ctx.db.get(restoredId))?.projectId !== projectId) fail('validation', 'Restored clips must belong to the requested project.')
-          restoredClipIds.push(restored.clipId)
-        }
-
         const createdIds: string[] = []
 
-        await withProjectEdit(ctx, projectId, async (edit) => {
+        const removed = await withProjectEdit(ctx, projectId, async (edit) => {
+          // Restores first, so the recovery slots they free are there for the deletes that follow.
+          for (const recoveryId of restoreRecoveryIds) {
+            const restored = await restoreDeletedForUser(ctx, userId, recoveryId, edit)
+
+            if (restored.status === 'rejected') fail('validation', `Clip restore was refused: ${'reason' in restored ? restored.reason : 'the recovery is unavailable'}.`)
+            const restoredId = ctx.db.normalizeId('clips', restored.clipId)
+
+            if (restoredId && (await ctx.db.get(restoredId))?.projectId !== projectId) fail('validation', 'Restored clips must belong to the requested project.')
+            restoredClipIds.push(restored.clipId)
+          }
+
+          const deleted = removeIds.length > 0 ? await removeManyForUser(ctx, removeIds, userId, projectId, operationId, edit) : undefined
+
           for (const item of creates) {
             const trackId = ctx.db.normalizeId('tracks', item.trackId)
 
@@ -95,6 +98,8 @@ export const apply = mutation({
           }
 
           edit.stamp()
+
+          return deleted
         })
 
         return { createdIds, restoredClipIds, recoveries: removed?.recoveries ?? [] }

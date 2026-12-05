@@ -8,7 +8,7 @@ import { isJsonObject, type JsonValue, type MidiClip } from '@daw-browser/shared
 import type { Track } from '@daw-browser/timeline-core/types'
 import { convexApi, convexClient } from '~/lib/convex'
 import { installFetch } from '~/test-support/install-fetch'
-import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { planMidiConsolidate } from '~/lib/timeline-consolidate'
 import { commitTimelineConsolidate } from '~/lib/timeline-consolidate-commit'
 import { planTimelineSplit, timelineSplitTarget } from '~/lib/timeline-split'
@@ -17,7 +17,6 @@ import type { HistoryEntry } from './types'
 import { execRedo, execUndo } from './exec'
 import { normalizePersistedHistory, serializePersistedHistory } from './persisted-history'
 import { resolveTimelineTracks, type ClipTimelinePatch } from '~/lib/resolve-timeline-tracks'
-import type { RuntimeClip } from '~/lib/timeline-runtime-types'
 
 const BPM = 120
 const projectId = 'project-cloud-section'
@@ -451,7 +450,12 @@ test('a split redo never shows the original untrimmed beside its half while an a
     actions: {
       ...base.actions,
       insertLocalClip: (trackId, inserted) => { overlays.creates.set(inserted.id, { trackId, clip: inserted }); base.actions.insertLocalClip(trackId, inserted) },
-      removeLocalClips: (ids) => { const list = [...ids]; for (const id of list) overlays.removed.add(id); base.actions.removeLocalClips(list) },
+      removeLocalClips: (ids) => {
+        const list = [...ids]
+
+        for (const id of list) overlays.removed.add(id)
+        base.actions.removeLocalClips(list)
+      },
       commitClipTiming: (clipId, patch) => { overlays.edits.set(clipId, patch); base.actions.commitClipTiming(clipId, patch) },
     },
   }
@@ -461,6 +465,7 @@ test('a split redo never shows the original untrimmed beside its half while an a
     await execRedo(entry, deps)
 
     expect(shown.length).toBeGreaterThan(0)
+
     for (const durations of shown) expect(durations.includes(8) && durations.includes(5)).toBe(false)
     expect(resolveShown(world, overlays)).toEqual([3, 5])
   } finally {

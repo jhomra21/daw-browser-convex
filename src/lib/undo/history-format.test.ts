@@ -53,7 +53,7 @@ const entryOfEveryType = (): EntryOfEveryType => {
   const pan: Extract<HistoryEntry, { type: 'track-pan' }> = { type: 'track-pan', projectId, data: { trackRef: 'track-1', scope: 'shared', from: 0, to: 0.5 } }
 
   return {
-    'section-edit': { type: 'section-edit', projectId, data: { entries: [volume, { type: 'clip-color', projectId, data: { clipRef: 'clip-1', from: undefined, to: 'track-red' } }] } },
+    'section-edit': { type: 'section-edit', projectId, data: { entries: [volume, { type: 'clip-color', projectId, data: { clipRef: 'clip-1', from: undefined, to: 'track-red' } }], atomicOperation: { direction: 'undo', operationId: 'section:abc:1' } } },
     'control-range-delete': { type: 'control-range-delete', projectId, data: { trackRefs: ['track-1'], startSec: 0, endSec: 2, recoveryId: 'recovery-1' } },
     'clip-create': { type: 'clip-create', projectId, data: { trackRef: 'track-1', clip: { ...clip, currentId: 'clip-1' } } },
     'clip-delete': { type: 'clip-delete', projectId, data: { items: [{ trackRef: 'track-1', clip: { ...clip, recoveryId: 'recovery-1' } }] } },
@@ -141,10 +141,7 @@ const matchesFixture = (url: string, actual: string) => {
 }
 
 const history = () => {
-  const every = entryOfEveryType()
-  // A section edit a lost response left half replayed keeps the id its retry must reuse.
-  const pending: HistoryEntry = { ...every['section-edit'], data: { entries: [every['clip-create']], atomicOperation: { direction: 'undo', operationId: 'section:abc:1' } } }
-  const entries = [...Object.values(every), pending]
+  const entries = Object.values(entryOfEveryType())
 
   return { undo: entries, redo: entries.toReversed() }
 }

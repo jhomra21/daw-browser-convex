@@ -41,9 +41,6 @@ type Staged = (result: Result) => Projection
 
 type Context = { deps: Deps; direction: Direction; index: HistoryRefIndex; trackIdByClipId: ReadonlyMap<string, string> }
 
-// A section retried after a lost response reuses its operation id, so the server answers with the first result instead of applying twice.
-const pendingOperationIds = new WeakMap<SectionEntry, { direction: Direction; operationId: string }>()
-
 const stageClipCreate = (entry: Extract<HistoryEntry, { type: 'clip-create' }>, request: Request, context: Context): Staged | undefined => {
   const { clip } = entry.data
 
@@ -215,9 +212,11 @@ export const applyAtomicClipSection = async (section: SectionEntry, children: re
     if (refusal) throw new Error(refusal)
   }
 
-  const pending = pendingOperationIds.get(section)
+  // Kept on the entry and persisted before the call: a section retried after a lost response, even after a reload, reuses its operation id, so the server answers with the first result instead of applying twice.
+  const pending = section.data.atomicOperation
   const operationId = pending?.direction === direction ? pending.operationId : `section:${hashCanonicalJsonSyncV1(JSON.parse(JSON.stringify(request)))}:${crypto.randomUUID()}`
-  pendingOperationIds.set(section, { direction, operationId })
+  section.data.atomicOperation = { direction, operationId }
+  deps.persistHistory?.()
 
   const result = resultSchema.parse(await deps.convexClient.mutation(deps.convexApi.clipSectionEdit.apply, {
     projectId: deps.projectId,
@@ -225,7 +224,7 @@ export const applyAtomicClipSection = async (section: SectionEntry, children: re
     ...request,
   }))
 
-  pendingOperationIds.delete(section)
+  section.data.atomicOperation = undefined
 
   if (result.createdIds.length !== request.creates.length || result.restoredClipIds.length !== request.restoreRecoveryIds.length) {
     throw new Error('The server answered a section edit with a different number of clips.')
@@ -237,13 +236,10 @@ export const applyAtomicClipSection = async (section: SectionEntry, children: re
 
   for (const projection of projections) projection.settle()
 
-  for (const { clip } of added) {
-    deps.grantClipWrite(clip.id, { projectId: deps.projectId, userId: deps.userId })
+  for (const { clip } of added) deps.grantClipWrite(clip.id, { projectId: deps.projectId, userId: deps.userId })
 
-    if (clip.sampleUrl) await deps.ensureClipBuffer?.(clip.id, clip.sampleUrl)
-  }
-
-  // One synchronous step: the sources and the merged clip, or the original and its halves, never show together.
+  // One synchronous step, before any await: the server already holds the new state, so the local overlays must switch with it.
+  // The sources and the merged clip, or the original and its halves, never show together.
   const removed = projections.flatMap((projection) => projection.removed)
 
   if (removed.length > 0) deps.actions.removeLocalClips(removed)
@@ -254,6 +250,10 @@ export const applyAtomicClipSection = async (section: SectionEntry, children: re
     deps.actions.commitClipTiming(clipId, timing)
 
     if (timing.audioWarp) deps.actions.commitClipAudioWarp(clipId, timing.audioWarp)
+  }
+
+  for (const { clip } of added) {
+    if (clip.sampleUrl) await deps.ensureClipBuffer?.(clip.id, clip.sampleUrl)
   }
 
   deps.actions.rescheduleChangedClips([...added.map(({ clip }) => clip.id), ...timings.map(({ clipId }) => clipId)])

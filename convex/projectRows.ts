@@ -63,6 +63,16 @@ export async function withProjectEdit<Value>(
   }
 }
 
+// A helper that edits on its own joins the edit its caller already opened, so one mutation stamps one revision.
+export async function joinProjectEdit<Value>(
+  ctx: MutationCtx,
+  projectId: string,
+  outer: ProjectEdit | undefined,
+  run: (edit: ProjectEdit) => Promise<Value>,
+): Promise<Value> {
+  return outer ? await run(outer) : await withProjectEdit(ctx, projectId, run);
+}
+
 export async function ensureOwnedProjectRow(
   ctx: MutationCtx,
   projectId: string,

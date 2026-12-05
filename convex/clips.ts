@@ -12,7 +12,7 @@ import { getTrackWriteAccess } from './trackWrites'
 import { findSampleRow } from './sampleRows'
 import { audioWarpEqual, type ClipKind, buildClipAudioSourceFields, defaultSampleKeyFromAssetKey, defaultSampleUrl, isJsonString, normalizeAudioSourceMetadataPatch, normalizeAudioWarp, normalizeClipColor, normalizeClipGain, normalizeClipStartSec, normalizeClipTimingPatch, normalizeLegacyMidiClip, normalizeMidiClip, sanitizeAudioSourceKind, type AudioSourceKind, type AudioWarpPayload, type LegacyMidiClip } from '@daw-browser/shared'
 import { runSharedOperationOnce } from './sharedOperationResults'
-import { editProject, editProjectIf, withProjectEdit } from './projectRows'
+import { editProject, editProjectIf, joinProjectEdit, withProjectEdit, type ProjectEdit } from './projectRows'
 import {
   controlMidiEqual,
   effectiveControlClipName,
@@ -1572,6 +1572,7 @@ export const removeManyForUser = async (
   userId: string,
   projectId: string,
   deleteOperationId: string,
+  outerEdit?: ProjectEdit,
 ) => {
   if (clipIds.length === 0) fail('validation', 'Clip deletion requires at least one clip.')
   const clipIdTexts = new Set<string>()
@@ -1638,7 +1639,7 @@ export const removeManyForUser = async (
   const removedClipIds: Id<'clips'>[] = []
   const recoveries: Array<{ sourceClipId: Id<'clips'>; recoveryId: Id<'clipDeletionRecoveries'> }> = []
 
-  await withProjectEdit(ctx, projectId, async (edit) => {
+  await joinProjectEdit(ctx, projectId, outerEdit, async (edit) => {
     for (const { clipId, ownership } of deletable) {
       const deleted = await deleteClipRow(ctx, {
         projectId: ownership.clip.projectId,
@@ -1825,7 +1826,7 @@ const restoredReceiptResult = async (ctx: MutationCtx, userId: string, recoveryI
   return { status: 'rejected' as const }
 }
 
-export const restoreDeletedForUser = async (ctx: MutationCtx, userId: string, recoveryIdText: string) => {
+export const restoreDeletedForUser = async (ctx: MutationCtx, userId: string, recoveryIdText: string, outerEdit?: ProjectEdit) => {
   const recoveryId = ctx.db.normalizeId('clipDeletionRecoveries', recoveryIdText)
 
   if (!recoveryId) return await restoredReceiptResult(ctx, userId, recoveryIdText)
@@ -1936,7 +1937,7 @@ export const restoreDeletedForUser = async (ctx: MutationCtx, userId: string, re
     createdAt,
     expiresAt: createdAt + clipDeletionRecoveryReceiptLifetimeMs,
   })
-  await withProjectEdit(ctx, recovery.projectId, async (edit) => {
+  await joinProjectEdit(ctx, recovery.projectId, outerEdit, async (edit) => {
     await ctx.db.delete(recoveryId)
     edit.stamp()
   })

@@ -192,12 +192,17 @@ const isTrackMixData = (data: JsonObject) => isString(data.trackRef) && isScope(
 
 const isOptionalColor = (data: JsonObject) => (data.from === undefined || isString(data.from)) && (data.to === undefined || isString(data.to))
 
+const isAtomicOperation = (value: JsonValue) => isJsonObject(value)
+  && (value.direction === 'undo' || value.direction === 'redo')
+  && isString(value.operationId)
+
 // A missing row is a type error.
 const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
   'section-edit': {
     validate: (data, { allowSectionEdit, version }) => allowSectionEdit
       && Array.isArray(data.entries)
-      && data.entries.every((entry) => isHistoryEntryValue(entry, false, version)),
+      && data.entries.every((entry) => isHistoryEntryValue(entry, false, version))
+      && (data.atomicOperation === undefined || isAtomicOperation(data.atomicOperation)),
     upgradeLegacy: (entry, readEntries) => ({ ...entry, data: { ...entry.data, entries: readEntries(entry.data.entries) } }),
   },
   'control-range-delete': {

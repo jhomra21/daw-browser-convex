@@ -88,6 +88,26 @@ test('a time range consolidates the part of each clip inside it and keeps the pa
   expect(creates.map((create) => [create.startSec, create.duration])).toEqual([[1, 4], [0, 1], [5, 3]])
 })
 
+test('a time range makes one clip per track spanning exactly the range, even around a single clip or a part of one', () => {
+  const tracks = [
+    track('t1', [midiClip('a', 2, 1), midiClip('b', 6, 1)]),
+    track('t2', [midiClip('c', 2, 1)]),
+    track('t3', [midiClip('d', 0, 8)]),
+    track('t4', []),
+  ]
+
+  const result = plan(tracks, [], { startSec: 0, endSec: 10, trackIds: ['t1', 't2', 't3', 't4'], primaryTrackId: 't1' })
+
+  expect(result.plan.map((item) => [item.trackId, item.creates[0]?.startSec, item.creates[0]?.duration])).toEqual([['t1', 0, 10], ['t2', 0, 10], ['t3', 0, 10]])
+  expect(result.plan[2]?.creates).toHaveLength(1)
+})
+
+test('a time range inside one clip cuts it and keeps its outside parts', () => {
+  const result = plan([track('t1', [midiClip('a', 0, 8)])], [], { startSec: 2, endSec: 4, trackIds: ['t1'], primaryTrackId: 't1' })
+
+  expect(result.plan[0]?.creates.map((create) => [create.startSec, create.duration])).toEqual([[2, 2], [0, 2], [4, 4]])
+})
+
 test('a time range ignores selected clips and tracks outside it', () => {
   const tracks = [track('t1', [midiClip('a', 0, 2), midiClip('b', 2, 2)]), track('t2', [midiClip('c', 0, 2), midiClip('d', 2, 2)])]
   const result = plan(tracks, ['c', 'd'], { startSec: 0, endSec: 4, trackIds: ['t1'], primaryTrackId: 't1' })

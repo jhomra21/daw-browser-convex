@@ -188,7 +188,7 @@ test('a cloud consolidate publishes the create and the delete as one operation, 
   if (operation?.kind !== 'clips.consolidate') throw new Error('Expected one clips.consolidate operation')
   expect(operation.payload.operationId).toBeTruthy()
   expect(operation.payload.consolidations).toHaveLength(1)
-  expect(operation.payload.consolidations[0]?.removeClipIds).toEqual(['clip-1', 'clip-2'])
+  expect(operation.payload.consolidations[0]?.sources.map((source) => [source.clipId, source.startSec, source.duration, source.midiDigest.length])).toEqual([['clip-1', 2, 2, 64], ['clip-2', 6, 2, 64]])
   expect(operation.payload.consolidations[0]?.creates).toHaveLength(1)
   expect(operation.payload.consolidations[0]?.creates[0]).toMatchObject({ trackId: 'track-1', startSec: 2, duration: 6, clipKind: 'midi' })
   expect(inserted).toEqual(['clip-3'])

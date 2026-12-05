@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { convexTest } from "convex-test";
+import { hashMidiClipSyncV1, readControlErrorV1 } from "@daw-browser/control";
+import { consolidateRefusals } from "@daw-browser/timeline-core/consolidate-midi";
 
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -40,12 +42,16 @@ const clipRows = (t: Awaited<ReturnType<typeof seed>>["t"]) => t.run(async (ctx)
     .sort((left, right) => left.startSec - right.startSec)
 ));
 
+const source = (clipId: string, startSec: number, duration: number, planned = midi) => ({
+  clipId, startSec, duration, midiDigest: hashMidiClipSyncV1(planned),
+});
+
 const args = (world: Awaited<ReturnType<typeof seed>>, operationId = "consolidate-1") => ({
   projectId,
   operationId,
   consolidations: [{
     creates: [{ projectId, trackId: String(world.trackId), startSec: 2, duration: 6, clipKind: "midi", midi, name: "A" }],
-    removeClipIds: [String(world.clipA), String(world.clipB)],
+    sources: [source(String(world.clipA), 2, 2), source(String(world.clipB), 6, 2)],
   }],
 });
 
@@ -71,7 +77,7 @@ test("refuses a viewer and writes nothing", async () => {
 
 test("a failing delete rolls the create back, so no half-applied consolidate remains", async () => {
   const world = await seed();
-  const failing = { ...args(world), consolidations: [{ ...args(world).consolidations[0]!, removeClipIds: [String(world.clipA), "not-a-clip"] }] };
+  const failing = { ...args(world), consolidations: [{ ...args(world).consolidations[0]!, sources: [source(String(world.clipA), 2, 2), source("not-a-clip", 6, 2)] }] };
 
   await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, failing)).rejects.toThrow();
   expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 2], [6, 2]]);
@@ -101,6 +107,48 @@ test("a frozen track refuses the consolidate and keeps its clips", async () => {
     });
   });
 
-  await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, args(world))).rejects.toThrow();
+  await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, args(world))).rejects.toThrow(consolidateRefusals.frozen);
+  expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 2], [6, 2]]);
+});
+
+const refusedAsStale = async (world: Awaited<ReturnType<typeof seed>>) => {
+  const before = await clipRows(world.t);
+  const refusal = await world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, args(world)).then(() => undefined, readControlErrorV1);
+
+  expect(refusal).toMatchObject({ code: "revision-conflict", message: consolidateRefusals.stale });
+  expect(await clipRows(world.t)).toEqual(before);
+};
+
+for (const [name, patch] of [
+  ["moved", { startSec: 6.5 }],
+  ["resized", { duration: 3 }],
+  ["re-offset", { midiOffsetBeats: 1 }],
+] as const) {
+  test(`a source ${name} since the plan is a revision conflict that keeps every clip`, async () => {
+    const world = await seed();
+    await world.t.run((ctx) => ctx.db.patch(world.clipB, patch));
+    await refusedAsStale(world);
+  });
+}
+
+test("a note a collaborator added to a source since the plan is a revision conflict that keeps every clip", async () => {
+  const world = await seed();
+  await world.t.run((ctx) => ctx.db.patch(world.clipA, { midi: { wave: "sine", notes: [{ id: "late", beat: 0, length: 1, pitch: 60 }] } }));
+  await refusedAsStale(world);
+});
+
+test("an audio source is refused", async () => {
+  const world = await seed();
+  await world.t.run((ctx) => ctx.db.patch(world.clipB, { midi: undefined }));
+  await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, args(world))).rejects.toThrow(consolidateRefusals.notMidi);
+  expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 2], [6, 2]]);
+});
+
+test("a merged clip that is not MIDI is refused", async () => {
+  const world = await seed();
+  const audio = { projectId, trackId: String(world.trackId), startSec: 2, duration: 6, clipKind: "audio", assetKey: "asset-1", name: "A" };
+  const base = args(world);
+
+  await expect(world.t.withIdentity({ subject: owner }).mutation(api.clips.serverConsolidate, { ...base, consolidations: [{ ...base.consolidations[0]!, creates: [audio] }] })).rejects.toThrow(consolidateRefusals.notMidi);
   expect((await clipRows(world.t)).map((row) => [row.startSec, row.duration])).toEqual([[2, 2], [6, 2]]);
 });

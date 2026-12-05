@@ -129,6 +129,18 @@ describe('consolidateMidiClips', () => {
     expect(result?.midi.notes.map((entry) => entry.id)).toEqual(['same', undefined])
   })
 
+  test('a time range is the merged clip bounds, empty space at either end included', () => {
+    const result = consolidateMidiClips({
+      bpm: BPM,
+      range: { startSec: 0, endSec: 10 },
+      clips: [source(2, 1, { notes: [note('a', 0, 1)] }), source(6, 1, { notes: [note('b', 0, 1)] })],
+    })
+
+    expect(result?.startSec).toBe(0)
+    expect(result?.duration).toBe(10)
+    expect(result?.midi.notes).toEqual([note('a', 4, 1), note('b', 12, 1)])
+  })
+
   test('returns null when no clip has any length inside the range', () => {
     expect(consolidateMidiClips({ bpm: BPM, range: { startSec: 10, endSec: 12 }, clips: [source(0, 2, {})] })).toBeNull()
     expect(consolidateMidiClips({ bpm: BPM, clips: [] })).toBeNull()

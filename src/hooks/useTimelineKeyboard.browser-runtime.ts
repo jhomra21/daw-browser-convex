@@ -5,6 +5,7 @@ import { useTimelineKeyboard } from './useTimelineKeyboard'
 
 const calls: string[] = []
 const record = (name: string) => () => { calls.push(name) }
+let renameHasTarget = false
 let playheadSec = 0
 const [open, setOpen] = createSignal(false)
 const arrangement = document.createElement('div')
@@ -84,6 +85,7 @@ const dispose = render(() => {
  return true },
     onUndo: record('undo'),
     onRedo: record('redo'),
+    onRename: () => { calls.push('rename'); return renameHasTarget },
   })
 
   return createComponent(Dialog.Root, {
@@ -132,6 +134,11 @@ const scenarios = () => {
   setOpen(false)
   flush()
 
+  renameHasTarget = false
+  check('rename-without-target-keeps-browser-default', arrangement, { key: 'r', metaKey: true }, [])
+  renameHasTarget = true
+  check('rename-with-target-consumes-key', arrangement, { key: 'r', metaKey: true }, ['rename'])
+
   for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
     check(`undo-${JSON.stringify(modifier)}`, arrangement, { key: 'z', ...modifier }, ['undo'])
     check(`redo-shift-${JSON.stringify(modifier)}`, arrangement, { key: 'Z', shiftKey: true, ...modifier }, ['redo'])
@@ -176,6 +183,16 @@ Object.assign(window, {
     scenarios,
     calls,
     get playheadSec() { return playheadSec },
+    renameInputSpace: () => {
+      const renameInput = document.createElement('input')
+      document.body.append(renameInput)
+      renameInput.focus()
+      calls.length = 0
+      const prevented = send(renameInput, { key: ' ', code: 'Space' })
+      renameInput.remove()
+
+      return { prevented, calls: [...calls] }
+    },
     open: () => { setOpen(true); flush(); modalButton.focus() },
     close: () => { setOpen(false); flush(); arrangement.focus() },
     dispose,

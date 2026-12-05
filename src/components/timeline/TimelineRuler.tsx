@@ -6,7 +6,6 @@ import { musicalBarLabelAtTime, selectTimelineGridIntervals } from '~/lib/timeli
 import { timelineGridPhasePx } from '~/lib/timeline-grid-phase'
 import { isKeyboardEventOwnedByOverlay } from '~/lib/keyboard-event-target'
 import { collectTimelineMarkerIndices } from '~/lib/timeline-marker-indices'
-import { locatorAtSec } from '~/lib/locator-navigation'
 import type { TimeSignature } from '@daw-browser/timeline-core/types'
 import TimelineContextMenu from './context-menu/timeline-context-menu'
 import type { LocatorRulerModel } from './create-timeline-locators'
@@ -383,8 +382,6 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
     (locator) => locator.timeSec >= props.visibleRange.startSec && locator.timeSec <= props.visibleRange.endSec,
   ))
 
-  const selectedLocatorId = () => locatorAtSec(props.locators?.locators() ?? [], playheadSec())?.id
-
   const ruler = (
     <div
       data-timeline-ruler="1"
@@ -438,18 +435,18 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
       </Show>
       <Show when={props.locators}>
         {(model) => (
-          <For each={visibleLocators()}>
+          <For each={visibleLocators()} keyed={(locator) => locator.id}>
             {(locator) => (
               <LocatorMarker
-                locator={locator}
+                locator={locator()}
                 model={model()}
                 timeToX={props.timeToX}
-                selected={selectedLocatorId() === locator.id}
-                renaming={renamingId() === locator.id}
+                selected={model().selected()?.id === locator().id}
+                renaming={renamingId() === locator().id}
                 deltaSec={(fromClientX, toClientX) => clientXToSecLocal(toClientX) - clientXToSecLocal(fromClientX)}
                 snap={snapSec}
                 onLocate={(sec) => props.onLocatePlayhead?.(sec)}
-                onRename={(renaming) => setRenamingId(renaming ? locator.id : undefined)}
+                onRename={(renaming) => setRenamingId(renaming ? locator().id : undefined)}
               />
             )}
           </For>

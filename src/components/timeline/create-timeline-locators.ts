@@ -1,10 +1,10 @@
-import { createMemo, type Accessor } from 'solid-js'
+import { createMemo, createSignal, type Accessor } from 'solid-js'
 import type { ProjectLocator } from '@daw-browser/shared'
 import { useProjectLocators } from '~/hooks/useProjectLocators'
 import type { TransportControlsProps } from '~/hooks/transport-types'
-import { locatorAtSec, nextLocatorSec, previousLocatorSec } from '~/lib/locator-navigation'
+import { locatorsAtSec, nextLocatorSec, previousLocatorSec } from '~/lib/locator-navigation'
 import type { ProjectControlClient } from '~/lib/project-control-client'
-import { commitProjectAction } from '~/lib/project-control-commit'
+import { commitKeyedProjectAction } from '~/lib/project-control-commit'
 import { buildLocatorHistoryEntry } from '~/lib/undo/builders'
 import type { HistoryEntry } from '~/lib/undo/types'
 
@@ -24,6 +24,9 @@ type Options = {
 // What the ruler needs of the locators. Each edit resolves true when it changed the project.
 export type LocatorRulerModel = {
   locators: Accessor<readonly ProjectLocator[]>
+  // The locator Set/Delete and the marker highlight act on: the clicked one while the playhead sits on it, else the first there.
+  selected: Accessor<ProjectLocator | undefined>
+  select: (locatorId: string) => void
   canEdit: Accessor<boolean>
   add: (timeSec: number) => Promise<boolean>
   move: (locator: ProjectLocator, timeSec: number) => Promise<boolean>
@@ -39,16 +42,21 @@ const withName = ({ id, timeSec }: ProjectLocator, name: string): ProjectLocator
 export const createTimelineLocators = (options: Options) => {
   const locators = useProjectLocators(options.projectId, options.cloudLocators)
 
-  // What undo restores is the stored record from before the edit, read when the action is built.
-  const commit = async (id: string, build: (stored: ProjectLocator | undefined) => ProjectLocator | null | undefined) => {
+  // One edit at a time: each is built from the project as the one before left it, and its history entry is recorded in commit order.
+  let queue: Promise<unknown> = Promise.resolve()
+
+  // What undo restores is the stored record the edit was built from; what redo restores is what the committed action set.
+  const run = async (id: string, build: (stored: ProjectLocator | undefined) => ProjectLocator | null | undefined) => {
     if (!options.canEdit()) return false
     const projectId = options.projectId()
     let before: ProjectLocator | null = null
+    let after: ProjectLocator | null = null
 
     try {
-      const snapshot = await commitProjectAction(options.control(), projectId, (fresh) => {
+      const { committed } = await commitKeyedProjectAction(options.control(), projectId, (fresh) => {
         before = fresh.locators.find((locator) => locator.id === id) ?? null
         const next = build(before ?? undefined)
+        after = next ?? null
 
         if (next === undefined) return undefined
 
@@ -57,7 +65,7 @@ export const createTimelineLocators = (options: Options) => {
         return before ? { kind: 'locator.update', locator: next } : { kind: 'locator.add', locator: next }
       })
 
-      const after = snapshot.locators.find((locator) => locator.id === id) ?? null
+      if (!committed) return false
 
       if (JSON.stringify(before) === JSON.stringify(after)) return false
       options.pushHistory(buildLocatorHistoryEntry({ projectId, before, after }))
@@ -70,6 +78,13 @@ export const createTimelineLocators = (options: Options) => {
     }
   }
 
+  const commit = (id: string, build: (stored: ProjectLocator | undefined) => ProjectLocator | null | undefined) => {
+    const edit = queue.then(() => run(id, build))
+    queue = edit
+
+    return edit
+  }
+
   const add = (timeSec: number) => {
     const id = crypto.randomUUID()
 
@@ -78,8 +93,19 @@ export const createTimelineLocators = (options: Options) => {
 
   const remove = (locator: ProjectLocator) => commit(locator.id, () => null)
 
+  const [currentId, setCurrentId] = createSignal<string>()
+
+  // Derived once per playhead or list change: the markers and the transport both read it.
+  const selected = createMemo(() => {
+    const atPlayhead = locatorsAtSec(locators(), options.playheadSec())
+
+    return atPlayhead.find((locator) => locator.id === currentId()) ?? atPlayhead[0]
+  })
+
   const ruler: LocatorRulerModel = {
     locators,
+    selected,
+    select: setCurrentId,
     canEdit: options.canEdit,
     add,
     move: (locator, timeSec) => commit(locator.id, (stored) => stored && { ...stored, timeSec: Math.max(0, timeSec) }),
@@ -88,13 +114,15 @@ export const createTimelineLocators = (options: Options) => {
   }
 
   const transport = createMemo((): TransportControlsProps['locators'] => {
-    const atPlayhead = locatorAtSec(locators(), options.playheadSec())
-
     return {
-      atPlayhead,
+      atPlayhead: selected(),
       canEdit: options.canEdit(),
       onSet: () => void add(options.playheadSec()),
-      onDelete: () => { if (atPlayhead) void remove(atPlayhead) },
+      onDelete: () => {
+        const target = selected()
+
+        if (target) void remove(target)
+      },
       onPrevious: () => options.locate(previousLocatorSec(locators(), options.playheadSec())),
       onNext: () => options.locate(nextLocatorSec(locators(), options.playheadSec(), options.endSec())),
     }

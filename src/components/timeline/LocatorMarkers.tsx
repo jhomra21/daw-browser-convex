@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onSettled, Show, type Component } from 'solid-js'
+import { createEffect, createSignal, onCleanup, onSettled, Show, type Component } from 'solid-js'
 import type { ProjectLocator } from '@daw-browser/shared'
 import type { LocatorRulerModel } from './create-timeline-locators'
 import type { TimelineContextMenuItem } from './context-menu/timeline-context-menu'
@@ -37,7 +37,9 @@ const LocatorNameInput: Component<{ name: string; onDone: (name: string | undefi
     props.onDone(name)
   }
 
+  // The name seeds the draft once; a stored change to the locator must not overwrite what is being typed.
   onSettled(() => {
+    if (input) input.value = props.name
     input?.focus()
     input?.select()
   })
@@ -47,7 +49,6 @@ const LocatorNameInput: Component<{ name: string; onDone: (name: string | undefi
       ref={(element) => { input = element }}
       type="text"
       aria-label="Locator name"
-      value={props.name}
       class="h-4 w-24 border border-primary bg-timeline-surface px-1 text-2xs text-foreground outline-none"
       onPointerDown={(event) => event.stopPropagation()}
       onDblClick={(event) => event.stopPropagation()}
@@ -89,6 +90,14 @@ export const LocatorMarker: Component<LocatorMarkerProps> = (props) => {
   let moved = false
   let listening = false
 
+  // The marker is kept across edits to its locator, so a drag's preview ends when the stored time arrives; a refused or unchanged edit ends it below.
+  createEffect(() => props.locator.timeSec, () => { if (!listening) setPreviewSec(undefined) })
+
+  const activate = () => {
+    props.model.select(props.locator.id)
+    props.onLocate(props.locator.timeSec)
+  }
+
   const stopListening = () => {
     if (!listening) return
     listening = false
@@ -123,12 +132,11 @@ export const LocatorMarker: Component<LocatorMarkerProps> = (props) => {
     const target = previewSec()
 
     if (!moved || target === undefined) {
-      props.onLocate(props.locator.timeSec)
+      activate()
 
       return
     }
 
-    // The marker is rebuilt once the moved locator arrives; a refused or unchanged edit leaves it, so it returns to its place.
     void props.model.move(props.locator, target).then((changed) => { if (!changed) setPreviewSec(undefined) })
   }
 
@@ -153,16 +161,18 @@ export const LocatorMarker: Component<LocatorMarkerProps> = (props) => {
       data-selected={props.selected ? '' : undefined}
       role="button"
       tabindex={0}
+      data-timeline-keyboard-local="true"
+      data-timeline-keyboard-space="local"
       aria-label={`Locator ${props.locator.name ?? ''}`.trim()}
       class={[
-        'absolute bottom-0 flex h-4 min-w-3 cursor-pointer items-center border-l-2 border-primary pl-1 text-2xs text-foreground select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary',
+        'absolute bottom-0 z-10 flex h-4 min-w-3 cursor-pointer items-center border-l-2 border-primary pl-1 text-2xs text-foreground select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary',
         props.selected ? 'bg-primary/25' : 'bg-timeline-surface/80',
       ]}
       style={{ left: `${props.timeToX(previewSec() ?? props.locator.timeSec)}px` }}
       onPointerDown={onPointerDown}
       onDblClick={() => { if (props.model.canEdit()) props.onRename(true) }}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') props.onLocate(props.locator.timeSec)
+        if (event.key === 'Enter' || event.key === ' ') activate()
         else if ((event.key === 'Delete' || event.key === 'Backspace') && props.model.canEdit()) void props.model.remove(props.locator)
         else return
         event.preventDefault()

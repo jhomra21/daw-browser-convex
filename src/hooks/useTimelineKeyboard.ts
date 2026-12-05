@@ -2,6 +2,7 @@ import { onSettled, onCleanup, type Accessor } from "solid-js";
 
 import {
   isArrangementKeyboardTarget,
+  isLocalSpaceKeyboardTarget,
   isLocalTimelineKeyboardTarget,
   keyboardTargetOwner,
 } from "~/lib/keyboard-event-target";
@@ -325,7 +326,8 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
   {
     id: "play-pause",
     matches: (e) => e.code === "Space",
-    run: ({ e, handlers }) => {
+    run: ({ e, path, handlers }) => {
+      if (path.some(isLocalSpaceKeyboardTarget)) return;
       consume(e);
       handlers.onSpace();
     },

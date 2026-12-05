@@ -143,7 +143,11 @@ const mount = async (kind: Kind, viewer: boolean) => {
   }))
 
   // Counts how often the ruler scans the list, to show a playhead update does not scan it per marker.
-  const countedRuler: LocatorRulerModel = { ...locators.ruler, locators: () => { rulerReads++; return locators.ruler.locators() } }
+  const countedRuler: LocatorRulerModel = { ...locators.ruler, locators: () => {
+    rulerReads++
+
+    return locators.ruler.locators()
+  } }
 
   const disposeView = render(() => (
     <div>

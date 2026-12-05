@@ -46,6 +46,14 @@ export const TracksMenu: Component<{ tracksMenu: TransportControlsProps["tracksM
           <span>Add Instrument Track</span>
           <MenubarShortcut>Ctrl/Cmd + Shift + T</MenubarShortcut>
         </MenubarItem>
+        <MenubarSeparator />
+        <MenubarItem
+          class={nativeMenuItemClass}
+          onSelect={() => tracksMenu().onInsertMidiClip?.()}
+        >
+          <span>Insert MIDI Clip(s)</span>
+          <MenubarShortcut>Ctrl/Cmd + Shift + M</MenubarShortcut>
+        </MenubarItem>
       </MenubarContent>
     </MenubarMenu>
   );

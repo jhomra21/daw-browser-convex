@@ -1452,6 +1452,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     duplicateSelectedClips,
     duplicateTimelineSelection,
     splitTimelineSelection,
+    insertMidiClip,
     splitClipAtInsertMarker,
     canSplitTimelineSelection,
     canSplitClipAtInsertMarker,
@@ -1483,6 +1484,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     convexApi,
     audioBufferCache: clipBuffers,
     bpm,
+    timeSignature,
     playheadSec,
     gridEnabled,
     gridDenominator,
@@ -1820,6 +1822,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     onAddInstrumentTrack: () => {
       void addInstrumentTrack();
     },
+    onInsertMidiClip: () => { void insertMidiClip(); },
     onOpenExport: () => setExportOpen(true),
     onToggleFollow: toggleFollow,
     onToggleLoop: toggleLoopSafely,
@@ -2361,6 +2364,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       onAddReturnTrack: addReturnTrack,
       onAddGroupTrack: addGroupTrack,
       onAddInstrumentTrack: addInstrumentTrack,
+      onInsertMidiClip: () => { void insertMidiClip(); },
     },
     projectMenu: {
       currentProjectId: projectId(),

@@ -109,6 +109,7 @@ export type TransportControlsProps = {
     onAddReturnTrack: () => void | Promise<void>;
     onAddGroupTrack: () => void | Promise<void>;
     onAddInstrumentTrack: () => void | Promise<void>;
+    onInsertMidiClip?: () => void;
   };
   projectMenu: TimelineProjectMenuModel;
   browser: {

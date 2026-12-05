@@ -23,6 +23,7 @@ export const timelineKeyboardShortcutsForPlatform = (
   { section: "Tracks", keys: "Ctrl/Cmd + Alt + Shift + F", label: "Freeze or unfreeze track" },
   { section: "Tracks", keys: "Shift + T", label: "Add audio track" },
   { section: "Tracks", keys: "Ctrl/Cmd + Shift + T", label: "Add instrument track" },
+  { section: "Tracks", keys: "Ctrl/Cmd + Shift + M", label: "Insert MIDI Clip(s)" },
   { section: "Tracks", keys: "Shift + R", label: "Add return track" },
   { section: "Tracks", keys: "Shift + G", label: "Add group track" },
   { section: "Export", keys: "Ctrl/Cmd + Shift + E", label: "Open export mixdown" },

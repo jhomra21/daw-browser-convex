@@ -75,6 +75,7 @@ export const applicationMenuItemIds = {
   selectAll: "daw-menu-select-all",
   split: "daw-menu-split",
   loopSelection: "daw-menu-loop-selection",
+  insertMidiClip: "daw-menu-insert-midi-clip",
   duplicate: "daw-menu-duplicate",
   delete: "daw-menu-delete",
   keyboardShortcuts: "daw-menu-keyboard-shortcuts",
@@ -165,6 +166,7 @@ const menuCommands: Readonly<Record<DesktopApplicationMenuCommand, MenuCommandSp
   "select-all": { id: menuIds.selectAll, label: "Select All", enabled: (state) => state.canSelectAll },
   split: { id: menuIds.split, label: "Split", enabled: (state) => state.canSplitSelection },
   "loop-selection": { id: menuIds.loopSelection, label: "Loop Selection" },
+  "insert-midi-clip": { id: menuIds.insertMidiClip, label: "Insert MIDI Clip(s)" },
   duplicate: { id: menuIds.duplicate, label: "Duplicate", enabled: (state) => state.canDuplicateSelection },
   delete: { id: menuIds.delete, label: "Delete", enabled: (state) => state.canDeleteSelection },
   "keyboard-shortcuts": { id: menuIds.keyboardShortcuts, label: "Keyboard Shortcuts" },
@@ -331,6 +333,8 @@ export const createApplicationMenuTemplate = (
       commandItem("add-return-track", sendCommand),
       commandItem("add-group-track", sendCommand),
       commandItem("add-instrument-track", sendCommand),
+      separator(),
+      { ...commandItem("insert-midi-clip", sendCommand), ...menuShortcut("CmdOrCtrl+Shift+M", { macOwnsKey: true }) },
     ],
   }
 

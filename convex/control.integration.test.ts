@@ -5,6 +5,8 @@ import { planControlRequestV1 } from "@daw-browser/control-core";
 import {
   automationTargetKey,
   createDefaultSynthParams,
+  defaultSampleUrl,
+  toDefaultSampleAssetKey,
   normalizeAudioEffectParamsForUpdate,
   normalizeOwnedProcessorParams,
   synthAutomationKey,
@@ -2230,4 +2232,39 @@ test("a created instrument track stamps its default synth row with the creating 
   const rows = await t.run(async (ctx) => await ctx.db.query("effects").collect());
   expect(rows.length).toBeGreaterThan(0);
   expect(rows.map((row) => row.revision)).toEqual(rows.map(() => revision));
+});
+
+test("a clip of a built-in library sample does not break the snapshot or a device delete", async () => {
+  const t = await setup();
+  const user = t.withIdentity({ subject: owner });
+  const trackId = await addTrack(t, { name: "Track 1", index: 0 });
+  const assetKey = toDefaultSampleAssetKey("Formidable Melodic Loop Piano Verse 99 CMIN.wav");
+
+  // The row clip creation writes for a built-in sample: an asset key with no project asset row behind it.
+  await t.run(async (ctx) => {
+    const clipId = await ctx.db.insert("clips", {
+      projectId, trackId, startSec: 0, duration: 4, name: "Loop",
+      sourceAssetKey: assetKey, sourceKind: "url", sourceDurationSec: 4, sourceSampleRate: 48_000, sourceChannelCount: 2,
+      sampleUrl: defaultSampleUrl("Formidable Melodic Loop Piano Verse 99 CMIN.wav"),
+    });
+
+    await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId });
+  });
+
+  const effectId = await t.run(async (ctx) => await ctx.db.insert("effects", {
+    projectId, targetType: "track", trackId, index: 0, type: "utility",
+    instanceId: "utility-1", params: normalizeOwnedProcessorParams("utility", {}), createdAt: 1,
+  }));
+
+  const snapshot = await user.query(api.control.snapshotV2, { projectId });
+  expect(snapshot.clips.map((clip) => clip.id)).toHaveLength(1);
+
+  const actions = [{
+    kind: "effect.remove", target: { kind: "track", track: { source: "persisted", id: String(trackId) } },
+    effect: { source: "persisted", id: String(effectId) }, effectKind: "utility",
+  }];
+
+  const result = await user.mutation(api.control.commitV1, { request: await approvedRequest(t, actions, "delete-with-builtin-clip") });
+  expect(result.applied).toBe(true);
+  expect((await user.query(api.control.snapshotV2, { projectId })).processors).toHaveLength(0);
 });

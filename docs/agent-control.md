@@ -53,7 +53,7 @@ Then read capabilities and the snapshot:
 {"jsonrpc":"2.0","id":4,"method":"control.snapshot","params":{"projectId":"project-1"}}
 ```
 
-Cloud capabilities currently list 44 action kinds. Desktop project control lists those 44 plus `external-plugin.parameters.set` when the local project supports it.
+Cloud capabilities currently list 49 action kinds. Desktop project control lists those 49 plus `external-plugin.parameters.set` when the local project supports it.
 
 ## References
 
@@ -103,7 +103,7 @@ Do not retry the old request unchanged.
 
 ## Action inventory
 
-Cloud project control currently exposes these 44 action kinds.
+Cloud project control currently exposes these 49 action kinds.
 
 ### Project and tracks
 
@@ -196,6 +196,17 @@ Mappings that older projects kept on MIDI clips (`clip.midi.mappings`) move into
 Enter MIDI Map Mode with Cmd/Ctrl+M or the desktop Edit MIDI Map menu. Mapped moves override automation until Re-enable Automation. The final value is saved once the move settles, without adding an undo entry.
 
 Mappings respond to hardware MIDI input only; recorded controller data in clips does not drive mapped parameters.
+
+### Project locators
+
+```text
+locator.add
+locator.update
+locator.restore
+locator.remove
+```
+
+A locator is a named point in project time: `{ id, timeSec, name? }` with `timeSec >= 0` and a name of 1 to 128 characters. Locators are project data, listed in the V2 snapshot as `locators` ordered by time, then ID; the V1 snapshot does not carry them. A project holds at most 1000. `locator.add` refuses an ID that exists (`validation`) and a full project (`limit-exceeded`). `locator.update` replaces the stored locator with the same ID and `locator.remove` deletes one; both return `not-found` for an unknown ID. `locator.restore` exists for history replay only: undo of a removal and redo of an add use it to put a stored record back, and it is rejected when the ID already exists. Locators only move the playhead; they do not launch and have no quantization. None of the actions needs approval and all are idempotent by key. `locator.remove` captures the removed record as a recovery.
 
 ### Track freezes
 
@@ -308,12 +319,13 @@ sidechain.remove
 asset.delete
 track.freeze.set
 track.freeze.clear
+locator.remove
 track.delete
 track.ungroup
 timeline.range.delete
 ```
 
-`track.freeze.clear` captures the removed freeze record; `track.freeze.set` captures the record it replaced (nothing, when the track was not frozen). Restoring puts the record back unless its track is gone or its assets are missing or used by another freeze.
+`track.freeze.clear` captures the removed freeze record; `track.freeze.set` captures the record it replaced (nothing, when the track was not frozen). Restoring puts the record back unless its track is gone or its assets are missing or used by another freeze. `locator.remove` captures the removed locator; restoring puts it back unless a locator with that ID exists again.
 
 Restore one with `recovery.restore` and the persisted recovery ID returned by the recovery list or a commit result. Read a fresh snapshot after restore.
 

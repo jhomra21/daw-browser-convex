@@ -6,6 +6,7 @@ import {
   normalizeLegacyMidiClip,
   normalizeMidiClip,
   persistedProcessorSnapshotSchema,
+  projectLocatorSchema,
   isJsonObject,
   isJsonString,
   migrateCapturedInstrumentParams,
@@ -486,6 +487,8 @@ const recoveryTrackFreezeSchemaV2 = z.object({
   replacedBy: stableIdSchema.optional(),
 }).strict()
 
+const recoveryLocatorSchemaV2 = z.object({ locator: projectLocatorSchema }).strict()
+
 export const recoveryPayloadSchemaV2 = z.discriminatedUnion('kind', [
   z.object({ version: z.literal(2), kind: z.literal('clip.delete'), data: z.object({
     clip: recoveryClipSchemaV2, clipId: stableIdSchema, ownership: recoveryOwnershipSchemaV1,
@@ -507,6 +510,7 @@ export const recoveryPayloadSchemaV2 = z.discriminatedUnion('kind', [
   z.object({ version: z.literal(2), kind: z.literal('timeline.range.delete'), data: recoveryRangeDataSchemaV2 }).strict(),
   z.object({ version: z.literal(2), kind: z.literal('track.freeze.clear'), data: recoveryTrackFreezeSchemaV2 }).strict(),
   z.object({ version: z.literal(2), kind: z.literal('track.freeze.set'), data: recoveryTrackFreezeSchemaV2 }).strict(),
+  z.object({ version: z.literal(2), kind: z.literal('locator.remove'), data: recoveryLocatorSchemaV2 }).strict(),
 ])
 
 export type RecoveryPayloadV2 = z.infer<typeof recoveryPayloadSchemaV2>
@@ -643,6 +647,7 @@ export const recoveryCapturedPayloadSchemaV2 = z.discriminatedUnion('kind', [
   z.object({ version: z.literal(2), kind: z.literal('timeline.range.delete'), data: recoveryCapturedRangeDataSchemaV2 }).strict(),
   z.object({ version: z.literal(2), kind: z.literal('track.freeze.clear'), data: recoveryTrackFreezeSchemaV2 }).strict(),
   z.object({ version: z.literal(2), kind: z.literal('track.freeze.set'), data: recoveryTrackFreezeSchemaV2 }).strict(),
+  z.object({ version: z.literal(2), kind: z.literal('locator.remove'), data: recoveryLocatorSchemaV2 }).strict(),
 ])
 
 export type CapturedRecoveryPayloadV2 = z.infer<typeof recoveryCapturedPayloadSchemaV2>

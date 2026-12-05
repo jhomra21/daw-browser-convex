@@ -49,13 +49,14 @@ import { findSampleRow } from "./sampleRows";
 import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenDeviceAutomation, guardFrozenDevices } from "./trackFreezeGuards";
 import { recoveryRetention } from "./retention";
 import { captureTrackFreezeRecovery, restoreControlTrackFreeze } from "./controlTrackFreezes";
+import { captureLocatorRecovery, setLocatorRow } from "./locators";
 
 const { lifetimeMs: recoveryLifetimeMs, maxPerProject: maxRecoveriesPerProject, maxPerActorProject: maxRecoveriesPerActorProject } = recoveryRetention;
 
 const recoveryKinds = new Set([
   "clip.delete", "effect.remove", "instrument.remove", "arpeggiator.remove",
   "automation.delete", "sidechain.remove", "asset.delete", "track.delete", "track.ungroup",
-  "timeline.range.delete", "track.freeze.set", "track.freeze.clear",
+  "timeline.range.delete", "track.freeze.set", "track.freeze.clear", "locator.remove",
 ]);
 
 type Mapping = { entity: "track" | "clip" | "effect" | "automation" | "sidechain" | "asset"; sourceId: string; restoredId: string };
@@ -70,7 +71,7 @@ type RecoveryResolver = <TableName extends "tracks" | "clips" | "effects">(
 type RecoverableAction = Extract<ControlActionV1, { kind:
   | "clip.delete" | "effect.remove" | "instrument.remove" | "arpeggiator.remove"
   | "automation.delete" | "sidechain.remove" | "asset.delete" | "track.delete" | "track.ungroup"
-  | "timeline.range.delete" | "track.freeze.set" | "track.freeze.clear"
+  | "timeline.range.delete" | "track.freeze.set" | "track.freeze.clear" | "locator.remove"
 }>;
 
 type EffectBundle = Extract<RecoveryPayload, {
@@ -332,6 +333,8 @@ export const captureRecoveryPayload = async (
   const { action } = input;
 
   if (!isRecoverableAction(action)) return null;
+
+  if (action.kind === "locator.remove") return captureLocatorRecovery(ctx, input.projectId, action.locatorId);
 
   if (action.kind === "track.freeze.set" || action.kind === "track.freeze.clear") {
     return captureTrackFreezeRecovery(ctx, { trackId: input.resolveRef("tracks", action.track), action, changed: input.changed ?? false });
@@ -1444,7 +1447,9 @@ export const restoreRecovery = async (
   const { row, payload } = input.recovery;
   const mappings: Mapping[] = [];
 
-  if (payload.kind === "track.freeze.clear" || payload.kind === "track.freeze.set") {
+  if (payload.kind === "locator.remove") {
+    await setLocatorRow(ctx, input.projectId, payload.data.locator);
+  } else if (payload.kind === "track.freeze.clear" || payload.kind === "track.freeze.set") {
     await restoreControlTrackFreeze(ctx, { projectId: input.projectId, actorId: row.actorSubject, trackId: payload.data.trackId, freeze: payload.data.freeze });
   } else if (payload.kind === "track.delete") {
     if (

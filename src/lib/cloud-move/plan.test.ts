@@ -154,3 +154,10 @@ test('missing assets are not uploaded', () => {
 
   expect(steps.some((step) => step.kind === 'asset.upload')).toBe(false)
 })
+
+test('each locator has a step in the MIDI mapping phase, in ID order', () => {
+  const steps = plan(rows({ entities: [...rows().entities, entity('locator', 'loc-b', { id: 'loc-b', timeSec: 8 }), entity('locator', 'loc-a', { id: 'loc-a', timeSec: 2, name: 'Intro' })] }))
+
+  expect(steps.filter((step) => step.kind === 'locator.add').map((step) => [step.localId, step.phase])).toEqual([['loc-a', 8], ['loc-b', 8]])
+  expect(plan().some((step) => step.kind === 'locator.add')).toBe(false)
+})

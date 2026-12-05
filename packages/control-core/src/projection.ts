@@ -10,7 +10,9 @@ import {
   type JsonValue,
   type MidiClip,
   type NormalizedLegacyMidiClip,
+  type ProjectLocator,
   type ProjectMidiMapping,
+  sortProjectLocators,
 } from "@daw-browser/shared";
 
 export type ControlProjectSnapshotInput = {
@@ -136,6 +138,7 @@ export type ControlProjectSnapshotInput = {
     updatedAt: number;
   }>;
   midiMappings?: readonly ProjectMidiMapping[];
+  locators?: readonly ProjectLocator[];
   trackFreezes?: readonly ProjectedTrackFreezeRow[];
 };
 
@@ -453,7 +456,9 @@ const projectControlSnapshotCore = <Snapshot>(
     .map((freeze) => projectTrackFreezeRow(freeze, input.clips))
     .sort((left, right) => compareControlSnapshotText(left.trackId, right.trackId));
 
-  return parseSnapshot.parse(version === "v2" ? { ...projected, midiMappings, trackFreezes } : projected);
+  const locators = sortProjectLocators(input.locators ?? []);
+
+  return parseSnapshot.parse(version === "v2" ? { ...projected, midiMappings, trackFreezes, locators } : projected);
 };
 
 export const projectControlSnapshotCoreV1 = <Snapshot>(

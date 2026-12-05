@@ -26,7 +26,7 @@ import {
   sidechainTargetEligibilityError,
   isAudioEffectKind,
 } from '@daw-browser/shared'
-import type { ProjectMidiMapping } from '@daw-browser/shared'
+import type { ProjectLocator, ProjectMidiMapping } from '@daw-browser/shared'
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { recoveryLimitsV1 } from '@daw-browser/control/recovery-limits'
 import {
@@ -42,6 +42,7 @@ import { canonical, same } from './canonical'
 import { validateAutomationTarget } from './automation-target'
 import { planError } from './plan-error'
 import { clearTrackFreeze, dropTrackFreezes, restoreTrackFreeze, setTrackFreeze } from './track-freezes'
+import { addProjectLocator, removeProjectLocator, restoreProjectLocator, updateProjectLocator } from './locators'
 import { removeProjectMidiMapping, restoreProjectMidiMapping, setProjectMidiMapping } from './midi-mappings'
 import { ControlMidiResolutionError, resolveControlMidiActionV1 } from './midi'
 import { collectDeletedTrackIdsV1, collectTrackDeletionAffectedIdsV1 } from './trackDeletion'
@@ -70,6 +71,7 @@ type ProjectSnapshotV1 = {
   assetFolders: any[]
   midiMappings?: ProjectMidiMapping[]
   trackFreezes?: SnapshotTrackFreeze[]
+  locators?: ProjectLocator[]
 }
 
 type PlannerRequest = { projectId: string; actions: ControlActionV1[] }
@@ -1095,6 +1097,22 @@ export function planControlRequestV1(
         changed = removeProjectMidiMapping(snapshot, action.mappingId, actionIndex)
         break
 
+      case 'locator.add':
+        changed = addProjectLocator(snapshot, action.locator, actionIndex)
+        break
+
+      case 'locator.update':
+        changed = updateProjectLocator(snapshot, action.locator, actionIndex)
+        break
+
+      case 'locator.restore':
+        changed = restoreProjectLocator(snapshot, action.locator, actionIndex)
+        break
+
+      case 'locator.remove':
+        changed = removeProjectLocator(snapshot, action.locatorId, actionIndex)
+        break
+
       case 'track.freeze.set':
         changed = setTrackFreeze(snapshot, requireTrack(action.track, tracks, trackRefs, actionIndex), action, actionIndex)
         break
@@ -1618,6 +1636,11 @@ export function planControlRequestV1(
 
         if (!recovery) planError(actionIndex, 'not-found', 'Recovery is unavailable.')
         const availableRecovery = recovery ?? planError(actionIndex, 'not-found', 'Recovery is unavailable.')
+
+        if (availableRecovery.payload.kind === 'locator.remove') {
+          changed = restoreProjectLocator(snapshot, availableRecovery.payload.data.locator, actionIndex)
+          break
+        }
 
         if (availableRecovery.payload.kind === 'track.freeze.clear' || availableRecovery.payload.kind === 'track.freeze.set') {
           restoreTrackFreeze(snapshot, tracks, availableRecovery.payload.data, actionIndex)

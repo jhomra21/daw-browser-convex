@@ -1014,7 +1014,7 @@ test('preserves the truthful v1 action list and snapshot contract', () => {
   expect(controlCapabilitiesV1.limits).not.toHaveProperty('maxMidiPerformanceEventsPerClip')
   expect(controlCapabilitiesV1.limits).not.toHaveProperty('maxMidiEventsPerArray')
   expect(controlCapabilitiesV1.limits).not.toHaveProperty('maxMidiMappingsPerClip')
-  expect(controlCapabilitiesV1.actionKinds).toHaveLength(45)
+  expect(controlCapabilitiesV1.actionKinds).toHaveLength(49)
   expect(controlCapabilitiesV1.actionKinds).toEqual([
     'project.rename', 'project.settings.set', 'track.create', 'track.rename',
     'track.mix.set', 'track.routing.set', 'track.reorder', 'track.group.set',
@@ -1028,8 +1028,9 @@ test('preserves the truthful v1 action list and snapshot contract', () => {
     'asset.delete', 'recovery.restore',
     'midi.mapping.add', 'midi.mapping.update', 'midi.mapping.restore', 'midi.mapping.remove',
     'track.freeze.set', 'track.freeze.clear',
+    'locator.add', 'locator.update', 'locator.restore', 'locator.remove',
   ])
-  expect(localControlCapabilitiesV1.actionKinds).toHaveLength(46)
+  expect(localControlCapabilitiesV1.actionKinds).toHaveLength(50)
   expect(localControlCapabilitiesV1.actionKinds).toEqual([
     ...controlCapabilitiesV1.actionKinds,
     'external-plugin.parameters.set',

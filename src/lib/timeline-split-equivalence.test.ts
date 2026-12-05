@@ -4,7 +4,7 @@ import type { ProjectSnapshotV2 } from '@daw-browser/control'
 import { buildSectionClipFragments } from './timeline-section-edit'
 import { buildTimelineRangeDeletePatchV1 } from '../../packages/control-core/src/timeline-range-delete'
 
-type Snapshot = Omit<ProjectSnapshotV2, 'version' | 'midiMappings' | 'trackFreezes'>
+type Snapshot = Omit<ProjectSnapshotV2, 'version' | 'midiMappings' | 'trackFreezes' | 'locators'>
 
 type SnapshotClip = Snapshot['clips'][number]
 

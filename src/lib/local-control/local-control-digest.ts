@@ -18,6 +18,7 @@ export const semanticSnapshotDigest = (snapshot: ProjectSnapshotV2) => {
   // A project without mappings keeps the digest it was stored with before mappings existed.
   const withMappings = snapshot.midiMappings.length === 0 ? content : { ...content, midiMappings: snapshot.midiMappings }
   const withFreezes = snapshot.trackFreezes.length === 0 ? withMappings : { ...withMappings, trackFreezes: snapshot.trackFreezes }
+  const withLocators = snapshot.locators.length === 0 ? withFreezes : { ...withFreezes, locators: snapshot.locators }
 
-  return hashCanonicalJsonSyncV1(JSON.parse(JSON.stringify(withFreezes)))
+  return hashCanonicalJsonSyncV1(JSON.parse(JSON.stringify(withLocators)))
 }

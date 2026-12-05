@@ -7,6 +7,7 @@ import {
   instrumentAddPayloadSchema,
   midiClipReadSchema,
   midiNoteSchema,
+  projectLocatorSchema,
   projectMidiMappingSchema,
   projectMidiMappingSourceSchema,
 } from '@daw-browser/shared'
@@ -494,6 +495,23 @@ const midiMappingRemoveActionSchema = z.object({
   kind: z.literal('midi.mapping.remove'), mappingId: stableIdSchema,
 }).strict()
 
+const locatorAddActionSchema = z.object({
+  kind: z.literal('locator.add'), locator: projectLocatorSchema,
+}).strict().describe('Add a locator: a named point in project time. The ID must not exist.')
+
+const locatorUpdateActionSchema = z.object({
+  kind: z.literal('locator.update'), locator: projectLocatorSchema,
+}).strict().describe('Replace the stored locator that has the same ID with the full record.')
+
+// Only history replay needs this: an undo of a removal or redo of an add puts the stored record back as it was.
+const locatorRestoreActionSchema = z.object({
+  kind: z.literal('locator.restore'), locator: projectLocatorSchema,
+}).strict().describe('History replay only: put back a stored locator record unchanged. The ID must not exist. Use locator.add for a new locator.')
+
+const locatorRemoveActionSchema = z.object({
+  kind: z.literal('locator.remove'), locatorId: stableIdSchema,
+}).strict()
+
 export const controlActionSchemaV1 = z.union([
   projectRenameActionSchema, projectSettingsActionSchema, trackCreateActionSchema,
   trackRenameActionSchema, trackMixActionSchema, trackRoutingActionSchema,
@@ -509,6 +527,7 @@ export const controlActionSchemaV1 = z.union([
   assetDeleteActionSchema, recoveryRestoreActionSchema,
   midiMappingAddActionSchema, midiMappingUpdateActionSchema, midiMappingRestoreActionSchema, midiMappingRemoveActionSchema,
   trackFreezeSetActionSchema, trackFreezeClearActionSchema,
+  locatorAddActionSchema, locatorUpdateActionSchema, locatorRestoreActionSchema, locatorRemoveActionSchema,
 ])
 
 const creationClientRef = (action: z.infer<typeof controlActionSchemaV1>): string | undefined => {
@@ -742,7 +761,7 @@ const recoveryDescriptorSchemaV1 = z.object({
   kind: z.enum([
     'clip.delete', 'effect.remove', 'instrument.remove', 'arpeggiator.remove',
     'automation.delete', 'sidechain.remove', 'asset.delete', 'track.delete', 'track.ungroup',
-    'timeline.range.delete', 'track.freeze.set', 'track.freeze.clear',
+    'timeline.range.delete', 'track.freeze.set', 'track.freeze.clear', 'locator.remove',
   ]),
   expiresAt: z.number().int().nonnegative(),
 }).strict()

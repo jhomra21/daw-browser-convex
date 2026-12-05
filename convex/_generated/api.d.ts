@@ -28,6 +28,7 @@ import type * as effects from "../effects.js";
 import type * as errors from "../errors.js";
 import type * as exports from "../exports.js";
 import type * as identity from "../identity.js";
+import type * as locators from "../locators.js";
 import type * as midiMappings from "../midiMappings.js";
 import type * as midiMappingsMigration from "../midiMappingsMigration.js";
 import type * as mixerChannels from "../mixerChannels.js";
@@ -84,6 +85,7 @@ declare const fullApi: ApiFromModules<{
   errors: typeof errors;
   exports: typeof exports;
   identity: typeof identity;
+  locators: typeof locators;
   midiMappings: typeof midiMappings;
   midiMappingsMigration: typeof midiMappingsMigration;
   mixerChannels: typeof mixerChannels;

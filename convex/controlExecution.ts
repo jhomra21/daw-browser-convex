@@ -35,6 +35,7 @@ import {
   upsertTrackEffectRow,
 } from "./effects";
 import { setAutomationEnvelopeRow, deleteAutomationEnvelopeRow } from "./automation";
+import { removeLocatorRow, setLocatorRow } from "./locators";
 import { removeMidiMappingRow, setMidiMappingRow } from "./midiMappings";
 import { setProjectMasterVolumeRow } from "./projectMixerSettings";
 import { setProjectNameRow, setProjectTimelineSettingsRow } from "./projects";
@@ -742,6 +743,16 @@ export async function executeControlPlanV1(
 
       case "midi.mapping.remove":
         result = await removeMidiMappingRow(ctx, input.projectId, action.mappingId)
+        break
+
+      case "locator.add":
+      case "locator.update":
+      case "locator.restore":
+        result = await setLocatorRow(ctx, input.projectId, action.locator)
+        break
+
+      case "locator.remove":
+        result = await removeLocatorRow(ctx, input.projectId, action.locatorId)
         break
 
       case "track.freeze.set":

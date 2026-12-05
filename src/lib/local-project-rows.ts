@@ -6,6 +6,7 @@ export const EFFECT_ROW_KIND = 'effect'
 export const AUTOMATION_ROW_KIND = 'automation-envelope'
 export const SIDECHAIN_ROW_KIND = 'sidechain-route'
 export const TRACK_FREEZE_ROW_KIND = 'track-freeze'
+export const LOCATOR_ROW_KIND = 'locator'
 
 export type LocalProjectStoredObject = { readonly [key: string]: LocalProjectStoredValue }
 

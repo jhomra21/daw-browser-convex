@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
 import { readStoredZipEntries, writeStoredZip } from './project-archive-stream'
-import { createLocalProject, deleteLocalProject, getLocalProject } from './local-project-db'
+import { createLocalProject, createLocalProjectEntityRow, deleteLocalProject, getLocalProject, openLocalProjectDb } from './local-project-db'
+import { LOCATOR_ROW_KIND } from './local-project-rows'
 import { createLocalAsset, listLocalAssets, readLocalAssetBytes } from './local-assets'
 import { exportDawProjectArchiveStreamed, importDawProjectArchiveStreamed } from './project-archive'
 import { createDefaultEqParams, createDefaultSaturatorParams } from '@daw-browser/shared'
@@ -43,6 +44,30 @@ test('archive roundtrip preserves current built-in effect params', async () => {
     expect((await getLocalEffect(restored, 'track-1', 'eq'))?.params).toEqual(eqParams)
   } finally {
     if (restored) await deleteLocalProject(restored)
+    await deleteLocalProject(original.id)
+  }
+})
+
+test('archive roundtrip carries locators as entity rows and keeps them out of other projects', async () => {
+  const original = await createLocalProject(`archive-locators-${crypto.randomUUID()}`)
+  const other = await createLocalProject(`archive-locators-other-${crypto.randomUUID()}`)
+  let restored: string | undefined
+  const locators = [{ id: 'locator-intro', timeSec: 0, name: 'Intro' }, { id: 'locator-drop', timeSec: 64.25 }]
+
+  try {
+    const db = await openLocalProjectDb(original.id)
+    await Promise.all(locators.map((locator) => db.put('entities', createLocalProjectEntityRow(LOCATOR_ROW_KIND, locator.id, locator, 1))))
+
+    const chunks: Uint8Array[] = []
+    await exportDawProjectArchiveStreamed(original.id, (chunk) => { chunks.push(Uint8Array.from(chunk)) })
+    restored = await importDawProjectArchiveStreamed(new File(chunks.map((chunk) => Uint8Array.from(chunk).buffer), 'locators.dawproject'))
+
+    const rows = await (await openLocalProjectDb(restored)).getAllFromIndex('entities', 'by-kind', LOCATOR_ROW_KIND)
+    expect(rows.sort((left, right) => left.id.localeCompare(right.id)).map((row) => row.value)).toEqual([locators[1], locators[0]])
+    expect(await (await openLocalProjectDb(other.id)).getAllFromIndex('entities', 'by-kind', LOCATOR_ROW_KIND)).toEqual([])
+  } finally {
+    if (restored) await deleteLocalProject(restored)
+    await deleteLocalProject(other.id)
     await deleteLocalProject(original.id)
   }
 })

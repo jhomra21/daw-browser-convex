@@ -65,6 +65,7 @@ const expected = (local: ProjectSnapshotV2, ids: CloudMoveIds) => {
       sourceTrackId: same(ids.tracks, route.sourceTrackId),
       targetTrackId: same(ids.tracks, route.targetTrackId),
     })),
+    locators: local.locators,
     midiMappings: local.midiMappings.map((mapping) => ({
       ...mapping,
       target: { ...mapping.target, ...target(mapping.target), parameterId: parameterOf(mapping.target, mapping.target.parameterId) },
@@ -91,6 +92,7 @@ const actual = (cloud: ProjectSnapshotV2) => ({
   processors: [...cloud.processors].sort((left, right) => left.index - right.index).map(({ id: _id, index: _index, ...processor }) => processor),
   automation: cloud.automation,
   sidechains: cloud.sidechains,
+  locators: cloud.locators,
   midiMappings: cloud.midiMappings,
   trackFreezes: cloud.trackFreezes.map(({ fingerprints: _fingerprints, ...freeze }) => freeze),
   assets: cloud.assets.map(({ createdAt: _createdAt, updatedAt: _updatedAt, ...asset }) => asset).sort(byKey((asset) => asset.id)),

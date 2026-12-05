@@ -11,6 +11,7 @@ import {
   canonicalControlCapabilitiesSchema, canonicalProjectSnapshotSchema,
   getControlOperationDescriptor, projectCanonicalControlCapabilitiesV1,
   projectCanonicalProjectSnapshotV1,
+  projectWireSnapshotV2,
   projectIdSchemaV1, projectSnapshotSchemaV1, projectSnapshotSchemaV2,
   type ControlErrorV1,
 } from "@daw-browser/control"
@@ -938,7 +939,7 @@ export const parseDesktopResult = (
   }
 
   if (protocolVersion === desktopProtocolVersionV2 && operation === "control.snapshot" && desktopControlSnapshotInputSchemaV2.safeParse(input).success) {
-    return desktopJsonValueSchema.parse(projectSnapshotSchemaV2.parse(value))
+    return desktopJsonValueSchema.parse(projectWireSnapshotV2(projectSnapshotSchemaV2.parse(value)))
   }
 
   if (operation === "control.capabilities") {

@@ -42,7 +42,8 @@ import {
 } from '~/lib/local-asset-folders'
 import { normalizeLocalAutomationEnvelopes } from '~/lib/local-automation'
 import { readTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
-import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, SIDECHAIN_ROW_KIND, TRACK_FREEZE_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, LOCATOR_ROW_KIND, SIDECHAIN_ROW_KIND, TRACK_FREEZE_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { isLocator } from './local-control-locators'
 import { parseExternalPluginJsonValue } from '~/lib/external-plugin-json'
 import { parseLocalProjectStoredJsonValue } from './local-control-model'
 import { LOCAL_MIDI_MAPPINGS_KEY } from './local-control-midi-mappings'
@@ -326,6 +327,7 @@ const projectLocalControlSnapshot = <Snapshot>(
     sidechainRoutes: valueOfKind(input.entities, SIDECHAIN_ROW_KIND, isSidechain),
     assets: completeAssets(input.assets, assetSchema),
     midiMappings: localMidiMappings(input.projectState),
+    locators: valueOfKind(input.entities, LOCATOR_ROW_KIND, isLocator),
     trackFreezes: readTrackFreezes(input.entities.filter((row) => row.kind === TRACK_FREEZE_ROW_KIND)).map(({ id, clipWindowIds, ...freeze }) => ({
       ...freeze,
       freezeId: id,

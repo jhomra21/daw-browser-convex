@@ -70,6 +70,8 @@ export * from './numeric'
 
 export * from './owned-processor-descriptors'
 
+export * from './project-locator'
+
 export * from './project-midi-mapping'
 
 export * from './processor-params-schema'

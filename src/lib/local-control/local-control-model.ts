@@ -44,7 +44,7 @@ import { parseExternalPluginJsonValue } from '~/lib/external-plugin-json'
 import { localMidiMappingsRow, LOCAL_MIDI_MAPPINGS_KEY } from './local-control-midi-mappings'
 import { localTrackFreezeRecord } from './local-control-track-freeze-record'
 import { readTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
-import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, EFFECT_ROW_KIND, isLocalProjectStoredObject, SIDECHAIN_ROW_KIND, TRACK_FREEZE_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, EFFECT_ROW_KIND, isLocalProjectStoredObject, LOCATOR_ROW_KIND, SIDECHAIN_ROW_KIND, TRACK_FREEZE_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
 
 const isStoredString = (value: LocalProjectStoredValue): value is string => typeof value === 'string'
 const isStoredBoolean = (value: LocalProjectStoredValue): value is boolean => typeof value === 'boolean'
@@ -202,6 +202,7 @@ export const materializeLocalControlSnapshot = (
       localSidechainRouteRowId(item.targetTrackId, item.effectInstanceId)
     )))],
     [TRACK_FREEZE_ROW_KIND, new Set(snapshot.trackFreezes.map((item) => item.trackId))],
+    [LOCATOR_ROW_KIND, new Set(snapshot.locators.map((item) => item.id))],
   ])
 
   const replaceableEntities = model.entities.filter((row) => (
@@ -295,6 +296,8 @@ export const materializeLocalControlSnapshot = (
     entities.push(createLocalProjectEntityRow(CLIP_ROW_KIND, row.id, row, timestamp))
     clipKeyById.set(row.id, row.historyRef)
   }
+
+  for (const locator of snapshot.locators) entities.push(createLocalProjectEntityRow(LOCATOR_ROW_KIND, locator.id, locator, timestamp))
 
   const freezes = new Map(readTrackFreezes(model.entities.filter((row) => row.kind === TRACK_FREEZE_ROW_KIND)).map((freeze) => [freeze.trackId, freeze]))
 

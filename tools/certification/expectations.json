@@ -47932,8 +47932,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, name, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, name, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, name, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, name, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -47996,8 +47996,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, name, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, name, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, name, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, name, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -48055,8 +48055,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, name, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, name, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, name, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, name, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -48233,8 +48233,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, color, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, color, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, color, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, color, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -48297,8 +48297,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, color, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, color, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, color, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, color, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -48473,8 +48473,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -48545,8 +48545,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -48797,8 +48797,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -48861,8 +48861,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -48920,8 +48920,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -50256,8 +50256,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -50321,8 +50321,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -50385,8 +50385,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -50561,8 +50561,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, sends, outputTargetId,"
       }
      ]
     },
@@ -50625,8 +50625,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, sends, outputTargetId,"
       }
      ]
     },
@@ -51548,8 +51548,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, outputTargetId,"
       }
      ]
     },
@@ -51609,8 +51609,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, outputTargetId,"
       }
      ]
     },
@@ -51673,8 +51673,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, outputTargetId,"
       }
      ]
     },
@@ -51898,8 +51898,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends,"
       }
      ]
     },
@@ -51959,8 +51959,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends,"
       }
      ]
     },
@@ -52023,8 +52023,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends,"
       }
      ]
     },
@@ -52248,8 +52248,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, groupId, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, groupId, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -52309,8 +52309,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, groupId, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, groupId, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -52373,8 +52373,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, groupId, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, groupId, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -52598,8 +52598,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -52659,8 +52659,8 @@
      "changes": [
       {
        "file": "src/hooks/playback-session-reconciliation.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },
@@ -52723,8 +52723,8 @@
      "changes": [
       {
        "file": "src/hooks/useTimelinePlayback.ts",
-       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,",
-       "to": "tracks.map(({ id, kind, channelRole, volume, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, volume, muted, soloed, sends, outputTargetId,"
+       "from": "tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,",
+       "to": "tracks.map(({ id, kind, channelRole, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({\n      id, kind, channelRole, volume, pan, muted, soloed, sends, outputTargetId,"
       }
      ]
     },

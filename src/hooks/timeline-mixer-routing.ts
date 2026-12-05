@@ -18,7 +18,12 @@ import {
 import { deleteMissingKeys, readTrackRoutingSnapshot } from './timeline-mixer-controller-state'
 import { markOwnRouting, type OwnRouting, settlePendingRouting } from './timeline-mixer-pending-sends'
 
-type SendGesture = { from: LocalTrackRouting; targetId: Track['id']; tap: TrackSend['tap'] }
+type SendGesture = { targetId: Track['id']; start?: TrackSend }
+
+const withSend = (routing: LocalTrackRouting, targetId: Track['id'], send?: TrackSend): LocalTrackRouting => ({
+  ...routing,
+  sends: [...routing.sends.filter((entry) => entry.targetId !== targetId), ...(send ? [send] : [])],
+})
 
 const sendTimerKey = (trackId: Track['id'], targetId: Track['id']) => `${trackId}\u0000${targetId}`
 
@@ -45,8 +50,8 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
   const sendTimers = new Map<string, ScheduledTrackWrite>()
   const pendingLocalRoutingHistoryFrom = new Map<Track['id'], LocalTrackRouting>()
   const pendingLocalRoutingHistoryVersion = new Map<Track['id'], number>()
-  // What a send gesture started from: previews overwrite the pending routing, so the commit reads the routing and the
-  // send's tap here (a send dragged to 0 leaves the routing, and its tap with it).
+  // The send as it was when a gesture started: previews overwrite the pending routing, so the commit and a cancel read
+  // it here (a send dragged to 0 leaves the routing, and its tap with it).
   const pendingSendGesture = new Map<Track['id'], SendGesture>()
   const pendingOwnRouting = new Map<Track['id'], OwnRouting>()
 
@@ -134,7 +139,10 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
 
     if (!track || !options.canWriteTrack(trackId)) return
 
-    const previous = pendingSendGesture.get(trackId)?.from ?? getTrackRoutingSnapshot(trackId)
+    const gesture = pendingSendGesture.get(trackId)
+    const current = getTrackRoutingSnapshot(trackId)
+    // A gesture's history covers its own send only, so a collaborator's change to the others is not part of it.
+    const previous = gesture ? withSend(current, gesture.targetId, gesture.start) : current
     pendingSendGesture.delete(trackId)
     const normalized = normalizeTrackRouting(track, next, options.tracks())
 
@@ -152,6 +160,10 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
 
     stagePendingRouting(trackId, normalized)
     const localProject = isLocalProject()
+
+    // A send ends the output run: its entry is pushed now, so a later output edit starts from the routing with the send.
+    if (localProject && send && pendingLocalRoutingHistoryFrom.has(trackId)) routingTimers.get(trackId)?.afterWrite?.()
+
     // Output changes within the debounce are one undo step; each send gesture is its own.
     const coalesce = localProject && !send
     const from = coalesce ? (pendingLocalRoutingHistoryFrom.get(trackId) ?? previous) : previous
@@ -190,41 +202,40 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
     // A local history entry follows its write. The write replaces the track's one routing write, so it also pushes the
     // entries of the writes it replaced.
     const replaced = localProject ? routingTimers.get(trackId)?.afterWrite : undefined
-    const afterWrite = localProject ? () => { replaced?.(); pushHistory() } : undefined
+    let pushed = false
+
+    const afterWrite = localProject ? () => {
+      if (pushed) return
+      pushed = true
+      replaced?.()
+      pushHistory()
+    } : undefined
 
     persistTrackRouting(trackId, normalized, afterWrite, send)
 
     if (!localProject) pushHistory()
   }
 
-  const routingWithSend = (trackId: Track['id'], send: SendChange): LocalTrackRouting => {
-    const current = getTrackRoutingSnapshot(trackId)
-
-    return { ...current, sends: [...current.sends.filter((entry) => entry.targetId !== send.targetId), send] }
-  }
-
   const routingWithSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number): LocalTrackRouting => {
     const gesture = pendingSendGesture.get(trackId)
-    const tap = gesture?.targetId === targetId ? gesture.tap : getTrackRoutingSnapshot(trackId).sends.find((send) => send.targetId === targetId)?.tap
+    const current = getTrackRoutingSnapshot(trackId)
+    const tap = (gesture?.targetId === targetId ? gesture.start : current.sends.find((send) => send.targetId === targetId))?.tap
 
-    return routingWithSend(trackId, { targetId, amount, tap })
+    return withSend(current, targetId, { targetId, amount, tap })
   }
 
   // An undo shows its one send over the routing as it is now, keeping a collaborator's change to the others.
   const applyTrackSend = (trackId: Track['id'], send: SendChange) => {
-    stagePendingRouting(trackId, routingWithSend(trackId, send))
+    stagePendingRouting(trackId, withSend(getTrackRoutingSnapshot(trackId), send.targetId, send))
   }
 
   const previewTrackSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number) => {
     if (!getTrack(trackId) || !options.canWriteTrack(trackId)) return
 
     if (pendingSendGesture.get(trackId)?.targetId !== targetId) {
-      const from = getTrackRoutingSnapshot(trackId)
-
       pendingSendGesture.set(trackId, {
-        from,
         targetId,
-        tap: from.sends.find((send) => send.targetId === targetId)?.tap,
+        start: getTrackRoutingSnapshot(trackId).sends.find((send) => send.targetId === targetId),
       })
     }
 
@@ -236,13 +247,13 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
     pendingSendGesture.delete(trackId)
 
     if (!gesture) return
-    stagePendingRouting(trackId, gesture.from)
+    stagePendingRouting(trackId, withSend(getTrackRoutingSnapshot(trackId), gesture.targetId, gesture.start))
   }
 
-  // The cloud patches this one send, so a collaborator's change to another send of the track is kept.
+  // The cloud patches this one send, so a collaborator's change to another send of the track is kept. It sends no tap:
+  // the server keeps the one the send has, and a collaborator's newer tap stays.
   const updateTrackSendAmount = (trackId: Track['id'], targetId: Track['id'], amount: number) => {
-    const next = routingWithSendAmount(trackId, targetId, amount)
-    setTrackRouting(trackId, next, { targetId, amount, tap: next.sends.find((send) => send.targetId === targetId)?.tap })
+    setTrackRouting(trackId, routingWithSendAmount(trackId, targetId, amount), { targetId, amount })
   }
 
   const updateTrackOutputTargetId = (trackId: Track['id'], outputTargetId?: Track['id']) => {

@@ -7,24 +7,19 @@ import { createTimelineTrackWriteAdapter } from '~/lib/timeline-track-write-adap
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import type { LocalMixPatch } from '~/lib/timeline-storage'
 import { type PendingTrackMixState, pruneMapToKeys } from '~/lib/timeline-mixer-pending'
-import { buildTrackBooleanHistoryEntry, buildTrackPanHistoryEntry, buildTrackRoutingHistoryEntry, buildTrackVolumeHistoryEntry } from '~/lib/undo/builders'
-import { normalizeTrackRouting } from '@daw-browser/timeline-core/track-routing'
-import { isTrackRoutingEqual } from '~/lib/track-routing-state'
-import { RECORDING_TARGET_LOCKED_BADGE } from '~/lib/track-recording-target'
-import type { Track, TrackSend } from '@daw-browser/timeline-core/types'
+import { buildTrackBooleanHistoryEntry, buildTrackPanHistoryEntry, buildTrackVolumeHistoryEntry } from '~/lib/undo/builders'
+import type { Track } from '@daw-browser/timeline-core/types'
 import {
   createTimelineMixerControllerMap as createControllerMap,
-  type LocalTrackRouting,
   type PendingLocalTrackMixHistory,
-  type PendingTrackMixField,
   type PendingTrackMixWriteAt,
   type UseTimelineMixerControllerOptions,
   type UseTimelineMixerControllerReturn,
 } from './timeline-mixer-controller-types'
 import { createTimelineMixerPendingViews } from './timeline-mixer-pending-views'
-import { readTrackMixSnapshot, readTrackPanSnapshot, readTrackRoutingSnapshot } from './timeline-mixer-controller-state'
-
-const readMixIssuedAt = () => globalThis.performance?.now() ?? Date.now()
+import { createPendingTrackMixOps, readMixIssuedAt } from './timeline-mixer-pending-mix'
+import { createTimelineMixerRouting } from './timeline-mixer-routing'
+import { deleteMissingKeys, readTrackMixSnapshot, readTrackPanSnapshot } from './timeline-mixer-controller-state'
 
 // The controller reads its own pending writes in the same call (snapshots, equality checks), so each map is a plain
 // variable it owns; the signal only publishes the map to the memos and effects that derive from it.
@@ -33,15 +28,11 @@ export function useTimelineMixerController(
 ): UseTimelineMixerControllerReturn {
   const sharedVolumes = createControllerMap<number>()
   const sharedPans = createControllerMap<number>()
-  const sharedRouting = createControllerMap<LocalTrackRouting>()
   const sharedMix = createControllerMap<PendingTrackMixState>()
   const mixWriteAts = createControllerMap<PendingTrackMixWriteAt>()
   const volumeTimers = new Map<Track['id'], ScheduledTrackWrite>()
   const panTimers = new Map<Track['id'], ScheduledTrackWrite>()
-  const routingTimers = new Map<Track['id'], ScheduledTrackWrite>()
   const mixTimers = new Map<Track['id'], ScheduledTrackWrite>()
-  const pendingLocalRoutingHistoryFrom = new Map<Track['id'], LocalTrackRouting>()
-  const pendingLocalRoutingHistoryVersion = new Map<Track['id'], number>()
   const pendingLocalVolumeHistoryFrom = new Map<Track['id'], number>()
   const pendingLocalVolumeHistoryVersion = new Map<Track['id'], number>()
   const pendingLocalPanHistoryFrom = new Map<Track['id'], number>()
@@ -72,15 +63,6 @@ export function useTimelineMixerController(
   })
 
   const getTrack = (trackId: Track['id']) => trackIndex().trackById.get(trackId)
-
-  const getTrackRoutingSnapshot = (trackId: Track['id']): LocalTrackRouting => {
-    return readTrackRoutingSnapshot({
-      trackId,
-      track: getTrack(trackId),
-      local: options.localMix.byTrackId()[trackId],
-      pending: sharedRouting.current(),
-    })
-  }
 
   const resolveTrackMixSnapshot = (trackId: Track['id']) => {
     return readTrackMixSnapshot({
@@ -120,7 +102,8 @@ export function useTimelineMixerController(
   const flushAllTimers = async () => {
     await writeQueue.flushTimers(volumeTimers)
     await writeQueue.flushTimers(panTimers)
-    await writeQueue.flushTimers(routingTimers)
+
+    for (const timers of routing.timers) await writeQueue.flushTimers(timers)
     await writeQueue.flushTimers(mixTimers)
   }
 
@@ -147,232 +130,9 @@ export function useTimelineMixerController(
     }), afterWrite)
   }
 
-  const pruneLocalHistoryMap = <T,>(map: Map<Track['id'], T>, trackIds: Set<Track['id']>) => {
-    for (const [trackId] of map) {
-      if (!trackIds.has(trackId)) map.delete(trackId)
-    }
-  }
+  const routing = createTimelineMixerRouting({ options, getTrack, trackIndex, isLocalProject, writeQueue, scheduleProjectTrackWrite })
 
-  const updatePendingTrackMix = (
-    trackId: Track['id'],
-    update: (current: PendingTrackMixState | undefined) => PendingTrackMixState | null,
-  ) => {
-    sharedMix.update((current) => {
-      const nextValue = update(current.get(trackId))
-
-      if (nextValue) {
-        const previous = current.get(trackId)
-
-        if (previous?.muted === nextValue.muted && previous?.soloed === nextValue.soloed) {
-          return current
-        }
-
-        const next = new Map(current)
-        next.set(trackId, nextValue)
-
-        return next
-      }
-
-      if (!current.has(trackId)) return current
-      const next = new Map(current)
-      next.delete(trackId)
-
-      return next
-    })
-  }
-
-  const clearPendingTrackMixField = (
-    trackId: Track['id'],
-    field: PendingTrackMixField,
-    expectedValue: boolean,
-  ) => {
-    updatePendingTrackMix(trackId, (current) => {
-      if (!current || current[field] !== expectedValue) return current ?? null
-      const next: PendingTrackMixState = {}
-
-      if (field !== 'muted' && current.muted !== undefined) next.muted = current.muted
-
-      if (field !== 'soloed' && current.soloed !== undefined) next.soloed = current.soloed
-
-      return next.muted !== undefined || next.soloed !== undefined ? next : null
-    })
-  }
-
-  const markTrackMixWriteAt = (
-    trackId: Track['id'],
-    patch: Partial<Record<PendingTrackMixField, boolean>>,
-    issuedAt = readMixIssuedAt(),
-  ) => {
-    if (patch.muted === undefined && patch.soloed === undefined) return
-    mixWriteAts.update((current) => {
-      const previous = current.get(trackId)
-
-      const nextValue = {
-        muted: patch.muted !== undefined ? issuedAt : previous?.muted,
-        soloed: patch.soloed !== undefined ? issuedAt : previous?.soloed,
-      } satisfies PendingTrackMixWriteAt
-
-      if (previous?.muted === nextValue.muted && previous?.soloed === nextValue.soloed) {
-        return current
-      }
-
-      const next = new Map(current)
-      next.set(trackId, nextValue)
-
-      return next
-    })
-  }
-
-  const clearTrackMixWriteAt = (
-    trackId: Track['id'],
-    fields: Partial<Record<PendingTrackMixField, boolean>>,
-  ) => {
-    if (fields.muted === undefined && fields.soloed === undefined) return
-    mixWriteAts.update((current) => {
-      const previous = current.get(trackId)
-
-      if (!previous) return current
-
-      const nextValue = {
-        muted: fields.muted === undefined && previous.muted !== undefined ? previous.muted : undefined,
-        soloed: fields.soloed === undefined && previous.soloed !== undefined ? previous.soloed : undefined,
-      } satisfies PendingTrackMixWriteAt
-
-      if (previous.muted === nextValue.muted && previous.soloed === nextValue.soloed) {
-        return current
-      }
-
-      const next = new Map(current)
-
-      if (nextValue.muted === undefined && nextValue.soloed === undefined) {
-        next.delete(trackId)
-      } else {
-        next.set(trackId, nextValue)
-      }
-
-      return next
-    })
-  }
-
-  const persistLocalTrackRouting = (trackId: Track['id'], routing: LocalTrackRouting) => {
-    const localRoutingPatch: LocalMixPatch = {
-      sends: routing.sends,
-      outputTargetId: routing.outputTargetId ?? null,
-    }
-
-    options.localMix.persist(trackId, localRoutingPatch)
-  }
-
-  const applyTrackRouting = (trackId: Track['id'], next: LocalTrackRouting, persistLocal = true) => {
-    writeQueue.clearScheduledWrite(routingTimers, trackId)
-    const track = getTrack(trackId)
-
-    if (!track) return
-    const normalized = normalizeTrackRouting(track, next, options.tracks())
-
-    if (persistLocal && !options.canWriteTrack(trackId)) persistLocalTrackRouting(trackId, normalized)
-    const previous = sharedRouting.current().get(trackId)
-
-    if (previous && isTrackRoutingEqual(previous, normalized)) return
-
-    sharedRouting.update((current) => {
-      if (isTrackRoutingEqual(current.get(trackId) ?? { sends: [], outputTargetId: undefined }, normalized)) {
-        return current
-      }
-
-      const nextRouting = new Map(current)
-      nextRouting.set(trackId, normalized)
-
-      return nextRouting
-    })
-  }
-
-  const persistTrackRouting = (trackId: Track['id'], routing: LocalTrackRouting, afterWrite?: () => void) => {
-    scheduleProjectTrackWrite(routingTimers, trackId, (trackWrites) =>
-      trackWrites.setRouting(trackId, routing).catch((error) => {
-        sharedRouting.update((current) => {
-          const pending = current.get(trackId)
-
-          if (!pending || !isTrackRoutingEqual(pending, routing)) return current
-          const nextRouting = new Map(current)
-          nextRouting.delete(trackId)
-
-          return nextRouting
-        })
-        throw error
-      }),
-      afterWrite,
-    )
-  }
-
-  const setTrackRouting = (trackId: Track['id'], next: LocalTrackRouting) => {
-    const projectId = options.projectId()
-    const track = getTrack(trackId)
-
-    if (!track || !options.canWriteTrack(trackId)) return
-
-    const previous = getTrackRoutingSnapshot(trackId)
-    const normalized = normalizeTrackRouting(track, next, options.tracks())
-
-    if (isTrackRoutingEqual(previous, normalized)) return
-
-    const refusal = options.recordingTargetLock?.refuseChange([{
-      trackId, outputTargetId: normalized.outputTargetId, sends: normalized.sends,
-    }])
-
-    if (refusal) {
-      options.notify?.(RECORDING_TARGET_LOCKED_BADGE, refusal)
-
-      return
-    }
-
-    applyTrackRouting(trackId, normalized, false)
-    const localProject = isLocalProject()
-    const from = localProject ? (pendingLocalRoutingHistoryFrom.get(trackId) ?? previous) : previous
-    let historyVersion = 0
-
-    if (localProject && !pendingLocalRoutingHistoryFrom.has(trackId)) {
-      pendingLocalRoutingHistoryFrom.set(trackId, previous)
-    }
-
-    if (localProject) {
-      historyVersion = (pendingLocalRoutingHistoryVersion.get(trackId) ?? 0) + 1
-      pendingLocalRoutingHistoryVersion.set(trackId, historyVersion)
-    }
-
-    const pushHistory = () => {
-      if (localProject && pendingLocalRoutingHistoryVersion.get(trackId) !== historyVersion) return
-      pendingLocalRoutingHistoryFrom.delete(trackId)
-      pendingLocalRoutingHistoryVersion.delete(trackId)
-
-      if (!projectId || isTrackRoutingEqual(from, normalized)) return
-      options.pushHistory(
-        buildTrackRoutingHistoryEntry({
-          projectId,
-          track,
-          tracks: options.tracks(),
-          from,
-          to: normalized,
-        }),
-        `track:routing:${trackId}`,
-        400,
-      )
-    }
-
-    persistTrackRouting(trackId, normalized, localProject ? pushHistory : undefined)
-
-    if (!localProject) pushHistory()
-  }
-
-  const updateTrackSends = (trackId: Track['id'], sends: TrackSend[]) => {
-    const current = getTrackRoutingSnapshot(trackId)
-    setTrackRouting(trackId, { ...current, sends })
-  }
-
-  const updateTrackOutputTargetId = (trackId: Track['id'], outputTargetId?: Track['id']) => {
-    const current = getTrackRoutingSnapshot(trackId)
-    setTrackRouting(trackId, { ...current, outputTargetId })
-  }
+  const { updatePendingTrackMix, clearPendingTrackMixField, markTrackMixWriteAt, clearTrackMixWriteAt } = createPendingTrackMixOps(sharedMix, mixWriteAts)
 
   const applyTrackVolume = (
     trackId: Track['id'],
@@ -789,8 +549,7 @@ export function useTimelineMixerController(
       .catch(() => undefined)
       .finally(() => {
         if (options.projectId() !== projectId) return
-        pendingLocalRoutingHistoryFrom.clear()
-        pendingLocalRoutingHistoryVersion.clear()
+        routing.clearHistory()
         pendingLocalVolumeHistoryFrom.clear()
         pendingLocalVolumeHistoryVersion.clear()
         pendingLocalPanHistoryFrom.clear()
@@ -800,7 +559,7 @@ export function useTimelineMixerController(
       })
     sharedVolumes.set(new Map())
     sharedPans.set(new Map())
-    sharedRouting.set(new Map())
+    routing.clearPending()
     sharedMix.set(new Map())
     mixWriteAts.set(new Map())
   }))
@@ -810,16 +569,14 @@ export function useTimelineMixerController(
     (trackIds) => {
       sharedVolumes.update((current) => pruneMapToKeys(current, trackIds))
       sharedPans.update((current) => pruneMapToKeys(current, trackIds))
-      sharedRouting.update((current) => pruneMapToKeys(current, trackIds))
+      routing.prune(trackIds)
       sharedMix.update((current) => pruneMapToKeys(current, trackIds))
-      pruneLocalHistoryMap(pendingLocalRoutingHistoryFrom, trackIds)
-      pruneLocalHistoryMap(pendingLocalRoutingHistoryVersion, trackIds)
-      pruneLocalHistoryMap(pendingLocalVolumeHistoryFrom, trackIds)
-      pruneLocalHistoryMap(pendingLocalVolumeHistoryVersion, trackIds)
-      pruneLocalHistoryMap(pendingLocalPanHistoryFrom, trackIds)
-      pruneLocalHistoryMap(pendingLocalPanHistoryVersion, trackIds)
-      pruneLocalHistoryMap(pendingTrackPanFrom, trackIds)
-      pruneLocalHistoryMap(pendingLocalMixHistory, trackIds)
+      deleteMissingKeys(pendingLocalVolumeHistoryFrom, trackIds)
+      deleteMissingKeys(pendingLocalVolumeHistoryVersion, trackIds)
+      deleteMissingKeys(pendingLocalPanHistoryFrom, trackIds)
+      deleteMissingKeys(pendingLocalPanHistoryVersion, trackIds)
+      deleteMissingKeys(pendingTrackPanFrom, trackIds)
+      deleteMissingKeys(pendingLocalMixHistory, trackIds)
     },
   )
 
@@ -895,25 +652,6 @@ export function useTimelineMixerController(
     })
   })
 
-  createEffect(() => ({ serverState: options.serverTrackState(), routingTracks: options.tracks(), index: trackIndex() }), ({ serverState, routingTracks, index }) => {
-    if (!serverState) return
-    sharedRouting.update((current) => {
-      let next: Map<Track['id'], LocalTrackRouting> | null = null
-
-      for (const [trackId, routing] of current) {
-        const normalized = normalizeTrackRouting(index.trackById.get(trackId), routing, routingTracks)
-        const serverValue = serverState.serverRouting.get(trackId)
-
-        if (!serverValue || !isTrackRoutingEqual(serverValue, normalized)) continue
-
-        if (!next) next = new Map(current)
-        next.delete(trackId)
-      }
-
-      return next ?? current
-    })
-  })
-
   createEffect(options.serverTrackState, (serverState) => {
     if (!serverState) return
     sharedMix.update((current) => {
@@ -959,7 +697,7 @@ export function useTimelineMixerController(
     tracks: options.tracks,
     sharedVolumes: sharedVolumes.signal,
     sharedPans: sharedPans.signal,
-    sharedRouting: sharedRouting.signal,
+    sharedRouting: routing.pending,
     sharedMix: sharedMix.signal,
   })
 
@@ -980,18 +718,21 @@ export function useTimelineMixerController(
       pendingLocalPanHistoryFrom.delete(trackId)
       pendingLocalPanHistoryVersion.delete(trackId)
     },
-    cancelTrackRoutingWrite: (trackId) => writeQueue.clearScheduledWrite(routingTimers, trackId),
+    cancelTrackRoutingWrite: routing.cancelWrite,
     cancelTrackMixWrite: (trackId) => writeQueue.clearScheduledWrite(mixTimers, trackId),
     applyTrackVolume,
     applyTrackPan,
     applyTrackMixState,
     applyConfirmedTrackMixState,
-    applyTrackRouting,
+    applyTrackRouting: routing.applyTrackRouting,
+    applyTrackSend: routing.applyTrackSend,
     setTrackVolume,
     setTrackPan,
     handleToggleTrackMute,
     handleToggleTrackSolo,
-    updateTrackSends,
-    updateTrackOutputTargetId,
+    previewTrackSendAmount: routing.previewTrackSendAmount,
+    cancelTrackSendAmount: routing.cancelTrackSendAmount,
+    updateTrackSendAmount: routing.updateTrackSendAmount,
+    updateTrackOutputTargetId: routing.updateTrackOutputTargetId,
   }
 }

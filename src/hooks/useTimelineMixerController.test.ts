@@ -180,7 +180,7 @@ describe('useTimelineMixerController browser reactivity', () => {
 
         if (write === 'mute') controller.handleToggleTrackMute(originalTrackId)
 
-        if (write === 'routing') controller.updateTrackSends(originalTrackId, [{ targetId: returnTrackId, amount: 0.5 }])
+        if (write === 'routing') controller.updateTrackSendAmount(originalTrackId, returnTrackId, 0.5)
         // Switching flushes the debounced project-A write; its failure settles after B is current.
         setProjectId(projectB)
         // Bounded wait for the flushed write to reject; no polling.

@@ -72,3 +72,9 @@ export const readTrackPanSnapshot = (input: {
 
   return localPan ?? currentPan ?? serverPan ?? 0
 }
+
+export const deleteMissingKeys = <T,>(map: Map<Track['id'], T>, trackIds: Set<Track['id']>) => {
+  for (const trackId of map.keys()) {
+    if (!trackIds.has(trackId)) map.delete(trackId)
+  }
+}

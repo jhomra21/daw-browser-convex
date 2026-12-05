@@ -71,11 +71,9 @@ export type TrackSidebarRowModel = {
   resolveGroupColor: (color: string | undefined) => string;
   displayTrackName: (track: Track) => string;
   outputTargetName: (track: Track) => string;
-  sendTargetName: (track: Track) => string;
   groupTracks: Accessor<Track[]>;
   canWriteTrackRouting: (track: Track) => boolean;
   selectedOutputTargetId: (track: Track) => string;
-  selectedSendTargetId: (track: Track) => string;
   returnTracks: Accessor<Track[]>;
   handleTrackCollapseClick: (track: Track, event: MouseEvent) => void;
   isTrackDragBlockedTarget: (target: EventTarget | null) => boolean;
@@ -88,6 +86,7 @@ export type TrackSidebarRowModel = {
   meters: Record<string, TrackStereoLevels>;
   displayVolume: (track: Track) => number;
   displayPan: (track: Track) => number;
+  displaySendAmount: (track: Track, targetId: Track["id"]) => number;
   displayMeterLevel: (value: number | undefined) => number;
   quantizeVolume: (volume: number) => number;
   trackVolumeAutomationTargetKey: (trackId: Track["id"]) => string;
@@ -103,7 +102,6 @@ export type TrackSidebarRowModel = {
     event: PointerEvent,
   ) => void;
   handleOutputTargetChange: (track: Track, value: string) => void;
-  handleSendTargetChange: (track: Track, value: string) => void;
 };
 
 type TrackSidebarRowProps = {
@@ -837,6 +835,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
                 trackNumber={trackNumber}
                 disabled={panDisabled}
                 lockedByOther={lockedByOther}
+                recordingLocked={recordingLocked}
               />
             </Show>
           </div>

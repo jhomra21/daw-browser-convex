@@ -1,4 +1,5 @@
 import { cloneTimelineClip, cloneTimelineTrack } from '~/lib/timeline-clone'
+import type { SendChange } from '~/lib/track-routing-state'
 import type { Clip, Track, TrackRouting } from '@daw-browser/timeline-core/types'
 
 export const cloneHistoryTracks = (tracks: Track[]) => tracks.map(cloneTimelineTrack)
@@ -190,6 +191,14 @@ export const applyTrackRoutingInHistoryModel = (tracks: Track[], trackId: string
   if (!track) return
   track.sends = routing.sends?.map((send) => ({ ...send })) ?? []
   track.outputTargetId = routing.outputTargetId
+}
+
+export const applySendInHistoryModel = (tracks: Track[], trackId: string, send: SendChange) => {
+  const track = tracks.find((entry) => entry.id === trackId)
+
+  if (!track) return
+  const others = (track.sends ?? []).filter((entry) => entry.targetId !== send.targetId)
+  track.sends = send.amount > 0 ? [...others, { ...send }] : others
 }
 
 export const applyTrackPatchInHistoryModel = (

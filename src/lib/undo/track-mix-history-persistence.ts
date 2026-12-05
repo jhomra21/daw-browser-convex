@@ -1,19 +1,33 @@
 import { isLocalId } from '@daw-browser/shared'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { buildTrackMixMutationInput, buildTrackPanMutationInput, buildTrackVolumeMutationInput } from '~/lib/track-mutation-args'
-import { buildTrackRoutingMutationInput } from '~/lib/track-routing-state'
+import { toCloudTrackId } from '~/lib/cloud-id-args'
+import { buildTrackRoutingMutationInput, type SendChange } from '~/lib/track-routing-state'
 import type { LocalMixPatch } from '~/lib/timeline-storage'
 import type { Track, TrackRouting } from '@daw-browser/timeline-core/types'
 import type { Deps } from './exec'
 
 const isLocalHistoryProject = (deps: Pick<Deps, 'projectId'>) => isLocalId('project', deps.projectId)
 
-export const persistHistoryTrackRouting = async (deps: Deps, trackId: Track['id'], routing: TrackRouting) => {
+// A cloud entry that only moved one send writes that send (`sendChange`), so a collaborator's change to the track's
+// other sends survives the undo.
+export const persistHistoryTrackRouting = async (deps: Deps, trackId: Track['id'], routing: TrackRouting, sendChange?: SendChange) => {
   if (isLocalHistoryProject(deps)) {
     await createLocalTimelineRepository(deps.projectId).updateTrack({
       trackId,
       outputTargetId: routing.outputTargetId ?? null,
       sends: routing.sends ?? [],
+    })
+
+    return
+  }
+
+  if (sendChange) {
+    await deps.convexClient.mutation(deps.convexApi.tracks.setSendAmount, {
+      trackId: toCloudTrackId(trackId),
+      targetId: toCloudTrackId(sendChange.targetId),
+      amount: sendChange.amount,
+      tap: sendChange.tap,
     })
 
     return

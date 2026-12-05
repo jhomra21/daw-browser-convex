@@ -59,6 +59,10 @@ mute, and solo fields. V2 snapshots expose pan on each track, defaulting to
 contracts remain compatible. A track's `pan` automation lane (`-1..1`, default `0`) drives the core's
 constant-power mixer pan, like `volume`; the master has no pan. Pan and its lane stay live on frozen tracks.
 
+`track.routing.set` sends carry an amount that the project stores clamped to `0..1` (a gain, 0 dB at `1`), even
+though the action schema accepts up to `2`. An amount at or under `0.0001` removes the send. Only a `track` sends,
+and only to a `return`. The track header's send knobs write one send at a time and are not a control action.
+
 ## Project control and desktop runtime are different APIs
 
 Project control changes durable project state. Desktop runtime operations control the attached Electron host.

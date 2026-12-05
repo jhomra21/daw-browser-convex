@@ -897,11 +897,14 @@ const Timeline: Component<TimelineProps> = (props) => {
     applyTrackPan,
     applyTrackMixState,
     applyTrackRouting,
+    applyTrackSend,
     setTrackVolume,
     setTrackPan,
     handleToggleTrackMute,
     handleToggleTrackSolo,
-    updateTrackSends,
+    previewTrackSendAmount,
+    cancelTrackSendAmount,
+    updateTrackSendAmount,
     updateTrackOutputTargetId,
   } = useTimelineMixerController({
     projectId,
@@ -1005,6 +1008,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         sends: routing.sends ?? [],
         outputTargetId: routing.outputTargetId,
       }),
+    applyTrackSend,
     applyTrackPatch: (trackId, patch) => {
       const currentTracks = renderTracks();
       const track = currentTracks.find((entry) => entry.id === trackId);
@@ -2875,7 +2879,9 @@ const Timeline: Component<TimelineProps> = (props) => {
           browserVst3Tracks,
           freeze: freezeCommands,
           canWriteTrackRouting: canWriteTrack,
-          onTrackSendsChange: updateTrackSends,
+          onSendPreview: previewTrackSendAmount,
+          onSendChange: updateTrackSendAmount,
+          onSendCancel: cancelTrackSendAmount,
           onTrackOutputTargetChange: updateTrackOutputTargetId,
           onVolumePreview: (trackId, volume, muted) => {
             automation.overrideTarget(

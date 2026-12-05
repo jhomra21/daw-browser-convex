@@ -20,6 +20,7 @@ import {
   applyTrackMixStateInHistoryModel,
   applyTrackPanInHistoryModel,
   applyTrackPatchInHistoryModel,
+  applySendInHistoryModel,
   applyTrackRoutingInHistoryModel,
   applyTrackVolumeInHistoryModel,
   cloneHistoryTracks,
@@ -403,8 +404,8 @@ export function useTimelineHistory(
         cancelTrackPanWrite: (trackId) => {
           runVisibleAction(scopeKey, () => sourceActions.cancelTrackPanWrite?.(trackId))
         },
-        cancelTrackRoutingWrite: (trackId) => {
-          runVisibleAction(scopeKey, () => sourceActions.cancelTrackRoutingWrite(trackId))
+        cancelTrackRoutingWrite: (trackId, sendTargetId) => {
+          runVisibleAction(scopeKey, () => sourceActions.cancelTrackRoutingWrite(trackId, sendTargetId))
         },
         cancelTrackMixWrite: (trackId) => {
           runVisibleAction(scopeKey, () => sourceActions.cancelTrackMixWrite(trackId))
@@ -424,6 +425,10 @@ export function useTimelineHistory(
         applyTrackRouting: (trackId, routing) => {
           applyTrackRoutingInHistoryModel(workingTracks, trackId, routing)
           runVisibleAction(scopeKey, () => sourceActions.applyTrackRouting(trackId, routing))
+        },
+        applyTrackSend: (trackId, send) => {
+          applySendInHistoryModel(workingTracks, trackId, send)
+          runVisibleAction(scopeKey, () => sourceActions.applyTrackSend?.(trackId, send))
         },
         applyTrackPatch: (trackId, patch) => {
           applyTrackPatchInHistoryModel(workingTracks, trackId, patch)

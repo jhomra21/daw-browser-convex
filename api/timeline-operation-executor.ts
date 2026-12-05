@@ -282,6 +282,10 @@ export const executeTimelineOperation = async (
       })
 
       return { status: 'applied' }
+    case 'tracks.setSendAmount':
+      await context.convex.mutation(convexApi.tracks.serverSetSendAmount, operation.payload)
+
+      return { status: 'applied' }
     case 'tracks.setMix':
       return await context.convex.mutation(convexApi.tracks.serverSetMix, {
         trackId: operation.payload.trackId,

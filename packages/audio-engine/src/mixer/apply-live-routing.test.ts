@@ -35,7 +35,14 @@ const createNode = () => {
 }
 
 const createGain = () => Object.assign(createNode(), { gain: createParam(1) })
-const createPanner = () => Object.assign(createNode(), { pan: createParam() })
+
+const createPanner = () => ({
+  splitter: createNode(),
+  left: createGain(),
+  right: createGain(),
+  merger: createNode(),
+})
+
 const createDelay = () => Object.assign(createNode(), { delayTime: createParam() })
 
 type FakeRetirementSource = {

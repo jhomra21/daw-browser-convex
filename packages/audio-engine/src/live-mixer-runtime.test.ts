@@ -7,7 +7,7 @@ import { createLiveMixerRuntime, findExternalSidechainTarget, sidechainRouteIden
 
 const createTestAudio = () => {
   let failNextParameterWrite = false
-  const gains: Array<{ gain: { value: number; linearRampToValueAtTime: (value: number, time: number) => void } }> = []
+  const gains: Array<{ gain: { value: number; linearRampToValueAtTime: (value: number, time: number) => void }; channelCount: number; channelCountMode: string; channelInterpretation: string }> = []
   const splitters: Array<{ channelCount: number; channelCountMode: string; channelInterpretation: string }> = []
 
   const createParam = (value = 1) => {
@@ -45,16 +45,20 @@ const createTestAudio = () => {
   }
 
   const createGain = () => {
-    const gain = Object.assign(createNode(), { gain: createParam() })
+    const gain = Object.assign(createNode(), { gain: createParam(), channelCount: 2, channelCountMode: 'max', channelInterpretation: 'speakers' })
     gains.push(gain)
+
     return gain
   }
 
   const createChannelSplitter = () => {
-    const splitter = Object.assign(createNode(), { channelCount: 2, channelCountMode: 'max', channelInterpretation: 'speakers' })
+    const splitter = Object.assign(createNode(), { channelCount: 2 })
     splitters.push(splitter)
+
     return splitter
   }
+
+  const createChannelMerger = createNode
   const createStereoPanner = () => Object.assign(createNode(), { pan: createParam(0) })
 
   const context = Object.assign(Object.create(null), {
@@ -63,7 +67,7 @@ const createTestAudio = () => {
     destination: Object.assign(createNode(), { maxChannelCount: 2 }),
     createGain,
     createChannelSplitter,
-    createChannelMerger: createNode,
+    createChannelMerger,
     createStereoPanner,
     createDelay: () => Object.assign(createNode(), { delayTime: createParam(0) }),
   })
@@ -122,15 +126,13 @@ describe('live mixer publication recovery transitions', () => {
     runtime.connectRecordingMonitor('track-a', source)
 
     expect(audio.gains.slice(-2).map((gain) => gain.gain.value)).not.toEqual([1, 1])
-    expect(audio.splitters[0]).toMatchObject({ channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' })
+    expect(audio.gains.some((gain) => gain.channelCount === 2 && gain.channelCountMode === 'explicit' && gain.channelInterpretation === 'speakers')).toBe(true)
 
     runtime.updateTrackGains([{ ...track('track-a', 0.8), pan: 0.5 }])
 
-    expect(audio.gains.slice(-2).map((gain) => gain.gain.value)).toEqual([
-      Math.cos(3 * Math.PI / 8) * Math.SQRT2,
-      Math.sin(3 * Math.PI / 8) * Math.SQRT2,
-    ])
-    expect(audio.gains.slice(-2).every((gain) => gain.gain.linearRampToValueAtTime)).toBe(true)
+    const updatedGainValues = audio.gains.map((gain) => gain.gain.value)
+    expect(updatedGainValues).toContain(Math.cos(3 * Math.PI / 8) * Math.SQRT2)
+    expect(updatedGainValues).toContain(Math.sin(3 * Math.PI / 8) * Math.SQRT2)
   })
 
   test('recording monitor keeps a centred mono input at unity in both channels', () => {

@@ -4,13 +4,14 @@ import { createMixerRoutingPlan } from './graph-contract'
 import { MASTER_ROUTE_TARGET, mixerRouteKey, resolveMixerTiming } from './resolve-timing'
 import { LIVE_GAIN_RAMP_SEC, rampAudioParam, setAudioParamValue } from '../audio-param-ramp'
 import { safeDisconnect } from '../safe-disconnect'
+import { getNativePanGains } from './native-pan-gains'
 
 type LiveTrackNodes = {
   input: GainNode
   postFx: GainNode
   mute?: GainNode
   gain: GainNode
-  pan: StereoPannerNode
+  pan: { left: GainNode; right: GainNode; splitter: ChannelSplitterNode; merger: ChannelMergerNode }
   output: GainNode
 }
 
@@ -141,11 +142,13 @@ export function applyLiveMixerGraph(options: ApplyLiveMixerGraphOptions) {
       }
     }
 
-    rampAudioParam(nodes.pan.pan, pan, options.currentTime)
+    const panGains = getNativePanGains(pan)
+    rampAudioParam(nodes.pan.left.gain, panGains.left, options.currentTime)
+    rampAudioParam(nodes.pan.right.gain, panGains.right, options.currentTime)
     nodes.postFx.connect(nodes.mute ?? nodes.gain)
     nodes.mute?.connect(nodes.gain)
-    nodes.gain.connect(nodes.pan)
-    nodes.pan.connect(nodes.output)
+    nodes.gain.connect(nodes.pan.splitter)
+    nodes.pan.merger.connect(nodes.output)
 
     const targetNodes = channel.outputTargetId
       ? assertDefined(

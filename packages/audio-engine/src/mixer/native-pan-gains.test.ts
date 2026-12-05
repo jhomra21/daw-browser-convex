@@ -2,15 +2,19 @@ import { describe, expect, test } from 'bun:test'
 import { getNativePanGains } from './native-pan-gains'
 
 describe('native mixer pan gains', () => {
-  test.each([
-    [-1, 0, Math.SQRT2],
-    [-0.5, Math.cos(Math.PI / 8) * Math.SQRT2, Math.sin(Math.PI / 8) * Math.SQRT2],
-    [0, 1, 1],
-    [0.5, Math.cos(3 * Math.PI / 8) * Math.SQRT2, Math.sin(3 * Math.PI / 8) * Math.SQRT2],
-    [1, 0, Math.SQRT2],
-  ])('matches the native law at pan %s', (pan, left, right) => {
-    const gains = getNativePanGains(pan)
-    expect(gains.left).toBeCloseTo(left, 6)
-    expect(gains.right).toBeCloseTo(right, 6)
+  test('matches the native law at representative pan positions', () => {
+    const expected = [
+      { pan: -1, left: Math.SQRT2, right: 0 },
+      { pan: -0.5, left: Math.cos(Math.PI / 8) * Math.SQRT2, right: Math.sin(Math.PI / 8) * Math.SQRT2 },
+      { pan: 0, left: 1, right: 1 },
+      { pan: 0.5, left: Math.cos(3 * Math.PI / 8) * Math.SQRT2, right: Math.sin(3 * Math.PI / 8) * Math.SQRT2 },
+      { pan: 1, left: 0, right: Math.SQRT2 },
+    ]
+
+    for (const position of expected) {
+      const gains = getNativePanGains(position.pan)
+      expect(gains.left).toBeCloseTo(position.left, 6)
+      expect(gains.right).toBeCloseTo(position.right, 6)
+    }
   })
 })

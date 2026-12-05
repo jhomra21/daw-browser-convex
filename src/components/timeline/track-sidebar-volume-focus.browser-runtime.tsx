@@ -27,7 +27,7 @@ const sidebar: TrackSidebarModel = {
   master: { selected: false, ready: true, canEditVolume: true, volume: 1, collapsed: false, onClick: noop, onToggleCollapsed: noop, onVolumePreview: noop, onVolumeChange: noop },
   onTrackClick: noop, browserVst3Tracks: () => ({ disabled: new Set<string>(), silenced: new Set<string>() }), frozenTracks: () => new Map(),
   freeze: { forTrack: () => freezeCommand },
-  canWriteTrackRouting: () => true, onTrackSendsChange: noop, onTrackOutputTargetChange: noop,
+  canWriteTrackRouting: () => true, onSendPreview: noop, onSendChange: noop, onSendCancel: noop, onTrackOutputTargetChange: noop,
   onVolumeChange: (trackId, volume) => {
     commits.push(volume)
     setTracks((current) => current.map((track) => track.id === trackId ? { ...track, volume } : track))

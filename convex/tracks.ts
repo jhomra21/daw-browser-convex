@@ -1430,7 +1430,7 @@ const isTrackLockedByOther = async (ctx: any, track: any, userId: string) => {
 };
 
 const requireTrackNotLockedByOther = async (ctx: any, track: any, userId: string) => {
-  if (await isTrackLockedByOther(ctx, track, userId)) throw new Error("Track locked by another user");
+  if (await isTrackLockedByOther(ctx, track, userId)) fail("forbidden", "Track locked by another user");
 };
 
 const hasRoutingReferenceTo = (track: any, targetTrackId: string) => (

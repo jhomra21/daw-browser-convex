@@ -1,3 +1,4 @@
+import { nameMaxLength } from "@daw-browser/control";
 import { DEFAULT_BPM } from "@daw-browser/timeline-core/project-defaults";
 import {
   type Component,
@@ -43,6 +44,8 @@ import {
 } from "~/lib/timeline-midi-rendering";
 import TimelineContextMenu, { type TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
 import { isClipMovePress } from "./clip-gesture-target";
+import type { TimelineRenameModel } from "./create-timeline-rename";
+import { RenameInput } from "./RenameInput";
 
 export type ClipContextMenuActions = {
   selectClip: (trackId: Track["id"], clipId: string) => void;
@@ -53,6 +56,8 @@ export type ClipContextMenuActions = {
   canSplitClip: (clipId: string) => boolean;
   // Consolidates the selection this clip belongs to; the reason says why it is refused.
   consolidate: { enabled: boolean; reason: string | undefined; run: () => void };
+  // Rename: the menu entry that opens the clip's name editor, and the editor's state.
+  rename: TimelineRenameModel;
 };
 
 type ClipComponentProps = {
@@ -230,6 +235,12 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
     return { left, width: Math.max(0, right - left) };
   });
 
+  const renaming = () => {
+    const editing = props.contextMenu.rename.editing();
+
+    return editing?.kind === "clip" && editing.id === props.clip.id;
+  };
+
   const openClip = () => props.onDblClick?.(props.trackId, props.clip.id);
   const selectClipForMenu = () => props.contextMenu.selectClip(props.trackId, props.clip.id);
 
@@ -237,6 +248,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
     const items: TimelineContextMenuItem[] = [
       { kind: "label", label: props.clip.name },
       { kind: "item", label: props.clip.midi ? "Open MIDI editor" : "Open sample editor", onSelect: openClip },
+      { kind: "item", label: "Rename", shortcut: "⌘R", onSelect: () => props.contextMenu.rename.begin({ kind: "clip", id: props.clip.id }) },
       { kind: "separator" },
       {
         kind: "item",
@@ -844,9 +856,18 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         data-clip-title-bar="true"
         style={{ height: `${CLIP_TITLE_HEADER_H}px` }}
       >
-        <div class="truncate p-1 text-xs leading-none text-foreground">
-          {props.clip.name}
-        </div>
+        <Show
+          when={renaming()}
+          fallback={<div class="truncate p-1 text-xs leading-none text-foreground">{props.clip.name}</div>}
+        >
+          <RenameInput
+            name={props.clip.name}
+            label="Clip name"
+            maxLength={nameMaxLength}
+            class="m-0.5 h-4 w-[calc(100%-4px)] border border-primary bg-timeline-surface px-1 text-xs leading-none text-foreground outline-none"
+            onDone={(name) => void props.contextMenu.rename.finish({ kind: "clip", id: props.clip.id }, name)}
+          />
+        </Show>
       </div>
     </div>
   );

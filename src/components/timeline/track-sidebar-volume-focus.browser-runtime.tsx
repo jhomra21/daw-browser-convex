@@ -1,6 +1,7 @@
 // Page side of the track header volume focus E2E (driver: track-sidebar-volume-focus.browser.test.ts). The real TrackSidebar is mounted
 // with a track list that, like the timeline's, replaces the track object whenever its volume is committed.
 import '~/index.css'
+import { unusedTimelineRename } from '~/test-support/unused-timeline-rename'
 import { createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/web'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
@@ -51,6 +52,7 @@ const sidebar: TrackSidebarModel = {
   onSetTrackColor: noop, onResetTrackColor: noop, onAssignTrackColorToClips: noop, onResetClipColors: noop, onSelectAllClipsInGroup: noop,
   currentUserId: 'user', subscribeTrackLevels: () => noop, subscribeMasterLevels: () => noop,
   onVolumePreview: noop, onPanPreview: noop, onPanChange: noop, onPanCancel: noop, onDeleteTrack: noop,
+  rename: unusedTimelineRename,
 }
 
 const host = document.createElement('div')

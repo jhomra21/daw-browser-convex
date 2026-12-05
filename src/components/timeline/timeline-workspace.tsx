@@ -12,6 +12,7 @@ import type { JSX } from "@solidjs/web";
 import GridOverlay from "~/components/timeline/GridOverlay";
 import TimelineRuler from "~/components/timeline/TimelineRuler";
 import type { LocatorRulerModel } from "./create-timeline-locators";
+import type { TimelineRenameModel } from "./create-timeline-rename";
 import ArrangementOverview from "~/components/timeline/ArrangementOverview";
 import TrackLane from "~/components/timeline/TrackLane";
 import { createFrozenTrackStatus } from "~/components/timeline/create-frozen-track-status";
@@ -244,6 +245,7 @@ type Props = {
     onAssignTrackColorToClips: (trackId: Track["id"]) => void;
     onResetClipColors: (trackId: Track["id"]) => void;
     onSelectAllClipsInGroup: (groupId: Track["id"]) => void;
+    rename: TimelineRenameModel;
   };
   automation: TimelineWorkspaceAutomationModel;
   trackLayout: TimelineTrackLayout;
@@ -831,6 +833,7 @@ export default function TimelineWorkspace(props: Props) {
           onResetClipColors: props.sidebar.onResetClipColors,
           onSelectAllClipsInGroup:
             props.sidebar.onSelectAllClipsInGroup,
+          rename: props.sidebar.rename,
         }}
         automation={props.automation}
       />

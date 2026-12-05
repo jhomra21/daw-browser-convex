@@ -11,6 +11,7 @@
 // - a return added or removed after mounting does not add or drop its knob    -> returns-added-and-removed-after-mount
 // - a send knob shows while View > Mixer is off or on a collapsed row         -> hidden-while-the-mixer-is-off, collapsed-row-has-no-send-knobs
 import '~/index.css'
+import { unusedTimelineRename } from '~/test-support/unused-timeline-rename'
 import { createComponent, createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/web'
 import TrackSidebarRow from '~/components/timeline/TrackSidebarRow'
@@ -53,7 +54,7 @@ const model = {
     browserVst3Tracks: () => ({ disabled: new Set<string>(), silenced: new Set<string>() }), frozenTracks: () => new Map(),
     freeze: { forTrack: () => freezeCommands },
     onToggleTrackCollapsed: noop, onTrackClick: noop, onGroupTracks: noop, onMoveTrackToGroup: noop, onUngroupTrack: noop,
-    onSelectAllClipsInGroup: noop, onSetTrackColor: noop, onResetTrackColor: noop, onAssignTrackColorToClips: noop,
+    onSelectAllClipsInGroup: noop, rename: unusedTimelineRename, onSetTrackColor: noop, onResetTrackColor: noop, onAssignTrackColorToClips: noop,
     onResetClipColors: noop, onToggleMute: noop, onToggleSolo: noop, onToggleRecordArm: noop, onDeleteTrack: noop, onVolumePreview: noop,
     onPanPreview: noop, onPanChange: noop, onPanCancel: noop,
     onSendPreview: (trackId: string, targetId: string, amount: number) => calls.push(`preview:${sendKey(trackId, targetId, amount)}`),

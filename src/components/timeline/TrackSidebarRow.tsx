@@ -31,6 +31,7 @@ import TimelineContextMenu from "./context-menu/timeline-context-menu";
 import AutomationParameterPicker from "./automation-parameter-picker";
 import MixerVolumeSlider from "./MixerVolumeSlider";
 import TrackSidebarRowMixer from "./TrackSidebarRowMixer";
+import TrackSidebarRowName from "./TrackSidebarRowName";
 import TrackSidebarRowRouting from "./TrackSidebarRowRouting";
 import type { TrackSidebarModel } from "./TrackSidebar";
 
@@ -293,6 +294,12 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
     },
     {
       kind: "item",
+      label: "Rename",
+      shortcut: "⌘R",
+      onSelect: () => sidebar().rename.begin({ kind: "track", id: track.id }),
+    },
+    {
+      kind: "item",
       label: isGroupTrack
         ? track.collapsed
           ? "Expand group"
@@ -539,36 +546,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
           >
             <span aria-hidden="true">{track.collapsed ? "▶" : "▼"}</span>
           </button>
-          <button
-            class={cn(
-              "flex min-w-0 flex-1 items-start justify-start px-0 text-left text-sm font-semibold leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-              track.collapsed
-                ? "h-6"
-                : "h-7",
-            )}
-            type="button"
-            data-track-name
-            onDblClick={(event) => {
-              if (!isGroupTrack || !track.collapsed) return;
-              event.stopPropagation();
-              sidebar().onToggleTrackCollapsed(track.id);
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-
-              if (suppressTrackClickId() === track.id) {
-                setSuppressTrackClickId(undefined);
-
-                return;
-              }
-
-              sidebar().onTrackClick(track.id);
-            }}
-            aria-label={`Select track ${trackNumber()}: ${displayTrackName(track)}`}
-            title={`Select track ${trackNumber()}: ${displayTrackName(track)}`}
-          >
-            <span class="truncate">{displayTrackName(track)}</span>
-          </button>
+          <TrackSidebarRowName track={track} model={model} trackNumber={trackNumber()} />
           <BrowserVst3Notice reason={browserVst3Reason()} />
           <FrozenTrackNotice status={sidebar().frozenTracks().get(track.id)} />
           <NativeLimitNotice reason={instanceLimit(track.id)} />

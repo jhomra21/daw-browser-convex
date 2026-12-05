@@ -32,7 +32,7 @@ export const RenameInput: Component<RenameInputProps> = (props) => {
       ref={(element) => { input = element }}
       type="text"
       aria-label={props.label}
-      maxLength={props.maxLength}
+      maxlength={props.maxLength}
       class={props.class}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}

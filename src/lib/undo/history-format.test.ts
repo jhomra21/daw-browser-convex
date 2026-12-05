@@ -79,6 +79,7 @@ const entryOfEveryType = (): EntryOfEveryType => {
     'effect-params': { type: 'effect-params', projectId, data: { trackRef: 'track-1', effect: 'compressor', instanceId: 'compressor-1', from: compressor, to: { ...compressor, thresholdDb: -30 } } },
     'automation-envelope-change': { type: 'automation-envelope-change', projectId, data: { before: null, after: envelope } },
     'midi-mapping-change': { type: 'midi-mapping-change', projectId, data: { before: mapping, after: { ...mapping, outputMin: 1, outputMax: 0 } } },
+    'locator-change': { type: 'locator-change', projectId, data: { before: null, after: { id: 'locator-1', timeSec: 8, name: 'Verse' } } },
     'track-freeze-change': { type: 'track-freeze-change', projectId, data: { trackRef: 'track-1', before: null, after: makeFreeze({ trackId: 'track-1' }) } },
     'device-delete': { type: 'device-delete', projectId, data: { trackRef: 'track-1', device: { kind: 'effect', effectKind: 'compressor', instanceId: 'compressor-1' }, recoveryId: 'recovery-1' } },
     'track-flatten-cloud': {

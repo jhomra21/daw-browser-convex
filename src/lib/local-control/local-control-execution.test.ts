@@ -957,16 +957,20 @@ const actionFixtures = {
   'midi.mapping.update': { action: (ids) => ({ kind: 'midi.mapping.update', mapping: { ...fixtureMapping(ids.target!), outputMax: 0.5 } }), assert: () => undefined },
   'midi.mapping.restore': { action: (ids) => ({ kind: 'midi.mapping.restore', mapping: { id: 'fixture-mapping', source: { kind: 'cc', controller: 7 }, target: { trackId: ids.target!, parameterId: 'volume' }, outputMin: 0, outputMax: 1 } }), assert: () => undefined },
   'midi.mapping.remove': { action: () => ({ kind: 'midi.mapping.remove', mappingId: 'fixture-mapping' }), assert: () => undefined },
+  'locator.add': { action: () => ({ kind: 'locator.add', locator: { id: 'fixture-locator', timeSec: 4 } }), assert: () => undefined },
+  'locator.update': { action: () => ({ kind: 'locator.update', locator: { id: 'fixture-locator', timeSec: 5, name: 'Moved' } }), assert: () => undefined },
+  'locator.restore': { action: () => ({ kind: 'locator.restore', locator: { id: 'fixture-locator', timeSec: 4 } }), assert: () => undefined },
+  'locator.remove': { action: () => ({ kind: 'locator.remove', locatorId: 'fixture-locator' }), assert: () => undefined },
   'track.freeze.set': { action: (ids) => freezeAudioAction(ids, 'freeze-1', 'freeze-asset-1'), assert: async (_current, ids) => expect(await frozenIds(ids)).toEqual(['freeze-1']) },
   'track.freeze.clear': { prepare: freezeAudio, action: (ids) => ({ kind: 'track.freeze.clear', track: persisted(ids.audio!) }), assert: async (_current, ids) => expect(await frozenIds(ids)).toEqual([]) },
   'recovery.restore': { action: (ids) => ({ kind: 'recovery.restore', recovery: { id: ids.recovery! } }), assert: (current) => expect(current.clips.some((clip) => clip.midi !== undefined)).toBe(true) },
 } satisfies Record<ControlActionV1['kind'], ActionFixture>
 
-// This exhaustive fixture creates and validates all 46 advertised actions and
+// This exhaustive fixture creates and validates all 50 advertised actions and
 // uses the same 15-second budget as the configured full-suite acceptance run.
 test('exhaustively executes all advertised local control action fixtures', async () => {
   expect(Object.keys(actionFixtures).sort()).toEqual([...localControlCapabilitiesV1.actionKinds].sort())
-  expect(Object.keys(actionFixtures)).toHaveLength(46)
+  expect(Object.keys(actionFixtures)).toHaveLength(50)
 
   for (const [kind, fixture] of Object.entries<ActionFixture>(actionFixtures)) {
     const { projectId, ids } = await seedActionFixture()
@@ -978,6 +982,10 @@ test('exhaustively executes all advertised local control action fixtures', async
       })
 
       ids.recovery = deletion.recoveries[0]?.id ?? ''
+    }
+
+    if (kind === 'locator.update' || kind === 'locator.remove') {
+      await executeLocalControlRequestV1({ projectId, actions: [{ kind: 'locator.add', locator: { id: 'fixture-locator', timeSec: 4 } }] })
     }
 
     if (kind === 'midi.mapping.update' || kind === 'midi.mapping.remove') {

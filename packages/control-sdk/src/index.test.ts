@@ -81,7 +81,7 @@ const createOperationHandlers = (calls: string[]) => ({
   "control.snapshot": () => {
     calls.push("control.snapshot")
 
-    return { ...snapshot, version: "v2", midiMappings: [], trackFreezes: [] }
+    return { ...snapshot, version: "v2", midiMappings: [], trackFreezes: [], locators: [] }
   },
   "control.preview": () => {
     calls.push("control.preview")
@@ -186,7 +186,7 @@ describe("control SDK", () => {
     const handlers = {
       "project.list": () => ({ projects: [] }),
       "control.capabilities": () => canonicalControlCapabilities,
-      "control.snapshot": () => ({ ...snapshot, version: "v2", midiMappings: [], trackFreezes: [] }),
+      "control.snapshot": () => ({ ...snapshot, version: "v2", midiMappings: [], trackFreezes: [], locators: [] }),
       "control.preview": () => preview,
       "control.requestApproval": () => ({
         version: "v1",

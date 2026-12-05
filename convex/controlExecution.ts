@@ -446,7 +446,7 @@ export async function executeControlPlanV1(
         const clipId = resolveRef(ctx, "clips", clipRefs, action.clip)
         const ownership = await ctx.db.query("ownerships").withIndex("by_clip", (query: any) => query.eq("clipId", clipId)).unique()
 
-        if (!ownership) fail("not-found", "Clip ownership was not found.")
+        if (!ownership) throw new Error("Clip ownership was not found.")
         result = await deleteClipRow(ctx, { projectId: input.projectId, clipId, ownershipId: ownership._id })
         break
       }
@@ -460,7 +460,7 @@ export async function executeControlPlanV1(
           const clipId = requiredId(ctx, "clips", deletion.clipId)
           const ownership = await ctx.db.query("ownerships").withIndex("by_clip", (query: any) => query.eq("clipId", clipId)).unique()
 
-          if (!ownership) fail("not-found", "Clip ownership was not found.")
+          if (!ownership) throw new Error("Clip ownership was not found.")
           const deletedClip = await ctx.db.get(clipId)
 
           if (deletedClip) await guardFrozenClipEdit(ctx, deletedClip.trackId, { kind: "clip-delete" })

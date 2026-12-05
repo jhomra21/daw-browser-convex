@@ -362,10 +362,10 @@ const validateRecoveryDrafts = async (
       action,
       actionIndex,
       resolveRef: (table, ref) => {
-        if (ref.source !== "persisted") throw new Error("Recovery draft has an unresolved reference.");
+        if (ref.source !== "persisted") fail("validation", "Recovery draft has an unresolved reference.");
         const id = ctx.db.normalizeId(table, ref.id);
 
-        if (!id) throw new Error("Recovery draft has an invalid reference.");
+        if (!id) fail("validation", "Recovery draft has an invalid reference.");
 
         return id;
       },

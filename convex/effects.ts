@@ -1275,7 +1275,7 @@ export const serverRestoreChain = mutation({
     const writtenEffects: Array<{ id: string; kind: AudioEffectKind; params: JsonValue }> = []
 
     for (const effect of audioEffects) {
-      if (!effect.id || instanceIds.has(effect.id)) throw new Error('Audio effect instance IDs must be unique.')
+      if (!effect.id || instanceIds.has(effect.id)) fail("validation", 'Audio effect instance IDs must be unique.')
       instanceIds.add(effect.id)
       const params = writtenEffectParams(effect.kind, effect.params, effect.paramsVersion ?? 1)
 

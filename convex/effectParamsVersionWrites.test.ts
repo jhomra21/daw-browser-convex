@@ -134,6 +134,7 @@ test("restores a chain from the version each effect was captured at", async () =
 
 test("duplicate effect IDs in a restored chain are a typed validation refusal", async () => {
   const { user, trackId } = await seed();
+
   const error = await user.mutation(api.effects.serverRestoreChain, {
     projectId,
     trackId,

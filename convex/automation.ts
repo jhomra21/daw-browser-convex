@@ -20,6 +20,7 @@ import { requireAuthenticatedUserId } from "./identity";
 import { editProject } from "./projectRows";
 import { automationPointValidator } from "./validators";
 import { guardFrozenDeviceAutomation } from "./trackFreezeGuards";
+import { fail } from "./errors";
 
 type InstrumentEffectRow = {
   type: string;
@@ -60,10 +61,10 @@ const resolveAutomationTrackId = async (ctx: MutationCtx, projectId: string, tra
   if (!trackId) return undefined;
   const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
 
-  if (!normalizedTrackId) throw new Error("Invalid automation track id.");
+  if (!normalizedTrackId) fail("validation", "Invalid automation track id.");
   const track = await ctx.db.get(normalizedTrackId);
 
-  if (!track || track.projectId !== projectId) throw new Error("Automation track does not belong to this project.");
+  if (!track || track.projectId !== projectId) fail("not-found", "Automation track does not belong to this project.");
 
   return track._id;
 };
@@ -82,20 +83,20 @@ const normalizeEnvelopeInput = async (
   const descriptor = getAutomationParameterDescriptor(input.parameterId);
 
   if (!descriptor || !descriptor.targetKinds.includes(input.targetKind)) {
-    throw new Error("Unsupported automation parameter.");
+    fail("validation", "Unsupported automation parameter.");
   }
 
   if (descriptor.owner === "mixer" && input.effectInstanceId) {
-    throw new Error("Mixer automation cannot reference an effect instance.");
+    fail("validation", "Mixer automation cannot reference an effect instance.");
   }
 
   if (descriptor.owner !== "mixer" && !input.effectInstanceId) {
-    if (descriptor.owner !== "sampler" && descriptor.owner !== "granular" && descriptor.owner !== "synth") throw new Error("Effect automation requires an effect instance.");
+    if (descriptor.owner !== "sampler" && descriptor.owner !== "granular" && descriptor.owner !== "synth") fail("validation", "Effect automation requires an effect instance.");
   }
 
   const trackId = input.targetKind === "track" ? input.trackId : undefined;
 
-  if (input.targetKind === "track" && !trackId) throw new Error("Track automation requires a track id.");
+  if (input.targetKind === "track" && !trackId) fail("validation", "Track automation requires a track id.");
   const instrumentKey = parseInstrumentAutomationKey(input.parameterId);
   const granularKey = parseGranularAutomationKey(input.parameterId);
   const synthKey = parseSynthAutomationKey(input.parameterId);
@@ -103,7 +104,7 @@ const normalizeEnvelopeInput = async (
 
   if (instrumentAutomation) {
     if (input.targetKind !== "track" || input.effectInstanceId || instrumentAutomation.trackId !== String(trackId)) {
-      throw new Error("Instrument automation identity does not match its target.");
+      fail("validation", "Instrument automation identity does not match its target.");
     }
 
     const instrumentRows = await ctx.db.query("effects").withIndex("by_track", (q) => q.eq("trackId", trackId)).collect();
@@ -114,7 +115,7 @@ const normalizeEnvelopeInput = async (
       || instrument.instanceId !== instrumentAutomation.instanceId
       || instrument.kind !== (granularKey ? "granular" : synthKey ? "synth" : "sampler")
     ) {
-      throw new Error("Instrument automation instance does not belong to this track.");
+      fail("not-found", "Instrument automation instance does not belong to this track.");
     }
   }
 
@@ -134,7 +135,7 @@ const normalizeEnvelopeInput = async (
       && (input.targetKind === "master" || entry.trackId === trackId)
     ));
 
-    if (!effect) throw new Error("Automation effect instance does not belong to this target.");
+    if (!effect) fail("not-found", "Automation effect instance does not belong to this target.");
     ownerEffect = effect;
   }
 

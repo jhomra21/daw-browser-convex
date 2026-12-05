@@ -1,6 +1,7 @@
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
+import { fail } from "./errors";
 import { isProjectDeletionPending, requireProjectRole } from "./projectAccess";
 import { requireAuthenticatedUserId } from "./identity";
 import { projectManifestValidator } from "./validators";
@@ -24,7 +25,7 @@ const latestBackup = async (ctx: Pick<QueryCtx, "db">, projectId: string) => (
 
 const assertProjectNotDeleting = async (ctx: Pick<QueryCtx, "db">, projectId: string) => {
   if (await isProjectDeletionPending(ctx, projectId)) {
-    throw new Error("Project deletion is pending.");
+    fail("validation", "Project deletion is pending.");
   }
 };
 
@@ -53,7 +54,7 @@ const readBackupConflict = (
 
 const assertManifestProject = (projectId: string, manifest: { projectId: string }) => {
   if (manifest.projectId !== projectId) {
-    throw new Error("Backup manifest projectId does not match project.");
+    fail("validation", "Backup manifest projectId does not match project.");
   }
 };
 

@@ -135,7 +135,7 @@ export function requireSingleProjectId(
   if (!projectId) return undefined;
 
   if (items.some((item) => item.projectId !== projectId)) {
-    throw new Error("Batch clip writes must target one project.");
+    fail("validation", "Batch clip writes must target one project.");
   }
 
   return projectId;
@@ -587,14 +587,14 @@ export const setClipSourceRow = async (
     assetKey: input.assetKey,
   })
 
-  if (!asset) throw new Error('Audio clips require an authoritative project asset')
+  if (!asset) fail("validation", 'Audio clips require an authoritative project asset')
   const sourceKind = sanitizeAudioSourceKind(asset.sourceKind)
 
   if (sourceKind === undefined
     || asset.duration === undefined
     || asset.sampleRate === undefined
     || asset.channelCount === undefined) {
-    throw new Error('Audio assets require authoritative duration, sample rate, and channel count')
+    fail("validation", 'Audio assets require authoritative duration, sample rate, and channel count')
   }
 
   const source = buildClipAudioSourceFields({
@@ -761,7 +761,7 @@ export const createOwnedClip = async (
   item: ClipCreateInput,
 ): Promise<Id<'clips'> | null> => {
   if (item.color !== undefined && !normalizeClipColor(item.color)) {
-    throw new Error('Invalid clip color')
+    fail("validation", 'Invalid clip color')
   }
 
   const clipKind = sanitizeClipKind(item.clipKind ?? (item.midi ? 'midi' : 'audio'))
@@ -772,7 +772,7 @@ export const createOwnedClip = async (
   const sourceMetadata = normalizeAudioSourceMetadataPatch(item)
 
   if (clipKind === 'audio' && sourceMetadata.assetKey === undefined) {
-    throw new Error('Audio clips require an asset key')
+    fail("validation", 'Audio clips require an asset key')
   }
 
   // A built-in sample lives in the shared default catalog, not in the project's assets, so it has no row to be authoritative.
@@ -783,7 +783,7 @@ export const createOwnedClip = async (
     : null
 
   if (clipKind === 'audio' && sourceMetadata.assetKey && !defaultSampleKey && !asset) {
-    throw new Error('Audio clips require an authoritative project asset')
+    fail("validation", 'Audio clips require an authoritative project asset')
   }
 
   const canonicalMetadata = asset
@@ -803,7 +803,7 @@ export const createOwnedClip = async (
     || canonicalMetadata.sampleRate === undefined
     || canonicalMetadata.channelCount === undefined
   )) {
-    throw new Error('Audio assets require authoritative duration, sample rate, and channel count')
+    fail("validation", 'Audio assets require authoritative duration, sample rate, and channel count')
   }
 
   const clipPatch = buildClipCreatePatch(item, canonicalMetadata)

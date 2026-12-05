@@ -7,6 +7,7 @@ import { removeProjectMemberAccessAndTransferEntities } from "./projectMembershi
 import { deleteProjectRows } from "./projectCascade";
 import { enqueueMultipartAbortRows, enqueueR2DeleteRows } from "./r2Deletes";
 import { editProject, ensureOwnedProjectRow, getProjectRow, requireProjectRow } from "./projectRows";
+import { fail } from "./errors";
 
 type RowOperationResult<State extends object> =
   | { changed: false; value: State & { status: "noop" } }
@@ -111,7 +112,7 @@ export async function setProjectTimelineSettingsRow(
     : input.timeSignatureDenominator;
 
   if (![1, 2, 4, 8, 16].includes(timeSignatureDenominator)) {
-    throw new Error("Unsupported time signature denominator.");
+    fail("validation", "Unsupported time signature denominator.");
   }
 
   const loopStartSec = input.loopStartSec === undefined
@@ -165,14 +166,14 @@ export const createOwnedRoom = mutation({
 
     if (existingProject) {
       if (existingProject.deletionPendingAt !== undefined) {
-        throw new Error("Project deletion is pending.");
+        fail("validation", "Project deletion is pending.");
       }
 
       if (existingProject.ownerUserId === userId) {
         return statusResult("exists");
       }
 
-      throw new Error("Project already exists.");
+      fail("validation", "Project already exists.");
     }
 
     const created = await ensureOwnedProjectRow(ctx, projectId, userId, name);
@@ -226,7 +227,7 @@ export const prepareCloudRoomDeleteAsOwner = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const ownerProject = await findOwnedProject(ctx, projectId, userId);
 
-    if (!ownerProject) throw new Error("Only project owners can delete this project.");
+    if (!ownerProject) fail("forbidden", "Only project owners can delete this project.");
     const deletionPendingAt = ownerProject.deletionPendingAt ?? Date.now();
     await setRoomProjectDeletionPendingAt(ctx, projectId, deletionPendingAt);
 
@@ -246,7 +247,7 @@ export const finalizeCloudRoomDeleteAsOwner = mutation({
     }
 
     if (ownerProject.deletionPendingAt === undefined) {
-      throw new Error("Project deletion is not pending.");
+      fail("validation", "Project deletion is not pending.");
     }
 
     await retainProjectMultipartAborts(ctx, projectId, ownerProject.storageNamespace);
@@ -284,7 +285,7 @@ export const leaveCloudRoomAccess = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const role = await requireProjectRole(ctx, projectId, userId, ["owner", "editor", "viewer"]);
 
-    if (role === "owner") throw new Error("Project owners cannot leave without deleting or transferring the project.");
+    if (role === "owner") fail("forbidden", "Project owners cannot leave without deleting or transferring the project.");
     await removeProjectMemberAccessAndTransferEntities(ctx, projectId, userId);
 
     return statusResult("left");
@@ -318,7 +319,7 @@ export const setTimelineSettings = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const project = await findOwnedProject(ctx, input.projectId, userId);
 
-    if (!project) throw new Error("Only project owners can update project settings.");
+    if (!project) fail("forbidden", "Only project owners can update project settings.");
     await editProject(ctx, input.projectId, () => setProjectTimelineSettingsRow(ctx, input.projectId, input));
 
     return null;

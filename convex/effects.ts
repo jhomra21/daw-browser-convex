@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
+import { fail } from "./errors";
 import { z } from "zod";
 import { requireMasterBusWriteAccess, requireProjectAccess } from "./projectAccess";
 import { requireAuthenticatedUserId } from "./identity";
@@ -561,10 +562,10 @@ export const validateAudioEffectInstanceId = (
   instanceId: string,
   type: SharedAudioEffectType,
 ) => {
-  if (!instanceId.trim()) throw new Error('Audio effect instance id must be nonempty.')
+  if (!instanceId.trim()) fail("validation", 'Audio effect instance id must be nonempty.')
 
   if (rows.some((entry) => entry.instanceId === instanceId && entry.type !== type)) {
-    throw new Error('Audio effect instance id must be unique per target.')
+    fail("validation", 'Audio effect instance id must be unique per target.')
   }
 }
 

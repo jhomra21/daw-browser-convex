@@ -54,7 +54,7 @@ const validAudioMetadata = (input: {
   const channelCount = input.channelCount;
 
   if (durationSec === undefined || sampleRate === undefined || channelCount === undefined) {
-    throw new Error("Authoritative audio metadata is required.");
+    fail("validation", "Authoritative audio metadata is required.");
   }
 
   if (!Number.isFinite(durationSec) || durationSec <= 0) {
@@ -321,7 +321,7 @@ export const finalizeUpload = mutation({
             .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId!)).unique())
           : null;
 
-    if (receipt === null) throw new Error("Upload receipt not found.");
+    if (receipt === null) fail("not-found", "Upload receipt not found.");
     const isResumable = receipt.transport === "resumable";
 
     if (isResumable) await requireWorkerIdentity(ctx);
@@ -342,7 +342,7 @@ export const finalizeUpload = mutation({
       const resumable = await ctx.db.query("assetUploadSessions")
         .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId!)).unique();
 
-      if (!resumable) throw new Error("Resumable upload session not found.");
+      if (!resumable) fail("not-found", "Resumable upload session not found.");
 
       if (resumable.projectId !== receipt.projectId || resumable.assetKey !== receipt.assetKey
         || resumable.sessionId !== receipt.sessionId || resumable.status !== "finalizing"
@@ -404,7 +404,7 @@ export const finalizeUpload = mutation({
         const resumable = await ctx.db.query("assetUploadSessions")
           .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId!)).unique();
 
-        if (!resumable) throw new Error("Resumable upload session not found.");
+        if (!resumable) fail("not-found", "Resumable upload session not found.");
 
         if (resumable.status !== "finalizing"
           || resumable.completionToken !== input.completionToken) {
@@ -451,7 +451,7 @@ export const attachMultipartUpload = mutation({
       .unique();
 
     if (!receipt) {
-      throw new Error("Upload receipt not found.");
+      fail("not-found", "Upload receipt not found.");
     }
 
     if (receipt.contentSha256 !== validDigest(input.contentSha256)) {
@@ -475,7 +475,7 @@ export const attachMultipartUpload = mutation({
         .withIndex("by_session", (query) => query.eq("sessionId", receipt.sessionId!))
         .unique();
 
-      if (!session) throw new Error("Upload session is no longer active.");
+      if (!session) fail("validation", "Upload session is no longer active.");
 
       if (session.status !== "uploading") fail("validation", "Upload session is no longer active.");
 
@@ -502,7 +502,7 @@ export const claimUploadPart = mutation({
     const session = await ctx.db.query("assetUploadSessions")
       .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId)).unique();
 
-    if (!session) throw new Error("Resumable upload session not found.");
+    if (!session) fail("not-found", "Resumable upload session not found.");
 
     if (session.projectId !== input.projectId || session.assetKey !== input.assetKey
       || session.actorUserId !== userId || session.status !== "uploading") {
@@ -564,7 +564,7 @@ export const acceptUploadPart = mutation({
     const session = await ctx.db.query("assetUploadSessions")
       .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId)).unique();
 
-    if (!session) throw new Error("Resumable upload session not found.");
+    if (!session) fail("not-found", "Resumable upload session not found.");
 
     if (session.projectId !== input.projectId || session.assetKey !== input.assetKey
       || session.actorUserId !== userId || session.status !== "uploading") {
@@ -581,7 +581,7 @@ export const acceptUploadPart = mutation({
         .eq("multipartUploadId", session.multipartUploadId).eq("partNumber", input.partNumber))
       .unique();
 
-    if (!part) throw new Error("Multipart part lease is invalid or expired.");
+    if (!part) fail("validation", "Multipart part lease is invalid or expired.");
 
     if (part.status !== "claimed" || part.leaseToken !== input.leaseToken
       || (part.leaseExpiresAt ?? 0) <= Date.now()) {
@@ -641,7 +641,7 @@ export const claimResumableCompletion = mutation({
     const session = await ctx.db.query("assetUploadSessions")
       .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId)).unique();
 
-    if (!session) throw new Error("Resumable upload session not found.");
+    if (!session) fail("not-found", "Resumable upload session not found.");
 
     if (session.projectId !== input.projectId || session.actorUserId !== userId || session.assetKey !== input.assetKey) {
       fail("not-found", "Resumable upload session not found.");
@@ -701,7 +701,7 @@ export const beginResumableVerification = mutation({
       .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId)).unique();
 
     if (!session || session.projectId !== input.projectId || session.assetKey !== input.assetKey
-      ) throw new Error("Resumable upload session not found.");
+      ) fail("not-found", "Resumable upload session not found.");
 
     if (session.status === "verifying" || session.status === "finalizing") return session;
 
@@ -736,7 +736,7 @@ export const claimResumableVerification = mutation({
       .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId)).unique();
 
     if (!session || session.projectId !== input.projectId || session.assetKey !== input.assetKey
-      ) throw new Error("Resumable upload session not found.");
+      ) fail("not-found", "Resumable upload session not found.");
 
     if (session.status !== "verifying") return { status: session.status, claimed: false, session };
     const now = Date.now();
@@ -774,7 +774,7 @@ export const advanceResumableVerification = mutation({
       .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId)).unique();
 
     if (!session || session.projectId !== input.projectId || session.assetKey !== input.assetKey
-      ) throw new Error("Resumable upload session not found.");
+      ) fail("not-found", "Resumable upload session not found.");
 
     if (session.status !== "verifying" || session.leaseToken !== input.leaseToken
       || (session.leaseExpiresAt ?? 0) <= Date.now()) {
@@ -872,13 +872,13 @@ export const getResumableUpload = query({
       .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId)).unique();
 
     if (!session || session.projectId !== input.projectId || session.actorUserId !== userId) {
-      throw new Error("Resumable upload not found.");
+      fail("not-found", "Resumable upload not found.");
     }
 
     const receipt = await ctx.db.query("assetUploadReceipts")
       .withIndex("by_session", (query) => query.eq("sessionId", input.sessionId)).unique();
 
-    if (!receipt) throw new Error("Resumable upload receipt not found.");
+    if (!receipt) fail("not-found", "Resumable upload receipt not found.");
 
     if (receipt.status !== "pending" && receipt.status !== "completed" || receipt.transport !== "resumable") {
       fail("validation", "Resumable upload is no longer pending.");

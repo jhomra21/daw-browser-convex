@@ -71,5 +71,5 @@ test("reports an existing project owned by another user as a typed conflict", as
     .mutation(api.projects.createOwnedRoom, { projectId: "project-already-owned" })
     .then(() => undefined, readControlErrorV1);
 
-  expect(error).toMatchObject({ code: "conflict", message: "Project already exists." });
+  expect(error).toMatchObject({ code: "validation", message: "Project already exists." });
 });

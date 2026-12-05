@@ -2,6 +2,7 @@ import { hashCanonicalJsonSyncV1 } from "@daw-browser/control";
 import { MAX_PROJECT_MIDI_MAPPINGS, type ProjectMidiMapping } from "@daw-browser/shared";
 import type { Doc } from "./_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "./_generated/server";
+import { fail } from "./errors";
 
 const toMapping = (row: Doc<"midiMappings">): ProjectMidiMapping => ({
   id: row.mappingId,
@@ -17,7 +18,7 @@ export const listProjectMidiMappings = async (ctx: { db: DatabaseReader }, proje
   const rows = await ctx.db.query("midiMappings").withIndex("by_project", (query) => query.eq("projectId", projectId))
     .take(MAX_PROJECT_MIDI_MAPPINGS + 1);
 
-  if (rows.length > MAX_PROJECT_MIDI_MAPPINGS) throw new Error("Project MIDI mapping limit exceeded.");
+  if (rows.length > MAX_PROJECT_MIDI_MAPPINGS) fail("limit-exceeded", "Project MIDI mapping limit exceeded.");
 
   return rows.map(toMapping);
 };

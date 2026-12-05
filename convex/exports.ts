@@ -5,6 +5,7 @@ import { requireAuthenticatedUserId } from "./identity"
 import { isValidR2DeleteKey } from "@daw-browser/shared"
 import { enqueueR2DeleteRows } from "./r2Deletes"
 import { requireProjectRow } from "./projectRows"
+import { fail } from "./errors"
 
 export const listByRoom = query({
   args: { projectId: v.string() },
@@ -39,7 +40,7 @@ export const create = mutation({
     const project = await requireProjectRow(ctx, projectId)
 
     if (!isValidR2DeleteKey(projectId, project.storageNamespace, "export", r2Key)) {
-      throw new Error("Invalid export key.")
+      fail("validation", "Invalid export key.")
     }
 
     return await ctx.db.insert("exports", {

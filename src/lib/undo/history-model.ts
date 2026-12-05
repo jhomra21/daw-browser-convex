@@ -160,6 +160,12 @@ export const applyTrackVolumeInHistoryModel = (tracks: Track[], trackId: string,
   }
 }
 
+export const applyTrackPanInHistoryModel = (tracks: Track[], trackId: string, pan: number) => {
+  const track = tracks.find((entry) => entry.id === trackId)
+
+  if (track) track.pan = pan
+}
+
 export const applyTrackMixStateInHistoryModel = (
   tracks: Track[],
   trackId: string,

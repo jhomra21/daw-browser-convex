@@ -50,6 +50,7 @@ type EntryOfEveryType = { [Type in HistoryEntry['type']]: Extract<HistoryEntry, 
 
 const entryOfEveryType = (): EntryOfEveryType => {
   const volume: Extract<HistoryEntry, { type: 'track-volume' }> = { type: 'track-volume', projectId, data: { trackRef: 'track-1', scope: 'local', from: 0.5, to: 0.9 } }
+  const pan: Extract<HistoryEntry, { type: 'track-pan' }> = { type: 'track-pan', projectId, data: { trackRef: 'track-1', scope: 'shared', from: 0, to: 0.5 } }
 
   return {
     'section-edit': { type: 'section-edit', projectId, data: { entries: [volume, { type: 'clip-color', projectId, data: { clipRef: 'clip-1', from: undefined, to: 'track-red' } }] } },
@@ -66,6 +67,7 @@ const entryOfEveryType = (): EntryOfEveryType => {
     'track-clip-create': { type: 'track-clip-create', projectId, data: { track: { trackRef: 'track-4', index: 3, name: 'Track 4' }, clip: { ...clip, trackRef: 'track-4', clipRef: 'clip-4' } } },
     'track-delete': { type: 'track-delete', projectId, data: { track: trackSnapshot, clips: [{ ...clip, clipRef: 'clip-3', recoveryId: 'recovery-3' }], automation: [envelope] } },
     'track-volume': volume,
+    'track-pan': pan,
     'track-mute': { type: 'track-mute', projectId, data: { trackRef: 'track-1', scope: 'shared', from: false, to: true } },
     'track-solo': { type: 'track-solo', projectId, data: { trackRef: 'track-1', scope: 'local', from: true, to: false } },
     'track-routing': { type: 'track-routing', projectId, data: { trackRef: 'track-1', from: { sends: [] }, to: routing } },

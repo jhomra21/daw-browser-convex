@@ -286,6 +286,16 @@
       }
     },
     {
+      "type": "track-pan",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "scope": "shared",
+        "from": 0,
+        "to": 0.5
+      }
+    },
+    {
       "type": "track-mute",
       "projectId": "project:history-format",
       "data": {
@@ -1293,6 +1303,16 @@
         "scope": "shared",
         "from": false,
         "to": true
+      }
+    },
+    {
+      "type": "track-pan",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "scope": "shared",
+        "from": 0,
+        "to": 0.5
       }
     },
     {

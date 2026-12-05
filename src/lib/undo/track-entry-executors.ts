@@ -15,17 +15,21 @@ import {
   isLocalHistoryProject,
   persistHistoryTrackEffects,
   persistHistoryTrackAutomation,
-  persistHistoryTrackMixState,
   persistHistoryTrackColor,
   persistHistoryTrackGroup,
-  persistHistoryTrackRouting,
+  persistHistoryUngroup,
+  persistHistoryRestoreUngroup,
   persistHistorySidechainRoutes,
-  persistHistoryTrackVolume,
   rebaseTrackAutomationEnvelope,
   removeHistoryTrackOrThrow,
   syncHistoryClipCreateEntryIds,
   syncHistoryTrackCreateEntryId,
 } from './history-persistence'
+import {
+  persistHistoryTrackMixState,
+  persistHistoryTrackRouting,
+  persistHistoryTrackVolume,
+} from './track-mix-history-persistence'
 
 type HistoryDirection = 'undo' | 'redo'
 
@@ -43,6 +47,198 @@ function readCurrentTrackRouting(track: Pick<Track, 'sends' | 'outputTargetId'> 
     sends: track?.sends ?? [],
     outputTargetId: track?.outputTargetId,
   }
+}
+
+export async function applyTrackGroupEntry(
+  entry: Extract<HistoryEntry, { type: 'track-group' }>,
+  deps: Deps,
+  direction: HistoryDirection,
+) {
+  const index = buildHistoryRefIndex(deps.getHistoryEntries(), deps.getTracks())
+  const ops = planStructuralOps(entry, direction)
+
+  if (direction === 'undo') {
+    const [removal] = structuralOpsOfKind(ops, 'remove-track')
+
+    const groupTrackId = requireResolved(
+      removal && resolveRemovedTrackId(index, deps.getTracks(), removal),
+      'Group track not found for track-group undo',
+    )
+
+    for (const patch of structuralOpsOfKind(ops, 'patch-track')) {
+      const trackId = requireResolved(resolveTrackId(index, patch.trackRef), 'Child track not found for track-group undo')
+      const previousGroupId = resolveTrackId(index, patch.groupRef)
+      const previousOutputTargetId = resolveTrackId(index, patch.outputTargetRef)
+      await persistHistoryTrackGroup(deps, trackId, previousGroupId, previousOutputTargetId)
+      deps.actions.applyTrackPatch(trackId, { groupId: previousGroupId, outputTargetId: previousOutputTargetId })
+    }
+
+    await removeHistoryTrackOrThrow(deps, groupTrackId, 'Failed to remove group track during track-group undo')
+    deps.actions.removeLocalTrack(groupTrackId)
+    entry.data.currentGroupTrackId = undefined
+
+    return
+  }
+
+  let groupTrackId = resolveTrackId(index, entry.data.groupTrackRef) ?? resolveStoredTrackId(deps.getTracks(), entry.data.currentGroupTrackId)
+  let groupTrackIndex = entry.data.groupTrack.index
+
+  if (!groupTrackId) {
+    const createdTrack = await createHistoryTrack(deps, {
+      trackRef: entry.data.groupTrackRef,
+      index: entry.data.groupTrack.index,
+      name: entry.data.groupTrack.name,
+      channelRole: 'group',
+      color: entry.data.groupTrack.color,
+    })
+
+    groupTrackId = createdTrack.trackId
+    groupTrackIndex = createdTrack.index
+  }
+
+  groupTrackId = assertDefined(groupTrackId, 'Failed to recreate group track')
+  entry.data.currentGroupTrackId = groupTrackId
+  deps.grantTrackWrite(groupTrackId, { projectId: deps.projectId, userId: deps.userId })
+  deps.actions.insertLocalTrack(createLocalTrack({
+    id: groupTrackId,
+    historyRef: entry.data.groupTrackRef,
+    index: groupTrackIndex,
+    name: entry.data.groupTrack.name,
+    channelRole: 'group',
+    color: entry.data.groupTrack.color,
+  }), groupTrackIndex)
+  const childRefIndex = buildHistoryRefIndex(deps.getHistoryEntries(), deps.getTracks())
+
+  for (const patch of structuralOpsOfKind(ops, 'patch-track')) {
+    const trackId = requireResolved(resolveTrackId(childRefIndex, patch.trackRef), 'Child track not found for track-group redo')
+    const groupId = resolveTrackId(childRefIndex, patch.groupRef)
+    const outputTargetId = resolveTrackId(childRefIndex, patch.outputTargetRef) ?? resolveTrackId(childRefIndex, patch.outputFallbackRef)
+    await persistHistoryTrackGroup(deps, trackId, groupId, outputTargetId)
+    deps.actions.applyTrackPatch(trackId, { groupId, outputTargetId })
+  }
+}
+
+export async function applyTrackUngroupEntry(
+  entry: Extract<HistoryEntry, { type: 'track-ungroup' }>,
+  deps: Deps,
+  direction: HistoryDirection,
+) {
+  const index = buildHistoryRefIndex(deps.getHistoryEntries(), deps.getTracks())
+  const ops = planStructuralOps(entry, direction)
+
+  if (direction === 'undo') {
+    const groupSnapshot = requireResolved(entry.data.groupTrack, 'Cannot restore legacy track-ungroup history entry')
+    const [restored] = structuralOpsOfKind(ops, 'add-track')
+    const sourceGroupTrackId = requireResolved(entry.data.sourceGroupTrackId, 'Cannot restore legacy track-ungroup history entry')
+    const parentGroupId = resolveTrackId(index, groupSnapshot.groupRef)
+    const routing = resolveTrackRoutingSnapshot(index, groupSnapshot.routing)
+
+    const children = structuralOpsOfKind(ops, 'patch-track').map((patch) => ({
+      trackId: requireResolved(resolveTrackId(index, patch.trackRef), 'Child track not found for track-ungroup undo'),
+      outputTargetId: resolveTrackId(index, patch.outputTargetRef),
+      outputToGroup: patch.outputTargetRef === restored?.trackRef,
+    }))
+
+    const sidechainRoutes = (entry.data.sidechainRoutes ?? []).flatMap((route) => {
+      const sourceTrackId = route.sourceTrackRef === entry.data.groupTrackRef
+        ? undefined
+        : resolveTrackId(index, route.sourceTrackRef)
+
+      const targetTrackId = route.targetTrackRef === entry.data.groupTrackRef
+        ? undefined
+        : resolveTrackId(index, route.targetTrackRef)
+
+      if (
+        (route.sourceTrackRef !== entry.data.groupTrackRef && !sourceTrackId)
+        || (route.targetTrackRef !== entry.data.groupTrackRef && !targetTrackId)
+      ) return []
+
+      return [{ sourceTrackId, targetTrackId, effectInstanceId: route.effectInstanceId }]
+    })
+
+    const groupTrackId = await persistHistoryRestoreUngroup(deps, {
+      groupId: sourceGroupTrackId,
+      operationId: entry.data.restoreOperationId,
+      group: {
+        trackRef: groupSnapshot.trackRef,
+        name: groupSnapshot.name,
+        index: groupSnapshot.index,
+        volume: groupSnapshot.volume,
+        pan: groupSnapshot.pan,
+        muted: groupSnapshot.muted,
+        soloed: groupSnapshot.soloed,
+        kind: groupSnapshot.kind,
+        channelRole: groupSnapshot.channelRole,
+        parentGroupId,
+        collapsed: groupSnapshot.collapsed,
+        color: groupSnapshot.color,
+        routing: { outputTargetId: routing.outputTargetId, sends: routing.sends ?? [] },
+      },
+      children,
+      effects: entry.data.effects,
+      automation: entry.data.automation,
+      sidechainRoutes,
+    })
+
+    entry.data.currentGroupTrackId = groupTrackId
+    deps.grantTrackWrite(groupTrackId, { projectId: deps.projectId, userId: deps.userId })
+    deps.actions.insertLocalTrack(createLocalTrack({
+      id: groupTrackId,
+      historyRef: entry.data.groupTrackRef,
+      index: groupSnapshot.index,
+      name: groupSnapshot.name,
+      volume: groupSnapshot.volume,
+      muted: groupSnapshot.muted,
+      soloed: groupSnapshot.soloed,
+      kind: groupSnapshot.kind,
+      channelRole: 'group',
+      groupId: parentGroupId,
+      collapsed: groupSnapshot.collapsed,
+      color: groupSnapshot.color,
+      sends: routing.sends,
+      outputTargetId: routing.outputTargetId,
+    }), groupSnapshot.index)
+
+    for (const child of children) {
+      deps.actions.applyTrackPatch(child.trackId, {
+        groupId: groupTrackId,
+        outputTargetId: child.outputToGroup ? groupTrackId : child.outputTargetId,
+      })
+    }
+
+    for (const envelope of entry.data.automation ?? []) {
+      const rebased = rebaseTrackAutomationEnvelope(envelope, groupTrackId)
+      deps.actions.applyAutomationEnvelope(rebased, rebased.targetKey)
+    }
+
+    return
+  }
+
+  const [removal] = structuralOpsOfKind(ops, 'remove-track')
+
+  const groupTrackId = requireResolved(
+    removal && resolveRemovedTrackId(index, deps.getTracks(), removal),
+    'Group track not found for track-ungroup redo',
+  )
+
+  await persistHistoryUngroup(deps, groupTrackId)
+  entry.data.restoreOperationId = crypto.randomUUID()
+
+  for (const envelope of entry.data.automation ?? []) {
+    const rebased = rebaseTrackAutomationEnvelope(envelope, groupTrackId)
+    deps.actions.applyAutomationEnvelope(undefined, rebased.targetKey)
+  }
+
+  for (const patch of structuralOpsOfKind(ops, 'patch-track')) {
+    const trackId = requireResolved(resolveTrackId(index, patch.trackRef), 'Child track not found for track-ungroup redo')
+    deps.actions.applyTrackPatch(trackId, {
+      groupId: resolveTrackId(index, patch.groupRef),
+      outputTargetId: resolveTrackId(index, patch.outputTargetRef),
+    })
+  }
+
+  deps.actions.removeLocalTrack(groupTrackId)
+  entry.data.currentGroupTrackId = undefined
 }
 
 function mergeTrackRouting(base: TrackRouting, next: TrackRouting): TrackRouting {

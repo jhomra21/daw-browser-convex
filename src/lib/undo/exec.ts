@@ -28,6 +28,7 @@ import {
   applyTrackUngroupEntry,
 } from './track-entry-executors'
 import { planStructuralOps, planStructuralTransition, structuralOpsOfKind } from './project-track-structure'
+import { applyAtomicClipSection } from './section-atomic'
 import { flushSharedOutboxOperation } from '~/lib/shared-outbox'
 import { readQueuedClipDeletionRecoveryIds } from '~/lib/shared-outbox-history'
 import { applyLocatorEntry } from './locator-entry'
@@ -741,6 +742,8 @@ async function applyControlRangeDeleteEntry(
 
 async function applySectionEditEntry(entry: HistoryEntryOf<'section-edit'>, deps: Deps, direction: HistoryDirection) {
   const entries = planStructuralTransition(entry, direction)
+
+  if (await applyAtomicClipSection(entry, entries, deps, direction)) return
 
   const trackDeleteContext = direction === 'redo'
     ? { refIndex: buildRefIndex(deps), deletedTrackIds: new Set<Track['id']>() }

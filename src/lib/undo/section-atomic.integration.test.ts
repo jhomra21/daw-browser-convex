@@ -90,7 +90,11 @@ const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerC
       return { removedClipIds: input.clipIds, recoveries: taken, skippedClipIds: [], skipped: [] }
     },
     'clips:restoreDeleted': (args: JsonValue) => ({ status: 'applied', clipId: restore(z.object({ recoveryId: z.string() }).parse(args).recoveryId) }),
-    'clips:setTiming': (args: JsonValue) => { retime(timing.parse(args)); return { status: 'applied' } },
+    'clips:setTiming': (args: JsonValue) => {
+      retime(timing.parse(args))
+
+      return { status: 'applied' }
+    },
     // All or nothing: every id is checked before anything is written.
     'clipSectionEdit:apply': (args: JsonValue) => {
       const input = z.object({
@@ -113,7 +117,7 @@ const createWorld = (initialLocal: RuntimeTrack['clips'], initialServer: ServerC
 
   const originalMutation = convexClient.mutation
 
-  Reflect.set(convexClient, 'mutation', async (reference: Parameters<typeof getFunctionName>[0], args: unknown) => {
+  Reflect.set(convexClient, 'mutation', async (reference: Parameters<typeof getFunctionName>[0], args: JsonValue) => {
     const name = getFunctionName(reference)
     const handler = Object.entries(handlers).find(([key]) => key === name)?.[1]
 
@@ -269,14 +273,16 @@ test('undo, redo and undo again keep every clip id and recovery id right', async
     const serverIds = [...world.clips.keys()]
     expect(create?.type === 'clip-create' ? create.data.clip.currentId : undefined).toBe(serverIds[0])
     expect(world.track.clips.map((item) => item.id)).toEqual(serverIds)
-    expect(deletion?.type === 'clip-delete' ? deletion.data.items.map((item) => item.clip.recoveryId).sort() : []).toEqual([...world.recoveries.keys()].sort())
+    // Each source's recovery is the one the server issued for it when the redo deleted it again.
+    expect(deletion?.type === 'clip-delete' ? deletion.data.items.map((item) => world.recoveries.get(item.clip.recoveryId ?? '')?.duration) : []).toEqual([2, 2])
     expect(deletion?.type === 'clip-delete' ? deletion.data.recreatedClips : undefined).toEqual([])
 
     await execUndo(entry, world.deps())
 
     expect(world.serverDurations()).toEqual([2, 2])
     expect(world.localDurations()).toEqual([2, 2])
-    expect(world.recoveries.size).toBe(1)
+    // The merged clip each undo deleted, and nothing else, is still recoverable.
+    expect(world.recoveries.size).toBe(2)
     expect(world.calls).toEqual(['clipSectionEdit:apply', 'clipSectionEdit:apply', 'clipSectionEdit:apply'])
     neverBoth(world, 6)
   } finally {

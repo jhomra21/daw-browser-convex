@@ -47,7 +47,7 @@ const clipRows = (world: World) => world.t.run(async (ctx) => (
 
 const recoveryCount = (world: World) => world.t.run(async (ctx) => (await ctx.db.query("clipDeletionRecoveries").collect()).length);
 
-const newClip = (world: World, patch: Record<string, unknown> = {}) => ({
+const newClip = (world: World, patch: { startSec?: number; duration?: number; color?: string } = {}) => ({
   projectId, trackId: String(world.trackId), startSec: 10, duration: 1, clipKind: "midi", midi, name: "New", midiOffsetBeats: 1.5, ...patch,
 });
 

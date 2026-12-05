@@ -2,7 +2,7 @@
 // Local projects run over IndexedDB with the real history replay; cloud projects run the one shared operation against a fake publisher.
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
-import { isJsonObject, parseSharedTimelineOperation, type JsonValue } from '@daw-browser/shared'
+import { parseSharedTimelineOperation, type JsonValue } from '@daw-browser/shared'
 import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
 import { buildClipCreateHistoryEntry } from '~/lib/clip-create'
 import type { HistoryEntry } from '~/lib/undo/types'
@@ -285,13 +285,14 @@ test('a split that cannot be put back reports the failed compensation with the e
 })
 
 test('a cloud redo recreates the half on a frozen track from the clip it was cut from', async () => {
-  const bodies: JsonValue[] = []
+  const requests: JsonValue[] = []
+  const originalMutation = convexClient.mutation
 
-  const restoreFetch = installFetch(async (_url, init) => {
-    const body: JsonValue = JSON.parse(init?.body?.toString() ?? 'null')
-    bodies.push(body)
+  Reflect.set(convexClient, 'mutation', async (...arguments_: Parameters<typeof convexClient.mutation>) => {
+    const [, args] = arguments_
+    requests.push(JSON.parse(JSON.stringify(args)))
 
-    return new Response(JSON.stringify(isJsonObject(body) && body.kind === 'clips.create' ? 'clip-3' : { status: 'applied' }), { status: 200 })
+    return { createdIds: ['clip-3'], restoredClipIds: [], recoveries: [] }
   })
 
   try {
@@ -318,9 +319,9 @@ test('a cloud redo recreates the half on a frozen track from the clip it was cut
 
     await execRedo(entry, { ...runDeps('project-cloud-1', cloudTracks), userId: 'user-1' })
 
-    const create = bodies.find((body) => isJsonObject(body) && body.kind === 'clips.create')
-    expect(create).toMatchObject({ payload: { freezeSourceClipKey: 'clip-ref-1' } })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ creates: [{ freezeSourceClipKey: 'clip-ref-1' }] })
   } finally {
-    restoreFetch()
+    Reflect.set(convexClient, 'mutation', originalMutation)
   }
 })

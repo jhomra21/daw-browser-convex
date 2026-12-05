@@ -60,7 +60,7 @@ export const apply = mutation({
         for (const recoveryId of restoreRecoveryIds) {
           const restored = await restoreDeletedForUser(ctx, userId, recoveryId)
 
-          if (restored.status === 'rejected') fail('validation', `Clip restore was refused: ${restored.reason ?? 'the recovery is unavailable'}.`)
+          if (restored.status === 'rejected') fail('validation', `Clip restore was refused: ${'reason' in restored ? restored.reason : 'the recovery is unavailable'}.`)
           const restoredId = ctx.db.normalizeId('clips', restored.clipId)
 
           if (restoredId && (await ctx.db.get(restoredId))?.projectId !== projectId) fail('validation', 'Restored clips must belong to the requested project.')

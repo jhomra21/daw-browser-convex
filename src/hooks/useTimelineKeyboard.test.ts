@@ -176,6 +176,14 @@ test("documents the loop selection shortcut", () => {
   });
 });
 
+test("documents the insert MIDI clip shortcut", () => {
+  expect(timelineKeyboardShortcutsForPlatform(false)).toContainEqual({
+    section: "Tracks",
+    keys: "Ctrl/Cmd + Shift + M",
+    label: "Insert MIDI Clip(s)",
+  });
+});
+
 test("Space and Shift+Space dispatch their transport shortcuts", () => {
   const previousElement = globalThis.Element;
   const previousHTMLElement = globalThis.HTMLElement;

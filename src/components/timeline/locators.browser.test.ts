@@ -10,14 +10,13 @@ const locatorsSchema = z.array(z.object({ id: z.string(), timeSec: z.number(), n
 // Everything below goes through Chromium's real mouse and keyboard; the page is only read, never poked.
 const session = (browser: Browser) => {
   const read = async <Schema extends z.ZodType>(schema: Schema, expression: string): Promise<z.infer<Schema>> => (
-    schema.parse(JSON.parse(JSON.parse(await browser('eval', `JSON.stringify(await (async () => (${expression}))())`))))
+    schema.parse(JSON.parse(JSON.parse(await browser('eval', `(async () => JSON.stringify(await (${expression})))()`))))
   )
 
   const boxOf = (selector: string) => read(rect, `(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height } })()`)
   const ruler = '[data-timeline-ruler]'
   const marker = (id: string) => `[data-locator-id="${id}"]`
   const button = (label: string) => `button[aria-label="${label}"]`
-  const menuItem = (label: string) => `[role="menuitem"]:has-text("${label}")`
 
   const move = (x: number, y: number) => browser('mouse', 'move', String(Math.round(x)), String(Math.round(y)))
 
@@ -40,14 +39,14 @@ const session = (browser: Browser) => {
     ruler,
     marker,
     button,
-    menuItem,
+    menuItemPoint: (label: string) => read(z.object({ x: z.number(), y: z.number() }), `(() => { const item = [...document.querySelectorAll('[role="menuitem"]')].find((entry) => entry.textContent.trim() === ${JSON.stringify(label)}); const r = item.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`),
     locators: () => read(locatorsSchema, 'window.__locatorFixture.truth()'),
     playhead: () => read(z.number(), 'window.__locatorFixture.playhead()'),
     history: () => read(z.array(z.string()), 'window.__locatorFixture.history()'),
     exists: (selector: string) => read(z.boolean(), `document.querySelector(${JSON.stringify(selector)}) !== null`),
     label: (selector: string) => read(z.string(), `document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-label') ?? ''`),
     disabled: (selector: string) => read(z.boolean(), `(() => { const el = document.querySelector(${JSON.stringify(selector)}); return el === null || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('data-disabled') })()`),
-    when: (expression: string) => browser('wait', '--fn', expression),
+    when: (expression: string) => browser('wait', '--fn', expression).catch((error) => { throw new Error(`${expression}: ${error}`) }),
     move,
     click: async (point: { x: number; y: number }, button?: 'right') => {
       await move(point.x, point.y)
@@ -63,7 +62,11 @@ const session = (browser: Browser) => {
     },
     rulerPoint,
     markerPoint,
-    mount: (kind: 'local' | 'cloud', viewer = false) => browser('eval', `window.__locatorFixture.mount(${JSON.stringify(kind)}, ${viewer}).then(() => 'ok')`),
+    mount: async (kind: 'local' | 'cloud', viewer = false) => {
+      const outcome = await browser('eval', `window.__locatorFixture.mount(${JSON.stringify(kind)}, ${viewer}).then(() => 'ok', (error) => String(error.stack))`)
+
+      if (outcome !== '"ok"') throw new Error(outcome)
+    },
   }
 }
 
@@ -73,6 +76,7 @@ type Session = ReturnType<typeof session>
 const exercise = async (browser: Browser, ui: Session, kind: 'local' | 'cloud') => {
   const results: Record<string, boolean> = {}
   const check = (name: string, ok: boolean) => { results[`${kind}-${name}`] = ok }
+
   await ui.mount(kind)
 
   await ui.when(`!!document.querySelector('[data-locator-id="locator-verse"]')`)
@@ -97,7 +101,7 @@ const exercise = async (browser: Browser, ui: Session, kind: 'local' | 'cloud') 
   await ui.when(`document.querySelector('[data-locator-id="locator-verse"]').getBoundingClientRect().x < ${ruler.x + 202}`)
   check('undo-restores-position', (await ui.locators()).find((locator) => locator.id === 'locator-verse')?.timeSec === 2)
   await browser('eval', 'window.__locatorFixture.redo().then(() => "ok")')
-  await ui.when(`document.querySelector('[data-locator-id="locator-verse"]').getBoundingClientRect().x > ${ruler.x + 302}`)
+  await ui.when(`document.querySelector('[data-locator-id="locator-verse"]').getBoundingClientRect().x > ${ruler.x + 299}`)
   check('redo-moves-again', (await ui.locators()).find((locator) => locator.id === 'locator-verse')?.timeSec === 3)
 
   // Rename: Enter commits, Escape cancels.
@@ -152,7 +156,7 @@ const exercise = async (browser: Browser, ui: Session, kind: 'local' | 'cloud') 
   await ui.when(`!!document.querySelector('[role="menuitem"]')`)
   const items = await ui.read(z.array(z.string()), `[...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim())`)
   check('empty-ruler-menu-only-adds', items.join() === 'Add Locator')
-  await browser('click', ui.menuItem('Add Locator'))
+  await ui.click(await ui.menuItemPoint('Add Locator'))
   await ui.when(`window.__locatorFixture.history().length === 5`)
   check('menu-adds-at-clicked-time', (await ui.locators()).some((locator) => Math.abs(locator.timeSec - 8) < 0.05))
 
@@ -161,7 +165,7 @@ const exercise = async (browser: Browser, ui: Session, kind: 'local' | 'cloud') 
   await ui.when(`!!document.querySelector('[role="menuitem"]')`)
   const markerItems = await ui.read(z.array(z.string()), `[...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim())`)
   check('marker-menu-renames-and-deletes', markerItems.join() === 'Rename,Delete')
-  await browser('click', ui.menuItem('Delete'))
+  await ui.click(await ui.menuItemPoint('Delete'))
   await ui.when(`window.__locatorFixture.history().length === 6`)
   check('menu-deletes', !(await ui.locators()).some((locator) => locator.id === added?.id))
   await browser('eval', 'window.__locatorFixture.undo().then(() => "ok")')
@@ -170,7 +174,7 @@ const exercise = async (browser: Browser, ui: Session, kind: 'local' | 'cloud') 
 
   await ui.click(await ui.markerPoint(added?.id ?? 'missing'), 'right')
   await ui.when(`!!document.querySelector('[role="menuitem"]')`)
-  await browser('click', ui.menuItem('Rename'))
+  await ui.click(await ui.menuItemPoint('Rename'))
   await ui.when(`document.activeElement === document.querySelector('[aria-label="Locator name"]')`)
   check('menu-rename-opens-input', true)
   await browser('press', 'Escape')

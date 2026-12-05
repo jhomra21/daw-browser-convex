@@ -21,6 +21,7 @@ import type { TransportControlsProps } from "~/hooks/transport-types";
 import { useProjectSaveStatus } from "~/hooks/useProjectSaveStatus";
 import { useSharedOutboxFailure } from "~/hooks/useSharedOutboxFailure";
 import ArrangementPosition from "./ArrangementPosition";
+import { LocatorTransportButtons } from "./LocatorTransportButtons";
 import { MidiMapToggle } from "./MidiMapToggle";
 import CpuMeter from "./CpuMeter";
 import { cpuLoadSourceKind } from "~/lib/audio-cpu-load-source";
@@ -488,6 +489,7 @@ const TransportControls: Component<TransportControlsProps> = (props) => {
             timeSignatureField,
           }}
         />
+        <LocatorTransportButtons locators={props.locators} />
       </div>
 
       <div class="justify-self-end flex items-center gap-3">

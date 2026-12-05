@@ -72,8 +72,10 @@ const mount = async (kind: Kind, viewer: boolean) => {
   host.style.cssText = 'position:fixed;left:0;top:0;width:1000px;height:200px'
   document.body.append(host)
 
-  const disposeRoot = createRoot((dispose) => {
-    const locators = createTimelineLocators({
+  // The view renders outside the models' root: render settles its effects at once, and a write from an effect must not run inside an owner.
+  const { locators, disposeModel } = createRoot((disposeModel) => ({
+    disposeModel,
+    locators: createTimelineLocators({
       projectId: () => projectId,
       control: () => control,
       cloudLocators,
@@ -83,37 +85,35 @@ const mount = async (kind: Kind, viewer: boolean) => {
       endSec: () => 20,
       locate: setPlayhead,
       notify: () => undefined,
-    })
+    }),
+  }))
 
-    const disposeView = render(() => (
-      <div>
-        <div class="flex gap-1 p-1"><LocatorTransportButtons locators={locators.transport()} /></div>
-        <div style={{ position: 'relative', width: '1000px', height: '32px' }}>
-          <TimelineRuler
-            durationSec={20}
-            bpm={120}
-            denom={4}
-            timeSignature={DEFAULT_TIME_SIGNATURE}
-            gridEnabled={false}
-            pixelsPerSecond={100}
-            visibleRange={{ startSec: 0, endSec: 10 }}
-            viewportWidthPx={1000}
-            timeToX={(seconds) => seconds * 100}
-            xToTime={(pixels) => pixels / 100}
-            onPointerDown={() => {}}
-            playheadSec={playhead()}
-            onLocatePlayhead={setPlayhead}
-            locators={locators.ruler}
-          />
-        </div>
+  const disposeView = render(() => (
+    <div>
+      <div class="flex gap-1 p-1"><LocatorTransportButtons locators={locators.transport()} /></div>
+      <div style={{ position: 'relative', width: '1000px', height: '32px', 'margin-top': '28px' }}>
+        <TimelineRuler
+          durationSec={20}
+          bpm={120}
+          denom={4}
+          timeSignature={DEFAULT_TIME_SIGNATURE}
+          gridEnabled={false}
+          pixelsPerSecond={100}
+          visibleRange={{ startSec: 0, endSec: 10 }}
+          viewportWidthPx={1000}
+          timeToX={(seconds) => seconds * 100}
+          xToTime={(pixels) => pixels / 100}
+          onPointerDown={() => {}}
+          playheadSec={playhead()}
+          onLocatePlayhead={setPlayhead}
+          locators={locators.ruler}
+        />
       </div>
-    ), host)
-
-    return () => { disposeView(); dispose() }
-  })
+    </div>
+  ), host)
 
   flush()
-  teardown = () => { disposeRoot(); host.remove() }
+  teardown = () => { disposeView(); disposeModel(); host.remove() }
 }
 
 const requireDeps = () => {

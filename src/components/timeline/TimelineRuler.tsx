@@ -5,7 +5,12 @@ import { nudgeLoopRegion, resizeLoopRegionEnd, stepPlayheadSec } from '~/lib/tim
 import { musicalBarLabelAtTime, selectTimelineGridIntervals } from '~/lib/timeline-view'
 import { timelineGridPhasePx } from '~/lib/timeline-grid-phase'
 import { isKeyboardEventOwnedByOverlay } from '~/lib/keyboard-event-target'
+import { collectTimelineMarkerIndices } from '~/lib/timeline-marker-indices'
+import { locatorAtSec } from '~/lib/locator-navigation'
 import type { TimeSignature } from '@daw-browser/timeline-core/types'
+import TimelineContextMenu from './context-menu/timeline-context-menu'
+import type { LocatorRulerModel } from './create-timeline-locators'
+import { LocatorMarker, locatorMenuItems } from './LocatorMarkers'
 
 type TimelineRulerProps = {
   durationSec: number
@@ -25,6 +30,7 @@ type TimelineRulerProps = {
   onSetLoopRegion?: (startSec: number, endSec: number) => void
   playheadSec?: number
   onLocatePlayhead?: (sec: number) => void
+  locators?: LocatorRulerModel
 }
 
 const formatTimeInterval = (seconds: number) => {
@@ -33,29 +39,6 @@ const formatTimeInterval = (seconds: number) => {
   if (seconds < 1) return `${Math.round(seconds * 1_000)}ms`
 
   return `${seconds}s`
-}
-
-export const collectTimelineMarkerIndices = (
-  first: number,
-  last: number,
-  stepSec: number,
-  rulerWidthPx: number,
-  timeToX: (timeSec: number) => number,
-  isExcluded?: (positionPx: number, index: number) => boolean,
-) => {
-  if (!(Number.isFinite(stepSec) && stepSec > 0) || last < first) return []
-
-  const indices: number[] = []
-
-  for (let index = first; index <= last; index += 1) {
-    const positionPx = timeToX(index * stepSec)
-
-    if (positionPx <= rulerWidthPx && !isExcluded?.(positionPx, index)) {
-      indices.push(index)
-    }
-  }
-
-  return indices
 }
 
 const TimelineRuler: Component<TimelineRulerProps> = (props) => {
@@ -199,6 +182,9 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
   }
 
   const onLocalPointerDown = (e: PointerEvent) => {
+    // A secondary press opens the locator menu; it must not also scrub.
+    if (props.locators && e.button !== 0) return
+
     // Defer to scrub handler if we lack a loop setter or click is in lower half
     const rect = rootEl?.getBoundingClientRect()
     const inTopHalf = rect ? (e.clientY - rect.top) <= (RULER_HEIGHT / 2) : true
@@ -389,7 +375,17 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
     )
   })
 
-  return (
+  const [renamingId, setRenamingId] = createSignal<string>()
+  const [menuTarget, setMenuTarget] = createSignal<{ sec: number; locatorId: string | undefined }>()
+  const snapSec = (sec: number) => props.gridEnabled ? quantizeSecToGrid(sec, props.bpm, props.denom, 'round') : sec
+
+  const visibleLocators = createMemo(() => (props.locators?.locators() ?? []).filter(
+    (locator) => locator.timeSec >= props.visibleRange.startSec && locator.timeSec <= props.visibleRange.endSec,
+  ))
+
+  const selectedLocatorId = () => locatorAtSec(props.locators?.locators() ?? [], playheadSec())?.id
+
+  const ruler = (
     <div
       data-timeline-ruler="1"
       class="sticky z-30 border-b border-border bg-timeline-surface"
@@ -408,6 +404,10 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
       onPointerDown={onLocalPointerDown}
       onPointerMove={onLocalPointerMove}
       onPointerLeave={onLocalPointerLeave}
+      onContextMenu={(event) => setMenuTarget({
+        sec: clientXToSecLocal(event.clientX),
+        locatorId: event.target instanceof Element ? event.target.closest('[data-locator-id]')?.getAttribute('data-locator-id') ?? undefined : undefined,
+      })}
     >
       <Show when={props.onLocatePlayhead}>
         {(locate) => (
@@ -435,6 +435,25 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
           style={{ left: `${loopStartPx()}px`, width: `${loopWidthPx()}px` }}
           onKeyDown={onLoopKeyDown}
         />
+      </Show>
+      <Show when={props.locators}>
+        {(model) => (
+          <For each={visibleLocators()}>
+            {(locator) => (
+              <LocatorMarker
+                locator={locator}
+                model={model()}
+                timeToX={props.timeToX}
+                selected={selectedLocatorId() === locator.id}
+                renaming={renamingId() === locator.id}
+                deltaSec={(fromClientX, toClientX) => clientXToSecLocal(toClientX) - clientXToSecLocal(fromClientX)}
+                snap={snapSec}
+                onLocate={(sec) => props.onLocatePlayhead?.(sec)}
+                onRename={(renaming) => setRenamingId(renaming ? locator.id : undefined)}
+              />
+            )}
+          </For>
+        )}
       </Show>
       <For each={minorMarkerIndices()} keyed={false}>
         {(markerIndex) => {
@@ -467,6 +486,16 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
         }}
       </For>
     </div>
+  )
+
+  return (
+    <Show when={props.locators} fallback={ruler}>
+      {(model) => (
+        <TimelineContextMenu items={() => locatorMenuItems(model(), menuTarget(), snapSec, setRenamingId)}>
+          {ruler}
+        </TimelineContextMenu>
+      )}
+    </Show>
   )
 }
 

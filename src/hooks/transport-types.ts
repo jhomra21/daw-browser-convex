@@ -1,5 +1,6 @@
 import type { Accessor } from "solid-js";
 import type { TimeSignature } from "@daw-browser/timeline-core/types";
+import type { ProjectLocator } from "@daw-browser/shared";
 import type { ProjectMutationOutcome, TimelineProject } from "~/hooks/useTimelineData";
 import type { CloudBackupStatus } from "~/lib/project-save-status";
 import type { DashboardView } from "~/lib/dashboard-view";
@@ -81,6 +82,15 @@ export type TransportControlsProps = {
       onOut: () => void
       onFit: () => void
     }
+  };
+  locators: {
+    // The locator the playhead sits on: the one the Set button deletes instead.
+    atPlayhead: ProjectLocator | undefined;
+    canEdit: boolean;
+    onSet: () => void;
+    onDelete: () => void;
+    onPrevious: () => void;
+    onNext: () => void;
   };
   edit: {
     onUndo: () => void;

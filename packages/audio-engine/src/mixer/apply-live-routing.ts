@@ -10,6 +10,7 @@ type LiveTrackNodes = {
   postFx: GainNode
   mute?: GainNode
   gain: GainNode
+  pan: StereoPannerNode
   output: GainNode
 }
 
@@ -116,6 +117,7 @@ export function applyLiveMixerGraph(options: ApplyLiveMixerGraphOptions) {
       : 0
 
     const muteGain = resolvedChannel?.channel.muted ? 0 : 1
+    const pan = resolvedChannel?.channel.pan ?? 0
 
     if (!options.staticGainSync) {
       setAudioParamValue(nodes.gain.gain, channelGain)
@@ -139,9 +141,11 @@ export function applyLiveMixerGraph(options: ApplyLiveMixerGraphOptions) {
       }
     }
 
+    rampAudioParam(nodes.pan.pan, pan, options.currentTime)
     nodes.postFx.connect(nodes.mute ?? nodes.gain)
     nodes.mute?.connect(nodes.gain)
-    nodes.gain.connect(nodes.output)
+    nodes.gain.connect(nodes.pan)
+    nodes.pan.connect(nodes.output)
 
     const targetNodes = channel.outputTargetId
       ? assertDefined(

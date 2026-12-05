@@ -44,6 +44,7 @@ const createTestAudio = () => {
   }
 
   const createGain = () => Object.assign(createNode(), { gain: createParam() })
+
   const createStereoPanner = () => {
     const panner = Object.assign(createNode(), { pan: createParam(0) })
     panners.push(panner)

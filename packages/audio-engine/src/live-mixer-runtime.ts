@@ -64,6 +64,7 @@ type TrackNodeGroup = {
   postFx: GainNode
   mute: GainNode
   gain: GainNode
+  pan: StereoPannerNode
   output: GainNode
 }
 
@@ -92,6 +93,7 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
   const postFxOutputs = new Map<string, GainNode>()
   const muteGains = new Map<string, GainNode>()
   const gains = new Map<string, GainNode>()
+  const pans = new Map<string, StereoPannerNode>()
   const outputs = new Map<string, GainNode>()
   const trackNodeReleases = new Map<string, Array<() => void>>()
   const routingTransitionOwners = new Map<string, GainTransitionOwner>()
@@ -237,7 +239,8 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
       })
       nodes.postFx.connect(nodes.mute)
       nodes.mute.connect(nodes.gain)
-      nodes.gain.connect(nodes.output)
+      nodes.gain.connect(nodes.pan)
+      nodes.pan.connect(nodes.output)
       stateFor(trackId).drainRetired()
     }
 
@@ -307,6 +310,14 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
       trackNodeReleases.get(trackId)?.push(observeResource(options.resourceObserver, 'audio-nodes', output))
     }
 
+    let pan = pans.get(trackId)
+
+    if (!pan) {
+      pan = ctx.createStereoPanner()
+      pans.set(trackId, pan)
+      trackNodeReleases.get(trackId)?.push(observeResource(options.resourceObserver, 'audio-nodes', pan))
+    }
+
     let postFx = postFxOutputs.get(trackId)
 
     if (!postFx) {
@@ -324,7 +335,7 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
       void chainAdmissions.get(trackId)?.replay((instances) => runTrackFxInstances(trackId, instances, ctx), 'dropped')?.catch(() => undefined)
     }
 
-    return { input, postFx, mute, gain, output }
+    return { input, postFx, mute, gain, pan, output }
   }
 
   const bypassStaticWorklet = (
@@ -456,16 +467,18 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
     routingTransitionOwners.delete(trackId)
     const gain = gains.get(trackId)
     const mute = muteGains.get(trackId)
+    const pan = pans.get(trackId)
     const input = inputs.get(trackId)
     const postFx = postFxOutputs.get(trackId)
     const output = outputs.get(trackId)
-    const removedNodes = new Set([gain, mute, input, postFx, output].flatMap((node) => node ? [node] : []))
+    const removedNodes = new Set([gain, mute, pan, input, postFx, output].flatMap((node) => node ? [node] : []))
     removeLiveMixerEdgesForNodes(edgeRuntimes, removedNodes)
     removeLiveMixerEdgesForNodes(sidechainEdges, removedNodes)
     removeLiveMixerEdgesForNodes(cueEdges, removedNodes)
-    disconnectAudioNodes([gain, mute])
+    disconnectAudioNodes([gain, mute, pan])
     gains.delete(trackId)
     muteGains.delete(trackId)
+    pans.delete(trackId)
     appliedStaticGains.delete(trackId)
     dirtyStaticGainTargets.delete(trackId)
     disconnectAudioNodes([input])

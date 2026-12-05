@@ -105,6 +105,7 @@ const createNode = () => {
 }
 
 const createGain = () => Object.assign(createNode(), { gain: createParam(1) })
+const createStereoPanner = () => Object.assign(createNode(), { pan: createParam(0) })
 
 const createBiquad = () => Object.assign(createNode(), {
   type: 'peaking',
@@ -203,6 +204,7 @@ export const createFxTestAudio = () => {
       },
     },
     createGain,
+    createStereoPanner,
     createDelay: () => {
       const delay = Object.assign(createNode(), { delayTime: createParam() })
       delays.push(delay)

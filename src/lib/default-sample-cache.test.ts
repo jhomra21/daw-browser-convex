@@ -11,11 +11,13 @@ test('lists metadata-free catalog samples and lazily caches only the requested s
   const stored = new Map<string, { durationSec: number; sampleRate: number; channelCount: number }>()
   const downloads: string[] = []
   const catalog = [sample, { ...sample, assetKey: 'asset:default:default/Snare.wav', name: 'Snare.wav', url: 'https://samples.example/default/Snare.wav' }]
+
   const resolver = createDefaultSampleMetadataResolver({
     load: async (assetKey) => stored.get(assetKey) ?? null,
     save: async (assetKey, metadata) => { stored.set(assetKey, metadata) },
     download: async (url) => {
       downloads.push(url)
+
       return new Blob(['wav'])
     },
     inspect: async () => ({ durationSec: 1.25, sampleRate: 44_100, channelCount: 2 }),
@@ -35,6 +37,7 @@ test('lists metadata-free catalog samples and lazily caches only the requested s
     save: async (assetKey, metadata) => { stored.set(assetKey, metadata) },
     download: async (url) => {
       downloads.push(url)
+
       return new Blob(['wav'])
     },
     inspect: async () => ({ durationSec: 1.25, sampleRate: 44_100, channelCount: 2 }),

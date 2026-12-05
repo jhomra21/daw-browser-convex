@@ -78,8 +78,8 @@ type DefaultSampleListItem = {
   sourceKind: AudioSourceKind
   url: string
   name: string
-  duration: number
-  source: AudioSourceMetadata
+  duration?: number
+  source?: AudioSourceMetadata
   sizeBytes?: number
   mimeType?: string
   uploadedAt?: string
@@ -598,8 +598,7 @@ export function useProjectSamples(options: UseProjectSamplesArgs): UseProjectSam
     for (const sample of list) {
       const source = sample.source ?? metadataByKey.get(sample.key)
 
-      if (!source) continue
-      items.push(mergeDefaultSampleMetadata(sample, source))
+      items.push(source ? mergeDefaultSampleMetadata(sample, source) : sample)
     }
 
     return items

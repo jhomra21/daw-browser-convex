@@ -6,6 +6,7 @@ import Knob from "~/components/ui/knob";
 import { DeviceToggleButton } from "~/components/ui/device-control";
 import { formatDeviceDb, formatDevicePercent } from "~/lib/device-value-format";
 import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE } from "~/lib/sample-drag-data";
+import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
 import { takeTypedNumber } from "~/lib/when-number";
 import type { GranularLoadStatus } from "~/lib/sampler-buffer-sync";
 
@@ -31,13 +32,16 @@ const Section: Component<{ title: string; class?: string; children: JSX.Element 
 );
 
 const Granular: Component<GranularProps> = (props) => {
-  const drop = (event: DragEvent) => {
+  const drop = async (event: DragEvent) => {
     if (!props.canWrite) return;
     const raw = event.dataTransfer?.getData(SAMPLE_DRAG_DATA_TYPE);
-    const sample = raw ? parseSampleDragData(raw) : undefined;
+    const reference = raw ? parseSampleDragData(raw) : undefined;
+
+    if (!reference) return;
+    event.preventDefault();
+    const sample = await resolveDefaultSampleReference(reference);
 
     if (!sample) return;
-    event.preventDefault();
 
     const zone: SamplerZone = {
       id: crypto.randomUUID(), sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,

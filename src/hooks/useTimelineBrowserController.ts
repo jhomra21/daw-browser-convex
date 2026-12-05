@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, onSettled, untrack, type Access
 import { useProjectAssetFolders, useProjectSamples, type ProjectAssetFolder } from "~/hooks/useProjectSamples";
 import type { BrowserFolderRow, BrowserItem, BrowserItemSource, BrowserSection, BrowserTreeRow, TimelineLeftBrowserModel, TimelineLeftBrowserState } from "~/lib/timeline-browser/browser-types";
 import type { TimelineDeviceInsertActions } from "~/lib/timeline-device-insert-actions";
-import { SAMPLE_DRAG_DATA_TYPE, serializeSampleDragData, type SampleDragData } from "~/lib/sample-drag-data";
+import { SAMPLE_DRAG_DATA_TYPE, serializeSampleDragData, type SampleDragData, type SampleDragReference } from "~/lib/sample-drag-data";
 import { createBrowserDeviceDrag } from "~/hooks/create-browser-device-drag";
 import type { BrowserDragPayload, BrowserDropTarget } from "~/lib/timeline-browser/browser-drag-types";
 import type { Track } from "@daw-browser/timeline-core/types";
@@ -31,6 +31,7 @@ import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observ
 import { autoHealStaleVst3Catalog } from "~/lib/desktop/vst3-catalog-auto-heal";
 import type { TimelineEditIntent } from "./timeline-playback-types";
 import { desktopBridge } from "~/lib/runtime";
+import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
 
 type Options = {
   acceptance?: PlaybackAcceptanceObserver;
@@ -140,10 +141,11 @@ const buildBrowserSampleRow = (
     key: string;
     url: string;
     name: string;
-    duration: number;
+    duration?: number;
     assetKey: string;
-    sourceKind: SampleDragData["sourceKind"];
-    source: SampleDragData["source"];
+    sourceKind: SampleDragReference["sourceKind"];
+    source?: SampleDragReference["source"];
+    mimeType?: string;
     folderId?: string;
   },
   options: {
@@ -172,8 +174,9 @@ const buildBrowserSampleRow = (
       assetKey: sample.assetKey,
       sourceKind: sample.sourceKind,
       source: sample.source,
+      mimeType: sample.mimeType,
     },
-  } satisfies { item: BrowserItem; sample: SampleDragData };
+  } satisfies { item: BrowserItem; sample: SampleDragReference };
 };
 
 type RenameFolderDraft = {
@@ -236,7 +239,7 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
   const browserAssetQuery = () => options.leftBrowser.searchQueryByTab().assets.trim().toLowerCase();
 
   const browserAssetRows = createMemo(() => {
-    const rows: Array<{ item: BrowserItem; sample: SampleDragData }> = [];
+    const rows: Array<{ item: BrowserItem; sample: SampleDragReference }> = [];
 
     for (const sample of browserSamples.samples()) {
       rows.push(buildBrowserSampleRow(sample, {
@@ -335,7 +338,7 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
   });
 
   const browserAssetSampleById = createMemo(() => {
-    const map = new Map<string, SampleDragData>();
+    const map = new Map<string, SampleDragReference>();
 
     for (const row of browserAssetRows()) map.set(row.item.id, row.sample);
 
@@ -603,11 +606,22 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
     return visibleBrowserSections(sections);
   });
 
-  const insertBrowserSample = (itemId: string) => {
+  const insertBrowserSample = async (itemId: string) => {
     const sample = browserAssetSampleById().get(itemId);
 
     if (!sample) return;
-    void options.handleInsertSample(sample);
+
+    try {
+      const resolvedSample = await resolveDefaultSampleReference(sample);
+
+      if (!resolvedSample) return;
+      await options.handleInsertSample(resolvedSample);
+    } catch (error) {
+      options.onExternalPluginInsertionResult?.(
+        "Sample unavailable",
+        error instanceof Error ? error.message : "The sample could not be read.",
+      );
+    }
   };
 
   const startBrowserSampleDrag = (event: DragEvent, itemId: string) => {

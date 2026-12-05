@@ -27,6 +27,7 @@ import SampleWaveform from "~/components/effects/SampleWaveform";
 import { DeviceToggleButton } from "~/components/ui/device-control";
 import Knob from "~/components/ui/knob";
 import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, type SampleDragData } from "~/lib/sample-drag-data";
+import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
 import { useDevicePixelRatio } from "~/lib/device-pixel-ratio";
 import type { NativeInstrumentPreparation } from "~/lib/desktop/native-instrument-budget-policy";
 
@@ -166,17 +167,20 @@ const DrumRack: Component<DrumRackProps> = (props) => {
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
   };
 
-  const handleSampleDrop = (event: DragEvent, pad: DrumRackPadParams) => {
+  const handleSampleDrop = async (event: DragEvent, pad: DrumRackPadParams) => {
     if (!props.canWrite) return;
     const raw = event.dataTransfer?.getData(SAMPLE_DRAG_DATA_TYPE);
 
     if (!raw) return;
-    const sample = parseSampleDragData(raw);
+    const reference = parseSampleDragData(raw);
 
-    if (!sample) return;
+    if (!reference) return;
     event.preventDefault();
     setSelectedPadId(pad.id);
-    void assignSample(pad, sample);
+    const sample = await resolveDefaultSampleReference(reference);
+
+    if (!sample) return;
+    await assignSample(pad, sample);
   };
 
   return (

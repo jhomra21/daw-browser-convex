@@ -128,9 +128,10 @@ export default function Knob(props: KnobProps) {
       ? props.parseValue(text)
       : parseTypedValue(text, { min: props.min, max: props.max, unit: props.unit ?? '' }),
     onCommit: control.commitTypedValue,
-    onDraftChange: props.onValueDraftChange,
+    onDraftChange: (draft) => props.onValueDraftChange?.(draft),
     disabled: () => (props.disabled ?? false) || mapMode.active(),
   })
+
   const visualValue = control.visualValue
   const displayValue = () => typedValue.draft() ?? props.valueLabel ?? formatValue()
   

@@ -109,7 +109,7 @@ const main = async () => {
   const a = await repository.createClip({ trackId: keys.id, startSec: 2, duration: 4, name: 'Clip A', midi })
   const b = await repository.createClip({ trackId: keys.id, startSec: 8, duration: 3, name: 'Clip B', midi })
   const tinyTrack = await repository.createTrack({ name: 'Tiny', kind: 'instrument' })
-  const tiny = await repository.createClip({ trackId: tinyTrack.id, startSec: 2, duration: 0.12, name: 'Tiny', midi })
+  const tiny = await repository.createClip({ trackId: tinyTrack.id, startSec: 2, duration: 0.04, name: 'Tiny', midi })
   const audioTrack = await repository.createTrack({ name: 'Audio', kind: 'audio' })
   const asset = await createLocalAsset({ projectId: project.id, file: freezeWav(), metadata: { sourceKind: 'upload', durationSec: bodySec + tailSec, sampleRate: rate, channelCount: 2 } })
 
@@ -152,13 +152,13 @@ const main = async () => {
   results['title-drag-moves-the-clip'] = await eventually(() => leftOf(a.id) > aLeft + 40)
   const movedLeft = leftOf(a.id)
   await reset(a.id)
-  await drag(bodyPoint(a.id), { x: bodyPoint(a.id).x + 100, y: bodyPoint(a.id).y + 6 })
+  await drag(bodyPoint(a.id), { x: bodyPoint(a.id).x + 100, y: bodyPoint(a.id).y })
   results['body-drag-does-not-move-the-clip'] = near(leftOf(a.id), movedLeft, 1)
   results['body-drag-selects-a-time-range'] = rangeRects().length > 0 && near(rangeRects()[0]?.width ?? 0, 100, 30)
   results['body-drag-replaces-the-clip-selection'] = !selected(a.id)
   // Shift-drag from the body extends the range to the pointer.
   const rangeWidth = rangeRects()[0]?.width ?? 0
-  await drag(bodyPoint(a.id, 0.9), { x: bodyPoint(a.id, 0.9).x + 80, y: bodyPoint(a.id, 0.9).y + 6 }, { shiftKey: true })
+  await drag(bodyPoint(a.id, 0.9), { x: bodyPoint(a.id, 0.9).x + 80, y: bodyPoint(a.id, 0.9).y }, { shiftKey: true })
   results['shift-drag-from-the-body-extends-the-range'] = (rangeRects()[0]?.width ?? 0) > rangeWidth + 20 && near(leftOf(a.id), movedLeft, 1)
 
   // Click: selects the clip and puts the insert marker at the click.
@@ -227,10 +227,10 @@ const main = async () => {
   await click(bodyPoint(b.id), { pointerType: 'touch' })
   results['touch-tap-selects-the-clip'] = selected(b.id)
 
-  // A clip under 16 px wide has no usable title strip, so it moves from its body (the edge handles keep their 2 px).
+  // A 4 px clip has no usable title strip, so it moves from its body (the edge handles keep their 2 px).
   const tinyBox = rectOf(tiny.id)
   const tinyLeft = leftOf(tiny.id)
-  results['tiny-clip-is-narrower-than-the-move-threshold'] = (tinyBox?.width ?? 99) < 16 && (tinyBox?.width ?? 0) >= 10
+  results['tiny-clip-is-narrower-than-the-move-threshold'] = near(tinyBox?.width ?? 99, 4, 1)
   await drag({ x: (tinyBox?.left ?? 0) + (tinyBox?.width ?? 0) / 2, y: (tinyBox?.top ?? 0) + 60 }, { x: (tinyBox?.left ?? 0) + (tinyBox?.width ?? 0) / 2 + 100, y: (tinyBox?.top ?? 0) + 60 })
   results['tiny-clip-moves-from-the-body'] = await eventually(() => leftOf(tiny.id) > tinyLeft + 40)
 

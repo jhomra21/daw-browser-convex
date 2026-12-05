@@ -401,13 +401,25 @@ const runSelectionScenarios = () => {
   // A press on a clip body is a lane press: it takes no write capability, so a viewer selects time there too.
   {
     const { host, state, unmount } = mountLanes()
+    host.dispatchEvent(pointer('pointerdown', 80, 70))
+    window.dispatchEvent(pointer('pointermove', 280, 70))
+    window.dispatchEvent(pointer('pointerup', 280, 70))
+    flush()
+    const range = state.rangeSelection()
+    scenarios['horizontal-empty-lane-drag-selects-time-on-that-track'] =
+      range !== null && range.trackIds.join() === 'two' && range.endSec - range.startSec > 1.5
+    unmount()
+  }
+
+  {
+    const { host, state, unmount } = mountLanes()
     const clip = document.createElement('div')
     clip.dataset.timelineClipId = 'clip:body'
     clip.style.cssText = 'position:absolute;left:100px;top:50px;width:400px;height:50px'
     host.append(clip)
     clip.dispatchEvent(pointer('pointerdown', 120, 70))
-    window.dispatchEvent(pointer('pointermove', 320, 76))
-    window.dispatchEvent(pointer('pointerup', 320, 76))
+    window.dispatchEvent(pointer('pointermove', 320, 70))
+    window.dispatchEvent(pointer('pointerup', 320, 70))
     flush()
     const range = state.rangeSelection()
     scenarios['body-drag-selects-time-without-write-access'] = range !== null && range.trackIds.join() === 'two' && range.endSec - range.startSec > 1.5

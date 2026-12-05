@@ -72,6 +72,8 @@ function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
   };
 
   const signedIn = () => Boolean(session.data?.user);
+  // useSessionQuery sets retry: false, so an errored session never settles on its own. Treat it as signed out.
+  const signedOut = () => session.data === null || session.isLoadingError;
   const nextName = () => getNextUntitledProjectName(props.projects() ?? []);
 
   const renameProject = async (project: ProjectDialogProject, name: string) => {
@@ -123,11 +125,11 @@ function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
               }
               else void createProject("local", nextName());
             }}
-            disabled={busy()}
+            disabled={busy() || session.isPending}
           >
             New project
           </Button>
-          <Show when={!signedIn()}>
+          <Show when={signedOut()}>
             <p class="mt-2 text-xs text-muted-foreground">Sign in to create a cloud project</p>
           </Show>
         </div>

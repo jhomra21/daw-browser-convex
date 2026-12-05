@@ -30,6 +30,7 @@ type RefreshLock = {
 }
 
 const refreshLockLifetimeMs = 300_000
+const refreshLockWakeIntervalMs = 100
 
 const refreshLockSchema = z.object({
   owner: z.string().min(1),
@@ -133,11 +134,14 @@ const processIsDead = (pid: number) => {
   }
 }
 
-const waitForRefreshLockChange = (directory: string, lockPath: string, wakeMs: number, deadlineMs: number) => (
+const waitForRefreshLockChange = (directory: string, lockPath: string, deadlineMs: number) => (
   new Promise<void>((resolve, reject) => {
     let finished = false
     const watcher = watch(directory, () => finish())
-    const wake = setTimeout(() => finish(wakeMs === deadlineMs ? new Error("Timed out waiting for credential refresh.") : undefined), wakeMs)
+
+    const wake = setTimeout(() => finish(Date.now() >= deadlineMs
+      ? new Error("Timed out waiting for credential refresh.")
+      : undefined), Math.max(1, Math.min(refreshLockWakeIntervalMs, deadlineMs - Date.now())))
 
     const finish = (failure?: Error) => {
       if (finished) return
@@ -267,7 +271,7 @@ export const createCredentialStore = (path = credentialPath()) => {
         if (!hasErrorCode(cause, "EEXIST")) throw cause
         const existing = await readRefreshLock(lockPath)
 
-        if (existing && Date.now() - existing.createdAt > refreshLockLifetimeMs && processIsDead(existing.pid)) {
+        if (existing && processIsDead(existing.pid)) {
           const current = await readRefreshLock(lockPath)
 
           if (current?.owner === existing.owner) await unlink(lockPath).catch((cause: unknown) => {
@@ -280,11 +284,8 @@ export const createCredentialStore = (path = credentialPath()) => {
 
         if (remaining <= 0) throw new Error("Timed out waiting for credential refresh.")
 
-        const staleWait = existing && processIsDead(existing.pid)
-          ? Math.max(0, existing.createdAt + refreshLockLifetimeMs - Date.now())
-          : remaining
-
-        await waitForRefreshLockChange(directory, lockPath, Math.min(remaining, staleWait), remaining)
+        // Keep a bounded fallback because filesystem watchers can miss change notifications.
+        await waitForRefreshLockChange(directory, lockPath, deadline)
       }
     }
   }

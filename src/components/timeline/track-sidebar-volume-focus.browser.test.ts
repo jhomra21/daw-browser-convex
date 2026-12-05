@@ -29,6 +29,7 @@ test('a typed volume commit in the track header keeps the slider focused for the
 
 test('the first typed value on an off send keeps the send knob focused for the next key', async () => {
   const sendKnob = '[role="slider"][aria-label$="send Reverb"]'
+
   const results = await runBrowserFixture(new URL('./track-sidebar-volume-focus.browser-runtime.tsx', import.meta.url), {
     styled: true,
     interact: async (browser) => {
@@ -40,10 +41,12 @@ test('the first typed value on an off send keeps the send knob focused for the n
       await browser('eval', `window.__browserFixtureResults = {
         'keeps-focus-after-first-send-commit': document.activeElement === document.querySelector('${sendKnob}'),
         'shows-first-send-value': document.querySelector('${sendKnob}')?.getAttribute('aria-valuetext') === '-12.0',
+        'send-position-before-arrow-up': document.querySelector('${sendKnob}')?.getAttribute('aria-valuenow'),
       }`)
       await browser('press', 'ArrowUp')
       await browser('eval', `window.__browserFixtureResults['keeps-focus-after-arrow-up'] = document.activeElement === document.querySelector('${sendKnob}')`)
-      await browser('eval', `window.__browserFixtureResults['arrow-up-changes-send-value'] = document.querySelector('${sendKnob}')?.getAttribute('aria-valuetext') !== '-12.0'`)
+      await browser('eval', `window.__browserFixtureResults['arrow-up-changes-send-value'] = document.querySelector('${sendKnob}')?.getAttribute('aria-valuenow') !== window.__browserFixtureResults['send-position-before-arrow-up']`)
+      await browser('eval', `delete window.__browserFixtureResults['send-position-before-arrow-up']`)
     },
   })
 

@@ -265,10 +265,9 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     () => new Set(allTrackLayout().map((row) => row.trackId)),
   );
 
-  // A row is mounted per track object and reads its pan and volume live (displayPan, displayVolume), so a change to either
-  // keeps the row, and the control being dragged or typed into, mounted instead of replacing the track.
+  // A row is mounted per track object and reads its mixer values live, so a mixer edit keeps the control mounted.
   const sameExceptMixer = (left: Track, right: Track) =>
-    sameData({ ...left, pan: undefined, volume: undefined }, { ...right, pan: undefined, volume: undefined });
+    sameData({ ...left, pan: undefined, volume: undefined, sends: undefined }, { ...right, pan: undefined, volume: undefined, sends: undefined });
 
   const scrollingTracks = createMemo((previous: Track[] = []) =>
     reuseEqualByKey(

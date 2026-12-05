@@ -107,6 +107,7 @@ for (const track of tracks) {
 
 const sendKnobs = (id: string) => [...rows.get(id)?.querySelectorAll<HTMLElement>('[role="slider"][aria-label*="send"]') ?? []]
 const sendKnob = (id: string, returnName: string) => sendKnobs(id).find((knob) => knob.getAttribute('aria-label')?.endsWith(returnName)) ?? null
+const sendLetter = (id: string, returnName: string) => sendKnob(id, returnName)?.parentElement?.parentElement?.parentElement?.querySelector('span')?.textContent
 const heightOf = (id: string) => rows.get(id)?.getBoundingClientRect().height ?? 0
 const pointer = (target: EventTarget | null | undefined, type: string, clientY: number) => target?.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: 50, clientY }))
 const key = (knob: HTMLElement | null, type: 'keydown' | 'keyup', name: string) => knob?.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, key: name }))
@@ -139,6 +140,8 @@ results['collapsed-row-has-no-send-knobs'] = sendKnobs('track-folded').length ==
 results['db-text-half-is-minus-six'] = sendKnob('track-a', 'Reverb')?.getAttribute('aria-valuetext') === '-6.0'
 
 results['db-text-off-is-minus-inf'] = sendKnob('track-a', 'Delay')?.getAttribute('aria-valuetext') === '-inf'
+
+results['return-letters-follow-return-order'] = sendLetter('track-a', 'Reverb') === 'A' && sendLetter('track-a', 'Delay') === 'B'
 
 results['row-height-is-unchanged'] = heightOff > 0 && heightOf('track-a') === heightOff
 
@@ -218,6 +221,7 @@ setReturns([reverb, delay, { ...delay, id: 'return-chorus', name: 'Chorus' }])
 flush()
 
 results['returns-added-and-removed-after-mount'] = sendKnobs('track-a').length === 3 && sendKnob('track-a', 'Chorus') !== null
+  && sendLetter('track-a', 'Chorus') === 'C'
 
 setReturns([delay])
 

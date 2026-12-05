@@ -116,4 +116,30 @@ for (const [pan, expected] of [[-1, '100L'], [-0.25, '25L'], [0, 'C'], [0.5, '50
   results['disabled-knob-says-so'] = knob?.getAttribute('aria-disabled') === 'true'
 }
 
+{
+  const { calls, knob, text } = mount(0)
+
+  knob?.focus()
+
+  for (const character of ['2', '5', 'R']) key(knob, 'keydown', character)
+  results['typed-pan-draft-is-visible'] = text() === '25R' && calls.commits.length === 0
+  key(knob, 'keydown', 'Enter')
+  results['typed-pan-commits-one-undo-entry'] = calls.commits.length === 1 && calls.commits[0]?.[0] === 0.25
+}
+
+{
+  const { calls, knob } = mount(0.25)
+
+  knob?.focus()
+  for (const character of ['9', '9', '9', 'L']) key(knob, 'keydown', character)
+  key(knob, 'keydown', 'Enter')
+  results['typed-pan-clamps-to-left-edge'] = calls.commits.length === 1 && calls.commits[0]?.[0] === -1
+
+  const discarded = mount(0.25)
+  discarded.knob?.focus()
+  key(discarded.knob, 'keydown', '9')
+  key(discarded.knob, 'keydown', 'Escape')
+  results['typed-pan-escape-discards'] = discarded.calls.commits.length === 0 && discarded.text() === '25L'
+}
+
 Object.defineProperty(window, '__browserFixtureResults', { value: results })

@@ -3,6 +3,7 @@ import {
   formatMixerPan,
   formatMixerVolumeDb,
   mixerSliderPositionToVolume,
+  mixerVolumeFromDb,
   mixerVolumeToSliderPosition,
   normalizeMasterVolume,
   normalizeMixerVolume,
@@ -34,6 +35,14 @@ describe('master volume', () => {
     expect(formatMixerVolumeDb(1)).toBe('0.0')
     expect(formatMixerVolumeDb(2)).toBe('+6.0')
     expect(formatMixerVolumeDb(Number.NaN)).toBe('-inf')
+  })
+
+  test('converts typed dB values through the mixer volume curve', () => {
+    expect(mixerVolumeFromDb(-60)).toBe(0)
+    expect(mixerVolumeFromDb(-1.9)).toBeCloseTo(0.8, 1)
+    expect(mixerVolumeFromDb(0)).toBe(1)
+    expect(mixerVolumeFromDb(6)).toBe(2)
+    expect(mixerVolumeFromDb(20)).toBe(2)
   })
 
   test('formats pan as a percent of full pan, C at centre', () => {

@@ -40,26 +40,34 @@ const followQueuedWrite = (projectId: string, userId: string, operationId: strin
 export type ObserveWrite = (result: TrackWriteResult, refused: () => void) => void
 
 // A write that returned is applied unless the outbox only admitted it for retry; then it may be refused later.
+// A write is issued for one project and controller generation; its result after a dispose is not followed.
 export const createWriteOutcomes = () => {
   const following = new Set<() => void>()
+  let generation = 0
 
-  const observe = (result: TrackWriteResult, { projectId, userId }: { projectId: string; userId: string }, refused: () => void) => {
-    const queued = queuedWriteSchema.safeParse(result)
+  const issue = ({ projectId, userId }: { projectId: string; userId: string }): ObserveWrite => {
+    const issuedIn = generation
 
-    if (!queued.success) return
+    return (result, refused) => {
+      if (issuedIn !== generation) return
+      const queued = queuedWriteSchema.safeParse(result)
 
-    const cancel = followQueuedWrite(projectId, userId, queued.data.queuedOperationId, (wasRefused) => {
-      following.delete(cancel)
+      if (!queued.success) return
 
-      if (wasRefused) refused()
-    })
+      const cancel = followQueuedWrite(projectId, userId, queued.data.queuedOperationId, (wasRefused) => {
+        following.delete(cancel)
 
-    following.add(cancel)
+        if (wasRefused) refused()
+      })
+
+      following.add(cancel)
+    }
   }
 
   return {
-    observe,
+    issue,
     dispose: () => {
+      generation += 1
       for (const cancel of following) cancel()
       following.clear()
     },

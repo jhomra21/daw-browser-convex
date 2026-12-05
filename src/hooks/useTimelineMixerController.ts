@@ -126,13 +126,15 @@ export function useTimelineMixerController(
     const projectId = options.projectId()
     const userId = options.userId()
 
+    const observeWrite = writeOutcomes.issue({ projectId, userId })
+
     const trackWrites = createTimelineTrackWriteAdapter({
       projectId,
       userId,
       writeLocalTrack: (input) => localWrites.queueLocalTrackUpdate(projectId, input),
     })
 
-    writeQueue.scheduleTrackWrite(timers, trackId, () => write(trackWrites, (result, refused) => writeOutcomes.observe(result, { projectId, userId }, refused)).then(() => undefined, (cause) => {
+    writeQueue.scheduleTrackWrite(timers, trackId, () => write(trackWrites, observeWrite).then(() => undefined, (cause) => {
       options.onLocalSaveFailed?.(projectId, cause instanceof Error ? cause.message : 'Local mix could not be saved.')
       throw cause
     }), afterWrite)
@@ -376,10 +378,14 @@ export function useTimelineMixerController(
     const muted = pendingMix?.muted
     const soloed = pendingMix?.soloed
 
-    const owned = mixVersions.issue([
+    const carried = [
       ...(muted === undefined ? [] : [writeVersionKey(trackId, 'muted')]),
       ...(soloed === undefined ? [] : [writeVersionKey(trackId, 'soloed')]),
-    ])
+    ]
+
+    // This write carries every pending field again, so an older write no longer owns the ones it shares with it.
+    for (const key of carried) mixVersions.touch(key)
+    const owned = mixVersions.issue(carried)
 
     const refused = () => {
       const keys = new Set(owned())

@@ -1,0 +1,56 @@
+{
+ "name": "send-knobs",
+ "sequence": 196,
+ "createdAt": "2026-12-05T16:06:30.409Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "4eabe54d43b247ea4816cbd8a81ad4b2399301e5ea7e82026ec035a97af0b7e4",
+   "to": "7fba30a56df6b26498c338b5618d9b239f2af94259f095d1312c8d53f4d72506"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 495,
+   "new": 499
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "8991f2c096e67600bf765422c7f7db573e4f7956",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "e4c1a0c3db43a61bfd3661e12e3da483ec3fd033ea6600807d1fda47391ab8f6",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "e4c1a0c3db43a61bfd3661e12e3da483ec3fd033ea6600807d1fda47391ab8f6",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b17-bless/live",
+   "resultSha256": "c973faeed79e8874ffc77bfafd0dd9f2f7fc49f40271aec310c1f4912bb270e8",
+   "seconds": 1719.3199495,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

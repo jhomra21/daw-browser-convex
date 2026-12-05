@@ -466,7 +466,6 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
     if (
       (event.key !== "Delete" && event.key !== "Backspace")
       || isEditableKeyboardTarget(event.target)
-      || isDeviceInteractiveTarget(event.target)
     ) return;
     const effect = selectedEffect();
 

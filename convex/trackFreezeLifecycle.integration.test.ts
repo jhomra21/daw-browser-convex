@@ -153,14 +153,16 @@ test("begin-refused: viewer, group, empty, sidechain target, track locked by ano
 test("begin-writes-a-leased-rendering-row: 15 minute lease, server fingerprints, no revision bump", async () => {
   const world = await setup();
   const before = await snapshot(world);
-  const started = Date.now();
+  // Bracket begin with the clock the mutation reads. convex-test's clock can run ahead of the test's Date.now() by a millisecond.
+  const started = await world.t.run(async () => Date.now());
   const result = await begin(world, world.audio);
+  const ended = await world.t.run(async () => Date.now());
   const after = await snapshot(world);
   const row = after.freezes[0];
 
   expect(result.freezeId).toBe("freeze-a");
   expect(result.leaseExpiresAt).toBeGreaterThanOrEqual(started + leaseMs);
-  expect(result.leaseExpiresAt).toBeLessThanOrEqual(Date.now() + leaseMs);
+  expect(result.leaseExpiresAt).toBeLessThanOrEqual(ended + leaseMs);
   expect(result.lockedInputsFingerprint).toMatch(/^[0-9a-f]{64}$/);
   expect(result.clipsFingerprint).toMatch(/^[0-9a-f]{64}$/);
   expect(row).toMatchObject({ trackId: world.audio, state: "rendering", startedBy: owner, freezeId: "freeze-a", leaseExpiresAt: result.leaseExpiresAt, renderedBpm: 120 });

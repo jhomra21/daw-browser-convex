@@ -8,6 +8,7 @@ import type { AudioPcmSourceDescriptor } from '@daw-browser/shared'
 import { isLocalProjectAssetKey, resolveClipSampleUrl } from '@daw-browser/shared'
 import { getLocalAsset, readLocalAssetBytes } from '~/lib/local-assets'
 import { resolveSamplePlaybackUrlForRuntime } from '~/lib/renderer-api-url'
+import { readRemoteAudioBlob } from '~/lib/remote-audio-blob-cache'
 import type { AudioStretchRuntimeClip } from '@daw-browser/audio-engine/audio-stretch-rendering'
 
 type RuntimeClip = AudioStretchRuntimeClip
@@ -233,7 +234,9 @@ export const createAudioPcmSourceResolver = (input: {
     const url = resolveUrl(sampleUrl)
 
     if (!url) throw new Error(`Clip "${clip.id}" has an invalid audio source URL.`)
-    const encoded = await inspectAudioSourceMetadata(url, { signal })
+    const blob = await readRemoteAudioBlob(url)
+    signal?.throwIfAborted()
+    const encoded = await inspectAudioSourceMetadata(blob, { signal })
     assertEncodedMetadataMatchesPersisted(metadata, encoded, url)
 
     return createAudioPcmSourceDescriptor({
@@ -242,7 +245,7 @@ export const createAudioPcmSourceResolver = (input: {
         : `remote:${url}`,
       persistable: false,
       ...metadata,
-      source: url,
+      source: blob,
     })
   }
 

@@ -9,6 +9,7 @@ import {
   resolveSamplePlaybackUrlForRuntime,
 } from '~/lib/renderer-api-url'
 import { createSampleBufferLoader } from '~/lib/sample-buffer-loader'
+import { clearRemoteAudioBlobCache, fetchRemoteAudio } from '~/lib/remote-audio-blob-cache'
 import {
   createAudioPcmSourceResolver,
 } from '~/lib/audio-pcm-source-resolver'
@@ -156,7 +157,7 @@ export function useClipBuffers(options: ClipBufferOptions): ClipBufferControls {
   const { audioEngine, tracks } = options
   const clipMediaStatus = new Map<string, ClipMediaStatus>()
   const loadingClipLoads = new Map<string, Promise<void>>()
-  const sampleBufferLoader = createSampleBufferLoader()
+  const sampleBufferLoader = createSampleBufferLoader({ fetchImpl: fetchRemoteAudio })
   const resolveSampleUrl = resolveSamplePlaybackUrlForRuntime
 
   const capturedMediaLoader = createCapturedClipMediaLoader({
@@ -407,6 +408,7 @@ export function useClipBuffers(options: ClipBufferOptions): ClipBufferControls {
     capturedMediaLoader.clear()
     audioBufferCache.clear()
     sampleBufferLoader.clear()
+    clearRemoteAudioBlobCache()
     clearWaveformAssetCache()
     resolveAudioSource.clear?.()
     audioEngine.invalidateAudioSourceCache()

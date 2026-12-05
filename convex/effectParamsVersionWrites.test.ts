@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { convexTest } from "convex-test";
+import { readControlErrorV1 } from "@daw-browser/control";
 import { AUDIO_EFFECT_CONTRACTS, AUDIO_EFFECT_PARAMS_VERSION, createDefaultCompressorParams, isJsonObject, type JsonValue } from "@daw-browser/shared";
 import type { FunctionArgs } from "convex/server";
 
@@ -129,6 +130,21 @@ test("restores a chain from the version each effect was captured at", async () =
   const newer = { ...input, operationId: "restore-2", audioEffects: [{ ...input.audioEffects[0], paramsVersion: 99 }] };
   expect(await user.mutation(api.effects.serverRestoreChain, newer)).toEqual({ status: "invalid" });
   expect(await storedEffects(t)).toHaveLength(2);
+});
+
+test("duplicate effect IDs in a restored chain are a typed validation refusal", async () => {
+  const { user, trackId } = await seed();
+  const error = await user.mutation(api.effects.serverRestoreChain, {
+    projectId,
+    trackId,
+    audioEffects: [
+      { id: "duplicate", kind: "compressor", params: createDefaultCompressorParams() },
+      { id: "duplicate", kind: "compressor", params: createDefaultCompressorParams() },
+    ],
+    operationId: "restore-duplicate-effects",
+  }).then(() => undefined, readControlErrorV1);
+
+  expect(error).toMatchObject({ code: "validation", message: "Audio effect instance IDs must be unique." });
 });
 
 test("restores an ungrouped chain from the version each effect was captured at", async () => {

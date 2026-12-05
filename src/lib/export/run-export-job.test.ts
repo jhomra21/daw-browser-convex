@@ -5,6 +5,9 @@ import type { ExportFx } from "@daw-browser/audio-engine/export-mixdown"
 import * as exportMixdown from "@daw-browser/audio-engine/export-mixdown"
 import type { StreamTargetChunk } from "mediabunny"
 
+// Both overloads of LockManager.request, since other suites in the same run (shared-outbox) call request(name, callback).
+type LockCallback<Value> = (lock: { name: string } | null) => Promise<Value>
+
 if (!globalThis.navigator?.locks) {
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
@@ -13,9 +16,8 @@ if (!globalThis.navigator?.locks) {
       locks: {
         request: async <Value>(
           name: string,
-          _options: { ifAvailable?: boolean; mode?: 'shared' | 'exclusive' },
-          callback: (lock: { name: string } | null) => Promise<Value>,
-        ) => callback({ name }),
+          ...rest: [LockCallback<Value>] | [{ ifAvailable?: boolean; mode?: 'shared' | 'exclusive' }, LockCallback<Value>]
+        ) => (rest.length === 1 ? rest[0] : rest[1])({ name }),
       },
     },
   })

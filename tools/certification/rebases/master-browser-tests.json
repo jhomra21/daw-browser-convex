@@ -1,0 +1,104 @@
+{
+ "name": "master-browser-tests",
+ "sequence": 199,
+ "createdAt": "2026-12-05T20:48:07.701Z",
+ "revert": [],
+ "watched": [],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 499,
+   "new": 513
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/live-mixer-runtime.test.ts",
+    "pass"
+   ],
+   "old": 70,
+   "new": 72
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/mixer/native-pan-gains.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 1,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/live-mixer-runtime.test.ts",
+    "pass"
+   ],
+   "old": 70,
+   "new": 72
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/mixer/native-pan-gains.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 1,
+    "skip": 0,
+    "fail": 0
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "d53b519b879a06d5a6e9a5e7bfcd6156522a3d4d",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "a95569c5bdcaf3007b2cbaaee9d221507f241946e23f7b63d2bd0f6135180125",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "a95569c5bdcaf3007b2cbaaee9d221507f241946e23f7b63d2bd0f6135180125",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b20-bless/live",
+   "resultSha256": "223afd57862fd19e99ae93ba5eeca4bd4a2cda422f946ffdbe42d289ea0f1ee0",
+   "seconds": 1870.159585792,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

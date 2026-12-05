@@ -13,7 +13,8 @@ const fixtureId = 'virtual:local-project-storage'
 test('catalog upgrades and fair cross-tab cleanup preserve concurrent publications in Chromium', async () => {
   const source = `
 import { openDB, deleteDB } from 'idb'
-import { render } from '@solidjs/web'
+import { createComponent, render } from '@solidjs/web'
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { DashboardProjectsView } from '~/components/dashboard/projects-view'
 import {
   createLocalProject, listLocalProjects, getLocalProject, openLocalProjectDb,
@@ -24,6 +25,13 @@ import { createLocalAsset, deleteLocalAsset, readLocalAssetBytes, setLocalProjec
 import { withLocalStorageRootLock } from '~/lib/local-project-asset-lock'
 import { createLocalControlService } from '~/lib/local-control/local-control-service'
 import { runLocalControlAssetGc } from '~/lib/local-control/local-control-asset-gc'
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+queryClient.setQueryData(['session'], null)
+const renderDashboard = () => render(() => createComponent(QueryClientProvider, {
+  client: queryClient,
+  get children() { return DashboardProjectsView({ onOpenProject: () => {} }) },
+}), document.body)
 
 const deferred = () => {
   let resolve
@@ -90,7 +98,7 @@ window.storageFixture = {
     await drainCleanup()
     const newer = await openDB('daw-browser-projects', 3)
     newer.close()
-    const dispose = render(() => DashboardProjectsView({ onOpenProject: () => {} }), document.body)
+    const dispose = renderDashboard()
     try {
       await waitForText('Local projects')
       // Observe resource rejection through the existing Retry button, not a timer.
@@ -161,7 +169,7 @@ window.storageFixture = {
       },
     })
     await held.put('projects', row('project:retry', 'Recovered project'))
-    const dispose = render(() => DashboardProjectsView({ onOpenProject: () => {} }), document.body)
+    const dispose = renderDashboard()
     try {
       await waitForText('Close or reload other tabs')
       const error = document.body.innerText
@@ -936,6 +944,7 @@ window.storageFixture = {
         return undefined
       },
     }],
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_CONVEX_URL': '"https://fixture.convex.cloud"' },
     resolve: { alias: { '~': `${repositoryRoot}src` } },
     build: { write: false, minify: false, lib: { entry: fixtureId, formats: ['iife'], name: 'storageFixture' } },
   })

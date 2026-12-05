@@ -139,8 +139,9 @@ const main = async () => {
 
   // A selected clip is deleted by Delete, and the device stays.
   // Only the title bar selects a clip on press; the body places the insert marker at the pointer.
-  pointerDown(clip()?.querySelector('[data-clip-title-bar]'))
-  clip()?.click()
+  const clipTitle = clip()?.querySelector<HTMLElement>('[data-clip-title-bar]')
+  pointerDown(clipTitle)
+  clipTitle?.click()
   await sleep(200)
   pressOnFocus({ key: 'Delete', code: 'Delete' })
   results['clip-selected-delete-removes-the-clip'] = await eventually(() => clip() === null) && devices().length === 1 && !trackDialog()

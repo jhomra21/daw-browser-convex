@@ -15,12 +15,16 @@ const buildFixture = async () => {
 import { createComponent, createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { AppPreferencesProvider } from '~/context/app-preferences'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
 import TransportControls from '~/components/timeline/TransportControls'
 import { DashboardProjectsView } from '~/components/dashboard/projects-view'
 import { getLocalEntityWriteQueue } from '~/lib/local-write-queue'
 import { createLocalProjectEntityRow, openLocalProjectDb } from '~/lib/local-project-db'
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+queryClient.setQueryData(['session'], null)
 
 let dispose
 let queue
@@ -78,8 +82,11 @@ window.saveFixture = {
       return surfaces
     }
     // The CPU meter reads its options from the app preferences.
-    dispose = render(() => createComponent(ColorModeProvider, {
-      get children() { return createComponent(AppPreferencesProvider, { initialPreferences: defaultAppPreferences, get children() { return mountSurfaces() } }) },
+    dispose = render(() => createComponent(QueryClientProvider, {
+      client: queryClient,
+      get children() { return createComponent(ColorModeProvider, {
+        get children() { return createComponent(AppPreferencesProvider, { initialPreferences: defaultAppPreferences, get children() { return mountSurfaces() } }) },
+      }) },
     }), host)
   },
   scheduleWrite: () => queue.schedulePut(createLocalProjectEntityRow('track', 'e2e-track', { name: 'Track' })),
@@ -148,6 +155,7 @@ window.saveFixture = {
         },
       },
     ],
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_CONVEX_URL': '"https://fixture.convex.cloud"' },
     resolve: { alias: { '~': `${repositoryRoot}src` } },
     build: { write: false, minify: false, lib: { entry: fixtureId, formats: ['iife'], name: 'projectSaveStatusFixture' } },
   })

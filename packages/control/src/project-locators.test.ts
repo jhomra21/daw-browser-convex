@@ -5,11 +5,11 @@ import {
   controlCapabilitiesSchemaV2,
   controlCapabilitiesV1,
   controlCapabilitiesV2,
-  controlLimitsV2,
   localControlCapabilitiesV1,
   localControlCapabilitiesV2,
   parseControlPreviewRequestV1,
   projectCanonicalProjectSnapshotV1,
+  projectWireSnapshotV2,
   projectSnapshotSchemaV1,
   projectSnapshotSchemaV2,
 } from '@daw-browser/control'
@@ -38,7 +38,22 @@ test('V2 snapshots carry locators, default to none, and V1 never shows them', ()
   expect(projectSnapshotSchemaV2.safeParse({ ...snapshotV1, version: 'v2', locators: [chorus, chorus] }).success).toBe(false)
 })
 
-test('cloud and local capabilities list the four locator actions and the V2 limit', () => {
+test('the wire snapshot omits locators when the project has none, so a client from before locators still parses it', () => {
+  // The V2 snapshot schema as it stood before locators: strict, so an unknown key is rejected.
+  const previous = projectSnapshotSchemaV2.omit({ locators: true })
+  const empty = projectSnapshotSchemaV2.parse({ ...snapshotV1, version: 'v2' })
+
+  expect(previous.safeParse(projectSnapshotSchemaV2.parse({ ...snapshotV1, version: 'v2', locators: [chorus] })).success).toBe(false)
+  expect(previous.safeParse(empty).success).toBe(false)
+  expect(previous.safeParse(projectWireSnapshotV2(empty)).success).toBe(true)
+  expect(projectWireSnapshotV2(empty)).not.toHaveProperty('locators')
+  expect(projectSnapshotSchemaV2.parse(projectWireSnapshotV2(empty))).toEqual(empty)
+
+  const used = projectSnapshotSchemaV2.parse({ ...snapshotV1, version: 'v2', locators: [chorus] })
+  expect(projectWireSnapshotV2(used).locators).toEqual([chorus])
+})
+
+test('cloud and local capabilities list the four locator actions without a new limit field', () => {
   const kinds = ['locator.add', 'locator.update', 'locator.remove', 'locator.restore']
 
   for (const capabilities of [controlCapabilitiesV1, controlCapabilitiesV2, localControlCapabilitiesV1, localControlCapabilitiesV2]) {
@@ -46,10 +61,19 @@ test('cloud and local capabilities list the four locator actions and the V2 limi
   }
 
   expect(controlCapabilitiesV1.recovery.supportedKinds).toContain('locator.remove')
-  expect(controlCapabilitiesSchemaV2.parse(controlCapabilitiesV2).limits.maxProjectLocators).toBe(controlLimitsV2.maxProjectLocators)
-  expect(controlLimitsV2.maxProjectLocators).toBe(1000)
-  expect(controlCapabilitiesV1.limits).not.toHaveProperty('maxProjectLocators')
-  expect(() => controlCapabilitiesSchemaV1.parse({ ...controlCapabilitiesV1, limits: { ...controlCapabilitiesV1.limits, maxProjectLocators: 1000 } })).toThrow()
+  // A client from before locators validates limits with a strict schema, so a new key would reject the whole reply.
+  expect(controlCapabilitiesV2.limits).not.toHaveProperty('maxProjectLocators')
+  expect(controlCapabilitiesSchemaV2.safeParse(controlCapabilitiesV2).success).toBe(true)
+  expect(controlCapabilitiesSchemaV1.safeParse(controlCapabilitiesV1).success).toBe(true)
+})
+
+test('a reply from a server from before locators still parses: its action and recovery kinds are plain strings', () => {
+  const previousKinds = controlCapabilitiesV2.actionKinds.filter((kind) => !kind.startsWith('locator.'))
+  const previousRecoveryKinds = controlCapabilitiesV2.recovery.supportedKinds.filter((kind) => kind !== 'locator.remove')
+
+  const reply = { ...controlCapabilitiesV2, actionKinds: previousKinds, recovery: { ...controlCapabilitiesV2.recovery, supportedKinds: previousRecoveryKinds } }
+
+  expect(controlCapabilitiesSchemaV2.parse(reply).actionKinds).not.toContain('locator.add')
 })
 
 test('locator actions carry the whole record or address one by ID', () => {

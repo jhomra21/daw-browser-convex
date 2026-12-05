@@ -13,7 +13,6 @@ const v1LimitFields = [
 const v2OnlyLimitFields = [
   "maxMidiPerformanceEventsPerCommit", "maxMidiPerformanceEventsPerClip", "maxMidiEventsPerArray", "maxMidiMappingsPerClip",
   "maxProjectMidiMappings",
-  "maxProjectLocators",
 ];
 
 test("capability limit fields keep their names and order across versions", () => {

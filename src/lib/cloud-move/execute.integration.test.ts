@@ -32,7 +32,7 @@ import { createLocalControlService } from '~/lib/local-control/local-control-ser
 import { LOCAL_MIDI_MAPPINGS_KEY } from '~/lib/local-control/local-control-midi-mappings'
 import { createLocalAsset } from '~/lib/local-assets'
 import { setLocalEffect, setLocalEffectInstance } from '~/lib/local-effects'
-import { createLocalProject, exportLocalProjectRows, openLocalProjectDb } from '~/lib/local-project-db'
+import { createLocalProject, createLocalProjectEntityRow, exportLocalProjectRows, openLocalProjectDb } from '~/lib/local-project-db'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { installFakeOpfs } from '~/test-support/fake-opfs'
 import { installFreezeRenderEnvironment, keysSynth } from '~/test-support/freeze-render-harness'
@@ -129,6 +129,8 @@ const buildLocalProject = async () => {
     ],
     updatedAt: 2,
   })
+
+  await db.put('entities', createLocalProjectEntityRow('locator', 'locator-intro', { id: 'locator-intro', timeSec: 3, name: 'Intro' }, 2))
 
   return { projectId, asset }
 }
@@ -233,6 +235,8 @@ const expectEqualSnapshots = async (world: World, moved: Awaited<ReturnType<type
   expect(cloud.clips).toHaveLength(local.clips.length)
   expect(cloud.trackFreezes).toHaveLength(1)
   expect(cloud.midiMappings).toHaveLength(2)
+  expect(cloud.locators).toEqual(local.locators)
+  expect(cloud.locators).toHaveLength(1)
   expect(cloud.sidechains).toHaveLength(1)
   expect(cloud.automation).toHaveLength(2)
   expect(cloud.assets).toHaveLength(1)

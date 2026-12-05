@@ -68,3 +68,18 @@ test('a replay survives the locator being edited elsewhere: undo of an add is a 
   await execUndo(entry, deps)
   expect((await control.snapshotV2()).locators).toEqual([])
 })
+
+test('undo and redo of an update do not bring back a locator that was deleted elsewhere', async () => {
+  const { project, control, deps } = await setup()
+  const moved = { ...verse, timeSec: 12 }
+
+  await commitProjectAction(control, project.id, () => ({ kind: 'locator.add', locator: verse }))
+  await commitProjectAction(control, project.id, () => ({ kind: 'locator.update', locator: moved }))
+  const updateEntry = buildLocatorHistoryEntry({ projectId: project.id, before: verse, after: moved })
+  await commitProjectAction(control, project.id, () => ({ kind: 'locator.remove', locatorId: verse.id }))
+
+  await execUndo(updateEntry, deps)
+  expect((await control.snapshotV2()).locators).toEqual([])
+  await execRedo(updateEntry, deps)
+  expect((await control.snapshotV2()).locators).toEqual([])
+})

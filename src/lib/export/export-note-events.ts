@@ -19,21 +19,26 @@ type ExportScheduleInput = {
  * The one frame schedule every export engine renders: the playback compile, with a track's arpeggiator expanding its
  * clips exactly as playback does. Frame 0 is the export range start; graph latency is never added.
  */
-export const compileExportSchedule = (input: ExportScheduleInput) => compilePortableFrameSchedule({
-  revision: 1,
-  transportEpoch: 1,
-  sampleRateHz: input.sampleRateHz,
-  bpm: input.bpm,
-  timeOrigin: { timelineSec: input.startSec, frame: 0 },
-  rangeEndSec: input.endSec,
-  tracks: input.tracks,
-  automationEnvelopes: input.automationEnvelopes,
-  instruments: instrumentIdentities(input.fx.trackFx),
-  arpeggiators: new Map(Object.entries(input.fx.trackFx ?? {}).map(([trackId, entry]) => [trackId, entry.arp])),
-  stableNoteIds: true,
-  eventRangeStartSec: input.startSec,
-  noteScheduleStartSec: input.startSec,
-})
+export const compileExportSchedule = (input: ExportScheduleInput) => {
+  const instruments = instrumentIdentities(input.fx.trackFx)
+
+  return compilePortableFrameSchedule({
+    revision: 1,
+    transportEpoch: 1,
+    sampleRateHz: input.sampleRateHz,
+    bpm: input.bpm,
+    timeOrigin: { timelineSec: input.startSec, frame: 0 },
+    rangeEndSec: input.endSec,
+    tracks: input.tracks,
+    automationEnvelopes: input.automationEnvelopes,
+    instruments,
+    noteTrackIds: new Set(instruments.keys()),
+    arpeggiators: new Map(Object.entries(input.fx.trackFx ?? {}).map(([trackId, entry]) => [trackId, entry.arp])),
+    stableNoteIds: true,
+    eventRangeStartSec: input.startSec,
+    noteScheduleStartSec: input.startSec,
+  })
+}
 
 const isInstrumentEvent = (event: { type: string }): event is InstrumentScheduleEvent => (
   event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression'

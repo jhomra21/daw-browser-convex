@@ -30,6 +30,8 @@ export type PortableFrameScheduleAdapterInput = {
   automationEnvelopes: readonly AutomationEnvelope[]
   /** The instrument each track plays now: an instrument lane reaches the core only while its track still plays its instrument. */
   instruments: ReadonlyMap<string, InstrumentIdentity>
+  /** Tracks with a note-receiving built-in instrument or native instrument attachment. */
+  noteTrackIds: ReadonlySet<string>
   arpeggiators: ReadonlyMap<string, ArpParams | undefined>
   stableNoteIds?: boolean
   eventRangeStartSec?: number
@@ -107,6 +109,7 @@ const compileSinglePortableFrameSchedule = (
   }
 
   for (const track of input.tracks) {
+    if (!input.noteTrackIds.has(track.id)) continue
     const instrumentExpression: InstrumentExpressionEvent[] = []
 
     for (const clip of track.clips) {
@@ -332,7 +335,7 @@ export const compilePortableFrameScheduleWindow = (
  */
 export const createPortableFrameScheduleWindowCompiler = (
   input: Pick<PortableFrameScheduleAdapterInput,
-    'revision' | 'transportEpoch' | 'sampleRateHz' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'arpeggiators'>,
+    'revision' | 'transportEpoch' | 'sampleRateHz' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'noteTrackIds' | 'arpeggiators'>,
 ) => {
   const clips = new Map<RuntimeTrack['clips'][number], PreparedMidiClip>()
 

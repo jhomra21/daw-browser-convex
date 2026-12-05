@@ -14,21 +14,26 @@ import { instrumentIdentities } from '@daw-browser/audio-engine/instrument-autom
 
 const compilePortableLiveFrameSchedule = (
   snapshot: LivePlaybackSnapshot,
-  input: Omit<PortableFrameScheduleAdapterInput, 'revision' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'arpeggiators'>,
-) => compilePortableFrameSchedule({
-  ...input,
-  revision: snapshot.revision,
-  bpm: snapshot.bpm,
-  tracks: snapshot.tracks,
-  automationEnvelopes: snapshot.mixer.automationEnvelopes,
-  instruments: instrumentIdentities(snapshot.mixer.fx.trackFx),
-  arpeggiators: new Map(Object.entries(snapshot.mixer.fx.trackFx ?? {}).map(([trackId, fx]) => [trackId, fx.arp])),
-  loop: snapshot.transport,
-})
+  input: Omit<PortableFrameScheduleAdapterInput, 'revision' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'noteTrackIds' | 'arpeggiators'>,
+) => {
+  const instruments = instrumentIdentities(snapshot.mixer.fx.trackFx)
+
+  return compilePortableFrameSchedule({
+    ...input,
+    revision: snapshot.revision,
+    bpm: snapshot.bpm,
+    tracks: snapshot.tracks,
+    automationEnvelopes: snapshot.mixer.automationEnvelopes,
+    instruments,
+    noteTrackIds: new Set(instruments.keys()),
+    arpeggiators: new Map(Object.entries(snapshot.mixer.fx.trackFx ?? {}).map(([trackId, fx]) => [trackId, fx.arp])),
+    loop: snapshot.transport,
+  })
+}
 
 type PortableLiveSessionAdapterInput = Omit<
   PortableFrameScheduleAdapterInput,
-  'revision' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'arpeggiators'
+  'revision' | 'bpm' | 'tracks' | 'automationEnvelopes' | 'instruments' | 'noteTrackIds' | 'arpeggiators'
 > & {
   assetRegistry: PortableAssetRegistryInput
   preparedStretchAssets?: ReadonlyMap<string, PortablePreparedStretchAsset | PortablePagedStretchAsset>

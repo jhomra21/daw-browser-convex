@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { compilePortableExportSnapshot } from '@daw-browser/audio-engine/portable-export-snapshot'
 import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
 import type { PortableFrameScheduleEvent } from '@daw-browser/audio-engine/portable-frame-scheduling'
+import { instrumentIdentities } from '@daw-browser/audio-engine/instrument-automation'
 import { createDefaultArpeggiatorParams, createDefaultSynthParams } from '@daw-browser/shared'
 import type { ExportRange } from '@daw-browser/audio-engine/export-range'
 import { compileNativeOfflineRenderPlan } from '~/lib/export/native-offline-render-plan'
@@ -75,7 +76,8 @@ const playbackNotes = (tracks: RuntimeTrack[], startSec: number, endSec: number)
     rangeEndSec: endSec,
     tracks,
     automationEnvelopes: [],
-    instruments: new Map(),
+    instruments: instrumentIdentities(arpFx.trackFx),
+    noteTrackIds: new Set(instrumentIdentities(arpFx.trackFx).keys()),
     arpeggiators: new Map(Object.entries(arpFx.trackFx ?? {}).map(([trackId, entry]) => [trackId, entry.arp])),
   })
 

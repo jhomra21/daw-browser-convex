@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
 import type { InstrumentScheduleEvent, PortableFrameScheduleEvent } from '@daw-browser/audio-engine/portable-frame-scheduling'
+import { instrumentIdentities } from '@daw-browser/audio-engine/instrument-automation'
 import { createDefaultSynthParams, type SynthParamsUpdate } from '@daw-browser/shared'
 import { peakFrequencyHz } from '../../../tools/effects-harness/instrument-dsp'
 import { instruments } from '../../../tools/effects-harness/instruments'
@@ -32,7 +33,8 @@ const sine: SynthParamsUpdate = { filter: { enabled: false }, ampEnvelope: { att
 const playback = (tracks: RuntimeTrack[], endSec: number, originSec = 0) => compilePortableFrameSchedule({
   revision: 1, transportEpoch: 1, sampleRateHz, bpm,
   timeOrigin: { timelineSec: originSec, frame: Math.round(originSec * sampleRateHz) },
-  rangeEndSec: endSec, tracks, automationEnvelopes: [], instruments: new Map(), arpeggiators: new Map(), stableNoteIds: true,
+  rangeEndSec: endSec, tracks, automationEnvelopes: [], instruments: instrumentIdentities(fx.trackFx),
+  noteTrackIds: new Set(instrumentIdentities(fx.trackFx).keys()), arpeggiators: new Map(), stableNoteIds: true,
 }).events
 
 const exported = (tracks: RuntimeTrack[], startSec: number, endSec: number) => compileExportNoteEvents({ tracks, fx, bpm, sampleRateHz, startSec, endSec })

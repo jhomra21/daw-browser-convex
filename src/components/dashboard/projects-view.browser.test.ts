@@ -20,7 +20,7 @@ let rootDispose
 const pending = new Map()
 const localPending = []
 const calls = { create: 0, createOptions: null, rename: 0, delete: 0, move: 0, opened: [] }
-let signedIn = false
+const [sessionState, setSessionState] = createSignal('signed-out')
 const deferred = (key) => new Promise((resolve, reject) => pending.set(key, { resolve, reject }))
 window.projectFixture = {
   mount: () => {
@@ -109,12 +109,13 @@ window.projectFixture = {
     rootDispose?.()
     document.body.replaceChildren()
     localPending.length = 0
+    calls.opened = []
     const host = document.createElement('div')
     document.body.append(host)
-    rootDispose = render(() => DashboardProjectsView({ onOpenProject: () => {} }), host)
+    rootDispose = render(() => DashboardProjectsView({ onOpenProject: (projectId) => calls.opened.push(projectId) }), host)
   },
-  setSignedIn: (value) => { signedIn = value },
-  signedIn: () => signedIn,
+  sessionState,
+  setSessionState,
   listLocalProjects: () => new Promise((resolve, reject) => localPending.push({ resolve, reject })),
   resolveLocal: (index, result) => localPending[index]?.resolve(result),
   rejectLocal: (index) => localPending[index]?.reject(new Error('IndexedDB unavailable')),
@@ -189,7 +190,7 @@ window.projectFixture = {
 
           if (id === '\0stub:pending-writes.ts') return `export const flushLocalProjectPendingWrites = async () => {}`
 
-          if (id === '\0stub:session.ts') return `export const useSessionQuery = () => ({ get data() { return window.projectFixture.signedIn() ? { user: { id: 'user' } } : null } })`
+          if (id === '\0stub:session.ts') return `export const useSessionQuery = () => ({ get data() { const state = window.projectFixture.sessionState(); return state === 'signed-in' ? { user: { id: 'user' } } : state === 'signed-out' ? null : undefined }, get isPending() { return window.projectFixture.sessionState() === 'pending' }, get isLoadingError() { return window.projectFixture.sessionState() === 'error' } })`
 
           if (id === '\0stub:cloud-projects.ts') return `export const createCloudProject = async () => ({ projectId: 'cloud-created' })`
 
@@ -518,7 +519,7 @@ test('local dashboard offers cloud creation only when signed in', async () => {
   await run('open', `file://${directory}/index.html`)
 
   try {
-    await run('eval', `projectFixture.setSignedIn(true); projectFixture.mountLocal()`)
+    await run('eval', `projectFixture.setSessionState('signed-in'); projectFixture.mountLocal()`)
     await run('eval', `projectFixture.resolveLocal(0, [{ id: 'project:one', name: 'Untitled', lastOpenedAt: 1 }])`)
     expect(await run('eval', `document.body.innerText.includes('Untitled')`)).toContain('true')
     expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('false')
@@ -526,9 +527,64 @@ test('local dashboard offers cloud creation only when signed in', async () => {
     expect(await run('eval', `document.querySelector('[role=dialog]')?.textContent?.includes('Cloud')`)).toContain('true')
     expect(JSON.parse(JSON.parse(await run('eval', `JSON.stringify(document.querySelector('[role=dialog] input')?.value)`)))).toBe('Untitled 2')
 
-    await run('eval', `projectFixture.setSignedIn(false); projectFixture.mountLocal()`)
+    await run('eval', `projectFixture.setSessionState('signed-out'); projectFixture.mountLocal()`)
     await run('eval', `projectFixture.resolveLocal(1, [])`)
     expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('true')
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('local dashboard disables New project and hides the sign-out hint while the session is pending', async () => {
+  const directory = `${evidenceDirectory}/local-session-pending`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-local-pending-${crypto.randomUUID()}`)
+
+  const read = async <Schema extends z.ZodType>(schema: Schema, script: string) => (
+    schema.parse(JSON.parse(await run('eval', `(async () => JSON.stringify(await ${script}))()`).then((text) => JSON.parse(text))))
+  )
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.setSessionState('pending'); projectFixture.mountLocal()`)
+    await run('eval', `projectFixture.resolveLocal(0, [])`)
+    expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('false')
+    expect(await run('eval', `${buttonNamed('New project')}?.disabled`)).toContain('true')
+    await run('eval', `${buttonNamed('New project')}?.click()`)
+    expect(await read(z.object({ opened: z.array(z.string()) }), 'projectFixture.counts()')).toEqual({ opened: [] })
+
+    await run('eval', `projectFixture.setSessionState('signed-in')`)
+    expect(await run('eval', `${buttonNamed('New project')}?.disabled`)).toContain('false')
+    await run('eval', `${buttonNamed('New project')}?.click()`)
+    expect(await run('eval', `document.querySelector('[role=dialog]')?.textContent?.includes('Cloud')`)).toContain('true')
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('local dashboard shows the sign-out hint and creates a local project when signed out or when the session errored', async () => {
+  const directory = `${evidenceDirectory}/local-session-signed-out`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-local-signed-out-${crypto.randomUUID()}`)
+
+  const read = async <Schema extends z.ZodType>(schema: Schema, script: string) => (
+    schema.parse(JSON.parse(await run('eval', `(async () => JSON.stringify(await ${script}))()`).then((text) => JSON.parse(text))))
+  )
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    for (const state of ['signed-out', 'error']) {
+      await run('eval', `projectFixture.setSessionState('${state}'); projectFixture.mountLocal()`)
+      await run('eval', `projectFixture.resolveLocal(0, [])`)
+      expect(await run('eval', `document.body.innerText.includes('Sign in to create a cloud project')`)).toContain('true')
+      expect(await run('eval', `${buttonNamed('New project')}?.disabled`)).toContain('false')
+      await run('eval', `${buttonNamed('New project')}?.click()`)
+      expect(await read(z.object({ opened: z.array(z.string()) }), 'new Promise((resolve) => setTimeout(resolve)).then(() => projectFixture.counts())')).toEqual({ opened: ['project:local'] })
+    }
   } finally {
     await run('close').catch(() => '')
   }

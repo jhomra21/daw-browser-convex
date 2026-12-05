@@ -69,6 +69,8 @@ export type TransportControlsProps = {
     onToggleGrid: () => void;
     followEnabled: boolean;
     onToggleFollow: () => void;
+    mixerVisible: boolean;
+    onToggleMixer: () => void;
     gridDenominator: number;
     onChangeGridDenominator: (n: number) => void;
     loopEnabled: boolean;

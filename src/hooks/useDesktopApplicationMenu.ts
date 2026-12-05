@@ -112,6 +112,7 @@ export const useDesktopApplicationMenu = (
       loopEnabled: transport.timeline.loopEnabled,
       gridEnabled: transport.timeline.gridEnabled,
       followEnabled: transport.timeline.followEnabled,
+      mixerEnabled: transport.timeline.mixerVisible,
       syncMix: transport.tracksMenu.syncMix,
       gridDenominator: gridDenominatorForState(transport.timeline.gridDenominator),
       extensionContributions: [...(extensionMenu?.contributions() ?? [])],
@@ -146,6 +147,7 @@ export const useDesktopApplicationMenu = (
       loopEnabled: false,
       gridEnabled: false,
       followEnabled: false,
+      mixerEnabled: false,
       syncMix: false,
       gridDenominator: 4,
     });

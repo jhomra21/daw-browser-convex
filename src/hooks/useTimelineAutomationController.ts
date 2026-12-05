@@ -921,7 +921,7 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
               [{ id: instrument.instanceId, kind: instrument.kind }],
               row.targetId,
             )) {
-              if (parameter.parameterId === "volume") continue;
+              if (parameter.parameterId === "volume" || parameter.parameterId === "pan") continue;
               const value = readInstrumentParameterValue(instrument, parameter.parameterId);
 
               if (value !== undefined) {

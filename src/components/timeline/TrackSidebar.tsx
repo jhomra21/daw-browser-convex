@@ -21,6 +21,7 @@ import {
 } from "@daw-browser/shared";
 import { getTrackChannelRole } from "@daw-browser/timeline-core/track-routing";
 import { TIMELINE_SIDEBAR_MIN_WIDTH } from "~/lib/timeline-layout";
+import { reuseEqualByKey, sameData } from "~/lib/reuse-equal";
 import type { BrowserVst3Tracks } from "./create-browser-vst3-disabled-tracks";
 import type { FrozenTrackStatus } from "~/lib/freeze/frozen-track-status";
 import type { TimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
@@ -117,6 +118,9 @@ export type TrackSidebarProps = {
       volume: number,
       muted: boolean,
     ) => void;
+    onPanPreview: (trackId: Track["id"], pan: number) => void;
+    onPanChange: (trackId: Track["id"], pan: number) => void;
+    onPanCancel: (trackId: Track["id"], pan: number) => void;
     onDeleteTrack: (trackId: Track["id"]) => void;
   };
   automation: TimelineWorkspaceAutomationModel;
@@ -258,16 +262,31 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     () => new Set(allTrackLayout().map((row) => row.trackId)),
   );
 
-  const scrollingTracks = createMemo(() =>
-    sidebar().tracks.filter((track) => getTrackChannelRole(track) !== "return"),
+  // A row is mounted per track object and reads its pan live (displayPan), so a pan change keeps the row, and the knob
+  // being dragged, mounted instead of replacing the track.
+  const sameExceptPan = (left: Track, right: Track) =>
+    sameData({ ...left, pan: undefined }, { ...right, pan: undefined });
+
+  const scrollingTracks = createMemo((previous: Track[] = []) =>
+    reuseEqualByKey(
+      previous,
+      sidebar().tracks.filter((track) => getTrackChannelRole(track) !== "return"),
+      (track) => track.id,
+      sameExceptPan,
+    ),
   );
 
-  const visibleReturnTracks = createMemo(() =>
-    sidebar().trackLayout.returnRows.flatMap((row) => {
-      const track = sidebar().trackById.get(row.trackId);
+  const visibleReturnTracks = createMemo((previous: Track[] = []) =>
+    reuseEqualByKey(
+      previous,
+      sidebar().trackLayout.returnRows.flatMap((row) => {
+        const track = sidebar().trackById.get(row.trackId);
 
-      return track ? [track] : [];
-    }),
+        return track ? [track] : [];
+      }),
+      (track) => track.id,
+      sameExceptPan,
+    ),
   );
 
   const defaultGroupColor = () => appPreferences.timeline.defaultGroupColor();
@@ -344,6 +363,8 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
         automatedTargetKeys: ReadonlySet<string>;
         volumeRange?: { min: number; max: number };
         volumeEnvelope?: AutomationEnvelope;
+        panRange?: { min: number; max: number };
+        panEnvelope?: AutomationEnvelope;
       }
     >();
 
@@ -353,6 +374,8 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
         automatedTargetKeys: Set<string>;
         volumeRange?: { min: number; max: number };
         volumeEnvelope?: AutomationEnvelope;
+        panRange?: { min: number; max: number };
+        panEnvelope?: AutomationEnvelope;
       }
     >();
 
@@ -373,6 +396,17 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
         existing.volumeRange = automationEnvelopeValueRange(envelope, {
           min: 0,
           max: 2,
+        });
+      }
+
+      if (
+        envelope.parameterId === "pan" &&
+        envelope.target.effectInstanceId === undefined
+      ) {
+        existing.panEnvelope = envelope;
+        existing.panRange = automationEnvelopeValueRange(envelope, {
+          min: -1,
+          max: 1,
         });
       }
 
@@ -777,6 +811,14 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     );
   };
 
+  const displayPan = (track: Track) =>
+    props.automation
+      .evaluatedValuesByTargetKey()
+      .get(automationTargetKey({ kind: "track", trackId: track.id }, "pan")) ??
+    sidebar().trackById.get(track.id)?.pan ??
+    track.pan ??
+    0;
+
   const trackVolumeAutomationTargetKey = (trackId: Track["id"]) =>
     automationTargetKey({ kind: "track", trackId }, "volume");
 
@@ -922,6 +964,7 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 setSuppressTrackClickId,
                 meters,
                 displayVolume,
+                displayPan,
                 displayMeterLevel,
                 quantizeVolume,
                 trackVolumeAutomationTargetKey,

@@ -54,6 +54,7 @@ const pointer = (target: EventTarget | null | undefined, type: string, init: Poi
 
 const drag = (knob: HTMLElement | null, moves: number[], init: PointerEventInit = {}) => {
   pointer(knob, 'pointerdown', { clientX: 100, clientY: 200, ...init })
+
   for (const y of moves) pointer(window, 'pointermove', { clientX: 100, clientY: y, ...init })
 }
 

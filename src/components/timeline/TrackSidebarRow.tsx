@@ -29,6 +29,7 @@ import { trackColorForClip } from "~/lib/clip-color";
 import type { TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
 import TimelineContextMenu from "./context-menu/timeline-context-menu";
 import AutomationParameterPicker from "./automation-parameter-picker";
+import MixerPanKnob from "./MixerPanKnob";
 import MixerVolumeSlider from "./MixerVolumeSlider";
 import type { TrackSidebarModel } from "./TrackSidebar";
 
@@ -42,6 +43,8 @@ type TrackSidebarRowModel = {
         automatedTargetKeys: ReadonlySet<string>;
         volumeRange?: { min: number; max: number };
         volumeEnvelope?: AutomationEnvelope;
+        panRange?: { min: number; max: number };
+        panEnvelope?: AutomationEnvelope;
       }
     >
   >;
@@ -51,6 +54,7 @@ type TrackSidebarRowModel = {
       defaultTrackColorInput: Accessor<string>;
       defaultGroupColor: Accessor<string>;
       defaultGroupColorInput: Accessor<string>;
+      mixer: Accessor<boolean>;
     };
   };
   depthByTrackId: Accessor<ReadonlyMap<string, number>>;
@@ -82,6 +86,7 @@ type TrackSidebarRowModel = {
   setSuppressTrackClickId: Setter<Track["id"] | undefined>;
   meters: Record<string, TrackStereoLevels>;
   displayVolume: (track: Track) => number;
+  displayPan: (track: Track) => number;
   displayMeterLevel: (value: number | undefined) => number;
   quantizeVolume: (volume: number) => number;
   trackVolumeAutomationTargetKey: (trackId: Track["id"]) => string;
@@ -120,6 +125,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
     depthByTrackId,
     displayTrackName,
     displayVolume,
+    displayPan,
     displayMeterLevel,
     groupTracks,
     handleOutputTargetChange,
@@ -189,6 +195,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
   const muteDisabled = lockedByOther;
   const soloDisabled = lockedByOther;
   const volumeDisabled = lockedByOther;
+  const panDisabled = lockedByOther;
 
   const recordDisabled = lockedByOther || !(
     canTrackReceiveAudioClip(track) || isClipKindCompatibleWithTrack(track, "midi")
@@ -246,6 +253,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
 
     return getAutomationParameterOptionsForTarget(
       automation().lanes.effectInstancesByOwnerKey[track.id] ?? [],
+      track.id,
     ).some(
       (option) =>
         !visible.has(
@@ -927,6 +935,29 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
                 </button>
               </div>
             </div>
+            <Show when={appPreferences.timeline.mixer() && !track.collapsed}>
+              <div class="flex h-5 items-center" data-mixer-section>
+                <MixerPanKnob
+                  value={displayPan(track)}
+                  disabled={panDisabled}
+                  automated={!!automationMeta()?.panEnvelope}
+                  automationRange={automationMeta()?.panRange}
+                  mapTargetKey={track.id}
+                  ariaLabel={`Track ${trackNumber()} pan`}
+                  title={lockedByOther ? "Track locked by another user" : `Track ${trackNumber()} pan`}
+                  onSelect={() =>
+                    automation().actions.selectParameter(track.id, {
+                      parameterId: "pan",
+                    })
+                  }
+                  onPreview={(nextPan) => sidebar().onPanPreview(track.id, nextPan)}
+                  onCommit={(nextPan, previousPan) => {
+                    if (nextPan !== previousPan) sidebar().onPanChange(track.id, nextPan);
+                  }}
+                  onCancel={(previousPan) => sidebar().onPanCancel(track.id, previousPan)}
+                />
+              </div>
+            </Show>
           </div>
 
           <div
@@ -1005,6 +1036,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
                 return (
                   getAutomationParameterOptionsForTarget(
                     automation().lanes.effectInstancesByOwnerKey[track.id] ?? [],
+                    track.id,
                   ).find(
                     (option) =>
                       automationTargetKey(

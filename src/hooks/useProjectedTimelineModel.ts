@@ -42,6 +42,7 @@ type UseProjectedTimelineModelReturn = {
   grantClipWrites: (clipIds: Iterable<string>, scope?: OptimisticGrantScope | null) => void
   serverTrackState: Accessor<{
     serverVolumes: Map<Track['id'], number>
+    serverPans: Map<Track['id'], number>
     serverMuted: Map<Track['id'], boolean>
     serverSoloed: Map<Track['id'], boolean>
     serverRouting: Map<Track['id'], ProjectedTimelineRouting>
@@ -293,6 +294,7 @@ export function useProjectedTimelineModel(
 
     if (!data) return null
     const serverVolumes = new Map<Track['id'], number>()
+    const serverPans = new Map<Track['id'], number>()
     const serverMuted = new Map<Track['id'], boolean>()
     const serverSoloed = new Map<Track['id'], boolean>()
     const serverRouting = new Map<Track['id'], ProjectedTimelineRouting>()
@@ -301,6 +303,8 @@ export function useProjectedTimelineModel(
       assert(track.volume !== undefined, `Missing mixer channel volume for track ${String(track._id)}`)
       assert(track.sends !== undefined, `Missing mixer channel sends for track ${String(track._id)}`)
       serverVolumes.set(track._id, track.volume)
+
+      if (track.pan !== undefined) serverPans.set(track._id, track.pan)
 
       if (track.muted !== undefined) {
         serverMuted.set(track._id, track.muted)
@@ -324,6 +328,7 @@ export function useProjectedTimelineModel(
 
     return {
       serverVolumes,
+      serverPans,
       serverMuted,
       serverSoloed,
       serverRouting,

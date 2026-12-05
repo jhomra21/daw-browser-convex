@@ -66,6 +66,7 @@ export type PendingTrackEntry<TTrackId extends string = Track['id']> = {
 
 type TimelineRoutingState = {
   serverVolumes: Map<Track['id'], number>
+  serverPans?: Map<Track['id'], number>
   serverMuted: Map<Track['id'], boolean>
   serverSoloed: Map<Track['id'], boolean>
   serverRouting: Map<Track['id'], TrackRouting & { sends: TrackSend[] }>
@@ -84,6 +85,7 @@ type ResolveTimelineTracksOptions = {
       writableTrackIds: Set<string>
       localByTrackId: LocalMixMap
       pendingSharedTrackVolumes: Map<string, number>
+      pendingSharedTrackPans: Map<string, number>
       pendingSharedTrackRouting: Map<string, TrackRouting & { sends: TrackSend[] }>
       pendingSharedMixByTrackId: Map<string, PendingTrackMixState>
     }
@@ -258,23 +260,27 @@ const applyTrackMix = (
     syncMix: options.client.mix.syncMix,
     current: {
       volume: track.volume,
+      pan: track.pan,
       muted: track.muted,
       soloed: track.soloed,
     },
     local: localMixState,
     server: {
       volume: serverVolume,
+      pan: serverState?.serverPans?.get(track.id),
       muted: serverState?.serverMuted.get(track.id),
       soloed: serverState?.serverSoloed.get(track.id),
     },
     pendingShared: {
       volume: options.client.mix.pendingSharedTrackVolumes.get(track.id),
+      pan: options.client.mix.pendingSharedTrackPans.get(track.id),
       muted: pendingMix?.muted,
       soloed: pendingMix?.soloed,
     },
   })
 
   track.volume = resolvedMix.volume ?? track.volume
+  track.pan = resolvedMix.pan ?? track.pan
   track.muted = resolvedMix.muted
   track.soloed = resolvedMix.soloed
 

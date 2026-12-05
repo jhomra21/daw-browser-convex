@@ -63,6 +63,8 @@ export type AppPreferences = {
     defaultTrackColor: string
     defaultGroupColor: string
     follow: boolean
+    /** View > Mixer: the mixer section of the track headers. */
+    mixer: boolean
   }
   audio: AudioPreferences
   recording: RecordingPreferences
@@ -91,6 +93,7 @@ export const defaultAppPreferences: AppPreferences = {
     defaultTrackColor: TIMELINE_DEFAULT_TRACK_COLOR,
     defaultGroupColor: TIMELINE_DEFAULT_GROUP_COLOR,
     follow: true,
+    mixer: false,
   },
   audio: {
     inputDeviceId: "",
@@ -279,6 +282,7 @@ export const normalizeAppPreferences = (value: JsonValue): AppPreferences => {
         LEGACY_BRANCH_GROUP_ROW_COLOR,
       ),
       follow: parseBoolean(timeline.follow, defaultAppPreferences.timeline.follow),
+      mixer: parseBoolean(timeline.mixer, defaultAppPreferences.timeline.mixer),
     },
     audio: {
       inputDeviceId: parseDeviceId(audio.inputDeviceId),

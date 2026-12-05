@@ -34,6 +34,7 @@ const eventually = async (check: () => boolean | Promise<boolean>) => {
 }
 
 const results: Record<string, boolean> = {}
+
 HTMLElement.prototype.setPointerCapture = () => undefined
 
 const knob = () => document.querySelector<HTMLElement>('[role="slider"][aria-label="Track 1 pan"]')
@@ -52,8 +53,8 @@ const activate = (item: HTMLElement | undefined) => {
 const main = async () => {
   const project = await createLocalProject(`Pan ${crypto.randomUUID()}`)
   const repository = createLocalTimelineRepository(project.id)
-  const track = await repository.createTrack({ name: 'Pan track', kind: 'audio' })
-  const storedPan = async () => (await repository.loadSnapshot()).tracks.find((row) => row.id === track.id)?.pan
+  // A new local project starts with one track, the "Track 1" the knob below belongs to.
+  const storedPan = async () => (await repository.loadSnapshot()).tracks[0]?.pan ?? 0
 
   history.replaceState(null, '', `?timeline&projectId=${project.id}`)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -83,6 +84,7 @@ const main = async () => {
   results['view-mixer-is-stored-in-the-app-preferences'] = await eventually(() => storedMixer() === true)
 
   pointer(knob(), 'pointerdown', 300)
+
   for (const y of [290, 280, 270, 260]) pointer(window, 'pointermove', y)
   await sleep(700)
   results['drag-previews-without-saving'] = knob()?.getAttribute('aria-valuetext') !== 'C' && await storedPan() === 0

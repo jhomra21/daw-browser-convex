@@ -17,6 +17,13 @@ export function normalizeMixerVolume(value: number): number {
   return Math.round(clamp(value, 0, MAX_MIXER_VOLUME) * 100) / 100
 }
 
+/** Pan as a percent of full pan: "C" at centre, "25L", "50R". */
+export function formatMixerPan(value: number): string {
+  const percent = Number.isFinite(value) ? Math.round(clamp(Math.abs(value), 0, 1) * 100) : 0
+
+  return percent === 0 ? 'C' : `${percent}${value < 0 ? 'L' : 'R'}`
+}
+
 export function normalizeMixerPan(value: number): number {
   if (!Number.isFinite(value)) throw new RangeError('Track pan must be finite.')
 

@@ -55,6 +55,8 @@ type AppPreferencesContextValue = {
     resetDefaultGroupColor: () => void
     follow: () => boolean
     setFollow: (enabled: boolean) => void
+    mixer: () => boolean
+    setMixer: (enabled: boolean) => void
   }
   audio: {
     preferences: () => AudioPreferences
@@ -217,6 +219,11 @@ export const AppPreferencesProvider: ParentComponent<AppPreferencesProviderProps
     setPreferences((draft) => { draft.timeline.follow = enabled })
   }
 
+  const setMixer = (enabled: boolean) => {
+    if (preferences.timeline.mixer === enabled) return
+    setPreferences((draft) => { draft.timeline.mixer = enabled })
+  }
+
   const resolveDefaultTimelineColor = (color: string) => {
     if (color === TIMELINE_DEFAULT_TRACK_COLOR) return `var(--${TIMELINE_DEFAULT_TRACK_COLOR})`
 
@@ -262,6 +269,8 @@ export const AppPreferencesProvider: ParentComponent<AppPreferencesProviderProps
           resetDefaultGroupColor,
           follow: () => preferences.timeline.follow,
           setFollow,
+          mixer: () => preferences.timeline.mixer,
+          setMixer,
         },
         audio: {
           preferences: () => preferences.audio,

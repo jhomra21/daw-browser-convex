@@ -406,6 +406,7 @@ export const getAutomationParameterOptionsForTarget = (
 
   return [
     { id: 'volume', parameterId: 'volume', label: 'Volume', group: 'Mixer', device: 'Mixer' },
+    ...(trackId ? [{ id: 'pan', parameterId: 'pan', label: 'Pan', group: 'Mixer', device: 'Mixer' }] : []),
     ...effects.flatMap((effect): AutomationTargetParameterOption[] => {
       if (effect.kind === 'sampler' || effect.kind === 'granular' || effect.kind === 'synth') {
         if (!trackId) return []

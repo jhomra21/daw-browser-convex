@@ -37,6 +37,10 @@ export const ViewMenu: Component<ViewMenuProps> = (props) => {
           )}
         </For>
         <MenubarSeparator />
+        <MenubarItem class={viewMenuItemClass} onSelect={() => runUserCommand("toggle-mixer", toolbar())}>
+          <MenuCheckMark checked={timeline().mixerVisible} />
+          <span>Mixer</span>
+        </MenubarItem>
         <MenubarItem class={viewMenuItemClass} onSelect={() => runUserCommand("toggle-metronome", toolbar())}>
           <MenuCheckMark checked={timeline().metronomeEnabled} />
           <span>Metronome</span>

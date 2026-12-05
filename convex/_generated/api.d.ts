@@ -12,6 +12,7 @@ import type * as assetFolders from "../assetFolders.js";
 import type * as assets from "../assets.js";
 import type * as automation from "../automation.js";
 import type * as automationRowValues from "../automationRowValues.js";
+import type * as clipSectionEdit from "../clipSectionEdit.js";
 import type * as clipWrites from "../clipWrites.js";
 import type * as clips from "../clips.js";
 import type * as cloudBackups from "../cloudBackups.js";
@@ -69,6 +70,7 @@ declare const fullApi: ApiFromModules<{
   assets: typeof assets;
   automation: typeof automation;
   automationRowValues: typeof automationRowValues;
+  clipSectionEdit: typeof clipSectionEdit;
   clipWrites: typeof clipWrites;
   clips: typeof clips;
   cloudBackups: typeof cloudBackups;

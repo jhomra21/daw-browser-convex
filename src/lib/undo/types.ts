@@ -235,7 +235,11 @@ export type HistoryEntry =
   | {
       type: 'section-edit'
       projectId: string
-      data: { entries: HistoryEntry[] }
+      data: {
+        entries: HistoryEntry[]
+        // Set while a clip-only section is applied as one server transaction, until the server's answer is applied.
+        atomicOperation?: { direction: 'undo' | 'redo'; operationId: string }
+      }
     }
   | {
       type: 'control-range-delete'

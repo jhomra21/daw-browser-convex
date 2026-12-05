@@ -44,7 +44,11 @@
               "to": "track-red"
             }
           }
-        ]
+        ],
+        "atomicOperation": {
+          "direction": "undo",
+          "operationId": "section:abc:1"
+        }
       }
     },
     {
@@ -1600,7 +1604,11 @@
               "to": "track-red"
             }
           }
-        ]
+        ],
+        "atomicOperation": {
+          "direction": "undo",
+          "operationId": "section:abc:1"
+        }
       }
     }
   ]

@@ -460,10 +460,25 @@ export const persistHistoryRestoreUngroup = async (deps: Pick<Deps, "projectId">
   return result.groupId
 }
 
+type HistoryClipSnapshot = ClipCreateSnapshot & { clipRef?: string; currentId?: string; legacyHistory?: boolean; freezeSourceClipKey?: string };
+
+// History snapshots may hold MIDI older than today's create limits; a new clip is always created from the sanitized form.
+export const buildHistoryClipCreatePayload = (projectId: string, trackId: Track["id"], clip: HistoryClipSnapshot) => (
+  buildClipCreatePayload({
+    projectId,
+    trackId,
+    freezeSourceClipKey: clip.freezeSourceClipKey,
+    clip: {
+      ...clip,
+      midi: clip.midi ? sanitizeLegacyMidiClipForCreate(clip.midi) : undefined,
+    },
+  })
+);
+
 export const createHistoryClip = async (
   deps: Deps,
   trackId: Track["id"],
-  clip: ClipCreateSnapshot & { clipRef?: string; currentId?: string; legacyHistory?: boolean; freezeSourceClipKey?: string },
+  clip: HistoryClipSnapshot,
 ) => {
   if (isLocalHistoryProject(deps)) {
     const clipRef = clip.clipRef ?? clip.currentId;
@@ -487,15 +502,7 @@ export const createHistoryClip = async (
     return isJsonString(result) ? result : null;
   }
 
-  const operation = buildSharedClipCreateOperation(buildClipCreatePayload({
-    projectId: deps.projectId,
-    trackId,
-    freezeSourceClipKey: clip.freezeSourceClipKey,
-    clip: {
-      ...clip,
-      midi: clip.midi ? sanitizeLegacyMidiClipForCreate(clip.midi) : undefined,
-    },
-  }));
+  const operation = buildSharedClipCreateOperation(buildHistoryClipCreatePayload(deps.projectId, trackId, clip));
 
   const result = await publishSharedTimelineOperation(deps.projectId, operation);
 

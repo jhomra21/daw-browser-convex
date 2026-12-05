@@ -12,7 +12,7 @@ import { getTrackWriteAccess } from './trackWrites'
 import { findSampleRow } from './sampleRows'
 import { audioWarpEqual, type ClipKind, buildClipAudioSourceFields, defaultSampleKeyFromAssetKey, defaultSampleUrl, isJsonString, normalizeAudioSourceMetadataPatch, normalizeAudioWarp, normalizeClipColor, normalizeClipGain, normalizeClipStartSec, normalizeClipTimingPatch, normalizeLegacyMidiClip, normalizeMidiClip, sanitizeAudioSourceKind, type AudioSourceKind, type AudioWarpPayload, type LegacyMidiClip } from '@daw-browser/shared'
 import { runSharedOperationOnce } from './sharedOperationResults'
-import { editProject, editProjectIf, withProjectEdit } from './projectRows'
+import { editProject, editProjectIf, joinProjectEdit, withProjectEdit, type ProjectEdit } from './projectRows'
 import {
   controlMidiEqual,
   effectiveControlClipName,
@@ -213,7 +213,7 @@ const isMergedTrackLockedByOther = (
   userId: string,
 ) => !!track.lockedBy && track.lockedBy !== userId
 
-const isTrackLockedByOther = async (
+export const isTrackLockedByOther = async (
   ctx: ClipDbCtx,
   trackId: Id<'tracks'>,
   userId: string,
@@ -285,7 +285,7 @@ type ClipTimingMutationInput = {
   fades?: Partial<ClipFades>
 }
 
-const buildClipRowTimingPatch = (clip: Doc<'clips'>, input: ClipTimingMutationInput) => {
+export const buildClipRowTimingPatch = (clip: Doc<'clips'>, input: ClipTimingMutationInput) => {
   const patch = buildClipTimingPatch(input)
 
   if (input.fades && !clip.midi) patch.fades = normalizeClipFades(input.fades, input.duration)
@@ -756,7 +756,7 @@ export const deleteClipRow = async (
   return { changed: true, recoveryId }
 }
 
-const createOwnedClip = async (
+export const createOwnedClip = async (
   ctx: MutationCtx,
   item: ClipCreateInput,
 ): Promise<Id<'clips'> | null> => {
@@ -1428,7 +1428,7 @@ export const serverSetMidiAndTiming = mutation({
   },
 })
 
-const clipCreateItemValidator = v.object({
+export const clipCreateItemValidator = v.object({
   projectId: v.string(),
   trackId: v.string(),
   startSec: v.number(),
@@ -1566,12 +1566,13 @@ export const serverSplit = mutation({
   },
 })
 
-const removeManyForUser = async (
+export const removeManyForUser = async (
   ctx: MutationCtx,
   clipIds: Id<'clips'>[],
   userId: string,
   projectId: string,
   deleteOperationId: string,
+  outerEdit?: ProjectEdit,
 ) => {
   if (clipIds.length === 0) fail('validation', 'Clip deletion requires at least one clip.')
   const clipIdTexts = new Set<string>()
@@ -1638,7 +1639,7 @@ const removeManyForUser = async (
   const removedClipIds: Id<'clips'>[] = []
   const recoveries: Array<{ sourceClipId: Id<'clips'>; recoveryId: Id<'clipDeletionRecoveries'> }> = []
 
-  await withProjectEdit(ctx, projectId, async (edit) => {
+  await joinProjectEdit(ctx, projectId, outerEdit, async (edit) => {
     for (const { clipId, ownership } of deletable) {
       const deleted = await deleteClipRow(ctx, {
         projectId: ownership.clip.projectId,
@@ -1809,150 +1810,143 @@ export const serverConsolidate = mutation({
   },
 })
 
+// A recovery already restored by this actor answers with the clip it restored.
+const restoredReceiptResult = async (ctx: MutationCtx, userId: string, recoveryIdText: string) => {
+  const receipt = await ctx.db.query('clipDeletionRecoveryReceipts')
+    .withIndex('by_recovery', (q) => q.eq('recoveryId', recoveryIdText))
+    .first()
+
+  if (
+    receipt
+    && receipt.actorUserId === userId
+    && receipt.expiresAt > Date.now()
+    && canWriteProject(await getProjectRole(ctx, receipt.projectId, userId))
+  ) return { status: 'noop' as const, clipId: receipt.restoredClipId }
+
+  return { status: 'rejected' as const }
+}
+
+export const restoreDeletedForUser = async (ctx: MutationCtx, userId: string, recoveryIdText: string, outerEdit?: ProjectEdit) => {
+  const recoveryId = ctx.db.normalizeId('clipDeletionRecoveries', recoveryIdText)
+
+  if (!recoveryId) return await restoredReceiptResult(ctx, userId, recoveryIdText)
+
+  const recovery = await ctx.db.get(recoveryId)
+
+  if (!recovery || recovery.actorUserId !== userId || recovery.expiresAt <= Date.now()) {
+    return await restoredReceiptResult(ctx, userId, recoveryIdText)
+  }
+
+  if (!canWriteProject(await getProjectRole(ctx, recovery.projectId, userId))) {
+    return { status: 'rejected' as const }
+  }
+
+  if (hashCanonicalJsonSyncV1(recovery.payload) !== recovery.payloadDigest) {
+    return { status: 'rejected' as const }
+  }
+
+  const payload = recovery.payload
+  const clip = payload?.clip
+  const ownership = payload?.ownership
+
+  if (
+    !clip || !ownership || clip.projectId !== recovery.projectId
+    || ownership.projectId !== recovery.projectId || !isJsonString(clip.trackId)
+    || !isJsonString(ownership.ownerUserId)
+  ) return { status: 'rejected' as const }
+  const originalTrackId = ctx.db.normalizeId('tracks', clip.trackId)
+
+  const originalTrack = originalTrackId
+    ? await getCompatibleMergedTrack(ctx, originalTrackId, recovery.projectId, clip.midi ? 'midi' : 'audio')
+    : null
+
+  const replacementTracks = !originalTrack && isJsonString(clip.trackHistoryRef)
+    ? (await ctx.db.query('tracks').withIndex('by_room', (q) => q.eq('projectId', recovery.projectId)).collect())
+      .filter((candidate) => candidate.historyRef === clip.trackHistoryRef)
+    : []
+
+  if (replacementTracks.length > 1) return { status: 'rejected' as const }
+
+  const track = originalTrack ?? (replacementTracks[0]
+    ? await getCompatibleMergedTrack(ctx, replacementTracks[0]._id, recovery.projectId, clip.midi ? 'midi' : 'audio')
+    : null)
+
+  if (!track) return { status: 'rejected' as const }
+
+  if (isMergedTrackLockedByOther(track, userId)) return { status: 'rejected' as const }
+  const trackId = track._id
+
+  const audioSource = clip.midi ? undefined : normalizeAudioSourceMetadataPatch({
+    assetKey: clip.sourceAssetKey,
+    sourceKind: clip.sourceKind,
+    durationSec: clip.sourceDurationSec,
+    sampleRate: clip.sourceSampleRate,
+    channelCount: clip.sourceChannelCount,
+  })
+
+  if (
+    !clip.midi && clip.sourceAssetKey !== undefined
+    && (
+      audioSource?.assetKey === undefined
+      || audioSource.sourceKind === undefined
+      || audioSource.durationSec === undefined
+      || audioSource.sampleRate === undefined
+      || audioSource.channelCount === undefined
+    )
+  ) return { status: 'rejected' as const, reason: 'invalid-audio-source' }
+
+  const asset = clip.sourceAssetKey === undefined
+    ? undefined
+    : audioSource?.assetKey
+    ? await findSampleRow(ctx, { projectId: recovery.projectId, assetKey: audioSource.assetKey })
+    : undefined
+
+  if (!clip.midi && clip.sourceAssetKey !== undefined && !asset) return { status: 'rejected' as const, reason: 'missing-audio-asset' }
+  const audioSourceFields = audioSource === undefined ? {} : buildClipAudioSourceFields(audioSource)
+
+  const restoredId = await insertOwnedClipRow(ctx, {
+    projectId: clip.projectId,
+    trackId,
+    startSec: clip.startSec,
+    duration: clip.duration,
+    ...audioSourceFields,
+    leftPadSec: clip.leftPadSec,
+    bufferOffsetSec: clip.bufferOffsetSec,
+    audioWarp: clip.audioWarp,
+    gain: clip.gain,
+    fades: clip.fades,
+    color: clip.color,
+    name: clip.name,
+    ...(asset
+      ? { sampleUrl: `/api/samples/${encodeURIComponent(recovery.projectId)}/${encodeURIComponent(asset.assetKey)}` }
+      : isJsonString(clip.sampleUrl) ? { sampleUrl: clip.sampleUrl } : {}),
+    midi: clip.midi === undefined ? undefined : normalizeLegacyMidiClip(clip.midi),
+    midiOffsetBeats: clip.midiOffsetBeats,
+  }, ownership.ownerUserId, { windowId: isJsonString(clip.freezeWindowId) ? clip.freezeWindowId : undefined })
+
+  await pruneClipDeletionRecoveryReceipts(ctx, {
+    projectId: recovery.projectId,
+    actorUserId: userId,
+  })
+  const createdAt = Date.now()
+  await ctx.db.insert('clipDeletionRecoveryReceipts', {
+    projectId: recovery.projectId,
+    actorUserId: userId,
+    recoveryId: recoveryIdText,
+    restoredClipId: String(restoredId),
+    createdAt,
+    expiresAt: createdAt + clipDeletionRecoveryReceiptLifetimeMs,
+  })
+  await joinProjectEdit(ctx, recovery.projectId, outerEdit, async (edit) => {
+    await ctx.db.delete(recoveryId)
+    edit.stamp()
+  })
+
+  return { status: 'applied' as const, clipId: String(restoredId) }
+}
+
 export const restoreDeleted = mutation({
   args: { recoveryId: v.string() },
   returns: clipRestoreResult,
-  handler: async (ctx, { recoveryId: recoveryIdText }) => {
-    const userId = await requireAuthenticatedUserId(ctx)
-    const recoveryId = ctx.db.normalizeId('clipDeletionRecoveries', recoveryIdText)
-
-    if (!recoveryId) {
-      const receipt = await ctx.db.query('clipDeletionRecoveryReceipts')
-        .withIndex('by_recovery', (q) => q.eq('recoveryId', recoveryIdText))
-        .first()
-
-      if (
-        receipt
-        && receipt.actorUserId === userId
-        && receipt.expiresAt > Date.now()
-        && canWriteProject(await getProjectRole(ctx, receipt.projectId, userId))
-      ) return { status: 'noop' as const, clipId: receipt.restoredClipId }
-
-      return { status: 'rejected' as const }
-    }
-
-    const recovery = await ctx.db.get(recoveryId)
-
-    if (!recovery || recovery.actorUserId !== userId || recovery.expiresAt <= Date.now()) {
-      const receipt = await ctx.db.query('clipDeletionRecoveryReceipts')
-        .withIndex('by_recovery', (q) => q.eq('recoveryId', recoveryIdText))
-        .first()
-
-      if (
-        receipt
-        && receipt.actorUserId === userId
-        && receipt.expiresAt > Date.now()
-        && canWriteProject(await getProjectRole(ctx, receipt.projectId, userId))
-      ) return { status: 'noop' as const, clipId: receipt.restoredClipId }
-
-      return { status: 'rejected' as const }
-    }
-
-    if (!canWriteProject(await getProjectRole(ctx, recovery.projectId, userId))) {
-      return { status: 'rejected' as const }
-    }
-
-    if (hashCanonicalJsonSyncV1(recovery.payload) !== recovery.payloadDigest) {
-      return { status: 'rejected' as const }
-    }
-
-    const payload = recovery.payload
-    const clip = payload?.clip
-    const ownership = payload?.ownership
-
-    if (
-      !clip || !ownership || clip.projectId !== recovery.projectId
-      || ownership.projectId !== recovery.projectId || !isJsonString(clip.trackId)
-      || !isJsonString(ownership.ownerUserId)
-    ) return { status: 'rejected' as const }
-    const originalTrackId = ctx.db.normalizeId('tracks', clip.trackId)
-
-    const originalTrack = originalTrackId
-      ? await getCompatibleMergedTrack(ctx, originalTrackId, recovery.projectId, clip.midi ? 'midi' : 'audio')
-      : null
-
-    const replacementTracks = !originalTrack && isJsonString(clip.trackHistoryRef)
-      ? (await ctx.db.query('tracks').withIndex('by_room', (q) => q.eq('projectId', recovery.projectId)).collect())
-        .filter((candidate) => candidate.historyRef === clip.trackHistoryRef)
-      : []
-
-    if (replacementTracks.length > 1) return { status: 'rejected' as const }
-
-    const track = originalTrack ?? (replacementTracks[0]
-      ? await getCompatibleMergedTrack(ctx, replacementTracks[0]._id, recovery.projectId, clip.midi ? 'midi' : 'audio')
-      : null)
-
-    if (!track) return { status: 'rejected' as const }
-
-    if (isMergedTrackLockedByOther(track, userId)) return { status: 'rejected' as const }
-    const trackId = track._id
-
-    const audioSource = clip.midi ? undefined : normalizeAudioSourceMetadataPatch({
-      assetKey: clip.sourceAssetKey,
-      sourceKind: clip.sourceKind,
-      durationSec: clip.sourceDurationSec,
-      sampleRate: clip.sourceSampleRate,
-      channelCount: clip.sourceChannelCount,
-    })
-
-    if (
-      !clip.midi && clip.sourceAssetKey !== undefined
-      && (
-        audioSource?.assetKey === undefined
-        || audioSource.sourceKind === undefined
-        || audioSource.durationSec === undefined
-        || audioSource.sampleRate === undefined
-        || audioSource.channelCount === undefined
-      )
-    ) return { status: 'rejected' as const, reason: 'invalid-audio-source' }
-
-    const asset = clip.sourceAssetKey === undefined
-      ? undefined
-      : audioSource?.assetKey
-      ? await findSampleRow(ctx, { projectId: recovery.projectId, assetKey: audioSource.assetKey })
-      : undefined
-
-    if (!clip.midi && clip.sourceAssetKey !== undefined && !asset) return { status: 'rejected' as const, reason: 'missing-audio-asset' }
-    const audioSourceFields = audioSource === undefined ? {} : buildClipAudioSourceFields(audioSource)
-
-    const restoredId = await insertOwnedClipRow(ctx, {
-      projectId: clip.projectId,
-      trackId,
-      startSec: clip.startSec,
-      duration: clip.duration,
-      ...audioSourceFields,
-      leftPadSec: clip.leftPadSec,
-      bufferOffsetSec: clip.bufferOffsetSec,
-      audioWarp: clip.audioWarp,
-      gain: clip.gain,
-      fades: clip.fades,
-      color: clip.color,
-      name: clip.name,
-      ...(asset
-        ? { sampleUrl: `/api/samples/${encodeURIComponent(recovery.projectId)}/${encodeURIComponent(asset.assetKey)}` }
-        : isJsonString(clip.sampleUrl) ? { sampleUrl: clip.sampleUrl } : {}),
-      midi: clip.midi === undefined ? undefined : normalizeLegacyMidiClip(clip.midi),
-      midiOffsetBeats: clip.midiOffsetBeats,
-    }, ownership.ownerUserId, { windowId: isJsonString(clip.freezeWindowId) ? clip.freezeWindowId : undefined })
-
-    await pruneClipDeletionRecoveryReceipts(ctx, {
-      projectId: recovery.projectId,
-      actorUserId: userId,
-    })
-    const createdAt = Date.now()
-    await ctx.db.insert('clipDeletionRecoveryReceipts', {
-      projectId: recovery.projectId,
-      actorUserId: userId,
-      recoveryId: recoveryIdText,
-      restoredClipId: String(restoredId),
-      createdAt,
-      expiresAt: createdAt + clipDeletionRecoveryReceiptLifetimeMs,
-    })
-    await withProjectEdit(ctx, recovery.projectId, async (edit) => {
-      await ctx.db.delete(recoveryId)
-      edit.stamp()
-    })
-
-    return { status: 'applied' as const, clipId: String(restoredId) }
-  },
+  handler: async (ctx, { recoveryId }) => await restoreDeletedForUser(ctx, await requireAuthenticatedUserId(ctx), recoveryId),
 })

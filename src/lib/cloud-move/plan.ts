@@ -16,6 +16,7 @@ import {
   AUTOMATION_ROW_KIND,
   CLIP_ROW_KIND,
   EFFECT_ROW_KIND,
+  LOCATOR_ROW_KIND,
   SIDECHAIN_ROW_KIND,
   TRACK_FREEZE_ROW_KIND,
   TRACK_ROW_KIND,
@@ -43,6 +44,7 @@ export type CloudMoveStepKind =
   | 'sidechain.set'
   | 'automation.set'
   | 'midi.mapping'
+  | 'locator.add'
   | 'freeze.set'
   | 'verify'
 
@@ -263,6 +265,8 @@ export const planCloudMove = (input: { cloudProjectId: string; rows: CloudMoveRo
   ))
 
   for (const mappingId of mappingIds.sort()) add(8, 'midi.mapping', mappingId)
+
+  for (const locator of ofKind(LOCATOR_ROW_KIND)) add(8, 'locator.add', locator.id)
 
   for (const asset of uploadable) {
     if (asset.sourceKind === 'freeze') add(9, 'asset.upload', asset.id)

@@ -116,6 +116,7 @@ export {
   canonicalProjectSnapshotSchema,
   projectCanonicalProjectSnapshotV1,
   projectCanonicalProjectSnapshotV2,
+  projectWireSnapshotV2,
 } from './snapshots'
 
 export type {

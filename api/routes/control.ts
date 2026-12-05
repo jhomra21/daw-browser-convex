@@ -2,6 +2,7 @@ import {
   createDirectControlInvoker,
   projectCanonicalControlCapabilitiesV1,
   projectCanonicalProjectSnapshotV1,
+  projectWireSnapshotV2,
   controlLimitsV1,
   readControlErrorV1,
   assetFolderResultSchemaV1,
@@ -296,7 +297,7 @@ export function registerControlRoutes(app: App, dependencies: ControlRouteDepend
       const projectId = parseControlSnapshotQueryV1({ projectId: context.req.param("projectId") }).projectId
       const invoker = await createControlInvoker(context, bearer.bearer, createGateway)
 
-      return context.json(await invoker.invoke("control.snapshot", { projectId }), 200, noStore)
+      return context.json(projectWireSnapshotV2(await invoker.invoke("control.snapshot", { projectId })), 200, noStore)
     } catch (error) {
       return respondError(context, readControlError(error))
     }

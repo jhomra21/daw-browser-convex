@@ -56,7 +56,7 @@ const PHASE_LABELS = [
   'Copying devices and effects',
   'Copying mixer and routing',
   'Copying automation',
-  'Copying MIDI mappings',
+  'Copying MIDI mappings and locators',
   'Copying frozen tracks',
   'Checking the cloud copy',
 ] as const

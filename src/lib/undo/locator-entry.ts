@@ -15,7 +15,10 @@ export const applyLocatorEntry = async (entry: LocatorHistoryEntry, deps: Deps, 
 
     if (to === null) return stored ? { kind: 'locator.remove', locatorId: from?.id ?? '' } : undefined
 
-    // Putting a record back, whether it was removed or never added yet, restores it as stored.
-    return stored ? { kind: 'locator.update', locator: to } : { kind: 'locator.restore', locator: to }
+    if (stored) return { kind: 'locator.update', locator: to }
+
+    // Only an entry that ends with the record absent can put it back (undo of a remove, redo of an add). Replaying an
+    // update over a locator someone else deleted is a no-op: the edit it describes has nothing left to change.
+    return from === null ? { kind: 'locator.restore', locator: to } : undefined
   })
 }

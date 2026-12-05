@@ -222,6 +222,16 @@ export const projectSnapshotSchemaV2 = projectSnapshotSchemaV1.extend({
 
 export const canonicalProjectSnapshotSchema = projectSnapshotSchemaV2
 
+/**
+ * A V2 snapshot as it goes over the wire. A project with no locators leaves the field out, because clients from before
+ * locators validate the snapshot with a strict schema and would reject the unknown key; the schema defaults it back.
+ */
+export const projectWireSnapshotV2 = (snapshot: ProjectSnapshotV2): Omit<ProjectSnapshotV2, 'locators'> & Partial<Pick<ProjectSnapshotV2, 'locators'>> => {
+  const { locators, ...rest } = snapshot
+
+  return locators.length === 0 ? rest : snapshot
+}
+
 export const projectCanonicalProjectSnapshotV1 = (
   snapshot: ProjectSnapshotV2,
 ): ProjectSnapshotV1 => {

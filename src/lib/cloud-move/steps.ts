@@ -233,6 +233,19 @@ const addMidiMapping = async (context: CloudMoveStepContext, step: CloudMoveStep
   await control.commitV1({ ...request, idempotencyKey: step.operationId })
 }
 
+// Locators go through the control path like MIDI mappings. One already in the cloud is kept, because adding the same id twice is an error.
+const addLocator = async (context: CloudMoveStepContext, step: CloudMoveStep) => {
+  const control = controlOf(context)
+  const before = await control.snapshotV2()
+
+  if (before.locators.some((locator) => locator.id === step.localId)) return
+  const locator = found(context.local.locators.find((candidate) => candidate.id === step.localId), `locator ${step.localId}`)
+  const request = { version: 'v1' as const, projectId: context.cloudProjectId, expectedRevision: before.project.revision, actions: [{ kind: 'locator.add' as const, locator }] }
+
+  await control.previewV1(request)
+  await control.commitV1({ ...request, idempotencyKey: step.operationId })
+}
+
 // A freeze is begun and committed on the server, which computes the fingerprints from the cloud rows itself. The move does not use
 // the control action 'track.freeze.set': that action needs the local fingerprints, and those hash local ids and sample hashes.
 // Both writers repeat safely: begin with the same freeze id answers the same session, and a frozen track is skipped before it.
@@ -298,6 +311,8 @@ export const runCloudMoveStep = async (context: CloudMoveStepContext, step: Clou
       return await setAutomation(context, step)
     case 'midi.mapping':
       return await addMidiMapping(context, step)
+    case 'locator.add':
+      return await addLocator(context, step)
     case 'freeze.set':
       return await setFreeze(context, step)
     case 'verify':

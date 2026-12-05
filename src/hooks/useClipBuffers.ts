@@ -9,7 +9,7 @@ import {
   resolveSamplePlaybackUrlForRuntime,
 } from '~/lib/renderer-api-url'
 import { createSampleBufferLoader } from '~/lib/sample-buffer-loader'
-import { fetchRemoteAudio } from '~/lib/remote-audio-blob-cache'
+import { clearRemoteAudioBlobCache, fetchRemoteAudio } from '~/lib/remote-audio-blob-cache'
 import {
   createAudioPcmSourceResolver,
 } from '~/lib/audio-pcm-source-resolver'
@@ -408,6 +408,7 @@ export function useClipBuffers(options: ClipBufferOptions): ClipBufferControls {
     capturedMediaLoader.clear()
     audioBufferCache.clear()
     sampleBufferLoader.clear()
+    clearRemoteAudioBlobCache()
     clearWaveformAssetCache()
     resolveAudioSource.clear?.()
     audioEngine.invalidateAudioSourceCache()

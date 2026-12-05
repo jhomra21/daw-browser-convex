@@ -70,3 +70,66 @@ test('selecting a library sample previews it through a dedicated source, one at 
     'Enter inserts the sample': true,
   })
 }, 120_000)
+
+test('Space, Escape and Shift+Enter or Right behave as in Live around the Preview toggle', async () => {
+  const results = await runBrowserFixture(new URL('./browser-sample-preview.browser-runtime.tsx', import.meta.url), {
+    styled: true,
+    interact: async (browser) => {
+      await browser('eval', 'window.__browserFixtureResults = {}')
+      const log = async () => JSON.parse(await browser('eval', 'window.__previewFixture.log()'))
+
+      const record = async (name: string, expected: string) => {
+        await browser('wait', '50')
+        await browser('eval', `window.__browserFixtureResults[${JSON.stringify(name)}] = window.__previewFixture.log() === ${JSON.stringify(expected)}`)
+      }
+
+      await browser('focus', toggle)
+      await browser('press', 'Space')
+      await browser('eval', `window.__browserFixtureResults['Space toggles Preview off'] = document.querySelector(${JSON.stringify(toggle)}).getAttribute('aria-pressed') === 'false'`)
+      await browser('press', 'Space')
+      await browser('eval', `window.__browserFixtureResults['Space toggles Preview back on'] = document.querySelector(${JSON.stringify(toggle)}).getAttribute('aria-pressed') === 'true'`)
+      await browser('eval', "window.__browserFixtureResults['Space on the toggle leaves the transport alone'] = window.__previewFixture.transportToggles() === 0")
+
+      await browser('click', kick)
+      await browser('click', '#outside')
+      await browser('press', 'Escape')
+      await record('Escape stops the preview after clicking outside the browser', 'start:1,stop:1')
+
+      await browser('click', kick)
+      await browser('focus', kick)
+      await browser('press', 'Shift+Enter')
+      await record('Shift+Enter on the playing row restarts it', 'start:1,stop:1,start:2,stop:2,start:3')
+
+      await browser('press', 'ArrowRight')
+      await record('Right on the playing row restarts it', 'start:1,stop:1,start:2,stop:2,start:3,stop:3,start:4')
+
+      await browser('click', toggle)
+      await browser('focus', kick)
+      await browser('press', 'ArrowRight')
+      await browser('press', 'ArrowDown')
+      await record('with Preview off a new selection stops the forced preview', 'start:1,stop:1,start:2,stop:2,start:3,stop:3,start:4,stop:4,start:5,stop:5')
+
+      await browser('click', toggle)
+      await browser('click', kick)
+      await browser('eval', "document.querySelector('[data-sample-row=\"default:snare\"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 60 }))")
+      await browser('wait', '100')
+      await browser('eval', "window.__browserFixtureResults['context menu opens'] = document.querySelector('[role=\"menu\"]') !== null")
+      await browser('press', 'Escape')
+      await browser('wait', '100')
+      await browser('eval', "window.__browserFixtureResults['Escape closes the menu'] = document.querySelector('[role=\"menu\"]') === null")
+      console.log('log after menu Escape:', await log())
+    },
+  })
+
+  expect(results).toEqual({
+    'Space toggles Preview off': true,
+    'Space toggles Preview back on': true,
+    'Space on the toggle leaves the transport alone': true,
+    'Escape stops the preview after clicking outside the browser': true,
+    'Shift+Enter on the playing row restarts it': true,
+    'Right on the playing row restarts it': true,
+    'with Preview off a new selection stops the forced preview': true,
+    'context menu opens': true,
+    'Escape closes the menu': true,
+  })
+}, 120_000)

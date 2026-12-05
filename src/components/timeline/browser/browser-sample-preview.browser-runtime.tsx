@@ -1,6 +1,7 @@
 import { render } from '@solidjs/web'
 import { createSignal, flush } from 'solid-js'
 import '~/index.css'
+import { useTimelineKeyboard } from '~/hooks/useTimelineKeyboard'
 import { TimelineLeftBrowser } from '~/components/timeline/browser/timeline-left-browser'
 import { createBrowserSamplePreview } from '~/lib/timeline-browser/browser-sample-preview'
 import type { BrowserItem, BrowserSection, TimelineLeftBrowserModel } from '~/lib/timeline-browser/browser-types'
@@ -11,6 +12,7 @@ const log: string[] = []
 let sourceCount = 0
 let inserts = 0
 let dragStarts = 0
+let transportToggles = 0
 
 // Real nodes, with start/stop recorded so the test can see which source the browser started.
 const spyContext = {
@@ -98,10 +100,55 @@ host.style.cssText = 'height:400px;display:flex'
 
 document.body.append(host)
 
-render(() => <TimelineLeftBrowser browser={model} />, host)
+const noop = () => {}
+
+// The production window-capture handler, so Space reaches the browser exactly as it does in the app.
+const Fixture = () => {
+  useTimelineKeyboard({
+    enabled: () => true,
+    onSpace: () => { transportToggles += 1 },
+    onContinuePlayback: noop,
+    onDelete: noop,
+    onDuplicate: noop,
+    onSplit: noop,
+    onConsolidate: noop,
+    onSelectAllClips: noop,
+    onCopy: () => false,
+    onPaste: () => false,
+    onAddAudioTrack: noop,
+    onAddReturnTrack: noop,
+    onAddGroupTrack: noop,
+    onGroupSelectedTracks: noop,
+    onUngroupSelectedTrack: noop,
+    onAddInstrumentTrack: noop,
+    onOpenExport: noop,
+    onFreezeTrack: noop,
+    onToggleFollow: noop,
+    onToggleLoop: noop,
+    onLocateStart: noop,
+    onLocateEnd: noop,
+    onNudgeClips: () => false,
+    onNavigateClips: () => false,
+    executeExtensionShortcut: () => false,
+    onUndo: noop,
+    onRedo: noop,
+  })
+
+  return <TimelineLeftBrowser browser={model} />
+}
+
+const outside = document.createElement('button')
+
+outside.id = 'outside'
+
+outside.textContent = 'Outside'
+
+document.body.append(outside)
+
+render(() => <Fixture />, host)
 
 flush()
 
-Object.defineProperty(window, '__previewFixture', { value: { log: () => log.join(','), inserts: () => inserts, dragStarts: () => dragStarts } })
+Object.defineProperty(window, '__previewFixture', { value: { log: () => log.join(','), transportToggles: () => transportToggles, inserts: () => inserts, dragStarts: () => dragStarts } })
 
 Object.defineProperty(window, '__browserFixtureReady', { value: true })

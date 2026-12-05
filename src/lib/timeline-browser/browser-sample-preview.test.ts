@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import type { SampleDragReference } from "~/lib/sample-drag-data"
-import { createBrowserSamplePreview } from "./browser-sample-preview"
+import { createBrowserSamplePreview, createEngineSamplePreview } from "./browser-sample-preview"
 
 class FakeNode {
   readonly numberOfInputs = 1
@@ -47,14 +47,18 @@ const sample = (name: string): SampleDragReference => ({ url: `https://samples.t
 const buffer = { duration: 2 }
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
 
-const setup = (options: { enabled?: boolean; load?: (sample: SampleDragReference) => Promise<{ readonly duration: number } | null> } = {}) => {
+const setup = (options: {
+  enabled?: boolean
+  contextGate?: Promise<void>
+  load?: (sample: SampleDragReference, signal: AbortSignal) => Promise<{ readonly duration: number } | null>
+} = {}) => {
   const context = createFakeContext()
   const loaded: string[] = []
   let enabled = options.enabled ?? true
 
   const preview = createBrowserSamplePreview({
     enabled: () => enabled,
-    context: async () => context,
+    context: async () => { await options.contextGate; return context },
     load: options.load ?? (async (target) => { loaded.push(target.assetKey);
 
  return buffer }),
@@ -183,5 +187,103 @@ describe("browser sample preview", () => {
   test("an unavailable audio context is silent", async () => {
     const preview = createBrowserSamplePreview({ enabled: () => true, context: async () => undefined, load: async () => buffer })
     await preview.select("kick", sample("kick"))
+  })
+  test("a replaced or stopped selection aborts its load, so one load is in flight at a time", async () => {
+    const signals: AbortSignal[] = []
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+
+    const { preview } = setup({
+      load: (_target, signal) => {
+        signals.push(signal)
+
+        return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)))
+      },
+    })
+
+    const first = preview.select("kick", sample("kick"))
+    await settle()
+    const second = preview.select("snare", sample("snare"))
+    await settle()
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false])
+
+    preview.stop()
+    await Promise.all([first, second])
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, true])
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  test("selections replaced before the context is ready never start a load", async () => {
+    let open = () => {}
+    const contextGate = new Promise<void>((resolve) => { open = resolve })
+    const { loaded, preview } = setup({ contextGate })
+    const pending = [preview.select("a", sample("a")), preview.select("b", sample("b")), preview.select("c", sample("c"))]
+    open()
+    await Promise.all(pending)
+    expect(loaded).toEqual(["asset:c"])
+
+    const stopped = setup({ contextGate })
+    const cancelled = [stopped.preview.select("a", sample("a")), stopped.preview.select("b", sample("b")), stopped.preview.select("c", sample("c"))]
+    stopped.preview.stop()
+    await Promise.all(cancelled)
+    expect(stopped.loaded).toEqual([])
+  })
+
+  test("with Preview off a new selection stops a forced preview", async () => {
+    const { context, loaded, preview } = setup({ enabled: false })
+    await preview.select("kick", sample("kick"), true)
+    await preview.select("snare", sample("snare"))
+
+    expect(loaded).toEqual(["asset:kick"])
+    expect(context.sources).toHaveLength(1)
+    expect(context.sources[0]?.stops).toBe(1)
+  })
+
+  test("a forced selection of the playing sample restarts it instead of stopping it", async () => {
+    const { context, preview } = setup({ enabled: false })
+    await preview.select("kick", sample("kick"), true)
+    await preview.select("kick", sample("kick"), true)
+
+    expect(context.sources.map((source) => [source.starts.length, source.stops])).toEqual([[1, 1], [1, 0]])
+  })
+})
+
+describe("engine sample preview", () => {
+  afterEach(() => { spyOn(globalThis, "fetch").mockRestore() })
+
+  test("a superseded selection is never fetched before the context is ready, nor decoded after", async () => {
+    let decodes = 0
+    let openContext = () => {}
+    const contextGate = new Promise<void>((resolve) => { openContext = resolve })
+    const fetches = new Map<string, () => void>()
+
+    spyOn(globalThis, "fetch").mockImplementation((input) => new Promise((resolve) => {
+      fetches.set(String(input), () => resolve(new Response(new Uint8Array([1]))))
+    }))
+
+    const preview = createEngineSamplePreview({
+      audioEngine: {
+        ensureAudio: () => {},
+        resume: async () => { await contextGate },
+        getAudioContext: () => createFakeContext(),
+        decodeAudioData: () => { decodes += 1; return new Promise(() => {}) },
+      },
+      projectId: () => "project",
+      enabled: () => true,
+    })
+
+    void preview.select("a", sample("a"))
+    void preview.select("b", sample("b"))
+    void preview.select("c", sample("c"))
+    openContext()
+    await settle()
+    expect([...fetches.keys()]).toEqual([sample("c").url])
+
+    void preview.select("d", sample("d"))
+    await settle()
+    for (const release of fetches.values()) release()
+    await settle()
+
+    expect(decodes).toBe(1)
+    preview.stop()
   })
 })

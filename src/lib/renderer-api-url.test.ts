@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   resolveDefaultSampleMediaUrl,
   resolveRendererApiUrl,
+  resolveSamplePlaybackUrl,
   type RendererApiRuntime,
 } from './renderer-api-url'
 
@@ -69,5 +70,32 @@ describe('resolveDefaultSampleMediaUrl', () => {
       isDawProtocol: true,
       browserOrigin: 'daw://app',
     }, '/api/default-sample?key=default%2FKick.wav')).toBeNull()
+  })
+})
+
+describe('resolveSamplePlaybackUrl', () => {
+  const packaged: RendererApiRuntime = { isDesktop: true, isDawProtocol: true, browserOrigin: 'daw://app' }
+
+  test('sends a cloud sample API path to the configured API origin, query intact', () => {
+    expect(resolveSamplePlaybackUrl('https://api.example.test', packaged, '/api/samples/abc?v=2'))
+      .toBe('https://api.example.test/api/samples/abc?v=2')
+    expect(resolveSamplePlaybackUrl('https://api.example.test', browser, '/api/samples/abc'))
+      .toBe('https://api.example.test/api/samples/abc')
+  })
+
+  test('keeps default samples on the same mapping', () => {
+    expect(resolveSamplePlaybackUrl('https://api.example.test', packaged, '/api/default-sample?key=default%2FKick.wav'))
+      .toBe('https://api.example.test/api/default-sample?key=default%2FKick.wav')
+  })
+
+  test('keeps a same-origin API path relative without a configured origin, and refuses one in packaged desktop', () => {
+    expect(resolveSamplePlaybackUrl(undefined, browser, '/api/samples/abc')).toBe('/api/samples/abc')
+    expect(resolveSamplePlaybackUrl(undefined, packaged, '/api/samples/abc')).toBeNull()
+  })
+
+  test('leaves absolute and non-API URLs untouched', () => {
+    expect(resolveSamplePlaybackUrl('https://api.example.test', packaged, 'https://cdn.example.test/kick.wav'))
+      .toBe('https://cdn.example.test/kick.wav')
+    expect(resolveSamplePlaybackUrl('https://api.example.test', packaged, 'local-asset:abc')).toBe('local-asset:abc')
   })
 })

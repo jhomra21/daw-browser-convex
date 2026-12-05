@@ -42,7 +42,7 @@
    "src/components/timeline/create-effects-panel-controller.ts": "34ff61488a21b6390e1d5ebe8f275148f3faae05d0ba9b3831d462e63f0ec5ab",
    "src/lib/portable-browser-playback-controller.ts": "1545ceffcdec1f7da2261134eed894f3f4639e00d942a07a678c74173cb91df8",
    "src/components/effects/Sampler.tsx": "f18ce858f36d99d261795a60e7e058a23cbd2f6cb8d47d0a14adb2c58d79bbff",
-   "src/components/effects/Granular.tsx": "cf35390130a86ba13836370dbc52acea965a590d5c708e247e6e6fa7fcff4c50",
+   "src/components/effects/Granular.tsx": "26644cad7ff6745e285286c4f432f09bf7a6d98c409b20918d784232ec252c51",
    "src/lib/when-number.ts": "3e57f1361e8651d60c0be138c61db9577c7179f689b0b47607770536e6eb44e5",
    "tools/acceptance/device-control-cost.browser-runtime.tsx": "a8a9861f9a3786ecb198fb33a0adb2aa620f398c0dda5d8833ed01abc8de0d7d",
    "tools/acceptance/device-control-cost.ts": "ab97ddaff19cee82638c77af7393e6a3ddc914ce4b636de730fee18b57257bd0",

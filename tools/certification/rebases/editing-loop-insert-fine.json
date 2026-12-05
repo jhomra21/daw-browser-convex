@@ -1,0 +1,56 @@
+{
+ "name": "editing-loop-insert-fine",
+ "sequence": 194,
+ "createdAt": "2026-12-05T05:08:10.974Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "66f35cf4d4dbf073cd4048e94b1dd21e9aef7682fe8a8ab941aa2b9c552049d8",
+   "to": "4eabe54d43b247ea4816cbd8a81ad4b2399301e5ea7e82026ec035a97af0b7e4"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-i6-desktop",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 451,
+   "new": 453
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "875560826848d462e6a8d98122d5bafa5d59bed9",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "25959e05045496d2dc84ebf3c7c81739503c1a0d15d6f05d83db35ff8c2ea35e",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "25959e05045496d2dc84ebf3c7c81739503c1a0d15d6f05d83db35ff8c2ea35e",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b15-bless/live",
+   "resultSha256": "c53a7483ca9b253eacbeab827d35f1a6df122e0e1c7605a6c20f151ea19fd829",
+   "seconds": 1924.5194545,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

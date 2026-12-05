@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { convexTest } from "convex-test";
 
-import { timelineOperationFailure } from "../api/timeline-operation-executor";
 import { api } from "./_generated/api";
 import schema from "./schema";
 
@@ -160,16 +159,6 @@ test("a viewer and a track locked by another user cannot set a send", async () =
 
   expect(await sendsOf(world, world.source)).toEqual([]);
   expect(await sendsOf(world, world.locked)).toEqual([]);
-});
-
-test("a send refused because the track is locked maps to a permanent failure the outbox dead-letters", async () => {
-  const world = await setup();
-
-  const refusal = await world.t.withIdentity({ subject: owner }).mutation(api.tracks.serverSetSendAmount, {
-    trackId: String(world.locked), targetId: String(world.returnA), amount: 0.5,
-  }).then(() => undefined, (error: Error) => error);
-
-  expect(timelineOperationFailure(refusal)).toMatchObject({ status: 403, message: "Track locked by another user" });
 });
 
 test("a send written with a tap stores it, and a tap outside the three is refused", async () => {

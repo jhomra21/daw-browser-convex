@@ -1,0 +1,194 @@
+import 'fake-indexeddb/auto'
+import { expect, test } from 'bun:test'
+import type { Track } from '@daw-browser/timeline-core/types'
+import { createRoot } from 'solid-js'
+import { convexApi, convexClient } from '~/lib/convex'
+import { createLocalProject } from '~/lib/local-project-db'
+import { createProjectControlClient, type ProjectControlClient } from '~/lib/project-control-client'
+import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
+import { execRedo, execUndo, type Deps } from '~/lib/undo/exec'
+import type { HistoryEntry } from '~/lib/undo/types'
+import { unusedHistoryActions } from '~/test-support/unused-history-actions'
+import { createTimelineRename } from './create-timeline-rename'
+
+type Scenario = {
+  viewer?: boolean
+  lockedBy?: string
+  selectedClipIds?: Array<'intro' | 'verse'>
+  selectedTrackId?: 'keys' | 'drums'
+  focusedLocatorId?: string
+  failCommits?: boolean
+}
+
+const midi = { wave: 'sine' as const, notes: [{ id: 'n', beat: 0, length: 2, pitch: 60, velocity: 1 }] }
+
+const setup = async (scenario: Scenario = {}) => {
+  const project = await createLocalProject(`Rename ${crypto.randomUUID()}`)
+  const repository = createLocalTimelineRepository(project.id)
+  const keys = await repository.createTrack({ name: 'Keys', kind: 'instrument' })
+  const drums = await repository.createTrack({ name: 'Drums', kind: 'instrument' })
+  const intro = await repository.createClip({ trackId: keys.id, startSec: 0, duration: 2, name: 'Intro', midi })
+  const verse = await repository.createClip({ trackId: keys.id, startSec: 4, duration: 2, name: 'Verse', midi })
+  const real = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
+
+  const control: ProjectControlClient = scenario.failCommits
+    ? { ...real, commitV1: async () => { throw new Error('Affected track is locked by another user.') } }
+    : real
+
+  const tracks: Track[] = [
+    { id: keys.id, name: 'Keys', volume: 1, kind: 'instrument', lockedBy: scenario.lockedBy, clips: [intro, verse].map((clip) => ({ id: clip.id, name: clip.name, startSec: clip.startSec, duration: clip.duration, color: 'clip-midi' })) },
+    { id: drums.id, name: 'Drums', volume: 1, kind: 'instrument', clips: [] },
+  ]
+
+  const ids = { keys: keys.id, drums: drums.id, intro: intro.id, verse: verse.id }
+  const history: HistoryEntry[] = []
+  const notices: Array<[string, string]> = []
+  const renamingLocators: Array<string | undefined> = []
+  let refreshes = 0
+
+  const rename = createRoot(() => createTimelineRename({
+    projectId: () => project.id,
+    control: () => control,
+    userId: () => 'user',
+    tracks: () => tracks,
+    canEdit: () => !scenario.viewer,
+    selectedClipIds: () => new Set((scenario.selectedClipIds ?? []).map((name) => ids[name])),
+    selectedTrackId: () => scenario.selectedTrackId ? ids[scenario.selectedTrackId] : '',
+    focusedLocatorId: () => scenario.focusedLocatorId,
+    locators: { setRenamingId: (id) => { renamingLocators.push(id) } },
+    pushHistory: (entry) => { history.push(entry) },
+    notify: (title, message) => { notices.push([title, message]) },
+    refreshLocalTimeline: async () => { refreshes++ },
+  }))
+
+  const names = async () => {
+    const snapshot = await real.snapshotV2()
+
+    return { tracks: snapshot.tracks.map((track) => track.name), clips: snapshot.clips.map((clip) => clip.name).sort() }
+  }
+
+  const deps: Deps = {
+    convexClient,
+    convexApi,
+    getTracks: () => tracks,
+    getHistoryEntries: () => [],
+    projectId: project.id,
+    userId: 'user',
+    persistLocalMix: () => undefined,
+    grantTrackWrite: () => undefined,
+    grantClipWrite: () => undefined,
+    controlClient: real,
+    actions: { ...unusedHistoryActions, refreshLocalTimeline: async () => { refreshes++ } },
+  }
+
+  return { rename, ids, history, notices, renamingLocators, names, deps, refreshes: () => refreshes }
+}
+
+test('Rename resolves one selected clip, then a focused locator, then the selected track, and otherwise does nothing', async () => {
+  const clip = await setup({ selectedClipIds: ['intro'], focusedLocatorId: 'locator-1', selectedTrackId: 'keys' })
+  expect(clip.rename.start()).toBe(true)
+  expect(clip.rename.editing()).toEqual({ kind: 'clip', id: clip.ids.intro })
+
+  const locator = await setup({ focusedLocatorId: 'locator-1', selectedTrackId: 'keys' })
+  expect(locator.rename.start()).toBe(true)
+  expect(locator.renamingLocators).toEqual(['locator-1'])
+  expect(locator.rename.editing()).toBeUndefined()
+
+  const track = await setup({ selectedTrackId: 'drums' })
+  expect(track.rename.start()).toBe(true)
+  expect(track.rename.editing()).toEqual({ kind: 'track', id: track.ids.drums })
+
+  const several = await setup({ selectedClipIds: ['intro', 'verse'] })
+  expect(several.rename.start()).toBe(false)
+  expect(several.rename.editing()).toBeUndefined()
+
+  const nothing = await setup()
+  expect(nothing.rename.start()).toBe(false)
+  expect(nothing.rename.editing()).toBeUndefined()
+})
+
+test('a viewer opens no editor, and a track locked by another user refuses with the notice', async () => {
+  const viewer = await setup({ viewer: true, selectedTrackId: 'keys' })
+  expect(viewer.rename.start()).toBe(true)
+  expect(viewer.rename.editing()).toBeUndefined()
+  expect(viewer.notices).toEqual([])
+
+  const viewerLocator = await setup({ viewer: true, focusedLocatorId: 'locator-1' })
+  expect(viewerLocator.rename.start()).toBe(true)
+  expect(viewerLocator.renamingLocators).toEqual([])
+
+  const locked = await setup({ lockedBy: 'someone-else', selectedTrackId: 'keys' })
+  expect(locked.rename.start()).toBe(true)
+  expect(locked.rename.editing()).toBeUndefined()
+  expect(locked.notices).toEqual([['Rename', 'This track is locked by another collaborator.']])
+
+  const lockedClip = await setup({ lockedBy: 'someone-else', selectedClipIds: ['intro'] })
+  expect(lockedClip.rename.start()).toBe(true)
+  expect(lockedClip.rename.editing()).toBeUndefined()
+  expect(lockedClip.notices.length).toBe(1)
+
+  const own = await setup({ lockedBy: 'user', selectedTrackId: 'keys' })
+  expect(own.rename.start()).toBe(true)
+  expect(own.rename.editing()).toEqual({ kind: 'track', id: own.ids.keys })
+})
+
+test('a track rename persists, closes the editor and records one undoable history entry', async () => {
+  const { rename, ids, history, names, deps, refreshes } = await setup({ selectedTrackId: 'keys' })
+  rename.start()
+
+  expect(await rename.finish({ kind: 'track', id: ids.keys }, '  Lead  ')).toBe(true)
+  expect(rename.editing()).toBeUndefined()
+  expect((await names()).tracks).toEqual(['Lead', 'Drums'])
+  expect(history.map((entry) => entry.type)).toEqual(['name-change'])
+  expect(refreshes()).toBe(1)
+
+  await execUndo(history[0]!, deps)
+  expect((await names()).tracks).toEqual(['Keys', 'Drums'])
+
+  await execRedo(history[0]!, deps)
+  expect((await names()).tracks).toEqual(['Lead', 'Drums'])
+})
+
+test('a clip rename persists and undoes and redoes through history', async () => {
+  const { rename, ids, history, names, deps } = await setup({ selectedClipIds: ['verse'] })
+  rename.start()
+
+  expect(await rename.finish({ kind: 'clip', id: ids.verse }, 'Chorus')).toBe(true)
+  expect((await names()).clips).toEqual(['Chorus', 'Intro'])
+  expect(history.map((entry) => entry.type)).toEqual(['name-change'])
+
+  await execUndo(history[0]!, deps)
+  expect((await names()).clips).toEqual(['Intro', 'Verse'])
+
+  await execRedo(history[0]!, deps)
+  expect((await names()).clips).toEqual(['Chorus', 'Intro'])
+})
+
+test('Escape, an empty name and an unchanged name write nothing and record no history', async () => {
+  const { rename, ids, history, names, refreshes } = await setup({ selectedTrackId: 'keys' })
+  const target = { kind: 'track' as const, id: ids.keys }
+
+  rename.start()
+  expect(await rename.finish(target, undefined)).toBe(false)
+  expect(rename.editing()).toBeUndefined()
+
+  rename.start()
+  expect(await rename.finish(target, '   ')).toBe(false)
+
+  rename.start()
+  expect(await rename.finish(target, ' Keys ')).toBe(false)
+
+  expect(await names()).toEqual({ tracks: ['Keys', 'Drums'], clips: ['Intro', 'Verse'] })
+  expect(history).toEqual([])
+  expect(refreshes()).toBe(0)
+})
+
+test('a refused commit reports the reason and records no history', async () => {
+  const { rename, ids, history, notices, names } = await setup({ failCommits: true, selectedTrackId: 'keys' })
+  rename.start()
+
+  expect(await rename.finish({ kind: 'track', id: ids.keys }, 'Lead')).toBe(false)
+  expect(notices).toEqual([['Rename', 'Affected track is locked by another user.']])
+  expect(history).toEqual([])
+  expect((await names()).tracks).toEqual(['Keys', 'Drums'])
+})

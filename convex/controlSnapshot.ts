@@ -7,6 +7,7 @@ import { requireProjectRow } from "./projectRows";
 import { effectParamsByInstanceId } from "@daw-browser/shared";
 import { currentAutomationRows } from "./automationRowValues";
 import { currentEffectRows } from "./effectRowParams";
+import { listProjectLocators } from "./locators";
 import { listProjectMidiMappings } from "./midiMappings";
 import { frozenTrackFreezeRows, listProjectTrackFreezes } from "./trackFreezes";
 
@@ -17,7 +18,7 @@ const readProjectControlSnapshot = async <Snapshot>(
   projectId: string,
   projectSnapshot: (input: Parameters<typeof projectControlSnapshotV1>[0]) => Snapshot,
 ): Promise<Snapshot> => {
-  const [project, tracks, mixerSettings, clips, automationEnvelopes, effects, sidechainRoutes, assets, assetFolders, midiMappings, trackFreezes] = await Promise.all([
+  const [project, tracks, mixerSettings, clips, automationEnvelopes, effects, sidechainRoutes, assets, assetFolders, midiMappings, trackFreezes, locators] = await Promise.all([
     requireProjectRow(ctx, projectId),
     listProjectTracksWithMixerChannels(ctx, projectId),
     getProjectMixerSettings(ctx, projectId),
@@ -32,6 +33,7 @@ const readProjectControlSnapshot = async <Snapshot>(
       .take(controlLimitsV1.maxAssetFoldersPerSnapshot + 1),
     listProjectMidiMappings(ctx, projectId),
     listProjectTrackFreezes(ctx, projectId),
+    listProjectLocators(ctx, projectId),
   ]);
 
   if (assets.length > controlLimitsV1.maxAssetsPerSnapshot || assetFolders.length > controlLimitsV1.maxAssetFoldersPerSnapshot) {
@@ -49,6 +51,7 @@ const readProjectControlSnapshot = async <Snapshot>(
     assets,
     assetFolders,
     midiMappings,
+    locators,
     trackFreezes: frozenTrackFreezeRows(trackFreezes),
   });
 }

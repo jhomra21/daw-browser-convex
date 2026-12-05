@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   midiClipReadSchema,
   persistedProcessorSnapshotSchema,
+  projectLocatorsSchema,
   projectMidiMappingsSchema,
 } from '@daw-browser/shared'
 import { snapshotTrackFreezeSchema } from './track-freezes'
@@ -216,6 +217,7 @@ export const projectSnapshotSchemaV2 = projectSnapshotSchemaV1.extend({
   assets: z.array(assetSnapshotSchemaV2).max(controlLimitsV1.maxAssetsPerSnapshot),
   midiMappings: projectMidiMappingsSchema.default([]),
   trackFreezes: z.array(snapshotTrackFreezeSchema).default([]),
+  locators: projectLocatorsSchema.default([]),
 }).strict()
 
 export const canonicalProjectSnapshotSchema = projectSnapshotSchemaV2
@@ -223,7 +225,7 @@ export const canonicalProjectSnapshotSchema = projectSnapshotSchemaV2
 export const projectCanonicalProjectSnapshotV1 = (
   snapshot: ProjectSnapshotV2,
 ): ProjectSnapshotV1 => {
-  const { midiMappings: _midiMappings, trackFreezes: _trackFreezes, ...snapshotV1 } = snapshot
+  const { midiMappings: _midiMappings, trackFreezes: _trackFreezes, locators: _locators, ...snapshotV1 } = snapshot
 
   return projectSnapshotSchemaV1.parse({
     ...snapshotV1,

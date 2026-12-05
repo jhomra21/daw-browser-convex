@@ -199,6 +199,11 @@ const actionTrackIds = (
       break;
     }
 
+    case "locator.add":
+    case "locator.update":
+    case "locator.restore":
+    case "locator.remove":
+      break;
     case "sidechain.set":
       addTrack(trackIds, action.source);
       addTrack(trackIds, action.target);

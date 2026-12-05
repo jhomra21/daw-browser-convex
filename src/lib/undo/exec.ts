@@ -30,6 +30,7 @@ import {
 import { planStructuralOps, planStructuralTransition, structuralOpsOfKind } from './project-track-structure'
 import { flushSharedOutboxOperation } from '~/lib/shared-outbox'
 import { readQueuedClipDeletionRecoveryIds } from '~/lib/shared-outbox-history'
+import { applyLocatorEntry } from './locator-entry'
 import { applyMidiMappingEntry } from './midi-mapping-entry'
 import { applyTrackBounceCloudEntry, applyTrackFlattenCloudEntry, applyTrackFlattenEntry } from './track-flatten-entry'
 import { applyTrackFreezeEntry } from './track-freeze-entry'
@@ -951,6 +952,7 @@ const HISTORY_ENTRIES: HistoryEntryDefinitions = {
   'effect-params': { apply: applyEffectParamsEntry },
   'automation-envelope-change': { apply: applyAutomationEnvelopeEntry },
   'midi-mapping-change': { apply: applyMidiMappingEntry },
+  'locator-change': { apply: applyLocatorEntry },
   'track-flatten': { apply: applyTrackFlattenEntry },
   'track-bounce': { apply: applyTrackFlattenEntry },
   'track-bounce-cloud': { apply: (entry, deps, direction) => applyTrackBounceCloudEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },

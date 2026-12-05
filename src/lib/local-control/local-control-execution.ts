@@ -7,7 +7,8 @@ import {
   type RecoveryPayload,
 } from '@daw-browser/control'
 import { guardFrozenControlCommit } from '~/lib/freeze/local-control-freeze-guard'
-import { TRACK_FREEZE_ROW_KIND } from '~/lib/local-project-rows'
+import { LOCATOR_ROW_KIND, TRACK_FREEZE_ROW_KIND } from '~/lib/local-project-rows'
+import { captureLocalLocatorRecovery } from './local-control-locators'
 import { assertLocalTrackFreezes, captureLocalTrackFreezeRecovery } from './local-control-track-freezes'
 import {
   planControlRequestV1,
@@ -417,6 +418,7 @@ const canonicalEntityKeys = (snapshot: ControlPlanV1['snapshot']) => new Set([
     item.effectInstanceId,
   )}`),
   ...snapshot.trackFreezes.map((item) => `${TRACK_FREEZE_ROW_KIND}:${item.trackId}`),
+  ...snapshot.locators.map((item) => `${LOCATOR_ROW_KIND}:${item.id}`),
 ])
 
 const externalProcessorSnapshot = (processor: ExternalProcessor, id: string): ControlPlanV1['snapshot']['processors'][number] => ({
@@ -580,10 +582,10 @@ export const executeLocalControlRequestInTransactionV1 = (
       }
     }
 
-    const freezePayload = entry.changed ? captureLocalTrackFreezeRecovery(action, current) : undefined
+    const recordPayload = entry.changed ? captureLocalTrackFreezeRecovery(action, current) ?? captureLocalLocatorRecovery(action, current) : undefined
 
-    if (entry.changed && (freezePayload || isRecoverableAction(action))) {
-      const payload = freezePayload ?? captureLocalRecoveryPayload({
+    if (entry.changed && (recordPayload || isRecoverableAction(action))) {
+      const payload = recordPayload ?? captureLocalRecoveryPayload({
         projectId: request.projectId,
         actorSubject,
         action,

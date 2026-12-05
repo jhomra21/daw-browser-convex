@@ -57,7 +57,7 @@ const interpolationAtBoundary = (
 }
 
 export const buildTimelineRangeDeletePatchV1 = (
-  snapshot: Omit<ProjectSnapshotV2, 'version' | 'midiMappings' | 'trackFreezes'>,
+  snapshot: Omit<ProjectSnapshotV2, 'version' | 'midiMappings' | 'trackFreezes' | 'locators'>,
   trackIds: readonly string[],
   startSec: number,
   rangeEndSec: number,

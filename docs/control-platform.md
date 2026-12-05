@@ -44,6 +44,13 @@ desktop Edit MIDI Map menu. A mapped move overrides automation until Re-enable
 Automation and saves once the move settles, without adding an undo entry.
 Mappings respond to hardware MIDI input only; recorded controller data in clips does not drive mapped parameters.
 
+Project locators are durable project state. The action catalog includes `locator.add`, `locator.update`,
+`locator.remove` and `locator.restore` (history replay only); V2 snapshots expose them in `locators`, ordered by time and
+then ID, and V1 snapshots do not. A locator is `{ id, timeSec, name? }`. Locators only move the playhead: they do not
+launch and have no quantization. None of the actions needs approval, all are idempotent by key, and `locator.remove`
+captures a recovery. Cloud rows live in the `locators` table (also written by the `locators.add/update/remove` mutations,
+which need an owner or editor) and local ones are `locator` entity rows, so backups and archives carry them.
+
 Track freezes are durable project state too. `track.freeze.set` stores the audio a
 client rendered for a track, referencing freeze-kind assets already uploaded to the
 project, and `track.freeze.clear` removes the record. Preview checks the track,

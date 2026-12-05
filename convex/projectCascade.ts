@@ -37,6 +37,7 @@ const projectRowDeleters = {
   sidechainRoutes: (ctx, projectId) => deleteRows(ctx, ctx.db.query("sidechainRoutes").withIndex("by_room", (q) => q.eq("projectId", projectId)).collect()),
   trackFreezes: (ctx, projectId) => deleteRows(ctx, ctx.db.query("trackFreezes").withIndex("by_room", (q) => q.eq("projectId", projectId)).collect()),
   midiMappings: (ctx, projectId) => deleteRows(ctx, ctx.db.query("midiMappings").withIndex("by_project", (q) => q.eq("projectId", projectId)).collect()),
+  locators: (ctx, projectId) => deleteRows(ctx, ctx.db.query("locators").withIndex("by_project", (q) => q.eq("projectId", projectId)).collect()),
   controlCommits: (ctx, projectId) => deleteRows(ctx, ctx.db.query("controlCommits").withIndex("by_project_createdAt", (q) => q.eq("projectId", projectId)).collect()),
   controlApprovals: (ctx, projectId) => deleteRows(ctx, ctx.db.query("controlApprovals").withIndex("by_project", (q) => q.eq("projectId", projectId)).collect()),
   controlRecoveries: (ctx, projectId) => deleteRows(ctx, ctx.db.query("controlRecoveries").withIndex("by_project_createdAt", (q) => q.eq("projectId", projectId)).collect()),

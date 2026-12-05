@@ -129,7 +129,7 @@ test("locator control actions preview without writing, commit, and share rows wi
 
   const preview = await world.user.query(api.control.previewV1, { request: { version: "v1", projectId, actions: [add] } });
   expect(preview.applied).toBe(true);
-  expect(preview.approval.required).toBe(false);
+  expect(preview.approval?.required).toBe(false);
   expect(await rows(world)).toEqual([]);
 
   const added = await commit(world, [add]);

@@ -540,6 +540,18 @@
       }
     },
     {
+      "type": "locator-change",
+      "projectId": "project:history-format",
+      "data": {
+        "before": null,
+        "after": {
+          "id": "locator-1",
+          "timeSec": 8,
+          "name": "Verse"
+        }
+      }
+    },
+    {
       "type": "track-freeze-change",
       "projectId": "project:history-format",
       "data": {
@@ -1058,6 +1070,18 @@
           "clipsFingerprintAtFreeze": "clips",
           "vst3": [],
           "createdAt": 1
+        }
+      }
+    },
+    {
+      "type": "locator-change",
+      "projectId": "project:history-format",
+      "data": {
+        "before": null,
+        "after": {
+          "id": "locator-1",
+          "timeSec": 8,
+          "name": "Verse"
         }
       }
     },

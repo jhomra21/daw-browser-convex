@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { ProjectSnapshotV2 } from '@daw-browser/control'
 import { buildTimelineRangeDeletePatchV1 } from './timeline-range-delete'
 
-type Snapshot = Omit<ProjectSnapshotV2, 'version' | 'midiMappings' | 'trackFreezes'>
+type Snapshot = Omit<ProjectSnapshotV2, 'version' | 'midiMappings' | 'trackFreezes' | 'locators'>
 
 type Clip = Snapshot['clips'][number]
 

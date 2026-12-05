@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_PROJECT_MIDI_MAPPINGS } from '@daw-browser/shared'
+import { MAX_PROJECT_LOCATORS, MAX_PROJECT_MIDI_MAPPINGS } from '@daw-browser/shared'
 import { recoveryLimitsV1 } from './recovery-limits'
 import { executionTargetSchemaV1 } from './primitives'
 
@@ -35,6 +35,7 @@ export const controlLimitsV2 = {
   maxMidiEventsPerArray: 500,
   maxMidiMappingsPerClip: 64,
   maxProjectMidiMappings: MAX_PROJECT_MIDI_MAPPINGS,
+  maxProjectLocators: MAX_PROJECT_LOCATORS,
 }
 
 export const controlCapabilitiesSchemaV1 = z.object({
@@ -84,6 +85,7 @@ export const controlCapabilitiesSchemaV2 = controlCapabilitiesSchemaV1.extend({
     maxMidiEventsPerArray: z.number().int().positive(),
     maxMidiMappingsPerClip: z.number().int().positive(),
     maxProjectMidiMappings: z.number().int().positive(),
+    maxProjectLocators: z.number().int().positive(),
   }).strict(),
 }).strict()
 
@@ -109,6 +111,7 @@ export const controlCapabilitiesV1 = {
     'asset.delete', 'recovery.restore',
     'midi.mapping.add', 'midi.mapping.update', 'midi.mapping.restore', 'midi.mapping.remove',
     'track.freeze.set', 'track.freeze.clear',
+    'locator.add', 'locator.update', 'locator.restore', 'locator.remove',
   ],
   approvals: {
     requiredForDestructiveActions: true,
@@ -119,7 +122,7 @@ export const controlCapabilitiesV1 = {
     supportedKinds: [
       'clip.delete', 'effect.remove', 'instrument.remove', 'arpeggiator.remove',
       'automation.delete', 'sidechain.remove', 'asset.delete', 'track.delete', 'track.ungroup',
-      'timeline.range.delete', 'track.freeze.set', 'track.freeze.clear',
+      'timeline.range.delete', 'track.freeze.set', 'track.freeze.clear', 'locator.remove',
     ],
     unavailableKinds: [],
     expiresInSeconds: 7 * 24 * 60 * 60,

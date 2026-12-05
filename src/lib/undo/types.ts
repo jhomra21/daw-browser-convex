@@ -1,5 +1,5 @@
 import type { AudioSourceKind, AudioSourceMetadata } from '~/lib/audio-source'
-import type { ArpeggiatorParams, AudioEffectKind, AudioEffectParamsByKind, AutomationEnvelope, ProjectMidiMapping, SynthParams, TrackInstrumentParams } from '@daw-browser/shared'
+import type { ArpeggiatorParams, AudioEffectKind, AudioEffectParamsByKind, AutomationEnvelope, ProjectLocator, ProjectMidiMapping, SynthParams, TrackInstrumentParams } from '@daw-browser/shared'
 import type { AudioWarp, Track, TrackChannelRole, TrackKind, TrackSend } from '@daw-browser/timeline-core/types'
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
@@ -163,6 +163,12 @@ export type AutomationEnvelopeHistoryEntry = {
     before: AutomationEnvelope | null
     after: AutomationEnvelope | null
   }
+}
+
+export type LocatorHistoryEntry = {
+  type: 'locator-change'
+  projectId: string
+  data: { before: ProjectLocator | null; after: ProjectLocator | null }
 }
 
 export type MidiMappingHistoryEntry = {
@@ -461,6 +467,7 @@ export type HistoryEntry =
   | AutomationEnvelopeHistoryEntry
   | EffectParamsHistoryEntry
   | MidiMappingHistoryEntry
+  | LocatorHistoryEntry
   | TrackFreezeHistoryEntry
   | TrackFlattenHistoryEntry
   | TrackFlattenCloudHistoryEntry

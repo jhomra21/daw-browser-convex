@@ -1,6 +1,6 @@
 ---
 name: daw-project-control
-description: Use the DAW model-independent control platform to discover, inspect, edit, approve, commit, recover, or inspect history for cloud or desktop projects. Use for track, clip, mixer, effect, instrument, MIDI mapping, automation, routing, asset-delete, recovery, or external-plugin parameter edits.
+description: Use the DAW model-independent control platform to discover, inspect, edit, approve, commit, recover, or inspect history for cloud or desktop projects. Use for track, clip, mixer, effect, instrument, MIDI mapping, locator, automation, routing, asset-delete, recovery, or external-plugin parameter edits.
 ---
 
 # DAW project control
@@ -31,6 +31,9 @@ Follow this workflow:
 
 Create MIDI mappings with `midi.mapping.add`; `midi.mapping.restore` is for history replay
 only and skips the target check.
+
+Create locators with `locator.add`; `locator.restore` is for history replay only. Read them
+from `locators` in the V2 snapshot.
 
 Freeze a track with `track.freeze.set` only after uploading the rendered freeze
 assets; its fingerprints must come from the track as the fresh snapshot shows it,

@@ -371,6 +371,7 @@ export default defineSchema({
       v.literal("timeline.range.delete"),
       v.literal("track.freeze.set"),
       v.literal("track.freeze.clear"),
+      v.literal("locator.remove"),
     ),
     payload: v.string(),
     payloadHash: v.string(),
@@ -432,6 +433,17 @@ export default defineSchema({
   })
     .index("by_project", ["projectId"])
     .index("by_project_mapping", ["projectId", "mappingId"]),
+
+  // Named points in project time. Locators only move the playhead.
+  locators: defineTable({
+    projectId: v.string(),
+    locatorId: v.string(),
+    timeSec: v.number(),
+    name: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_locator", ["projectId", "locatorId"]),
 
   // One row per frozen (or rendering) track. The freeze model lives in packages/timeline-core/src/track-freeze.ts.
   trackFreezes: defineTable({

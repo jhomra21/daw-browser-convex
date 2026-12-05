@@ -41,6 +41,7 @@ const snapshot = {
   assetFolders: [],
   midiMappings: [],
   trackFreezes: [],
+  locators: [],
 } satisfies ControlOutput<'control.snapshot'>
 
 const handlers = {

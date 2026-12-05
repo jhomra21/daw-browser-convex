@@ -1017,7 +1017,7 @@ type RecoveryKind = Extract<ControlActionV1['kind'],
   'track.delete' | 'track.ungroup' | 'clip.delete' | 'effect.remove'
   | 'instrument.remove' | 'arpeggiator.remove' | 'automation.delete'
   | 'sidechain.remove' | 'asset.delete' | 'timeline.range.delete'
-  | 'track.freeze.set' | 'track.freeze.clear'
+  | 'track.freeze.set' | 'track.freeze.clear' | 'locator.remove'
 >
 
 const recoveryKindSchema: z.ZodType<RecoveryKind> = z.enum([
@@ -1033,6 +1033,7 @@ const recoveryKindSchema: z.ZodType<RecoveryKind> = z.enum([
   'timeline.range.delete',
   'track.freeze.set',
   'track.freeze.clear',
+  'locator.remove',
 ])
 
 type RecoveryFixture = {
@@ -1096,6 +1097,11 @@ const recoveryFixtures = {
     action: (ids) => ({ kind: 'track.freeze.clear', track: persisted(ids.audio!) }),
     assertDestroyed: async (_current, ids) => expect(await frozenIds(ids)).toEqual([]),
   },
+  'locator.remove': {
+    prepare: async (ids) => { await executeLocalControlRequestV1({ projectId: ids.projectId!, actions: [{ kind: 'locator.add', locator: { id: 'fixture-locator', timeSec: 4 } }] }) },
+    action: () => ({ kind: 'locator.remove', locatorId: 'fixture-locator' }),
+    assertDestroyed: async (_current, ids) => expect(await (await openLocalProjectDb(ids.projectId!)).getAllFromIndex('entities', 'by-kind', 'locator')).toEqual([]),
+  },
   'track.freeze.set': {
     prepare: freezeAudio,
     action: (ids) => freezeAudioAction(ids, 'freeze-2', 'freeze-asset-2'),
@@ -1116,7 +1122,7 @@ const recoveryPayloadSources = (payload: ReturnType<typeof parseRecoveryPayload>
 
   if (payload.kind === 'asset.delete') return [{ entity: 'asset', sourceId: payload.data.assetId }]
 
-  if (payload.kind === 'track.freeze.set' || payload.kind === 'track.freeze.clear') return []
+  if (payload.kind === 'track.freeze.set' || payload.kind === 'track.freeze.clear' || payload.kind === 'locator.remove') return []
 
   if (payload.kind === 'automation.delete') return [{ entity: 'automation', sourceId: payload.data.automationId }]
 
@@ -1142,9 +1148,9 @@ const recoveryPayloadSources = (payload: ReturnType<typeof parseRecoveryPayload>
   ]
 }
 
-test('exhaustively restores all 12 local recovery kinds with canonical payloads and exact mappings', async () => {
+test('exhaustively restores all 13 local recovery kinds with canonical payloads and exact mappings', async () => {
   expect(Object.keys(recoveryFixtures).sort()).toEqual([...controlCapabilitiesV1.recovery.supportedKinds].sort())
-  expect(Object.keys(recoveryFixtures)).toHaveLength(12)
+  expect(Object.keys(recoveryFixtures)).toHaveLength(13)
 
   for (const supportedKind of controlCapabilitiesV1.recovery.supportedKinds) {
     const kind = recoveryKindSchema.parse(supportedKind)

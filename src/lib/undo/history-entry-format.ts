@@ -6,6 +6,7 @@ import {
   isJsonObject,
   isJsonString,
   normalizeAudioWarp,
+  projectLocatorSchema,
   projectMidiMappingSchema,
   type JsonObject,
   type JsonValue,
@@ -347,6 +348,11 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
   'midi-mapping-change': {
     validate: (data) => (data.before === null || projectMidiMappingSchema.safeParse(data.before).success)
       && (data.after === null || projectMidiMappingSchema.safeParse(data.after).success)
+      && (data.before !== null || data.after !== null),
+  },
+  'locator-change': {
+    validate: (data) => (data.before === null || projectLocatorSchema.safeParse(data.before).success)
+      && (data.after === null || projectLocatorSchema.safeParse(data.after).success)
       && (data.before !== null || data.after !== null),
   },
   'track-flatten-cloud': {

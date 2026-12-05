@@ -2006,6 +2006,10 @@ test("every advertised action has an authenticated preview and commit endpoint f
     { kind: "midi.mapping.update", mapping: { id: "matrix-mapping", source: { kind: "cc" as const, controller: 7 }, target: { kind: "track" as const, track: ref(audio) }, parameterId: "volume", outputMin: 0, outputMax: 0.5 } },
     { kind: "midi.mapping.remove", mappingId: "matrix-mapping" },
     { kind: "midi.mapping.restore", mapping: { id: "matrix-restored", source: { kind: "cc" as const, controller: 8 }, target: { trackId: String(audio), parameterId: "volume" }, outputMin: 0, outputMax: 1 } },
+    { kind: "locator.add", locator: { id: "matrix-locator", timeSec: 4 } },
+    { kind: "locator.update", locator: { id: "matrix-locator", timeSec: 5, name: "Moved" } },
+    { kind: "locator.remove", locatorId: "matrix-locator" },
+    { kind: "locator.restore", locator: { id: "matrix-restored-locator", timeSec: 8 } },
     { kind: "effect.upsert", target: { kind: "track" as const, track: ref(instrument) }, clientRef: "compressor", effectKind: "compressor" },
     {
       kind: "effect.reorder",
@@ -2043,7 +2047,7 @@ test("every advertised action has an authenticated preview and commit endpoint f
     { kind: "asset.delete", asset: { source: "persisted" as const, id: "missing-asset" } },
   ];
 
-  expect(actions).toHaveLength(42);
+  expect(actions).toHaveLength(46);
   expect(actions.map((action) => action.kind).sort()).toEqual(
     // Freeze actions need rendered assets and fingerprints; trackFreezeControl.integration.test.ts drives them end to end.
     controlCapabilitiesV1.actionKinds.filter((kind) => kind !== "recovery.restore" && !kind.startsWith("track.freeze.")).sort(),

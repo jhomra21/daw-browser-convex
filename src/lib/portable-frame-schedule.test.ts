@@ -59,6 +59,14 @@ const input = {
   arpeggiators: new Map(),
 }
 
+test('a MIDI clip on a track without an instrument produces no instrument events', () => {
+  const schedule = compilePortableFrameSchedule(input)
+
+  expect(schedule.events.filter((event) =>
+    event.target.kind === 'instrument' && event.target.trackId === track.id,
+  )).toEqual([])
+})
+
 // Failure modes: callback-end note-offs, seek seeds,
 // overlapping clips, MIDI trim, arp identity, non-integral frames, and loop shifts.
 test('prepared native windows exactly match independent portable compilation', () => {

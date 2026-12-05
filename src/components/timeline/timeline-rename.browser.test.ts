@@ -68,7 +68,12 @@ const exercise = async (browser: Browser, ui: Session) => {
   const results: Record<string, boolean> = {}
   const check = (name: string, ok: boolean) => { results[name] = ok }
   const ids = await ui.ids()
-  const rename = async (selector: string) => { await browser('press', 'Control+r'); return ui.focused(selector) }
+
+  const rename = async (selector: string) => {
+    await browser('press', 'Control+r')
+
+    return ui.focused(selector)
+  }
 
   // Nothing selected: the key stays the browser's.
   await browser('press', 'Control+r')

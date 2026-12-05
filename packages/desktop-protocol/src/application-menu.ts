@@ -23,6 +23,7 @@ export const desktopApplicationMenuCommands = [
   "insert-midi-clip",
   "duplicate",
   "delete",
+  "rename",
   "keyboard-shortcuts",
   "open-assets-browser",
   "open-effects-browser",

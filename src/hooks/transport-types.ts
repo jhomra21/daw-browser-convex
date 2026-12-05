@@ -104,6 +104,7 @@ export type TransportControlsProps = {
     canPasteSelection: boolean;
     canSelectAllClips: boolean;
     onDeleteSelection: () => void;
+    onRename: () => void;
     onDuplicateSelection: () => void;
     onSplitSelection: () => void;
     consolidate: { enabled: boolean; reason: string | undefined; run: () => void };

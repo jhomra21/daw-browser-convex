@@ -2494,6 +2494,9 @@ const Timeline: Component<TimelineProps> = (props) => {
         // Recording settlement already reported any failure before rejecting.
         deleteTimelineSelectionSafely().catch(() => undefined);
       },
+      onRename: () => {
+        rename.start();
+      },
       onDuplicateSelection: () => {
         void duplicateTimelineSelection();
       },

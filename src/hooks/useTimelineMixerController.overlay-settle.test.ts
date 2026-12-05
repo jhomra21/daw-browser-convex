@@ -21,6 +21,9 @@ import { useTimelineMixerController } from './useTimelineMixerController'
 // - a queued mute whose recorded result is access-denied counts as applied      -> queued-access-denied
 // - a queued write's outbox listener outlives the controller or a read error    -> listener-released
 // - a snapshot holding the previewed amount drops a send mid-gesture            -> gesture-holds-overlay
+// - an old refusal clears a field a newer mute/solo write re-asserted            -> refusal-by-version
+// - a write's late queued result follows the outbox after the controller went    -> listener-released
+// - a snapshot that matched during the drag leaves the overlay after the commit  -> gesture-settles-on-commit
 const sourceId = 'source'
 const returnA = 'return-a'
 const returnB = 'return-b'
@@ -43,7 +46,7 @@ const serverState = ({ volume = 0.8, pan = 0, muted = false, sends = [] }: Serve
   serverRouting: new Map([[sourceId, { sends, outputTargetId: undefined }]]),
 })
 
-type Outcome = 'accept' | 'refuse' | 'refuse-held' | 'hold' | 'queue' | 'queue-then-dead-letter'
+type Outcome = 'accept' | 'refuse' | 'refuse-held' | 'hold' | 'hold-then-queue' | 'queue' | 'queue-then-dead-letter'
 
 const open = async (outcome: (kind: string, payload: string) => Outcome = () => 'accept') => {
   const held: Array<() => void> = []
@@ -53,7 +56,9 @@ const open = async (outcome: (kind: string, payload: string) => Outcome = () => 
 
     if (decided === 'refuse') throw new Error('Permanent failure: refused')
 
-    if (decided === 'queue' || decided === 'queue-then-dead-letter') {
+    if (decided === 'hold-then-queue') await new Promise<void>((resolve) => held.push(resolve))
+
+    if (decided === 'queue' || decided === 'queue-then-dead-letter' || decided === 'hold-then-queue') {
       const entry = await enqueueSharedOutboxOperation({
         projectId: input.projectId,
         userId: input.userId,
@@ -303,6 +308,56 @@ test('a send previewed mid-gesture stays over a snapshot that holds its amount, 
     world.controller.updateTrackSendAmount(sourceId, returnA, 0.5)
     await world.written()
     world.snapshot({ sends: [{ targetId: returnA, amount: 0.5 }] })
+    expect(world.controller.pendingSharedTrackRouting().has(sourceId)).toBe(false)
+  } finally {
+    world.close()
+  }
+})
+
+test('an old refused mute write does not clear the mute a newer solo write carries again', async () => {
+  let calls = 0
+  const world = await open(() => (++calls === 1 ? 'refuse-held' : 'accept'))
+
+  try {
+    world.controller.handleToggleTrackMute(sourceId)
+    await world.written()
+    world.controller.handleToggleTrackSolo(sourceId)
+    await world.written()
+    world.release()
+    await Bun.sleep(20)
+    expect(world.controller.pendingSharedTrackMix().get(sourceId)).toEqual({ muted: true, soloed: true })
+  } finally {
+    world.release()
+    world.close()
+  }
+})
+
+test('a write result that is queued after the controller is disposed is not followed', async () => {
+  const subscribed = spyOn(settlements, 'subscribeToSharedOutboxSettlements').mockImplementation(() => () => undefined)
+  const world = await open(() => 'hold-then-queue')
+
+  try {
+    world.controller.setTrackVolume(sourceId, 0.5)
+    await world.written()
+    world.close()
+    world.release()
+    await Bun.sleep(50)
+    expect(subscribed.mock.calls.length).toBe(0)
+  } finally {
+    world.close()
+    subscribed.mockRestore()
+  }
+})
+
+test('a send whose amount a snapshot held during the drag settles at the commit, so a later collaborator value shows', async () => {
+  const world = await open()
+
+  try {
+    world.controller.previewTrackSendAmount(sourceId, returnA, 0.5)
+    world.snapshot({ sends: [{ targetId: returnA, amount: 0.5 }] })
+    world.controller.updateTrackSendAmount(sourceId, returnA, 0.5)
+    await world.written()
+    world.snapshot({ sends: [{ targetId: returnA, amount: 0.3 }] })
     expect(world.controller.pendingSharedTrackRouting().has(sourceId)).toBe(false)
   } finally {
     world.close()

@@ -1,5 +1,6 @@
 import '~/index.css'
 import { render } from '@solidjs/web'
+import { flush } from 'solid-js'
 import MixerVolumeSlider from '~/components/timeline/MixerVolumeSlider'
 
 const results: Record<string, boolean> = {}
@@ -35,16 +36,22 @@ const mount = (initial = 1, disabled = false) => {
   }
 }
 
-const key = (slider: HTMLInputElement | null, type: 'keydown' | 'keyup', keyName: string) =>
-  slider?.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, key: keyName }))
+const key = (slider: HTMLInputElement | null, type: 'keydown' | 'keyup', keyName: string) => {
+  const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, key: keyName })
+  slider?.dispatchEvent(event)
+
+  return event.defaultPrevented
+}
 
 {
   const control = mount()
   control.slider?.focus()
 
   for (const character of ['-', '6', '.', '0', 'd', 'B']) key(control.slider, 'keydown', character)
+  flush()
   results['typed-volume-draft-is-visible'] = control.value() === '-6.0dB' && control.commits.length === 0
   key(control.slider, 'keydown', 'Enter')
+  flush()
   results['typed-volume-commits-through-mixer-curve'] = control.commits.length === 1
     && control.commits[0]?.[0] === 0.5
     && control.commits[0]?.[1] === 1
@@ -56,7 +63,9 @@ const key = (slider: HTMLInputElement | null, type: 'keydown' | 'keyup', keyName
   control.slider?.focus()
 
   for (const character of ['9', 'd', 'B']) key(control.slider, 'keydown', character)
+  flush()
   key(control.slider, 'keydown', 'Enter')
+  flush()
   results['typed-volume-clamps-at-six-db'] = control.commits[0]?.[0] === 2
 }
 
@@ -64,6 +73,7 @@ const key = (slider: HTMLInputElement | null, type: 'keydown' | 'keyup', keyName
   const control = mount(1, true)
   control.slider?.focus()
   key(control.slider, 'keydown', '2')
+  flush()
   key(control.slider, 'keydown', 'Enter')
   results['disabled-volume-does-not-type'] = control.commits.length === 0 && control.value() === '0.0'
 }
@@ -72,7 +82,9 @@ const key = (slider: HTMLInputElement | null, type: 'keydown' | 'keyup', keyName
   const control = mount()
   control.slider?.focus()
   key(control.slider, 'keydown', '2')
+  flush()
   key(control.slider, 'keydown', 'Escape')
+  flush()
   results['volume-escape-discards-draft'] = control.commits.length === 0 && control.value() === '0.0'
 }
 

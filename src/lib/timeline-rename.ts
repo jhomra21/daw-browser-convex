@@ -19,7 +19,8 @@ export const resolveTimelineRenameTarget = (input: {
 
   if (input.focusedLocatorId) return { kind: 'locator', id: input.focusedLocatorId }
 
-  if (input.selectedTrackId) return { kind: 'track', id: input.selectedTrackId }
+  // Selecting clips selects their track too, which does not make that track the one to rename.
+  if (input.selectedClipIds.length === 0 && input.selectedTrackId) return { kind: 'track', id: input.selectedTrackId }
 
   return undefined
 }

@@ -35,6 +35,11 @@ const session = (browser: Browser) => {
     read,
     soon,
     mouse,
+    // The header shows a name once the timeline has rebuilt from the stored rows.
+    clickTrack: async (name: string) => {
+      await browser('wait', trackName(name))
+      await browser('click', trackName(name))
+    },
     rightClick: async (selector: string) => mouse(await center(selector), 'right'),
     trackInput,
     clipInput,
@@ -89,7 +94,7 @@ const exercise = async (browser: Browser, ui: Session) => {
   check('locator-rename-undoes', await ui.soon(`window.__renameFixture.truth().then((t) => t.locators.join() === 'Drop')`))
 
   // A selected track: the input replaces its name, pre-filled and selected.
-  await browser('click', ui.trackName('Keys'))
+  await ui.clickTrack('Keys')
   check('selected-track-opens-its-input', await rename(ui.trackInput))
   check('track-input-prevents-default', (await ui.lastKeydown())?.defaultPrevented === true)
   check('track-input-is-prefilled', await ui.value(ui.trackInput) === 'Keys')
@@ -102,7 +107,7 @@ const exercise = async (browser: Browser, ui: Session) => {
   check('track-header-shows-the-new-name', await ui.soon(`!!document.querySelector('button[data-track-name][aria-label$=": Lead"]')`))
 
   // Unchanged names write nothing: the next undo is the rename above.
-  await browser('click', ui.trackName('Lead'))
+  await ui.clickTrack('Lead')
   await rename(ui.trackInput)
   await browser('press', 'Enter')
   check('unchanged-track-name-closes-the-input', await ui.absent(ui.trackInput))
@@ -112,13 +117,13 @@ const exercise = async (browser: Browser, ui: Session) => {
   check('track-redo-restores-the-name', await ui.soon(`window.__renameFixture.truth().then((t) => t.tracks.join() === 'Lead,Drums')`))
 
   // Escape and an empty name keep the old name.
-  await browser('click', ui.trackName('Lead'))
+  await ui.clickTrack('Lead')
   await rename(ui.trackInput)
   await browser('keyboard', 'type', 'Nope')
   await browser('press', 'Escape')
   check('track-escape-closes-the-input', await ui.absent(ui.trackInput))
   check('track-escape-keeps-the-name', (await ui.truth()).tracks.join() === 'Lead,Drums')
-  await browser('click', ui.trackName('Lead'))
+  await ui.clickTrack('Lead')
   await rename(ui.trackInput)
   await browser('press', 'Backspace')
   await browser('press', 'Enter')
@@ -126,7 +131,7 @@ const exercise = async (browser: Browser, ui: Session) => {
   check('track-empty-keeps-the-name', (await ui.truth()).tracks.join() === 'Lead,Drums')
 
   // Keys typed in the input belong to it.
-  await browser('click', ui.trackName('Lead'))
+  await ui.clickTrack('Lead')
   await rename(ui.trackInput)
   const before = (await ui.keydowns()).length
   await browser('keyboard', 'type', 'A B')
@@ -142,10 +147,10 @@ const exercise = async (browser: Browser, ui: Session) => {
   await browser('press', 'Escape')
 
   // Blur commits.
-  await browser('click', ui.trackName('Lead'))
+  await ui.clickTrack('Lead')
   await rename(ui.trackInput)
   await browser('keyboard', 'type', 'Blurred')
-  await browser('click', ui.trackName('Drums'))
+  await ui.clickTrack('Drums')
   check('track-blur-commits', await ui.soon(`window.__renameFixture.truth().then((t) => t.tracks.join() === 'Blurred,Drums')`))
 
   // A selected clip.

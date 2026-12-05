@@ -22,6 +22,7 @@ const spyContext = {
     const start = source.start.bind(source)
     const stop = source.stop.bind(source)
     source.start = () => { log.push(`start:${id}`); start() }
+
     source.stop = () => { log.push(`stop:${id}`); stop() }
 
     return source
@@ -35,7 +36,7 @@ const items: BrowserItem[] = names.map((name) => ({
 }))
 
 const samples = new Map<string, SampleDragReference>(names.map((name) => [
-  `default:${name}`, { url: `https://samples.test/${name}.wav`, name, assetKey: `asset:default:${name}`, sourceKind: 'file' },
+  `default:${name}`, { url: `https://samples.test/${name}.wav`, name, assetKey: `asset:default:${name}`, sourceKind: 'upload' },
 ]))
 
 const sections: BrowserSection[] = [{ id: 'default-samples', label: 'Default', leafCount: items.length, rows: items.map((item) => ({ kind: 'leaf', item })) }]
@@ -70,7 +71,10 @@ const model: TimelineLeftBrowserModel = {
     folderSampleCount: () => 0,
     preview: {
       enabled: previewEnabled,
-      onToggle: () => setPreviewEnabled(!previewEnabled()),
+      onToggle: () => {
+        if (previewEnabled()) preview.stop()
+        setPreviewEnabled(!previewEnabled())
+      },
       onSelect: (itemId, options) => {
         const sample = samples.get(itemId)
 
@@ -89,10 +93,15 @@ const model: TimelineLeftBrowserModel = {
 }
 
 const host = document.createElement('main')
+
 host.style.cssText = 'height:400px;display:flex'
+
 document.body.append(host)
+
 render(() => <TimelineLeftBrowser browser={model} />, host)
+
 flush()
 
 Object.defineProperty(window, '__previewFixture', { value: { log: () => log.join(','), inserts: () => inserts, dragStarts: () => dragStarts } })
+
 Object.defineProperty(window, '__browserFixtureReady', { value: true })

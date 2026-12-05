@@ -45,6 +45,7 @@ describe("normalizeAppPreferences", () => {
       audio: defaultAppPreferences.audio,
       recording: defaultAppPreferences.recording,
       cpuMeter: defaultAppPreferences.cpuMeter,
+      browser: defaultAppPreferences.browser,
       midi: defaultAppPreferences.midi
     })
   })
@@ -71,6 +72,7 @@ describe("normalizeAppPreferences", () => {
       audio: defaultAppPreferences.audio,
       recording: defaultAppPreferences.recording,
       cpuMeter: defaultAppPreferences.cpuMeter,
+      browser: defaultAppPreferences.browser,
       midi: defaultAppPreferences.midi
     })
 
@@ -89,6 +91,7 @@ describe("normalizeAppPreferences", () => {
       audio: defaultAppPreferences.audio,
       recording: defaultAppPreferences.recording,
       cpuMeter: defaultAppPreferences.cpuMeter,
+      browser: defaultAppPreferences.browser,
       midi: defaultAppPreferences.midi
     })
   })

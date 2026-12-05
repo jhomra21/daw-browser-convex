@@ -3,9 +3,10 @@ import type { SampleDragReference } from "~/lib/sample-drag-data"
 import { createBrowserSamplePreview } from "./browser-sample-preview"
 
 class FakeNode {
+  readonly numberOfInputs = 1
   disconnects = 0
-  connectedTo: unknown
-  connect(destination: unknown) { this.connectedTo = destination }
+  connectedTo: FakeNode | undefined
+  connect(destination: FakeNode) { this.connectedTo = destination }
   disconnect() { this.disconnects += 1 }
 }
 
@@ -27,18 +28,22 @@ class FakeGain extends FakeNode {
 const createFakeContext = () => {
   const sources: FakeSource[] = []
   const gains: FakeGain[] = []
-  const destination = { name: "destination" }
+  const destination = new FakeNode()
 
   return {
     sources,
     gains,
     destination,
-    createBufferSource: () => { const source = new FakeSource(); sources.push(source); return source },
-    createGain: () => { const gain = new FakeGain(); gains.push(gain); return gain },
+    createBufferSource: () => { const source = new FakeSource(); sources.push(source);
+
+ return source },
+    createGain: () => { const gain = new FakeGain(); gains.push(gain);
+
+ return gain },
   }
 }
 
-const sample = (name: string): SampleDragReference => ({ url: `https://samples.test/${name}.wav`, name, assetKey: `asset:${name}`, sourceKind: "file" })
+const sample = (name: string): SampleDragReference => ({ url: `https://samples.test/${name}.wav`, name, assetKey: `asset:${name}`, sourceKind: "upload" })
 const buffer = { duration: 2 }
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
 
@@ -50,7 +55,9 @@ const setup = (options: { enabled?: boolean; load?: (sample: SampleDragReference
   const preview = createBrowserSamplePreview({
     enabled: () => enabled,
     context: async () => context,
-    load: options.load ?? (async (target) => { loaded.push(target.assetKey); return buffer }),
+    load: options.load ?? (async (target) => { loaded.push(target.assetKey);
+
+ return buffer }),
   })
 
   return { context, loaded, preview, setEnabled: (next: boolean) => { enabled = next } }
@@ -135,6 +142,7 @@ describe("browser sample preview", () => {
 
     const first = preview.select("kick", sample("kick"))
     const second = preview.select("snare", sample("snare"))
+    await settle()
     releases.get("asset:snare")?.()
     await second
     releases.get("asset:kick")?.()

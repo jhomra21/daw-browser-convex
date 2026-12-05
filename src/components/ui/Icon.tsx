@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { dynamic } from "@solidjs/web";
 import { Show, omit, createUniqueId } from "solid-js";
 
-type IconName = "google" | "solidjs" | "convex" | "file-audio" | "play" | "pause" | "stop" | "metronome" | "repeat" | "grid" | "user" | "log-out" | "log-in" | "house" | "sidebar-open" | "sidebar-closed";
+type IconName = "google" | "solidjs" | "convex" | "file-audio" | "play" | "pause" | "stop" | "metronome" | "repeat" | "grid" | "user" | "log-out" | "log-in" | "house" | "sidebar-open" | "sidebar-closed" | "headphones";
 
 type BaseIconProps = {
   size?: number | string;
@@ -203,6 +203,33 @@ const PauseIcon: Component<BaseIconProps & JSX.SvgSVGAttributes<SVGSVGElement>> 
       {props.title ? <title>{props.title}</title> : null}
       <rect x="14" y="3" width="5" height="18" />
       <rect x="5" y="3" width="5" height="18" />
+    </svg>
+  );
+};
+
+const HeadphonesIcon: Component<BaseIconProps & JSX.SvgSVGAttributes<SVGSVGElement>> = (props) => {
+  const rest = omit(props, "size", "class", "title", "ariaLabel");
+  const s = () => normalizeSize(props.size);
+
+  return (
+    <svg
+      {...rest}
+      width={s()}
+      height={s()}
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
+      class={props.class}
+      role={props.ariaLabel ? "img" : undefined}
+      aria-label={props.ariaLabel}
+      aria-hidden={props.ariaLabel ? undefined : "true"}
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      {props.title ? <title>{props.title}</title> : null}
+      <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
     </svg>
   );
 };
@@ -496,6 +523,7 @@ const registry = {
   house: HouseIcon,
   "sidebar-open": SidebarOpenIcon,
   "sidebar-closed": SidebarClosedIcon,
+  headphones: HeadphonesIcon,
 } satisfies Record<IconName, Component<BaseIconProps & JSX.SvgSVGAttributes<SVGSVGElement>>>;
 
 const Icon: Component<IconProps> = (allProps) => {

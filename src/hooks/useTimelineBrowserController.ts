@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onSettled, untrack, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled, untrack, type Accessor } from "solid-js";
 import { useProjectAssetFolders, useProjectSamples, type ProjectAssetFolder } from "~/hooks/useProjectSamples";
 import type { BrowserFolderRow, BrowserItem, BrowserTreeRow, TimelineLeftBrowserModel, TimelineLeftBrowserState } from "~/lib/timeline-browser/browser-types";
 import type { TimelineDeviceInsertActions } from "~/lib/timeline-device-insert-actions";
@@ -33,6 +33,7 @@ import { autoHealStaleVst3Catalog } from "~/lib/desktop/vst3-catalog-auto-heal";
 import type { TimelineEditIntent } from "./timeline-playback-types";
 import { desktopBridge } from "~/lib/runtime";
 import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
+import { createEngineSamplePreview, type PreviewEngine } from "~/lib/timeline-browser/browser-sample-preview";
 
 type Options = {
   acceptance?: PlaybackAcceptanceObserver;
@@ -57,6 +58,11 @@ type Options = {
   captureStructuralPlaybackIntent?: () => TimelineEditIntent;
   onExternalPluginInserted?: (processor: ExternalProcessor, intent?: TimelineEditIntent) => void | Promise<void>;
   enableNativePlayback?: () => void;
+  samplePreview: {
+    audioEngine: PreviewEngine;
+    enabled: Accessor<boolean>;
+    setEnabled: (enabled: boolean) => void;
+  };
 };
 
 const effectChainItemId = (preset: AudioEffectChainPreset) => `builtin:audio-effect-chain:${preset.id}`;
@@ -516,6 +522,28 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
     }
   };
 
+  const samplePreview = createEngineSamplePreview({
+    audioEngine: options.samplePreview.audioEngine,
+    projectId: options.projectId,
+    enabled: options.samplePreview.enabled,
+  });
+
+  onCleanup(samplePreview.stop);
+
+  const toggleSamplePreview = () => {
+    const enabled = !options.samplePreview.enabled();
+
+    options.samplePreview.setEnabled(enabled);
+
+    if (!enabled) samplePreview.stop();
+  };
+
+  const selectBrowserSample = (itemId: string, selectOptions?: { force: boolean }) => {
+    const sample = browserAssetSampleById().get(itemId);
+
+    if (sample) void samplePreview.select(itemId, sample, selectOptions?.force);
+  };
+
   const startBrowserSampleDrag = (event: DragEvent, itemId: string) => {
     const sample = browserAssetSampleById().get(itemId);
 
@@ -894,6 +922,12 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
       onMoveSampleToFolder: moveSampleToFolder,
       sampleFolderId: (itemId: string) => browserAssetItemById().get(itemId)?.folderId,
       folderSampleCount: (folderId: string) => folderSampleCountById().get(folderId) ?? 0,
+      preview: {
+        enabled: options.samplePreview.enabled,
+        onToggle: toggleSamplePreview,
+        onSelect: selectBrowserSample,
+        stop: samplePreview.stop,
+      },
     },
     devices: {
       effectSections: browserEffectSections,

@@ -88,6 +88,10 @@ type AppPreferencesContextValue = {
     selectedInputIds: () => readonly string[]
     setSelectedInputIds: (ids: string[]) => void
   }
+  browser: {
+    preview: () => boolean
+    setPreview: (enabled: boolean) => void
+  }
 }
 
 const AppPreferencesContext = createContext<AppPreferencesContextValue | null>(null)
@@ -305,6 +309,10 @@ export const AppPreferencesProvider: ParentComponent<AppPreferencesProviderProps
           selectedInputIds: () => preferences.midi.selectedInputIds,
           setSelectedInputIds: (ids) =>
             setPreferences((draft) => { draft.midi.selectedInputIds = ids })
+        },
+        browser: {
+          preview: () => preferences.browser.preview,
+          setPreview: (enabled) => setPreferences((draft) => { draft.browser.preview = enabled })
         }
       }}
     >

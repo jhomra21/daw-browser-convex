@@ -77,6 +77,10 @@ export type AppPreferences = {
   midi: {
     selectedInputIds: string[]
   }
+  /** The browser's Preview toggle: selecting a sample auditions it. */
+  browser: {
+    preview: boolean
+  }
 }
 
 
@@ -124,6 +128,9 @@ export const defaultAppPreferences: AppPreferences = {
   },
   midi: {
     selectedInputIds: []
+  },
+  browser: {
+    preview: true
   }
 }
 
@@ -260,6 +267,7 @@ export const normalizeAppPreferences = (value: JsonValue): AppPreferences => {
   const recording = version.recording && isJsonObject(value.recording) ? value.recording : {}
   const midi = version.midi && isJsonObject(value.midi) ? value.midi : {}
   const cpuMeter = isJsonObject(value.cpuMeter) ? value.cpuMeter : {}
+  const browser = isJsonObject(value.browser) ? value.browser : {}
 
   return {
     version: APP_PREFERENCES_VERSION,
@@ -323,6 +331,9 @@ export const normalizeAppPreferences = (value: JsonValue): AppPreferences => {
     },
     midi: {
       selectedInputIds: normalizeMidiSelectedInputIds(midi.selectedInputIds)
+    },
+    browser: {
+      preview: parseBoolean(browser.preview, defaultAppPreferences.browser.preview)
     }
   }
 }

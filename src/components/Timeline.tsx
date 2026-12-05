@@ -2226,6 +2226,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     effectsChainElement: () => effectsChainElement,
     currentEffectsTargetId: () => selection.selectedFXTarget(),
     enableNativePlayback: () => appPreferences.audio.setNativePlaybackEnabled(true),
+    samplePreview: { audioEngine, enabled: appPreferences.browser.preview, setEnabled: appPreferences.browser.setPreview },
     handleInsertSample,
     onDeviceDrop: handleBrowserDeviceDrop,
     captureStructuralPlaybackIntent,

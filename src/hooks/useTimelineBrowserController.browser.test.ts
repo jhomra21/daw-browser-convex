@@ -172,6 +172,7 @@ window.browserFixture = {
         scrollElement: () => undefined,
         effectsChainElement: () => undefined,
         currentEffectsTargetId: () => 'master',
+        samplePreview: { audioEngine: {}, enabled: () => true, setEnabled: () => {} },
         handleInsertSample: () => {},
         onDeviceDrop: () => {},
         onExternalPluginInsertionResult: (title, message) => {

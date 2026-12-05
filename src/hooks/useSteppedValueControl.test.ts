@@ -103,36 +103,46 @@ const pointerEvent = (clientY: number, shiftKey = false, pointerId = 1) => ({
 
 describe('useSteppedValueControl pointer lifecycle', () => {
   test('uses fine keyboard steps and commits typed values without step quantization', () => {
-    createRoot((dispose) => {
-      const values: number[] = []
-      const control = useSteppedValueControl({
-        value: () => 0.3,
-        min: () => 0,
-        max: () => 1,
-        step: () => 0.1,
-        disabled: () => false,
-        onValueChange: (value) => values.push(value),
-        valueFromDrag: ({ startValue }) => startValue,
-      })
-      const keyEvent = {
-        key: 'ArrowUp',
-        shiftKey: true,
-        metaKey: false,
-        ctrlKey: false,
-        altKey: false,
-        repeat: false,
-        preventDefault: () => undefined,
-        stopPropagation: () => undefined,
-      }
-
-      control.handleKeyDown(keyEvent)
-      control.handleKeyUp(keyEvent)
-      control.commitTypedValue(0.37)
-      control.commitTypedValue(2)
-
-      expect(values).toEqual([0.31, 0.37, 1])
-      dispose()
+    const capturedWindow = new CapturedPointerWindow()
+    const restoreGlobals = installGlobals({
+      window: capturedWindow,
+      document: { body: { classList: { add: () => undefined, remove: () => undefined } } },
     })
+
+    try {
+      createRoot((dispose) => {
+        const values: number[] = []
+        const control = useSteppedValueControl({
+          value: () => 0.3,
+          min: () => 0,
+          max: () => 1,
+          step: () => 0.1,
+          disabled: () => false,
+          onValueChange: (value) => values.push(value),
+          valueFromDrag: ({ startValue }) => startValue,
+        })
+        const keyEvent = {
+          key: 'ArrowUp',
+          shiftKey: true,
+          metaKey: false,
+          ctrlKey: false,
+          altKey: false,
+          repeat: false,
+          preventDefault: () => undefined,
+          stopPropagation: () => undefined,
+        }
+
+        control.handleKeyDown(keyEvent)
+        control.handleKeyUp(keyEvent)
+        control.commitTypedValue(0.37)
+        control.commitTypedValue(2)
+
+        expect(values).toEqual([0.31, 0.37, 1])
+        dispose()
+      })
+    } finally {
+      restoreGlobals()
+    }
   })
 
   test('ignores a second pointer-down and keeps the original pointer in control', () => {

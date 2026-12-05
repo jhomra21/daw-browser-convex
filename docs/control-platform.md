@@ -56,7 +56,8 @@ are idempotent by key and capture a recovery. V2 snapshots expose frozen tracks 
 `track.mix.set` accepts optional linear volume (`0..2`), stereo pan (`-1..1`),
 mute, and solo fields. V2 snapshots expose pan on each track, defaulting to
 `0` when older project data has no stored pan. The V1 mutation and snapshot
-contracts remain compatible.
+contracts remain compatible. A track's `pan` automation lane (`-1..1`, default `0`) drives the core's
+constant-power mixer pan, like `volume`; the master has no pan. Pan and its lane stay live on frozen tracks.
 
 ## Project control and desktop runtime are different APIs
 

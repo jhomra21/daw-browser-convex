@@ -1,4 +1,4 @@
-import { getAutomationParameterDescriptor, type AutomationEnvelope } from '@daw-browser/shared'
+import { getAutomationParameterDescriptor, mixerCoreParameterId, type AutomationEnvelope } from '@daw-browser/shared'
 import { getAutomationEnvelopeSchedulePlan } from './automation'
 import {
   instrumentLaneOwner,
@@ -27,13 +27,13 @@ export const portableParameterTarget = (envelope: AutomationEnvelope): PortableP
       scope: 'track',
       trackId: envelope.target.trackId,
       effectInstanceId: envelope.target.effectInstanceId,
-      parameterId: envelope.parameterId === 'volume' ? 'mixer.gain' : envelope.parameterId,
+      parameterId: mixerCoreParameterId(envelope.parameterId) ?? envelope.parameterId,
     }
     : {
       kind: 'parameter',
       scope: 'master',
       effectInstanceId: envelope.target.effectInstanceId,
-      parameterId: envelope.parameterId === 'volume' ? 'mixer.gain' : envelope.parameterId,
+      parameterId: mixerCoreParameterId(envelope.parameterId) ?? envelope.parameterId,
     }
 )
 

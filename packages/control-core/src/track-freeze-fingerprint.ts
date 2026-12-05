@@ -1,5 +1,5 @@
 import { canonicalJson, hashRecoveryPayloadSyncV1 } from '@daw-browser/control'
-import type { AutomationEnvelope } from '@daw-browser/shared'
+import { isMixerAutomationParameter, type AutomationEnvelope } from '@daw-browser/shared'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
 
@@ -31,15 +31,15 @@ const byText = <Entry>(key: (entry: Entry) => string) => (left: Entry, right: En
 
 /**
  * What a freeze bakes in and a clip edit cannot change: devices, device automation, sidechain sources,
- * instrument sample hashes, VST3 identity and state, and render settings. Mixer fields (volume, mute, solo,
- * sends, output), volume automation, clips, tempo and time signature are not inputs.
+ * instrument sample hashes, VST3 identity and state, and render settings. Mixer fields (volume, pan, mute, solo,
+ * sends, output), volume and pan automation, clips, tempo and time signature are not inputs.
  */
 export const lockedInputsFingerprint = (input: LockedInputsFingerprintInput): string => hashJson({
   trackKind: input.track.kind,
   devices: input.devices,
   deviceAutomation: input.automationEnvelopes
     .filter((envelope) => (
-      envelope.target.kind === 'track' && envelope.target.trackId === input.track.id && envelope.parameterId !== 'volume'
+      envelope.target.kind === 'track' && envelope.target.trackId === input.track.id && !isMixerAutomationParameter(envelope.parameterId)
     ))
     .map((envelope) => ({
       targetKey: envelope.targetKey,

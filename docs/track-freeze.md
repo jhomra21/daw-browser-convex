@@ -19,7 +19,7 @@ A command that cannot run is disabled and the menu says why. The shortcut report
 
 ## Freeze
 
-Freeze renders the track's own sound after its instrument and effects and before the mixer. Volume, mute, solo, sends, output routing, group membership and volume automation stay live and are not in the file. Device automation is baked into the file. The project has no pan control, so there is no pan to leave out.
+Freeze renders the track's own sound after its instrument and effects and before the mixer. Volume, pan, mute, solo, sends, output routing, group membership, and volume and pan automation stay live and are not in the file. Device automation is baked into the file. The freeze render plays the track at pan centre, like volume 1, so a pan change never makes the file stale.
 
 - **Render.** One-track mixdown through the export renderer: 48 kHz, stereo, 32-bit float WAV, no normalisation. The tail after the last clip runs until the sound falls below -60 dBFS for 1 s, and at most 10 s.
 - **Files.** Clips that are no more than 10 s apart share one file. A track with more than 64 such groups merges its closest groups, so a freeze holds at most 64 files.
@@ -56,7 +56,7 @@ Live lets you edit clips on a frozen track but not devices or clip settings. So 
 | Move, trim, delete clips; move a clip off the track | Devices, instrument, arpeggiator, device automation, sidechain targeting |
 | Split, duplicate, paste copies of the track's own clips (the copy joins the original's frozen window) | Clip gain, fades, warp, MIDI notes, source |
 | Rename, recolour | New, imported, recorded or foreign clips; moving a clip onto the track |
-| Mixer: volume, mute, solo, sends, routing, volume automation | Deleting a freeze file that a freeze uses |
+| Mixer: volume, pan, mute, solo, sends, routing, volume and pan automation | Deleting a freeze file that a freeze uses |
 
 Every writer says it the same way: "This track is frozen. Unfreeze it to change its devices." The local store and the Convex server enforce this, not only the UI. In a cloud project a collaborator's refused edit ends as a dead letter in the outbox and is not retried.
 
@@ -87,7 +87,7 @@ The track header shows one of these:
 | Frozen · needs refreeze (stale) | An input the freeze baked changed. | Keeps playing the old file. |
 | Frozen audio missing | The file cannot be read on this device. | The track is silent, and so are its real clips. |
 
-**Stale** comes from the locked-inputs fingerprint: the instrument, arpeggiator, effects (order, bypass, parameters), device automation, the content hashes of instrument sample files, the VST3 bundle and captured state, and the render settings. It does not change with volume, mute, solo, sends, tempo, time signature or clips. **Edited** comes from the clips fingerprint: clip ids, timing, offsets, gain, fades, warp and MIDI content; names and colours do not count.
+**Stale** comes from the locked-inputs fingerprint: the instrument, arpeggiator, effects (order, bypass, parameters), device automation, the content hashes of instrument sample files, the VST3 bundle and captured state, and the render settings. It does not change with volume, pan, mute, solo, sends, tempo, time signature or clips. **Edited** comes from the clips fingerprint: clip ids, timing, offsets, gain, fades, warp and MIDI content; names and colours do not count.
 
 Missing audio blocks Flatten and Bounce. Unfreeze stays possible when the devices are available.
 
@@ -97,7 +97,7 @@ Flatten requires a frozen track whose status is not stale and whose file is pres
 
 - replaces the clips with the audio clips the frozen track plays now, each tail as a clip of its own, with stretch on;
 - removes the devices, instrument, arpeggiator, device automation, VST3 processors and the sidechain routes into the track;
-- keeps the mixer, volume automation and the sidechain routes the track sources;
+- keeps the mixer, volume and pan automation and the sidechain routes the track sources;
 - turns an instrument track into an audio track;
 - turns the freeze files into ordinary recordings and deletes the freeze record.
 
@@ -105,7 +105,7 @@ It is one history entry. Undo puts back the clips, devices, automation, routes a
 
 ## Bounce Track in Place
 
-Bounce renders the track as Freeze does and flattens it in one step, so the track is never stored as frozen. The track keeps its id, so sends into it, sidechain sources, group membership and volume automation keep working. The name gets " (Bounce)" once. Bouncing a track that is already frozen is a Flatten with that rename. Refusals are the same as for Freeze. In a cloud project one server edit applies the render and the flatten, so collaborators never see a frozen state. Undo restores the devices and clips; redo puts the bounced audio back without rendering again.
+Bounce renders the track as Freeze does and flattens it in one step, so the track is never stored as frozen. The track keeps its id, so sends into it, sidechain sources, group membership, and volume and pan automation keep working. The name gets " (Bounce)" once. Bouncing a track that is already frozen is a Flatten with that rename. Refusals are the same as for Freeze. In a cloud project one server edit applies the render and the flatten, so collaborators never see a frozen state. Undo restores the devices and clips; redo puts the bounced audio back without rendering again.
 
 ## Cloud projects
 

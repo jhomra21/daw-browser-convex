@@ -142,6 +142,7 @@ const cloneTrack = (track: RuntimeTrack): RuntimeTrack => ({
   historyRef: track.historyRef,
   name: track.name,
   volume: track.volume,
+  pan: track.pan,
   clips: track.clips.map(cloneClip),
   muted: track.muted,
   soloed: track.soloed,

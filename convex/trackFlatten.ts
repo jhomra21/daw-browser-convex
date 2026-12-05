@@ -1,3 +1,4 @@
+import { isMixerAutomationParameter } from "@daw-browser/shared";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -91,7 +92,7 @@ export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string
     ctx.db.query("sidechainRoutes").withIndex("by_target", (query) => query.eq("targetTrackId", track._id)).collect(),
   ]);
 
-  const deviceEnvelopes = envelopes.filter((envelope) => envelope.parameterId !== "volume");
+  const deviceEnvelopes = envelopes.filter((envelope) => !isMixerAutomationParameter(envelope.parameterId));
 
   const snapshot: FlattenSnapshot = {
     trackKind: track.kind,

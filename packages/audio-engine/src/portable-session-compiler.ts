@@ -442,10 +442,10 @@ const compileSampledInstrument = (
   }
 }
 
-const mixerState = (id: string, gain: number, muted: boolean): AudioCoreMixerState => ({
+const mixerState = (id: string, gain: number, pan: number, muted: boolean): AudioCoreMixerState => ({
   instanceId: id.split('').reduce((hash, character) => (Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0), 2166136261) || 1,
   gain,
-  pan: 0,
+  pan,
   muted,
   soloed: false,
   parameterTargets: [
@@ -477,7 +477,7 @@ export const compilePortableSessionInput = (input: PortableSessionCompilerInput)
   return {
     portableAssets: [...assets.assets.values()],
     mixers: input.mixer.channels.map((entry) => mixerState(
-      `mixer:${entry.channel.id}`, entry.gain, entry.channel.muted,
+      `mixer:${entry.channel.id}`, entry.gain, entry.channel.pan, entry.channel.muted,
     )),
     synths: Object.entries(input.fx.trackFx ?? {}).flatMap(([trackId, fx]) => {
       const configuration = legacySynthFallback(trackId, fx.instrument, fx.synth)

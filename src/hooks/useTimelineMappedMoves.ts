@@ -28,7 +28,7 @@ export const useTimelineMappedMoves = (options: UseTimelineMappedMovesOptions) =
     },
     show: options.show,
     save: (move) => {
-      if (move.parameter.descriptor.owner === 'mixer') return options.saveVolume(move)
+      if (move.parameter.descriptor.id === 'volume') return options.saveVolume(move)
 
       return options.saveProcessor(move)
     },

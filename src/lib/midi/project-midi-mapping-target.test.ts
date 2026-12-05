@@ -46,3 +46,19 @@ test('an inverted zero-minimum range sweeps from its maximum down to zero', () =
   expect(values[4]).toBe(0)
   expect(values).toEqual([...values].sort((a, b) => b - a))
 })
+
+test('a mapped track pan resolves to the mixer pan parameter and sweeps its bipolar range', () => {
+  const parameter = resolveMappedParameter({ trackId: 'track', parameterId: 'pan' })
+
+  expect(parameter).toMatchObject({ parameterId: 'mixer.pan' })
+
+  if (!parameter) throw new Error('Pan must resolve.')
+
+  const mapping = { outputMin: -1, outputMax: 1 }
+
+  expect([0, 0.5, 1].map((ratio) => sweptValue(mapping, parameter, ratio))).toEqual([-1, 0, 1])
+})
+
+test('pan is not mappable on the master, which has no pan', () => {
+  expect(resolveMappedParameter({ master: true, parameterId: 'pan' })).toBeUndefined()
+})

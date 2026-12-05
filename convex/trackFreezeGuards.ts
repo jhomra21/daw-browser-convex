@@ -1,3 +1,4 @@
+import { isMixerAutomationParameter } from "@daw-browser/shared";
 import { classifyFrozenEdit, frozenEditRefusalMessages, type FrozenEdit } from "@daw-browser/control-core";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter, MutationCtx } from "./_generated/server";
@@ -26,9 +27,9 @@ export const guardFrozenDevices = async (ctx: FreezeReadCtx, trackId: Id<"tracks
   if (freeze) fail("validation", freeze.state === "rendering" ? frozenEditRefusalMessages.rendering : frozenEditRefusalMessages['locked-device']);
 };
 
-/** Mixer-owned automation (volume) stays editable on a frozen track; every other lane belongs to a device. */
+/** Mixer-owned automation (volume, pan) stays editable on a frozen track; every other lane belongs to a device. */
 export const guardFrozenDeviceAutomation = async (ctx: FreezeReadCtx, trackId: Id<"tracks"> | undefined, parameterId: string) => {
-  if (parameterId !== "volume") await guardFrozenDevices(ctx, trackId);
+  if (!isMixerAutomationParameter(parameterId)) await guardFrozenDevices(ctx, trackId);
 };
 
 /** Applies the frozen-edit classifier to a clip edit. Returns the window a new clip must join, when the edit creates one. */

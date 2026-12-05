@@ -99,3 +99,13 @@ test('a value the processor already holds commits nothing', async () => {
 
   expect((await readSettled(control)).revision).toBe(saved.revision)
 })
+
+test('a mapped track pan is saved as the track mix pan, leaving its volume', async () => {
+  const { project, control, trackId } = await localProject()
+  const trackOf = async () => (await control.snapshotV2()).tracks.find((track) => track.id === trackId)
+  const volume = (await trackOf())?.volume
+
+  await saveMappedMove(control, project.id, mapped({ trackId, parameterId: 'pan' }, -0.5))
+
+  expect(await trackOf()).toMatchObject({ pan: -0.5, volume })
+})

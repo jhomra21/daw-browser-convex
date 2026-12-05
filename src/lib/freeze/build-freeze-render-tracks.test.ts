@@ -15,6 +15,7 @@ const fx: ExportFx = {
 const recipe = (sidechainRoutes = [{ sourceTrackId: 't1', targetTrackId: 't2', effectInstanceId: 'fx-a' }]) => buildFreezeRenderTracks({
   track: makeTrack('t1', [makeClip('c1')], {
     volume: 0.2,
+    pan: -1,
     muted: true,
     soloed: true,
     outputTargetId: 'group-1',
@@ -24,6 +25,7 @@ const recipe = (sidechainRoutes = [{ sourceTrackId: 't1', targetTrackId: 't2', e
   fx,
   automationEnvelopes: [
     makeEnvelope('t1', 'volume'),
+    makeEnvelope('t1', 'pan'),
     makeEnvelope('t1', 'utility.gainDb'),
     makeEnvelope('t2', 'utility.gainDb'),
     makeEnvelope(undefined, 'utility.gainDb'),
@@ -37,7 +39,7 @@ describe('freeze render recipe', () => {
     const { tracks } = recipe()
 
     expect(tracks).toHaveLength(1)
-    expect(tracks[0]).toMatchObject({ id: 't1', volume: 1, muted: false, soloed: false, sends: [] })
+    expect(tracks[0]).toMatchObject({ id: 't1', volume: 1, pan: 0, muted: false, soloed: false, sends: [] })
     expect(tracks[0] && 'outputTargetId' in tracks[0]).toBe(false)
     expect(tracks[0] && 'groupId' in tracks[0]).toBe(false)
     expect(tracks[0]?.clips.map((clip) => clip.id)).toEqual(['c1'])
@@ -54,7 +56,7 @@ describe('freeze render recipe', () => {
     expect(Object.keys(recipe().fx.trackFx ?? {})).toEqual(['t1'])
   })
 
-  it('bakes device automation of the target and leaves volume automation live', () => {
+  it('bakes device automation of the target and leaves volume and pan automation live', () => {
     expect(recipe().automationEnvelopes.map((envelope) => envelope.id)).toEqual(['env-t1-utility.gainDb'])
   })
 

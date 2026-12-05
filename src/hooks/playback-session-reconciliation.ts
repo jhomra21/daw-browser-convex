@@ -163,8 +163,8 @@ export const createScheduleReconciliation = (input: ScheduleReconciliationInput)
   // neither changes what plays.
   const readNativePreviewTrackFingerprint = (tracks = loopOptions?.getTracks?.() ?? []) => JSON.stringify({
     bpm: loopOptions?.bpm?.(),
-    tracks: tracks.map(({ id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId, clips }) => ({
-      id, kind, channelRole, groupId, volume, muted, soloed, sends, outputTargetId,
+    tracks: tracks.map(({ id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId, clips }) => ({
+      id, kind, channelRole, groupId, volume, pan, muted, soloed, sends, outputTargetId,
       clips: clips.map((clip) => {
         const buffer = "buffer" in clip && globalThis.AudioBuffer && clip.buffer instanceof AudioBuffer
           ? clip.buffer

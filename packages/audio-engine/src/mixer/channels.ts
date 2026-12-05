@@ -8,6 +8,7 @@ export type MixerChannel = {
   name: string
   role: MixerChannelRole
   volume: number
+  pan: number
   muted: boolean
   soloed: boolean
   sends: TrackSend[]
@@ -31,6 +32,7 @@ function createMixerChannel(track: Track): MixerChannel {
     name: track.name,
     role,
     volume: Number.isFinite(track.volume) ? track.volume : 0.8,
+    pan: Number.isFinite(track.pan) ? Math.min(1, Math.max(-1, track.pan ?? 0)) : 0,
     muted: !!track.muted,
     soloed: !!track.soloed,
     sends: Array.isArray(track.sends) ? track.sends : [],

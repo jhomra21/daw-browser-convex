@@ -96,10 +96,10 @@ const setup = async (options: { frozen?: boolean } = {}) => {
   await user.mutation(api.tracks.serverSetSidechainRoute, { projectId, sourceTrackId: drums, targetTrackId: keys, effectInstanceId: "gate-1" });
   await user.mutation(api.tracks.serverSetSidechainRoute, { projectId, sourceTrackId: keys, targetTrackId: drums, effectInstanceId: "gate-drums" });
 
-  for (const parameterId of ["gate.thresholdDb", "volume"]) {
+  for (const parameterId of ["gate.thresholdDb", "volume", "pan"]) {
     await user.mutation(api.automation.serverSetEnvelope, {
-      projectId, targetKind: "track", trackId: keys, effectInstanceId: parameterId === "volume" ? undefined : "gate-1", parameterId, enabled: true,
-      points: [{ id: "p1", timeSec: 0, value: parameterId === "volume" ? 1 : -30, interpolation: "linear" }], updatedAt: 1,
+      projectId, targetKind: "track", trackId: keys, effectInstanceId: parameterId !== "gate.thresholdDb" ? undefined : "gate-1", parameterId, enabled: true,
+      points: [{ id: "p1", timeSec: 0, value: parameterId === "gate.thresholdDb" ? -30 : 1, interpolation: "linear" }], updatedAt: 1,
     });
   }
 
@@ -207,7 +207,7 @@ test("replaces the clips, removes every device and keeps the mixer, volume autom
   expect(rows.tracks.find((track) => track._id === world.keys)?.kind).toBe("audio");
   expect(rows.effects.filter((row) => row.trackId === world.keys)).toEqual([]);
   expect(rows.effects.filter((row) => row.trackId === world.drums)).toHaveLength(1);
-  expect(rows.automation.filter((row) => row.trackId === world.keys).map((row) => row.parameterId)).toEqual(["volume"]);
+  expect(rows.automation.filter((row) => row.trackId === world.keys).map((row) => row.parameterId).sort()).toEqual(["pan", "volume"]);
   expect(rows.sidechains.map((row) => [row.sourceTrackId, row.targetTrackId])).toEqual([[world.keys, world.drums]]);
   expect(rows.mixers.find((row) => row.trackId === world.keys)).toMatchObject({ volume: 0.6, muted: true });
 

@@ -100,7 +100,7 @@ export const midiMappingDescriptor = (
   if (!descriptor || !descriptor.targetKinds.includes('track')) return undefined
 
   if (target.effectInstanceId === undefined) {
-    return descriptor.owner === 'mixer' && target.parameterId === 'volume' ? descriptor : undefined
+    return descriptor.owner === 'mixer' ? descriptor : undefined
   }
 
   return descriptor.owner !== 'mixer'

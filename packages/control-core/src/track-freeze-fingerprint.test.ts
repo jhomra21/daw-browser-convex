@@ -78,6 +78,8 @@ describe('lockedInputsFingerprint', () => {
 
   const unlocked: [string, (input: LockedInputsFingerprintInput) => LockedInputsFingerprintInput][] = [
     ['volume', (input) => ({ ...input, track: { ...input.track, volume: 0.1 } })],
+    ['pan', (input) => ({ ...input, track: { ...input.track, pan: -0.5 } })],
+    ['pan automation', (input) => ({ ...input, automationEnvelopes: [...input.automationEnvelopes, envelope('t1', 'pan')] })],
     ['mute', (input) => ({ ...input, track: { ...input.track, muted: true } })],
     ['solo', (input) => ({ ...input, track: { ...input.track, soloed: true } })],
     ['sends', (input) => ({ ...input, track: { ...input.track, sends: [{ targetId: 'r1', amount: 0.5 }] } })],

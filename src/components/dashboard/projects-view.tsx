@@ -15,6 +15,7 @@ import CloudMoveBanner from "./cloud-move-banner";
 import CloudMoveDialog from "./cloud-move-dialog";
 import { useSessionQuery } from "~/lib/session";
 import { createCloudProject } from "~/lib/cloud-projects-api";
+import { convexApi, useConvexQuery } from "~/lib/convex";
 import {
   createLocalProject,
   deleteLocalProject,
@@ -44,6 +45,13 @@ type LocalProjectsDashboardViewProps = {
 
 function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
   const session = useSessionQuery();
+
+  const cloudProjects = useConvexQuery(
+    convexApi.projects.listMineDetailed,
+    () => session.data?.user ? ({}) : null,
+    () => ["my-projects", session.data?.user?.id],
+  );
+
   const [busy, setBusy] = createSignal(false);
   const [operationError, setOperationError] = createSignal<string | null>(null);
   const [newProjectDialogOpen, setNewProjectDialogOpen] = createSignal(false);
@@ -214,6 +222,28 @@ function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
           </Loading>
         </Errored>
       </div>
+
+      <Show when={signedIn() && cloudProjects.status === "success"}>
+        <DashboardSection title="Cloud projects">
+          <Show
+            when={cloudProjects.data && cloudProjects.data.length > 0}
+            fallback={<div class="border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No cloud projects yet.</div>}
+          >
+            <For each={cloudProjects.data}>
+              {(project) => (
+                <DashboardRow
+                  label={project.name || project.projectId}
+                  action={
+                    <Button size="sm" variant="ghost" onClick={() => props.onOpenProject(project.projectId)}>
+                      Open
+                    </Button>
+                  }
+                />
+              )}
+            </For>
+          </Show>
+        </DashboardSection>
+      </Show>
 
       <ProjectRenameDialog
         open={Boolean(renamingProject())}
@@ -473,6 +503,7 @@ const projectKind = (menu: DashboardTimelineModel["projectMenu"], projectId: str
 };
 
 export function DashboardProjectsView(props: DashboardProjectsViewProps) {
+  const session = useSessionQuery();
   const [localProjectsReloadToken, setLocalProjectsReloadToken] = createSignal(0);
   const [renamingProject, setRenamingProject] = createSignal<ProjectDialogProject | null>(null);
   const [deletingProject, setDeletingProject] = createSignal<ProjectDialogProject | null>(null);
@@ -621,7 +652,7 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
                   >
                     New project
                   </Button>
-                  <Show when={!model.projectMenu.currentUserId}>
+                  <Show when={!model.projectMenu.currentUserId && !session.isPending}>
                     <p class="mt-2 text-xs text-muted-foreground">Sign in to create a cloud project</p>
                   </Show>
                 </div>

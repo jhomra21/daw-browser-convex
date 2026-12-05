@@ -1,6 +1,7 @@
 import type { MutationCtx } from "./_generated/server";
 import { isProjectOwnership } from "./projectAccess";
 import { requireProjectRow } from "./projectRows";
+import { fail } from "./errors";
 
 type MembershipRemovalResult = {
   status: "removed" | "not-found";
@@ -25,7 +26,7 @@ export async function removeProjectMemberAccessAndTransferEntities(
   if (!projectAccess) return { status: "not-found" };
 
   if (projectAccess.role === "owner") {
-    throw new Error("Project owner access cannot be removed through member access removal.");
+    fail("forbidden", "Project owner access cannot be removed through member access removal.");
   }
 
   const entityRows = targetRows.filter((row) => !isProjectOwnership(row));

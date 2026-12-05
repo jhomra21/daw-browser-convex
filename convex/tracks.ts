@@ -414,7 +414,7 @@ export const createTrackRow = async (
   edit.stamp();
   const color = input.color === undefined ? undefined : normalizeTrackColor(input.color)
 
-  if (input.color !== undefined && !color) throw new Error("Invalid track color.");
+  if (input.color !== undefined && !color) fail("validation", "Invalid track color.");
   const existing = await listProjectTracksWithMixerChannels(ctx, input.projectId);
   const channelRole = sanitizeChannelRole(input.channelRole);
   const creation = canonicalTrackCreation(existing, channelRole, input.index);
@@ -709,18 +709,18 @@ export const setTrackGroupRow = async (
   const channel = await ensureMixerChannelForTrack(ctx, track);
 
   if (channel.channelRole === "return" && groupId) {
-    throw new Error("Return tracks cannot belong to a group.");
+    fail("validation", "Return tracks cannot belong to a group.");
   }
 
   if (groupId) {
     const group = await ctx.db.get(groupId);
 
-    if (!group || group.projectId !== input.projectId) throw new Error("Group track not found.");
+    if (!group || group.projectId !== input.projectId) fail("not-found", "Group track not found.");
     const groupChannel = await ensureMixerChannelForTrack(ctx, group);
 
-    if (groupChannel.channelRole !== "group") throw new Error("Parent track must be a group.");
+    if (groupChannel.channelRole !== "group") fail("validation", "Parent track must be a group.");
 
-    if (await wouldCreateGroupCycle(ctx, input.trackId, groupId)) throw new Error("Track group cycle rejected.");
+    if (await wouldCreateGroupCycle(ctx, input.trackId, groupId)) fail("validation", "Track group cycle rejected.");
   }
 
   if (track.groupId === groupId) return { changed: false, status: "noop" as const };
@@ -891,7 +891,7 @@ export const serverSetPan = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
 
-    if (!normalizedTrackId) throw new Error("Track not found.");
+    if (!normalizedTrackId) fail("not-found", "Track not found.");
     await setTrackPanForUser(ctx, userId, normalizedTrackId, pan);
   },
 });
@@ -909,7 +909,7 @@ export const serverSetVolume = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
 
-    if (!normalizedTrackId) throw new Error("Track not found.");
+    if (!normalizedTrackId) fail("not-found", "Track not found.");
     await setTrackVolumeForUser(ctx, userId, normalizedTrackId, volume);
   },
 });
@@ -1016,7 +1016,7 @@ export const serverSetSendAmount = mutation({
     const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
     const normalizedTargetId = ctx.db.normalizeId("tracks", targetId);
 
-    if (!normalizedTrackId || !normalizedTargetId) throw new Error("Track not found.");
+    if (!normalizedTrackId || !normalizedTargetId) fail("not-found", "Track not found.");
     await setTrackSendAmountForUser(ctx, userId, { trackId: normalizedTrackId, targetId: normalizedTargetId, amount, tap });
   },
 });
@@ -1035,7 +1035,7 @@ export const serverSetRouting = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
 
-    if (!normalizedTrackId) throw new Error("Track not found.");
+    if (!normalizedTrackId) fail("not-found", "Track not found.");
 
     const normalizedOutputTargetId = outputTargetId === null || outputTargetId === undefined
       ? outputTargetId
@@ -1085,7 +1085,7 @@ export const setSidechainRouteRow = async (
     || sourceTrack.projectId !== input.projectId
     || targetTrack.projectId !== input.projectId
   ) {
-    throw new Error("Sidechain source or target track not found.");
+    fail("not-found", "Sidechain source or target track not found.");
   }
 
   const effects = await ctx.db.query("effects").withIndex("by_track", (q: any) => q.eq("trackId", input.targetTrackId)).collect();
@@ -1101,7 +1101,7 @@ export const setSidechainRouteRow = async (
     && effect.instanceId === input.effectInstanceId
   ));
 
-  if (matching.length !== 1) throw new Error("Sidechain target must identify exactly one compressor, gate, or spectral instance.");
+  if (matching.length !== 1) fail("validation", "Sidechain target must identify exactly one compressor, gate, or spectral instance.");
 
   const existing = await ctx.db.query("sidechainRoutes")
     .withIndex("by_room_target_effect", (q: any) => (
@@ -1134,7 +1134,7 @@ export const serverSetSidechainRoute = mutation({
     const sourceTrackId = ctx.db.normalizeId("tracks", input.sourceTrackId);
     const targetTrackId = ctx.db.normalizeId("tracks", input.targetTrackId);
 
-    if (!sourceTrackId || !targetTrackId) throw new Error("Sidechain source or target track not found.");
+    if (!sourceTrackId || !targetTrackId) fail("not-found", "Sidechain source or target track not found.");
 
     const [sourceAccess, targetAccess] = await Promise.all([
       getTrackWriteAccess(ctx, sourceTrackId, userId),
@@ -1147,7 +1147,7 @@ export const serverSetSidechainRoute = mutation({
       || sourceAccess.track.projectId !== input.projectId
       || targetAccess.track.projectId !== input.projectId
     ) {
-      throw new Error("Sidechain source or target track not found.");
+      fail("not-found", "Sidechain source or target track not found.");
     }
 
     await editProject(ctx, input.projectId, () => setSidechainRouteRow(ctx, { ...input, sourceTrackId, targetTrackId }));
@@ -1162,7 +1162,7 @@ export const removeSidechainRouteRow = async (
   const target = await ctx.db.get(input.targetTrackId);
 
   if (!target || target.projectId !== input.projectId) {
-    throw new Error("Sidechain target track does not belong to this project.");
+    fail("not-found", "Sidechain target track does not belong to this project.");
   }
 
   const effects = await ctx.db.query("effects").withIndex("by_track", (q: any) => q.eq("trackId", input.targetTrackId)).collect();
@@ -1177,7 +1177,7 @@ export const removeSidechainRouteRow = async (
     }) === undefined
   ));
 
-  if (eligibleEffects.length !== 1) throw new Error("Sidechain target effect does not belong to this project.");
+  if (eligibleEffects.length !== 1) fail("not-found", "Sidechain target effect does not belong to this project.");
 
   const routes = await ctx.db.query("sidechainRoutes")
     .withIndex("by_room_target_effect", (q: any) => q.eq("projectId", input.projectId).eq("targetTrackId", input.targetTrackId).eq("effectInstanceId", input.effectInstanceId))
@@ -1198,7 +1198,7 @@ export const serverRemoveSidechainRoute = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const targetTrackId = ctx.db.normalizeId("tracks", input.targetTrackId);
 
-    if (!targetTrackId) throw new Error("Sidechain target track not found.");
+    if (!targetTrackId) fail("not-found", "Sidechain target track not found.");
     await requireProjectRole(ctx, input.projectId, userId, ["owner", "editor"]);
     await editProject(ctx, input.projectId, () => removeSidechainRouteRow(ctx, { ...input, targetTrackId }));
   },
@@ -1210,13 +1210,13 @@ export const serverSetGroup = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
 
-    if (!normalizedTrackId) throw new Error("Track not found.");
+    if (!normalizedTrackId) fail("not-found", "Track not found.");
 
     const normalizedGroupId = groupId === null || groupId === undefined
       ? groupId
       : ctx.db.normalizeId("tracks", groupId);
 
-    if (groupId !== null && groupId !== undefined && !normalizedGroupId) throw new Error("Group track not found.");
+    if (groupId !== null && groupId !== undefined && !normalizedGroupId) fail("not-found", "Group track not found.");
     const { track } = await requireTrackOwnerForWrite(ctx, normalizedTrackId, userId);
     await requireTrackNotLockedByOther(ctx, track, userId);
 
@@ -1409,7 +1409,7 @@ export const serverSetCollapsed = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
 
-    if (!normalizedTrackId) throw new Error("Track not found.");
+    if (!normalizedTrackId) fail("not-found", "Track not found.");
     const track = await ctx.db.get(normalizedTrackId);
 
     if (track) await editProject(ctx, track.projectId, async () => (await setTrackCollapsedForUser(ctx, { trackId: normalizedTrackId, userId, collapsed })) ?? { changed: false });
@@ -1423,7 +1423,7 @@ export const serverSetColor = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     const normalizedTrackId = ctx.db.normalizeId("tracks", trackId);
 
-    if (!normalizedTrackId) throw new Error("Track not found.");
+    if (!normalizedTrackId) fail("not-found", "Track not found.");
     const track = await ctx.db.get(normalizedTrackId);
 
     if (track) await editProject(ctx, track.projectId, async () => (await setTrackColorForUser(ctx, { trackId: normalizedTrackId, userId, color })) ?? { changed: false });

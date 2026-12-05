@@ -10,6 +10,7 @@ import { currentEffectRows } from "./effectRowParams";
 import { listProjectLocators } from "./locators";
 import { listProjectMidiMappings } from "./midiMappings";
 import { frozenTrackFreezeRows, listProjectTrackFreezes } from "./trackFreezes";
+import { fail } from "./errors";
 
 type SnapshotContext = { db: DatabaseReader };
 
@@ -37,7 +38,7 @@ const readProjectControlSnapshot = async <Snapshot>(
   ]);
 
   if (assets.length > controlLimitsV1.maxAssetsPerSnapshot || assetFolders.length > controlLimitsV1.maxAssetFoldersPerSnapshot) {
-    throw new Error("Project asset snapshot limit exceeded.");
+    fail("limit-exceeded", "Project asset snapshot limit exceeded.");
   }
 
   return projectSnapshot({

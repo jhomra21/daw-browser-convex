@@ -50,6 +50,7 @@ import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFroz
 import { recoveryRetention } from "./retention";
 import { captureTrackFreezeRecovery, restoreControlTrackFreeze } from "./controlTrackFreezes";
 import { captureLocatorRecovery, setLocatorRow } from "./locators";
+import { fail } from "./errors";
 
 const { lifetimeMs: recoveryLifetimeMs, maxPerProject: maxRecoveriesPerProject, maxPerActorProject: maxRecoveriesPerActorProject } = recoveryRetention;
 
@@ -781,13 +782,17 @@ export const createRecovery = async (
 
 export const loadRecovery = async (
   ctx: RecoveryCtx,
-  input: { projectId: string; id: string },
+  input: { projectId: string; id: string; actionIndex?: number },
 ): Promise<{ row: Doc<"controlRecoveries">; payload: RecoveryPayload }> => {
   const id = ctx.db.normalizeId("controlRecoveries", input.id);
   const row = id ? await ctx.db.get(id) : null;
 
   if (!row || row.projectId !== input.projectId || row.consumedAt !== undefined || row.expiresAt <= Date.now()) {
-    throw new Error("Recovery is unavailable.");
+    if (input.actionIndex !== undefined) {
+      throw new ControlDomainError("not-found", "Recovery is unavailable.", input.actionIndex)
+    }
+
+    fail("not-found", "Recovery is unavailable.");
   }
 
   if (await hashRecoveryPayloadV1(row.payload) !== row.payloadHash) throw new Error("Recovery payload integrity check failed.");
@@ -810,7 +815,7 @@ const requireTrack = async (ctx: RecoveryCtx, projectId: string, trackId: string
 
   if (!row || row.projectId !== projectId) {
     if (actionIndex !== undefined) throw new ControlDomainError("not-found", "Recovery target track is unavailable.", actionIndex);
-    throw new Error("Recovery target track is unavailable.");
+    fail("not-found", "Recovery target track is unavailable.");
   }
 
   return row;

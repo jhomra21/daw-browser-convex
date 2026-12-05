@@ -55,7 +55,7 @@ export const accept = mutation({
       .first();
 
     if (!invite || invite.revokedAt || (invite.expiresAt !== undefined && invite.expiresAt <= Date.now())) {
-      throw new Error("Invite is not available.");
+      fail("not-found", "Invite is not available.");
     }
 
     const existing = await ctx.db
@@ -121,7 +121,7 @@ export const revokeAcceptedAccess = mutation({
     await requireProjectRole(ctx, projectId, userId, ["owner"]);
 
     if (targetUserId === userId) {
-      throw new Error("Project owners cannot revoke themselves.");
+      fail("forbidden", "Project owners cannot revoke themselves.");
     }
 
     const removal = await removeProjectMemberAccessAndTransferEntities(ctx, projectId, targetUserId);

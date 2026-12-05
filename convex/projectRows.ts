@@ -1,6 +1,7 @@
 import type { DatabaseReader, MutationCtx } from "./_generated/server";
 import { DEFAULT_BPM, DEFAULT_LOOP } from "@daw-browser/timeline-core/project-defaults";
 import { hasActiveR2DeleteRows } from "./r2Deletes";
+import { fail } from "./errors";
 
 type ProjectRowReadCtx = { db: DatabaseReader };
 
@@ -35,7 +36,7 @@ export async function requireProjectRow(
 ) {
   const project = await getProjectRow(ctx, projectId);
 
-  if (!project) throw new Error("Project not found.");
+  if (!project) fail("not-found", "Project not found.");
 
   return project;
 }
@@ -83,7 +84,7 @@ export async function ensureOwnedProjectRow(
   const project = await getProjectRow(ctx, projectId);
 
   if (project) {
-    if (project.ownerUserId !== userId) throw new Error("Project already exists.");
+    if (project.ownerUserId !== userId) fail("validation", "Project already exists.");
 
     const ownerships = await ctx.db
       .query("ownerships")
@@ -100,7 +101,7 @@ export async function ensureOwnedProjectRow(
   }
 
   if (await hasActiveR2DeleteRows(ctx, projectId)) {
-    throw new Error("Project storage cleanup is still pending.");
+    fail("validation", "Project storage cleanup is still pending.");
   }
 
   const now = Date.now();

@@ -15,7 +15,7 @@ export const listProjectLocators = async (ctx: { db: DatabaseReader }, projectId
   const rows = await ctx.db.query("locators").withIndex("by_project", (query) => query.eq("projectId", projectId))
     .take(MAX_PROJECT_LOCATORS + 1);
 
-  if (rows.length > MAX_PROJECT_LOCATORS) throw new Error("Project locator limit exceeded.");
+  if (rows.length > MAX_PROJECT_LOCATORS) fail("limit-exceeded", "Project locator limit exceeded.");
 
   return rows.map(toLocator).sort(compareProjectLocators);
 };

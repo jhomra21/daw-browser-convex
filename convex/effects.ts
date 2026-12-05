@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
+import { fail } from "./errors";
 import { z } from "zod";
 import { requireMasterBusWriteAccess, requireProjectAccess } from "./projectAccess";
 import { requireAuthenticatedUserId } from "./identity";
@@ -561,10 +562,10 @@ export const validateAudioEffectInstanceId = (
   instanceId: string,
   type: SharedAudioEffectType,
 ) => {
-  if (!instanceId.trim()) throw new Error('Audio effect instance id must be nonempty.')
+  if (!instanceId.trim()) fail("validation", 'Audio effect instance id must be nonempty.')
 
   if (rows.some((entry) => entry.instanceId === instanceId && entry.type !== type)) {
-    throw new Error('Audio effect instance id must be unique per target.')
+    fail("validation", 'Audio effect instance id must be unique per target.')
   }
 }
 
@@ -1274,7 +1275,7 @@ export const serverRestoreChain = mutation({
     const writtenEffects: Array<{ id: string; kind: AudioEffectKind; params: JsonValue }> = []
 
     for (const effect of audioEffects) {
-      if (!effect.id || instanceIds.has(effect.id)) throw new Error('Audio effect instance IDs must be unique.')
+      if (!effect.id || instanceIds.has(effect.id)) fail("validation", 'Audio effect instance IDs must be unique.')
       instanceIds.add(effect.id)
       const params = writtenEffectParams(effect.kind, effect.params, effect.paramsVersion ?? 1)
 

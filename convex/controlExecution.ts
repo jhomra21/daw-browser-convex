@@ -10,6 +10,7 @@ import {
   normalizeTrackInstrumentParams,
 } from "@daw-browser/shared";
 import { normalizeClipFades } from "@daw-browser/timeline-core/clip-fades";
+import { fail } from "./errors";
 import {
   createMidiClipRow,
   createAudioClipRow,
@@ -70,7 +71,7 @@ type ExecutedActionChange = { changed: boolean; revision?: number }
 const requiredId = (ctx: any, table: string, id: string) => {
   const normalized = ctx.db.normalizeId(table, id)
 
-  if (!normalized) throw new Error(`Invalid ${table} ID.`)
+  if (!normalized) fail("validation", `Invalid ${table} ID.`)
 
   return normalized
 }
@@ -79,7 +80,7 @@ const resolveRef = (ctx: any, table: string, refs: Map<string, unknown>, ref: { 
   if (ref.source === "client") {
     const id = refs.get(ref.clientRef)
 
-    if (!id) throw new Error(`Unknown ${table} client reference.`)
+    if (!id) fail("validation", `Unknown ${table} client reference.`)
 
     return id
   }
@@ -124,7 +125,7 @@ const requireCompleteAsset = async (
     !asset || duration === undefined || sampleRate === undefined || channelCount === undefined
     || (asset.sourceKind !== "upload" && asset.sourceKind !== "url" && asset.sourceKind !== "recording")
   ) {
-    throw new Error("Audio clips require an asset with complete source metadata.")
+    fail("validation", "Audio clips require an asset with complete source metadata.")
   }
 
   return {
@@ -382,7 +383,7 @@ export async function executeControlPlanV1(
         const clipId = resolveRef(ctx, "clips", clipRefs, action.clip)
         const clip = await ctx.db.get(clipId)
 
-        if (!clip?.midi || clip.projectId !== input.projectId) throw new Error("MIDI clip was not found.")
+        if (!clip?.midi || clip.projectId !== input.projectId) fail("not-found", "MIDI clip was not found.")
         result = await setClipLegacyMidiRow(ctx, {
           projectId: input.projectId,
           clipId,
@@ -411,7 +412,7 @@ export async function executeControlPlanV1(
         const clipId = resolveRef(ctx, "clips", clipRefs, action.clip)
         const clip = await ctx.db.get(clipId)
 
-        if (!clip || clip.projectId !== input.projectId) throw new Error("Clip was not found.")
+        if (!clip || clip.projectId !== input.projectId) fail("not-found", "Clip was not found.")
         const nextDuration = action.duration ?? clip.duration
 
         const patch = {
@@ -566,7 +567,7 @@ export async function executeControlPlanV1(
       case "recovery.restore": {
         const recovery = input.recoveries?.get(action.recovery.id)
 
-        if (!recovery) throw new Error("Recovery is unavailable.")
+        if (!recovery) fail("not-found", "Recovery is unavailable.")
 
         const restoredResult = await restoreRecovery(ctx, edit, {
           projectId: input.projectId,
@@ -618,7 +619,7 @@ export async function executeControlPlanV1(
             || target.targetType === "track" && String(existing.trackId) !== String(target.trackId)
             || !existing.instanceId
           )
-        ) throw new Error("Effect does not match the requested target and kind.")
+        ) fail("validation", "Effect does not match the requested target and kind.")
         const instanceId = existing?.instanceId ?? createAudioEffectInstanceId()
 
         const write = target.targetType === "master"
@@ -661,7 +662,7 @@ export async function executeControlPlanV1(
           const effect = await ctx.db.get(effectId)
 
           if (!effect?.instanceId || effect.projectId !== input.projectId || effect.type !== item.kind) {
-            throw new Error("Effect reorder includes an incompatible effect.")
+            fail("validation", "Effect reorder includes an incompatible effect.")
           }
 
           return { id: effect.instanceId, kind: item.kind }
@@ -768,7 +769,7 @@ export async function executeControlPlanV1(
       case "sidechain.set": {
         const effect = await ctx.db.get(resolveRef(ctx, "effects", effectRefs, action.effect))
 
-        if (!effect?.instanceId) throw new Error("Sidechain effect was not found.")
+        if (!effect?.instanceId) fail("not-found", "Sidechain effect was not found.")
         result = await setSidechainRouteRow(ctx, { projectId: input.projectId, sourceTrackId: resolveRef(ctx, "tracks", trackRefs, action.source), targetTrackId: resolveRef(ctx, "tracks", trackRefs, action.target), effectInstanceId: effect.instanceId })
         break
       }
@@ -776,7 +777,7 @@ export async function executeControlPlanV1(
       case "sidechain.remove": {
         const effect = await ctx.db.get(resolveRef(ctx, "effects", effectRefs, action.effect))
 
-        if (!effect?.instanceId) throw new Error("Sidechain effect was not found.")
+        if (!effect?.instanceId) fail("not-found", "Sidechain effect was not found.")
         result = await removeSidechainRouteRow(ctx, { projectId: input.projectId, targetTrackId: resolveRef(ctx, "tracks", trackRefs, action.target), effectInstanceId: effect.instanceId })
         break
       }

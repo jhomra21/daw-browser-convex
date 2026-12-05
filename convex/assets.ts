@@ -164,7 +164,7 @@ export const renameFolder = mutation({
     await requireProjectRole(ctx, input.projectId, userId, ["owner", "editor"]);
     const folder = await readFolder(ctx, input.projectId, input.folderId);
 
-    if (folder === null) throw new Error("Asset folder not found.");
+    if (folder === null) fail("not-found", "Asset folder not found.");
     const name = validName(input.name);
 
     if (folder.name === name) return { folder: controlFolderView(folder), applied: false };
@@ -213,7 +213,7 @@ export const moveAssetToFolder = mutation({
     if (input.folderId && !await readFolder(ctx, input.projectId, input.folderId)) fail("not-found", "Asset folder not found.");
     const result = await editProject(ctx, input.projectId, () => moveSampleFolderRow(ctx, input));
 
-    if (result.asset === null) throw new Error("Asset not found.");
+    if (result.asset === null) fail("not-found", "Asset not found.");
     const asset = result.asset;
 
     if (!result.changed) return { asset: assetView(asset), applied: false };

@@ -1,12 +1,14 @@
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
+import { fail } from "./errors";
 import { isProjectDeletionPending, requireProjectRole } from "./projectAccess";
 import { requireAuthenticatedUserId } from "./identity";
 import { projectManifestValidator } from "./validators";
 import {
   assertProjectManifestBaseIntegrity,
   assertProjectManifestPublishIntegrity,
+  isValidR2DeleteKey,
   normalizeProjectManifest,
   readProjectManifestCloudKeys,
   type ProjectManifest,
@@ -24,7 +26,7 @@ const latestBackup = async (ctx: Pick<QueryCtx, "db">, projectId: string) => (
 
 const assertProjectNotDeleting = async (ctx: Pick<QueryCtx, "db">, projectId: string) => {
   if (await isProjectDeletionPending(ctx, projectId)) {
-    throw new Error("Project deletion is pending.");
+    fail("validation", "Project deletion is pending.");
   }
 };
 
@@ -53,7 +55,7 @@ const readBackupConflict = (
 
 const assertManifestProject = (projectId: string, manifest: { projectId: string }) => {
   if (manifest.projectId !== projectId) {
-    throw new Error("Backup manifest projectId does not match project.");
+    fail("validation", "Backup manifest projectId does not match project.");
   }
 };
 
@@ -93,6 +95,11 @@ export const checkConflict = query({
     const userId = await requireAuthenticatedUserId(ctx);
     await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
     await assertProjectNotDeleting(ctx, projectId);
+
+    if (manifest.entityCount !== manifest.entities.length) {
+      fail("validation", "Project manifest entity count does not match entities.");
+    }
+
     const normalizedManifest = normalizeProjectManifest(manifest);
     assertConflictManifest(projectId, normalizedManifest);
 
@@ -112,6 +119,11 @@ export const upsertLatest = mutation({
     const userId = await requireAuthenticatedUserId(ctx);
     await requireProjectRole(ctx, projectId, userId, ["owner", "editor"]);
     await assertProjectNotDeleting(ctx, projectId);
+
+    if (manifest.entityCount !== manifest.entities.length) {
+      fail("validation", "Project manifest entity count does not match entities.");
+    }
+
     const normalizedManifest = normalizeProjectManifest(manifest);
     assertPublishManifest(projectId, normalizedManifest);
     const existing = await latestBackup(ctx, projectId);
@@ -125,6 +137,11 @@ export const upsertLatest = mutation({
     const supersededCloudKeys = readSupersededCloudKeys(projectId, existingManifest, normalizedManifest);
     const queuedDeletedCloudKeys = [...new Set([...(pendingDeletedCloudKeys ?? []), ...supersededCloudKeys])];
     const project = await requireProjectRow(ctx, projectId);
+
+    if (queuedDeletedCloudKeys.some((key) => !isValidR2DeleteKey(projectId, project.storageNamespace, "backup-asset", key))) {
+      fail("validation", "Invalid R2 delete key.");
+    }
+
     await enqueueR2DeleteRows(ctx, {
       projectId, storageNamespace: project.storageNamespace, keys: queuedDeletedCloudKeys, kind: "backup-asset",
     });

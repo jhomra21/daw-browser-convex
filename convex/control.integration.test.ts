@@ -131,6 +131,54 @@ test("preview is write-free and commit replays persisted client refs", async () 
   expect(replay).toEqual({ ...first, idempotencyReplay: true });
 });
 
+test("control preflight preserves asset folder snapshot limits", async () => {
+  const t = await setup();
+  await t.run(async (ctx) => {
+    await Promise.all(Array.from({ length: 501 }, (_, index) => ctx.db.insert("assetFolders", {
+      projectId,
+      name: `Folder ${index}`,
+      createdAt: index,
+      updatedAt: index,
+    })));
+  });
+
+  const actions = [{ kind: "project.rename", name: "Limit check" }];
+  await expect(t.withIdentity({ subject: owner }).query(api.control.previewV1, {
+    request: { version: "v1", projectId, actions },
+  })).rejects.toThrow('"code":"limit-exceeded"');
+  await expect(t.withIdentity({ subject: owner }).mutation(api.control.requestApprovalV1, {
+    request: { version: "v1", projectId, actions },
+  })).rejects.toThrow('"code":"limit-exceeded"');
+  await expect(t.withIdentity({ subject: owner }).mutation(api.control.commitV1, {
+    request: request(actions, "folder-limit"),
+  })).rejects.toThrow('"code":"limit-exceeded"');
+});
+
+test("approval reports an indexed missing clip instead of a recovery size limit", async () => {
+  const t = await setup();
+  await expect(t.withIdentity({ subject: owner }).mutation(api.control.requestApprovalV1, {
+    request: {
+      version: "v1",
+      projectId,
+      actions: [{ kind: "clip.delete", clip: { source: "persisted", id: "bogus" } }],
+    },
+  })).rejects.toThrow('"code":"not-found","message":"Clip \\"bogus\\" was not found.","actionIndex":0');
+});
+
+test("preview preserves the action index for an unavailable recovery", async () => {
+  const t = await setup();
+  await expect(t.withIdentity({ subject: owner }).query(api.control.previewV1, {
+    request: {
+      version: "v1",
+      projectId,
+      actions: [
+        { kind: "project.rename", name: "Before restore" },
+        { kind: "recovery.restore", recovery: { id: "missing-recovery" } },
+      ],
+    },
+  })).rejects.toThrow('"code":"not-found","message":"Recovery is unavailable.","actionIndex":1');
+});
+
 test("preview and commit persist track pan and expose it in the V2 snapshot", async () => {
   const t = await setup();
   const track = await addTrack(t, { name: "Pan", index: 0 });

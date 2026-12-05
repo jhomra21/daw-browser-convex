@@ -147,6 +147,7 @@ export {
   controlRequestDigestInputV1,
   controlRequestDigestSyncV1,
   controlRequestDigestV1,
+  hashMidiClipSyncV1,
 } from './serialization'
 
 export {

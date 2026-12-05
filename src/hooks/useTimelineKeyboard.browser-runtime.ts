@@ -57,6 +57,7 @@ const dispose = render(() => {
     onDelete: record('delete'),
     onDuplicate: record('duplicate'),
     onSplit: record('split'),
+    onConsolidate: record('consolidate'),
     onSelectAllClips: record('select-all'),
     onCopy: () => { calls.push('copy');
 

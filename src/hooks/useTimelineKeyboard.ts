@@ -8,7 +8,7 @@ import {
 import type { ShortcutChord, ShortcutResolutionContext } from "~/lib/extensions";
 import { isMacDesktop } from "~/lib/runtime";
 
-// On desktop macOS the Edit menu owns Cmd+L, Cmd+Z, Cmd+Shift+Z, Cmd+D and Cmd+E as key equivalents.
+// On desktop macOS the Edit menu owns Cmd+L, Cmd+Z, Cmd+Shift+Z, Cmd+D, Cmd+E and Cmd+J as key equivalents.
 type KeyboardHandlers = {
   enabled: Accessor<boolean>;
   onSpace: () => void;
@@ -17,6 +17,7 @@ type KeyboardHandlers = {
   onDelete: () => void;
   onDuplicate: () => void;
   onSplit: () => void;
+  onConsolidate: () => void;
   onSelectAllClips: () => void;
   onCopy: () => boolean;
   onPaste: () => boolean;
@@ -242,6 +243,17 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
       if (menuOwnsCommandKey) return;
       consume(e);
       handlers.onSplit();
+    },
+  },
+  {
+    id: "consolidate",
+    matches: (e) => mod(e) && !e.altKey && !e.shiftKey && keyIs(e, "j"),
+    run: ({ e, path, handlers, menuOwnsCommandKey }) => {
+      if (path.some(isLocalTimelineKeyboardTarget)) return;
+
+      if (menuOwnsCommandKey) return;
+      consume(e);
+      handlers.onConsolidate();
     },
   },
   {

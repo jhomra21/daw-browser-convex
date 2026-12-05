@@ -51,6 +51,8 @@ export type ClipContextMenuActions = {
   // Splits the clip at the insert marker, which must lie strictly inside it.
   splitClip: (clipId: string) => void;
   canSplitClip: (clipId: string) => boolean;
+  // Consolidates the selection this clip belongs to; the reason says why it is refused.
+  consolidate: { enabled: boolean; reason: string | undefined; run: () => void };
 };
 
 type ClipComponentProps = {
@@ -242,6 +244,13 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         shortcut: "⌘E",
         disabled: !props.contextMenu.canSplitClip(props.clip.id),
         onSelect: () => props.contextMenu.splitClip(props.clip.id),
+      },
+      {
+        kind: "item",
+        label: props.contextMenu.consolidate.reason ? `Consolidate (${props.contextMenu.consolidate.reason})` : "Consolidate",
+        shortcut: "⌘J",
+        disabled: !props.contextMenu.consolidate.enabled,
+        onSelect: props.contextMenu.consolidate.run,
       },
       {
         kind: "item",

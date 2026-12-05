@@ -14,12 +14,15 @@ import { createProjectControlClient, isProjectControlError, isProjectControlRevi
 import type { ControlActionV1, ControlCommitRequestV1 } from '@daw-browser/control'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { commitTimelineSplit } from '~/lib/timeline-split-commit'
+import { planMidiConsolidate } from '~/lib/timeline-consolidate'
+import { commitTimelineConsolidate } from '~/lib/timeline-consolidate-commit'
 import { createSplitGate, planTimelineSplit, timelineSplitTarget, type PlannedClipSplit, type SplitTarget } from '~/lib/timeline-split'
 import { createTimelineClipWriteAdapter } from '~/lib/timeline-clip-write-adapter'
 import { createTimelineAutomationWriteAdapter } from '~/lib/timeline-automation-write-adapter'
 import { createTimelineSectionClipboard, type TimelineSectionClipboard } from '~/lib/timeline-section-clipboard'
 import { flushMidiProjectWrites } from '~/lib/midi/editor-persistence'
 import { frozenRefusalOf } from '~/lib/freeze/frozen-edit-refusal'
+import { consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
 import {
   buildAutomationFragment,
@@ -85,6 +88,8 @@ type TimelineClipActionsHandlers = {
   duplicateSelectedClips: () => Promise<void>
   duplicateTimelineSelection: () => Promise<void>
   splitTimelineSelection: () => Promise<void>
+  consolidateTimelineSelection: () => Promise<void>
+  consolidateCommand: () => { enabled: boolean; reason: string | undefined; run: () => void }
   insertMidiClip: () => Promise<void>
   splitClipAtInsertMarker: (clipId: string) => Promise<void>
   canSplitTimelineSelection: () => boolean
@@ -157,6 +162,14 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
 
     if (!message) throw error
     notify(title, message)
+  }
+
+  // A server refusal reaches the client inside the HTTP error text, so it is found by its message.
+  const refuseConsolidate = (error: Error): undefined => {
+    const message = Object.values(consolidateRefusals).find((refusal) => error.message.includes(refusal)) ?? frozenRefusalOf(error)
+
+    if (!message) throw error
+    notify('Consolidate refused', message)
   }
 
   const onClipPointerUp = (trackId: Track['id'], clipId: string, event: PointerEvent) => {
@@ -418,6 +431,64 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
   const splitTimelineSelection = () => splitClips(timelineSplitPlan())
 
   const splitClipAtInsertMarker = (clipId: string) => splitClips(clipSplitPlan(clipId))
+
+  const consolidating = new Set<string>()
+
+  const consolidatePlan = () => planMidiConsolidate({
+    tracks: tracks(),
+    bpm: bpm(),
+    canEditClip: (clipId) => canWriteClip(clipId) && (!canEditClip || canEditClip(clipId)),
+    selectedClipIds: selection.selectedClipIds(),
+    range: selection.rangeSelection(),
+  })
+
+  const consolidateTimelineSelection = async () => {
+    const rid = projectId()
+    const uid = userId()
+
+    if (!rid || (!isLocalId('project', rid) && !uid)) return
+    // A piano roll edit still in flight must be in the merged clip.
+    await flushMidiProjectWrites(rid)
+    const { plan, reason } = consolidatePlan()
+
+    if (reason) {
+      notify('Consolidate refused', reason)
+
+      return
+    }
+
+    const sourceIds = plan.flatMap((planned) => planned.sources.map((clip) => clip.id))
+
+    // A clip takes one consolidate at a time: a second command planned against the same sources would merge them again.
+    if (sourceIds.length === 0 || sourceIds.some((clipId) => consolidating.has(clipId))) return
+
+    for (const clipId of sourceIds) consolidating.add(clipId)
+
+    const consolidated = await commitTimelineConsolidate({
+      projectId: rid,
+      userId: uid,
+      tracks: tracks(),
+      plan,
+      insertLocalClip,
+      removeLocalClips,
+      audioBufferCache: audioBufferCache.writer,
+      grantClipWrites,
+    }).catch(refuseConsolidate).finally(() => {
+      for (const clipId of sourceIds) consolidating.delete(clipId)
+    })
+
+    if (!consolidated) return
+    historyPush(consolidated.entry)
+    const nextSelection = buildCreatedClipSelection(consolidated.consolidated)
+
+    if (nextSelection) selection.selectClipGroup(nextSelection)
+  }
+
+  const consolidateCommand = () => {
+    const { plan, reason } = consolidatePlan()
+
+    return { enabled: reason === undefined && plan.length > 0, reason, run: () => { void consolidateTimelineSelection() } }
+  }
 
   const rangeAutomationFragments = (trackIds: Track['id'][], range: { startSec: number; endSec: number }) => {
     const selectedTrackIds = new Set(trackIds)
@@ -866,6 +937,8 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
     duplicateTimelineSelection,
     splitTimelineSelection,
     insertMidiClip,
+    consolidateTimelineSelection,
+    consolidateCommand,
     splitClipAtInsertMarker,
     canSplitTimelineSelection: () => timelineSplitPlan().length > 0,
     canSplitClipAtInsertMarker: (clipId) => clipSplitPlan(clipId).length > 0,

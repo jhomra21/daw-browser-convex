@@ -163,3 +163,9 @@ test('classifies typed forbidden and validation errors, including wrapped ones',
   })
   expect(classifyBulkClipDeleteError(new Error('Actor cannot delete one or more clips.'))).toBeUndefined()
 })
+
+test('a stale plan is a permanent refusal that keeps its message for the user', () => {
+  const stale = { version: 'v1', code: 'revision-conflict', message: 'The clips changed since Consolidate was planned. Try again.' }
+
+  expect(classifyBulkClipDeleteError({ data: stale })).toMatchObject({ status: 400, message: stale.message })
+})

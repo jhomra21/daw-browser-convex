@@ -22,8 +22,9 @@ import { fail } from './errors'
 import { audioWarpValidator, clipFadesValidator, midiValidator } from './validators'
 import { recoveryRetention } from './retention'
 import { normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
-import { hashCanonicalJsonSyncV1 } from '@daw-browser/control'
-import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, type FrozenWindowSource } from './trackFreezeGuards'
+import { hashCanonicalJsonSyncV1, hashMidiClipSyncV1 } from '@daw-browser/control'
+import { consolidateOverlaps, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
+import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, readActiveTrackFreeze, type FrozenWindowSource } from './trackFreezeGuards'
 
 type ClipMidiInput = LegacyMidiClip
 
@@ -1701,6 +1702,108 @@ export const serverRemoveMany = mutation({
         }
 
         return await removeManyForUser(ctx, normalizedClipIds, userId, projectId, operationId)
+      },
+    })
+  },
+})
+
+// One transaction: any refusal throws, which rolls back every create and delete already written for the consolidate.
+export const serverConsolidate = mutation({
+  args: {
+    projectId: v.string(),
+    operationId: v.string(),
+    consolidations: v.array(v.object({
+      creates: v.array(clipCreateItemValidator),
+      sources: v.array(v.object({
+        clipId: v.string(),
+        startSec: v.number(),
+        duration: v.number(),
+        midiOffsetBeats: v.optional(v.number()),
+        midiDigest: v.string(),
+        name: v.optional(v.string()),
+        color: v.optional(v.string()),
+      })),
+    })),
+  },
+  handler: async (ctx, { projectId, operationId, consolidations }) => {
+    const userId = await requireAuthenticatedUserId(ctx)
+
+    return await runSharedOperationOnce(ctx, {
+      projectId,
+      userId,
+      operationId,
+      isResult: (value): value is { createdIds: Id<'clips'>[]; recoveries: ClipDeleteResult['recoveries'] } => (
+        typeof value === 'object' && value !== null && 'createdIds' in value && Array.isArray(value.createdIds)
+      ),
+      run: async () => {
+        if (consolidations.length === 0) fail('validation', 'Clip consolidation requires at least one clip.')
+        const removeIds: Id<'clips'>[] = []
+        const creates: Array<{ item: (typeof consolidations)[number]['creates'][number]; trackId: Id<'tracks'> }> = []
+
+        for (const { creates: items, sources } of consolidations) {
+          if (items.length === 0 || sources.length === 0) fail('validation', 'Clip consolidation requires a new clip and clips to remove.')
+          const trackIds = new Set<Id<'tracks'>>()
+
+          for (const item of items) {
+            const trackId = ctx.db.normalizeId('tracks', item.trackId)
+
+            if (!trackId || item.projectId !== projectId) fail('validation', 'Consolidated clips must belong to the requested project.')
+
+            if (!item.midi || (item.clipKind ?? 'midi') !== 'midi') fail('validation', consolidateRefusals.notMidi)
+            trackIds.add(trackId)
+            creates.push({ item, trackId })
+          }
+
+          for (const trackId of trackIds) {
+            if (await readActiveTrackFreeze(ctx, trackId)) fail('validation', consolidateRefusals.frozen)
+          }
+
+          for (const planned of sources) {
+            const clipId = ctx.db.normalizeId('clips', planned.clipId)
+
+            if (!clipId) fail('not-found', `Clip consolidation target was not found: ${planned.clipId}.`)
+            const access = await getClipWriteAccess(ctx, clipId, userId)
+
+            if (!access || access.clip.projectId !== projectId) fail('forbidden', 'Actor cannot consolidate this clip.')
+
+            if (!trackIds.has(access.clip.trackId) || trackIds.size !== 1) fail('validation', 'Consolidated clips must stay on the same track as their sources.')
+            const { clip } = access
+
+            if (!clip.midi) fail('validation', consolidateRefusals.notMidi)
+
+            // A collaborator's edit since the plan would be deleted with the source and replaced by the merge made without it.
+            if (
+              clip.startSec !== planned.startSec
+              || clip.duration !== planned.duration
+              || (clip.midiOffsetBeats ?? 0) !== (planned.midiOffsetBeats ?? 0)
+              || hashMidiClipSyncV1(clip.midi) !== planned.midiDigest
+              || clip.name !== planned.name
+              || clip.color !== planned.color
+            ) fail('revision-conflict', consolidateRefusals.stale)
+            removeIds.push(clipId)
+          }
+
+          const [merged] = items
+
+          if (merged && consolidateOverlaps(sources, { startSec: merged.startSec, endSec: merged.startSec + merged.duration })) fail('validation', consolidateRefusals.overlap)
+        }
+
+        const deletion = await removeManyForUser(ctx, removeIds, userId, projectId, operationId)
+
+        return await withProjectEdit(ctx, projectId, async (edit) => {
+          const createdIds: Id<'clips'>[] = []
+
+          for (const { item, trackId } of creates) {
+            const created = await createOwnedClip(ctx, { ...item, trackId, userId })
+
+            if (!created) fail('forbidden', 'Actor cannot consolidate this clip.')
+            createdIds.push(created)
+          }
+
+          edit.stamp()
+
+          return { createdIds, recoveries: deletion.recoveries }
+        })
       },
     })
   },

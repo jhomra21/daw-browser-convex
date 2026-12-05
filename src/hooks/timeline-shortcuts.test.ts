@@ -52,6 +52,7 @@ const press = (chord: Chord, options: PressOptions = {}) => {
       onDelete: record("delete"),
       onDuplicate: record("duplicate"),
       onSplit: record("split"),
+      onConsolidate: record("consolidate"),
       onSelectAllClips: record("select-all"),
       onCopy: handled("copy", options.copyHandled ?? false),
       onPaste: handled("paste", options.copyHandled ?? false),
@@ -125,6 +126,8 @@ test("every timeline shortcut keeps its chord, handler and consumption", () => {
   expect(press({ key: "G", shift: true })).toEqual(consumed("add-group"));
   expect(press({ key: "d", ctrl: true })).toEqual(consumed("duplicate"));
   expect(press({ key: "D", meta: true })).toEqual(consumed("duplicate"));
+  expect(press({ key: "j", ctrl: true })).toEqual(consumed("consolidate"));
+  expect(press({ key: "J", ctrl: true, shift: true })).toEqual(ignored);
   expect(press({ key: "c", ctrl: true })).toEqual({ calls: ["copy"], prevented: false, stopped: false });
   expect(press({ key: "c", ctrl: true }, { copyHandled: true })).toEqual({ calls: ["copy"], prevented: true, stopped: true });
   expect(press({ key: "v", meta: true }, { copyHandled: true })).toEqual({ calls: ["paste"], prevented: true, stopped: true });

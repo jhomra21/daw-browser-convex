@@ -7,6 +7,8 @@ import {
   isJsonString,
   type JsonObject,
   type JsonValue,
+  type MidiClip,
+  normalizeLegacyMidiClip,
 } from '@daw-browser/shared'
 import {
   controlLimitsV1,
@@ -113,6 +115,9 @@ const sha256Hex = (value: string) => (
 )
 
 export const hashCanonicalJsonSyncV1 = (value: JsonValue) => sha256Hex(canonicalJson(value))
+
+/** Identifies the MIDI a clip plays, so a consolidate planned against it can tell the clip changed. */
+export const hashMidiClipSyncV1 = (midi: MidiClip) => hashCanonicalJsonSyncV1(JSON.parse(JSON.stringify(normalizeLegacyMidiClip(midi))))
 
 const timelineRangeRecoveryClipSemanticValueV2 = (clip: ProjectSnapshotV2['clips'][number]) => {
   const { id: _id, ...semantic } = clip

@@ -652,6 +652,13 @@ export const setTrackSendAmountRow = async (
   const tracksInRoom = await listProjectTracksWithMixerChannels(ctx, input.projectId);
   const target = tracksInRoom.find((candidate) => candidate._id === input.targetId);
 
+  // A return deleted while its send write was queued leaves nothing to send to; the write has nothing left to do.
+  if (!target && !(await ctx.db.get(input.targetId))) {
+    const noop = { changed: false, status: "noop" } satisfies { changed: false; status: "noop" };
+
+    return noop;
+  }
+
   if (sanitizeChannelRole(channel.channelRole) !== "track" || sanitizeChannelRole(target?.channelRole) !== "return") {
     fail("validation", "A send goes from a track to a return track.");
   }
@@ -1430,7 +1437,7 @@ const isTrackLockedByOther = async (ctx: any, track: any, userId: string) => {
 };
 
 const requireTrackNotLockedByOther = async (ctx: any, track: any, userId: string) => {
-  if (await isTrackLockedByOther(ctx, track, userId)) throw new Error("Track locked by another user");
+  if (await isTrackLockedByOther(ctx, track, userId)) fail("forbidden", "Track locked by another user");
 };
 
 const hasRoutingReferenceTo = (track: any, targetTrackId: string) => (

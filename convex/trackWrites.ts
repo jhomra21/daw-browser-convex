@@ -1,5 +1,6 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader } from "./_generated/server";
+import { fail } from "./errors";
 import { canWriteProject, getProjectRole } from "./projectAccess";
 
 type TrackWriteAccess = {
@@ -59,19 +60,14 @@ export async function requireTrackOwnerForWrite(
 ): Promise<TrackWriteAccess> {
   const access = await readTrackWriteAccess(ctx, trackId);
 
-  if (!access.track) {
-    throw new Error("Track not found.");
-  }
+  // Refusals are typed so the shared outbox dead-letters a replayed write instead of retrying it at the head of its queue.
+  if (!access.track) fail("not-found", "Track not found.");
 
-  if (!access.owner) {
-    throw new Error("Only the track owner can update this track.");
-  }
+  if (!access.owner) fail("forbidden", "Only the track owner can update this track.");
 
   const projectWriter = canWriteProject(await getProjectRole(ctx, access.track.projectId, userId));
 
-  if (access.owner.ownerUserId !== userId && !projectWriter) {
-    throw new Error("Only the track owner can update this track.");
-  }
+  if (access.owner.ownerUserId !== userId && !projectWriter) fail("forbidden", "Only the track owner can update this track.");
 
   return {
     owner: access.owner,

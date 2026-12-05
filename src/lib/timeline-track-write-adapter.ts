@@ -1,5 +1,6 @@
 import { isJsonObject, isLocalId, type JsonValue } from '@daw-browser/shared'
 import { publishDurableSharedTimelineOperation } from '~/lib/shared-outbox-publishers'
+import { SharedOutboxQueuedError } from '~/lib/shared-outbox'
 import type { UpdateTrackInput } from '~/lib/timeline-repository/types'
 import type { TrackRouting, TrackSend } from '@daw-browser/timeline-core/types'
 import { z } from 'zod'
@@ -12,18 +13,25 @@ type TrackWriteContext = {
   writeLocalTrack: (input: UpdateTrackInput) => Promise<void>
 }
 
-type TrackMixWriteResult = { status?: 'access-denied' | 'applied' | 'noop' | 'not-found' }
+// A write the outbox only admitted for retry reads as applied, with the entry to follow to its outcome.
+export const queuedWriteSchema = z.object({ queuedOperationId: z.string() })
+
+type TrackMixWriteResult = { status?: 'access-denied' | 'applied' | 'noop' | 'not-found'; queuedOperationId?: string }
 
 const readTrackMixWriteResult = (value: JsonValue): TrackMixWriteResult => {
   if (!isJsonObject(value)) return { status: 'applied' }
-  const status = value.status
+  const { status } = value
+  const parsed = queuedWriteSchema.safeParse(value)
+  const queued = parsed.success ? parsed.data : {}
 
   if (status === 'access-denied' || status === 'applied' || status === 'noop' || status === 'not-found') {
-    return { status }
+    return { status, ...queued }
   }
 
-  return { status: 'applied' }
+  return { status: 'applied', ...queued }
 }
+
+export type TrackWriteResult = void | JsonValue | TrackMixWriteResult
 
 type TrackWrites = {
   setRouting: (trackId: string, routing: TrackRouting) => Promise<void | JsonValue>
@@ -62,13 +70,14 @@ const signedOutTrackWrites: TrackWrites = {
 
 // Cloud writes are durable shared-outbox operations, replayed until the server accepts them.
 const createCloudTrackWrites = (projectId: string, userId: string): TrackWrites => {
-  const publish = async (operation: Parameters<typeof publishDurableSharedTimelineOperation>[0]['operation']) =>
-    z.json().parse(await publishDurableSharedTimelineOperation({
-      projectId,
-      userId,
-      operation,
-      queuedResult: { status: 'applied' },
-    }))
+  const publish = async (operation: Parameters<typeof publishDurableSharedTimelineOperation>[0]['operation']) => {
+    try {
+      return z.json().parse(await publishDurableSharedTimelineOperation({ projectId, userId, operation, throwQueued: true }))
+    } catch (error) {
+      if (error instanceof SharedOutboxQueuedError) return { status: 'applied', queuedOperationId: error.operationId }
+      throw error
+    }
+  }
 
   return {
     setRouting: (trackId, routing) => publish({

@@ -13,21 +13,27 @@ const isSameSend = (left: Send, right: Send) => (
   && (!left || !right || (left.tap ?? 'post-fader') === (right.tap ?? 'post-fader'))
 )
 
-export const markOwnRouting = (own: OwnRouting | undefined, before: LocalTrackRouting, after: LocalTrackRouting): OwnRouting => {
+// The parts of a routing that a change touched.
+export const changedRouting = (before: LocalTrackRouting, after: LocalTrackRouting): OwnRouting => {
   const targetIds = new Set([...before.sends, ...after.sends].map((send) => send.targetId))
-  const changed = [...targetIds].filter((targetId) => !isSameSend(sendOf(before, targetId), sendOf(after, targetId)))
 
   return {
-    output: (own?.output ?? false) || before.outputTargetId !== after.outputTargetId,
-    sends: new Set([...(own?.sends ?? []), ...changed]),
+    output: before.outputTargetId !== after.outputTargetId,
+    sends: new Set([...targetIds].filter((targetId) => !isSameSend(sendOf(before, targetId), sendOf(after, targetId)))),
   }
 }
 
+export const markOwnRouting = (own: OwnRouting | undefined, changed: OwnRouting): OwnRouting => ({
+  output: (own?.output ?? false) || changed.output,
+  sends: new Set([...(own?.sends ?? []), ...changed.sends]),
+})
+
 // A pending routing shows this client's changes over the server's. The server confirms each change when it holds the
-// same value, whatever a collaborator changed meanwhile; what is still waiting stays on top of the server's routing.
-export const settlePendingRouting = (pending: LocalTrackRouting, server: LocalTrackRouting, own: OwnRouting) => {
-  const output = own.output && pending.outputTargetId !== server.outputTargetId
-  const sends = new Set([...own.sends].filter((targetId) => !isSameSend(sendOf(pending, targetId), sendOf(server, targetId))))
+// same value, whatever a collaborator changed meanwhile; a change whose write was `refused` also goes, so the server's value
+// shows. The send being dragged (`held`) stays whatever the server holds. What is still waiting stays on top of the server's routing.
+export const settlePendingRouting = (pending: LocalTrackRouting, server: LocalTrackRouting, own: OwnRouting, refused: OwnRouting, held?: Track['id']) => {
+  const output = own.output && !refused.output && pending.outputTargetId !== server.outputTargetId
+  const sends = new Set([...own.sends].filter((targetId) => targetId === held || (!refused.sends.has(targetId) && !isSameSend(sendOf(pending, targetId), sendOf(server, targetId)))))
 
   if (!output && sends.size === 0) return undefined
 

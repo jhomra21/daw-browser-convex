@@ -422,10 +422,43 @@ export const compileNativeOfflineRenderPlan = (input: {
     totalFrames,
   )
 
-  const instrumentEvents = schedule.events.flatMap((event): NativeInstrumentEvent[] => {
+  const orderedScheduleEvents = [...schedule.events].sort((left, right) => (
+    left.frame - right.frame || left.sequence - right.sequence
+  ))
+
+  const noteIdsByTrack = new Map<string, Map<number, number>>()
+
+  for (const event of orderedScheduleEvents) {
+    if (
+      (event.type !== 'note-on' && event.type !== 'note-off' && event.type !== 'instrument-expression')
+      || event.noteId === 0
+    ) continue
+
+    let trackNoteIds = noteIdsByTrack.get(event.target.trackId)
+
+    if (!trackNoteIds) {
+      trackNoteIds = new Map()
+      noteIdsByTrack.set(event.target.trackId, trackNoteIds)
+    }
+
+    if (!trackNoteIds.has(event.noteId)) trackNoteIds.set(event.noteId, trackNoteIds.size + 1)
+  }
+
+  const deterministicNoteId = (trackId: string, noteId: number) => {
+    if (noteId === 0) return 0
+
+    const deterministicId = noteIdsByTrack.get(trackId)?.get(noteId)
+
+    if (deterministicId === undefined) throw new Error('Native export instrument note ID was not assigned.')
+
+    return deterministicId
+  }
+
+  // The native synth seeds voice noise from note_id, so project IDs cannot seed it.
+  const instrumentEvents = orderedScheduleEvents.flatMap((event): NativeInstrumentEvent[] => {
     if (event.type === 'instrument-expression') {
       return [{
-        nodeId: event.target.trackId, noteId: event.noteId, sequence: event.sequence, frameOffset: event.frame,
+        nodeId: event.target.trackId, noteId: deterministicNoteId(event.target.trackId, event.noteId), sequence: event.sequence, frameOffset: event.frame,
         type: event.expression, channel: 0, note: 0, value: event.value,
       }]
     }
@@ -441,7 +474,7 @@ export const compileNativeOfflineRenderPlan = (input: {
 
     return [{
       nodeId: event.target.trackId,
-      noteId: event.noteId,
+      noteId: deterministicNoteId(event.target.trackId, event.noteId),
       sequence: event.sequence,
       frameOffset: event.frame,
       type: event.type,
@@ -454,10 +487,6 @@ export const compileNativeOfflineRenderPlan = (input: {
   const sampleSourceEvents = nativeSnapshot.events.filter((event) => event.startFrame < totalFrames)
   const scheduleWindows: Array<Uint8Array> = []
   const automationSegments: NativeVstAutomationSegment[] = []
-
-  const sortedInstrumentEvents = [...instrumentEvents].sort((left, right) => (
-    left.frameOffset - right.frameOffset || left.sequence - right.sequence
-  ))
 
   const sortedSourceEvents = [...sampleSourceEvents].sort((left, right) => (
     left.startFrame - right.startFrame || left.sequence - right.sequence
@@ -491,7 +520,7 @@ export const compileNativeOfflineRenderPlan = (input: {
     for (;;) {
       nextInstrumentOffset = instrumentOffset
 
-      while (sortedInstrumentEvents[nextInstrumentOffset]?.frameOffset < windowEnd) {
+      while (instrumentEvents[nextInstrumentOffset]?.frameOffset < windowEnd) {
         nextInstrumentOffset += 1
       }
 
@@ -530,7 +559,7 @@ export const compileNativeOfflineRenderPlan = (input: {
       startFrame: windowStart,
       endFrame: windowEnd,
       endsSchedule: windowEnd >= totalFrames,
-      instrumentEvents: sortedInstrumentEvents.slice(instrumentOffset, nextInstrumentOffset),
+      instrumentEvents: instrumentEvents.slice(instrumentOffset, nextInstrumentOffset),
       sampleSourceEvents: sortedSourceEvents.slice(sourceOffset, nextSourceOffset),
       vstAutomationSegments: windowAutomation,
       processorAutomationEvents: windowProcessorAutomation,

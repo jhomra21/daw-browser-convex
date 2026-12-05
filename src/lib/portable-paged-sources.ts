@@ -607,7 +607,7 @@ export const preparePagedSources = async (input: {
 
     return { events, preparations }
   } catch (error) {
-    await Promise.all(created.map((preparation) => input.session.releaseAssetPreparation?.(preparation.id, input.generation)))
+    await releasePreparations(input.session, created, input.generation)
     throw error
   }
 }

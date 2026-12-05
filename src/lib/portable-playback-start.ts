@@ -14,6 +14,7 @@ import {
   fitPortableStartupHorizon,
   registerGraphAsset,
   preparePagedSources,
+  releasePreparations,
   withPreparations,
   ordinarySourcesOf,
   replaceSourcesAtomically,
@@ -289,13 +290,8 @@ const prepareRuntime = async (
       return runtime
     } catch (error) {
       unsubscribeSessionFault?.()
-      await Promise.all(runtimePreparations.map(async (preparation) => {
-        if (!preparation.released) {
-          const result = await session?.releaseAssetPreparation?.(preparation.id, nextEpoch)
 
-          if (result === "released") preparation.released = true
-        }
-      }))
+      if (session) await releasePreparations(session, runtimePreparations, nextEpoch)
       session?.dispose()
 
       if (!cancelled()) {

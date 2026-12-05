@@ -724,7 +724,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       data-timeline-clip="1"
       data-timeline-clip-id={props.clip.id}
     >
-      <Show when={hasLeftBoundary()}>
+      <Show when={hasLeftBoundary() && clipWidthPx() >= 8}>
         <div
           class="absolute inset-y-0 left-0 z-20 flex cursor-ew-resize items-center justify-center select-none text-xs text-foreground/80"
           style={{ width: `${handleWidthPx()}px` }}
@@ -738,7 +738,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           <span class="opacity-0 group-hover:opacity-100 pointer-events-none">[</span>
         </div>
       </Show>
-      <Show when={hasRightBoundary()}>
+      <Show when={hasRightBoundary() && clipWidthPx() >= 8}>
         <div
           class="absolute inset-y-0 right-0 z-20 flex cursor-ew-resize items-center justify-center select-none text-xs text-foreground/80"
           style={{ width: `${handleWidthPx()}px` }}

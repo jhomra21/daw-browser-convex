@@ -317,12 +317,15 @@ export function useTimelineSelection(
 
     setMarqueeRect({ x, y: normY, width, height });
 
-    const rangeTrackIds = trackIdsInYRange(currentRows, normY, normY + height);
-
     const primaryIndex = trackIndexAtY(
       currentRows,
       startY - currentRulerOffsetPx,
     );
+
+    const rangeTrackIds =
+      height <= 1
+        ? (primaryIndex >= 0 ? [currentRows[primaryIndex].trackId] : [])
+        : trackIdsInYRange(currentRows, normY, normY + height);
 
     const primaryTrackId =
       primaryIndex >= 0

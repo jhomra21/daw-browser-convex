@@ -29,6 +29,19 @@ describe('timeline rename target', () => {
       selectedTrackId: undefined,
     })).toBeUndefined()
 
+    // Selecting clips selects their track too; that track is not a second target.
+    expect(resolveTimelineRenameTarget({
+      selectedClipIds: ['clip-1', 'clip-2'],
+      focusedLocatorId: undefined,
+      selectedTrackId: 'track-1',
+    })).toBeUndefined()
+
+    expect(resolveTimelineRenameTarget({
+      selectedClipIds: ['clip-1', 'clip-2'],
+      focusedLocatorId: 'locator-1',
+      selectedTrackId: 'track-1',
+    })).toEqual({ kind: 'locator', id: 'locator-1' })
+
     expect(resolveTimelineRenameTarget({
       selectedClipIds: [],
       focusedLocatorId: undefined,

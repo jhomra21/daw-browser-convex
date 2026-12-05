@@ -23,9 +23,19 @@ const session = (browser: Browser) => {
   const absent = (selector: string) => soon(`document.querySelector(${JSON.stringify(selector)}) === null`)
   const anyInput = `input[aria-label="Track name"], input[aria-label="Clip name"], input[aria-label="Locator name"]`
 
+  const center = (selector: string) => read(z.object({ x: z.number(), y: z.number() }), `(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+
+  const mouse = async (point: { x: number; y: number }, button?: 'right') => {
+    await browser('mouse', 'move', String(Math.round(point.x)), String(Math.round(point.y)))
+    await browser('mouse', 'down', ...(button ? [button] : []))
+    await browser('mouse', 'up', ...(button ? [button] : []))
+  }
+
   return {
     read,
     soon,
+    mouse,
+    rightClick: async (selector: string) => mouse(await center(selector), 'right'),
     trackInput,
     clipInput,
     locatorInput,
@@ -163,21 +173,17 @@ const exercise = async (browser: Browser, ui: Session) => {
   check('clip-empty-cancels', await ui.absent(ui.clipInput) && (await ui.truth()).clips.join() === 'Hook,Verse')
 
   // The context menus.
-  await browser('click', ui.trackName('Blurred'), '--button', 'right')
+  await ui.rightClick(ui.trackName('Blurred'))
   check('track-menu-has-rename', await ui.soon(`[...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent.trim().startsWith('Rename'))`))
   const trackMenu = await ui.menuRename()
-  await browser('mouse', 'move', String(Math.round(trackMenu.x)), String(Math.round(trackMenu.y)))
-  await browser('mouse', 'down')
-  await browser('mouse', 'up')
+  await ui.mouse(trackMenu)
   check('track-menu-rename-opens-the-input', await ui.focused(ui.trackInput))
   await browser('press', 'Escape')
 
-  await browser('click', ui.clip(ids.verse), '--button', 'right')
+  await ui.rightClick(ui.clip(ids.verse))
   check('clip-menu-has-rename', await ui.soon(`[...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent.trim().startsWith('Rename'))`))
   const clipMenu = await ui.menuRename()
-  await browser('mouse', 'move', String(Math.round(clipMenu.x)), String(Math.round(clipMenu.y)))
-  await browser('mouse', 'down')
-  await browser('mouse', 'up')
+  await ui.mouse(clipMenu)
   check('clip-menu-rename-opens-the-input', await ui.focused(ui.clipInput))
   await browser('press', 'Escape')
 
@@ -189,6 +195,9 @@ test('Cmd/Ctrl+R renames the selected clip, locator or track through real keys, 
 
   await runBrowserFixture(new URL('./timeline-rename.browser-runtime.tsx', import.meta.url), {
     styled: true,
+    // The real Timeline starts the audio engine on the first key, which needs the served WASM core.
+    served: true,
+    viewport: { width: 1400, height: 1000 },
     interact: async (browser) => {
       Object.assign(outcome, await exercise(browser, session(browser)))
       await browser('eval', `window.__browserFixtureResults = ${JSON.stringify(outcome)}`)

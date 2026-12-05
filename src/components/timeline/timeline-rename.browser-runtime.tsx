@@ -29,22 +29,20 @@ const eventually = async (check: () => boolean) => {
 
 const midi = { wave: 'sine' as const, notes: [{ id: 'n', beat: 0, length: 2, pitch: 60, velocity: 1 }] }
 
-// What the page did with each key, as the bubble phase sees it: the timeline's handler runs in capture, so a consumed key is already prevented.
-const keydowns: Array<{ key: string; ctrlKey: boolean; defaultPrevented: boolean }> = []
+// Every key the page received. The timeline consumes a key in window capture, so the events are kept and read later, once prevented.
+const keydowns: KeyboardEvent[] = []
 
-document.addEventListener('keydown', (event) => {
-  keydowns.push({ key: event.key, ctrlKey: event.ctrlKey, defaultPrevented: event.defaultPrevented })
-})
+window.addEventListener('keydown', (event) => { keydowns.push(event) }, true)
 
 const main = async () => {
   const project = await createLocalProject(`Rename ${crypto.randomUUID()}`)
   const repository = createLocalTimelineRepository(project.id)
   const keys = await repository.createTrack({ name: 'Keys', kind: 'instrument' })
   const drums = await repository.createTrack({ name: 'Drums', kind: 'instrument' })
-  const intro = await repository.createClip({ trackId: keys.id, startSec: 2, duration: 4, name: 'Intro', midi })
-  const verse = await repository.createClip({ trackId: keys.id, startSec: 8, duration: 3, name: 'Verse', midi })
+  const intro = await repository.createClip({ trackId: keys.id, startSec: 0.5, duration: 2, name: 'Intro', midi })
+  const verse = await repository.createClip({ trackId: keys.id, startSec: 3, duration: 2, name: 'Verse', midi })
   const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
-  await commitProjectAction(control, project.id, () => ({ kind: 'locator.add', locator: { id: 'locator-drop', timeSec: 5, name: 'Drop' } }))
+  await commitProjectAction(control, project.id, () => ({ kind: 'locator.add', locator: { id: 'locator-drop', timeSec: 6, name: 'Drop' } }))
 
   history.replaceState(null, '', `?timeline&projectId=${project.id}`)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -69,11 +67,11 @@ const main = async () => {
   Object.defineProperty(window, '__renameFixture', {
     value: {
       ids: { keys: keys.id, drums: drums.id, intro: intro.id, verse: verse.id },
-      keydowns: () => keydowns,
+      keydowns: () => keydowns.map((event) => ({ key: event.key, ctrlKey: event.ctrlKey, defaultPrevented: event.defaultPrevented })),
       truth: async () => {
         const snapshot = await control.snapshotV2()
 
-        return { tracks: snapshot.tracks.map((track) => track.name), clips: snapshot.clips.map((clip) => clip.name).sort(), locators: snapshot.locators.map((locator) => locator.name ?? '') }
+        return { tracks: [keys.id, drums.id].map((id) => snapshot.tracks.find((track) => track.id === id)?.name ?? ''), clips: snapshot.clips.map((clip) => clip.name).sort(), locators: snapshot.locators.map((locator) => locator.name ?? '') }
       },
     },
   })

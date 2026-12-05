@@ -127,7 +127,7 @@
  "fuzzSources": {
   "controller": {
    "src/lib/desktop/native-playback-controller.ts": "5d844d4db58c1a7f062f721de27c4e04abea21ba43c485086e2b73a2dab22524",
-   "src/lib/desktop/native-schedule-coordinator.ts": "41777134a14f717320a205d39027a1d0e7afe99b590cb03ea2dfdd2850cf65a9",
+   "src/lib/desktop/native-schedule-coordinator.ts": "5afe4d8495d3bf2c5a7f032bfc6af2c153d87bbc8476d54b180a2f77b0db9ce9",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
    "src/lib/desktop/native-built-in-parameter-mapper.ts": "290b96c145acc9cd9c312268379531e571fb8e15ffbf7e73dab4732f456e0774",
    "src/lib/live-processor-control.ts": "1a8ca68e0f1a05afbd8e7567529d53ef24341e3e48ae60d111619ba6645be5d3",
@@ -2767,7 +2767,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 119,
+     "pass": 120,
      "skip": 1,
      "fail": 0
     },
@@ -4212,7 +4212,7 @@
  ],
  "traces": {
   "controller": {
-   "treeSha256": "608d6d105391aea0dfe06b73e70ba6a0304da88c542a1edb99dcac1caad484e0",
+   "treeSha256": "516d81c47fc32fc2e20a5478b47f4c0398506d4d00e702ce13c255b787bdc817",
    "files": 701,
    "a": "trace-controller-a",
    "b": "trace-controller-b"
@@ -17045,7 +17045,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -17112,7 +17112,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },
@@ -17175,7 +17175,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -17242,7 +17242,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },
@@ -17722,7 +17722,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -17789,7 +17789,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 839,
+      "pass": 840,
       "skip": 1,
       "fail": 2
      },
@@ -18128,7 +18128,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -18195,7 +18195,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },
@@ -18533,7 +18533,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -18600,7 +18600,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },
@@ -18923,7 +18923,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -18990,7 +18990,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },
@@ -22614,7 +22614,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -22681,7 +22681,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },
@@ -24212,7 +24212,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -24279,7 +24279,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },
@@ -24464,7 +24464,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -24531,7 +24531,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },
@@ -27215,7 +27215,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 841,
+      "pass": 842,
       "skip": 1,
       "fail": 0
      },
@@ -27282,7 +27282,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 840,
+      "pass": 841,
       "skip": 1,
       "fail": 1
      },

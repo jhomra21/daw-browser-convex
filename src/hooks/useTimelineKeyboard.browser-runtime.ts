@@ -85,7 +85,12 @@ const dispose = render(() => {
  return true },
     onUndo: record('undo'),
     onRedo: record('redo'),
-    onRename: () => { calls.push('rename'); return renameHasTarget },
+    onRename: () => {
+      if (!renameHasTarget) return false
+      calls.push('rename')
+
+      return true
+    },
   })
 
   return createComponent(Dialog.Root, {

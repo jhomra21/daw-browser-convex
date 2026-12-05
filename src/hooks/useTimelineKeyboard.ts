@@ -45,6 +45,7 @@ type KeyboardHandlers = {
   ) => boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onRename?: () => boolean;
 };
 
 type TimelineKeyboardEvent = Pick<
@@ -286,6 +287,15 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
 
       if (localOwner) localOwner.dispatchEvent(new Event("timeline-local-select-all"));
       else handlers.onSelectAllClips();
+    },
+  },
+  {
+    id: "rename",
+    matches: (e) => mod(e) && !e.altKey && !e.shiftKey && keyIs(e, "r"),
+    run: ({ e, handlers, menuOwnsCommandKey }) => {
+      if (menuOwnsCommandKey) return;
+
+      if (handlers.onRename?.()) consume(e);
     },
   },
   {

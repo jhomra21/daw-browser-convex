@@ -89,6 +89,7 @@ describe("native application menu", () => {
       expect.objectContaining({ id: applicationMenuItemIds.selectAll, accelerator: "CmdOrCtrl+A" }),
       expect.objectContaining({ id: applicationMenuItemIds.loopSelection, accelerator: "CmdOrCtrl+L" }),
       expect.objectContaining({ id: applicationMenuItemIds.split, accelerator: "CmdOrCtrl+E" }),
+      expect.objectContaining({ id: applicationMenuItemIds.consolidate, accelerator: "CmdOrCtrl+J" }),
       expect.objectContaining({ id: applicationMenuItemIds.duplicate, accelerator: "CmdOrCtrl+D" }),
       expect.objectContaining({ id: applicationMenuItemIds.midiMapMode, accelerator: "Command+M" }),
       expect.objectContaining({ id: applicationMenuItemIds.follow, accelerator: "Alt+Shift+F" }),
@@ -171,6 +172,7 @@ describe("native application menu", () => {
       canSelectAll: true,
       canDuplicateSelection: true,
       canSplitSelection: true,
+      canConsolidateSelection: true,
       canDeleteSelection: false,
       editableFocused: false,
       signedIn: true,
@@ -188,6 +190,7 @@ describe("native application menu", () => {
     expect(fake.items.get(applicationMenuItemIds.redo)?.enabled).toBe(false)
     expect(fake.items.get(applicationMenuItemIds.duplicate)?.enabled).toBe(true)
     expect(fake.items.get(applicationMenuItemIds.split)?.enabled).toBe(true)
+    expect(fake.items.get(applicationMenuItemIds.consolidate)?.enabled).toBe(true)
     expect(fake.items.get(applicationMenuItemIds.delete)?.enabled).toBe(false)
     expect(fake.items.get(applicationMenuItemIds.cut)?.enabled).toBe(false)
     expect(fake.items.get(applicationMenuItemIds.copy)?.enabled).toBe(true)

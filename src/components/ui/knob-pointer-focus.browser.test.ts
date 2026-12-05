@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test'
 import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
 
+// 'keyboard type' inserts text without keydown events, which the typed-value draft listens to; press sends real key events.
+const typeKeys = async (browser: (...args: string[]) => Promise<string>, text: string) => {
+  for (const key of text) await browser('press', key)
+}
+
 test('real pointer clicks focus value controls for typed entry and arrows', async () => {
   const results = await runBrowserFixture(new URL('./knob-pointer-focus.browser-runtime.tsx', import.meta.url), {
     styled: true,
@@ -8,27 +13,26 @@ test('real pointer clicks focus value controls for typed entry and arrows', asyn
       for (const selector of ['[aria-label="Device amount"]', '[aria-label="Track pan"]', '[aria-label="Track volume"]']) {
         await browser('click', selector)
         await browser('eval', `window.__focusFixtureResults ??= {}; window.__focusFixtureResults[${JSON.stringify(selector)}] = document.activeElement === document.querySelector(${JSON.stringify(selector)})`)
-        await browser('keyboard', 'type', '5')
+        await typeKeys(browser, '5')
         await browser('press', 'Enter')
         await browser('press', 'ArrowUp')
         await browser('eval', `window.__focusFixtureResults[${JSON.stringify(`${selector}-after-typing`)}] = document.activeElement === document.querySelector(${JSON.stringify(selector)})`)
       }
 
       await browser('click', '[aria-label="Device percent"]')
-      await browser('keyboard', 'type', '50')
+      await typeKeys(browser, '50')
       await browser('press', 'Enter')
       await browser('eval', `window.__browserFixtureResults = {
         ...(window.__browserFixtureResults ?? {}),
         'percent-knob-typed-value-is-fifty-percent': window.__focusFixtureValues().percent === 0.5
       }`)
       await browser('click', '[aria-label="Device percent"]')
-      await browser('keyboard', 'type', '25%')
+      await typeKeys(browser, '25%')
       await browser('press', 'Enter')
       await browser('eval', `window.__browserFixtureResults['percent-knob-accepts-percent-sign'] = window.__focusFixtureValues().percent === 0.25`)
 
       await browser('click', '[aria-label="Track volume"]')
-      await browser('keyboard', 'type', '-')
-      await browser('keyboard', 'type', '6')
+      await typeKeys(browser, '-6')
       await browser('press', 'Enter')
       await browser('eval', `window.__browserFixtureResults['volume-slider-keeps-focus-after-typed-commit'] = document.activeElement === document.querySelector('[aria-label="Track volume"]')`)
       await browser('press', 'ArrowUp')

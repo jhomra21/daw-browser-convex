@@ -16,7 +16,7 @@ document.body.append(host)
 render(() => (
   <>
     <Knob value={knobValue()} min={0} max={100} step={1} ariaLabel="Device amount" unit="%" onValueChange={setKnobValue} />
-    <Knob value={percentValue()} min={0} max={1} step={0.01} ariaLabel="Device percent" valueLabel={`${percentValue() * 100}%`} onValueChange={setPercentValue} />
+    <Knob percent value={percentValue()} min={0} max={1} step={0.01} ariaLabel="Device percent" valueLabel={`${percentValue() * 100}%`} onValueChange={setPercentValue} />
     <MixerPanKnob value={panValue()} disabled={false} automated={false} ariaLabel="Track pan" title="Track pan" mapTargetKey="track-1"
       onSelect={() => undefined} onPreview={setPanValue} onCommit={setPanValue} onCancel={setPanValue} />
     <MixerVolumeSlider value={volumeValue()} disabled={false} automated={false} ariaLabel="Track volume" title="Track volume" mapTargetKey="track-1"

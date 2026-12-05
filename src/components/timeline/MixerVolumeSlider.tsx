@@ -131,6 +131,8 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
 
           if (props.disabled) return;
 
+          event.currentTarget.focus({ preventScroll: true });
+
           if (mapMode.select({ targetKey: props.mapTargetKey, parameterId: "volume" })) {
             mapMode.setAnchor(event.currentTarget);
             event.preventDefault();

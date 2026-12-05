@@ -71,6 +71,7 @@ const toolbar: TransportControlsProps = {
     onDeleteSelection: record("edit:delete"),
     onDuplicateSelection: record("edit:duplicate"),
     onSplitSelection: record("edit:split"),
+    consolidate: { enabled: true, reason: undefined, run: record("edit:consolidate") },
     onCopySelection: record("edit:copy"),
     onPasteSelection: record("edit:paste"),
     onSelectAllClips: record("edit:select-all"),
@@ -135,6 +136,7 @@ const dispose = render(() => {
     onDelete: record("timeline:delete"),
     onDuplicate: record("timeline:duplicate"),
     onSplit: record("timeline:split"),
+    onConsolidate: record("timeline:consolidate"),
     onSelectAllClips: record("timeline:select-all"),
     onCopy: () => { calls.push("timeline:copy");
 

@@ -1456,6 +1456,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     duplicateSelectedClips,
     duplicateTimelineSelection,
     splitTimelineSelection,
+    consolidateTimelineSelection,
+    consolidateCommand,
     insertMidiClip,
     splitClipAtInsertMarker,
     canSplitTimelineSelection,
@@ -1782,6 +1784,9 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
     onSplit: () => {
       void splitTimelineSelection();
+    },
+    onConsolidate: () => {
+      void consolidateTimelineSelection();
     },
     onSelectAllClips: selectAllTimelineClips,
     onCopy: copyTimelineSelection,
@@ -2461,6 +2466,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       onSplitSelection: () => {
         void splitTimelineSelection();
       },
+      consolidate: consolidateCommand(),
       onCopySelection: () => {
         copyTimelineSelection();
       },
@@ -2821,6 +2827,7 @@ const Timeline: Component<TimelineProps> = (props) => {
             void splitClipAtInsertMarker(clipId);
           },
           canSplitClip: canSplitClipAtInsertMarker,
+          consolidate: consolidateCommand(),
         }}
         ensureClipBuffer={clipBuffers.preload}
         resolveAudioSource={resolveAudioSource}

@@ -169,6 +169,15 @@ export const executeTimelineOperation = async (
           creates: split.creates.map((item) => ({ ...item, projectId: context.projectId })),
         })),
       })
+    case 'clips.consolidate':
+      return await context.convex.mutation(convexApi.clips.serverConsolidate, {
+        projectId: context.projectId,
+        operationId: operation.payload.operationId,
+        consolidations: operation.payload.consolidations.map((consolidation) => ({
+          removeClipIds: consolidation.removeClipIds,
+          creates: consolidation.creates.map((item) => ({ ...item, projectId: context.projectId })),
+        })),
+      })
     case 'clips.removeMany':
       try {
         return await context.convex.mutation(convexApi.clips.serverRemoveMany, {

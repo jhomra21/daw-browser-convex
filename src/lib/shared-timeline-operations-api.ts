@@ -82,6 +82,17 @@ const assertValidClipCreateResult = (
   }
 
   if (
+    operation.kind === 'clips.consolidate'
+    && (
+      !isJsonObject(result)
+      || !Array.isArray(result.createdIds)
+      || result.createdIds.length !== operation.payload.consolidations.reduce((count, item) => count + item.creates.length, 0)
+    )
+  ) {
+    throw new SharedTimelineOperationRejectedError('The consolidate was rejected.')
+  }
+
+  if (
     operation.kind === 'clips.createMany'
     && (
       !Array.isArray(result)
@@ -145,6 +156,14 @@ export const buildSharedClipSplitOperation = (
   operationId: string,
 ): Extract<SharedTimelineOperation, { kind: 'clips.split' }> => ({
   kind: 'clips.split',
+  payload: { ...payload, operationId },
+})
+
+export const buildSharedClipConsolidateOperation = (
+  payload: Omit<Extract<SharedTimelineOperation, { kind: 'clips.consolidate' }>['payload'], 'operationId'>,
+  operationId: string,
+): Extract<SharedTimelineOperation, { kind: 'clips.consolidate' }> => ({
+  kind: 'clips.consolidate',
   payload: { ...payload, operationId },
 })
 

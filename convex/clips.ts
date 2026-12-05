@@ -1706,6 +1706,77 @@ export const serverRemoveMany = mutation({
   },
 })
 
+// One transaction: any refusal throws, which rolls back every create and delete already written for the consolidate.
+export const serverConsolidate = mutation({
+  args: {
+    projectId: v.string(),
+    operationId: v.string(),
+    consolidations: v.array(v.object({
+      creates: v.array(clipCreateItemValidator),
+      removeClipIds: v.array(v.string()),
+    })),
+  },
+  handler: async (ctx, { projectId, operationId, consolidations }) => {
+    const userId = await requireAuthenticatedUserId(ctx)
+
+    return await runSharedOperationOnce(ctx, {
+      projectId,
+      userId,
+      operationId,
+      isResult: (value): value is { createdIds: Id<'clips'>[]; recoveries: ClipDeleteResult['recoveries'] } => (
+        typeof value === 'object' && value !== null && 'createdIds' in value && Array.isArray(value.createdIds)
+      ),
+      run: async () => {
+        if (consolidations.length === 0) fail('validation', 'Clip consolidation requires at least one clip.')
+        const removeIds: Id<'clips'>[] = []
+        const creates: Array<{ item: (typeof consolidations)[number]['creates'][number]; trackId: Id<'tracks'> }> = []
+
+        for (const { creates: items, removeClipIds } of consolidations) {
+          if (items.length === 0 || removeClipIds.length === 0) fail('validation', 'Clip consolidation requires a new clip and clips to remove.')
+          const trackIds = new Set<string>()
+
+          for (const item of items) {
+            const trackId = ctx.db.normalizeId('tracks', item.trackId)
+
+            if (!trackId || item.projectId !== projectId) fail('validation', 'Consolidated clips must belong to the requested project.')
+            trackIds.add(trackId)
+            creates.push({ item, trackId })
+          }
+
+          for (const clipText of removeClipIds) {
+            const clipId = ctx.db.normalizeId('clips', clipText)
+
+            if (!clipId) fail('not-found', `Clip consolidation target was not found: ${clipText}.`)
+            const access = await getClipWriteAccess(ctx, clipId, userId)
+
+            if (!access || access.clip.projectId !== projectId) fail('forbidden', 'Actor cannot consolidate this clip.')
+
+            if (!trackIds.has(access.clip.trackId) || trackIds.size !== 1) fail('validation', 'Consolidated clips must stay on the same track as their sources.')
+            removeIds.push(clipId)
+          }
+        }
+
+        const deletion = await removeManyForUser(ctx, removeIds, userId, projectId, operationId)
+
+        return await withProjectEdit(ctx, projectId, async (edit) => {
+          const createdIds: Id<'clips'>[] = []
+
+          for (const { item, trackId } of creates) {
+            const created = await createOwnedClip(ctx, { ...item, trackId, userId })
+
+            if (!created) fail('forbidden', 'Actor cannot consolidate this clip.')
+            createdIds.push(created)
+          }
+
+          edit.stamp()
+
+          return { createdIds, recoveries: deletion.recoveries }
+        })
+      },
+    })
+  },
+})
+
 export const restoreDeleted = mutation({
   args: { recoveryId: v.string() },
   returns: clipRestoreResult,

@@ -488,8 +488,6 @@ export const compileNativeOfflineRenderPlan = (input: {
   const scheduleWindows: Array<Uint8Array> = []
   const automationSegments: NativeVstAutomationSegment[] = []
 
-  const sortedInstrumentEvents = instrumentEvents
-
   const sortedSourceEvents = [...sampleSourceEvents].sort((left, right) => (
     left.startFrame - right.startFrame || left.sequence - right.sequence
   )).map((event, index) => ({
@@ -522,7 +520,7 @@ export const compileNativeOfflineRenderPlan = (input: {
     for (;;) {
       nextInstrumentOffset = instrumentOffset
 
-      while (sortedInstrumentEvents[nextInstrumentOffset]?.frameOffset < windowEnd) {
+      while (instrumentEvents[nextInstrumentOffset]?.frameOffset < windowEnd) {
         nextInstrumentOffset += 1
       }
 
@@ -561,7 +559,7 @@ export const compileNativeOfflineRenderPlan = (input: {
       startFrame: windowStart,
       endFrame: windowEnd,
       endsSchedule: windowEnd >= totalFrames,
-      instrumentEvents: sortedInstrumentEvents.slice(instrumentOffset, nextInstrumentOffset),
+      instrumentEvents: instrumentEvents.slice(instrumentOffset, nextInstrumentOffset),
       sampleSourceEvents: sortedSourceEvents.slice(sourceOffset, nextSourceOffset),
       vstAutomationSegments: windowAutomation,
       processorAutomationEvents: windowProcessorAutomation,

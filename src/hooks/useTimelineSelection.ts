@@ -212,12 +212,24 @@ export function useTimelineSelection(
     startX = start.x;
     startY = start.y;
 
+    const clipElement = event.composedPath().find(
+      (target) => target instanceof HTMLElement && target.dataset.timelineClipId,
+    );
+
+    const clipId = clipElement instanceof HTMLElement
+      ? clipElement.dataset.timelineClipId
+      : undefined;
+
+    const laneIndex = trackIndexAtY(rows, startY - rulerOffsetPx);
+
+    const row = laneIndex >= 0 ? rows[laneIndex] : undefined;
+
     if (!event.shiftKey) {
-      const laneIndex = trackIndexAtY(rows, startY - rulerOffsetPx);
-      const row = laneIndex >= 0 ? rows[laneIndex] : undefined;
       const track = row ? trackById.get(row.trackId) : undefined;
 
-      if (track) {
+      if (track && clipId && event.pointerType !== "touch") {
+        selection.selectPrimaryClip({ trackId: track.id, clipId });
+      } else if (track) {
         if (
           selection.selectedTrackId() !== track.id ||
           selection.selectedFXTarget() !== track.id ||
@@ -267,6 +279,13 @@ export function useTimelineSelection(
     }
 
     if (!startLaneDrag(event, surface)) return;
+
+    const startedOnClipBody = event.composedPath().some(
+      (target) => target instanceof HTMLElement && target.dataset.timelineClipId,
+    );
+
+    if (event.pointerType === "touch" && startedOnClipBody) return;
+
     currentRows = surface.rows;
     currentRulerOffsetPx = surface.rulerOffsetPx;
     setMarqueeSurface(surface.kind);

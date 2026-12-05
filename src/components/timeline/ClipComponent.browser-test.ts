@@ -1,16 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { isClipMovePress } from './ClipComponent'
+import { isClipMovePress } from './clip-gesture-target'
 import { waveformCanvasSize } from '~/lib/waveform-canvas'
 
 test('only a clip title bar starts a move from a regular-sized clip', () => {
-  const clip = document.createElement('div')
-  const title = document.createElement('div')
-  const body = document.createElement('div')
-  title.dataset.clipTitleBar = 'true'
-  clip.append(title, body)
+  const title = new EventTarget()
+  const body = new EventTarget()
 
-  expect(isClipMovePress(title, clip, 80, 48)).toBe(true)
-  expect(isClipMovePress(body, clip, 80, 48)).toBe(false)
+  expect(isClipMovePress([title], title, 80, 48)).toBe(true)
+  expect(isClipMovePress([body], title, 80, 48)).toBe(false)
 })
 
 describe('clip waveform backing size', () => {

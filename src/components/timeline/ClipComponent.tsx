@@ -133,11 +133,14 @@ const isModifiedClipPress = (event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "m
 const ClipComponent: Component<ClipComponentProps> = (props) => {
   const appPreferences = useAppPreferences();
   let canvasRef: HTMLCanvasElement | undefined;
+  let titleBarRef: HTMLDivElement | undefined;
   let waveformFrame: number | undefined;
 
   let selectedTapStart:
     | { x: number; y: number; at: number }
     | undefined;
+
+  let bodyPressStart: { x: number; y: number } | undefined;
 
   const renderSlice = createMemo(() => getTimelineClipViewportSlice({
     clipStartSec: props.clip.startSec,
@@ -655,17 +658,21 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           return;
         }
 
-        if (!isClipMovePress(
-          e.target,
-          e.currentTarget,
+        const startsClipMove = isClipMovePress(
+          e.composedPath().filter((target) => target !== undefined),
+          titleBarRef,
           clipWidthPx(),
           LANE_HEIGHT - 1,
-        )) {
+        );
+
+        if (!startsClipMove) {
           selectedTapStart = undefined;
+          bodyPressStart = { x: e.clientX, y: e.clientY };
 
           return;
         }
 
+        bodyPressStart = undefined;
         selectedTapStart = props.isSelected && !modified
           ? { x: e.clientX, y: e.clientY, at: performance.now() }
           : undefined;
@@ -689,7 +696,17 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           return;
         }
 
-        props.onPointerUp(props.trackId, props.clip.id, e);
+        const bodyStart = bodyPressStart;
+        bodyPressStart = undefined;
+
+        if (
+          !bodyStart ||
+          (Math.abs(e.clientX - bodyStart.x) <= 4 &&
+            Math.abs(e.clientY - bodyStart.y) <= 4)
+        ) {
+          props.onPointerUp(props.trackId, props.clip.id, e);
+        }
+
         const start = selectedTapStart;
         selectedTapStart = undefined;
 
@@ -810,6 +827,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         </div>
       )}
       <div
+        ref={(element) => (titleBarRef = element)}
         class={cn(
           "absolute left-0 right-0 top-0 z-10 cursor-grab touch-none",
           isGhost() ? "bg-background/20" : "bg-background/35",

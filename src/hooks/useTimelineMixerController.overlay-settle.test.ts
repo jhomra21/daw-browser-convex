@@ -1,8 +1,11 @@
 import { expect, spyOn, test } from 'bun:test'
 import 'fake-indexeddb/auto'
 import { createSignal } from 'solid-js'
+import { z } from 'zod'
 import { createFlushedRoot as createRoot, flushChain } from '~/test-support/create-flushed-root'
 
+import { enqueueSharedOutboxOperation, SharedOutboxQueuedError } from '~/lib/shared-outbox'
+import { SharedTimelineOperationRejectedError } from '~/lib/shared-timeline-operations-api'
 import * as publishers from '~/lib/shared-outbox-publishers'
 import { installHermeticWindow } from '~/lib/test/hermetic-browser-environment'
 import type { Track } from '@daw-browser/timeline-core/types'
@@ -36,15 +39,27 @@ const serverState = ({ volume = 0.8, pan = 0, muted = false, sends = [] }: Serve
   serverRouting: new Map([[sourceId, { sends, outputTargetId: undefined }]]),
 })
 
-type Outcome = 'accept' | 'refuse' | 'hold'
+type Outcome = 'accept' | 'refuse' | 'hold' | 'queue' | 'queue-then-dead-letter'
 
-const open = async (outcome: (kind: string, payload: unknown) => Outcome = () => 'accept') => {
+const open = async (outcome: (kind: string, payload: string) => Outcome = () => 'accept') => {
   const held: Array<() => void> = []
 
   const publish = spyOn(publishers, 'publishDurableSharedTimelineOperation').mockImplementation(async (input) => {
-    const decided = outcome(input.operation.kind, input.operation.payload)
+    const decided = outcome(input.operation.kind, JSON.stringify(input.operation.payload))
 
     if (decided === 'refuse') throw new Error('Permanent failure: refused')
+
+    if (decided === 'queue' || decided === 'queue-then-dead-letter') {
+      const entry = await enqueueSharedOutboxOperation({
+        projectId: input.projectId,
+        userId: input.userId,
+        kind: input.operation.kind,
+        payload: z.json().parse(input.operation.payload),
+        error: decided === 'queue' ? undefined : new SharedTimelineOperationRejectedError('refused'),
+      })
+
+      throw new SharedOutboxQueuedError(input.operation.kind, entry.id)
+    }
 
     if (decided === 'hold') await new Promise<void>((resolve) => held.push(resolve))
 
@@ -119,7 +134,7 @@ test('a volume overlay waits for a snapshot that arrives after the write was acc
 })
 
 test('a newer volume write is not settled by an older write being accepted', async () => {
-  const world = await open((_kind, payload) => (JSON.stringify(payload).includes('0.5') ? 'hold' : 'accept'))
+  const world = await open((_kind, payload) => (payload.includes('0.5') ? 'hold' : 'accept'))
 
   try {
     world.controller.setTrackVolume(sourceId, 0.5)
@@ -131,6 +146,32 @@ test('a newer volume write is not settled by an older write being accepted', asy
     expect(world.controller.pendingSharedTrackVolumes().get(sourceId)).toBe(0.6)
     await world.written()
     world.snapshot({ volume: 0.3 })
+    expect(world.controller.pendingSharedTrackVolumes().has(sourceId)).toBe(false)
+  } finally {
+    world.close()
+  }
+})
+
+test('a volume overlay whose write the outbox only admitted stays over a collaborator value until it is applied', async () => {
+  const world = await open(() => 'queue')
+
+  try {
+    world.controller.setTrackVolume(sourceId, 0.5)
+    await world.written()
+    world.snapshot({ volume: 0.3 })
+    expect(world.controller.pendingSharedTrackVolumes().get(sourceId)).toBe(0.5)
+  } finally {
+    world.close()
+  }
+})
+
+test('an admitted volume write that is later dead-lettered restores the server value', async () => {
+  const world = await open(() => 'queue-then-dead-letter')
+
+  try {
+    world.controller.setTrackVolume(sourceId, 0.5)
+    await world.written()
+    await Bun.sleep(20)
     expect(world.controller.pendingSharedTrackVolumes().has(sourceId)).toBe(false)
   } finally {
     world.close()
@@ -218,7 +259,7 @@ test('an output overlay settles when a collaborator overwrites it after our writ
 })
 
 test('a refused send write drops only that send overlay and keeps the other one pending', async () => {
-  const world = await open((_kind, payload) => (JSON.stringify(payload).includes(returnA) ? 'refuse' : 'hold'))
+  const world = await open((_kind, payload) => (payload.includes(returnA) ? 'refuse' : 'hold'))
 
   try {
     world.controller.updateTrackSendAmount(sourceId, returnA, 0.5)

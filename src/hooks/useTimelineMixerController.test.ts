@@ -111,16 +111,10 @@ describe('useTimelineMixerController browser reactivity', () => {
               expect(entry.data).toMatchObject({ scope: 'shared', from: initial, to: !initial })
             }
 
-            // Acknowledging only one field must not clear the other overlay.
+            // Both writes finished, so the first snapshot after them settles both overlays, whatever it holds.
             setServerTrackState((current) => ({
               ...current,
               serverMuted: new Map([[originalTrackId, !initial]]),
-            }))
-            flushChain()
-            expect(controller.pendingSharedTrackMix().get(originalTrackId)).toEqual({ soloed: !initial })
-            setServerTrackState((current) => ({
-              ...current,
-              serverSoloed: new Map([[originalTrackId, !initial]]),
             }))
             flushChain()
             expect(controller.pendingSharedTrackMix().has(originalTrackId)).toBe(false)

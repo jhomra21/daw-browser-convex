@@ -72,6 +72,13 @@ export type BrowserAssetsModel = {
   onMoveSampleToFolder: (itemId: string, folderId: string | undefined) => void;
   sampleFolderId: (itemId: string) => string | undefined;
   folderSampleCount: (folderId: string) => number;
+  preview: {
+    enabled: Accessor<boolean>;
+    onToggle: () => void;
+    /** `force` previews while the toggle is off. */
+    onSelect: (itemId: string, options?: { force: boolean }) => void;
+    stop: () => void;
+  };
 };
 
 export type BrowserDevicesModel = {

@@ -45,6 +45,7 @@ describe("normalizeAppPreferences", () => {
       audio: defaultAppPreferences.audio,
       recording: defaultAppPreferences.recording,
       cpuMeter: defaultAppPreferences.cpuMeter,
+      browser: defaultAppPreferences.browser,
       midi: defaultAppPreferences.midi
     })
   })
@@ -71,6 +72,7 @@ describe("normalizeAppPreferences", () => {
       audio: defaultAppPreferences.audio,
       recording: defaultAppPreferences.recording,
       cpuMeter: defaultAppPreferences.cpuMeter,
+      browser: defaultAppPreferences.browser,
       midi: defaultAppPreferences.midi
     })
 
@@ -89,6 +91,7 @@ describe("normalizeAppPreferences", () => {
       audio: defaultAppPreferences.audio,
       recording: defaultAppPreferences.recording,
       cpuMeter: defaultAppPreferences.cpuMeter,
+      browser: defaultAppPreferences.browser,
       midi: defaultAppPreferences.midi
     })
   })
@@ -224,6 +227,16 @@ describe("normalizeAppPreferences", () => {
     }).cpuMeter).toEqual({ average: true, current: true, text: "average" })
   })
 
+test("defaults browser Preview on for every prior version and keeps a stored off", () => {
+    expect(defaultAppPreferences.browser).toEqual({ preview: true })
+
+    for (const version of [1, 5, 9]) {
+      expect(normalizeAppPreferences({ version }).browser).toEqual({ preview: true })
+    }
+
+    expect(normalizeAppPreferences({ version: APP_PREFERENCES_VERSION, browser: { preview: false } }).browser).toEqual({ preview: false })
+    expect(normalizeAppPreferences({ version: APP_PREFERENCES_VERSION, browser: { preview: "no" } }).browser).toEqual({ preview: true })
+  })
   test("migrates every prior version to empty local MIDI input selections", () => {
     for (const version of [1, 2, 3]) {
       expect(normalizeAppPreferences({ version }).midi).toEqual({ selectedInputIds: [] })

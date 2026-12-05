@@ -1,7 +1,8 @@
-import { createEffect, createMemo, For, onSettled, Show, type Component, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show, type Component, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { BrowserAssetsModel, BrowserFolderRow, BrowserItem, BrowserSection, BrowserTreeExpansionState, BrowserTreeRow, TimelineBrowserTab, TimelineLeftBrowserModel } from "~/lib/timeline-browser/browser-types";
 import { timelineBrowserTabLabels, timelineBrowserTabs } from "~/lib/timeline-left-browser-preferences";
+import Icon from "~/components/ui/Icon";
 import TimelineContextMenu, { type TimelineContextMenuItem } from "../context-menu/timeline-context-menu";
 
 const tabPlaceholder = {
@@ -213,7 +214,11 @@ const BrowserTree: Component<{
 const BrowserItemRow: Component<{
   item: BrowserItem;
   draggable?: boolean;
+  /** Activates the item (inserts it). With `onSelect`, a double-click and Enter activate; a single click only selects. */
   onClick: () => void;
+  onSelect?: () => void;
+  selected?: boolean;
+  onKeyDown?: (event: KeyboardEvent) => void;
   onDragStart?: (event: DragEvent) => void;
   onPointerDown?: (event: PointerEvent) => void;
   contextActionLabel: string;
@@ -247,8 +252,13 @@ const BrowserItemRow: Component<{
       disabled={props.item.disabled}
       title={props.item.subtitle}
       aria-description={props.item.subtitle}
-      class="group flex h-6 w-full items-center px-5 text-left text-xs hover:bg-app-surface disabled:cursor-not-allowed disabled:opacity-50"
-      onClick={() => props.onClick()}
+      data-sample-row={props.onSelect ? props.item.id : undefined}
+      class={["group flex h-6 w-full items-center px-5 text-left text-xs hover:bg-app-surface disabled:cursor-not-allowed disabled:opacity-50", {
+        "bg-app-surface": props.selected,
+      }]}
+      onClick={() => (props.onSelect ?? props.onClick)()}
+      onDblClick={() => props.onSelect && props.onClick()}
+      onKeyDown={(event) => props.onKeyDown?.(event)}
       onDragStart={(event) => props.onDragStart?.(event)}
       onPointerDown={(event) => props.onPointerDown?.(event)}
     >
@@ -389,9 +399,46 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
   };
 
   onSettled(restoreScrollTop);
+
+  // Bubble phase on the window, so a dialog or menu that consumed Escape (preventDefault) keeps it and the preview plays on.
+  const stopPreviewOnEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && !event.defaultPrevented) props.browser.assets.preview.stop();
+  };
+
+  onSettled(() => window.addEventListener("keydown", stopPreviewOnEscape));
+  onCleanup(() => window.removeEventListener("keydown", stopPreviewOnEscape));
   createEffect(() => props.browser.activeTab, () => untrack(restoreScrollTop));
   const activeTreeExpansion = () => props.browser.treeExpansionByTab[props.browser.activeTab];
   const searchActive = () => props.browser.searchQueryByTab[props.browser.activeTab].trim().length > 0;
+
+  const [selectedSampleId, setSelectedSampleId] = createSignal<string>();
+
+  const selectSample = (itemId: string, options?: { force: boolean }) => {
+    setSelectedSampleId(itemId);
+    props.browser.assets.preview.onSelect(itemId, options);
+  };
+
+  // Live: arrows move the selection (and preview it), Right arrow or Shift+Enter preview with Preview off, Enter loads.
+  const onSampleKeyDown = (event: KeyboardEvent, itemId: string) => {
+    if (event.key === "Enter" || event.key === "ArrowRight") {
+      event.preventDefault();
+
+      if (event.key === "ArrowRight" || event.shiftKey) selectSample(itemId, { force: true });
+      else props.browser.assets.onInsert(itemId);
+
+      return;
+    }
+
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const rows = Array.from(scrollRef?.querySelectorAll<HTMLButtonElement>("button[data-sample-row]:not(:disabled)") ?? []);
+    const next = rows[rows.findIndex((row) => row.dataset.sampleRow === itemId) + (event.key === "ArrowDown" ? 1 : -1)];
+    const nextId = next?.dataset.sampleRow;
+
+    if (!next || !nextId) return;
+    next.focus();
+    selectSample(nextId);
+  };
 
   const setTreeRowExpanded = (rowId: string, expanded: boolean) =>
     props.browser.onTreeRowExpandedChange(props.browser.activeTab, rowId, expanded);
@@ -436,6 +483,7 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
             if (event.key !== "Escape") return;
             event.preventDefault();
             event.stopPropagation();
+            props.browser.assets.preview.stop();
 
             if (props.browser.searchQueryByTab[props.browser.activeTab]) {
               props.browser.onSearchQueryChange(props.browser.activeTab, "");
@@ -490,6 +538,9 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
                     contextActionLabel="Insert sample"
                     extraContextItems={() => assetItemContextItems(props.browser, item)}
                     draggable={!item.disabled}
+                    selected={selectedSampleId() === item.id}
+                    onSelect={() => selectSample(item.id)}
+                    onKeyDown={(event) => onSampleKeyDown(event, item.id)}
                     onClick={() => props.browser.assets.onInsert(item.id)}
                     onDragStart={(event) => props.browser.assets.onDragStart(event, item.id)}
                   />
@@ -499,6 +550,25 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
           </div>
         </TimelineContextMenu>
       </div>
+
+      <Show when={props.browser.activeTab === "assets"}>
+        <div class="flex h-8 shrink-0 items-center border-t border-border px-2">
+          <button
+            type="button"
+            aria-label="Preview"
+            data-timeline-keyboard-space="local"
+            title="Preview samples when selected"
+            aria-pressed={props.browser.assets.preview.enabled() ? "true" : "false"}
+            class={["flex h-6 w-6 items-center justify-center hover:bg-app-surface hover:text-foreground", {
+              "bg-app-surface text-foreground": props.browser.assets.preview.enabled(),
+              "text-muted-foreground": !props.browser.assets.preview.enabled(),
+            }]}
+            onClick={() => props.browser.assets.preview.onToggle()}
+          >
+            <Icon name="headphones" class="h-4 w-4" />
+          </button>
+        </div>
+      </Show>
 
       <button
         type="button"

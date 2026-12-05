@@ -1,6 +1,6 @@
-import { createEffect, createMemo, createSignal, onSettled, untrack, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled, untrack, type Accessor } from "solid-js";
 import { useProjectAssetFolders, useProjectSamples, type ProjectAssetFolder } from "~/hooks/useProjectSamples";
-import type { BrowserFolderRow, BrowserItem, BrowserItemSource, BrowserSection, BrowserTreeRow, TimelineLeftBrowserModel, TimelineLeftBrowserState } from "~/lib/timeline-browser/browser-types";
+import type { BrowserFolderRow, BrowserItem, BrowserTreeRow, TimelineLeftBrowserModel, TimelineLeftBrowserState } from "~/lib/timeline-browser/browser-types";
 import type { TimelineDeviceInsertActions } from "~/lib/timeline-device-insert-actions";
 import { SAMPLE_DRAG_DATA_TYPE, serializeSampleDragData, type SampleDragData, type SampleDragReference } from "~/lib/sample-drag-data";
 import { createBrowserDeviceDrag } from "~/hooks/create-browser-device-drag";
@@ -8,6 +8,7 @@ import type { BrowserDragPayload, BrowserDropTarget } from "~/lib/timeline-brows
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { TimelineTrackLayoutRow } from "~/lib/timeline-track-layout";
 import { countBrowserTreeLeaves, createBrowserLeafRow, filterBrowserTreeRows } from "~/lib/timeline-browser/browser-tree";
+import { buildBrowserSampleRow, createBrowserSection, createPresetFolderRows, visibleAssetSections, visibleBrowserSections } from "~/lib/timeline-browser/browser-rows";
 import { createAssetFolderBackend } from "~/lib/asset-folder-backend";
 import { BUILTIN_AUDIO_EFFECT_CHAIN_PRESETS, type AudioEffectChainPreset } from "~/lib/audio-effect-chain-presets";
 import { BUILTIN_INSTRUMENT_PRESETS, type InstrumentPreset } from "~/lib/instrument-presets";
@@ -32,6 +33,7 @@ import { autoHealStaleVst3Catalog } from "~/lib/desktop/vst3-catalog-auto-heal";
 import type { TimelineEditIntent } from "./timeline-playback-types";
 import { desktopBridge } from "~/lib/runtime";
 import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
+import { createEngineSamplePreview, type PreviewEngine } from "~/lib/timeline-browser/browser-sample-preview";
 
 type Options = {
   acceptance?: PlaybackAcceptanceObserver;
@@ -56,6 +58,11 @@ type Options = {
   captureStructuralPlaybackIntent?: () => TimelineEditIntent;
   onExternalPluginInserted?: (processor: ExternalProcessor, intent?: TimelineEditIntent) => void | Promise<void>;
   enableNativePlayback?: () => void;
+  samplePreview: {
+    audioEngine: PreviewEngine;
+    enabled: Accessor<boolean>;
+    setEnabled: (enabled: boolean) => void;
+  };
 };
 
 const effectChainItemId = (preset: AudioEffectChainPreset) => `builtin:audio-effect-chain:${preset.id}`;
@@ -69,115 +76,6 @@ export const filterNativeVst3CatalogSelections = (
   selections: readonly NativeVst3CatalogSelection[],
   role: "effect" | "instrument",
 ) => selections.filter((selection) => selection.pluginClass.role === role);
-
-const visibleBrowserSections = (sections: BrowserSection[]): BrowserSection[] => {
-  const visibleSections: BrowserSection[] = [];
-
-  for (const section of sections) {
-    if (section.leafCount > 0) visibleSections.push(section);
-  }
-
-  return visibleSections;
-};
-
-const visibleAssetSections = (sections: BrowserSection[]): BrowserSection[] => (
-  sections.filter((section) => section.id === "project-samples" || section.leafCount > 0)
-);
-
-const createBrowserSection = (id: string, label: string, rows: BrowserTreeRow[]): BrowserSection => ({
-  id,
-  label,
-  rows,
-  leafCount: countBrowserTreeLeaves(rows),
-});
-
-const createPresetFolderRows = (
-  items: BrowserItem[],
-  folderNameForItem: (itemId: string) => string | undefined,
-  folderRowIdPrefix: string,
-  folderSearchLabel: string,
-): BrowserTreeRow[] => {
-  const folders = new Map<string, { name: string; items: BrowserItem[] }>();
-  const unfiled: BrowserItem[] = [];
-
-  for (const item of items) {
-    const folderName = folderNameForItem(item.id);
-
-    if (!item.folderId || !folderName) {
-      unfiled.push(item);
-      continue;
-    }
-
-    const folder = folders.get(item.folderId);
-
-    if (folder) {
-      folder.name = folderName;
-      folder.items.push(item);
-    } else {
-      folders.set(item.folderId, { name: folderName, items: [item] });
-    }
-  }
-
-  const rows: BrowserTreeRow[] = [];
-
-  for (const [folderId, folder] of folders) {
-    rows.push({
-      kind: "folder",
-      id: `${folderRowIdPrefix}:${folderId}`,
-      source: "builtin",
-      label: folder.name,
-      searchText: `${folder.name} ${folderSearchLabel} builtin`.toLowerCase(),
-      folderId,
-      leafCount: folder.items.length,
-      children: folder.items.map(createBrowserLeafRow),
-    });
-  }
-
-  return [...rows, ...unfiled.map(createBrowserLeafRow)];
-};
-
-const buildBrowserSampleRow = (
-  sample: {
-    key: string;
-    url: string;
-    name: string;
-    duration?: number;
-    assetKey: string;
-    sourceKind: SampleDragReference["sourceKind"];
-    source?: SampleDragReference["source"];
-    mimeType?: string;
-    folderId?: string;
-  },
-  options: {
-    idPrefix: string;
-    source: BrowserItemSource;
-    subtitle: string;
-  },
-) => {
-  const label = sample.name;
-
-  return {
-    item: {
-      id: `${options.idPrefix}:${sample.key}`,
-      source: options.source,
-      category: "sample",
-      label,
-      subtitle: options.subtitle,
-      searchText: `${label} ${options.subtitle}`.toLowerCase(),
-      assetKey: sample.assetKey,
-      folderId: sample.folderId,
-    },
-    sample: {
-      url: sample.url,
-      name: label,
-      duration: sample.duration,
-      assetKey: sample.assetKey,
-      sourceKind: sample.sourceKind,
-      source: sample.source,
-      mimeType: sample.mimeType,
-    },
-  } satisfies { item: BrowserItem; sample: SampleDragReference };
-};
 
 type RenameFolderDraft = {
   folderId: string;
@@ -624,6 +522,28 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
     }
   };
 
+  const samplePreview = createEngineSamplePreview({
+    audioEngine: options.samplePreview.audioEngine,
+    projectId: options.projectId,
+    enabled: options.samplePreview.enabled,
+  });
+
+  onCleanup(samplePreview.stop);
+
+  const toggleSamplePreview = () => {
+    const enabled = !options.samplePreview.enabled();
+
+    options.samplePreview.setEnabled(enabled);
+
+    if (!enabled) samplePreview.stop();
+  };
+
+  const selectBrowserSample = (itemId: string, selectOptions?: { force: boolean }) => {
+    const sample = browserAssetSampleById().get(itemId);
+
+    if (sample) void samplePreview.select(itemId, sample, selectOptions?.force);
+  };
+
   const startBrowserSampleDrag = (event: DragEvent, itemId: string) => {
     const sample = browserAssetSampleById().get(itemId);
 
@@ -1002,6 +922,12 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
       onMoveSampleToFolder: moveSampleToFolder,
       sampleFolderId: (itemId: string) => browserAssetItemById().get(itemId)?.folderId,
       folderSampleCount: (folderId: string) => folderSampleCountById().get(folderId) ?? 0,
+      preview: {
+        enabled: options.samplePreview.enabled,
+        onToggle: toggleSamplePreview,
+        onSelect: selectBrowserSample,
+        stop: samplePreview.stop,
+      },
     },
     devices: {
       effectSections: browserEffectSections,

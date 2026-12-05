@@ -142,6 +142,21 @@ export const resolveDefaultSampleMediaUrlForRuntime = (value: string | undefined
   resolveDefaultSampleMediaUrl(import.meta.env.VITE_API_BASE_URL, rendererApiRuntime(), value)
 )
 
+const isRelativeApiUrl = (value: string) => (
+  value.startsWith('/') && !value.startsWith('//') && isApiPath(value.split(/[?#]/, 1)[0] ?? '')
+)
+
+// Sample URLs that point at this app's API (default and cloud samples) go to the API origin; anything else is already absolute.
+export const resolveSamplePlaybackUrl = (
+  configuredBaseUrl: string | undefined,
+  runtime: RendererApiRuntime,
+  value: string,
+) => {
+  if (isDefaultSampleApiUrl(value)) return resolveDefaultSampleMediaUrl(configuredBaseUrl, runtime, value)
+
+  return isRelativeApiUrl(value) ? resolveRendererApiUrl(configuredBaseUrl, runtime, value) : value
+}
+
 export const resolveSamplePlaybackUrlForRuntime = (value: string) => (
-  isDefaultSampleApiUrl(value) ? resolveDefaultSampleMediaUrlForRuntime(value) : value
+  resolveSamplePlaybackUrl(import.meta.env.VITE_API_BASE_URL, rendererApiRuntime(), value)
 )

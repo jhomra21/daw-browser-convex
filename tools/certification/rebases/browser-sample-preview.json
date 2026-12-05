@@ -1,0 +1,44 @@
+{
+ "name": "browser-sample-preview",
+ "sequence": 201,
+ "createdAt": "2026-12-05T22:34:49.380Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "7169ab332d6eecb20662bd9f51fea9aa116f769cbd2d311d5442a885a171f9dd",
+   "to": "2073009c908a19a8e76a7949bf4e271a765d6fe539ad7e9025782f3607fe3473"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "100d46ab15c56d3fd4b2d7f840b5f81d33fbcb49",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "3d3c20ec462bb64e933211fec342fcb533be073ccd22b6f71344b7457e8bfe8c",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "3d3c20ec462bb64e933211fec342fcb533be073ccd22b6f71344b7457e8bfe8c",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b22-bless/live",
+   "resultSha256": "d1b223f5466f68abeca908b8ff82015c8000fea5c72c43fadf97d312ab2d072b",
+   "seconds": 1790.9891335830002,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

@@ -26,6 +26,7 @@ type KeyboardHandlers = {
   onGroupSelectedTracks: () => void;
   onUngroupSelectedTrack: () => void;
   onAddInstrumentTrack: () => void;
+  onInsertMidiClip?: () => void;
   onOpenExport: () => void;
   onFreezeTrack: () => void;
   onToggleFollow: () => void;
@@ -186,6 +187,15 @@ const timelineShortcuts: readonly TimelineShortcut[] = [
     run: ({ e, handlers }) => {
       consume(e);
       handlers.onAddInstrumentTrack();
+    },
+  },
+  {
+    id: "insert-midi-clip",
+    matches: (e) => mod(e) && e.shiftKey && !e.altKey && keyIs(e, "m"),
+    run: ({ e, path, handlers, menuOwnsCommandKey }) => {
+      if (path.some(isLocalTimelineKeyboardTarget) || menuOwnsCommandKey) return;
+      consume(e);
+      handlers.onInsertMidiClip?.();
     },
   },
   {

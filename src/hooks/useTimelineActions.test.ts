@@ -318,6 +318,7 @@ const deleteHarness = (id: string, tracks: RuntimeTrack[], lock: RecordingTarget
       writer: { storeBuffer: () => undefined, storeBuffers: () => undefined, removeBuffer: () => undefined },
     },
     bpm: () => 120,
+    timeSignature: () => ({ numerator: 4, denominator: 4 }),
     playheadSec: () => 0,
     gridEnabled: () => false,
     gridDenominator: () => 4,

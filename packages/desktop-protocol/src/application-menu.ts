@@ -19,6 +19,7 @@ export const desktopApplicationMenuCommands = [
   "select-all",
   "split",
   "loop-selection",
+  "insert-midi-clip",
   "duplicate",
   "delete",
   "keyboard-shortcuts",

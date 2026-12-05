@@ -92,6 +92,7 @@ describe("native application menu", () => {
       expect.objectContaining({ id: applicationMenuItemIds.duplicate, accelerator: "CmdOrCtrl+D" }),
       expect.objectContaining({ id: applicationMenuItemIds.midiMapMode, accelerator: "Command+M" }),
       expect.objectContaining({ id: applicationMenuItemIds.follow, accelerator: "Alt+Shift+F" }),
+      expect.objectContaining({ id: applicationMenuItemIds.insertMidiClip, accelerator: "CmdOrCtrl+Shift+M" }),
       expect.objectContaining({ role: "minimize", accelerator: "Alt+Cmd+M" }),
     ])
     expect(macFileMenu?.submenu?.at(-1)).toEqual(expect.objectContaining({ role: "close" }))

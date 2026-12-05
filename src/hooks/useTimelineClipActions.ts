@@ -32,11 +32,12 @@ import { buildAutomationEnvelopeHistoryEntry, buildClipDeleteHistoryEntry, build
 import { RECORDING_TARGET_LOCKED_BADGE, type RecordingTargetLock } from '~/lib/track-recording-target'
 import { getTrackHistoryRef } from '~/lib/undo/refs'
 import type { HistoryEntry } from '~/lib/undo/types'
-import type { Clip, ExternalSidechainRoute, SelectedClip, Track } from '@daw-browser/timeline-core/types'
+import type { Clip, ExternalSidechainRoute, SelectedClip, TimeSignature, Track } from '@daw-browser/timeline-core/types'
 import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
 import type { convexApi, convexClient } from '~/lib/convex'
 
 import type { TimelineSelectionController } from '~/lib/timeline-selection'
+import { createInsertMidiClipAction } from './create-insert-midi-clip'
 
 type ConvexClientType = typeof convexClient
 
@@ -65,6 +66,7 @@ type TimelineClipActionsOptions = {
   convexApi: ConvexApiType
   audioBufferCache: ClipBuffers
   bpm: Accessor<number>
+  timeSignature: Accessor<TimeSignature>
   playheadSec: Accessor<number>
   gridEnabled: Accessor<boolean>
   gridDenominator: Accessor<number>
@@ -83,6 +85,7 @@ type TimelineClipActionsHandlers = {
   duplicateSelectedClips: () => Promise<void>
   duplicateTimelineSelection: () => Promise<void>
   splitTimelineSelection: () => Promise<void>
+  insertMidiClip: () => Promise<void>
   splitClipAtInsertMarker: (clipId: string) => Promise<void>
   canSplitTimelineSelection: () => boolean
   canSplitClipAtInsertMarker: (clipId: string) => boolean
@@ -120,6 +123,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     convexApi,
     audioBufferCache,
     bpm,
+    timeSignature,
     playheadSec,
     gridEnabled,
     gridDenominator,
@@ -133,6 +137,19 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
   } = options
 
   const sectionClipboard = createTimelineSectionClipboard()
+
+  const insertMidiClip = createInsertMidiClipAction({
+    project: { id: projectId, userId },
+    timeline: { tracks, bpm, timeSignature, selection, canWriteTrack },
+    clips: {
+      insertLocalClip,
+      removeLocalClips,
+      audioBufferCache: audioBufferCache.writer,
+      grantClipWrites,
+    },
+    historyPush,
+    notify,
+  })
 
   // A write a frozen track refuses is told to the user; any other failure stays an error.
   const refuseFrozenEdit = (title: string) => (error: Error): undefined => {
@@ -848,6 +865,7 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
     duplicateSelectedClips,
     duplicateTimelineSelection,
     splitTimelineSelection,
+    insertMidiClip,
     splitClipAtInsertMarker,
     canSplitTimelineSelection: () => timelineSplitPlan().length > 0,
     canSplitClipAtInsertMarker: (clipId) => clipSplitPlan(clipId).length > 0,

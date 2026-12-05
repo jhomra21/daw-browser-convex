@@ -68,6 +68,7 @@ export const createWriteOutcomes = () => {
     issue,
     dispose: () => {
       generation += 1
+
       for (const cancel of following) cancel()
       following.clear()
     },

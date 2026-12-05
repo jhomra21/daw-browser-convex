@@ -182,6 +182,7 @@ export function createTimelineMixerRouting({ options, getTrack, trackIndex, isLo
     }
 
     stagePendingRouting(trackId, normalized)
+
     // A snapshot that held the dragged amount while the gesture kept it could not settle it; the released send settles now.
     if (gesture) sharedRouting.update((overlay) => reconcile(overlay, [trackId]))
     const localProject = isLocalProject()

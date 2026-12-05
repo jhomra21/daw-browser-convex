@@ -85,16 +85,21 @@ type TrackSendKnobsProps = {
 // One knob per return track, in the order the returns are listed.
 const TrackSendKnobs: Component<TrackSendKnobsProps> = (props) => (
   <For each={props.model.returnTracks()}>
-    {(returnTrack) => (
-      <SendKnob
-        amount={props.model.displaySendAmount(props.track, returnTrack.id)}
-        disabled={props.disabled}
-        ariaLabel={`Track ${props.trackNumber} send ${props.model.displayTrackName(returnTrack)}`}
-        title={props.disabledReason ?? `Send to ${props.model.displayTrackName(returnTrack)}`}
-        onPreview={(amount) => props.model.sidebar().onSendPreview(props.track.id, returnTrack.id, amount)}
-        onCommit={(amount) => props.model.sidebar().onSendChange(props.track.id, returnTrack.id, amount)}
-        onCancel={() => props.model.sidebar().onSendCancel(props.track.id)}
-      />
+    {(returnTrack, index) => (
+      <div class="flex shrink-0 items-center gap-0.5">
+        <span class="text-xxs leading-none text-muted-foreground" aria-hidden="true">
+          {String.fromCharCode(65 + index())}
+        </span>
+        <SendKnob
+          amount={props.model.displaySendAmount(props.track, returnTrack.id)}
+          disabled={props.disabled}
+          ariaLabel={`Track ${props.trackNumber} send ${props.model.displayTrackName(returnTrack)}`}
+          title={props.disabledReason ?? `Send to ${props.model.displayTrackName(returnTrack)}`}
+          onPreview={(amount) => props.model.sidebar().onSendPreview(props.track.id, returnTrack.id, amount)}
+          onCommit={(amount) => props.model.sidebar().onSendChange(props.track.id, returnTrack.id, amount)}
+          onCancel={() => props.model.sidebar().onSendCancel(props.track.id)}
+        />
+      </div>
     )}
   </For>
 );

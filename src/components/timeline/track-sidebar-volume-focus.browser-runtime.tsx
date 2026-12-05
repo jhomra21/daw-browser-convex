@@ -13,7 +13,18 @@ import type { Track } from '@daw-browser/timeline-core/types'
 HTMLElement.prototype.setPointerCapture = () => undefined
 
 const noop = () => {}
-const [tracks, setTracks] = createSignal<Track[]>([{ id: 'track-a', kind: 'audio', channelRole: 'track', name: 'Audio', volume: 0.8, pan: 0, clips: [], sends: [] }])
+
+const updateSend = (trackId: string, targetId: string, amount: number) => {
+  setTracks((current) => current.map((track) => track.id === trackId
+    ? { ...track, sends: [{ targetId, amount }] }
+    : track))
+}
+
+const [tracks, setTracks] = createSignal<Track[]>([
+  { id: 'track-a', kind: 'audio', channelRole: 'track', name: 'Audio', volume: 0.8, pan: 0, clips: [], sends: [] },
+  { id: 'return-a', kind: 'audio', channelRole: 'return', name: 'Reverb', volume: 1, pan: 0, clips: [], sends: [] },
+])
+
 const lock = createRecordingTargetLock(tracks)
 const freezeCommand = { label: 'Freeze Track' as const, reason: undefined, run: noop, flatten: { label: 'Flatten Track' as const, reason: undefined, run: noop }, bounce: { label: 'Bounce Track in Place' as const, reason: undefined, run: noop } }
 const commits: number[] = []
@@ -27,7 +38,10 @@ const sidebar: TrackSidebarModel = {
   master: { selected: false, ready: true, canEditVolume: true, volume: 1, collapsed: false, onClick: noop, onToggleCollapsed: noop, onVolumePreview: noop, onVolumeChange: noop },
   onTrackClick: noop, browserVst3Tracks: () => ({ disabled: new Set<string>(), silenced: new Set<string>() }), frozenTracks: () => new Map(),
   freeze: { forTrack: () => freezeCommand },
-  canWriteTrackRouting: () => true, onSendPreview: noop, onSendChange: noop, onSendCancel: noop, onTrackOutputTargetChange: noop,
+  canWriteTrackRouting: () => true,
+  onSendPreview: updateSend,
+  onSendChange: updateSend,
+  onSendCancel: noop, onTrackOutputTargetChange: noop,
   onVolumeChange: (trackId, volume) => {
     commits.push(volume)
     setTracks((current) => current.map((track) => track.id === trackId ? { ...track, volume } : track))

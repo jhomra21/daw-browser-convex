@@ -100,6 +100,7 @@ export const userCommands: Readonly<Record<DesktopApplicationMenuCommand, UserCo
   "toggle-loop": (transport) => transport.timeline.onToggleLoop(),
   "toggle-grid": (transport) => transport.timeline.onToggleGrid(),
   "toggle-follow": (transport) => transport.timeline.onToggleFollow(),
+  "toggle-mixer": (transport) => transport.timeline.onToggleMixer(),
   "zoom-in": (transport) => transport.timeline.zoom.onIn(),
   "zoom-out": (transport) => transport.timeline.zoom.onOut(),
   "zoom-to-fit": (transport) => transport.timeline.zoom.onFit(),

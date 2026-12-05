@@ -41,12 +41,19 @@ describe("normalizeAppPreferences", () => {
       version: APP_PREFERENCES_VERSION,
       appearance: { theme: "dark", themeId: "catppuccin" },
       sidebar: { open: false },
-      timeline: { defaultTrackColor: "#123456", defaultGroupColor: "#abcdef", follow: true },
+      timeline: { defaultTrackColor: "#123456", defaultGroupColor: "#abcdef", follow: true, mixer: false },
       audio: defaultAppPreferences.audio,
       recording: defaultAppPreferences.recording,
       cpuMeter: defaultAppPreferences.cpuMeter,
       midi: defaultAppPreferences.midi
     })
+  })
+
+  test("keeps the View > Mixer toggle off by default and stores it as a boolean", () => {
+    expect(defaultAppPreferences.timeline.mixer).toBe(false)
+    expect(normalizeAppPreferences({ ...defaultAppPreferences, timeline: { ...defaultAppPreferences.timeline, mixer: true } }).timeline.mixer).toBe(true)
+    expect(normalizeAppPreferences({ ...defaultAppPreferences, timeline: { ...defaultAppPreferences.timeline, mixer: "yes" } }).timeline.mixer).toBe(false)
+    expect(normalizeAppPreferences({ ...defaultAppPreferences, version: 9, timeline: { follow: false } }).timeline.mixer).toBe(false)
   })
 
   test("normalizes missing and unknown theme ids without dropping valid fields", () => {
@@ -78,7 +85,7 @@ describe("normalizeAppPreferences", () => {
       version: APP_PREFERENCES_VERSION,
       appearance: { theme: "dark", themeId: "default" },
       sidebar: { open: false },
-      timeline: { defaultTrackColor: defaultAppPreferences.timeline.defaultTrackColor, defaultGroupColor: "#fedcba", follow: true },
+      timeline: { defaultTrackColor: defaultAppPreferences.timeline.defaultTrackColor, defaultGroupColor: "#fedcba", follow: true, mixer: false },
       audio: defaultAppPreferences.audio,
       recording: defaultAppPreferences.recording,
       cpuMeter: defaultAppPreferences.cpuMeter,

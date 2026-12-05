@@ -30,15 +30,17 @@ export const sameData = <T>(left: T, right: T): boolean => {
     && leftEntries.every(([key, value]) => rightEntries.has(key) && sameData(value, rightEntries.get(key)))
 }
 
-export const reuseIfSame = <T>(previous: T | undefined, next: T) => (
-  previous !== undefined && sameData(previous, next) ? previous : next
+const reuseSame = <T>(previous: T | undefined, next: T, same: (left: T, right: T) => boolean) => (
+  previous !== undefined && same(previous, next) ? previous : next
 )
+
+export const reuseIfSame = <T>(previous: T | undefined, next: T) => reuseSame(previous, next, sameData)
 
 // Entries equal to their previous version (matched by key) keep that object, and the previous array stays when nothing
 // changed, so lists keyed on object identity keep their rows mounted.
-export const reuseEqualByKey = <T>(previous: T[], next: T[], key: (item: T) => string): T[] => {
+export const reuseEqualByKey = <T>(previous: T[], next: T[], key: (item: T) => string, same: (left: T, right: T) => boolean = sameData): T[] => {
   const previousByKey = new Map(previous.map((item) => [key(item), item]))
-  const items = next.map((item) => reuseIfSame(previousByKey.get(key(item)), item))
+  const items = next.map((item) => reuseSame(previousByKey.get(key(item)), item, same))
 
   return items.length === previous.length && items.every((item, index) => item === previous[index]) ? previous : items
 }

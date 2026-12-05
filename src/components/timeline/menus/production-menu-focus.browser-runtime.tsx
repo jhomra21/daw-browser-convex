@@ -41,6 +41,8 @@ const toolbar: TransportControlsProps = {
     onToggleGrid: record("view:grid"),
     followEnabled: true,
     onToggleFollow: record("view:follow"),
+    mixerVisible: false,
+    onToggleMixer: record("view:mixer"),
     zoom: {
       onIn: record("view:zoom-in"),
       onOut: record("view:zoom-out"),

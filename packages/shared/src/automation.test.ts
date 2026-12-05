@@ -311,6 +311,11 @@ describe('automation helpers', () => {
     )).toBe('automation:v2:["track","track:colon","delay:first:colon","delay.feedback"]')
   })
 
+  test('offers Pan beside Volume for a track lane and not for the master', () => {
+    expect(getAutomationParameterOptionsForTarget([], 'track-1').slice(0, 2).map((option) => option.label)).toEqual(['Volume', 'Pan'])
+    expect(getAutomationParameterOptionsForTarget([]).map((option) => option.parameterId)).toEqual(['volume'])
+  })
+
   test('publishes instance-specific sampler and granular picker options for track targets', () => {
     const options = getAutomationParameterOptionsForTarget([
       { id: 'sampler:one', kind: 'sampler' },

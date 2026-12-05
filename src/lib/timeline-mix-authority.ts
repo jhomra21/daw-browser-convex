@@ -1,5 +1,6 @@
 type TrackMixValues = Partial<{
   volume: number
+  pan: number
   muted: boolean
   soloed: boolean
 }>
@@ -15,6 +16,7 @@ type ResolveTrackMixViewInput = {
 
 type ResolvedTrackMixView = {
   volume: number | undefined
+  pan: number | undefined
   muted: boolean
   soloed: boolean
 }
@@ -77,8 +79,15 @@ export function resolveTrackMixView(
       ? firstNumber([server.volume, current.volume])
       : firstNumber([local.volume, server.volume, current.volume])
 
+  const pan = input.canWriteSharedMix
+    ? firstNumber([pendingShared.pan, server.pan, current.pan])
+    : input.syncMix
+      ? firstNumber([server.pan, current.pan])
+      : firstNumber([local.pan, server.pan, current.pan])
+
   return {
     volume,
+    pan,
     muted: resolveTrackMixFlag({
       canWriteSharedMix: input.canWriteSharedMix,
       syncMix: input.syncMix,

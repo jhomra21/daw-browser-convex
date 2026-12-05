@@ -885,15 +885,19 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   const {
     pendingSharedTrackVolumes,
+    pendingSharedTrackPans,
     pendingSharedTrackRouting,
     pendingSharedTrackMix,
     cancelTrackVolumeWrite,
+    cancelTrackPanWrite,
     cancelTrackRoutingWrite,
     cancelTrackMixWrite,
     applyTrackVolume,
+    applyTrackPan,
     applyTrackMixState,
     applyTrackRouting,
     setTrackVolume,
+    setTrackPan,
     handleToggleTrackMute,
     handleToggleTrackSolo,
     updateTrackSends,
@@ -927,6 +931,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     serverTrackState,
     localMixByTrackId: localMix.byTrackId,
     pendingSharedTrackVolumes,
+    pendingSharedTrackPans,
     pendingSharedTrackRouting,
     pendingSharedTrackMix,
     projection: {
@@ -988,9 +993,11 @@ const Timeline: Component<TimelineProps> = (props) => {
       await Promise.resolve();
     },
     cancelTrackVolumeWrite,
+    cancelTrackPanWrite,
     cancelTrackRoutingWrite,
     cancelTrackMixWrite,
     applyTrackVolume,
+    applyTrackPan,
     applyTrackMixState,
     applyTrackRouting: (trackId, routing) =>
       applyTrackRouting(trackId, {
@@ -2390,6 +2397,8 @@ const Timeline: Component<TimelineProps> = (props) => {
       onToggleGrid: () => setGridEnabled((prev) => !prev),
       followEnabled: appPreferences.timeline.follow(),
       onToggleFollow: toggleFollow,
+      mixerVisible: appPreferences.timeline.mixer(),
+      onToggleMixer: () => appPreferences.timeline.setMixer(!appPreferences.timeline.mixer()),
       zoom: {
         onIn: timelineViewport.zoomIn,
         onOut: timelineViewport.zoomOut,
@@ -2853,6 +2862,22 @@ const Timeline: Component<TimelineProps> = (props) => {
               automationTargetKey({ kind: "track", trackId }, "volume"),
             );
             setTrackVolume(trackId, volume);
+          },
+          onPanPreview: (trackId, pan) => {
+            automation.overrideTarget(
+              automationTargetKey({ kind: "track", trackId }, "pan"),
+            );
+            applyTrackPan(trackId, pan);
+          },
+          onPanChange: (trackId, pan) => {
+            automation.overrideTarget(
+              automationTargetKey({ kind: "track", trackId }, "pan"),
+            );
+            setTrackPan(trackId, pan);
+          },
+          onPanCancel: (trackId, pan) => {
+            applyTrackPan(trackId, pan);
+            cancelTrackPanWrite(trackId);
           },
           onToggleMute: handleToggleTrackMute,
           onToggleSolo: handleToggleTrackSolo,

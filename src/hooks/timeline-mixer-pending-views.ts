@@ -37,7 +37,7 @@ export const createTimelineMixerPendingViews = (input: {
     const next = new Map<Track['id'], number>()
 
     for (const [trackId, pan] of input.sharedPans()) {
-      const serverPan = serverState?.serverPans?.get(trackId) ?? trackIndex().trackById.get(trackId)?.pan
+      const serverPan = serverState?.serverPans?.get(trackId)
 
       if (serverPan !== undefined && Math.abs(serverPan - pan) < 1e-6) continue
       next.set(trackId, pan)

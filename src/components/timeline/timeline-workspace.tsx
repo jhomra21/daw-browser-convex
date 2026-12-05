@@ -209,6 +209,9 @@ type Props = {
       muted: boolean,
     ) => void;
     onVolumeChange: (trackId: Track["id"], volume: number) => void;
+    onPanPreview: (trackId: Track["id"], pan: number) => void;
+    onPanChange: (trackId: Track["id"], pan: number) => void;
+    onPanCancel: (trackId: Track["id"], pan: number) => void;
     onToggleMute: (trackId: Track["id"]) => void;
     onToggleSolo: (trackId: Track["id"]) => void;
     onSidebarPointerDown: (event: PointerEvent) => void;
@@ -793,6 +796,9 @@ export default function TimelineWorkspace(props: Props) {
             props.sidebar.onTrackOutputTargetChange,
           onVolumePreview: props.sidebar.onVolumePreview,
           onVolumeChange: props.sidebar.onVolumeChange,
+          onPanPreview: props.sidebar.onPanPreview,
+          onPanChange: props.sidebar.onPanChange,
+          onPanCancel: props.sidebar.onPanCancel,
           onToggleMute: props.sidebar.onToggleMute,
           onToggleSolo: props.sidebar.onToggleSolo,
           onSidebarPointerDown: props.sidebar.onSidebarPointerDown,

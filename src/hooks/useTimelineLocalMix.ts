@@ -29,6 +29,7 @@ function mergeLocalMixPatch(current: LocalMixMap, trackId: Track['id'], patch: L
   const nextEntry = { ...previousEntry, ...patch }
 
   const isEmpty = nextEntry.volume === undefined
+    && nextEntry.pan === undefined
     && nextEntry.muted === undefined
     && nextEntry.soloed === undefined
     && nextEntry.sends === undefined
@@ -44,6 +45,7 @@ function mergeLocalMixPatch(current: LocalMixMap, trackId: Track['id'], patch: L
 
   if (
     previousEntry.volume === nextEntry.volume
+    && previousEntry.pan === nextEntry.pan
     && previousEntry.muted === nextEntry.muted
     && previousEntry.soloed === nextEntry.soloed
     && previousEntry.sends === nextEntry.sends

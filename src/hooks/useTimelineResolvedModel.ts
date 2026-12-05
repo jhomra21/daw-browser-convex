@@ -22,6 +22,7 @@ type PendingClipCreate = { trackId: Track['id']; clip: RuntimeClip }
 
 type ServerTrackState = {
   serverVolumes: Map<Track['id'], number>
+  serverPans?: Map<Track['id'], number>
   serverMuted: Map<Track['id'], boolean>
   serverSoloed: Map<Track['id'], boolean>
   serverRouting: Map<Track['id'], TrackRouting & { sends: TrackSend[] }>
@@ -36,6 +37,7 @@ type UseTimelineResolvedModelOptions = {
   serverTrackState: Accessor<ServerTrackState>
   localMixByTrackId: Accessor<LocalMixMap>
   pendingSharedTrackVolumes: Accessor<Map<Track['id'], number>>
+  pendingSharedTrackPans: Accessor<Map<Track['id'], number>>
   pendingSharedTrackRouting: Accessor<Map<Track['id'], TrackRouting & { sends: TrackSend[] }>>
   pendingSharedTrackMix: Accessor<Map<Track['id'], PendingTrackMixState>>
   projection: {
@@ -91,6 +93,7 @@ export function useTimelineResolvedModel(
           writableTrackIds: options.writableTrackIds(),
           localByTrackId: options.localMixByTrackId(),
           pendingSharedTrackVolumes: options.pendingSharedTrackVolumes(),
+          pendingSharedTrackPans: options.pendingSharedTrackPans(),
           pendingSharedTrackRouting: options.pendingSharedTrackRouting(),
           pendingSharedMixByTrackId: options.pendingSharedTrackMix(),
         },

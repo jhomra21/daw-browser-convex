@@ -30,9 +30,11 @@ import type { TimelineContextMenuItem } from "./context-menu/timeline-context-me
 import TimelineContextMenu from "./context-menu/timeline-context-menu";
 import AutomationParameterPicker from "./automation-parameter-picker";
 import MixerVolumeSlider from "./MixerVolumeSlider";
+import TrackSidebarRowMixer from "./TrackSidebarRowMixer";
+import TrackSidebarRowRouting from "./TrackSidebarRowRouting";
 import type { TrackSidebarModel } from "./TrackSidebar";
 
-type TrackSidebarRowModel = {
+export type TrackSidebarRowModel = {
   sidebar: Accessor<TrackSidebarModel>;
   automation: Accessor<TimelineWorkspaceAutomationModel>;
   automationMetaByTrackId: Accessor<
@@ -42,6 +44,8 @@ type TrackSidebarRowModel = {
         automatedTargetKeys: ReadonlySet<string>;
         volumeRange?: { min: number; max: number };
         volumeEnvelope?: AutomationEnvelope;
+        panRange?: { min: number; max: number };
+        panEnvelope?: AutomationEnvelope;
       }
     >
   >;
@@ -51,6 +55,7 @@ type TrackSidebarRowModel = {
       defaultTrackColorInput: Accessor<string>;
       defaultGroupColor: Accessor<string>;
       defaultGroupColorInput: Accessor<string>;
+      mixer: Accessor<boolean>;
     };
   };
   depthByTrackId: Accessor<ReadonlyMap<string, number>>;
@@ -82,6 +87,7 @@ type TrackSidebarRowModel = {
   setSuppressTrackClickId: Setter<Track["id"] | undefined>;
   meters: Record<string, TrackStereoLevels>;
   displayVolume: (track: Track) => number;
+  displayPan: (track: Track) => number;
   displayMeterLevel: (value: number | undefined) => number;
   quantizeVolume: (volume: number) => number;
   trackVolumeAutomationTargetKey: (trackId: Track["id"]) => string;
@@ -114,16 +120,12 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
     appPreferences,
     automation,
     automationMetaByTrackId,
-    canWriteTrackRouting,
     commitTrackVolume,
     defaultGroupColor,
     depthByTrackId,
     displayTrackName,
     displayVolume,
     displayMeterLevel,
-    groupTracks,
-    handleOutputTargetChange,
-    handleSendTargetChange,
     handleTrackCollapseClick,
     isTrackDragBlockedTarget,
     meters,
@@ -131,12 +133,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
     quantizeVolume,
     layoutByTrackId,
     trackNumbersById,
-    outputTargetName,
     resolveGroupColor,
-    returnTracks,
-    selectedOutputTargetId,
-    selectedSendTargetId,
-    sendTargetName,
     startAutomationResize,
     startTrackDrag,
     suppressTrackClickId,
@@ -189,6 +186,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
   const muteDisabled = lockedByOther;
   const soloDisabled = lockedByOther;
   const volumeDisabled = lockedByOther;
+  const panDisabled = lockedByOther;
 
   const recordDisabled = lockedByOther || !(
     canTrackReceiveAudioClip(track) || isClipKindCompatibleWithTrack(track, "midi")
@@ -197,7 +195,6 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
   const volume = () => displayVolume(track);
   const muted = () => !!track.muted;
   const soloed = () => !!track.soloed;
-  const currentSendTargetId = () => selectedSendTargetId(track);
 
   const selectedAutomationSelection = () =>
     automation().lanes.selectedTargetsByOwnerKey[track.id] ?? {
@@ -246,6 +243,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
 
     return getAutomationParameterOptionsForTarget(
       automation().lanes.effectInstancesByOwnerKey[track.id] ?? [],
+      track.id,
     ).some(
       (option) =>
         !visible.has(
@@ -585,107 +583,12 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
         </div>
 
         <Show when={!track.collapsed}>
-          <div class="flex min-w-0 flex-col gap-1">
-            <Show when={!isGroupTrack}>
-              <div class="relative focus-within:outline focus-within:outline-2 focus-within:outline-offset-[-2px] focus-within:outline-primary">
-                <div
-                  class={cn(
-                    "flex h-7 w-full items-center justify-between border border-border bg-timeline-background px-2 text-xs text-foreground",
-                    !canWriteTrackRouting(track) && "text-muted-foreground",
-                  )}
-                >
-                  <span class="truncate">{outputTargetName(track)}</span>
-                  <svg
-                    class="h-3 w-3 shrink-0 text-muted-foreground"
-                    viewBox="0 0 12 12"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2.5 4.5 6 8l3.5-3.5"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                    />
-                  </svg>
-                </div>
-                <select
-                  value={selectedOutputTargetId(track)}
-                  disabled={!canWriteTrackRouting(track) || recordingLocked()}
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={(event) =>
-                    handleOutputTargetChange(track, event.currentTarget.value)
-                  }
-                  class="absolute inset-0 h-7 w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-                  aria-label={`Track ${trackNumber()} output`}
-                  title={recordingLocked() ? RECORDING_TARGET_LOCKED_REASON : "Track output"}
-                >
-                  <option value="">Master</option>
-                  <For each={groupTracks()}>
-                    {(groupTrack) => (
-                      <option value={groupTrack.id}>
-                        {displayTrackName(groupTrack)}
-                      </option>
-                    )}
-                  </For>
-                </select>
-              </div>
-            </Show>
-
-            <Show when={channelRole === "track"}>
-              <div class="relative focus-within:outline focus-within:outline-2 focus-within:outline-offset-[-2px] focus-within:outline-primary">
-                <div
-                  class={cn(
-                    "flex h-7 w-full items-center justify-between border border-border bg-timeline-background px-2 text-xs text-foreground",
-                    (!canWriteTrackRouting(track) ||
-                      returnTracks().length === 0) &&
-                      "text-muted-foreground",
-                  )}
-                >
-                  <span class="truncate">{sendTargetName(track)}</span>
-                  <svg
-                    class="h-3 w-3 shrink-0 text-muted-foreground"
-                    viewBox="0 0 12 12"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2.5 4.5 6 8l3.5-3.5"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                    />
-                  </svg>
-                </div>
-                <select
-                  value={currentSendTargetId()}
-                  disabled={
-                    !canWriteTrackRouting(track) || returnTracks().length === 0 || recordingLocked()
-                  }
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={(event) =>
-                    handleSendTargetChange(track, event.currentTarget.value)
-                  }
-                  class="absolute inset-0 h-7 w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-                  aria-label={`Track ${trackNumber()} send`}
-                  title={
-                    recordingLocked()
-                      ? RECORDING_TARGET_LOCKED_REASON
-                      : returnTracks().length === 0
-                        ? "Add a Return track to create sends"
-                        : "Track send"
-                  }
-                >
-                  <option value="">None</option>
-                  <For each={returnTracks()}>
-                    {(returnTrack) => (
-                      <option value={returnTrack.id}>
-                        {displayTrackName(returnTrack)}
-                      </option>
-                    )}
-                  </For>
-                </select>
-              </div>
-            </Show>
-          </div>
+          <TrackSidebarRowRouting
+            track={track}
+            model={model}
+            trackNumber={trackNumber}
+            recordingLocked={recordingLocked}
+          />
         </Show>
 
         <div
@@ -927,6 +830,15 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
                 </button>
               </div>
             </div>
+            <Show when={appPreferences.timeline.mixer() && !track.collapsed}>
+              <TrackSidebarRowMixer
+                track={track}
+                model={model}
+                trackNumber={trackNumber}
+                disabled={panDisabled}
+                lockedByOther={lockedByOther}
+              />
+            </Show>
           </div>
 
           <div
@@ -1005,6 +917,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
                 return (
                   getAutomationParameterOptionsForTarget(
                     automation().lanes.effectInstancesByOwnerKey[track.id] ?? [],
+                    track.id,
                   ).find(
                     (option) =>
                       automationTargetKey(

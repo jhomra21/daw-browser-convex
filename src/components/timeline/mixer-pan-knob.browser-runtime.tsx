@@ -1,0 +1,119 @@
+// Page side of the pan knob E2E (driver: mixer-pan-knob.browser.test.ts). The knob is mounted alone, with its callbacks recorded.
+//
+// How the pan knob could fail, and the scenario that catches each
+// - the text is not Live's "C", "25L", "50R"                                  -> text-of-*
+// - double-click does not return the pan to centre in one commit             -> double-click-*
+// - every drag tick is committed (one undo entry per tick), or none is        -> drag-previews-every-tick-and-commits-once-on-release, drag-commits-nothing-before-release
+// - Shift does not make the drag finer                                       -> shift-drag-moves-less
+// - an arrow key does not step the pan, or commits per repeat                -> arrow-key-*
+// - a disabled knob still moves                                              -> disabled-knob-ignores-*
+import '~/index.css'
+import { createSignal, flush } from 'solid-js'
+import { render } from '@solidjs/web'
+import MixerPanKnob from '~/components/timeline/MixerPanKnob'
+
+const results: Record<string, boolean> = {}
+
+// A dispatched pointerdown has no live pointer to capture, which would throw inside the knob's drag start.
+HTMLElement.prototype.setPointerCapture = () => undefined
+
+type Calls = { selects: number; previews: number[]; commits: Array<[number, number]>; cancels: number[] }
+
+const mount = (initial: number, disabled = false) => {
+  const calls: Calls = { selects: 0, previews: [], commits: [], cancels: [] }
+  const [value, setValue] = createSignal(initial)
+  const host = document.createElement('div')
+
+  document.body.append(host)
+
+  render(() => (
+    <MixerPanKnob
+      value={value()}
+      disabled={disabled}
+      automated={false}
+      ariaLabel="Track 1 pan"
+      title="Track 1 pan"
+      mapTargetKey="track-1"
+      onSelect={() => { calls.selects += 1 }}
+      onPreview={(next) => { calls.previews.push(next); setValue(next) }}
+      onCommit={(next, previous) => { calls.commits.push([next, previous]) }}
+      onCancel={(previous) => { calls.cancels.push(previous); setValue(previous) }}
+    />
+  ), host)
+  flush()
+
+  const knob = host.querySelector<HTMLElement>('[role="slider"]')
+  const text = () => host.querySelector('output')?.textContent ?? ''
+
+  return { calls, knob, text, host }
+}
+
+const pointer = (target: EventTarget | null | undefined, type: string, init: PointerEventInit) => target?.dispatchEvent(new PointerEvent(type, {
+  bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', ...init,
+}))
+
+const drag = (knob: HTMLElement | null, moves: number[], init: PointerEventInit = {}) => {
+  pointer(knob, 'pointerdown', { clientX: 100, clientY: 200, ...init })
+
+  for (const y of moves) pointer(window, 'pointermove', { clientX: 100, clientY: y, ...init })
+}
+
+const release = (y: number, init: PointerEventInit = {}) => pointer(window, 'pointerup', { clientX: 100, clientY: y, ...init })
+const key = (knob: HTMLElement | null, type: 'keydown' | 'keyup', name: string) => knob?.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, key: name }))
+
+for (const [pan, expected] of [[-1, '100L'], [-0.25, '25L'], [0, 'C'], [0.5, '50R'], [1, '100R']] as const) {
+  results[`text-of-${pan}`] = mount(pan).text() === expected
+}
+
+{
+  const { calls, knob } = mount(0.6)
+
+  knob?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+  results['double-click-resets-to-centre-in-one-commit'] = calls.commits.length === 1 && calls.commits[0]?.[0] === 0 && calls.commits[0]?.[1] === 0.6
+}
+
+{
+  const { calls, knob } = mount(0)
+
+  drag(knob, [190, 180, 170, 160, 150])
+  results['drag-commits-nothing-before-release'] = calls.previews.length === 5 && calls.commits.length === 0
+  release(150)
+  const last = calls.previews.at(-1)
+  results['drag-previews-every-tick-and-commits-once-on-release'] = calls.previews.length === 5 && calls.commits.length === 1 && last !== undefined && last > 0 && calls.commits[0]?.[0] === last && calls.commits[0]?.[1] === 0
+}
+
+{
+  const { calls, knob } = mount(0)
+
+  drag(knob, [100])
+  release(100)
+  const coarse = calls.previews.at(-1) ?? 0
+  const fine = mount(0)
+
+  drag(fine.knob, [100], { shiftKey: true })
+  release(100, { shiftKey: true })
+  results['shift-drag-moves-less'] = coarse > 0 && (fine.calls.previews.at(-1) ?? 0) > 0 && (fine.calls.previews.at(-1) ?? 0) < coarse / 5
+}
+
+{
+  const { calls, knob } = mount(0)
+
+  knob?.focus()
+  key(knob, 'keydown', 'ArrowRight')
+  key(knob, 'keyup', 'ArrowRight')
+  results['arrow-key-steps-one-unit-and-commits-once'] = calls.previews.at(-1) === 0.01 && calls.commits.length === 1 && calls.commits[0]?.[0] === 0.01 && calls.commits[0]?.[1] === 0
+}
+
+{
+  const { calls, knob, text } = mount(0.5, true)
+
+  drag(knob, [150, 100])
+  release(100)
+  key(knob, 'keydown', 'ArrowLeft')
+  key(knob, 'keyup', 'ArrowLeft')
+  knob?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+  results['disabled-knob-ignores-pointer-keys-and-double-click'] = calls.previews.length === 0 && calls.commits.length === 0 && text() === '50R'
+  results['disabled-knob-says-so'] = knob?.getAttribute('aria-disabled') === 'true'
+}
+
+Object.defineProperty(window, '__browserFixtureResults', { value: results })

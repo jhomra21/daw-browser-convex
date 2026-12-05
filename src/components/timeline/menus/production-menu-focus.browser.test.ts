@@ -150,6 +150,7 @@ test("production View menu preserves keyboard ownership and Escape focus return"
     let state = await readSnapshot();
     expect(state.viewExpanded).toBe("true");
     expect(state.menuItems).toContain("Assets Browser");
+    expect(state.menuItems).toContain("Mixer");
     stages.menuOpenedForSelection = state;
     const realTriggerOpened = state.viewExpanded === "true";
     const menuPopulated = state.menuItems.includes("Assets Browser");

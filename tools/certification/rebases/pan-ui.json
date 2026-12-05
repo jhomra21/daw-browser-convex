@@ -1,0 +1,49 @@
+{
+ "name": "pan-ui",
+ "sequence": 192,
+ "createdAt": "2026-12-05T02:19:25.090Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "6ab026e5a0ddf0d120493c61516267e374d399412e9fb10ec87798cd7a75064d",
+   "to": "66f35cf4d4dbf073cd4048e94b1dd21e9aef7682fe8a8ab941aa2b9c552049d8"
+  },
+  {
+   "file": "src/hooks/useTimelineProjectionState.test.ts",
+   "from": "b1f79c9e42930e9bbc5f19301641cda04a54a437c9e97dfcdf9941e1df9fbab3",
+   "to": "700be6070236c02864cb1d4a357ec0dbea7f1885b68d4a6b0396d0010e67bc62"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "956790132f1ebde034ed2d1c0d3717f842d0ab1f",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "919a4f7192d166c1d6a7da911892e958f87afc324b71ede98a78bb577a4c3ce6",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "919a4f7192d166c1d6a7da911892e958f87afc324b71ede98a78bb577a4c3ce6",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b13-bless/live",
+   "resultSha256": "8206cabe1c4d9a09cf0793411fd6e2273ef8ecc7c3aacb474004c953cbdae19a",
+   "seconds": 1905.877646834,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

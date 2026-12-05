@@ -7,6 +7,7 @@ import { createLiveMixerRuntime, findExternalSidechainTarget, sidechainRouteIden
 
 const createTestAudio = () => {
   let failNextParameterWrite = false
+  const panners: Array<{ pan: { value: number } }> = []
 
   const createParam = (value = 1) => {
     let currentValue = value
@@ -43,18 +44,26 @@ const createTestAudio = () => {
   }
 
   const createGain = () => Object.assign(createNode(), { gain: createParam() })
+  const createStereoPanner = () => {
+    const panner = Object.assign(createNode(), { pan: createParam(0) })
+    panners.push(panner)
+
+    return panner
+  }
 
   const context = Object.assign(Object.create(null), {
     currentTime: 0,
     sampleRate: 48_000,
     destination: Object.assign(createNode(), { maxChannelCount: 2 }),
     createGain,
+    createStereoPanner,
     createDelay: () => Object.assign(createNode(), { delayTime: createParam(0) }),
   })
 
   return {
     context,
     masterInput: createGain(),
+    panners,
     failNextParameterWrite: () => {
       failNextParameterWrite = true
     },
@@ -96,6 +105,20 @@ const track = (id: string, volume: number, options?: { muted?: boolean; soloed?:
 })
 
 describe('live mixer publication recovery transitions', () => {
+  test('recording monitor follows the track pan, including live pan changes', () => {
+    const { runtime, audio } = createRuntime()
+    const source = Object.assign(Object.create(null), { connect: () => {}, disconnect: () => {} })
+
+    runtime.updateTrackGains([{ ...track('track-a', 0.8), pan: -0.75 }])
+    runtime.connectRecordingMonitor('track-a', source)
+
+    expect(audio.panners[0]?.pan.value).toBe(-0.75)
+
+    runtime.updateTrackGains([{ ...track('track-a', 0.8), pan: 0.5 }])
+
+    expect(audio.panners[0]?.pan.value).toBe(0.5)
+  })
+
   test('fault bypass preserves a failed publication mark for an equal retry', async () => {
     const f = createFxTransitionHarness('track')
     let fail = false

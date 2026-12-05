@@ -791,3 +791,27 @@ describe('per-send writer', () => {
     expect(send('loud')).toBeNull()
   })
 })
+
+describe('clips.consolidate', () => {
+  const create = { trackId: 'track-1', startSec: 2, duration: 6, clipKind: 'midi', midi: { wave: 'sine', notes: [] } }
+  const consolidation = { creates: [create], removeClipIds: ['clip-1', 'clip-2'] }
+
+  test('parses the creates and the removed clips and names the tracks and clips it touches', () => {
+    const operation = parseSharedTimelineOperation({ kind: 'clips.consolidate', payload: { operationId: 'op-1', consolidations: [consolidation] } })
+
+    expect(operation).toMatchObject({ kind: 'clips.consolidate', payload: { operationId: 'op-1', consolidations: [{ removeClipIds: ['clip-1', 'clip-2'], creates: [{ trackId: 'track-1', startSec: 2 }] }] } })
+
+    if (!operation) throw new Error('Expected the consolidate to parse')
+    const targets = readSharedTimelineOperationTargets(operation)
+    expect([...targets.trackIds]).toEqual(['track-1'])
+    expect([...targets.clipIds]).toEqual(['clip-1', 'clip-2'])
+  })
+
+  test('rejects a consolidate without an operation id, without anything to remove or create, or with a malformed create', () => {
+    expect(parseSharedTimelineOperation({ kind: 'clips.consolidate', payload: { consolidations: [consolidation] } })).toBeNull()
+    expect(parseSharedTimelineOperation({ kind: 'clips.consolidate', payload: { operationId: 'op-1', consolidations: [] } })).toBeNull()
+    expect(parseSharedTimelineOperation({ kind: 'clips.consolidate', payload: { operationId: 'op-1', consolidations: [{ creates: [create], removeClipIds: [] }] } })).toBeNull()
+    expect(parseSharedTimelineOperation({ kind: 'clips.consolidate', payload: { operationId: 'op-1', consolidations: [{ creates: [], removeClipIds: ['clip-1'] }] } })).toBeNull()
+    expect(parseSharedTimelineOperation({ kind: 'clips.consolidate', payload: { operationId: 'op-1', consolidations: [{ creates: [{ startSec: 1 }], removeClipIds: ['clip-1'] }] } })).toBeNull()
+  })
+})

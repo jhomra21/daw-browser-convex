@@ -445,8 +445,8 @@ test('keeps a shared descriptor resolution alive for a remaining subscriber', as
   }
 })
 
-test('replaces a shared resolution after its final subscriber aborts', async () => {
-  const gates = [deferred<{ status: 'ready'; file: File }>(), deferred<{ status: 'ready'; file: File }>()]
+test('replaces a shared resolution after its final subscriber aborts without downloading the source again', async () => {
+  const gates = [deferred<{ status: 'ready'; file: File }>()]
   let reads = 0
 
   const restoreFetch = installFetch(async () => {
@@ -475,16 +475,12 @@ test('replaces a shared resolution after its final subscriber aborts', async () 
 
   const replacement = resolver(clip({ sampleUrl: 'replace://sample' }))
   await Promise.resolve()
-  expect(reads).toBe(2)
-  gates[1]!.resolve({
-    status: 'ready',
-    file: new File([wave()], 'sample.wav', { type: 'audio/wav' }),
-  })
-  await expect(replacement).resolves.toMatchObject({ identity: 'remote:https://resolver.test/replace.wav' })
   gates[0]!.resolve({
     status: 'ready',
     file: new File([wave()], 'sample.wav', { type: 'audio/wav' }),
   })
+  await expect(replacement).resolves.toMatchObject({ identity: 'remote:https://resolver.test/replace.wav' })
+  expect(reads).toBe(1)
   } finally {
     restoreFetch()
   }

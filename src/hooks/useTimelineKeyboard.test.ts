@@ -166,6 +166,16 @@ test("shows redo labels for each platform", () => {
   expect(otherShortcuts.find((shortcut) => shortcut.label === "Redo")?.keys).toBe("Ctrl + Y");
 });
 
+test("documents the loop selection shortcut", () => {
+  const shortcuts = timelineKeyboardShortcutsForPlatform(false);
+
+  expect(shortcuts).toContainEqual({
+    section: "Edit",
+    keys: "Ctrl/Cmd + L",
+    label: "Loop Selection",
+  });
+});
+
 test("Space and Shift+Space dispatch their transport shortcuts", () => {
   const previousElement = globalThis.Element;
   const previousHTMLElement = globalThis.HTMLElement;

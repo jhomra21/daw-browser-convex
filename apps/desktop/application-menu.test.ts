@@ -87,10 +87,10 @@ describe("native application menu", () => {
       expect.objectContaining({ id: applicationMenuItemIds.copy, accelerator: "CmdOrCtrl+C" }),
       expect.objectContaining({ id: applicationMenuItemIds.paste, accelerator: "CmdOrCtrl+V" }),
       expect.objectContaining({ id: applicationMenuItemIds.selectAll, accelerator: "CmdOrCtrl+A" }),
+      expect.objectContaining({ id: applicationMenuItemIds.loopSelection, accelerator: "CmdOrCtrl+L" }),
       expect.objectContaining({ id: applicationMenuItemIds.split, accelerator: "CmdOrCtrl+E" }),
       expect.objectContaining({ id: applicationMenuItemIds.duplicate, accelerator: "CmdOrCtrl+D" }),
       expect.objectContaining({ id: applicationMenuItemIds.midiMapMode, accelerator: "Command+M" }),
-      expect.objectContaining({ id: applicationMenuItemIds.loop, accelerator: "CmdOrCtrl+L" }),
       expect.objectContaining({ id: applicationMenuItemIds.follow, accelerator: "Alt+Shift+F" }),
       expect.objectContaining({ role: "minimize", accelerator: "Alt+Cmd+M" }),
     ])
@@ -106,7 +106,7 @@ describe("native application menu", () => {
     expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.delete)).toMatchObject({ accelerator: "Delete", registerAccelerator: false })
     expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.copy)).toMatchObject({ accelerator: "CmdOrCtrl+C", registerAccelerator: false })
     const windowsViewMenu = windowsTemplate.find((item) => item.label === "View")
-    expect(windowsViewMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.loop)).toMatchObject({ accelerator: "CmdOrCtrl+L", registerAccelerator: false })
+    expect(windowsViewMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.loop)).not.toHaveProperty("accelerator")
     expect(windowsViewMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.midiMapMode)).toMatchObject({ accelerator: "Control+M" })
 
     const allItems = flatten(macTemplate)
@@ -118,6 +118,15 @@ describe("native application menu", () => {
     expect(allItems.find((item) => item.role === "togglefullscreen")).toBeDefined()
     expect(allItems.find((item) => item.role === "window")).toBeDefined()
     expect(allItems.find((item) => item.role === "minimize")).toMatchObject({ accelerator: "Alt+Cmd+M" })
+  })
+
+  test("places Loop Selection in the Edit menu", () => {
+    const template = createApplicationMenuTemplate("darwin", () => {})
+    const editMenu = template.find((item) => item.label === "Edit")
+
+    expect(editMenu?.submenu?.find((item) => item.label === "Loop Selection")).toMatchObject({
+      accelerator: "CmdOrCtrl+L",
+    })
   })
 
   test("mutates one installed menu for live state", () => {

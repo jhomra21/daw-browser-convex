@@ -91,6 +91,7 @@ describe("native application menu", () => {
       expect.objectContaining({ id: applicationMenuItemIds.split, accelerator: "CmdOrCtrl+E" }),
       expect.objectContaining({ id: applicationMenuItemIds.consolidate, accelerator: "CmdOrCtrl+J" }),
       expect.objectContaining({ id: applicationMenuItemIds.duplicate, accelerator: "CmdOrCtrl+D" }),
+      expect.objectContaining({ id: applicationMenuItemIds.rename, accelerator: "CmdOrCtrl+R" }),
       expect.objectContaining({ id: applicationMenuItemIds.midiMapMode, accelerator: "Command+M" }),
       expect.objectContaining({ id: applicationMenuItemIds.follow, accelerator: "Alt+Shift+F" }),
       expect.objectContaining({ id: applicationMenuItemIds.insertMidiClip, accelerator: "CmdOrCtrl+Shift+M" }),
@@ -106,6 +107,7 @@ describe("native application menu", () => {
     expect(windowsEditMenu?.submenu?.[0]).toMatchObject({ id: applicationMenuItemIds.undo, accelerator: "CmdOrCtrl+Z", registerAccelerator: false })
     expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.split)).toMatchObject({ accelerator: "CmdOrCtrl+E", registerAccelerator: false })
     expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.delete)).toMatchObject({ accelerator: "Delete", registerAccelerator: false })
+    expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.rename)).toMatchObject({ label: "Rename", accelerator: "CmdOrCtrl+R", registerAccelerator: false })
     expect(windowsEditMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.copy)).toMatchObject({ accelerator: "CmdOrCtrl+C", registerAccelerator: false })
     const windowsViewMenu = windowsTemplate.find((item) => item.label === "View")
     expect(windowsViewMenu?.submenu?.find((item) => item.id === applicationMenuItemIds.loop)).not.toHaveProperty("accelerator")

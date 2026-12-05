@@ -54,6 +54,7 @@ export function formatMixerVolumeDb(value: number): string {
 
 export function mixerVolumeFromDb(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_MIXER_VOLUME
+
   if (value <= MIXER_VOLUME_MIN_DB) return 0
 
   return normalizeMixerVolume(linearFromDb(clamp(value, MIXER_VOLUME_MIN_DB, MIXER_VOLUME_MAX_DB)))

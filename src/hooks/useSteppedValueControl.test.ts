@@ -104,6 +104,7 @@ const pointerEvent = (clientY: number, shiftKey = false, pointerId = 1) => ({
 describe('useSteppedValueControl pointer lifecycle', () => {
   test('uses fine keyboard steps and commits typed values without step quantization', () => {
     const capturedWindow = new CapturedPointerWindow()
+
     const restoreGlobals = installGlobals({
       window: capturedWindow,
       document: { body: { classList: { add: () => undefined, remove: () => undefined } } },
@@ -112,6 +113,7 @@ describe('useSteppedValueControl pointer lifecycle', () => {
     try {
       createRoot((dispose) => {
         const values: number[] = []
+
         const control = useSteppedValueControl({
           value: () => 0.3,
           min: () => 0,
@@ -121,6 +123,7 @@ describe('useSteppedValueControl pointer lifecycle', () => {
           onValueChange: (value) => values.push(value),
           valueFromDrag: ({ startValue }) => startValue,
         })
+
         const keyEvent = {
           key: 'ArrowUp',
           shiftKey: true,

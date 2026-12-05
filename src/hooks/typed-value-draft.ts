@@ -26,6 +26,7 @@ export function parseTypedValue(text: string, options: TypedValueOptions): numbe
 
 export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
   const [draft, setDraft] = createSignal<string | null>(null)
+
   const updateDraft = (value: string | null) => {
     setDraft(value)
     options.onDraftChange?.(value)

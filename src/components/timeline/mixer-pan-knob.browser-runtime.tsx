@@ -133,6 +133,7 @@ for (const [pan, expected] of [[-1, '100L'], [-0.25, '25L'], [0, 'C'], [0.5, '50
   const { calls, knob } = mount(0.25)
 
   knob?.focus()
+
   for (const character of ['9', '9', '9', 'L']) key(knob, 'keydown', character)
   flush()
   key(knob, 'keydown', 'Enter')
@@ -159,6 +160,7 @@ for (const [pan, expected] of [[-1, '100L'], [-0.25, '25L'], [0, 'C'], [0.5, '50
 
   const percent = mount(0)
   percent.knob?.focus()
+
   for (const character of ['-', '2', '5']) key(percent.knob, 'keydown', character)
   flush()
   key(percent.knob, 'keydown', 'Enter')

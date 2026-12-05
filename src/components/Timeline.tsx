@@ -16,6 +16,7 @@ import { getAudioEngine } from "~/lib/audio-engine-singleton";
 import { TIMELINE_HEADER_HEIGHT, timelineContentEndSec, timelineDurationSec } from "~/lib/timeline-utils";
 import { useTimelineViewport } from "~/hooks/useTimelineViewport";
 import { useTimelineKeyboard } from "~/hooks/useTimelineKeyboard";
+import { createTimelineLoopSelectionCommand } from "~/hooks/create-timeline-loop-selection";
 import { createTimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
 import { createFrozenStretchPrewarm } from "~/lib/freeze/frozen-stretch-prewarm";
 import { createClipNavigator, keepNudgedClipFocus } from "~/lib/clip-keyboard-navigation";
@@ -1662,6 +1663,15 @@ const Timeline: Component<TimelineProps> = (props) => {
     await deleteTimelineSelection();
   };
 
+  const rescheduleLoopPlayback = () => {
+    // Prepared browser or native sessions adopt changes through their desired schedule.
+    if (!isPortableBrowserPlaybackPrepared() && isPlaying() && !isNativePlaybackPrepared()) {
+      void restartTimelineSchedule(renderTracks()).catch((cause: unknown) => {
+        console.error("[Timeline] failed to reschedule loop playback", cause);
+      });
+    }
+  };
+
   const toggleLoopSafely = () => {
     if (midiRecording.isRecording() || midiRecording.hasPendingCleanup()) {
       notify("Loop unavailable", "Stop MIDI recording before enabling loop.");
@@ -1670,14 +1680,24 @@ const Timeline: Component<TimelineProps> = (props) => {
     }
 
     setLoopEnabled((prev) => !prev);
-
-    // A prepared browser or native session adopts the toggle through the loop in its desired schedule.
-    if (!isPortableBrowserPlaybackPrepared() && isPlaying() && !isNativePlaybackPrepared()) {
-      void restartTimelineSchedule(renderTracks()).catch((cause: unknown) => {
-        console.error("[Timeline] failed to reschedule loop playback", cause);
-      });
-    }
+    rescheduleLoopPlayback();
   };
+
+  const loopSelectionSafely = createTimelineLoopSelectionCommand({
+    selection,
+    tracks: renderTracks,
+    loop: {
+      enabled: loopEnabled,
+      startSec: loopStartSec,
+      endSec: loopEndSec,
+      setEnabled: setLoopEnabled,
+      setRegion: setLoopRegion,
+    },
+    toggleWithoutSelection: toggleLoopSafely,
+    canEnable: () => !midiRecording.isRecording() && !midiRecording.hasPendingCleanup(),
+    onUnavailable: () => notify("Loop unavailable", "Stop MIDI recording before enabling loop."),
+    onChanged: rescheduleLoopPlayback,
+  });
 
   const openProject = recordingTransport.leaveProject;
   const dashboardProjectRequest = { current: 0 };
@@ -1803,6 +1823,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     onOpenExport: () => setExportOpen(true),
     onToggleFollow: toggleFollow,
     onToggleLoop: toggleLoopSafely,
+    onLoopSelection: loopSelectionSafely,
     onLocateStart: () => locatePlayhead(0),
     onLocateEnd: () => locatePlayhead(timelineContentEndSec(renderTracks())),
     onNudgeClips: keepNudgedClipFocus(clipDrag.nudgeSelection),
@@ -2408,6 +2429,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       onChangeGridDenominator: setGridDenominator,
       loopEnabled: loopEnabled(),
       onToggleLoop: toggleLoopSafely,
+      onLoopSelection: loopSelectionSafely,
     },
     edit: {
       onUndo: handleUndo,

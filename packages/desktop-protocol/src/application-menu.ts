@@ -18,6 +18,7 @@ export const desktopApplicationMenuCommands = [
   "paste",
   "select-all",
   "split",
+  "loop-selection",
   "duplicate",
   "delete",
   "keyboard-shortcuts",

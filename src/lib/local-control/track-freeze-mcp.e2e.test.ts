@@ -61,7 +61,7 @@ test('an MCP client freezes and unfreezes a local track', async () => {
   const before = await observed()
   expect(before.trackFreezes).toEqual([])
 
-  const fingerprints = localControlTrackFreezeFingerprints({ entities: await db.getAll('entities'), assets: await db.getAll('assets') }, trackId, renderedWith)
+  const fingerprints = localControlTrackFreezeFingerprints({ entities: await db.getAll('entities'), assets: await db.getAll('assets') }, trackId, renderedWith, 120)
 
   if (!fingerprints) throw new Error('Expected the track to exist.')
 

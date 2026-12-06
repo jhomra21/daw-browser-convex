@@ -34,11 +34,14 @@ export const readTrackFreezeFingerprints = async (
   track: Doc<"tracks">,
   render: LockedInputsFingerprintInput["render"],
 ) => {
-  const [clipRows, effectRows, envelopeRows] = await Promise.all([
+  const [project, clipRows, effectRows, envelopeRows] = await Promise.all([
+    ctx.db.query("projects").withIndex("by_room", (query) => query.eq("projectId", track.projectId)).first(),
     ctx.db.query("clips").withIndex("by_track", (query) => query.eq("trackId", track._id)).collect(),
     ctx.db.query("effects").withIndex("by_track_order", (query) => query.eq("trackId", track._id)).collect(),
     ctx.db.query("automationEnvelopes").withIndex("by_project_track", (query) => query.eq("projectId", track.projectId).eq("trackId", track._id)).collect(),
   ]);
+
+  if (!project) throw new Error("The track's project is missing.");
 
   const instances = effectRows.map((row) => ({ type: row.type, instanceId: row.instanceId, index: row.index, params: row.params, paramsVersion: row.paramsVersion }));
 
@@ -51,9 +54,9 @@ export const readTrackFreezeFingerprints = async (
   return {
     lockedInputsFingerprint: lockedInputsFingerprint({
       track: runtimeTrack, devices: { instances }, automationEnvelopes: envelopeRows.map(envelopeOf),
-      sidechainSources: [], sampleAssetHashes, vst3: [], render,
+      sidechainSources: [], sampleAssetHashes, vst3: [], render, bpm: project.tempoBpm,
     }),
-    clipsFingerprint: clipsFingerprint(clipRows.map(clipOf)),
+    clipsFingerprint: clipsFingerprint(clipRows.map(clipOf), project.tempoBpm),
     clipKeys: new Set(clipRows.map(clipFreezeKey)),
   };
 };

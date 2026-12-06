@@ -25,6 +25,7 @@ export const localControlTrackFreezeFingerprints = (
   rows: LocalRows,
   trackId: string,
   render: SnapshotTrackFreeze['renderedWith'],
+  bpm: number,
 ) => {
   const track = valueOfKind(rows.entities, TRACK_ROW_KIND, isTrack).find((entry) => entry.id === trackId)
 
@@ -43,13 +44,14 @@ export const localControlTrackFreezeFingerprints = (
     lockedInputs: lockedInputsFingerprint({
       track: toLocalTimelineTrack(track),
       devices: { instances },
+      bpm,
       automationEnvelopes: normalizeLocalAutomationEnvelopes(valueOfKind(rows.entities, AUTOMATION_ROW_KIND, isAutomation), effectParamsByInstanceId(effects)),
       sidechainSources: [],
       sampleAssetHashes,
       vst3: [],
       render: { sampleRate: render.sampleRate, tail: render.tail },
     }),
-    clips: clipsFingerprint(clips),
+    clips: clipsFingerprint(clips, bpm),
   }
 }
 
@@ -57,10 +59,10 @@ export const localControlTrackFreezeFingerprints = (
  * Why a `track.freeze.set` cannot commit against the stored rows, or undefined when it can: the assets must be unused
  * freeze assets of this project and the locked inputs must match the track. Clip edits are legal on a frozen track, so the clips fingerprint is not compared. The planner reports missing tracks.
  */
-export const localTrackFreezeSetProblem = (rows: LocalRows, action: FreezeSetAction) => {
+export const localTrackFreezeSetProblem = (rows: LocalRows, action: FreezeSetAction, bpm: number) => {
   if (action.track.source !== 'persisted') return undefined
   const trackId = action.track.id
-  const fingerprints = localControlTrackFreezeFingerprints(rows, trackId, action.renderedWith)
+  const fingerprints = localControlTrackFreezeFingerprints(rows, trackId, action.renderedWith, bpm)
 
   if (!fingerprints) return undefined
   const assets = new Map(rows.assets.map((asset) => [asset.id, asset]))
@@ -81,9 +83,9 @@ export const localTrackFreezeSetProblem = (rows: LocalRows, action: FreezeSetAct
   return fingerprints.lockedInputs === action.fingerprints.lockedInputs ? undefined : LOCKED_INPUTS_CHANGED_MESSAGE
 }
 
-export const assertLocalTrackFreezes = (rows: LocalRows, actions: readonly ControlActionV1[]) => {
+export const assertLocalTrackFreezes = (rows: LocalRows, actions: readonly ControlActionV1[], bpm: number) => {
   for (const [actionIndex, action] of actions.entries()) {
-    const message = action.kind === 'track.freeze.set' ? localTrackFreezeSetProblem(rows, action) : undefined
+    const message = action.kind === 'track.freeze.set' ? localTrackFreezeSetProblem(rows, action, bpm) : undefined
 
     if (message) throw { code: 'validation', message, actionIndex }
   }

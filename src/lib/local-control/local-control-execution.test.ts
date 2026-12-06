@@ -787,7 +787,7 @@ const freezeRenderSettings = {
 const freezeAudioAction = async (ids: Record<string, string>, freezeId: string, assetId: string): Promise<ControlActionV1> => {
   const db = await openLocalProjectDb(ids.projectId!)
   await db.put('assets', freezeAssetRow(assetId))
-  const fingerprints = localControlTrackFreezeFingerprints({ entities: await db.getAll('entities'), assets: await db.getAll('assets') }, ids.audio!, freezeRenderSettings)
+  const fingerprints = localControlTrackFreezeFingerprints({ entities: await db.getAll('entities'), assets: await db.getAll('assets') }, ids.audio!, freezeRenderSettings, 120)
 
   if (!fingerprints) throw new Error('Expected the fixture audio track.')
 

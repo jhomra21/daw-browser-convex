@@ -2,6 +2,7 @@ import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
 import { isMixerAutomationParameter, type AutomationEnvelope } from '@daw-browser/shared'
 import { trackFreezeClipKey, type TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { AudioWarp, Clip, ExternalSidechainRoute, Track } from '@daw-browser/timeline-core/types'
+import { clipTimebase } from '@daw-browser/timeline-core/retempo'
 
 const EPSILON_SEC = 1e-6
 
@@ -91,12 +92,13 @@ export const deriveFrozenTrackClips = (track: Track<unknown>, freeze: TrackFreez
 
     const contentOffsetFileSec = clipContentOffsetFileSec(clip, freeze.renderedBpm)
     const bufferOffsetSec = window.contentOriginFileSec + contentOffsetFileSec
-    // Clips stay fixed in seconds, so at another tempo the clip reads (duration * ratio) seconds of the file.
+    // Beat-based clip durations scale with tempo; unwarped audio durations stay in seconds and read a different file span.
     const reachesBodyEnd = bufferOffsetSec + (clip.duration - leftPadSec) * ratio >= window.bodyEndFileSec - EPSILON_SEC
 
-    // A slower tempo can end the clip before the file body does while the clip still spans its whole window at the freeze
-    // tempo: the clip ends where it did when rendered, so the rendered tail still plays from the clip end, as it rings on live.
-    const spansBodyAtFreezeTempo = bufferOffsetSec + clip.duration - leftPadSec >= window.bodyEndFileSec - EPSILON_SEC
+    // Unwarped audio can end before the body at a slower tempo while it spans its whole window at the freeze tempo,
+    // so the rendered tail still plays from the clip end, as it rings on live.
+    const spansBodyAtFreezeTempo = clipTimebase(clip) === 'seconds'
+      && bufferOffsetSec + clip.duration - leftPadSec >= window.bodyEndFileSec - EPSILON_SEC
 
     // A clip extended past the rendered body must not read into the tail region: the tail clip plays that.
     const bodyDuration = Math.min(

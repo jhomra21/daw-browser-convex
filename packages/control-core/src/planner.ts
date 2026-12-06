@@ -627,16 +627,12 @@ export function planControlRequestV1(
 
         const tempoBpm = action.tempoBpm ?? project.tempoBpm
 
-        const currentLoop = project.tempoBpm === tempoBpm
-          ? project.loop
-          : {
-              ...project.loop,
-              ...retempoLoopRange(project.loop, project.tempoBpm, tempoBpm),
-            }
+        // The loop brace keeps its beats at the new tempo; a loop given in the same action still wins.
+        const retimedLoop = retempoLoopRange(project.loop, project.tempoBpm, tempoBpm)
 
         const explicitLoop = {
-          startSec: action.loopStartSec ?? currentLoop.startSec,
-          endSec: action.loopEndSec ?? currentLoop.endSec,
+          startSec: action.loopStartSec ?? retimedLoop.startSec,
+          endSec: action.loopEndSec ?? retimedLoop.endSec,
         }
 
         if (project.tempoBpm !== tempoBpm) {

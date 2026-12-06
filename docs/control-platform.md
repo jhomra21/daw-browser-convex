@@ -53,7 +53,7 @@ limit (the cap of 1000 is enforced by the planner and the Convex mutations), bec
 replies with strict schemas. Cloud rows live in the `locators` table (also written by the `locators.add/update/remove` mutations,
 which need an owner or editor) and local ones are `locator` entity rows, so backups and archives carry them.
 
-`project.settings.set` with a changed `tempoBpm` also retimes clips, automation points, the loop brace, and locators to preserve their beat positions; unwarped audio keeps its duration in seconds while its start follows the beat. This is an intentional V1 mutation semantic change, and a tempo change whose rewrite exceeds the planner recovery-entity cap is refused.
+`project.settings.set` with a changed `tempoBpm` also retimes clips, automation points, the loop brace, and locators to preserve their beat positions; unwarped audio keeps its duration in seconds while its start follows the beat. This is an intentional V1 mutation semantic change, and a tempo change that would move more than 8,000 clips, automation lanes and locators is refused with `limit-exceeded`.
 
 Track freezes are durable project state too. `track.freeze.set` stores the audio a
 client rendered for a track, referencing freeze-kind assets already uploaded to the

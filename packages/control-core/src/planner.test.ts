@@ -5,6 +5,7 @@ import {
   controlApprovalRequirementV1,
   planControlRequestV1,
 } from "./planner";
+import { MAX_TEMPO_CHANGE_ROWS } from "./tempo-change";
 import {
   controlLimitsV1,
   canonicalRecoveryPayloadV1,
@@ -155,9 +156,9 @@ test('same tempo is a no-op and an explicit loop wins after tempo scaling', () =
   expect(explicitLoop.snapshot.project.loop).toEqual({ enabled: true, startSec: 1, endSec: 5 })
 })
 
-test('refuses a tempo change that exceeds the recovery entity cap', () => {
+test('refuses a tempo change that would move more rows than one commit can write', () => {
   const base = snapshot()
-  base.clips = Array.from({ length: controlLimitsV1.maxRecoveryEntities + 1 }, (_, index) => ({
+  base.clips = Array.from({ length: MAX_TEMPO_CHANGE_ROWS + 1 }, (_, index) => ({
     ...base.clips[0],
     id: `clip-${index}`,
     startSec: index + 1,

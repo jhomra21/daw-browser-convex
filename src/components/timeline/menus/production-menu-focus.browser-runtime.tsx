@@ -39,7 +39,7 @@ const toolbar: TransportControlsProps = {
   midiMapMode: { onToggle: record("midi-map-mode:toggle") },
   timeline: {
     bpm: 120,
-    onChangeBpm: () => {},
+    onChangeBpm: () => {}, tempoCommitsOnRelease: false,
     timeSignature: { numerator: 4, denominator: 4 },
     timeSignatureEditable: true,
     onChangeTimeSignature: () => {},

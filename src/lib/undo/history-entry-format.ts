@@ -366,6 +366,9 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
       && isString(data.from)
       && isString(data.to),
   },
+  'tempo-change': {
+    validate: (data) => isNumber(data.fromBpm) && data.fromBpm > 0 && isNumber(data.toBpm) && data.toBpm > 0,
+  },
   'track-flatten-cloud': {
     validate: (data) => isString(data.trackRef) && isString(data.freezeId) && Array.isArray(data.clips) && data.clips.every(isJsonObject) && isJsonObject(data.before),
   },

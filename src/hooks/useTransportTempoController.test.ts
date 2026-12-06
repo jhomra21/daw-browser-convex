@@ -13,6 +13,7 @@ class FakeInput {
 let restore = () => {}
 
 beforeEach(() => { restore = installGlobals({ HTMLInputElement: FakeInput }) })
+
 afterEach(() => restore())
 
 const pointer = (clientY: number) => ({ currentTarget: new FakeInput(), pointerId: 1, clientY, shiftKey: false, preventDefault: () => undefined })
@@ -37,7 +38,9 @@ const drag = (controller: ReturnType<typeof mount>['controller'], steps: number[
   const target = new FakeInput()
   const event = (clientY: number) => ({ ...pointer(clientY), currentTarget: target })
   controller.beginTempoDrag(event(100))
+
   for (const y of steps) controller.updateTempoDrag(event(y))
+
   controller.endTempoDrag(event(steps.at(-1) ?? 100))
   flush()
 }
@@ -48,6 +51,7 @@ test('a drag shows the draft while it moves and commits once on release', () => 
   controller.beginTempoDrag({ ...pointer(100), currentTarget: target })
   controller.updateTempoDrag({ ...pointer(70), currentTarget: target })
   controller.updateTempoDrag({ ...pointer(50), currentTarget: target })
+  flush()
   expect(controller.tempoDraft()).toBe('160')
   expect(commits).toEqual([])
   controller.endTempoDrag({ ...pointer(50), currentTarget: target })

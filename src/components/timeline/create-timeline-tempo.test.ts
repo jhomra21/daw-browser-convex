@@ -30,7 +30,11 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
     refreshLocalTimeline: async () => { calls.push('refresh') },
     reloadAutomation: async () => { calls.push('automation') },
     pushHistory: (entry) => { history.push(entry) },
-    trackEdit: (edit) => { tracked.push(edit); return edit },
+    trackEdit: (edit) => {
+      tracked.push(edit)
+
+      return edit
+    },
     notify: (title) => calls.push(`notify:${title}`),
   })
 

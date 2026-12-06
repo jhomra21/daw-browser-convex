@@ -194,6 +194,8 @@ export type RestoreUngroupInput = {
   }>
 }
 
+export type ProjectTempoChange = { fromBpm: number; toBpm: number }
+
 export type TimelineRepository = {
   loadSnapshot: () => Promise<TimelineSnapshot>
   loadSidechainRoutes: () => Promise<ExternalSidechainRoute[]>
@@ -212,4 +214,6 @@ export type TimelineRepository = {
   deleteClips: (clipIds: TimelineClipId[]) => Promise<void>
   setSidechainRoute: (route: ExternalSidechainRoute) => Promise<void>
   removeSidechainRoute: (targetTrackId: string, effectInstanceId: string) => Promise<void>
+  // Keeps every beat position of the project when its tempo changes; resolves undefined when the project is already at that tempo.
+  setProjectTempo: (bpm: number) => Promise<ProjectTempoChange | undefined>
 }

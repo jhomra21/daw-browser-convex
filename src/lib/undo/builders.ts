@@ -18,6 +18,7 @@ import type {
   MidiMappingHistoryEntry,
   MidiNoteHistoryChange,
   NameHistoryEntry,
+  TempoHistoryEntry,
   TrackAutomationSnapshot,
   TrackEffectSnapshot,
   SidechainRouteHistorySnapshot,
@@ -488,6 +489,16 @@ export function buildNameHistoryEntry(input: {
   const { projectId, ...data } = input
 
   return { type: 'name-change', projectId, data }
+}
+
+export function buildTempoHistoryEntry(input: {
+  projectId: string
+  fromBpm: number
+  toBpm: number
+}): TempoHistoryEntry {
+  const { projectId, ...data } = input
+
+  return { type: 'tempo-change', projectId, data }
 }
 
 export function buildTrackFlattenHistoryEntry(input: {

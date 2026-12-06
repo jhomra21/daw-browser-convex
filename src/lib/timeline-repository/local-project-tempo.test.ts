@@ -131,14 +131,17 @@ describe('setProjectTempo', () => {
     const realPut = IDBObjectStore.prototype.put
 
     // The loop row is the last write of the transaction: the bpm row and every clip, envelope and locator row went first.
-    put = spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (value, key) {
+    put = spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value, key) {
       if (value.key === 'loop') throw new Error('disk full')
 
-      return Reflect.apply(realPut, this, [value, key])
+      return realPut.call(this, value, key)
     })
 
-    await expect(repository.setProjectTempo(90)).rejects.toThrow('disk full')
+    // Awaited directly: `expect(promise).rejects` made this test hang under Bun.
+    const failure = await repository.setProjectTempo(90).then(() => undefined, (error) => error)
     put.mockRestore()
+
+    expect(failure).toEqual(new Error('disk full'))
 
     expect(await readAll(projectId)).toEqual(before)
   })

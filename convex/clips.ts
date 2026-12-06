@@ -995,11 +995,11 @@ export const move = mutation({
     const clip = access.clip
     const targetTempoBpm = await tempoToConvertTo(ctx, clip.projectId, basisTempoBpm)
 
-    const retemperedStartSec = targetTempoBpm === undefined || basisTempoBpm === undefined
+    const startSecAtProjectTempo = targetTempoBpm === undefined || basisTempoBpm === undefined
       ? startSec
       : retempoSeconds(startSec, basisTempoBpm, targetTempoBpm)
 
-    const nextStartSec = normalizeClipStartSec(retemperedStartSec)
+    const nextStartSec = normalizeClipStartSec(startSecAtProjectTempo)
     const nextTrackId = toTrackId ?? clip.trackId
 
     if (await isTrackLockedByOther(ctx, clip.trackId, userId)) return { status: 'rejected' as const }

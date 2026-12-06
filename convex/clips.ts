@@ -22,6 +22,7 @@ import { fail } from './errors'
 import { audioWarpValidator, clipFadesValidator, midiValidator } from './validators'
 import { recoveryRetention } from './retention'
 import { normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
+import { retempoClip, retempoSeconds } from '@daw-browser/timeline-core/retempo'
 import { hashCanonicalJsonSyncV1, hashMidiClipSyncV1 } from '@daw-browser/control'
 import { consolidateOverlaps, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, readActiveTrackFreeze, type FrozenWindowSource } from './trackFreezeGuards'
@@ -97,6 +98,7 @@ type ClipCreateInput = {
   trackId: Id<'tracks'>
   startSec: number
   duration: number
+  basisTempoBpm?: number
   userId: string
   name?: string
   sampleUrl?: string
@@ -278,6 +280,7 @@ const buildClipTimingPatch = (input: {
 type ClipTimingMutationInput = {
   startSec: number
   duration: number
+  basisTempoBpm?: number
   leftPadSec?: number
   bufferOffsetSec?: number
   midiOffsetBeats?: number
@@ -296,6 +299,55 @@ export const buildClipRowTimingPatch = (clip: Doc<'clips'>, input: ClipTimingMut
   return patch
 }
 
+const timingAtCurrentProjectTempo = async (
+  ctx: MutationCtx,
+  clip: Doc<'clips'>,
+  input: ClipTimingMutationInput,
+) => {
+  if (input.basisTempoBpm === undefined) return input
+
+  if (!Number.isInteger(input.basisTempoBpm) || input.basisTempoBpm < 30 || input.basisTempoBpm > 300) {
+    fail('validation', 'Clip basis tempo must be an integer from 30 to 300 BPM.')
+  }
+
+  const project = await ctx.db
+    .query('projects')
+    .withIndex('by_room', (q) => q.eq('projectId', clip.projectId))
+    .unique()
+
+  if (!project || project.tempoBpm === input.basisTempoBpm) return input
+
+  return {
+    ...input,
+    ...retempoClip({
+      ...clip,
+      ...input,
+      fades: input.fades ? normalizeClipFades(input.fades, input.duration) : clip.fades,
+    }, input.basisTempoBpm, project.tempoBpm),
+  }
+}
+
+const createPatchAtCurrentProjectTempo = async (
+  ctx: MutationCtx,
+  patch: ClipCreatePatch,
+  basisTempoBpm: number | undefined,
+) => {
+  if (basisTempoBpm === undefined) return patch
+
+  if (!Number.isInteger(basisTempoBpm) || basisTempoBpm < 30 || basisTempoBpm > 300) {
+    fail('validation', 'Clip basis tempo must be an integer from 30 to 300 BPM.')
+  }
+
+  const project = await ctx.db
+    .query('projects')
+    .withIndex('by_room', (q) => q.eq('projectId', patch.projectId))
+    .unique()
+
+  if (!project || project.tempoBpm === basisTempoBpm) return patch
+
+  return { ...patch, ...retempoClip(patch, basisTempoBpm, project.tempoBpm) }
+}
+
 const applyClipTimingPatch = async (
   ctx: MutationCtx,
   clipId: Id<'clips'>,
@@ -307,11 +359,12 @@ const applyClipTimingPatch = async (
   if (!access) return { status: 'rejected' as const }
 
   if (await isTrackLockedByOther(ctx, access.clip.trackId, userId)) return { status: 'rejected' as const }
+  const adjustedInput = await timingAtCurrentProjectTempo(ctx, access.clip, input)
 
   const result = await editProjectIf(ctx, access.clip.projectId, () => setClipTimingRow(ctx, {
     projectId: access.clip.projectId,
     clipId,
-    patch: buildClipRowTimingPatch(access.clip, input),
+    patch: buildClipRowTimingPatch(access.clip, adjustedInput),
   }), (written) => written.snapshotChanged)
 
   if (!result.changed) return { status: 'noop' as const }
@@ -806,7 +859,11 @@ export const createOwnedClip = async (
     fail("validation", 'Audio assets require authoritative duration, sample rate, and channel count')
   }
 
-  const clipPatch = buildClipCreatePatch(item, canonicalMetadata)
+  const clipPatch = await createPatchAtCurrentProjectTempo(
+    ctx,
+    buildClipCreatePatch(item, canonicalMetadata),
+    item.basisTempoBpm,
+  )
 
   if (asset) clipPatch.sampleUrl = `/api/samples/${encodeURIComponent(item.projectId)}/${encodeURIComponent(asset.assetKey)}`
   else if (defaultSampleKey) clipPatch.sampleUrl = defaultSampleUrl(defaultSampleKey)
@@ -895,6 +952,7 @@ export const serverCreate = mutation({
     trackId: v.string(),
     startSec: v.number(),
     duration: v.number(),
+    basisTempoBpm: v.optional(v.number()),
     name: v.optional(v.string()),
     sampleUrl: v.optional(v.string()),
     assetKey: v.optional(v.string()),
@@ -992,6 +1050,7 @@ const moveManyForUser = async (
   ctx: MutationCtx,
   moves: ClipMoveManyInput,
   userId: string,
+  basisTempoBpm?: number,
 ) => {
     const patches: Array<{ clipId: Id<'clips'>; startSec: number; trackId: Id<'tracks'> }> = []
     let projectId: string | undefined
@@ -1035,6 +1094,23 @@ const moveManyForUser = async (
 
     if (!projectId) return { status: 'rejected' as const }
 
+    if (basisTempoBpm !== undefined) {
+      if (!Number.isInteger(basisTempoBpm) || basisTempoBpm < 30 || basisTempoBpm > 300) {
+        fail('validation', 'Clip basis tempo must be an integer from 30 to 300 BPM.')
+      }
+
+      const project = await ctx.db
+        .query('projects')
+        .withIndex('by_room', (q) => q.eq('projectId', projectId))
+        .unique()
+
+      if (project && project.tempoBpm !== basisTempoBpm) {
+        for (const patch of patches) {
+          patch.startSec = retempoSeconds(patch.startSec, basisTempoBpm, project.tempoBpm)
+        }
+      }
+    }
+
     await withProjectEdit(ctx, projectId, async (edit) => {
       for (const patch of patches) {
         await moveClipRow(ctx, {
@@ -1073,8 +1149,9 @@ export const serverMoveMany = mutation({
       startSec: v.number(),
       toTrackId: v.optional(v.string()),
     })),
+    basisTempoBpm: v.optional(v.number()),
   },
-  handler: async (ctx, { moves }) => {
+  handler: async (ctx, { moves, basisTempoBpm }) => {
     const userId = await requireAuthenticatedUserId(ctx)
 
     const normalizedMoves = moves.flatMap((move) => {
@@ -1092,7 +1169,7 @@ export const serverMoveMany = mutation({
 
     if (normalizedMoves.length !== moves.length) return { status: 'rejected' as const }
 
-    return await moveManyForUser(ctx, normalizedMoves, userId)
+    return await moveManyForUser(ctx, normalizedMoves, userId, basisTempoBpm)
   },
 })
 
@@ -1119,15 +1196,17 @@ export const setTiming = mutation({
     clipId: v.id('clips'),
     startSec: v.number(),
     duration: v.number(),
+    basisTempoBpm: v.optional(v.number()),
     leftPadSec: v.optional(v.number()),
     bufferOffsetSec: v.optional(v.number()),
     midiOffsetBeats: v.optional(v.number()),
     fades: v.optional(clipFadesValidator),
   },
-  handler: async (ctx, { clipId, startSec, duration, leftPadSec, bufferOffsetSec, midiOffsetBeats, fades }) => {
+  handler: async (ctx, { clipId, startSec, duration, basisTempoBpm, leftPadSec, bufferOffsetSec, midiOffsetBeats, fades }) => {
     return await applyClipTimingPatch(ctx, clipId, {
       startSec,
       duration,
+      basisTempoBpm,
       leftPadSec,
       bufferOffsetSec,
       midiOffsetBeats,
@@ -1172,16 +1251,18 @@ export const setTimingAndAudioWarp = mutation({
     clipId: v.id('clips'),
     startSec: v.number(),
     duration: v.number(),
+    basisTempoBpm: v.optional(v.number()),
     leftPadSec: v.optional(v.number()),
     bufferOffsetSec: v.optional(v.number()),
     midiOffsetBeats: v.optional(v.number()),
     audioWarp: v.optional(audioWarpValidator),
     fades: v.optional(clipFadesValidator),
   },
-  handler: async (ctx, { clipId, startSec, duration, leftPadSec, bufferOffsetSec, midiOffsetBeats, audioWarp, fades }) => {
+  handler: async (ctx, { clipId, startSec, duration, basisTempoBpm, leftPadSec, bufferOffsetSec, midiOffsetBeats, audioWarp, fades }) => {
     return await applyClipTimingPatch(ctx, clipId, {
       startSec,
       duration,
+      basisTempoBpm,
       leftPadSec,
       bufferOffsetSec,
       midiOffsetBeats,
@@ -1295,12 +1376,13 @@ export const serverSetTiming = mutation({
     clipId: v.string(),
     startSec: v.number(),
     duration: v.number(),
+    basisTempoBpm: v.optional(v.number()),
     leftPadSec: v.optional(v.number()),
     bufferOffsetSec: v.optional(v.number()),
     midiOffsetBeats: v.optional(v.number()),
     fades: v.optional(clipFadesValidator),
   },
-  handler: async (ctx, { clipId, startSec, duration, leftPadSec, bufferOffsetSec, midiOffsetBeats, fades }) => {
+  handler: async (ctx, { clipId, startSec, duration, basisTempoBpm, leftPadSec, bufferOffsetSec, midiOffsetBeats, fades }) => {
     const normalizedClipId = ctx.db.normalizeId('clips', clipId)
 
     if (!normalizedClipId) return { status: 'rejected' as const }
@@ -1308,6 +1390,7 @@ export const serverSetTiming = mutation({
     return await applyClipTimingPatch(ctx, normalizedClipId, {
       startSec,
       duration,
+      basisTempoBpm,
       leftPadSec,
       bufferOffsetSec,
       midiOffsetBeats,
@@ -1321,13 +1404,14 @@ export const serverSetTimingAndAudioWarp = mutation({
     clipId: v.string(),
     startSec: v.number(),
     duration: v.number(),
+    basisTempoBpm: v.optional(v.number()),
     leftPadSec: v.optional(v.number()),
     bufferOffsetSec: v.optional(v.number()),
     midiOffsetBeats: v.optional(v.number()),
     audioWarp: v.optional(audioWarpValidator),
     fades: v.optional(clipFadesValidator),
   },
-  handler: async (ctx, { clipId, startSec, duration, leftPadSec, bufferOffsetSec, midiOffsetBeats, audioWarp, fades }) => {
+  handler: async (ctx, { clipId, startSec, duration, basisTempoBpm, leftPadSec, bufferOffsetSec, midiOffsetBeats, audioWarp, fades }) => {
     const normalizedClipId = ctx.db.normalizeId('clips', clipId)
 
     if (!normalizedClipId) return { status: 'rejected' as const }
@@ -1335,6 +1419,7 @@ export const serverSetTimingAndAudioWarp = mutation({
     return await applyClipTimingPatch(ctx, normalizedClipId, {
       startSec,
       duration,
+      basisTempoBpm,
       leftPadSec,
       bufferOffsetSec,
       midiOffsetBeats,
@@ -1383,10 +1468,11 @@ export const serverSetMidiAndTiming = mutation({
     clipId: v.string(),
     startSec: v.number(),
     duration: v.number(),
+    basisTempoBpm: v.optional(v.number()),
     midi: midiValidator,
     operationId: v.string(),
   },
-  handler: async (ctx, { projectId, clipId, startSec, duration, midi, operationId }) => {
+  handler: async (ctx, { projectId, clipId, startSec, duration, basisTempoBpm, midi, operationId }) => {
     const userId = await requireAuthenticatedUserId(ctx)
     const normalizedClipId = ctx.db.normalizeId('clips', clipId)
 
@@ -1402,9 +1488,10 @@ export const serverSetMidiAndTiming = mutation({
         const access = await getClipWriteAccess(ctx, normalizedClipId, userId)
 
         if (!access || access.clip.projectId !== projectId || !access.clip.midi || await isTrackLockedByOther(ctx, access.clip.trackId, userId)) return { status: 'rejected' as const }
-        const timing = buildClipTimingPatch({ startSec, duration })
+        const adjustedTiming = await timingAtCurrentProjectTempo(ctx, access.clip, { startSec, duration, basisTempoBpm })
+        const timing = buildClipTimingPatch(adjustedTiming)
 
-        if (access.clip.fades) timing.fades = normalizeClipFades(access.clip.fades, duration)
+        if (access.clip.fades) timing.fades = normalizeClipFades(access.clip.fades, timing.duration)
         const normalizedMidi = normalizeMidiClip(midi)
 
         const timingChanged = access.clip.startSec !== timing.startSec
@@ -1433,6 +1520,7 @@ export const clipCreateItemValidator = v.object({
   trackId: v.string(),
   startSec: v.number(),
   duration: v.number(),
+  basisTempoBpm: v.optional(v.number()),
   name: v.optional(v.string()),
   sampleUrl: v.optional(v.string()),
   assetKey: v.optional(v.string()),
@@ -1503,6 +1591,7 @@ export const serverSplit = mutation({
         clipId: v.string(),
         startSec: v.number(),
         duration: v.number(),
+        basisTempoBpm: v.optional(v.number()),
         leftPadSec: v.optional(v.number()),
         bufferOffsetSec: v.optional(v.number()),
         midiOffsetBeats: v.optional(v.number()),
@@ -1538,7 +1627,13 @@ export const serverSplit = mutation({
 
             if (creates.length === 0) fail('validation', 'Clip split requires at least one new clip.')
 
-            if (access.clip.startSec !== expected.startSec || access.clip.duration !== expected.duration) {
+            const adjustedExpected = await timingAtCurrentProjectTempo(ctx, access.clip, {
+              startSec: expected.startSec,
+              duration: expected.duration,
+              basisTempoBpm: timing.basisTempoBpm,
+            })
+
+            if (access.clip.startSec !== adjustedExpected.startSec || access.clip.duration !== adjustedExpected.duration) {
               fail('validation', 'The clip changed since the split was planned.')
             }
 
@@ -1554,7 +1649,9 @@ export const serverSplit = mutation({
               createdIds.push(created)
             }
 
-            await setClipTimingRow(ctx, { projectId, clipId, patch: buildClipRowTimingPatch(access.clip, timing) })
+            const adjustedTiming = await timingAtCurrentProjectTempo(ctx, access.clip, timing)
+
+            await setClipTimingRow(ctx, { projectId, clipId, patch: buildClipRowTimingPatch(access.clip, adjustedTiming) })
           }
 
           edit.stamp()

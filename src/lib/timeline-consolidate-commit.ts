@@ -15,6 +15,7 @@ import type { HistoryEntry } from '~/lib/undo/types'
 type ConsolidateCommitInput = {
   projectId: string
   userId: string | undefined
+  basisTempoBpm?: number
   // The tracks the plan was made from; the delete entry snapshots the sources out of them.
   tracks: readonly RuntimeTrack[]
   plan: readonly PlannedMidiConsolidation[]
@@ -63,6 +64,7 @@ const consolidateCloud = async (input: ConsolidateCommitInput, items: BatchClipC
   const created: Created = await createProjectedClips({
     projectId: input.projectId,
     items,
+    basisTempoBpm: input.basisTempoBpm,
     createMany: async (creates, operationId) => {
       let offset = 0
 

@@ -623,6 +623,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
         const created = await commitDuplicatedClipDrag({
           projectId: rid,
           userId: createUserId,
+          basisTempoBpm: options.bpm(),
           items: plan,
           baseTracks: base,
           addedTrackId,

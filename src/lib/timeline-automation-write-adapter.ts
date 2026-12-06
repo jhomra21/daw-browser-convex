@@ -28,7 +28,7 @@ const signedOutAutomationWrites: AutomationWrites = {
 }
 
 // Cloud writes are durable shared-outbox operations, replayed until the server accepts them.
-const createCloudAutomationWrites = (projectId: string, userId: string): AutomationWrites => ({
+const createCloudAutomationWrites = (projectId: string, userId: string, basisTempoBpm: number | undefined): AutomationWrites => ({
   setEnvelope: async (envelope) => {
     await publishDurableSharedTimelineOperation({
       projectId,
@@ -43,6 +43,7 @@ const createCloudAutomationWrites = (projectId: string, userId: string): Automat
           enabled: envelope.enabled,
           points: envelope.points,
           updatedAt: envelope.updatedAt,
+          basisTempoBpm,
         },
       },
     })
@@ -71,8 +72,9 @@ const createCloudAutomationWrites = (projectId: string, userId: string): Automat
 export const createTimelineAutomationWriteAdapter = (context: {
   projectId: string
   userId: string | undefined
+  basisTempoBpm?: number
 }): AutomationWrites => {
   if (isLocalId('project', context.projectId)) return createLocalAutomationWrites(context.projectId)
 
-  return context.userId ? createCloudAutomationWrites(context.projectId, context.userId) : signedOutAutomationWrites
+  return context.userId ? createCloudAutomationWrites(context.projectId, context.userId, context.basisTempoBpm) : signedOutAutomationWrites
 }

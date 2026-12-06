@@ -10,17 +10,20 @@ export type NamedTimelineTarget = Exclude<TimelineRenameTarget, { kind: 'locator
 
 export const resolveTimelineRenameTarget = (input: {
   selectedClipIds: readonly string[]
+  // The one selected clip is inside a collapsed track or group, so it has no editor to open.
+  selectedClipHidden?: boolean
   focusedLocatorId: string | undefined
   selectedTrackId: string | undefined
 }): TimelineRenameTarget | undefined => {
   const [clipId] = input.selectedClipIds
+  const oneClip = input.selectedClipIds.length === 1 && clipId !== undefined
 
-  if (input.selectedClipIds.length === 1 && clipId !== undefined) return { kind: 'clip', id: clipId }
+  if (oneClip && !input.selectedClipHidden) return { kind: 'clip', id: clipId }
 
   if (input.focusedLocatorId) return { kind: 'locator', id: input.focusedLocatorId }
 
-  // Selecting clips selects their track too, which does not make that track the one to rename.
-  if (input.selectedClipIds.length === 0 && input.selectedTrackId) return { kind: 'track', id: input.selectedTrackId }
+  // Selecting clips selects their track too, which does not make that track the one to rename, unless the clip is hidden.
+  if ((input.selectedClipIds.length === 0 || oneClip) && input.selectedTrackId) return { kind: 'track', id: input.selectedTrackId }
 
   return undefined
 }

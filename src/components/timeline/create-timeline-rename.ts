@@ -142,9 +142,28 @@ export const createTimelineRename = (options: Options) => {
   }
 
   // The command: true when the key found something to rename, even if the project refuses it, so the browser keeps its own Cmd/Ctrl+R out of it.
+  // A collapsed track, or any collapsed group above it, renders none of its clips.
+  const isClipHidden = (clipId: string) => {
+    const visited = new Set<string>()
+    let track = trackOf({ kind: 'clip', id: clipId })
+
+    while (track && !visited.has(track.id)) {
+      if (track.collapsed) return true
+      visited.add(track.id)
+      const groupId = track.groupId
+      track = groupId ? options.tracks().find((candidate) => candidate.id === groupId) : undefined
+    }
+
+    return false
+  }
+
   const start = () => {
+    const selectedClipIds = [...options.selectedClipIds()]
+    const [onlyClipId] = selectedClipIds
+
     const target = resolveTimelineRenameTarget({
-      selectedClipIds: [...options.selectedClipIds()],
+      selectedClipIds,
+      selectedClipHidden: selectedClipIds.length === 1 && onlyClipId !== undefined && isClipHidden(onlyClipId),
       focusedLocatorId: focusedLocatorId(),
       selectedTrackId: options.selectedTrackId() || undefined,
     })

@@ -21,6 +21,8 @@ const editing = (rename: ReturnType<typeof createTimelineRename>) => {
 type Scenario = {
   viewer?: boolean
   lockedBy?: string
+  collapsed?: boolean
+  collapsedGroup?: boolean
   selectedClipIds?: Array<'intro' | 'verse'>
   selectedTrackId?: 'keys' | 'drums'
   focusedLocatorId?: string
@@ -42,8 +44,11 @@ const setup = async (scenario: Scenario = {}) => {
     ? { ...real, commitV1: async () => { throw new Error('Affected track is locked by another user.') } }
     : real
 
+  const groupTrack: Track = { id: 'group', name: 'Group', volume: 1, kind: 'instrument', channelRole: 'group', collapsed: true, clips: [] }
+
   const tracks: Track[] = [
-    { id: keys.id, name: 'Keys', volume: 1, kind: 'instrument', lockedBy: scenario.lockedBy, clips: [intro, verse].map((clip) => ({ id: clip.id, name: clip.name, startSec: clip.startSec, duration: clip.duration, color: 'clip-midi' })) },
+    ...(scenario.collapsedGroup ? [groupTrack] : []),
+    { id: keys.id, name: 'Keys', volume: 1, kind: 'instrument', lockedBy: scenario.lockedBy, collapsed: scenario.collapsed, groupId: scenario.collapsedGroup ? 'group' : undefined, clips: [intro, verse].map((clip) => ({ id: clip.id, name: clip.name, startSec: clip.startSec, duration: clip.duration, color: 'clip-midi' })) },
     { id: drums.id, name: 'Drums', volume: 1, kind: 'instrument', clips: [] },
   ]
 
@@ -117,6 +122,21 @@ test('Rename resolves one selected clip, then a focused locator, then the select
   const nothing = await setup()
   expect(nothing.rename.start()).toBe(false)
   expect(editing(nothing.rename)).toBeUndefined()
+})
+
+test('a collapsed clip falls through to the focused locator and then selected track', async () => {
+  const collapsedTrack = await setup({ collapsed: true, selectedClipIds: ['intro'], focusedLocatorId: 'locator-1', selectedTrackId: 'keys' })
+  expect(collapsedTrack.rename.start()).toBe(true)
+  expect(collapsedTrack.renamingLocators).toEqual(['locator-1'])
+  expect(editing(collapsedTrack.rename)).toBeUndefined()
+
+  const collapsedGroup = await setup({ collapsedGroup: true, selectedClipIds: ['intro'], selectedTrackId: 'keys' })
+  expect(collapsedGroup.rename.start()).toBe(true)
+  expect(editing(collapsedGroup.rename)).toEqual({ kind: 'track', id: collapsedGroup.ids.keys })
+
+  const noFallback = await setup({ collapsed: true, selectedClipIds: ['intro'] })
+  expect(noFallback.rename.start()).toBe(false)
+  expect(editing(noFallback.rename)).toBeUndefined()
 })
 
 test('a viewer opens no editor, and a track locked by another user refuses with the notice', async () => {

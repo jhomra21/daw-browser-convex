@@ -15,8 +15,10 @@ import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
 import { commitProjectAction } from '~/lib/project-control-commit'
 import type { MidiInputEvent } from '~/lib/midi/midi-input'
 import { createProjectControlClient } from '~/lib/project-control-client'
+import type { ProjectControlClient } from '~/lib/project-control-client'
 import { buildMidiMappingHistoryEntry } from '~/lib/undo/builders'
 import type { HistoryEntry } from '~/lib/undo/types'
+import type { TrackEdit } from './useTimelineHistory'
 import { isDesktopRenderer } from '~/lib/runtime'
 
 export type MidiMapMode = {
@@ -41,6 +43,8 @@ type Options = {
   userId: Accessor<string>
   midi: { subscribe: (subscriber: (event: MidiInputEvent) => void) => () => void }
   pushHistory: (entry: HistoryEntry) => void
+  trackEdit: TrackEdit
+  control?: Accessor<ProjectControlClient>
   // Counts the undos and redos that replayed a mapping edit, so the Mapping Browser reads the stored mappings again.
   replays: Accessor<number>
   // A cloud project's live data: it changes when a collaborator edits a mapping or deletes what one targets.
@@ -62,6 +66,8 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
     convexApi,
   }))
 
+  const readControl = () => options.control?.() ?? control()
+
   const deselect = () => {
     setSelected(undefined)
     setAnchor(undefined)
@@ -79,7 +85,7 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
     const current = ++latestRefresh
 
     try {
-      const snapshot = await control().snapshotV2()
+      const snapshot = await readControl().snapshotV2()
 
       if (projectId === options.projectId() && current === latestRefresh) setRows(mappingRows(snapshot))
     } catch (cause) {
@@ -88,13 +94,13 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
   }
 
   // The edit and its history entry: what undo restores is the stored record from before the edit.
-  const commit = async (id: string, build: Parameters<typeof commitProjectAction>[2]) => {
+  const commit = (id: string, build: Parameters<typeof commitProjectAction>[2]) => options.trackEdit((async () => {
     const projectId = options.projectId()
     let before: ProjectMidiMapping | null = null
     setError(undefined)
 
     try {
-      const snapshot = await commitProjectAction(control(), projectId, (fresh) => {
+      const snapshot = await commitProjectAction(readControl(), projectId, (fresh) => {
         before = fresh.midiMappings.find((mapping) => mapping.id === id) ?? null
 
         return build(fresh)
@@ -111,7 +117,7 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
       setError(cause instanceof Error ? cause.message : 'The MIDI mapping could not be saved.')
       await refresh()
     }
-  }
+  })())
 
   const replace = (mapping: ProjectMidiMapping, range: Parameters<MidiMapMode['setRange']>[1]) => commit(
     mapping.id,

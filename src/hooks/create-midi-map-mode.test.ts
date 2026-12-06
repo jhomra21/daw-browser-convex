@@ -28,12 +28,18 @@ const setup = async () => {
 
   if (!track) throw new Error('Expected a track.')
   const pushed: HistoryEntry[] = []
+  const tracked: Promise<unknown>[] = []
 
   const map = createRoot(() => createMidiMapMode({
     projectId: () => project.id,
     userId: () => 'local',
     midi: { subscribe: () => () => undefined },
     pushHistory: (entry) => pushed.push(entry),
+    trackEdit: (edit) => {
+      tracked.push(edit)
+
+      return edit
+    },
     replays: () => 0,
   }))
 
@@ -42,11 +48,11 @@ const setup = async () => {
     mapping: mappingDraft({ id, source: { kind: 'cc', controller: 7, channel: 1 }, target: { targetKey: track.id, parameterId: 'volume' }, outputMin, outputMax }, snapshot),
   }))
 
-  return { project, control, map, pushed, add }
+  return { project, control, map, pushed, tracked, add }
 }
 
 test('editing one endpoint keeps the other endpoint another editor just saved, and undo restores that record', async () => {
-  const { project, control, map, pushed, add } = await setup()
+  const { project, control, map, pushed, tracked, add } = await setup()
   const shown = (await add('m1', 0, 1)).midiMappings[0]
 
   if (!shown) throw new Error('Expected a mapping.')
@@ -61,6 +67,7 @@ test('editing one endpoint keeps the other endpoint another editor just saved, a
   const stored = (await control.snapshotV2()).midiMappings[0]
   const entry = pushed[0]
 
+  expect(tracked).toHaveLength(1)
   expect({ min: stored?.outputMin, max: stored?.outputMax }).toEqual({ min: 0.2, max: 0.4 })
   expect(entry?.type === 'midi-mapping-change' ? entry.data.before?.outputMax : undefined).toBe(0.4)
 })

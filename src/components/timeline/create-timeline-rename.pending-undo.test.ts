@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { createRoot } from 'solid-js'
+import { createRoot, flush } from 'solid-js'
 import { setupPendingEditHistory } from '~/test-support/pending-edit-history'
 import { createTimelineRename } from './create-timeline-rename'
 
@@ -32,6 +32,19 @@ test('Undo pressed while a rename is still saving waits for it, then undoes it; 
 
   await history.handleRedo()
   expect(await nameOf()).toBe('Fast')
+})
+
+test('canUndo is available while an edit is saving', async () => {
+  const { history } = await setupPendingEditHistory()
+  let finish = () => {}
+  const edit = history.trackEdit(new Promise<void>((resolve) => { finish = resolve }))
+
+  flush()
+  expect(history.canUndo()).toBe(true)
+  finish()
+  await edit
+  flush()
+  expect(history.canUndo()).toBe(false)
 })
 
 test('a rename that fails to save does not block Undo of the edit before it', async () => {

@@ -12,6 +12,7 @@ import { getTrackFreezeEligibility } from '~/lib/freeze/track-freeze-eligibility
 import { convexApi, convexClient } from '~/lib/convex'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import type { HistoryEntry } from '~/lib/undo/types'
+import type { TrackEdit } from './useTimelineHistory'
 
 /** What the Freeze Track entry of a menu shows for one track. A `reason` means the entry is disabled and says why. */
 export type TrackFreezeCommand = {
@@ -60,6 +61,7 @@ export const createTimelineFreezeCommands = (input: {
   bpm: Accessor<number>
   timeSignature: () => { numerator: number; denominator: number }
   pushHistory: (entry: HistoryEntry) => void
+  trackEdit: TrackEdit
   notify: (title: string, message: string) => void
   /** Shows a dialog with an action button, or closes the open one with `null`. */
   showDialog: (dialog: { title: string; message: string; action: { label: string; busyLabel: string; onAction: () => Promise<void> } } | null) => void
@@ -110,7 +112,7 @@ export const createTimelineFreezeCommands = (input: {
     return next
   })
 
-  const execute = async (trackId: string, command: 'Freeze Track' | 'Unfreeze Track' | 'Bounce Track in Place') => {
+  const execute = (trackId: string, command: 'Freeze Track' | 'Unfreeze Track' | 'Bounce Track in Place') => input.trackEdit((async () => {
     const controller = controllerFor(input.projectId())
     setTrackRunning(trackId, true)
 
@@ -121,10 +123,10 @@ export const createTimelineFreezeCommands = (input: {
     } finally {
       setTrackRunning(trackId, false)
     }
-  }
+  })())
 
   // Unfreezing is not undone when the new freeze is refused or fails, so everything that can refuse it is checked first.
-  const refreeze = async (trackId: string, refusal: string | undefined) => {
+  const refreeze = (trackId: string, refusal: string | undefined) => input.trackEdit((async () => {
     const projectId = input.projectId()
     const title = 'Refreeze Track'
 
@@ -156,7 +158,7 @@ export const createTimelineFreezeCommands = (input: {
       refreezing.delete(trackId)
       setTrackRunning(trackId, false)
     }
-  }
+  })())
 
   const confirmFlatten = (trackId: string) => {
     const projectId = input.projectId()
@@ -167,7 +169,7 @@ export const createTimelineFreezeCommands = (input: {
       action: {
         label: 'Flatten',
         busyLabel: 'Flattening…',
-        onAction: async () => {
+        onAction: () => input.trackEdit((async () => {
           const outcome = await flattenTrack({
             projectId,
             project: freezeProjectOf(projectId),
@@ -180,7 +182,7 @@ export const createTimelineFreezeCommands = (input: {
 
           if (outcome.type === 'flattened') input.showDialog(null)
           else input.notify('Flatten Track', outcome.message)
-        },
+        })()),
       },
     })
   }

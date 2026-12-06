@@ -195,6 +195,7 @@ const { resize, resolvedTracks } = createRoot((cleanup) => {
     rescheduleChangedClips: () => {},
     projectId: () => 'cloud-project',
     historyPush: () => {},
+    trackEdit: (edit) => edit,
   })
 
   return { resize, resolvedTracks }

@@ -111,11 +111,12 @@ export function useTimelineHistory(
   options: UseTimelineHistoryOptions,
 ): UseTimelineHistoryReturn {
   const scopeContexts = new Map<string, HistoryScopeContext>()
-  const [canUndo, setCanUndo] = createSignal(false)
+  const [historyCanUndo, setHistoryCanUndo] = createSignal(false)
   const [canRedo, setCanRedo] = createSignal(false)
+  const [pendingEditCount, setPendingEditCount] = createSignal(0)
 
   const publishAvailability = (manager?: UndoManager) => {
-    setCanUndo(manager?.canUndo() ?? false)
+    setHistoryCanUndo(manager?.canUndo() ?? false)
     setCanRedo(manager?.canRedo() ?? false)
   }
 
@@ -253,7 +254,11 @@ export function useTimelineHistory(
 
   const trackEdit: TrackEdit = (edit) => {
     pendingEdits.add(edit)
-    void edit.finally(() => pendingEdits.delete(edit)).catch(() => undefined)
+    setPendingEditCount((count) => count + 1)
+    void edit.finally(() => {
+      pendingEdits.delete(edit)
+      setPendingEditCount((count) => count - 1)
+    }).catch(() => undefined)
 
     return edit
   }
@@ -548,7 +553,7 @@ export function useTimelineHistory(
     trackEdit,
     handleUndo,
     handleRedo,
-    canUndo,
+    canUndo: () => historyCanUndo() || pendingEditCount() > 0,
     canRedo,
   }
 }

@@ -141,6 +141,7 @@ window.resizeFixture = {
         rescheduleChangedClips: () => {},
         projectId,
         historyPush: (entry) => { log.history.push(entry.type) },
+        trackEdit: (edit) => edit,
       })
       handle.addEventListener('pointerdown', (event) => hook.onClipResizeStart('track:a', 'clip:a', 'right', event))
       state = { dispose: () => { abort.abort(); dispose() }, hook, log, handle, thief, tracks }

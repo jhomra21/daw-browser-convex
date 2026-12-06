@@ -2,6 +2,7 @@ export type ScheduledTrackWrite = {
   timer: number
   write: () => Promise<void>
   afterWrite?: () => void
+  settle: () => void
 }
 
 export const createTimelineMixerWriteQueue = <TTrackId extends string>() => {
@@ -20,6 +21,7 @@ export const createTimelineMixerWriteQueue = <TTrackId extends string>() => {
         const current = timers.get(trackId)
 
         if (current === scheduled) timers.delete(trackId)
+        scheduled.settle()
       })
   )
 
@@ -43,10 +45,16 @@ export const createTimelineMixerWriteQueue = <TTrackId extends string>() => {
     trackId: TTrackId,
     write: () => Promise<void>,
     afterWrite?: () => void,
-  ) => {
+  ): Promise<void> => {
     const previous = timers.get(trackId)
 
-    if (previous) clearTimeout(previous.timer)
+    if (previous) {
+      clearTimeout(previous.timer)
+      previous.settle()
+    }
+
+    let settle = () => {}
+    const completion = new Promise<void>((resolve) => { settle = resolve })
 
     const timer = window.setTimeout(() => {
       const scheduled = timers.get(trackId)
@@ -56,7 +64,9 @@ export const createTimelineMixerWriteQueue = <TTrackId extends string>() => {
       void trackScheduledWrite(timers, trackId, scheduled).catch(() => undefined)
     }, 150)
 
-    timers.set(trackId, { timer, write, afterWrite })
+    timers.set(trackId, { timer, write, afterWrite, settle })
+
+    return completion
   }
 
   const clearScheduledWrite = (
@@ -68,6 +78,7 @@ export const createTimelineMixerWriteQueue = <TTrackId extends string>() => {
     if (!timer) return
     clearTimeout(timer.timer)
     timers.delete(trackId)
+    timer.settle()
   }
 
   const flushTimers = async (timers: Map<TTrackId, ScheduledTrackWrite>) => {

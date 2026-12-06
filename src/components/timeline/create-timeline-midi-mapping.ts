@@ -6,6 +6,7 @@ import { createMidiMapMode } from '~/hooks/create-midi-map-mode'
 import { useTimelineMappedMoves } from '~/hooks/useTimelineMappedMoves'
 import { createProjectControlClient } from '~/lib/project-control-client'
 import type { HistoryEntry } from '~/lib/undo/types'
+import type { TrackEdit } from '~/hooks/useTimelineHistory'
 
 type Options = {
   projectId: Accessor<string>
@@ -19,6 +20,7 @@ type Options = {
 // them back for the edits and moves it makes.
 type Collaborators = {
   pushHistory: (entry: HistoryEntry) => void
+  trackEdit: TrackEdit
   overrideTarget: (targetKey: string) => void
   masterVolume: { commitVolume: (volume: number) => void }
   setTrackVolume: (trackId: string, volume: number, options?: { undoable?: false }) => void
@@ -38,6 +40,7 @@ export const createTimelineMidiMapping = (options: Options) => {
     userId: options.userId,
     midi: useMidiAccess(),
     pushHistory: (entry) => collaborators?.pushHistory(entry),
+    trackEdit: (edit) => collaborators?.trackEdit(edit) ?? edit,
     replays,
     cloudView: options.cloudView,
   })

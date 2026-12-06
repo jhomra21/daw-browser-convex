@@ -6,6 +6,7 @@ import type { PendingTrackMixState } from '~/lib/timeline-mixer-pending'
 import type { HistoryEntry } from '~/lib/undo/types'
 import type { RecordingTargetLock } from '~/lib/track-recording-target'
 import type { SendChange } from '~/lib/track-routing-state'
+import type { TrackEdit } from './useTimelineHistory'
 
 export type LocalTrackRouting = TrackRouting & { sends: TrackSend[] }
 
@@ -40,6 +41,7 @@ export type UseTimelineMixerControllerOptions = {
   optimisticTrackIds: Accessor<Set<Track['id']>>
   canWriteTrack: (trackId: Track['id']) => boolean
   pushHistory: (entry: HistoryEntry, mergeKey?: string, mergeWindowMs?: number) => void
+  trackEdit?: TrackEdit
   onLocalSaveFailed?: (projectId: string, message: string) => void
   recordingTargetLock?: RecordingTargetLock
   notify?: (title: string, message: string) => void

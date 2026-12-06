@@ -49,10 +49,10 @@ const exercise = async (browser: Browser) => {
 
   let started: TransportReading | undefined
 
-  for (let attempt = 0; attempt < 80; attempt++) {
+  for (let attempt = 0; attempt < 200; attempt++) {
     const current = await readTransport()
 
-    if (current.playing && current.sec >= 1) {
+    if (current.playing && current.sec >= 6) {
       started = current
       break
     }
@@ -70,6 +70,9 @@ const exercise = async (browser: Browser) => {
   const playingBeatPreserved = started !== undefined
     && afterTempo.playing
     && Math.abs(beats(afterTempo.sec, 90) - beats(beforeTempo.sec, 120)) < 0.05
+    && after.loop.enabled
+    && afterTempo.sec >= after.loop.startSec
+    && afterTempo.sec < after.loop.endSec
 
   // The tempo field blurs on Enter in the product; focus returns to the page so the key reaches the timeline.
   await browser('eval', 'document.activeElement?.blur()')

@@ -37,7 +37,7 @@ The stack runs master <- model <- local <- convex <- cloud-upload <- playback <-
 | Local orphan freeze files | Unfreeze keeps the files so undo works; nothing removes them later. | Needs a sweep of freeze assets that no record or history entry references. |
 | Recovery restore skips fingerprints | `restoreControlTrackFreeze` checks the assets, not the locked-inputs fingerprint. The undo path does check it. | Align the two. |
 | Modulated reverb | A reverb with chorus or spin modulation matches the live render in level (0.03 dB) but not per sample (null residual about -5.8 dB). | The effect is not time-invariant; no fix planned. |
-| Clip lengths in seconds | Live keeps clip lengths in beats. A tempo change here leaves clip lengths and tails in seconds; a tail flattened at one tempo keeps its length. | Needs beat-based clips in the model. |
+| Unwarped audio lengths in seconds | MIDI and warped clips scale their length on a tempo change; unwarped audio keeps its length in seconds. A tail flattened at one tempo keeps its length. | Intended: a flattened tail is not recalculated at a new tempo. |
 | Ordinary warped clips are not pre-warmed | Only frozen tracks are prepared ahead; Play at a new tempo waits about 11 s per audio minute for other warped clips. | Reuse the pre-warm for all stretched clips. |
 | Warp-marker clips | Refused at freeze. | Map file offsets through the clip time map, then lift the refusal. |
 | Cloud undo test | The delete-undo E2E recreates the track and clip rows itself, because cloud clip recreation goes through the shared outbox over HTTP. It runs the real restore step against Convex. | A full cloud history harness would cover the whole undo. |

@@ -164,9 +164,10 @@ Important files:
 Current invariant to preserve:
 
 - `getAudioClipTimeMap(...)` is the shared timing mapper for live playback, export, and waveform layout.
-- Audio clips are currently absolute seconds.
+- Unwarped audio clips are absolute seconds.
+- Warped audio clips follow the project tempo: a tempo change keeps their beat position and scales their length (`retempoClip` in `packages/timeline-core/src/retempo.ts`).
 - BPM affects MIDI, grid/snapping, resize snapping, and metronome.
-- BPM does not alter audio clip duration, waveform density, or source playback speed.
+- For an unwarped clip, BPM does not alter duration, waveform density, or source playback speed. For a warped clip, BPM sets the playback rate.
 
 That behavior is correct for unwarped clips.
 
@@ -197,7 +198,7 @@ timelineDuration = sourceDuration * timelineSecondsPerSourceSecond
 sourceTime = timelineLocalTime * playbackRate
 ```
 
-For v1, this principle informs the mapper, but `clip.duration` remains explicit. We do not derive and overwrite clip duration on every BPM change.
+For v1, this principle informs the mapper, and `clip.duration` is the explicit timeline width. A project tempo change scales the duration of MIDI and warped clips by `oldBpm / newBpm` (`retempoClip`); unwarped durations stay in seconds.
 
 Borrow:
 
@@ -353,7 +354,7 @@ V1 duration policy:
 - `clip.duration` is explicit authored timeline width.
 - `timelineDurationSec` is the playable portion inside the requested timeline range.
 - `sourceDurationSec` is the source span consumed by that timeline portion.
-- Natural warped duration may be computed for UI display or a one-time "fit to project BPM" action, but should not silently replace `clip.duration` on project BPM changes.
+- Natural warped duration may be computed for UI display or a one-time "fit to project BPM" action. A project BPM change does not recompute it; it scales `clip.duration` of warped clips by `oldBpm / newBpm` (`retempoClip`).
 
 ## Scheduler Rule
 

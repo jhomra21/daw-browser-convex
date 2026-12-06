@@ -1,0 +1,49 @@
+{
+ "name": "fix-undo-waits-remaining-edits",
+ "sequence": 204,
+ "createdAt": "2026-12-06T02:02:54.355Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "3c983f0ab0dc6f71b58426bbceb3e8254dc09016ebc8978cb9faad8b241d77fd",
+   "to": "ba8150c26d2fdb02d6582bf1b53beccce73514f55ca6a9b8863e81cd0044c674"
+  },
+  {
+   "file": "src/hooks/pointer-gesture-ownership.browser.test.ts",
+   "from": "a1a04710c05e3dc2324824ff087eeaab4de12260c213b58eeeb676269e3c0d04",
+   "to": "ec8af679a697a0b80e572777101d1fc7c08c5c93799333a1803139ea1af3dc40"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "5925e9d80eeff753f62ae956b13a8e8f9940f443",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "406139b107facb57715a15dfac44b7e68d4db31c905c84511b1f78a15167c52d",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "406139b107facb57715a15dfac44b7e68d4db31c905c84511b1f78a15167c52d",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b25-bless/live",
+   "resultSha256": "634d9b2d2a029294f27f72a2c5149e16599adee56656608b701caca1e51f347b",
+   "seconds": 1641.970732125,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

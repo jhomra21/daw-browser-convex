@@ -123,20 +123,49 @@ const main = async () => {
   results['effect-redo-deletes-it-again'] = await pressUntil(pressRedo, () => effectIds().join() === [original[0], original[2]].join())
   await pressUntil(pressUndo, () => effectIds().length === 3)
 
-  // The instrument: Delete in a field or on a focused knob belongs to that control.
-  knobOf()?.focus()
-  pressOnFocus({ key: 'Delete', code: 'Delete' })
-  await sleep(300)
-  results['instrument-stays-on-a-focused-knob'] = instrument() !== null && !trackDialog()
+  // Backspace while typing a value into a knob edits that value; it removes neither the effect nor the instrument.
+  const typeAndErase = async (knob: HTMLElement | null | undefined) => {
+    pointerDown(knob)
+    await sleep(50)
+    // Each key lands after the previous one has settled, as it does when a person types.
+    press(knob ?? null, { key: '5', code: 'Digit5' })
+    await sleep(50)
+    press(knob ?? null, { key: 'Backspace', code: 'Backspace' })
+    await sleep(50)
+    press(knob ?? null, { key: 'Escape', code: 'Escape' })
+    await sleep(300)
+  }
+
+  await typeAndErase(document.querySelector(`[data-effect-id="${original[1]}"]`)?.querySelector<HTMLElement>('[role="slider"]'))
+  results['effect-stays-while-typing-a-knob-value'] = effectIds().join() === original.join()
+  await typeAndErase(knobOf())
+  results['instrument-stays-while-typing-a-knob-value'] = instrument() !== null && !trackDialog()
+
+  // The instrument: Delete in a field belongs to that field.
 
   const field = document.createElement('input')
-  document.body.append(field)
+  instrument()?.append(field)
   pointerDown(instrumentTitle())
   field.focus()
   press(field, { key: 'Backspace', code: 'Backspace' })
   await sleep(300)
   field.remove()
   results['instrument-stays-when-typing'] = instrument() !== null && !trackDialog()
+
+  // Delete from a clicked instrument knob has the same history behavior as Delete from its title.
+  const clickedKnob = knobOf()
+  pointerDown(clickedKnob)
+  await sleep(500)
+  pressOnFocus({ key: 'Delete', code: 'Delete' })
+  results['instrument-knob-delete-removes-the-instrument'] = await eventually(() => instrument() === null)
+  results['instrument-knob-undo-restores-the-instrument'] = await pressUntil(pressUndo, () => instrument() !== null && effectIds().join() === original.join())
+
+  const backspaceKnob = knobOf()
+  pointerDown(backspaceKnob)
+  await sleep(500)
+  pressOnFocus({ key: 'Backspace', code: 'Backspace' })
+  results['instrument-knob-backspace-removes-the-instrument'] = await eventually(() => instrument() === null)
+  await pressUntil(pressUndo, () => instrument() !== null && effectIds().join() === original.join())
 
   // Selected by its title, Delete removes the instrument, not the track, and undo and redo follow.
   pointerDown(instrumentTitle())

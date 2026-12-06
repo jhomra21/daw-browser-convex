@@ -1,6 +1,5 @@
 import type { Component } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { isDeviceInteractiveTarget } from "~/components/timeline/device-interaction";
 import { isEditableKeyboardTarget } from "~/lib/keyboard-event-target";
 
 // The instrument is the one device of its track: a press on it takes focus, and Delete on that focus removes it as it does an effect card.
@@ -19,10 +18,11 @@ export const EffectsPanelInstrumentFrame: Component<{
       if (!isEditableKeyboardTarget(event.target)) event.currentTarget.focus({ preventScroll: true });
     }}
     onKeyDown={(event) => {
+      // A control that used the key itself (a knob's typed value) prevents its default.
       if (
         (event.key !== "Delete" && event.key !== "Backspace")
+        || event.defaultPrevented
         || isEditableKeyboardTarget(event.target)
-        || isDeviceInteractiveTarget(event.target)
         || !props.canWrite
       ) return;
       event.preventDefault();

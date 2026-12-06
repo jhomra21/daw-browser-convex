@@ -428,12 +428,14 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       const previousBpm = playback.activeSnapshot?.bpm
       const tempoChanged = previousBpm !== undefined && folded.bpm !== previousBpm
 
-      const seamArrangement = tempoChanged
-        ? Math.round(previousArrangement * previousBpm / folded.bpm)
-        : previousArrangement
+      const seamPosition = {
+        arrangementFrame: tempoChanged
+          ? Math.round(previousArrangement * previousBpm / folded.bpm)
+          : previousArrangement,
+      }
 
-      const deltaFrames = seamFrame - seamArrangement
-      const runLoop = effectiveLoopForStart(folded.transport, seamArrangement, sampleRate)
+      const deltaFrames = seamFrame - seamPosition.arrangementFrame
+      const runLoop = effectiveLoopForStart(folded.transport, seamPosition.arrangementFrame, sampleRate)
 
       const scheduleLoop: AdoptionLoop = {
         loopEnabled: runLoop.loopEnabled,
@@ -455,7 +457,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
 
       const fitted = await (async () => {
         for (let horizonFrames = startWindowFrames; horizonFrames > minWindowFrames; horizonFrames = Math.floor(horizonFrames / 2)) {
-          const compiled = compileFrom(seamFrame, seamArrangement, scheduleLoop, horizonFrames)
+          const compiled = compileFrom(seamFrame, seamPosition.arrangementFrame, scheduleLoop, horizonFrames)
 
           if (!compiled.supported) {
             unsupported = true

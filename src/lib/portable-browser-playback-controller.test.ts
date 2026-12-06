@@ -4442,7 +4442,7 @@ test('W-C9-warp-1 a tempo edit with a Stretch clip prepares its artifact at the 
     expect({ result, order: c9Phases(adoption), fresh: newArtifact !== undefined && newArtifact !== oldArtifact,
       paged: [...f.base.writtenPages].some((page) => page.startsWith(`${newArtifact?.slice('register:'.length)}:`)),
       unwarped: c9Starts(shipped).find((start) => start[0] === 'audio-0'), leases, released, disposed: f.calls.includes('dispose') })
-      .toEqual({ result: 'adopted', order: ['register', 'publish'], fresh: true, paged: true, unwarped: ['audio-0', 99_856, 99_856],
+      .toEqual({ result: 'adopted', order: ['register', 'publish'], fresh: true, paged: true, unwarped: ['audio-0', 99_856, 119_827],
         leases: [[2, 0], [2, 0], [2, 1]], released: [[], [], [`release:${oldArtifact?.slice('register:'.length)}`]], disposed: false })
   } finally { f.controller.dispose() }
 })

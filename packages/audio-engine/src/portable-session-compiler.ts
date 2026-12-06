@@ -785,7 +785,19 @@ const prepareSources = (
   const assetById = new Map(assets.map((asset) => [asset.assetId, asset]))
   const identities = new Set<string>()
 
-  const ordered = [...projection.events].sort((left, right) => (
+  // Clip projection uses timeline frames; the installed schedule may map that timeline origin to a different raw frame.
+  const frameOffset = input.schedule.timeOrigin.frame
+    - Math.round(input.schedule.timeOrigin.timelineSec * input.sampleRateHz)
+
+  const ordered = [...projection.events].map((event) => ({
+    ...event,
+    startFrame: event.startFrame + frameOffset,
+    stopFrame: event.stopFrame + frameOffset,
+    fadeInStartFrame: event.fadeInStartFrame === 0 && event.fadeInEndFrame === 0 ? 0 : event.fadeInStartFrame + frameOffset,
+    fadeInEndFrame: event.fadeInStartFrame === 0 && event.fadeInEndFrame === 0 ? 0 : event.fadeInEndFrame + frameOffset,
+    fadeOutStartFrame: event.fadeOutStartFrame === 0 && event.fadeOutEndFrame === 0 ? 0 : event.fadeOutStartFrame + frameOffset,
+    fadeOutEndFrame: event.fadeOutStartFrame === 0 && event.fadeOutEndFrame === 0 ? 0 : event.fadeOutEndFrame + frameOffset,
+  })).sort((left, right) => (
     // Source ordering is canonical: timeline start frame, then the
     // project-domain track/clip identity. Source sequences are assigned only
     // after this ordering and never share the frame-schedule namespace.

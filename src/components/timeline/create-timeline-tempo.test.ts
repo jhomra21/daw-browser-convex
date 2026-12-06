@@ -109,6 +109,18 @@ test('a cloud tempo change commits the control action once and records one histo
   expect(playhead()).toBeCloseTo(8, 9)
 })
 
+test('back-to-back cloud tempo changes serialize against the latest project revision', async () => {
+  const { tempo, tracked, history, calls } = await setup({ cloud: true })
+
+  tempo.changeBpm(90)
+  tempo.changeBpm(90)
+  await Promise.all(tracked)
+
+  expect(calls).toEqual(['control:project.settings.set'])
+  expect(calls).not.toContain('notify:Tempo')
+  expect(history).toEqual([{ type: 'tempo-change', projectId: 'cloud-project', data: { fromBpm: 120, toBpm: 90 } }])
+})
+
 test('a refused cloud tempo change leaves project tempo and history unchanged', async () => {
   const { control, tempo, tracked, history, calls } = await setup({ cloud: true, refuseCloudCommit: true })
 

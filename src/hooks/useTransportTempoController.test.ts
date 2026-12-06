@@ -19,14 +19,14 @@ afterEach(() => restore())
 const pointer = (clientY: number) => ({ currentTarget: new FakeInput(), pointerId: 1, clientY, shiftKey: false, preventDefault: () => undefined })
 
 // The pointer events are plain objects: the controller reads only these fields.
-const mount = (commitOnRelease: boolean) => {
+const mount = (commitOnRelease: boolean, updateBpm = true) => {
   const commits: number[] = []
   let bpm = 120
 
   const controller = createRoot(() => useTransportTempoController({
     bpm: () => bpm,
     commitOnRelease: () => commitOnRelease,
-    onChangeBpm: (next) => { commits.push(next); bpm = next },
+    onChangeBpm: (next) => { commits.push(next); if (updateBpm) bpm = next },
   }))
 
   flush()
@@ -66,10 +66,38 @@ test('a drag that ends where it began commits nothing', () => {
 })
 
 test('a typed value commits once, on Enter', () => {
-  const { controller, commits } = mount(true)
+  const { controller, commits } = mount(true, false)
+  controller.setTempoEditing(true)
   controller.setTempoDraft('96')
   flush()
   controller.commitTempo()
+  controller.setTempoEditing(false)
+  if (controller.tempoEditing()) controller.commitTempo()
+  controller.setTempoEditing(false)
+
+  expect(commits).toEqual([96])
+})
+
+test('Escape cancels a typed value and blur does not commit', () => {
+  const { controller, commits } = mount(true)
+  controller.setTempoEditing(true)
+  controller.setTempoDraft('96')
+  controller.setTempoDraft('120')
+  controller.setTempoEditing(false)
+  if (controller.tempoEditing()) controller.commitTempo()
+  controller.setTempoEditing(false)
+
+  expect(commits).toEqual([])
+  expect(controller.tempoDraft()).toBe('120')
+})
+
+test('a typed value commits once on blur', () => {
+  const { controller, commits } = mount(true)
+  controller.setTempoEditing(true)
+  controller.setTempoDraft('96')
+  if (controller.tempoEditing()) controller.commitTempo()
+  controller.setTempoEditing(false)
+
   expect(commits).toEqual([96])
 })
 

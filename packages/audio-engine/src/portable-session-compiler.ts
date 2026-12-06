@@ -528,6 +528,8 @@ export type PreparedPortableSessionInput = PortableSessionCompilerInput & {
   sourceRangeEndSec: number
   sourceFirstSequence: number
   loop?: LoopTransport
+  // Compiles the graph and its assets alone, with no source window to validate.
+  graphOnly?: boolean
 }
 
 type PortableInstrumentConfiguration = Exclude<PreparedPortableSession, { supported: false }>['instruments'][number]
@@ -938,7 +940,7 @@ export const compilePreparedPortableSession = (
 
   if (!withInstruments.graph) return unsupported(withInstruments.reasons)
   graph = withInstruments.graph
-  const sourceCompilation = prepareSources(input, assets, graph)
+  const sourceCompilation = input.graphOnly ? { sources: [], reasons: [] } : prepareSources(input, assets, graph)
 
   if (!sourceCompilation.sources) return unsupported(sourceCompilation.reasons)
   const scheduleRange = sourceFrameRange(input.schedule, input.sourceRangeEndSec)

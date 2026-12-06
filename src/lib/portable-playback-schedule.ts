@@ -26,14 +26,15 @@ import { type PortableStartResult, type PortableAdoptionResult, type PortableAdo
 import type { SessionLifecycle } from "~/lib/portable-playback-session"
 
 // A tempo edit keeps the playhead on its beat. The mapped frame rounds down, but the loop end rounds to nearest, so a
-// position that is inside the loop before rounding is held at the loop's last frame instead of landing on its end.
-const frameAtTempo = (frame: number, fromBpm: number, toBpm: number, loop: AdoptionLoop, sampleRate: number) => {
+// position the run held inside its old loop is held at the new loop's last frame instead of landing on its end. A
+// position at or past the old loop's end, or on a run without a loop, is not wrapped by the edit.
+const frameAtTempo = (frame: number, fromBpm: number, toBpm: number, oldLoop: AdoptionLoop, newLoop: AdoptionLoop, sampleRate: number) => {
   if (fromBpm === toBpm) return frame
-  const exact = frame * fromBpm / toBpm
-  const mapped = Math.floor(exact)
-  const frames = loopFramesForTransport(loop, sampleRate)
+  const mapped = Math.floor(frame * fromBpm / toBpm)
+  const was = loopFramesForTransport(oldLoop, sampleRate)
+  const now = loopFramesForTransport(newLoop, sampleRate)
 
-  return frames && exact < loop.loopEndSec * sampleRate && mapped >= frames.endFrame ? frames.endFrame - 1 : mapped
+  return was && now && frame >= was.startFrame && frame < was.endFrame ? Math.min(mapped, now.endFrame - 1) : mapped
 }
 
 const scheduleLeadSec = (horizonSec: number) => Math.min(5, Math.max(0.05, horizonSec * 0.25))
@@ -346,7 +347,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       if (!compilation.supported) return failed("unsupported")
       const next = compilation.snapshot
       // The edit is compared as the run would carry it: its loop is off while the playhead, on the new tempo, stands at or past the loop's end.
-      const desired = fingerprint({ ...next, transport: { ...next.transport, loopEnabled: effectiveLoopForStart(next.transport, frameAtTempo(arrangementNow, previous.bpm, next.bpm, next.transport, sampleRate), sampleRate).loopEnabled } })
+      const desired = fingerprint({ ...next, transport: { ...next.transport, loopEnabled: effectiveLoopForStart(next.transport, frameAtTempo(arrangementNow, previous.bpm, next.bpm, transport, next.transport, sampleRate), sampleRate).loopEnabled } })
 
       if (playback.adoptionCache && playback.adoptionCache.fingerprint !== desired) await disposeAdoptionCache(session)
 
@@ -377,14 +378,13 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       const folded = withAcceptedLiveInstrumentValues(next, previous, playback.activeSnapshot ?? previous)
 
       // The schedule plays the arrangement from `arrangementAt` at raw frame `rawFrame`, with the loop as given.
-      const compileFrom = (rawFrame: number, arrangementAt: number, runLoop: AdoptionLoop, horizonFrames: number) => preparedSession(
+      const compileFrom = (rawFrame: number, arrangementAt: number, runLoop: AdoptionLoop, horizonFrames: number, graphOnly = false) => preparedSession(
         { ...folded, revision: revision + 1, transport: { ...folded.transport, ...runLoop, playheadSec: arrangementAt / sampleRate } },
-        sampleRate, playback.epoch, projectGeneration, horizonFrames / sampleRate, 1, resources.preparedStretchAssets, undefined, resources.ordinaryDescriptors, rawFrame)
+        sampleRate, playback.epoch, projectGeneration, horizonFrames / sampleRate, 1, resources.preparedStretchAssets, undefined, resources.ordinaryDescriptors, rawFrame, graphOnly)
 
       // The graph depends on neither the origin nor the loop, so it is prepared first and the seam is chosen after that round
-      // trip. The loop is applied only once the seam decides it, so this compile stays linear: a loop the run will leave off
-      // must not repeat sources over the whole window.
-      const provisional = compileFrom(playback.positionFrame, arrangementNow, { ...folded.transport, loopEnabled: false }, range.endFrame - playback.positionFrame)
+      // trip. No source window is compiled for it: the seam decides which sources play.
+      const provisional = compileFrom(playback.positionFrame, arrangementNow, folded.transport, range.endFrame - playback.positionFrame, true)
 
       if (!provisional.supported) return failed("unsupported")
       await session.prepareGraph(provisional.graph)
@@ -430,7 +430,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       // Raw frames run on through a loop, so the seam's arrangement position is rarely its raw frame. The compile reads
       // the loop in raw frames from the schedule's origin, and the loop is off for the run when the arrangement position
       // at the seam, on the new tempo, is at or past the loop's end.
-      const seamArrangementFrame = frameAtTempo(arrangementFrameAt(playback.positionSegments, seamFrame), previous.bpm, folded.bpm, folded.transport, sampleRate)
+      const seamArrangementFrame = frameAtTempo(arrangementFrameAt(playback.positionSegments, seamFrame), previous.bpm, folded.bpm, transport, folded.transport, sampleRate)
       const deltaFrames = seamFrame - seamArrangementFrame
       const runLoop = effectiveLoopForStart(folded.transport, seamArrangementFrame, sampleRate)
 

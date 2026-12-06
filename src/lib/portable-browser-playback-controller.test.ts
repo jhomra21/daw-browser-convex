@@ -2887,8 +2887,10 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
     const base = compilation()
     const midi: RuntimeTrack = { ...track, clips: track.clips.map((clip) => ({ ...clip, duration: initial.clipSec ?? clip.duration, midi: clip.midi && { ...clip.midi, notes: [...state.notes] } })) }
 
-    const audioClips = initial.audioRun
-      ? Array.from({ length: initial.audioRun.count }, (_, index) => ({ startSec: initial.audioRun.startSec + index * initial.audioRun.durationSec, duration: initial.audioRun.durationSec }))
+    const run = initial.audioRun
+
+    const audioClips = run
+      ? Array.from({ length: run.count }, (_, index) => ({ startSec: run.startSec + index * run.durationSec, duration: run.durationSec }))
       : state.audioStartSec === undefined ? [] : [{ startSec: state.audioStartSec, duration: 1 }]
 
     const audio: RuntimeTrack[] = audioClips.length === 0 ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: audioClips.map((clip, index) => ({

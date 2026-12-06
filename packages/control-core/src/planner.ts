@@ -48,6 +48,8 @@ import { ControlMidiResolutionError, resolveControlMidiActionV1 } from './midi'
 import { collectDeletedTrackIdsV1, collectTrackDeletionAffectedIdsV1 } from './trackDeletion'
 import { mergeRecoveryTrackOrderV1 } from './recovery-track-order'
 import { buildTimelineRangeDeletePatchV1, type TimelineRangeDeletePatchV1 } from './timeline-range-delete'
+import { applyTempoChange, type TempoChangePatchV1 } from './tempo-change'
+import { retempoLoopRange } from '@daw-browser/timeline-core/retempo'
 
 type ContextualRefV1 = { source: 'persisted'; id: string } | { source: 'client'; clientRef: string }
 
@@ -99,6 +101,7 @@ export type PlannedControlActionV1 = {
   destructivePersisted?: boolean
   generatedInstrumentInstanceId?: string
   timelineRangeDelete?: TimelineRangeDeletePatchV1
+  tempoChange?: TempoChangePatchV1
 }
 
 export type ControlPlanV1<
@@ -599,6 +602,7 @@ export function planControlRequestV1(
   for (const [requestActionIndex, action] of request.actions.entries()) {
     const actionIndex = requestActionIndex + actionIndexOffset
     let changed = false
+    let tempoChange: TempoChangePatchV1 | undefined
 
     const beforeAction = trace || destructiveKinds.has(action.kind)
       ? structuredClone(snapshot)
@@ -615,22 +619,46 @@ export function planControlRequestV1(
       case 'project.settings.set': {
         const project = snapshot.project
 
+        const previous = {
+          tempoBpm: project.tempoBpm,
+          timeSignature: project.timeSignature,
+          loop: project.loop,
+        }
+
+        const tempoBpm = action.tempoBpm ?? project.tempoBpm
+
+        const currentLoop = project.tempoBpm === tempoBpm
+          ? project.loop
+          : {
+              ...project.loop,
+              ...retempoLoopRange(project.loop, project.tempoBpm, tempoBpm),
+            }
+
+        const explicitLoop = {
+          startSec: action.loopStartSec ?? currentLoop.startSec,
+          endSec: action.loopEndSec ?? currentLoop.endSec,
+        }
+
+        if (project.tempoBpm !== tempoBpm) {
+          tempoChange = applyTempoChange(snapshot, tempoBpm, explicitLoop, actionIndex)
+        }
+
         const next = {
-          tempoBpm: action.tempoBpm ?? project.tempoBpm,
+          tempoBpm,
           timeSignature: {
             numerator: action.timeSignatureNumerator ?? project.timeSignature.numerator,
             denominator: action.timeSignatureDenominator ?? project.timeSignature.denominator,
           },
           loop: {
             enabled: action.loopEnabled ?? project.loop.enabled,
-            startSec: action.loopStartSec ?? project.loop.startSec,
-            endSec: action.loopEndSec ?? project.loop.endSec,
+            startSec: explicitLoop.startSec,
+            endSec: explicitLoop.endSec,
           },
         }
 
         if (next.loop.endSec < next.loop.startSec + 0.05) planError(actionIndex, 'validation', 'Loop end must be at least 0.05 seconds after loop start.')
         changed = !same(
-          { tempoBpm: project.tempoBpm, timeSignature: project.timeSignature, loop: project.loop },
+          previous,
           next,
         )
         project.tempoBpm = next.tempoBpm
@@ -2066,7 +2094,13 @@ export function planControlRequestV1(
         || action.kind === 'asset.delete' && restoredAssetIds.has(action.asset.id)
       )
 
-    planned.push({ actionIndex, action, changed, destructivePersisted: destructivePersisted ? destructivePersisted : undefined })
+    planned.push({
+      actionIndex,
+      action,
+      changed,
+      destructivePersisted: destructivePersisted ? destructivePersisted : undefined,
+      tempoChange,
+    })
     traceAction(actionIndex, action, changed, beforeAction)
   }
 

@@ -107,6 +107,7 @@ test("limits MIDI mappings per clip rather than across actions", () => {
 test('tempo settings preserve beat positions for clips, automation, loop, and locators', () => {
   const base = snapshot()
   base.version = 'v2'
+  base.project.loop = { enabled: false, startSec: 4, endSec: 8 }
   base.clips = [
     { ...base.clips[0], id: 'midi', startSec: 4, duration: 8, midi: { wave: 'sine', notes: [] }, audioWarp: undefined },
     { ...base.clips[0], id: 'warped', startSec: 8, duration: 4, audioWarp: { enabled: true }, leftPadSec: 2, bufferOffsetSec: 3 },
@@ -143,12 +144,14 @@ test('same tempo is a no-op and an explicit loop wins after tempo scaling', () =
     projectId: 'project-1',
     actions: [{ kind: 'project.settings.set', tempoBpm: 120 }],
   })
+
   expect(unchanged.applied).toBe(false)
 
   const explicitLoop = planControlRequestV1(base, {
     projectId: 'project-1',
     actions: [{ kind: 'project.settings.set', tempoBpm: 90, loopStartSec: 1, loopEndSec: 5 }],
   })
+
   expect(explicitLoop.snapshot.project.loop).toEqual({ enabled: true, startSec: 1, endSec: 5 })
 })
 

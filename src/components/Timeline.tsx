@@ -132,6 +132,7 @@ import TimelineChrome from "./timeline/timeline-chrome";
 import { createTimelineLocators } from "./timeline/create-timeline-locators";
 import { createTimelineRename } from "./timeline/create-timeline-rename";
 import { createTimelineTempo } from "./timeline/create-timeline-tempo";
+import { createTempoSnapshotWait } from "./timeline/create-tempo-snapshot-wait";
 import { createProjectControlClient } from "~/lib/project-control-client";
 import AppMessageDialog, {
   type AppMessageDialogState,
@@ -313,24 +314,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   });
 
-  const cloudTempoSnapshotWaiters = new Set<{ bpm: number; resolve: (ready: boolean) => void }>();
-  createEffect(() => bpm(), (currentBpm) => {
-    for (const waiter of cloudTempoSnapshotWaiters) {
-      if (waiter.bpm !== currentBpm) continue;
-      cloudTempoSnapshotWaiters.delete(waiter);
-      waiter.resolve(true);
-    }
-  });
-  onCleanup(() => {
-    for (const waiter of cloudTempoSnapshotWaiters) waiter.resolve(false);
-    cloudTempoSnapshotWaiters.clear();
-  });
-
-  const waitForCloudTempoSnapshot = (targetBpm: number) => {
-    if (bpm() === targetBpm) return Promise.resolve(true);
-
-    return new Promise<boolean>((resolve) => cloudTempoSnapshotWaiters.add({ bpm: targetBpm, resolve }));
-  };
+  const waitForCloudTempoSnapshot = createTempoSnapshotWait(bpm);
 
   const identity = useTimelineIdentity({
     projectId,

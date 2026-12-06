@@ -21,7 +21,8 @@ type Options = {
   isPlaying: () => boolean
   playheadSec: () => number
   seekPlayhead: (sec: number) => void
-  waitForCloudTempoSnapshot?: (bpm: number) => Promise<boolean>
+  // Resolves true once the project subscription shows the new tempo, so a locate compiles the moved clips.
+  waitForCloudTempoSnapshot?: (fromBpm: number, toBpm: number) => Promise<boolean>
   refreshLocalTimeline: () => Promise<void>
   reloadAutomation: () => Promise<void>
   pushHistory: (entry: HistoryEntry) => void
@@ -40,7 +41,7 @@ export const createTimelineTempo = (options: Options) => {
     if (isLocalId('project', projectId)) {
       await options.refreshLocalTimeline()
       await options.reloadAutomation()
-    } else if (options.waitForCloudTempoSnapshot && !(await options.waitForCloudTempoSnapshot(toBpm))) {
+    } else if (options.waitForCloudTempoSnapshot && !(await options.waitForCloudTempoSnapshot(fromBpm, toBpm))) {
       return
     }
 

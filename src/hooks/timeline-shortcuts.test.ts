@@ -1,12 +1,16 @@
 import { expect, test } from "bun:test";
 import { createTimelineKeyboardHandler } from "./useTimelineKeyboard";
 
+// The pointer-control selector keyboardTargetOwner uses: a range slider whose typed-value draft is closed.
+const RANGE_SLIDER = 'input[type="range"]:not([data-typed-value-draft])';
+
 class TestElement extends EventTarget {
   readonly isContentEditable = false;
 
   constructor(
     readonly tagName = "DIV",
     private readonly isClip = false,
+    private readonly isRangeSlider = false,
   ) {
     super();
   }
@@ -16,7 +20,7 @@ class TestElement extends EventTarget {
   }
 
   matches(selector: string) {
-    return this.isClip && selector === '[data-timeline-clip="1"]';
+    return (this.isClip && selector === '[data-timeline-clip="1"]') || (this.isRangeSlider && selector === RANGE_SLIDER);
   }
 }
 
@@ -163,6 +167,17 @@ test("arrow and Home keys drive the arrangement only from the page or a clip", (
   expect(press({ key: "ArrowRight" }, { target: control, clipsHandled: true })).toEqual(ignored);
   expect(press({ key: "ArrowRight", shift: true }, { target: clip, clipsHandled: true })).toEqual(ignored);
   expect(press({ key: "ArrowUp" }, { target: clip, clipsHandled: true })).toEqual(ignored);
+});
+
+test("a focused range slider keeps undo, redo, transport and delete, but leaves arrow and Home keys to the slider", () => {
+  const slider = new TestElement("INPUT", false, true);
+
+  expect(press({ key: "z", ctrl: true }, { target: slider })).toEqual(consumed("undo"));
+  expect(press({ key: "Z", ctrl: true, shift: true }, { target: slider })).toEqual(consumed("redo"));
+  expect(press({ key: " ", code: "Space" }, { target: slider })).toEqual(consumed("space"));
+  expect(press({ key: "Delete" }, { target: slider })).toEqual(consumed("delete"));
+  expect(press({ key: "ArrowLeft" }, { target: slider, clipsHandled: true })).toEqual(ignored);
+  expect(press({ key: "Home" }, { target: slider })).toEqual(ignored);
 });
 
 test("arrow keys keep their default when no clip is selected", () => {

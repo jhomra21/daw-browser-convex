@@ -143,8 +143,39 @@ export const createTimelineRename = (options: Options) => {
 
   // The command: true when the key found something to rename, even if the project refuses it, so the browser keeps its own Cmd/Ctrl+R out of it.
   const start = () => {
+    const tracks = options.tracks()
+    const selectedClipIds = [...options.selectedClipIds()]
+    const trackById = new Map(tracks.map((track) => [track.id, track]))
+    const trackByClipId = new Map<string, Track>()
+
+    for (const track of tracks) {
+      for (const clip of track.clips) trackByClipId.set(clip.id, track)
+    }
+
+    const collapsedClipIds = new Set(selectedClipIds.filter((clipId) => {
+      const owner = trackByClipId.get(clipId)
+
+      if (!owner) return false
+
+      if (owner.collapsed === true) return true
+
+      let parentId = owner.groupId
+
+      while (parentId) {
+        const parent = trackById.get(parentId)
+
+        if (!parent) return false
+
+        if (parent.collapsed === true) return true
+        parentId = parent.groupId
+      }
+
+      return false
+    }))
+
     const target = resolveTimelineRenameTarget({
-      selectedClipIds: [...options.selectedClipIds()],
+      selectedClipIds,
+      collapsedClipIds,
       focusedLocatorId: focusedLocatorId(),
       selectedTrackId: options.selectedTrackId() || undefined,
     })

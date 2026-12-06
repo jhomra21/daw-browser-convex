@@ -479,6 +479,15 @@ test('V1 reply readers skip unknown recovery kinds without weakening request val
   ])
 
   expect(() => parseControlCommitRequestV1(commit([{ kind: 'future.action' }]))).toThrow()
+
+  // A known kind with a malformed descriptor is a parse failure, not a thrown exception or a silent drop.
+  const malformed = controlRecoveriesResultSchemaV1.safeParse({
+    entries: [{ ...knownRecovery, expiresAt: -1 }],
+    continueCursor: '_end_cursor',
+    isDone: true,
+  })
+
+  expect(malformed.success).toBe(false)
 })
 
 test('accepts opaque project IDs and rejects URL-interpretable project IDs everywhere', () => {

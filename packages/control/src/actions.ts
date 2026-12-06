@@ -768,13 +768,17 @@ const recoveryDescriptorSchemaV1 = z.object({
   expiresAt: z.number().int().nonnegative(),
 }).strict()
 
-const recoveryDescriptorsSchemaV1 = (maximum: number) => z.array(z.object({
-  kind: z.string(),
-}).passthrough()).max(maximum).transform((descriptors) => descriptors.flatMap((descriptor) => {
-  if (!recoveryKindSchemaV1.safeParse(descriptor.kind).success) return []
+// A descriptor of a kind this reader does not know yet; a malformed descriptor of a known kind still fails the parse.
+const futureRecoveryDescriptorSchemaV1 = z.looseObject({ kind: z.string() })
+  .refine((descriptor) => !recoveryKindSchemaV1.safeParse(descriptor.kind).success)
 
-  return [recoveryDescriptorSchemaV1.parse(descriptor)]
-}))
+const recoveryDescriptorsSchemaV1 = (maximum: number) => z.array(z.union([recoveryDescriptorSchemaV1, futureRecoveryDescriptorSchemaV1]))
+  .max(maximum)
+  .transform((descriptors) => descriptors.flatMap((descriptor) => {
+    const known = recoveryDescriptorSchemaV1.safeParse(descriptor)
+
+    return known.success ? [known.data] : []
+  }))
 
 const recoveryMappingEntitySchemaV1 = z.enum(['track', 'clip', 'effect', 'automation', 'sidechain', 'asset'])
 
@@ -872,7 +876,7 @@ export const controlHistoryQuerySchemaV1 = z.object({
     .default(controlLimitsV1.defaultHistoryPageSize),
 }).strict()
 
-export const controlHistoryEntrySchemaV1 = z.object({
+const historyEntryFieldsV1 = {
   id: stableIdSchema,
   projectId: projectIdSchema,
   actorSubject: stableIdSchema,
@@ -885,6 +889,10 @@ export const controlHistoryEntrySchemaV1 = z.object({
   revision: revisionSchema,
   applied: z.boolean(),
   createdAt: z.number().int().nonnegative(),
+}
+
+export const controlHistoryEntrySchemaV1 = z.object({
+  ...historyEntryFieldsV1,
   recoveries: recoveryDescriptorsSchemaV1(controlLimitsV1.maxActions).default([]),
   restored: z.array(restoredMappingSchemaV1).max(controlLimitsV1.maxActions).default([]),
 }).strict()
@@ -897,18 +905,7 @@ export const controlHistoryResultSchemaV1 = z.object({
 
 export const controlHistoryResultOutputSchemaV1 = z.object({
   entries: z.array(z.object({
-    id: stableIdSchema,
-    projectId: projectIdSchema,
-    actorSubject: stableIdSchema,
-    actorIssuer: stableIdSchema.optional(),
-    actorTokenIdentifier: stableIdSchema.optional(),
-    actorRole: z.enum(['owner', 'editor', 'viewer']),
-    idempotencyKey: idempotencyKeySchemaV1,
-    requestDigest: requestDigestSchema,
-    priorRevision: revisionSchema,
-    revision: revisionSchema,
-    applied: z.boolean(),
-    createdAt: z.number().int().nonnegative(),
+    ...historyEntryFieldsV1,
     recoveries: z.array(recoveryDescriptorOutputSchemaV1).max(controlLimitsV1.maxActions),
     restored: z.array(restoredMappingOutputSchemaV1).max(controlLimitsV1.maxActions),
   }).strict()).max(controlLimitsV1.maxHistoryPageSize),

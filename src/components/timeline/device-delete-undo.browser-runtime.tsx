@@ -127,8 +127,11 @@ const main = async () => {
   const typeAndErase = async (knob: HTMLElement | null | undefined) => {
     pointerDown(knob)
     await sleep(50)
+    // Each key lands after the previous one has settled, as it does when a person types.
     press(knob ?? null, { key: '5', code: 'Digit5' })
+    await sleep(50)
     press(knob ?? null, { key: 'Backspace', code: 'Backspace' })
+    await sleep(50)
     press(knob ?? null, { key: 'Escape', code: 'Escape' })
     await sleep(300)
   }

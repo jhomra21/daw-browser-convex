@@ -142,6 +142,27 @@ test('each input toggled gives the status of the plan', async () => {
   report.record('sidechain source freeze changed', 'not applicable: a sidechain target cannot be frozen')
 })
 
+test('a tempo rewrite keeps a freeze current while a later clip move marks it edited', async () => {
+  const { projectId, keys, clipA } = await seedFrozenSampler()
+  const repository = (await import('~/lib/timeline-repository/local-timeline-repository')).createLocalTimelineRepository(projectId)
+
+  expect(await statusOf(projectId, keys.id, 120, 'freeze at 120 BPM')).toMatchObject({ state: 'frozen', edited: false })
+
+  await repository.setProjectTempo(90)
+  expect(await statusOf(projectId, keys.id, 90, 'tempo changed to 90 BPM')).toMatchObject({ state: 'frozen', edited: false })
+
+  await repository.setProjectTempo(150)
+  expect(await statusOf(projectId, keys.id, 150, 'tempo changed to 150 BPM')).toMatchObject({ state: 'frozen', edited: false })
+
+  const moved = await readLocalFrozenTrack(projectId, keys.id)
+  const clip = moved?.clips.find(({ id }) => id === clipA.id)
+
+  if (!clip) throw new Error('The frozen clip is missing.')
+
+  await repository.moveClips([{ clipId: clipA.id, trackId: keys.id, startSec: clip.startSec + 0.1 }])
+  expect(await statusOf(projectId, keys.id, 150, 'real clip move after tempo change')).toMatchObject({ state: 'frozen', edited: true })
+})
+
 // The freeze stores the fingerprint it computed with the plug-in records of its render, as the controller does at commit.
 const seedFrozenVst3 = async () => {
   const seeded = await seedFrozenProject()

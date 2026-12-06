@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { automationTargetKey, type AutomationEnvelope } from '@daw-browser/shared'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
+import { retempoClip } from '@daw-browser/timeline-core/retempo'
 import { clipsFingerprint, lockedInputsFingerprint, type LockedInputsFingerprintInput } from './track-freeze-fingerprint'
 
 const envelope = (trackId: string | undefined, parameterId: string, overrides: Partial<AutomationEnvelope> = {}): AutomationEnvelope => {
@@ -112,11 +113,11 @@ describe('lockedInputsFingerprint', () => {
 const clip = (overrides: Partial<Clip> = {}): Clip => ({ id: 'c1', name: 'Clip', startSec: 2, duration: 4, color: '#888', ...overrides })
 
 describe('clipsFingerprint', () => {
-  const reference = clipsFingerprint([clip(), clip({ id: 'c2', startSec: 10 })])
+  const reference = clipsFingerprint([clip(), clip({ id: 'c2', startSec: 10 })], 120)
 
   it('is a stable sha256 hex string that ignores clip order', () => {
     expect(reference).toMatch(/^[a-f0-9]{64}$/)
-    expect(clipsFingerprint([clip({ id: 'c2', startSec: 10 }), clip()])).toBe(reference)
+    expect(clipsFingerprint([clip({ id: 'c2', startSec: 10 }), clip()], 120)).toBe(reference)
   })
 
   const changes: [string, Partial<Clip>][] = [
@@ -136,16 +137,24 @@ describe('clipsFingerprint', () => {
 
   for (const [name, change] of changes) {
     it(`changes when the clip ${name} changes`, () => {
-      expect(clipsFingerprint([clip(change), clip({ id: 'c2', startSec: 10 })])).not.toBe(reference)
+      expect(clipsFingerprint([clip(change), clip({ id: 'c2', startSec: 10 })], 120)).not.toBe(reference)
     })
   }
 
   it('changes when a clip is added or removed', () => {
-    expect(clipsFingerprint([clip()])).not.toBe(reference)
-    expect(clipsFingerprint([clip(), clip({ id: 'c2', startSec: 10 }), clip({ id: 'c3' })])).not.toBe(reference)
+    expect(clipsFingerprint([clip()], 120)).not.toBe(reference)
+    expect(clipsFingerprint([clip(), clip({ id: 'c2', startSec: 10 }), clip({ id: 'c3' })], 120)).not.toBe(reference)
   })
 
   it('does not change when only the name or colour changes', () => {
-    expect(clipsFingerprint([clip({ name: 'Other', color: '#fff' }), clip({ id: 'c2', startSec: 10 })])).toBe(reference)
+    expect(clipsFingerprint([clip({ name: 'Other', color: '#fff' }), clip({ id: 'c2', startSec: 10 })], 120)).toBe(reference)
+  })
+
+  it('keeps beat-positioned clips equal after the shared tempo conversion and detects a real move', () => {
+    const original = clip({ startSec: 1.23456789, duration: 2.34567891, midi: { wave: 'sine', notes: [] } })
+    const movedAtTempo = { ...original, ...retempoClip(original, 120, 90) }
+
+    expect(clipsFingerprint([movedAtTempo], 90)).toBe(clipsFingerprint([original], 120))
+    expect(clipsFingerprint([{ ...movedAtTempo, startSec: movedAtTempo.startSec + 0.1 }], 90)).not.toBe(clipsFingerprint([original], 120))
   })
 })

@@ -808,6 +808,35 @@ test('projects nonzero playhead windows and adjacent windows without losing sour
   })
 })
 
+// After a loop wrap the schedule's raw origin runs ahead of its timeline origin. Source frames, fades included, are raw
+// frames, while the PCM cursor stays asset-relative.
+test('translates a source window with its fades to a raw origin that is not its timeline frame', () => {
+  const fadedTrack: Track = { ...sourceTrack(), clips: [{ ...sourceTrack().clips[0]!, startSec: 0, fades: { fadeInSec: 0.25, fadeOutSec: 0.25, fadeInCurve: 0, fadeOutCurve: 0 } }] }
+
+  const compile = (frame: number) => compilePreparedPortableSession({
+    ...sourceSessionInput([fadedTrack]),
+    schedule: { ...sourceSessionInput().schedule, timeOrigin: { timelineSec: 0.5, frame } },
+    sourceRangeEndSec: 1,
+  })
+
+  const unshifted = compile(24_000)
+  const wrapped = compile(72_000)
+
+  if (!unshifted.supported || !wrapped.supported) throw new Error(`Expected both windows to compile: ${[...(unshifted.supported ? [] : unshifted.reasons), ...(wrapped.supported ? [] : wrapped.reasons)].join(' ')}`)
+  const shifted = (source: (typeof unshifted.sources)[number]) => ({
+    ...source,
+    startFrame: source.startFrame + 48_000,
+    stopFrame: source.stopFrame + 48_000,
+    fadeInStartFrame: source.fadeInStartFrame + 48_000,
+    fadeInEndFrame: source.fadeInEndFrame + 48_000,
+    fadeOutStartFrame: source.fadeOutStartFrame + 48_000,
+    fadeOutEndFrame: source.fadeOutEndFrame + 48_000,
+  })
+
+  expect(wrapped.sources).toEqual(unshifted.sources.map(shifted))
+  expect(wrapped.sources[0]).toMatchObject({ startFrame: 72_000, stopFrame: 96_000, sourceOffsetFrame: 24_000 })
+})
+
 test('keeps rolling source windows supported when older clips are out of range', () => {
   const base = sourceSessionInput([{
     ...sourceTrack(),

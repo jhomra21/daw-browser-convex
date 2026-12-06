@@ -2878,7 +2878,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
   const epochs: number[] = []
   const tempos: number[] = []
   const faults: string[] = []
-  const scheduledSources: { sequence: number; startFrame: number }[][] = []
+  const scheduledSources: { sequence: number; startFrame: number; sourceOffsetFrame: number }[][] = []
   let sessions = 0
   let adoptionCompiles = 0
   let positionListener: ((message: Extract<PortableWasmStatusMessage, { type: 'transport-position' }>) => void) | undefined
@@ -2928,9 +2928,9 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
       return { ...withInstall, prepareGraph: base.prepareGraph, publishGraph: base.publishGraph,
         setTempo: (bpm: number) => { tempos.push(bpm) },
-        scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number }[]) => {
+        scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number; sourceOffsetFrame: number }[]) => {
           calls.push('schedule-sources')
-          scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame })))
+          scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame, sourceOffsetFrame: event.sourceOffsetFrame })))
         },
         setTransport: async (epoch: number, running: boolean, frame: number) => {
           epochs.push(epoch)
@@ -2959,6 +2959,9 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
 const w8ShippedStarts = (f: { publishes: readonly B6f5Publish[] }) =>
   (f.publishes.at(-1)?.options?.sources?.ordinary ?? []).map((source) => source.startFrame)
+
+const w8ShippedCursors = (f: { publishes: readonly B6f5Publish[] }) =>
+  (f.publishes.at(-1)?.options?.sources?.ordinary ?? []).map((source) => [source.startFrame, source.sourceOffsetFrame])
 
 // A loop-bound edit while playing is adopted. Today the compile receives the old loop, both snapshots match,
 // and the follow marks the edit applied without installing anything.
@@ -3097,6 +3100,80 @@ test('W-E5-1b a faster tempo keeps the playhead beat and position inside the res
     expect({ result, bpm: installed?.bpm, position: Math.round(atSeam * 10_000) / 10_000,
       beat: Math.round(atSeam * 150 / 60 * 10_000) / 10_000, insideLoop: atSeam >= 0.3 && atSeam < 1.8 })
       .toEqual({ result: 'adopted', bpm: 150, position: 0.6482, beat: 1.6205, insideLoop: true })
+  } finally { f.controller.dispose() }
+})
+
+// The loop wrapped before the edit: raw frame 72_000 plays arrangement frame 24_000. The next pass restarts the clip at
+// raw 96_000 from the top of its PCM, and so does every pass a later window refresh schedules.
+test('W-E5-1c an edit after a loop wrap reads each audio pass from the PCM the arrangement asks for, and so does the next window refresh', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 1 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(72_000, 1, 1)
+    f.state.notes = [w8Note('note', 0), w8Note('later', 0.5)]
+    const result = await f.adopt(f.transport)
+    const adopted = w8ShippedCursors(f).filter((source) => (source[0] ?? 0) < 120_000)
+    f.position(1_400_000, 1, 2)
+    const refresh = await f.controller.refreshSchedule()
+    const refreshed = (f.scheduledSources.at(-1) ?? []).filter((source) => source.startFrame < 1_540_000).map((source) => [source.startFrame, source.sourceOffsetFrame])
+    expect({ result, adopted, refresh, refreshed })
+      .toEqual({ result: 'adopted', adopted: [[75_856, 27_856], [96_000, 0]], refresh: 'started', refreshed: [[1_440_000, 0], [1_488_000, 0], [1_536_000, 0]] })
+  } finally { f.controller.dispose() }
+})
+
+// Slowing 120 to 60 BPM at the 1 s seam (raw 48_000) puts the seam at arrangement 2 s, so the 0-2 s loop of the old tempo
+// is the 0-4 s loop of the new one and starts at raw -1 s: it must keep looping, wrapping at raw 3 s.
+test('W-E5-1d slowing the tempo keeps a loop whose raw start is negative looping', async () => {
+  const f = await w8Fixture({ clipSec: 40, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 2 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(44_144, 1, 1)
+    f.state.bpm = 60
+    const result = await f.adopt({ loopEnabled: true, loopStartSec: 0, loopEndSec: 4 })
+    const installed = f.installs.at(-1)
+    f.position(installed?.timeOrigin.frame ?? 0, 1, 2)
+    f.position(150_000, 1, 3)
+    const wrapped = f.controller.currentPositionSec()
+    expect({ result, seam: installed?.timeOrigin.frame, wrapNoteOn: f.noteEvents(installed, 'note-on').some((event) => event.frame === 144_000), wrapped })
+      .toEqual({ result: 'adopted', seam: 48_000, wrapNoteOn: true, wrapped: 0.125 })
+  } finally { f.controller.dispose() }
+})
+
+// The loop is decided at the seam's mapped position, not at the old position: 2.0 s of the old tempo is 1.2 s of the new
+// one, inside the new 0.3-1.8 s loop.
+test('W-E5-1e a faster tempo keeps the loop on when only the old position is past its new end', async () => {
+  const f = await w8Fixture({ bpm: 90, loop: { loopEnabled: true, loopStartSec: 0.5, loopEndSec: 3 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(96_000, 1, 1)
+    f.state.bpm = 150
+    const result = await f.adopt({ loopEnabled: true, loopStartSec: 0.3, loopEndSec: 1.8 })
+    const seam = f.installs.at(-1)?.timeOrigin.frame ?? 0
+    f.position(seam, 1, 2)
+    f.position(seam + 30_000, 1, 3)
+    const later = f.controller.currentPositionSec() ?? Number.NaN
+    expect({ result, seam, later: Math.round(later * 10_000) / 10_000 }).toEqual({ result: 'adopted', seam: 99_856, later: 0.3732 })
+  } finally { f.controller.dispose() }
+})
+
+// Frame 47_999 of the old 1 s loop is 19_199.6 on a 0-0.4 s loop at 150 BPM. Rounding it to the loop end must not turn
+// the active loop into a linear run.
+test('W-E5-1f the last sample before the old loop end does not drop the loop by rounding', async () => {
+  const f = await w8Fixture({ bpm: 60, clipSec: 40, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 1 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(44_143, 1, 1)
+    f.state.bpm = 150
+    const result = await f.adopt({ loopEnabled: true, loopStartSec: 0, loopEndSec: 0.4 })
+    const seam = f.installs.at(-1)?.timeOrigin.frame ?? 0
+    f.position(seam, 1, 2)
+    f.position(seam + 10_000, 1, 3)
+    const later = f.controller.currentPositionSec() ?? Number.NaN
+    expect({ result, seam, later: Math.round(later * 10_000) / 10_000 }).toEqual({ result: 'adopted', seam: 47_999, later: 0.2083 })
   } finally { f.controller.dispose() }
 })
 

@@ -53,7 +53,7 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
     notify: (title) => calls.push(`notify:${title}`),
   })
 
-  return { project, repository, tempo, calls, history, tracked, playhead: () => playhead }
+  return { project, repository, control: realControl, tempo, calls, history, tracked, playhead: () => playhead }
 }
 
 test('a local tempo change retimes the project, refreshes the views and records one history entry', async () => {
@@ -96,22 +96,25 @@ test('a change to the tempo it already has records nothing', async () => {
 })
 
 test('a cloud tempo change commits the control action once and records one history entry', async () => {
-  const { tempo, tracked, history, calls } = await setup({ cloud: true })
+  const { repository, control, tempo, tracked, history, calls, playhead } = await setup({ cloud: true })
 
   tempo.changeBpm(90.4)
   await Promise.all(tracked)
 
   expect(calls).toEqual(['control:project.settings.set'])
   expect(history).toEqual([{ type: 'tempo-change', projectId: 'cloud-project', data: { fromBpm: 120, toBpm: 90 } }])
+  expect((await control.snapshotV2()).project.tempoBpm).toBe(90)
+  expect((await repository.loadSnapshot()).clips[0]?.startSec).toBeCloseTo(4, 9)
+  expect(playhead()).toBeCloseTo(8, 9)
 })
 
 test('a refused cloud tempo change leaves project tempo and history unchanged', async () => {
-  const { repository, tempo, tracked, history, calls } = await setup({ cloud: true, refuseCloudCommit: true })
+  const { control, tempo, tracked, history, calls } = await setup({ cloud: true, refuseCloudCommit: true })
 
   tempo.changeBpm(90)
   await Promise.all(tracked)
 
-  expect((await repository.loadSnapshot()).project.tempoBpm).toBe(120)
+  expect((await control.snapshotV2()).project.tempoBpm).toBe(120)
   expect(history).toEqual([])
   expect(calls).toContain('notify:Tempo')
 })

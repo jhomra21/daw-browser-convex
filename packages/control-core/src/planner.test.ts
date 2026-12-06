@@ -104,6 +104,68 @@ test("limits MIDI mappings per clip rather than across actions", () => {
   })).toThrow(expect.objectContaining({ code: "limit-exceeded", actionIndex: 0 }))
 })
 
+test('tempo settings preserve beat positions for clips, automation, loop, and locators', () => {
+  const base = snapshot()
+  base.version = 'v2'
+  base.clips = [
+    { ...base.clips[0], id: 'midi', startSec: 4, duration: 8, midi: { wave: 'sine', notes: [] }, audioWarp: undefined },
+    { ...base.clips[0], id: 'warped', startSec: 8, duration: 4, audioWarp: { enabled: true }, leftPadSec: 2, bufferOffsetSec: 3 },
+    { ...base.clips[0], id: 'unwarped', startSec: 12, duration: 2, audioWarp: { enabled: false }, leftPadSec: 1 },
+  ]
+  base.automation = [{
+    target: { trackId: 'track-1' }, parameterId: 'volume', enabled: true,
+    points: [{ id: 'point-1', timeSec: 4, value: 0.5, interpolation: 'linear' }],
+  }]
+  base.locators = [{ id: 'locator-1', timeSec: 4, name: 'Verse' }]
+
+  const plan = planControlRequestV1(base, {
+    projectId: 'project-1',
+    actions: [{ kind: 'project.settings.set', tempoBpm: 90 }],
+  })
+
+  expect(plan.snapshot.clips.map((clip: any) => [clip.id, clip.startSec, clip.duration, clip.leftPadSec, clip.bufferOffsetSec])).toEqual([
+    ['midi', 16 / 3, 32 / 3, 0, 0],
+    ['warped', 32 / 3, 16 / 3, 8 / 3, 3],
+    ['unwarped', 16, 2, 1, 0],
+  ])
+  expect(plan.snapshot.automation[0]?.points[0]?.timeSec).toBeCloseTo(16 / 3)
+  expect(plan.snapshot.project.loop).toEqual({ enabled: false, startSec: 16 / 3, endSec: 32 / 3 })
+  expect(plan.snapshot.locators).toEqual([{ id: 'locator-1', timeSec: 16 / 3, name: 'Verse' }])
+})
+
+test('same tempo is a no-op and an explicit loop wins after tempo scaling', () => {
+  const base = snapshot()
+  base.version = 'v2'
+  base.project.loop = { enabled: true, startSec: 2, endSec: 6 }
+  base.locators = []
+
+  const unchanged = planControlRequestV1(base, {
+    projectId: 'project-1',
+    actions: [{ kind: 'project.settings.set', tempoBpm: 120 }],
+  })
+  expect(unchanged.applied).toBe(false)
+
+  const explicitLoop = planControlRequestV1(base, {
+    projectId: 'project-1',
+    actions: [{ kind: 'project.settings.set', tempoBpm: 90, loopStartSec: 1, loopEndSec: 5 }],
+  })
+  expect(explicitLoop.snapshot.project.loop).toEqual({ enabled: true, startSec: 1, endSec: 5 })
+})
+
+test('refuses a tempo change that exceeds the recovery entity cap', () => {
+  const base = snapshot()
+  base.clips = Array.from({ length: controlLimitsV1.maxRecoveryEntities + 1 }, (_, index) => ({
+    ...base.clips[0],
+    id: `clip-${index}`,
+    startSec: index + 1,
+  }))
+
+  expect(() => planControlRequestV1(base, {
+    projectId: 'project-1',
+    actions: [{ kind: 'project.settings.set', tempoBpm: 90 }],
+  })).toThrow(expect.objectContaining({ code: 'limit-exceeded', actionIndex: 0 }))
+})
+
 test("validates every MIDI mapping against the destination track when moving a clip", () => {
   const base = snapshot()
   base.tracks.push({

@@ -45,6 +45,7 @@ import { getLocalAsset } from '~/lib/local-assets'
 import { AUTOMATION_ROW_KIND, CLIP_ROW_KIND, EFFECT_ROW_KIND, isLocalProjectStoredObject, SIDECHAIN_ROW_KIND, TRACK_FREEZE_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
 import { assertFrozenClipMoves, assertFrozenClipUpdate, assertLocalSidechainEditable, putGuardedClipRow } from '~/lib/freeze/local-frozen-edit-guard'
 import { readTrackFreezes } from '~/lib/freeze/local-track-freeze-store'
+import { setLocalProjectTempo } from './local-project-tempo'
 
 const pendingLocalTimelineFlushers = new Map<string, Set<() => Promise<void>>>()
 const pendingRepositoryWritesByProject = new Map<string, Set<Promise<unknown>>>()
@@ -1247,5 +1248,10 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
     deleteClips: (clipIds) => trackRepositoryWrite(projectId, () => deleteClips(clipIds)),
     setSidechainRoute: (route) => trackRepositoryWrite(projectId, () => setSidechainRoute(route)),
     removeSidechainRoute: (targetTrackId, effectInstanceId) => trackRepositoryWrite(projectId, () => removeSidechainRoute(targetTrackId, effectInstanceId)),
+    setProjectTempo: (bpm) => trackRepositoryWrite(projectId, async () => {
+      await Promise.all([flushScheduledLocalTimelineWrites(projectId), flushRegisteredLocalProjectWrites(projectId)])
+
+      return await setLocalProjectTempo(projectId, bpm, normalizeClipRow)
+    }),
   }
 }

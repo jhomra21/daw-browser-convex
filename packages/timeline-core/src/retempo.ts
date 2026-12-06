@@ -12,7 +12,7 @@ export type LoopRange = {
 export type RetempoClipPatch = Pick<Clip, 'startSec' | 'duration' | 'leftPadSec' | 'fades'>
 
 // Seconds go through beats rounded to 1e-9, so a tempo change and its reverse come back to the same seconds.
-const secondsAtTempo = (seconds: number, oldBpm: number, newBpm: number) => (
+export const retempoSeconds = (seconds: number, oldBpm: number, newBpm: number) => (
   oldBpm === newBpm
     ? seconds
     : Math.round(seconds * oldBpm / 60 * 1e9) / 1e9 * 60 / newBpm
@@ -31,17 +31,17 @@ export const retempoClip = (
   const warpedAudio = clip.midi === undefined && clip.audioWarp?.enabled === true
 
   const duration = followsBeats
-    ? secondsAtTempo(clip.duration, oldBpm, newBpm)
+    ? retempoSeconds(clip.duration, oldBpm, newBpm)
     : clip.duration
 
   const leftPadSec = clip.leftPadSec === undefined
     ? undefined
     : warpedAudio
-      ? secondsAtTempo(clip.leftPadSec, oldBpm, newBpm)
+      ? retempoSeconds(clip.leftPadSec, oldBpm, newBpm)
       : clip.leftPadSec
 
   const patch: RetempoClipPatch = {
-    startSec: secondsAtTempo(clip.startSec, oldBpm, newBpm),
+    startSec: retempoSeconds(clip.startSec, oldBpm, newBpm),
     duration,
     leftPadSec,
   }
@@ -56,18 +56,18 @@ export const retempoLoopRange = (
   oldBpm: number,
   newBpm: number,
 ): LoopRange => ({
-  startSec: secondsAtTempo(loop.startSec, oldBpm, newBpm),
-  endSec: secondsAtTempo(loop.endSec, oldBpm, newBpm),
+  startSec: retempoSeconds(loop.startSec, oldBpm, newBpm),
+  endSec: retempoSeconds(loop.endSec, oldBpm, newBpm),
 })
 
 export const retempoAutomationPoints = (
   points: readonly AutomationPoint[],
   oldBpm: number,
   newBpm: number,
-): AutomationPoint[] => points.map((point) => ({ ...point, timeSec: secondsAtTempo(point.timeSec, oldBpm, newBpm) }))
+): AutomationPoint[] => points.map((point) => ({ ...point, timeSec: retempoSeconds(point.timeSec, oldBpm, newBpm) }))
 
 export const retempoLocators = (
   locators: readonly ProjectLocator[],
   oldBpm: number,
   newBpm: number,
-): ProjectLocator[] => locators.map((locator) => ({ ...locator, timeSec: secondsAtTempo(locator.timeSec, oldBpm, newBpm) }))
+): ProjectLocator[] => locators.map((locator) => ({ ...locator, timeSec: retempoSeconds(locator.timeSec, oldBpm, newBpm) }))

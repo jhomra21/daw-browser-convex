@@ -3177,6 +3177,38 @@ test('W-E5-1f the last sample before the old loop end does not drop the loop by 
   } finally { f.controller.dispose() }
 })
 
+// Frame 191_999 of the old four-beat loop at 60 BPM maps to 80_559 at 143 BPM, which rounds to the new loop end. The loop
+// the position was inside stays on and wraps.
+test('W-E5-1g the last sample of a loop keeps looping when the new tempo rounds the loop end onto the mapped seam', async () => {
+  const f = await w8Fixture({ bpm: 60, clipSec: 40, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 4 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(188_143, 1, 1)
+    f.state.bpm = 143
+    const result = await f.adopt({ loopEnabled: true, loopStartSec: 0, loopEndSec: 4 * 60 / 143 })
+    const seam = f.installs.at(-1)?.timeOrigin.frame ?? 0
+    f.position(seam, 1, 2)
+    f.position(seam + 1_000, 1, 3)
+    const later = f.controller.currentPositionSec() ?? Number.NaN
+    expect({ result, seam, later: Math.round(later * 10_000) / 10_000 }).toEqual({ result: 'adopted', seam: 191_999, later: 0.0208 })
+  } finally { f.controller.dispose() }
+})
+
+// The seam is past the 0-62.5 ms loop being enabled, so the run stays linear and its compile must not repeat the audio
+// clip for every pass of that loop.
+test('W-F20e enabling a loop the playhead is already past adopts a note edit on a linear run', async () => {
+  const f = await w8Fixture({ audioStartSec: 0 })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(96_000, 1, 1)
+    f.state.notes = [w8Note('note', 0), w8Note('added', 4)]
+    const result = await f.adopt({ loopEnabled: true, loopStartSec: 0, loopEndSec: 0.0625 })
+    expect({ result, sessions: f.sessions(), faults: f.faults }).toEqual({ result: 'adopted', sessions: 1, faults: [] })
+  } finally { f.controller.dispose() }
+})
+
 // A note deleted while it sounds is released once, at the seam, and never started again.
 test('W-E5-3 a note removed while held gets one note-off at the seam and no note-on', async () => {
   const f = await w8Fixture()

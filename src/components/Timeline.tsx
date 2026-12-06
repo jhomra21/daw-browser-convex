@@ -284,7 +284,6 @@ const Timeline: Component<TimelineProps> = (props) => {
     syncMix,
     toggleSyncMix,
     bpm,
-    setBpm,
     clampBpm,
     timeSignature,
     setTimeSignature,
@@ -983,8 +982,14 @@ const Timeline: Component<TimelineProps> = (props) => {
     });
   };
 
+  // Cloud project metadata is owner-only, including when written through the shared control path.
+  const canChangeTimeSignature = () => !localProject.cloudMoveActive()
+    && (isLocalId("project", projectId()) || currentProjectRole() === "owner");
+
+  const projectControl = createMemo(() => createProjectControlClient({ projectId: projectId(), userId: userId(), convexClient, convexApi }));
+
   const tempo = createTimelineTempo({
-    projectId, clampBpm, setCloudBpm: setBpm, cloudMoveActive: localProject.cloudMoveActive,
+    projectId, clampBpm, control: projectControl, canChangeCloudTempo: canChangeTimeSignature, cloudMoveActive: localProject.cloudMoveActive,
     isRecording: recordingTargetLock.holdsTempo, isPlaying, playheadSec, seekPlayhead,
     refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     reloadAutomation: automation.reloadLocalEnvelopes, pushHistory, trackEdit, notify,
@@ -1752,10 +1757,6 @@ const Timeline: Component<TimelineProps> = (props) => {
     }
   };
 
-  // The cloud setting is the owner's, like the other project settings; a local project is always its own.
-  const canChangeTimeSignature = () => !localProject.cloudMoveActive()
-    && (isLocalId("project", projectId()) || currentProjectRole() === "owner");
-
   const addAudioTrack = () => addTrack();
   const addReturnTrack = () => addTrack({ channelRole: "return" });
   const addGroupTrack = () => addTrack({ channelRole: "group" });
@@ -1766,8 +1767,6 @@ const Timeline: Component<TimelineProps> = (props) => {
     locateInsertMarker(Math.max(0, sec));
     setFollowPaused(false);
   };
-
-  const projectControl = createMemo(() => createProjectControlClient({ projectId: projectId(), userId: userId(), convexClient, convexApi }));
 
   const locators = createTimelineLocators({
     projectId,
@@ -2465,7 +2464,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     timeline: {
       bpm: bpm(),
       onChangeBpm: tempo.changeBpm,
-      tempoCommitsOnRelease: isLocalId("project", projectId()),
+      tempoCommitsOnRelease: true,
       timeSignature: timeSignature(),
       timeSignatureEditable: canChangeTimeSignature(),
       onChangeTimeSignature: setTimeSignature,

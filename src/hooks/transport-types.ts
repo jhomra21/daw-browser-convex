@@ -61,7 +61,7 @@ export type TransportControlsProps = {
   timeline: {
     bpm: number;
     onChangeBpm: (next: number) => void;
-    // A local tempo change rewrites the project, so the tempo control commits once, on release.
+    // A tempo change rewrites the project, so the tempo control commits once, on release.
     tempoCommitsOnRelease: boolean;
     timeSignature: TimeSignature;
     timeSignatureEditable: boolean;

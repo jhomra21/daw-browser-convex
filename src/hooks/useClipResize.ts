@@ -13,6 +13,7 @@ import type { Track } from '@daw-browser/timeline-core/types'
 import { clipFadesEqual, transformClipFadesForDuration, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import type { HistoryEntry } from '~/lib/undo/types'
+import type { TrackEdit } from './useTimelineHistory'
 
 import type { TimelineSelectionController } from '~/lib/timeline-selection'
 
@@ -44,6 +45,7 @@ type ClipResizeOptions = {
   rescheduleChangedClips: (clipIds: string[]) => void
   projectId: Accessor<string | undefined>
   historyPush: (entry: HistoryEntry, mergeKey?: string, mergeWindowMs?: number) => void
+  trackEdit: TrackEdit
 }
 
 type ClipResizeHandlers = {
@@ -523,7 +525,7 @@ export function useClipResize(options: ClipResizeOptions): ClipResizeHandlers {
       options.rescheduleChangedClips([clip.id])
 
       if (rid && isLocalId('project', rid)) {
-        void createLocalTimelineRepository(rid).updateClip({
+        void options.trackEdit(createLocalTimelineRepository(rid).updateClip({
           clipId: clip.id,
           startSec: clip.startSec,
           duration: clip.duration,
@@ -534,12 +536,12 @@ export function useClipResize(options: ClipResizeOptions): ClipResizeHandlers {
           fades: clip.fades,
         }).then(() => {
           pushHistory()
-        }).catch(rollbackTiming)
+        }).catch(rollbackTiming))
       } else {
         const uid = userId()
 
         if (uid) {
-          void persistClipTimingAndAudioWarp(convexClient, convexApi, {
+          void options.trackEdit(persistClipTimingAndAudioWarp(convexClient, convexApi, {
             clipId: clip.id,
             startSec: clip.startSec,
             duration: clip.duration,
@@ -556,7 +558,7 @@ export function useClipResize(options: ClipResizeOptions): ClipResizeHandlers {
             }
 
             rollbackTiming()
-          }).catch(rollbackTiming)
+          }).catch(rollbackTiming))
         } else {
           rollbackTiming()
         }

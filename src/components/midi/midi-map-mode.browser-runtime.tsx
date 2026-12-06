@@ -156,7 +156,7 @@ const main = async () => {
       onMidiMappingsChanged: () => setReplays((count) => count + 1),
     })
 
-    map = createMidiMapMode({ projectId: () => project.id, userId: () => 'local', midi, pushHistory: history.pushHistory, replays })
+    map = createMidiMapMode({ projectId: () => project.id, userId: () => 'local', midi, pushHistory: history.pushHistory, trackEdit: history.trackEdit, replays })
     void midi.requestAccess().then(() => midi.setInputSelected(input.id, true))
 
     return (

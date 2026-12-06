@@ -918,6 +918,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     optimisticTrackIds,
     canWriteTrack,
     pushHistory,
+    trackEdit,
     onLocalSaveFailed: localProject.setLocalSaveFailure,
     recordingTargetLock,
     notify,
@@ -1117,7 +1118,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   );
 
-  midiMapping.bind({ pushHistory, overrideTarget: automation.overrideTarget, masterVolume, setTrackVolume, tracks: renderTracks, heldLaneValues: automation.heldLaneValues });
+  midiMapping.bind({ pushHistory, trackEdit, overrideTarget: automation.overrideTarget, masterVolume, setTrackVolume, tracks: renderTracks, heldLaneValues: automation.heldLaneValues });
 
   const { auditionNote, midiKeyboard } = useTimelineMidiOverlay({
     onMappedMove: midiMapping.move,
@@ -1373,6 +1374,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     rescheduleChangedClips,
     projectId,
     historyPush: (entry, key, win) => pushHistory(entry, key, win),
+    trackEdit,
   });
 
   const onClipResizeStart = clipResize.onClipResizeStart;
@@ -1797,7 +1799,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   const freezeCommands = createTimelineFreezeCommands({
-    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, notify, showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
+    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, trackEdit, notify, showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     runtime: requiresNativeAudio ? "desktop" : "browser",
     manualVstOverrideActive: (trackId) => automation.heldExternalLaneTrackIds().has(trackId),
     timeSignature,

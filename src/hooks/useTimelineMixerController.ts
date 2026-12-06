@@ -134,10 +134,12 @@ export function useTimelineMixerController(
       writeLocalTrack: (input) => localWrites.queueLocalTrackUpdate(projectId, input),
     })
 
-    writeQueue.scheduleTrackWrite(timers, trackId, () => write(trackWrites, observeWrite).then(() => undefined, (cause) => {
+    const completion = writeQueue.scheduleTrackWrite(timers, trackId, () => write(trackWrites, observeWrite).then(() => undefined, (cause) => {
       options.onLocalSaveFailed?.(projectId, cause instanceof Error ? cause.message : 'Local mix could not be saved.')
       throw cause
     }), afterWrite)
+
+    options.trackEdit?.(completion)
   }
 
   const routing = createTimelineMixerRouting({ options, getTrack, trackIndex, isLocalProject, writeQueue, scheduleProjectTrackWrite })

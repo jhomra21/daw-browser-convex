@@ -131,6 +131,81 @@ test("preview is write-free and commit replays persisted client refs", async () 
   expect(replay).toEqual({ ...first, idempotencyReplay: true });
 });
 
+test("tempo commit retimes clips, automation, loop and locators in one project revision", async () => {
+  const t = await setup();
+  const track = await addTrack(t, { name: "Tempo", index: 0, kind: "instrument" });
+
+  await t.run(async (ctx) => {
+    const midiClip = await ctx.db.insert("clips", {
+      projectId, trackId: track, startSec: 2, duration: 4, name: "MIDI",
+      midi: { wave: "sine", gain: 1, notes: [] },
+    });
+
+    const warpedClip = await ctx.db.insert("clips", {
+      projectId, trackId: track, startSec: 4, duration: 2, name: "Warped",
+      audioWarp: { enabled: true, mode: "repitch", sourceBpm: 120, sourceBeatOffset: 0, markers: [] },
+    });
+
+    await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId: midiClip });
+    await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId: warpedClip });
+    await ctx.db.insert("automationEnvelopes", {
+      projectId,
+      targetKind: "track",
+      trackId: track,
+      targetKey: automationTargetKey({ kind: "track", trackId: String(track) }, "volume"),
+      parameterId: "volume",
+      enabled: true,
+      points: [{ id: "tempo-point", timeSec: 6, value: 0.5, interpolation: "linear" }],
+      updatedAt: Date.now(),
+    });
+    await ctx.db.insert("locators", { projectId, locatorId: "tempo-locator", timeSec: 8, name: "Verse", updatedAt: Date.now() });
+  });
+  await t.withIdentity({ subject: owner }).mutation(api.control.commitV1, {
+    request: request([{ kind: "project.settings.set", loopStartSec: 1, loopEndSec: 3 }], "set-tempo-loop"),
+  });
+  const before = await t.withIdentity({ subject: owner }).query(api.control.snapshotV2, { projectId });
+  const midi = before.clips.find((clip) => clip.name === "MIDI");
+  const warped = before.clips.find((clip) => clip.name === "Warped");
+
+  if (!midi || !warped) throw new Error("Expected tempo fixture clips.");
+
+  const committed = await t.withIdentity({ subject: owner }).mutation(api.control.commitV1, {
+    request: request([
+      { kind: "project.settings.set", tempoBpm: 90 },
+      {
+        kind: "clip.midi.create",
+        clientRef: "post-tempo",
+        track: { source: "persisted", id: String(track) },
+        name: "Post tempo",
+        startSec: 1,
+        duration: 2,
+        wave: "sine",
+        notes: [],
+      },
+    ], "retime-cloud-project"),
+  });
+
+  const after = await t.withIdentity({ subject: owner }).query(api.control.snapshotV2, { projectId });
+
+  expect(committed.applied).toBe(true);
+  expect(after.project.revision).toBe(before.project.revision + 1);
+  expect(after.project.tempoBpm).toBe(90);
+  expect(after.project.loop).toMatchObject({ startSec: 1 * 4 / 3, endSec: 3 * 4 / 3 });
+  expect(after.clips.find((clip) => clip.id === midi.id)).toMatchObject({
+    startSec: midi.startSec * 4 / 3,
+    duration: midi.duration * 4 / 3,
+  });
+  expect(after.clips.find((clip) => clip.id === warped.id)).toMatchObject({
+    startSec: warped.startSec * 4 / 3,
+    duration: warped.duration * 4 / 3,
+  });
+  expect(after.automation[0]?.points).toEqual([
+    { id: "tempo-point", timeSec: 6 * 4 / 3, value: 0.5, interpolation: "linear" },
+  ]);
+  expect(after.locators).toEqual([{ id: "tempo-locator", timeSec: 8 * 4 / 3, name: "Verse" }]);
+  expect(after.clips.find((clip) => clip.name === "Post tempo")).toMatchObject({ startSec: 1, duration: 2 });
+});
+
 test("control preflight preserves asset folder snapshot limits", async () => {
   const t = await setup();
   await t.run(async (ctx) => {

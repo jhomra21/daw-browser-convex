@@ -137,6 +137,62 @@ test('local control previews and commits pan and projects unset pan as centered'
   expect((await service.snapshotV2({ projectId: project.id })).tracks.find((track) => track.id === restoredTrackId)?.pan).toBe(0.4)
 })
 
+test('local control tempo commit persists retimed timeline rows in one revision', async () => {
+  const { projectId, ids } = await seedActionFixture(false)
+  const service = createLocalControlService({ actor: { subject: 'tempo-test', tokenIdentifier: 'tempo-test' } })
+  const before = await snapshotV2(projectId)
+  const midiBefore = before.clips.find((clip) => clip.id === ids.midi)
+  const audioBefore = before.clips.find((clip) => clip.id === ids['audio-clip'])
+
+  if (!midiBefore || !audioBefore) throw new Error('Expected tempo fixture clips.')
+
+  await service.commit({
+    version: 'v1',
+    projectId,
+    idempotencyKey: 'add-tempo-automation',
+    actions: [{
+      kind: 'automation.set',
+      target: { kind: 'track', track: persisted(ids.target!) },
+      parameterId: 'volume',
+      enabled: true,
+      points: [{ id: 'tempo-point', timeSec: 6, value: 0.5, interpolation: 'linear' }],
+    }],
+  })
+  await service.commit({
+    version: 'v1',
+    projectId,
+    idempotencyKey: 'add-tempo-locator',
+    actions: [{ kind: 'locator.add', locator: { id: 'tempo-locator', timeSec: 4, name: 'Verse' } }],
+  })
+  const beforeTempo = await service.snapshotV2({ projectId })
+
+  const committed = await service.commit({
+    version: 'v1',
+    projectId,
+    expectedRevision: beforeTempo.project.revision,
+    idempotencyKey: 'retime-local-project',
+    actions: [{ kind: 'project.settings.set', tempoBpm: 90 }],
+  })
+
+  const after = await service.snapshotV2({ projectId })
+
+  expect(committed.applied).toBe(true)
+  expect(after.project.revision).toBe(beforeTempo.project.revision + 1)
+  expect(after.clips.find((clip) => clip.id === ids.midi)).toMatchObject({
+    startSec: midiBefore.startSec * 4 / 3,
+    duration: midiBefore.duration * 4 / 3,
+  })
+  expect(after.clips.find((clip) => clip.id === ids['audio-clip'])).toMatchObject({
+    startSec: audioBefore.startSec * 4 / 3,
+    duration: audioBefore.duration,
+  })
+  expect(after.locators).toEqual([{ id: 'tempo-locator', timeSec: 4 * 4 / 3, name: 'Verse' }])
+  expect(after.automation.find((envelope) => envelope.parameterId === 'volume')?.points).toEqual([
+    { id: 'tempo-point', timeSec: 6 * 4 / 3, value: 0.5, interpolation: 'linear' },
+  ])
+  expect(after.project.tempoBpm).toBe(90)
+})
+
 test('executes sequential client references and persists the canonical result', async () => {
   const project = await createLocalProject(`Execution ${crypto.randomUUID()}`)
 

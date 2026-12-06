@@ -196,9 +196,70 @@ export async function executeControlPlanV1(
       case "project.rename":
         result = await setProjectNameRow(ctx, input.projectId, action.name)
         break
-      case "project.settings.set":
-        result = await setProjectTimelineSettingsRow(ctx, input.projectId, action)
+      case "project.settings.set": {
+        const settings = entry.tempoChange
+          ? {
+              ...action,
+              loopStartSec: entry.tempoChange.loop.startSec,
+              loopEndSec: entry.tempoChange.loop.endSec,
+            }
+          : action
+
+        result = await setProjectTimelineSettingsRow(ctx, input.projectId, settings)
+
+        // One query per table: a mutation may read at most 4,096 index ranges, so the rows are never fetched one by one.
+        if (entry.tempoChange) {
+          const projectRows = (table: "automationEnvelopes" | "locators") => ctx.db.query(table)
+            .withIndex("by_project", (query: any) => query.eq("projectId", input.projectId))
+            .collect()
+
+          const clips = await ctx.db.query("clips").withIndex("by_room", (query: any) => query.eq("projectId", input.projectId)).collect()
+          const clipRows = new Map<string, any>(clips.map((row: any) => [String(row._id), row]))
+
+          for (const moved of entry.tempoChange.clips) {
+            const current = clipRows.get(String(clipRefs.get(moved.id) ?? moved.id))
+
+            if (!current) fail("not-found", "Tempo change clip was not found.")
+            await ctx.db.patch(current._id, {
+              startSec: moved.startSec,
+              duration: moved.duration,
+              leftPadSec: moved.leftPadSec,
+              fades: moved.fades,
+            })
+          }
+
+          const automationKey = (targetKind: string, trackId: string | undefined, effectInstanceId: string | undefined, parameterId: string) => (
+            [targetKind, trackId ?? "", effectInstanceId ?? "", parameterId].join("\u0000")
+          )
+
+          const automationRows = new Map<string, any>((await projectRows("automationEnvelopes")).map((row: any) => [
+            automationKey(row.targetKind, row.trackId, row.effectInstanceId, row.parameterId),
+            row,
+          ]))
+
+          for (const moved of entry.tempoChange.automation) {
+            const trackId = "trackId" in moved.target ? requiredId(ctx, "tracks", moved.target.trackId) : undefined
+            const current = automationRows.get(automationKey("master" in moved.target ? "master" : "track", trackId === undefined ? undefined : String(trackId), moved.effectInstanceId, moved.parameterId))
+
+            if (!current) fail("not-found", "Tempo change automation was not found.")
+            await ctx.db.patch(current._id, { points: moved.points, updatedAt: Date.now() })
+          }
+
+          if (entry.tempoChange.locators.length > 0) {
+            const locatorRows = new Map<string, any>((await projectRows("locators")).map((row: any) => [row.locatorId, row]))
+
+            for (const moved of entry.tempoChange.locators) {
+              const locator = locatorRows.get(moved.id)
+
+              if (!locator) fail("not-found", "Tempo change locator was not found.")
+              await ctx.db.patch(locator._id, { timeSec: moved.timeSec })
+            }
+          }
+        }
+
         break
+      }
+
       case "track.create": {
         const created = await createTrackRow(ctx, edit, {
           projectId: input.projectId,

@@ -30,13 +30,14 @@ describe('retempoClip', () => {
       duration: 4,
       leftPadSec: 0.5,
       midiOffsetBeats: 2,
-      midi: { wave: 'sine', notes: [] },
+      midi: { wave: 'sine', notes: [{ beat: 1, length: 2, pitch: 60 }] },
     })
+
     const patch = retempoClip(original, 120, 60)
 
-    expect(patch).toMatchObject({ startSec: 4, duration: 8, leftPadSec: 1 })
+    expect(patch).toMatchObject({ startSec: 4, duration: 8, leftPadSec: 0.5 })
     expect(original.midiOffsetBeats).toBe(2)
-    expect(original.midi).toEqual({ wave: 'sine', notes: [] })
+    expect(original.midi).toEqual({ wave: 'sine', notes: [{ beat: 1, length: 2, pitch: 60 }] })
   })
 
   test('scales warped timing and preserves the same source range', () => {
@@ -46,15 +47,27 @@ describe('retempoClip', () => {
       leftPadSec: 0.5,
       bufferOffsetSec: 1,
       sourceDurationSec: 10,
-      audioWarp: { enabled: true, mode: 'repitch', sourceBpm: 120, sourceBeatOffset: 1 },
+      audioWarp: {
+        enabled: true,
+        mode: 'stretch',
+        sourceBpm: 120,
+        sourceBeatOffset: 1,
+        markers: [
+          { id: 'marker-1', sourceBeat: 0, timelineBeat: 0 },
+          { id: 'marker-2', sourceBeat: 8, timelineBeat: 8 },
+        ],
+      },
     })
+
     const before = getAudioClipTimeMap({
       clip: original,
       bufferDurationSec: 10,
       projectBpm: 120,
       rangeStartSec: 0,
     })
+
     const afterClip = { ...original, ...retempoClip(original, 120, 60) }
+
     const after = getAudioClipTimeMap({
       clip: afterClip,
       bufferDurationSec: 10,
@@ -97,7 +110,7 @@ describe('retempoClip', () => {
       duration: 4,
       fades: { fadeInSec: 3, fadeOutSec: 2, fadeInCurve: 0, fadeOutCurve: 0 },
       midi: { wave: 'sine', notes: [] },
-    }), 120, 300).fades).toMatchObject({ fadeInSec: 0.8, fadeOutSec: 0 })
+    }), 120, 300).fades).toMatchObject({ fadeInSec: 1.6, fadeOutSec: 0 })
   })
 
   test('same tempo is an identity and round trips remain exact to 1e-9 beat', () => {
@@ -111,14 +124,17 @@ describe('retempoClip', () => {
         ...current,
         ...retempoClip(current, tempos[index] ?? 120, newBpm ?? 120),
       }), original)
+
       expect(Math.abs(timeAtTempo(result.startSec, 120) - timeAtTempo(original.startSec, 120))).toBeLessThanOrEqual(1e-9)
+
       expect(Math.abs(timeAtTempo(result.duration, 120) - timeAtTempo(original.duration, 120))).toBeLessThanOrEqual(1e-9)
     }
   })
 
   test('supports the tempo bounds of 30 and 300 BPM', () => {
-    expect(retempoClip(clip(), 30, 300)).toMatchObject({ startSec: 0.2, duration: 0.4 })
-    expect(retempoClip(clip(), 300, 30)).toMatchObject({ startSec: 20, duration: 40 })
+    const midiClip = clip({ midi: { wave: 'sine', notes: [] } })
+    expect(retempoClip(midiClip, 30, 300)).toMatchObject({ startSec: 0.2, duration: 0.4 })
+    expect(retempoClip(midiClip, 300, 30)).toMatchObject({ startSec: 20, duration: 40 })
   })
 })
 

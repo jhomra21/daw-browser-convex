@@ -18,6 +18,17 @@ export const projectLocatorsSchema = z.array(projectLocatorSchema)
 
 export type ProjectLocator = z.infer<typeof projectLocatorSchema>
 
+export const retempoLocators = (
+  locators: readonly ProjectLocator[],
+  oldBpm: number,
+  newBpm: number,
+): ProjectLocator[] => locators.map((locator) => ({
+  ...locator,
+  timeSec: oldBpm === newBpm
+    ? locator.timeSec
+    : Math.round(locator.timeSec * oldBpm / 60 * 1e9) / 1e9 * 60 / newBpm,
+}))
+
 /** Locators in playhead order: by time, then ID so equal times stay stable across clients. */
 export const compareProjectLocators = (left: ProjectLocator, right: ProjectLocator) => (
   left.timeSec - right.timeSec || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)

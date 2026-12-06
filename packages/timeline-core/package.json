@@ -10,6 +10,7 @@
     "./clip-fades": "./src/clip-fades.ts",
     "./clip-placement": "./src/clip-placement.ts",
     "./project-defaults": "./src/project-defaults.ts",
+    "./retempo": "./src/retempo.ts",
     "./split-clip": "./src/split-clip.ts",
     "./track-freeze": "./src/track-freeze.ts",
     "./track-index": "./src/track-index.ts",

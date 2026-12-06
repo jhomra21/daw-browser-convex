@@ -1,0 +1,62 @@
+import { retempoAutomationPoints, retempoLocators } from '@daw-browser/shared'
+import { normalizeClipFades } from './clip-fades'
+import type { Clip } from './types'
+
+export { retempoAutomationPoints, retempoLocators }
+
+export type ClipTimebase = 'beats' | 'seconds'
+
+export type LoopRange = {
+  startSec: number
+  endSec: number
+}
+
+export type RetempoClipPatch = Pick<Clip, 'startSec' | 'duration' | 'leftPadSec' | 'fades'>
+
+const secondsAtTempo = (seconds: number, oldBpm: number, newBpm: number) => (
+  oldBpm === newBpm
+    ? seconds
+    : Math.round(seconds * oldBpm / 60 * 1e9) / 1e9 * 60 / newBpm
+)
+
+export const clipTimebase = (clip: Pick<Clip, 'midi' | 'audioWarp'>): ClipTimebase => (
+  clip.midi !== undefined || clip.audioWarp?.enabled === true ? 'beats' : 'seconds'
+)
+
+export const retempoClip = (
+  clip: Clip,
+  oldBpm: number,
+  newBpm: number,
+): RetempoClipPatch => {
+  const followsBeats = clipTimebase(clip) === 'beats'
+  const warpedAudio = clip.midi === undefined && clip.audioWarp?.enabled === true
+
+  const duration = followsBeats
+    ? secondsAtTempo(clip.duration, oldBpm, newBpm)
+    : clip.duration
+
+  const leftPadSec = clip.leftPadSec === undefined
+    ? undefined
+    : warpedAudio
+      ? secondsAtTempo(clip.leftPadSec, oldBpm, newBpm)
+      : clip.leftPadSec
+
+  const patch: RetempoClipPatch = {
+    startSec: secondsAtTempo(clip.startSec, oldBpm, newBpm),
+    duration,
+    leftPadSec,
+  }
+
+  if (clip.fades === undefined) return patch
+
+  return { ...patch, fades: normalizeClipFades(clip.fades, duration) }
+}
+
+export const retempoLoopRange = (
+  loop: LoopRange,
+  oldBpm: number,
+  newBpm: number,
+): LoopRange => ({
+  startSec: secondsAtTempo(loop.startSec, oldBpm, newBpm),
+  endSec: secondsAtTempo(loop.endSec, oldBpm, newBpm),
+})

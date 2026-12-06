@@ -755,27 +755,46 @@ export const controlChangeSummarySchemaV1 = z.object({
   changes: z.array(controlChangeSummaryEntrySchemaV1).max(controlLimitsV1.maxActions),
 }).strict()
 
+const recoveryKindSchemaV1 = z.enum([
+  'clip.delete', 'effect.remove', 'instrument.remove', 'arpeggiator.remove',
+  'automation.delete', 'sidechain.remove', 'asset.delete', 'track.delete', 'track.ungroup',
+  'timeline.range.delete', 'track.freeze.set', 'track.freeze.clear', 'locator.remove',
+])
+
 const recoveryDescriptorSchemaV1 = z.object({
   actionIndex: z.number().int().nonnegative(),
   id: stableIdSchema,
-  kind: z.enum([
-    'clip.delete', 'effect.remove', 'instrument.remove', 'arpeggiator.remove',
-    'automation.delete', 'sidechain.remove', 'asset.delete', 'track.delete', 'track.ungroup',
-    'timeline.range.delete', 'track.freeze.set', 'track.freeze.clear', 'locator.remove',
-  ]),
+  kind: recoveryKindSchemaV1,
   expiresAt: z.number().int().nonnegative(),
 }).strict()
 
+const recoveryDescriptorsSchemaV1 = (maximum: number) => z.array(z.object({
+  kind: z.string(),
+}).passthrough()).max(maximum).transform((descriptors) => descriptors.flatMap((descriptor) => {
+  if (!recoveryKindSchemaV1.safeParse(descriptor.kind).success) return []
+
+  return [recoveryDescriptorSchemaV1.parse(descriptor)]
+}))
+
 const recoveryMappingEntitySchemaV1 = z.enum(['track', 'clip', 'effect', 'automation', 'sidechain', 'asset'])
+
+const restoredMappingEntitySchemaV1 = z.object({
+  entity: z.string(),
+  sourceId: stableIdSchema,
+  restoredId: stableIdSchema,
+}).strict().transform((entity) => {
+  const parsedEntity = recoveryMappingEntitySchemaV1.safeParse(entity.entity)
+
+  if (!parsedEntity.success) return undefined
+
+  return { ...entity, entity: parsedEntity.data }
+})
 
 const restoredMappingSchemaV1 = z.object({
   actionIndex: z.number().int().nonnegative(),
   recoveryId: stableIdSchema,
-  entities: z.array(z.object({
-    entity: recoveryMappingEntitySchemaV1,
-    sourceId: stableIdSchema,
-    restoredId: stableIdSchema,
-  }).strict()).max(controlLimitsV1.maxRecoveryMappings),
+  entities: z.array(restoredMappingEntitySchemaV1).max(controlLimitsV1.maxRecoveryMappings)
+    .transform((entities) => entities.filter((entity) => entity !== undefined)),
 }).strict()
 
 const planningResultFields = {
@@ -809,8 +828,34 @@ export const controlCommitResultSchemaV1 = z.object({
   revision: revisionSchema,
   applied: z.boolean(),
   idempotencyReplay: z.boolean(),
-  recoveries: z.array(recoveryDescriptorSchemaV1).max(controlLimitsV1.maxActions).default([]),
+  recoveries: recoveryDescriptorsSchemaV1(controlLimitsV1.maxActions).default([]),
   restored: z.array(restoredMappingSchemaV1).max(controlLimitsV1.maxActions).default([]),
+}).strict()
+
+const recoveryDescriptorOutputSchemaV1 = z.object({
+  actionIndex: z.number().int().nonnegative(),
+  id: stableIdSchema,
+  kind: z.string().min(1).max(64),
+  expiresAt: z.number().int().nonnegative(),
+}).strict()
+
+const restoredMappingOutputSchemaV1 = z.object({
+  actionIndex: z.number().int().nonnegative(),
+  recoveryId: stableIdSchema,
+  entities: z.array(z.object({
+    entity: z.string().min(1).max(64),
+    sourceId: stableIdSchema,
+    restoredId: stableIdSchema,
+  }).strict()).max(controlLimitsV1.maxRecoveryMappings),
+}).strict()
+
+export const controlCommitResultOutputSchemaV1 = z.object({
+  ...planningResultFields,
+  revision: revisionSchema,
+  applied: z.boolean(),
+  idempotencyReplay: z.boolean(),
+  recoveries: z.array(recoveryDescriptorOutputSchemaV1).max(controlLimitsV1.maxActions),
+  restored: z.array(restoredMappingOutputSchemaV1).max(controlLimitsV1.maxActions),
 }).strict()
 
 export const controlSnapshotQuerySchemaV1 = z.object({
@@ -840,12 +885,33 @@ export const controlHistoryEntrySchemaV1 = z.object({
   revision: revisionSchema,
   applied: z.boolean(),
   createdAt: z.number().int().nonnegative(),
-  recoveries: z.array(recoveryDescriptorSchemaV1).max(controlLimitsV1.maxActions).default([]),
+  recoveries: recoveryDescriptorsSchemaV1(controlLimitsV1.maxActions).default([]),
   restored: z.array(restoredMappingSchemaV1).max(controlLimitsV1.maxActions).default([]),
 }).strict()
 
 export const controlHistoryResultSchemaV1 = z.object({
   entries: z.array(controlHistoryEntrySchemaV1).max(controlLimitsV1.maxHistoryPageSize),
+  continueCursor: opaqueCursorSchema,
+  isDone: z.boolean(),
+}).strict()
+
+export const controlHistoryResultOutputSchemaV1 = z.object({
+  entries: z.array(z.object({
+    id: stableIdSchema,
+    projectId: projectIdSchema,
+    actorSubject: stableIdSchema,
+    actorIssuer: stableIdSchema.optional(),
+    actorTokenIdentifier: stableIdSchema.optional(),
+    actorRole: z.enum(['owner', 'editor', 'viewer']),
+    idempotencyKey: idempotencyKeySchemaV1,
+    requestDigest: requestDigestSchema,
+    priorRevision: revisionSchema,
+    revision: revisionSchema,
+    applied: z.boolean(),
+    createdAt: z.number().int().nonnegative(),
+    recoveries: z.array(recoveryDescriptorOutputSchemaV1).max(controlLimitsV1.maxActions),
+    restored: z.array(restoredMappingOutputSchemaV1).max(controlLimitsV1.maxActions),
+  }).strict()).max(controlLimitsV1.maxHistoryPageSize),
   continueCursor: opaqueCursorSchema,
   isDone: z.boolean(),
 }).strict()
@@ -857,7 +923,13 @@ export const controlRecoveriesQuerySchemaV1 = z.object({
 }).strict()
 
 export const controlRecoveriesResultSchemaV1 = z.object({
-  entries: z.array(recoveryDescriptorSchemaV1).max(controlLimitsV1.maxRecoveryPageSize),
+  entries: recoveryDescriptorsSchemaV1(controlLimitsV1.maxRecoveryPageSize),
+  continueCursor: opaqueCursorSchema,
+  isDone: z.boolean(),
+}).strict()
+
+export const controlRecoveriesResultOutputSchemaV1 = z.object({
+  entries: z.array(recoveryDescriptorOutputSchemaV1).max(controlLimitsV1.maxRecoveryPageSize),
   continueCursor: opaqueCursorSchema,
   isDone: z.boolean(),
 }).strict()

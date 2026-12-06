@@ -15,13 +15,16 @@ import {
   controlCapabilitiesSchemaV2,
   controlCommitRequestSchemaV1,
   controlCommitResultSchemaV1,
+  controlCommitResultOutputSchemaV1,
   controlApprovalRequestSchemaV1,
   controlApprovalResultSchemaV1,
   controlErrorSchemaV1,
   controlHistoryQuerySchemaV1,
   controlHistoryResultSchemaV1,
+  controlHistoryResultOutputSchemaV1,
   controlRecoveriesQuerySchemaV1,
   controlRecoveriesResultSchemaV1,
+  controlRecoveriesResultOutputSchemaV1,
   controlPreviewRequestSchemaV1,
   controlPreviewResultSchemaV1,
   controlSnapshotQuerySchemaV1,
@@ -485,7 +488,7 @@ export const createControlMcpServer = (
   server.registerTool(toolName("control.commit"), {
     description: "Commit the exact previewed request. Include a stable idempotencyKey for retries and approvalToken from control_request_approval when preview.approval.required is true. Example: {version:\"v1\",projectId:\"project-1\",expectedRevision:7,idempotencyKey:\"rename-track-1\",approvalToken:\"<token when required>\",actions:[{kind:\"track.rename\",track:{source:\"persisted\",id:\"track-1\"},name:\"Drums\"}]}. Routes with target:\"cloud\" by default or target:\"host\" for an attached host.",
     inputSchema: withTarget(controlCommitRequestSchemaV1),
-    outputSchema: controlCommitResultSchemaV1,
+    outputSchema: controlCommitResultOutputSchemaV1,
     annotations: annotations.commit,
   }, controlTool(toolName("control.commit"), commit))
 
@@ -499,13 +502,13 @@ export const createControlMcpServer = (
   server.registerTool(toolName("control.history"), {
     description: "Return bounded DAW control history for a project.",
     inputSchema: withTarget(controlHistoryQuerySchemaV1),
-    outputSchema: controlHistoryResultSchemaV1,
+    outputSchema: controlHistoryResultOutputSchemaV1,
     annotations: annotations.read,
   }, controlTool(toolName("control.history"), history))
   server.registerTool(toolName("control.recoveries"), {
     description: "Return active recovery descriptors for a DAW project.",
     inputSchema: withTarget(controlRecoveriesQuerySchemaV1),
-    outputSchema: controlRecoveriesResultSchemaV1,
+    outputSchema: controlRecoveriesResultOutputSchemaV1,
     annotations: annotations.read,
   }, controlTool(toolName("control.recoveries"), recoveries))
 

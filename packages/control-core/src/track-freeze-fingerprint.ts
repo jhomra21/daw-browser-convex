@@ -67,7 +67,7 @@ export const clipsFingerprint = (clips: readonly Clip[], bpm: number): string =>
       historyRef: clip.historyRef,
       startBeats: secondsToBeats(clip.startSec, bpm),
       duration: clipTimebase(clip) === 'beats' ? secondsToBeats(clip.duration, bpm) : roundSec(clip.duration),
-      leftPadBeats: clip.audioWarp?.enabled === true && clip.leftPadSec !== undefined
+      leftPadBeats: clip.midi === undefined && clip.audioWarp?.enabled === true && clip.leftPadSec !== undefined
         ? secondsToBeats(clip.leftPadSec, bpm)
         : roundOptionalSec(clip.leftPadSec),
       bufferOffsetSec: roundOptionalSec(clip.bufferOffsetSec),

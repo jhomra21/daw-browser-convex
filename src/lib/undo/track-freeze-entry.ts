@@ -110,9 +110,7 @@ export const restoreDeletedTrackFreeze = async (
   })
 
   try {
-    const snapshot = await control.snapshotV2()
-
-    await commitProjectAction(control, deps.projectId, () => freezeAction({ ...freeze, clipsFingerprintAtFreeze: clipsFingerprint(clips, snapshot.project.tempoBpm) }, trackId, clipIdByKey))
+    await commitProjectAction(control, deps.projectId, (snapshot) => freezeAction({ ...freeze, clipsFingerprintAtFreeze: clipsFingerprint(clips, snapshot.project.tempoBpm) }, trackId, clipIdByKey))
   } catch (error) {
     if (readControlErrorV1(error)?.code !== 'validation') throw error
   }

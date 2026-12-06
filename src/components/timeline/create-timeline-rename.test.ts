@@ -64,6 +64,7 @@ const setup = async (scenario: Scenario = {}) => {
     focusedLocatorId: () => scenario.focusedLocatorId,
     locators: { setRenamingId: (id) => { renamingLocators.push(id) } },
     pushHistory: (entry) => { history.push(entry) },
+    trackEdit: (edit) => edit,
     notify: (title, message) => { notices.push([title, message]) },
     refreshLocalTimeline: async () => { refreshes++ },
   }))
@@ -247,6 +248,7 @@ test('renames submitted before a project switch still commit to their own projec
     selectedTrackId: () => '',
     locators: { setRenamingId: () => undefined },
     pushHistory: (entry) => { history.push(entry) },
+    trackEdit: (edit) => edit,
     notify: () => undefined,
     refreshLocalTimeline: async () => { refreshes++ },
   }))

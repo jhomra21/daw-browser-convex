@@ -5,6 +5,7 @@ import type { TransportControlsProps } from '~/hooks/transport-types'
 import { locatorsAtSec, nextLocatorSec, previousLocatorSec } from '~/lib/locator-navigation'
 import type { ProjectControlClient } from '~/lib/project-control-client'
 import { commitKeyedProjectAction } from '~/lib/project-control-commit'
+import type { TrackEdit } from '~/hooks/useTimelineHistory'
 import { buildLocatorHistoryEntry } from '~/lib/undo/builders'
 import type { HistoryEntry } from '~/lib/undo/types'
 
@@ -15,6 +16,7 @@ type Options = {
   cloudLocators: Accessor<readonly ProjectLocator[] | undefined>
   canEdit: Accessor<boolean>
   pushHistory: (entry: HistoryEntry) => void
+  trackEdit: TrackEdit
   playheadSec: Accessor<number>
   endSec: Accessor<number>
   locate: (sec: number) => void
@@ -82,7 +84,7 @@ export const createTimelineLocators = (options: Options) => {
   }
 
   const commit = (id: string, build: (stored: ProjectLocator | undefined) => ProjectLocator | null | undefined) => {
-    const edit = queue.then(() => run(id, build))
+    const edit = options.trackEdit(queue.then(() => run(id, build)))
     queue = edit
 
     return edit

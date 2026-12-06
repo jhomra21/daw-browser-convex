@@ -1,7 +1,7 @@
 import type { Accessor } from "solid-js";
 import type { Track } from "@daw-browser/timeline-core/types";
 import { readControlErrorV1 } from "@daw-browser/control";
-import type { useTimelineHistory } from "~/hooks/useTimelineHistory";
+import type { TrackEdit, useTimelineHistory } from "~/hooks/useTimelineHistory";
 import type { convexApi, convexClient } from "~/lib/convex";
 import { createProjectControlClient } from "~/lib/project-control-client";
 import { buildDeviceDeleteHistoryEntry, removeDevice } from "~/lib/undo/device-delete-entry";
@@ -16,9 +16,10 @@ export default function createTimelineDeviceDelete(input: {
   convexClient: typeof convexClient;
   convexApi: typeof convexApi;
   pushHistory: ReturnType<typeof useTimelineHistory>["pushHistory"];
+  trackEdit: TrackEdit;
   notify: (title: string, message: string) => void;
 }) {
-  return async (targetId: Track["id"] | "master", device: DeviceRef) => {
+  const deleteDevice = async (targetId: Track["id"] | "master", device: DeviceRef) => {
     const projectId = input.projectId();
 
     if (!projectId) return false;
@@ -36,4 +37,6 @@ export default function createTimelineDeviceDelete(input: {
       throw error;
     }
   };
+
+  return (targetId: Track["id"] | "master", device: DeviceRef) => input.trackEdit(deleteDevice(targetId, device));
 }

@@ -64,10 +64,14 @@ type UseTimelineHistoryOptions = {
   onMidiMappingsChanged?: () => void
 }
 
+export type TrackEdit = <T>(edit: Promise<T>) => Promise<T>
+
 type UseTimelineHistoryReturn = {
   pushHistory: (entry: HistoryEntry, mergeKey?: string, mergeWindowMs?: number) => void
-  handleUndo: () => void
-  handleRedo: () => void
+  // Registers an edit whose history entry is pushed once it has saved: Undo and Redo wait for it, however it ends.
+  trackEdit: TrackEdit
+  handleUndo: () => Promise<void>
+  handleRedo: () => Promise<void>
   canUndo: Accessor<boolean>
   canRedo: Accessor<boolean>
 }
@@ -245,6 +249,19 @@ export function useTimelineHistory(
     flushPendingSharedOutboxHistoryUpdates()
   }
 
+  const pendingEdits = new Set<Promise<unknown>>()
+
+  const trackEdit: TrackEdit = (edit) => {
+    pendingEdits.add(edit)
+    void edit.finally(() => pendingEdits.delete(edit)).catch(() => undefined)
+
+    return edit
+  }
+
+  const settlePendingEdits = async () => {
+    while (pendingEdits.size > 0) await Promise.allSettled(pendingEdits)
+  }
+
   const unregisterSharedOutboxHistory = registerSharedOutboxHistoryHandler((update) => {
     if (update.kind === 'entry') {
       if (update.entry.projectId !== options.projectId()) return false
@@ -275,12 +292,13 @@ export function useTimelineHistory(
   ) => {
     const scope = readCurrentScope()
 
-    if (!scope) return
+    if (!scope) return Promise.resolve()
     const context = getScopeContext(scope)
     const scopeKey = buildOptimisticGrantScopeKey(scope)
     options.acceptance?.ui(mode === 'undo' ? 'ui-undo' : 'ui-redo', () => scopeKey)
 
     const run = async () => {
+      await settlePendingEdits()
       const manager = context.manager
 
       if (mode === 'undo' && !manager.canUndo()) return
@@ -491,15 +509,13 @@ export function useTimelineHistory(
       .then(run)
 
     context.pendingRun = nextRun
+
+    return nextRun
   }
 
-  const handleUndo = () => {
-    runHistoryAction('undo', execUndo)
-  }
+  const handleUndo = () => runHistoryAction('undo', execUndo)
 
-  const handleRedo = () => {
-    runHistoryAction('redo', execRedo)
-  }
+  const handleRedo = () => runHistoryAction('redo', execRedo)
 
   createEffect(
     () => {
@@ -529,6 +545,7 @@ export function useTimelineHistory(
 
   return {
     pushHistory,
+    trackEdit,
     handleUndo,
     handleRedo,
     canUndo,

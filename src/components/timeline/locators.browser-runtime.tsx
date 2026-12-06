@@ -135,6 +135,7 @@ const mount = async (kind: Kind, viewer: boolean) => {
       cloudLocators,
       canEdit: () => !viewer,
       pushHistory: (entry) => { pushed.push(entry) },
+      trackEdit: (edit) => edit,
       playheadSec: playhead,
       endSec: () => 20,
       locate: setPlayhead,

@@ -111,3 +111,19 @@ test('a cloud project reads the signature from its cloud settings and writes thr
   preferences.setTimeSignature({ numerator: 7, denominator: 8 })
   expect(writes).toEqual([{ timeSignatureNumerator: 7, timeSignatureDenominator: 8 }])
 })
+
+test('a cloud tempo accessor follows the latest subscription settings', () => {
+  const [settings, setSettings] = createSignal({
+    tempoBpm: 120, loopEnabled: false, loopStartSec: 0, loopEndSec: 0,
+    timeSignatureNumerator: 4, timeSignatureDenominator: 4,
+  })
+  const preferences = createRoot(() => useTimelinePreferences({
+    projectId: () => 'cloud-project',
+    cloudTimelineSettings: settings,
+  }))
+
+  expect(preferences.bpm()).toBe(120)
+  setSettings((current) => ({ ...current, tempoBpm: 90 }))
+  flush()
+  expect(preferences.bpm()).toBe(90)
+})

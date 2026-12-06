@@ -20,6 +20,7 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
   const tracked: Promise<unknown>[] = []
   let playhead = 6
   const realControl = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
+
   const control = {
     ...realControl,
     previewV1: (request: Parameters<typeof realControl.previewV1>[0]) => realControl.previewV1({ ...request, projectId: project.id }),

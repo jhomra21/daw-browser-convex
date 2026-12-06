@@ -41,6 +41,7 @@ export {
   processorTargetSchemaV1,
   trackProcessorTargetSchemaV1,
   executionTargetSchemaV1,
+  nameMaxLength,
 } from './primitives'
 
 export type {

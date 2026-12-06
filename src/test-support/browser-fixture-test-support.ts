@@ -8,7 +8,7 @@ import { agentBrowser } from '~/test-support/agent-browser'
 // Bundles a browser-runtime fixture, opens it in an isolated Chromium session and returns the scenario results the
 // fixture publishes as window.__browserFixtureResults (or fails with the error it published). A fixture that checks layout
 // passes `styled` and imports ~/index.css, so its classes resolve to the app's real Tailwind rules.
-export const runBrowserFixture = async (runtime: URL, options: Omit<FixtureOptions, 'served'> = {}) =>
+export const runBrowserFixture = async (runtime: URL, options: FixtureOptions = {}) =>
   (await runFixture(runtime, options)).results
 
 type FixtureOptions = {

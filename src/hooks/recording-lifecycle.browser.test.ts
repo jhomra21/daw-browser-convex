@@ -20,6 +20,7 @@ import { TransportBar } from '../components/timeline/TransportControls'
 import * as recordingTarget from '../lib/track-recording-target'
 import TrackLane from '../components/timeline/TrackLane'
 import TrackSidebarRow from '../components/timeline/TrackSidebarRow'
+import { unusedTimelineRename } from '~/test-support/unused-timeline-rename'
 import '~/index.css'
 
 const pageFetch = window.fetch
@@ -2171,7 +2172,7 @@ const surfaceRowModel = {
       bounce: { label: 'Bounce Track in Place', reason: undefined, run: noop },
     }) },
     onToggleTrackCollapsed: noop, onTrackClick: noop, onGroupTracks: noop, onMoveTrackToGroup: noop, onUngroupTrack: noop,
-    onSelectAllClipsInGroup: noop, onSetTrackColor: noop, onResetTrackColor: noop, onAssignTrackColorToClips: noop,
+    onSelectAllClipsInGroup: noop, rename: unusedTimelineRename, onSetTrackColor: noop, onResetTrackColor: noop, onAssignTrackColorToClips: noop,
     onResetClipColors: noop, onToggleMute: noop, onToggleSolo: noop, onToggleRecordArm: noop, onDeleteTrack: noop, onVolumePreview: noop,
   }),
   automation: () => ({

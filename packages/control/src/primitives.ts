@@ -21,7 +21,8 @@ export const projectIdSchema = stableIdSchema.refine(
 ).describe('Project identifier returned by project discovery or a project snapshot.')
 
 export const clientRefValueSchema = z.string().min(1).max(256).describe('Client reference used to address an entity created in the same request.')
-export const nameSchema = z.string().trim().min(1).max(120).describe('Non-empty display name.')
+export const nameMaxLength = 120
+export const nameSchema = z.string().trim().min(1).max(nameMaxLength).describe('Non-empty display name.')
 export const finiteNumberSchema = z.number().finite()
 export const secondsSchema = finiteNumberSchema.min(0)
 export const trackColorSchema = z.string().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)

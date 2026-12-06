@@ -77,6 +77,7 @@ const toolbar: TransportControlsProps = {
     canPasteSelection: true,
     canSelectAllClips: true,
     onDeleteSelection: record("edit:delete"),
+    onRename: record("edit:rename"),
     onDuplicateSelection: record("edit:duplicate"),
     onSplitSelection: record("edit:split"),
     consolidate: { enabled: true, reason: undefined, run: record("edit:consolidate") },

@@ -171,6 +171,13 @@ export type LocatorHistoryEntry = {
   data: { before: ProjectLocator | null; after: ProjectLocator | null }
 }
 
+// One rename of a track or a clip, replayed through project control.
+export type NameHistoryEntry = {
+  type: 'name-change'
+  projectId: string
+  data: { target: 'track' | 'clip'; ref: TrackRef | ClipRef; from: string; to: string }
+}
+
 export type MidiMappingHistoryEntry = {
   type: 'midi-mapping-change'
   projectId: string
@@ -472,6 +479,7 @@ export type HistoryEntry =
   | EffectParamsHistoryEntry
   | MidiMappingHistoryEntry
   | LocatorHistoryEntry
+  | NameHistoryEntry
   | TrackFreezeHistoryEntry
   | TrackFlattenHistoryEntry
   | TrackFlattenCloudHistoryEntry

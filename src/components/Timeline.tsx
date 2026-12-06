@@ -130,6 +130,7 @@ import {
 import { localVstStateOwnerId } from "~/lib/external-plugin-artifacts";
 import TimelineChrome from "./timeline/timeline-chrome";
 import { createTimelineLocators } from "./timeline/create-timeline-locators";
+import { createTimelineRename } from "./timeline/create-timeline-rename";
 import { createProjectControlClient } from "~/lib/project-control-client";
 import AppMessageDialog, {
   type AppMessageDialogState,
@@ -1759,11 +1760,11 @@ const Timeline: Component<TimelineProps> = (props) => {
     setFollowPaused(false);
   };
 
-  const locatorControl = createMemo(() => createProjectControlClient({ projectId: projectId(), userId: userId(), convexClient, convexApi }));
+  const projectControl = createMemo(() => createProjectControlClient({ projectId: projectId(), userId: userId(), convexClient, convexApi }));
 
   const locators = createTimelineLocators({
     projectId,
-    control: locatorControl,
+    control: projectControl,
     cloudLocators: () => fullView.data?.locators,
     canEdit: canCreateTrack,
     pushHistory,
@@ -1771,6 +1772,20 @@ const Timeline: Component<TimelineProps> = (props) => {
     endSec: () => timelineContentEndSec(renderTracks()),
     locate: locatePlayhead,
     notify,
+  });
+
+  const rename = createTimelineRename({
+    projectId,
+    control: projectControl,
+    userId,
+    tracks: renderTracks,
+    canEdit: canCreateTrack,
+    selectedClipIds: selection.selectedClipIds,
+    selectedTrackId: selection.selectedTrackId,
+    locators: locators.ruler,
+    pushHistory,
+    notify,
+    refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
   });
 
   const navigateClips = createClipNavigator({
@@ -1844,6 +1859,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     onRedo: () => {
       handleRedo();
     },
+    onRename: rename.start,
     onAddInstrumentTrack: () => {
       void addInstrumentTrack();
     },
@@ -2478,6 +2494,9 @@ const Timeline: Component<TimelineProps> = (props) => {
         // Recording settlement already reported any failure before rejecting.
         deleteTimelineSelectionSafely().catch(() => undefined);
       },
+      onRename: () => {
+        rename.start();
+      },
       onDuplicateSelection: () => {
         void duplicateTimelineSelection();
       },
@@ -2847,6 +2866,7 @@ const Timeline: Component<TimelineProps> = (props) => {
           },
           canSplitClip: canSplitClipAtInsertMarker,
           consolidate: consolidateCommand(),
+          rename,
         }}
         ensureClipBuffer={clipBuffers.preload}
         resolveAudioSource={resolveAudioSource}
@@ -2953,6 +2973,7 @@ const Timeline: Component<TimelineProps> = (props) => {
           onAssignTrackColorToClips: assignTrackColorToClips,
           onResetClipColors: resetClipColors,
           onSelectAllClipsInGroup: selectAllClipsInGroup,
+          rename,
         }}
         automation={automation.workspace()}
         trackLayout={trackLayoutModel()}

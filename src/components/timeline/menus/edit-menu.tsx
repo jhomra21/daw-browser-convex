@@ -70,6 +70,10 @@ export const EditMenu: Component<{ toolbar: TransportControlsProps }> = (props) 
           <span>Delete</span>
           <MenubarShortcut>Delete</MenubarShortcut>
         </MenubarItem>
+        <MenubarItem class={nativeMenuItemClass} onSelect={edit().onRename}>
+          <span>Rename</span>
+          <MenubarShortcut>Ctrl/Cmd + R</MenubarShortcut>
+        </MenubarItem>
         <MenubarSeparator />
         <MenubarItem
           class={nativeMenuItemClass}

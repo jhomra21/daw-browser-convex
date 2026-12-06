@@ -203,6 +203,12 @@
       "redo",
       "Control client is unavailable for MIDI mapping history."
     ],
+    "name-change": [
+      "undo",
+      "Control client is unavailable for name history.",
+      "redo",
+      "Control client is unavailable for name history."
+    ],
     "locator-change": [
       "undo",
       "Control client is unavailable for locator history.",
@@ -273,6 +279,7 @@
     "effect-params": 1,
     "automation-envelope-change": 2,
     "midi-mapping-change": 2,
+    "name-change": 2,
     "locator-change": 2,
     "track-freeze-change": 2,
     "device-delete": 2,

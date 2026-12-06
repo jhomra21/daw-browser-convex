@@ -18,6 +18,7 @@ export const timelineKeyboardShortcutsForPlatform = (
   { section: "Edit", keys: "Ctrl/Cmd + L", label: "Loop Selection" },
   { section: "Edit", keys: "Ctrl/Cmd + J", label: "Consolidate selected MIDI clips or the time selection into one clip" },
   { section: "Edit", keys: "Ctrl/Cmd + D", label: "Duplicate selection" },
+  { section: "Edit", keys: "Ctrl/Cmd + R", label: "Rename the selected clip, locator or track" },
   { section: "Edit", keys: "Ctrl/Cmd + Z", label: "Undo" },
   { section: "Edit", keys: redoShortcutKeys(isMac), label: "Redo" },
   { section: "Transport", keys: "Home / End", label: "Move the insert marker to start or end" },

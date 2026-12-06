@@ -1,7 +1,8 @@
-import { createEffect, createSignal, onCleanup, onSettled, Show, type Component } from 'solid-js'
+import { createEffect, createSignal, onCleanup, Show, type Component } from 'solid-js'
 import type { ProjectLocator } from '@daw-browser/shared'
 import type { LocatorRulerModel } from './create-timeline-locators'
 import type { TimelineContextMenuItem } from './context-menu/timeline-context-menu'
+import { RenameInput } from './RenameInput'
 
 type MenuTarget = { sec: number; locatorId: string | undefined }
 
@@ -25,47 +26,6 @@ export const locatorMenuItems = (
   if (!target) return []
 
   return [{ kind: 'item', label: 'Add Locator', disabled, onSelect: () => void model.add(snap(target.sec)) }]
-}
-
-const LocatorNameInput: Component<{ name: string; onDone: (name: string | undefined) => void }> = (props) => {
-  let input: HTMLInputElement | undefined
-  let finished = false
-
-  const finish = (name: string | undefined) => {
-    if (finished) return
-    finished = true
-    props.onDone(name)
-  }
-
-  // The name seeds the draft once; a stored change to the locator must not overwrite what is being typed.
-  onSettled(() => {
-    if (input) input.value = props.name
-    input?.focus()
-    input?.select()
-  })
-
-  return (
-    <input
-      ref={(element) => { input = element }}
-      type="text"
-      aria-label="Locator name"
-      class="h-4 w-24 border border-primary bg-timeline-surface px-1 text-2xs text-foreground outline-none"
-      onPointerDown={(event) => event.stopPropagation()}
-      onDblClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => {
-        event.stopPropagation()
-
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          finish(event.currentTarget.value)
-        } else if (event.key === 'Escape') {
-          event.preventDefault()
-          finish(undefined)
-        }
-      }}
-      onBlur={(event) => finish(event.currentTarget.value)}
-    />
-  )
 }
 
 type LocatorMarkerProps = {
@@ -183,8 +143,10 @@ export const LocatorMarker: Component<LocatorMarkerProps> = (props) => {
         when={props.renaming}
         fallback={<span class="max-w-32 truncate pr-1">{props.locator.name}</span>}
       >
-        <LocatorNameInput
+        <RenameInput
           name={props.locator.name ?? ''}
+          label="Locator name"
+          class="h-4 w-24 border border-primary bg-timeline-surface px-1 text-2xs text-foreground outline-none"
           onDone={(name) => {
             props.onRename(false)
 

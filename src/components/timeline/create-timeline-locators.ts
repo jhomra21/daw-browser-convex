@@ -32,6 +32,9 @@ export type LocatorRulerModel = {
   move: (locator: ProjectLocator, timeSec: number) => Promise<boolean>
   rename: (locator: ProjectLocator, name: string) => Promise<boolean>
   remove: (locator: ProjectLocator) => Promise<boolean>
+  // The locator whose name is being edited in place.
+  renamingId: Accessor<string | undefined>
+  setRenamingId: (locatorId: string | undefined) => void
 }
 
 const withName = ({ id, timeSec }: ProjectLocator, name: string): ProjectLocator => (
@@ -94,6 +97,7 @@ export const createTimelineLocators = (options: Options) => {
   const remove = (locator: ProjectLocator) => commit(locator.id, () => null)
 
   const [currentId, setCurrentId] = createSignal<string>()
+  const [renamingId, setRenamingId] = createSignal<string>()
 
   // Derived once per playhead or list change: the markers and the transport both read it.
   const selected = createMemo(() => {
@@ -111,6 +115,8 @@ export const createTimelineLocators = (options: Options) => {
     move: (locator, timeSec) => commit(locator.id, (stored) => stored && { ...stored, timeSec: Math.max(0, timeSec) }),
     rename: (locator, name) => commit(locator.id, (stored) => stored && withName(stored, name.trim())),
     remove,
+    renamingId,
+    setRenamingId,
   }
 
   const transport = createMemo((): TransportControlsProps['locators'] => {

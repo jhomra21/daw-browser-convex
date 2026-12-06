@@ -55,6 +55,7 @@ import {
 import { getReturnSendTargets } from "./track-send-targets";
 import { trackNumberById } from "~/lib/track-sidebar-mixer";
 import TrackSidebarRow from "./TrackSidebarRow";
+import type { TimelineRenameModel } from "./create-timeline-rename";
 import type { RecordingTargetLock } from "~/lib/track-recording-target";
 
 export type TrackSidebarProps = {
@@ -129,6 +130,7 @@ export type TrackSidebarProps = {
     onPanChange: (trackId: Track["id"], pan: number) => void;
     onPanCancel: (trackId: Track["id"], pan: number) => void;
     onDeleteTrack: (trackId: Track["id"]) => void;
+    rename: TimelineRenameModel;
   };
   automation: TimelineWorkspaceAutomationModel;
 };

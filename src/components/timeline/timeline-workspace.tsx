@@ -1,10 +1,12 @@
 import {
+  createEffect,
   createMemo,
   createSignal,
   For,
   Show,
   onCleanup,
   onSettled,
+  untrack,
   type Accessor,
   type Component,
 } from "solid-js";
@@ -12,6 +14,7 @@ import type { JSX } from "@solidjs/web";
 import GridOverlay from "~/components/timeline/GridOverlay";
 import TimelineRuler from "~/components/timeline/TimelineRuler";
 import type { LocatorRulerModel } from "./create-timeline-locators";
+import type { TimelineRenameModel } from "./create-timeline-rename";
 import ArrangementOverview from "~/components/timeline/ArrangementOverview";
 import TrackLane from "~/components/timeline/TrackLane";
 import { createFrozenTrackStatus } from "~/components/timeline/create-frozen-track-status";
@@ -244,6 +247,7 @@ type Props = {
     onAssignTrackColorToClips: (trackId: Track["id"]) => void;
     onResetClipColors: (trackId: Track["id"]) => void;
     onSelectAllClipsInGroup: (groupId: Track["id"]) => void;
+    rename: TimelineRenameModel;
   };
   automation: TimelineWorkspaceAutomationModel;
   trackLayout: TimelineTrackLayout;
@@ -345,6 +349,24 @@ export default function TimelineWorkspace(props: Props) {
       return clip !== undefined && isClipWithinRenderRange(clip, props.viewport.overscanRange);
     },
   ));
+
+  // Rename opens its editor in the clip, so a clip outside the render range is scrolled into view first (at the same zoom).
+  createEffect(
+    () => {
+      const editing = props.sidebar.rename.editing();
+      const clip = editing?.kind === "clip" ? props.trackLookup.clipById.get(editing.id) : undefined;
+
+      return untrack(() => {
+        if (!clip || isClipWithinRenderRange(clip, props.viewport.overscanRange)) return undefined;
+        const { startSec, endSec } = props.viewport.visibleRange;
+
+        return { startSec: clip.startSec, endSec: clip.startSec + endSec - startSec };
+      });
+    },
+    (range) => {
+      if (range) props.viewport.commitVisibleRange(range);
+    },
+  );
 
   const trackAreaHeight = () =>
     props.trackLayout.scrollingHeightPx +
@@ -831,6 +853,7 @@ export default function TimelineWorkspace(props: Props) {
           onResetClipColors: props.sidebar.onResetClipColors,
           onSelectAllClipsInGroup:
             props.sidebar.onSelectAllClipsInGroup,
+          rename: props.sidebar.rename,
         }}
         automation={props.automation}
       />

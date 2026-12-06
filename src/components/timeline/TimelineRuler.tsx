@@ -374,7 +374,6 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
     )
   })
 
-  const [renamingId, setRenamingId] = createSignal<string>()
   const [menuTarget, setMenuTarget] = createSignal<{ sec: number; locatorId: string | undefined }>()
   const snapSec = (sec: number) => props.gridEnabled ? quantizeSecToGrid(sec, props.bpm, props.denom, 'round') : sec
 
@@ -442,11 +441,11 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
                 model={model()}
                 timeToX={props.timeToX}
                 selected={model().selected()?.id === locator().id}
-                renaming={renamingId() === locator().id}
+                renaming={model().renamingId() === locator().id}
                 deltaSec={(fromClientX, toClientX) => clientXToSecLocal(toClientX) - clientXToSecLocal(fromClientX)}
                 snap={snapSec}
                 onLocate={(sec) => props.onLocatePlayhead?.(sec)}
-                onRename={(renaming) => setRenamingId(renaming ? locator().id : undefined)}
+                onRename={(renaming) => model().setRenamingId(renaming ? locator().id : undefined)}
               />
             )}
           </For>
@@ -488,7 +487,7 @@ const TimelineRuler: Component<TimelineRulerProps> = (props) => {
   return (
     <Show when={props.locators} fallback={ruler}>
       {(model) => (
-        <TimelineContextMenu items={() => locatorMenuItems(model(), menuTarget(), snapSec, setRenamingId)}>
+        <TimelineContextMenu items={() => locatorMenuItems(model(), menuTarget(), snapSec, model().setRenamingId)}>
           {ruler}
         </TimelineContextMenu>
       )}

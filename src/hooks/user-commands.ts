@@ -85,6 +85,10 @@ export const userCommands: Readonly<Record<DesktopApplicationMenuCommand, UserCo
     runEditCommand("select-all", () => transport.edit.onSelectAllClips());
   },
   delete: (transport) => runEditCommand("delete", () => transport.edit.onDeleteSelection()),
+  // A focused locator marker is a local keyboard owner, and the one thing Rename can act on from it.
+  rename: (transport) => {
+    if (!editableOrOverlayFocused()) transport.edit.onRename();
+  },
   "keyboard-shortcuts": (transport) => transport.projectMenu.onOpenDashboard("keyboard"),
   "open-assets-browser": (transport) => {
     transport.browser.onSelectTab("assets");

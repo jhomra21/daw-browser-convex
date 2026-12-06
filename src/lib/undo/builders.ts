@@ -17,6 +17,7 @@ import type {
   LocatorHistoryEntry,
   MidiMappingHistoryEntry,
   MidiNoteHistoryChange,
+  NameHistoryEntry,
   TrackAutomationSnapshot,
   TrackEffectSnapshot,
   SidechainRouteHistorySnapshot,
@@ -475,6 +476,18 @@ export function buildLocatorHistoryEntry(input: {
   after: ProjectLocator | null
 }): LocatorHistoryEntry {
   return { type: 'locator-change', projectId: input.projectId, data: { before: input.before, after: input.after } }
+}
+
+export function buildNameHistoryEntry(input: {
+  projectId: string
+  target: NameHistoryEntry['data']['target']
+  ref: NameHistoryEntry['data']['ref']
+  from: string
+  to: string
+}): NameHistoryEntry {
+  const { projectId, ...data } = input
+
+  return { type: 'name-change', projectId, data }
 }
 
 export function buildTrackFlattenHistoryEntry(input: {

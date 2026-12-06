@@ -301,6 +301,90 @@ test("sets MIDI and timing atomically with shared-operation idempotency and acce
   })).toEqual({ status: "rejected" });
 });
 
+test("retimes queued clip moves and timing against the current project tempo", async () => {
+  const t = newTest();
+  const trackId = await seedWritableTrack(t);
+
+  const clips = await t.run(async (ctx) => {
+    const project = await ctx.db.query("projects").withIndex("by_room", (q) => q.eq("projectId", "project-1")).unique();
+
+    if (!project) throw new Error("Expected project.");
+    await ctx.db.patch(project._id, { tempoBpm: 90 });
+    const midiId = await ctx.db.insert("clips", {
+      projectId: "project-1", trackId, startSec: 0, duration: 2, midi: { wave: "sine", notes: [] },
+    });
+    const audioId = await ctx.db.insert("clips", {
+      projectId: "project-1", trackId, startSec: 0, duration: 2,
+    });
+
+    for (const clipId of [midiId, audioId]) {
+      await ctx.db.insert("ownerships", { projectId: "project-1", ownerUserId: owner, clipId });
+    }
+
+    return { midiId, audioId };
+  });
+  const user = t.withIdentity({ subject: owner });
+
+  expect(await user.mutation(api.clips.serverMoveMany, {
+    moves: [{ clipId: String(clips.midiId), startSec: 4 }],
+    basisTempoBpm: 120,
+  })).toEqual({ status: "applied" });
+  expect(await user.mutation(api.clips.serverSetTiming, {
+    clipId: String(clips.audioId),
+    startSec: 4,
+    duration: 3,
+    basisTempoBpm: 120,
+  })).toEqual({ status: "applied" });
+
+  const moved = await t.run(async (ctx) => ({
+    midi: await ctx.db.get(clips.midiId),
+    audio: await ctx.db.get(clips.audioId),
+  }));
+
+  expect(moved.midi).toMatchObject({ startSec: 4 * 120 / 90, duration: 2 });
+  expect(moved.audio).toMatchObject({ startSec: 4 * 120 / 90, duration: 3 });
+});
+
+test("leaves queued clip timing unchanged when basis tempo matches or is absent", async () => {
+  const t = newTest();
+  const trackId = await seedWritableTrack(t);
+
+  const clips = await t.run(async (ctx) => {
+    const project = await ctx.db.query("projects").withIndex("by_room", (q) => q.eq("projectId", "project-1")).unique();
+
+    if (!project) throw new Error("Expected project.");
+    await ctx.db.patch(project._id, { tempoBpm: 90 });
+    const matchingId = await ctx.db.insert("clips", {
+      projectId: "project-1", trackId, startSec: 0, duration: 1, midi: { wave: "sine", notes: [] },
+    });
+    const legacyId = await ctx.db.insert("clips", {
+      projectId: "project-1", trackId, startSec: 0, duration: 1, midi: { wave: "sine", notes: [] },
+    });
+
+    for (const clipId of [matchingId, legacyId]) {
+      await ctx.db.insert("ownerships", { projectId: "project-1", ownerUserId: owner, clipId });
+    }
+
+    return { matchingId, legacyId };
+  });
+  const user = t.withIdentity({ subject: owner });
+
+  await user.mutation(api.clips.serverSetTiming, {
+    clipId: String(clips.matchingId), startSec: 4, duration: 2, basisTempoBpm: 90,
+  });
+  await user.mutation(api.clips.serverSetTiming, {
+    clipId: String(clips.legacyId), startSec: 4, duration: 2,
+  });
+
+  const [matching, legacy] = await t.run(async (ctx) => [
+    await ctx.db.get(clips.matchingId),
+    await ctx.db.get(clips.legacyId),
+  ]);
+
+  expect(matching).toMatchObject({ startSec: 4, duration: 2 });
+  expect(legacy).toMatchObject({ startSec: 4, duration: 2 });
+});
+
 test("accepts empty and single-project clip batches", () => {
   expect(requireSingleProjectId([])).toBeUndefined();
   expect(requireSingleProjectId([

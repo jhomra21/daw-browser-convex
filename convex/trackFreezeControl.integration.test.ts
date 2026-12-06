@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { convexTest } from "convex-test";
 import { readControlErrorV1, type ControlActionV1 } from "@daw-browser/control";
+import { clipsFingerprint } from "@daw-browser/control-core";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -159,6 +160,41 @@ test("a viewer cannot freeze a track", async () => {
   const error = await refused(world.viewerUser.query(api.control.previewV1, { request: { version: "v1", projectId, actions: [await setAction(world)] } }));
   expect(error).toMatchObject({ code: "forbidden" });
   report["viewer"] = error?.code ?? "accepted";
+});
+
+test("freeze fingerprints stay equal across control tempo changes and match the client", async () => {
+  const world = await setup();
+  const initial = await fingerprintsOf(world, world.audio);
+  await commit(world, [await setAction(world)], "freeze-at-120");
+
+  const tempos = [{ bpm: 90, key: "tempo-90" }, { bpm: 150, key: "tempo-150" }] satisfies readonly { bpm: number; key: string }[]
+
+  for (const { bpm, key } of tempos) {
+    const action = { kind: "project.settings.set", tempoBpm: bpm } satisfies ControlActionV1;
+
+    await preview(world, [action]);
+    await commit(world, [action], key);
+
+    const current = await world.t.run(async (ctx) => {
+      const track = await ctx.db.get(world.audio);
+      const clip = await ctx.db.get(world.clip);
+
+      if (!track || !clip) throw new Error("The tempo fixture is missing.");
+      const cloud = await readTrackFreezeFingerprints(ctx, track, { sampleRate: renderedWith.sampleRate, tail: renderedWith.tail });
+
+      const client = clipsFingerprint([{
+        id: String(clip._id), historyRef: clip.historyRef, name: clip.name ?? "", color: clip.color ?? "",
+        startSec: clip.startSec, duration: clip.duration, leftPadSec: clip.leftPadSec, bufferOffsetSec: clip.bufferOffsetSec,
+        sourceAssetKey: clip.sourceAssetKey, gain: clip.gain, fades: clip.fades, audioWarp: clip.audioWarp,
+        midi: clip.midi, midiOffsetBeats: clip.midiOffsetBeats,
+      }], bpm);
+
+      return { cloud: cloud.clipsFingerprint, client };
+    });
+
+    expect(current.cloud).toBe(initial.clips);
+    expect(current.cloud).toBe(current.client);
+  }
 });
 
 test("commit stores one frozen row, is idempotent by key and by content, and the V2 snapshot shows it with the asset hidden", async () => {

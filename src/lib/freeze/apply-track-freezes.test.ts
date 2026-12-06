@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { ExternalSidechainRoute } from '@daw-browser/timeline-core/types'
+import { retempoClip } from '@daw-browser/timeline-core/retempo'
 import {
   applyTrackFreezes,
   deriveFrozenTrackClips,
@@ -15,6 +16,11 @@ const derive = (clips: ReturnType<typeof makeMidiClip>[], freezeOverrides = {}, 
 }
 
 const tailId = freezeTailClipId('c1')
+
+const midiAtTempo = (clip: ReturnType<typeof makeMidiClip>, bpm: number) => ({
+  ...clip,
+  ...retempoClip(clip, RENDERED_BPM, bpm),
+})
 
 describe('frozen clip windows', () => {
   it('derives a plain audio clip that reads the clip content from the frozen file', () => {
@@ -56,6 +62,13 @@ describe('frozen clip windows', () => {
     const derived = derive([makeMidiClip('c1', 2, 3)])
 
     expect(derived.get('c1')).toMatchObject({ duration: 3, bufferOffsetSec: 2 })
+    expect(derived.has(tailId)).toBe(false)
+  })
+
+  it('does not treat a beat-scaled trim as spanning the frozen body at slower tempo', () => {
+    const derived = derive([midiAtTempo(makeMidiClip('c1', 2, 3), 90)], {}, 90)
+
+    expect(derived.get('c1')).toMatchObject({ duration: 4 })
     expect(derived.has(tailId)).toBe(false)
   })
 
@@ -160,25 +173,32 @@ describe('frozen tempo rule', () => {
     expect(derived.get(tailId)?.audioWarp).toEqual({ enabled: true, mode: 'stretch', sourceBpm: 120 })
   })
 
-  it('keeps the tail from the clip end when a slower tempo makes the clip end before the file body ends', () => {
-    const derived = derive(clips, {}, 100)
+  it('keeps the tail after beat-based clips move with a slower tempo', () => {
+    const derived = derive(clips.map((clip) => midiAtTempo(clip, 100)), {}, 100)
 
-    expect(derived.get('c1')).toMatchObject({ duration: 4, audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 120 } })
-    expect(derived.get(tailId)).toMatchObject({ startSec: 6, bufferOffsetSec: 6, duration: 3 / (100 / 120), audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 120 } })
+    expect(derived.get('c1')).toMatchObject({ startSec: 2.4, duration: 4.8, audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 120 } })
+    expect(derived.get(tailId)).toMatchObject({ bufferOffsetSec: 6, duration: 3 / (100 / 120), audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 120 } })
+    expect(derived.get(tailId)?.startSec).toBeCloseTo(7.2, 9)
+  })
+
+  it('keeps the slower-tempo tail special case for unwarped audio durations', () => {
+    const derived = derive([makeClip('c1', { startSec: 2, duration: 4 })], {}, 100)
+
+    expect(derived.get(tailId)).toMatchObject({ startSec: 6, bufferOffsetSec: 6 })
   })
 
   it('gives no tail to a clip trimmed before its frozen body ends, at any tempo', () => {
     const trimmed = [makeMidiClip('c1', 2, 1)]
 
     expect(derive(trimmed, {}, 120).has(tailId)).toBe(false)
-    expect(derive(trimmed, {}, 100).has(tailId)).toBe(false)
+    expect(derive(trimmed.map((clip) => midiAtTempo(clip, 100)), {}, 100).has(tailId)).toBe(false)
   })
 
   it('cuts the body where the file body ends when the stretch reads faster', () => {
-    const derived = derive(clips, {}, 240)
+    const derived = derive(clips.map((clip) => midiAtTempo(clip, 240)), {}, 240)
 
     expect(derived.get('c1')).toMatchObject({ duration: 2 })
-    expect(derived.get(tailId)).toMatchObject({ startSec: 4, duration: 1.5 })
+    expect(derived.get(tailId)).toMatchObject({ startSec: 3, duration: 1.5 })
   })
 
   it('flags the stretch quality outside 0.75x to 1.33x', () => {

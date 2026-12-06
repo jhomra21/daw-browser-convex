@@ -11,11 +11,13 @@ export type LoopRange = {
 
 export type RetempoClipPatch = Pick<Clip, 'startSec' | 'duration' | 'leftPadSec' | 'fades'>
 
+export const secondsToBeats = (seconds: number, bpm: number) => Math.round(seconds * bpm / 60 * 1e9) / 1e9
+
 // Seconds go through beats rounded to 1e-9, so a tempo change and its reverse come back to the same seconds.
 export const retempoSeconds = (seconds: number, oldBpm: number, newBpm: number) => (
   oldBpm === newBpm
     ? seconds
-    : Math.round(seconds * oldBpm / 60 * 1e9) / 1e9 * 60 / newBpm
+    : secondsToBeats(seconds, oldBpm) * 60 / newBpm
 )
 
 export const clipTimebase = (clip: Pick<Clip, 'midi' | 'audioWarp'>): ClipTimebase => (

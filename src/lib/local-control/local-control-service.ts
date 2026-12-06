@@ -671,7 +671,7 @@ export const createLocalControlService = (input: {
         fail('revision-conflict', 'Project revision does not match the expected revision.')
       }
 
-      assertLocalTrackFreezes(context.rows, request.actions)
+      assertLocalTrackFreezes(context.rows, request.actions, context.snapshot.project.tempoBpm)
 
       const controlPlan = plan(context.snapshot, request, loadedRecoveries(
         context.rows.recoveries, request.projectId, request.actions, Date.now(),

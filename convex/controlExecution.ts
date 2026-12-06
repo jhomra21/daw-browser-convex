@@ -223,7 +223,7 @@ export async function executeControlPlanV1(
             await ctx.db.patch(current._id, {
               startSec: moved.startSec,
               duration: moved.duration,
-              leftPadSec: moved.leftPadSec,
+              leftPadSec: current.leftPadSec === undefined ? undefined : moved.leftPadSec,
               fades: moved.fades,
             })
           }

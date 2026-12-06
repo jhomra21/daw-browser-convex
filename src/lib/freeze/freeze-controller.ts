@@ -11,7 +11,6 @@ import { FREEZE_RENDER_SETTINGS } from './build-freeze-render-tracks'
 import { FreezeUploadError, uploadFreezeSegments, type UploadedFreezeSegment } from './freeze-cloud-upload'
 import { discardLocalFreezeAssets, storeLocalFreezeSegments, type FreezeSpool, type RenderedFreezeFile } from './freeze-output-targets'
 import type { FreezeProject } from './freeze-project'
-import { clipsFingerprint } from '@daw-browser/control-core'
 import { sameVst3Records } from './freeze-vst3-records'
 import { readLocalTrackFreezeFingerprints, readLocalTrackVst3 } from './local-track-freeze-fingerprints'
 import { setLocalTrackFreeze } from './local-track-freeze-store'
@@ -238,7 +237,7 @@ export const createFreezeController = (input: {
       const freeze = freezeRecord({
         freezeId: crypto.randomUUID(), track, renderedBpm, renderedWith, parts, vst3,
         lockedInputsFingerprint: (await readLocalTrackFreezeFingerprints(projectId, current, vst3)).lockedInputsFingerprint,
-        clipsFingerprintAtFreeze: clipsFingerprint(track.clips),
+        clipsFingerprintAtFreeze: atStart.clipsFingerprint,
         createdBy: input.userId,
       })
 

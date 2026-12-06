@@ -30,6 +30,7 @@ const assetKeysIn = (json: string) => [...json.matchAll(/"assetKey":("(?:[^"\\]|
  */
 export const readLocalTrackFreezeFingerprints = async (projectId: string, track: RuntimeTrack, vst3: TrackFreeze['vst3'] = []): Promise<TrackFreezeFingerprints> => {
   const rows = await captureLocalExportRenderRowsSnapshot(projectId)
+  const { bpm } = rows
 
   const external = (await listLocalExternalProcessors(projectId))
     .filter((processor) => processor.targetId === track.id)
@@ -46,13 +47,14 @@ export const readLocalTrackFreezeFingerprints = async (projectId: string, track:
     lockedInputsFingerprint: lockedInputsFingerprint({
       track,
       devices: external.length > 0 ? { instances, external } : { instances },
+      bpm,
       automationEnvelopes: rows.automationEnvelopes,
       sidechainSources: [],
       sampleAssetHashes,
       vst3,
       render: { sampleRate: FREEZE_RENDER_SETTINGS.sampleRate, tail: { thresholdDbfs: FREEZE_RENDER_SETTINGS.tail.thresholdDbfs, holdSec: FREEZE_RENDER_SETTINGS.tail.holdSec, maximumSec: FREEZE_RENDER_SETTINGS.tail.maximumSec } },
     }),
-    clipsFingerprint: clipsFingerprint(track.clips),
+    clipsFingerprint: clipsFingerprint(track.clips, bpm),
   }
 }
 

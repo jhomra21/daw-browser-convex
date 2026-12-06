@@ -3058,19 +3058,28 @@ test('W-F20e toggling the loop while playing keeps the session, continues linear
   } finally { f.controller.dispose() }
 })
 
-// A tempo edit while playing is adopted on the same session at a seam; the playhead keeps its time (UD 18).
-test('W-E5-1 a tempo edit while playing is adopted on the same session with the playhead time kept', async () => {
+// A tempo edit while playing is adopted on the same session at a seam; the playhead keeps its beat.
+test('W-E5-1 a tempo edit while playing keeps the playhead beat at the adoption seam', async () => {
   const f = await w8Fixture()
+  const sec = (frame: number) => frame / 48_000
 
   try {
     expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(24_000)
     f.state.bpm = 90
     const result = await f.adopt(f.noLoop)
     const installed = f.installs.at(-1)
+    f.position(installed?.timeOrigin.frame ?? 0, 1, 2)
+    const atSeam = f.controller.currentPositionSec()
+    f.position((installed?.timeOrigin.frame ?? 0) + 12_000, 1, 3)
+    const afterSeam = f.controller.currentPositionSec()
     expect({ result, sessions: f.sessions(), disposed: f.calls.includes('dispose'), installs: f.installs.length, published: f.publishes.length,
-      seam: installed?.timeOrigin.frame, noteOffs: f.noteEvents(installed, 'note-off').map((event) => event.frame), bpm: installed?.bpm })
+      seam: installed?.timeOrigin.frame, bpm: installed?.bpm,
+      atSeam: Math.round(atSeam * 10_000) / 10_000, beatAtSeam: Math.round(atSeam * 90 / 60 * 10_000) / 10_000,
+      afterSeam: Math.round(afterSeam * 10_000) / 10_000, beatAfterSeam: Math.round(afterSeam * 90 / 60 * 10_000) / 10_000 })
       .toEqual({ result: 'adopted', sessions: 1, disposed: false, installs: 2, published: 2,
-        seam: 3_856, noteOffs: [32_000], bpm: 90 })
+        seam: 27_856, bpm: 90, atSeam: 0.7738, beatAtSeam: 1.1607,
+        afterSeam: 1.0238, beatAfterSeam: 1.5357 })
   } finally { f.controller.dispose() }
 })
 

@@ -1,0 +1,54 @@
+{
+ "name": "feat-tempo-outbox-basis",
+ "sequence": 207,
+ "createdAt": "2026-12-06T23:22:38.589Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "9508aef59a6533da4d5abf0b7d6072b8871315908a2c191c73ac5f23c72cf16b",
+   "to": "d3645e4e06dea938a14849cebaa2d4b346dfe3174c63afa242e0e41370b24b0f"
+  },
+  {
+   "file": "src/lib/timeline-audio-import-metadata-only.test.ts",
+   "from": "6dbde94e5ca069dd0b1c253321a4542a98af58e3df001bd0c8d214a99be6206f",
+   "to": "063ece77788ad92c4ae991bbff0e33bd2b2d6bbd5f4a7f374ebf47af515c6cef"
+  },
+  {
+   "file": "src/lib/timeline-audio-import.ts",
+   "from": "dd7f77d2d936121551b125a6543b65eaa90de3b39717230c90a7e9e754e454ad",
+   "to": "1c6558101cd683671a2a036e195be1f54f43f9dad6c66dc654b97cc505d907d6"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "6b5b72a002682061977d39437f208910b51711c3",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "f94feb9fbbf0a2ca27eda1e728ba593eeff7bd6b0fad8ef047ec45756aa8d0ee",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "f94feb9fbbf0a2ca27eda1e728ba593eeff7bd6b0fad8ef047ec45756aa8d0ee",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b28-bless/live",
+   "resultSha256": "584823235116bcdd15053183c407073b3966e9853fad262c3566233e90f931ec",
+   "seconds": 2175.35202,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

@@ -4,7 +4,7 @@ import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
 
 type Browser = (...args: string[]) => Promise<string>
 
-const truthSchema = z.object({ tracks: z.array(z.string()), clips: z.array(z.string()), locators: z.array(z.string()) })
+const truthSchema = z.object({ tracks: z.array(z.string()), clips: z.array(z.string()), edgeClips: z.array(z.string()), locators: z.array(z.string()) })
 const keydownsSchema = z.array(z.object({ key: z.string(), ctrlKey: z.boolean(), defaultPrevented: z.boolean() }))
 
 // Everything below goes through Chromium's real keyboard and mouse; the page is only read, never poked.
@@ -52,7 +52,14 @@ const session = (browser: Browser) => {
     truth: () => read(truthSchema, 'window.__renameFixture.truth()'),
     lastKeydown: async () => (await read(keydownsSchema, 'window.__renameFixture.keydowns()')).at(-1),
     keydowns: () => read(keydownsSchema, 'window.__renameFixture.keydowns()'),
-    ids: () => read(z.object({ keys: z.string(), drums: z.string(), intro: z.string(), verse: z.string() }), 'window.__renameFixture.ids'),
+    ids: () => read(z.object({ keys: z.string(), drums: z.string(), intro: z.string(), verse: z.string(), blip: z.string(), coda: z.string() }), 'window.__renameFixture.ids'),
+    // The arrangement scrolls natively and recentres its runway after a move; moving the scroll position is what dragging its scrollbar does.
+    scrollTimeline: async (to: 'start' | 'end') => {
+      const area = `document.querySelector('[data-timeline-scroll-viewport]')`
+      await browser('wait', '--fn', `${area}.scrollLeft > 1000`)
+      await browser('eval', `${area}.scrollLeft = ${to === 'start' ? '0' : `${area}.scrollWidth`}`)
+    },
+    box: (selector: string) => read(z.object({ width: z.number(), height: z.number() }), `(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { width: r.width, height: r.height } })()`),
     count: (selector: string) => read(z.number(), `document.querySelectorAll(${JSON.stringify(selector)}).length`),
     value: (selector: string) => read(z.string(), `document.querySelector(${JSON.stringify(selector)})?.value ?? ''`),
     selection: (selector: string) => read(z.tuple([z.number(), z.number()]), `(() => { const input = document.querySelector(${JSON.stringify(selector)}); return [input.selectionStart, input.selectionEnd] })()`),
@@ -83,7 +90,7 @@ const exercise = async (browser: Browser, ui: Session) => {
 
   // Several clips and nothing else: nothing to rename.
   await browser('press', 'Control+a')
-  check('select-all-selected-both-clips', await ui.soon(`document.querySelectorAll('[data-timeline-clip-id][aria-pressed="true"]').length === 2`))
+  check('select-all-selected-both-clips', await ui.soon(`document.querySelectorAll('[data-timeline-clip-id][aria-pressed="true"]').length >= 2`))
   await browser('press', 'Control+r')
   check('several-clips-do-not-prevent-default', !(await ui.lastKeydown())?.defaultPrevented)
   check('several-clips-open-no-input', await ui.count(ui.anyInput) === 0)
@@ -196,6 +203,43 @@ const exercise = async (browser: Browser, ui: Session) => {
   await ui.mouse(clipMenu)
   check('clip-menu-rename-opens-the-input', await ui.focused(ui.clipInput))
   await browser('press', 'Escape')
+
+  // A clip too short to hold its name: the editor still gets room, above the clip, and is the topmost thing under its own centre.
+  await browser('click', ui.clip(ids.blip))
+  check('short-clip-opens-its-input', await rename(ui.clipInput))
+  const shortInput = await ui.box(ui.clipInput)
+  check('short-clip-input-is-readable', shortInput.width >= 60)
+  check('short-clip-input-is-not-clipped', await ui.read(z.boolean(), `(() => { const input = document.querySelector('${ui.clipInput}'); const r = input.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === input })()`))
+  await browser('press', 'Escape')
+
+  // Clicking inside a clip's input places the caret and leaves the selection alone.
+  await browser('click', ui.clip(ids.intro))
+  await browser('press', 'Control+a')
+  const selectedBefore = await ui.count('[data-timeline-clip-id][aria-pressed="true"]')
+  await ui.rightClick(ui.clip(ids.verse))
+  await ui.mouse(await ui.menuRename())
+  check('menu-rename-opens-the-input-with-several-selected', await ui.focused(ui.clipInput))
+  await browser('click', ui.clipInput)
+  check('click-in-the-input-keeps-the-selection', await ui.count('[data-timeline-clip-id][aria-pressed="true"]') === selectedBefore && selectedBefore >= 2)
+  await browser('press', 'Escape')
+
+  // A selected clip scrolled out of the render range is brought back into view before its editor opens.
+  await browser('click', ui.clip(ids.verse))
+  await browser('press', 'Alt+ArrowRight')
+  check('navigation-reveals-the-far-clip', await ui.soon(`!!document.querySelector('${ui.clip(ids.coda)}')`))
+  await ui.scrollTimeline('start')
+  check('far-clip-scrolled-out-of-the-render-range', await ui.absent(ui.clip(ids.coda)))
+  await browser('press', 'Control+r')
+  check('rename-reveals-an-unrendered-clip', await ui.soon(`!!document.querySelector('${ui.clip(ids.coda)}')`))
+  check('rename-opens-the-revealed-clips-input', await ui.focused(ui.clipInput))
+  check('rename-of-an-unrendered-clip-prevents-default', (await ui.lastKeydown())?.defaultPrevented === true)
+
+  // An editor whose clip scrolls away is cancelled, so the clip never comes back with a stale editor.
+  await ui.scrollTimeline('start')
+  check('scrolled-away-clip-closes-its-input', await ui.absent(ui.clipInput) && await ui.absent(ui.clip(ids.coda)))
+  await ui.scrollTimeline('end')
+  check('clip-comes-back-without-an-editor', await ui.soon(`!!document.querySelector('${ui.clip(ids.coda)}')`) && await ui.count(ui.clipInput) === 0)
+  check('scrolled-away-edit-saved-nothing', (await ui.truth()).edgeClips.join() === 'Blip,Coda')
 
   return results
 }

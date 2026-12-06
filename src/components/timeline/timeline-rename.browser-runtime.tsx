@@ -41,6 +41,9 @@ const main = async () => {
   const drums = await repository.createTrack({ name: 'Drums', kind: 'instrument' })
   const intro = await repository.createClip({ trackId: keys.id, startSec: 0.5, duration: 2, name: 'Intro', midi })
   const verse = await repository.createClip({ trackId: keys.id, startSec: 3, duration: 2, name: 'Verse', midi })
+  // Edge clips: one too short to hold a name, and one far outside the first screen.
+  const blip = await repository.createClip({ trackId: drums.id, startSec: 1, duration: 0.04, name: 'Blip', midi })
+  const coda = await repository.createClip({ trackId: keys.id, startSec: 200, duration: 2, name: 'Coda', midi })
   const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
   await commitProjectAction(control, project.id, () => ({ kind: 'locator.add', locator: { id: 'locator-drop', timeSec: 6, name: 'Drop' } }))
 
@@ -66,12 +69,19 @@ const main = async () => {
 
   Object.defineProperty(window, '__renameFixture', {
     value: {
-      ids: { keys: keys.id, drums: drums.id, intro: intro.id, verse: verse.id },
+      ids: { keys: keys.id, drums: drums.id, intro: intro.id, verse: verse.id, blip: blip.id, coda: coda.id },
       keydowns: () => keydowns.map((event) => ({ key: event.key, ctrlKey: event.ctrlKey, defaultPrevented: event.defaultPrevented })),
       truth: async () => {
         const snapshot = await control.snapshotV2()
 
-        return { tracks: [keys.id, drums.id].map((id) => snapshot.tracks.find((track) => track.id === id)?.name ?? ''), clips: snapshot.clips.map((clip) => clip.name).sort(), locators: snapshot.locators.map((locator) => locator.name ?? '') }
+        const namesOf = (ids: string[]) => snapshot.clips.filter((clip) => ids.includes(clip.id)).map((clip) => clip.name).sort()
+
+        return {
+          tracks: [keys.id, drums.id].map((id) => snapshot.tracks.find((track) => track.id === id)?.name ?? ''),
+          clips: namesOf([intro.id, verse.id]),
+          edgeClips: namesOf([blip.id, coda.id]),
+          locators: snapshot.locators.map((locator) => locator.name ?? ''),
+        }
       },
     },
   })

@@ -41,10 +41,11 @@ test('isolates portalled dialogs and preserves arrangement and native keyboard b
     await browser('press', 'Space')
     // Space is transport even with a button focused: the button must not also click.
     expect(JSON.parse(await browser('eval', 'window.keyboardRegression.calls'))).toEqual(['space'])
+    // A rename field owns Space while the timeline's handler is installed.
+    expect(JSON.parse(await browser('eval', 'window.keyboardRegression.renameInputSpace()'))).toEqual({ prevented: false, calls: [] })
     await browser('eval', 'window.keyboardRegression.dispose(); window.keyboardRegression.calls.length = 0; document.querySelector("#arrangement").focus()')
     await browser('press', 'Space')
     expect(JSON.parse(await browser('eval', 'window.keyboardRegression.calls'))).toEqual([])
-    expect(JSON.parse(await browser('eval', 'window.keyboardRegression.renameInputSpace()'))).toEqual({ prevented: false, calls: [] })
     expect(JSON.parse(await browser('eval', 'document.querySelector("#arrangement").dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }))'))).toBe(true)
     expect(JSON.parse(await browser('eval', 'window.keyboardRegression.calls'))).toEqual([])
     console.log(`Keyboard regression artifacts: ${directory}`)

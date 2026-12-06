@@ -203,3 +203,65 @@ test('a refused commit reports the reason and records no history', async () => {
   expect(history).toEqual([])
   expect((await names()).tracks).toEqual(['Keys', 'Drums'])
 })
+
+test('renames submitted before a project switch still commit to their own project, with their own history refs', async () => {
+  const project = async () => {
+    const created = await createLocalProject(`Switch ${crypto.randomUUID()}`)
+    const repository = createLocalTimelineRepository(created.id)
+    const track = await repository.createTrack({ name: 'Keys', kind: 'instrument' })
+    const clip = await repository.createClip({ trackId: track.id, startSec: 0, duration: 2, name: 'Intro', midi })
+    const control = createProjectControlClient({ projectId: created.id, convexClient, convexApi })
+
+    const tracks: Track[] = [
+      { id: track.id, name: 'Keys', volume: 1, kind: 'instrument', clips: [{ id: clip.id, name: 'Intro', startSec: 0, duration: 2, color: 'clip-midi' }] },
+    ]
+
+    return { id: created.id, trackId: track.id, clipId: clip.id, control, tracks }
+  }
+
+  const first = await project()
+  const second = await project()
+  let current = first
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const history: HistoryEntry[] = []
+  let refreshes = 0
+
+  const rename = createRoot(() => createTimelineRename({
+    projectId: () => current.id,
+    // The first project's commits wait behind a slow server.
+    control: () => current === first ? { ...first.control, commitV1: async (...args) => { await gate; return first.control.commitV1(...args) } } : current.control,
+    userId: () => 'user',
+    tracks: () => current.tracks,
+    canEdit: () => true,
+    selectedClipIds: () => new Set(),
+    selectedTrackId: () => '',
+    locators: { setRenamingId: () => undefined },
+    pushHistory: (entry) => { history.push(entry) },
+    notify: () => undefined,
+    refreshLocalTimeline: async () => { refreshes++ },
+  }))
+
+  const track = rename.finish({ kind: 'track', id: first.trackId }, 'Lead')
+  const clip = rename.finish({ kind: 'clip', id: first.clipId }, 'Hook')
+  current = second
+  release()
+
+  expect(await Promise.all([track, clip])).toEqual([true, true])
+
+  const names = async (of: typeof first) => {
+    const snapshot = await of.control.snapshotV2()
+
+    return [snapshot.tracks.find((candidate) => candidate.id === of.trackId)?.name, snapshot.clips.find((candidate) => candidate.id === of.clipId)?.name]
+  }
+
+  expect(await names(first)).toEqual(['Lead', 'Hook'])
+  expect(await names(second)).toEqual(['Keys', 'Intro'])
+
+  expect(history.map((entry) => [entry.projectId, entry.type === 'name-change' ? entry.data.ref : undefined])).toEqual([
+    [first.id, first.trackId],
+    [first.id, first.clipId],
+  ])
+
+  expect(refreshes).toBe(0)
+})

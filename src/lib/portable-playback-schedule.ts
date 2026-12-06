@@ -424,7 +424,14 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       // Raw frames run on through a loop, so the seam's arrangement position is rarely its raw frame. The schedule is
       // compiled in raw frames: its loop is shifted by the difference, and the loop is off for the run when the
       // arrangement position at the seam is at or past the loop's end.
-      const seamArrangement = arrangementFrameAt(playback.positionSegments, seamFrame)
+      const previousArrangement = arrangementFrameAt(playback.positionSegments, seamFrame)
+      const previousBpm = playback.activeSnapshot?.bpm
+      const tempoChanged = previousBpm !== undefined && folded.bpm !== previousBpm
+
+      const seamArrangement = tempoChanged
+        ? Math.round(previousArrangement * previousBpm / folded.bpm)
+        : previousArrangement
+
       const deltaFrames = seamFrame - seamArrangement
       const runLoop = effectiveLoopForStart(folded.transport, seamArrangement, sampleRate)
 

@@ -42,7 +42,10 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
     isRecording: () => overrides.recording ?? false,
     isPlaying: () => overrides.playing ?? false,
     playheadSec: () => playhead,
-    seekPlayhead: (sec) => { playhead = sec },
+    seekPlayhead: (sec) => {
+      calls.push(`seek:${sec}`)
+      playhead = sec
+    },
     refreshLocalTimeline: async () => { calls.push('refresh') },
     reloadAutomation: async () => { calls.push('automation') },
     pushHistory: (entry) => { history.push(entry) },
@@ -64,7 +67,7 @@ test('a local tempo change retimes the project, refreshes the views and records 
   await Promise.all(tracked)
 
   expect((await repository.loadSnapshot()).clips[0]?.startSec).toBeCloseTo(4, 9)
-  expect(calls).toEqual(['refresh', 'automation'])
+  expect(calls).toEqual(['refresh', 'automation', 'seek:8'])
   expect(history).toEqual([{ type: 'tempo-change', projectId: project.id, data: { fromBpm: 120, toBpm: 90 } }])
 })
 
@@ -78,12 +81,13 @@ test('the playhead keeps its beat while stopped', async () => {
 })
 
 test('the playhead of a playing project is left to the transport', async () => {
-  const { tempo, tracked, playhead } = await setup({ playing: true })
+  const { tempo, tracked, playhead, calls } = await setup({ playing: true })
 
   tempo.changeBpm(90)
   await Promise.all(tracked)
 
-  expect(playhead()).toBe(6)
+  expect(playhead()).toBeCloseTo(8, 9)
+  expect(calls).toEqual(['refresh', 'automation', 'seek:8'])
 })
 
 test('a change to the tempo it already has records nothing', async () => {
@@ -102,7 +106,7 @@ test('a cloud tempo change commits the control action once and records one histo
   tempo.changeBpm(90.4)
   await Promise.all(tracked)
 
-  expect(calls).toEqual(['control:project.settings.set'])
+  expect(calls).toEqual(['control:project.settings.set', 'seek:8'])
   expect(history).toEqual([{ type: 'tempo-change', projectId: 'cloud-project', data: { fromBpm: 120, toBpm: 90 } }])
   expect((await control.snapshotV2()).project.tempoBpm).toBe(90)
   expect((await repository.loadSnapshot()).clips[0]?.startSec).toBeCloseTo(4, 9)
@@ -116,7 +120,7 @@ test('back-to-back cloud tempo changes serialize against the latest project revi
   tempo.changeBpm(90)
   await Promise.all(tracked)
 
-  expect(calls).toEqual(['control:project.settings.set'])
+  expect(calls).toEqual(['control:project.settings.set', 'seek:8'])
   expect(calls).not.toContain('notify:Tempo')
   expect(history).toEqual([{ type: 'tempo-change', projectId: 'cloud-project', data: { fromBpm: 120, toBpm: 90 } }])
 })

@@ -47,7 +47,7 @@ import {
 import type { PortablePreparedStretchAsset } from './portable-stretch-preparation'
 import type { PortablePagedStretchAsset } from './portable-stretch-paging'
 import { resolveGraphProcessor } from './mixer/resolve-graph-processor'
-import type { LoopTransport } from './loop-frame-schedule'
+import { originOffsetFrames, type LoopTransport } from './loop-frame-schedule'
 import type {
   PortableAssetRegistryEntry,
   PortableAssetRegistryInput,
@@ -786,17 +786,17 @@ const prepareSources = (
   const identities = new Set<string>()
 
   // Clip projection uses timeline frames; the installed schedule may map that timeline origin to a different raw frame.
-  const frameOffset = input.schedule.timeOrigin.frame
-    - Math.round(input.schedule.timeOrigin.timelineSec * input.sampleRateHz)
+  // Only the positions on the transport move: the PCM cursor is relative to the asset.
+  const frameOffset = originOffsetFrames(input.schedule.timeOrigin, input.sampleRateHz)
 
   const ordered = [...projection.events].map((event) => ({
     ...event,
     startFrame: event.startFrame + frameOffset,
     stopFrame: event.stopFrame + frameOffset,
-    fadeInStartFrame: event.fadeInStartFrame === 0 && event.fadeInEndFrame === 0 ? 0 : event.fadeInStartFrame + frameOffset,
-    fadeInEndFrame: event.fadeInStartFrame === 0 && event.fadeInEndFrame === 0 ? 0 : event.fadeInEndFrame + frameOffset,
-    fadeOutStartFrame: event.fadeOutStartFrame === 0 && event.fadeOutEndFrame === 0 ? 0 : event.fadeOutStartFrame + frameOffset,
-    fadeOutEndFrame: event.fadeOutStartFrame === 0 && event.fadeOutEndFrame === 0 ? 0 : event.fadeOutEndFrame + frameOffset,
+    fadeInStartFrame: event.fadeInStartFrame + frameOffset,
+    fadeInEndFrame: event.fadeInEndFrame + frameOffset,
+    fadeOutStartFrame: event.fadeOutStartFrame + frameOffset,
+    fadeOutEndFrame: event.fadeOutEndFrame + frameOffset,
   })).sort((left, right) => (
     // Source ordering is canonical: timeline start frame, then the
     // project-domain track/clip identity. Source sequences are assigned only

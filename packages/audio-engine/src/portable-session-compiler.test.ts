@@ -823,6 +823,7 @@ test('translates a source window with its fades to a raw origin that is not its 
   const wrapped = compile(72_000)
 
   if (!unshifted.supported || !wrapped.supported) throw new Error(`Expected both windows to compile: ${[...(unshifted.supported ? [] : unshifted.reasons), ...(wrapped.supported ? [] : wrapped.reasons)].join(' ')}`)
+
   const shifted = (source: (typeof unshifted.sources)[number]) => ({
     ...source,
     startFrame: source.startFrame + 48_000,

@@ -24,6 +24,22 @@ export const loopFramesForTransport = (
   return { startFrame, endFrame, lengthFrames: endFrame - startFrame }
 }
 
+// A schedule counts raw frames, which run on through a loop, so its timeline origin can sit at a raw frame other than its
+// own. The offset translates arrangement frames to raw ones.
+export const originOffsetFrames = (timeOrigin: { timelineSec: number; frame: number }, sampleRateHz: number) =>
+  timeOrigin.frame - Math.round(timeOrigin.timelineSec * sampleRateHz)
+
+// A project loop, already validated in arrangement frames, read in raw frames: its start can be negative.
+export const rawLoopFrames = (
+  transport: LoopTransport,
+  sampleRateHz: number,
+  offsetFrames: number,
+): LoopFrames | undefined => {
+  const loop = loopFramesForTransport(transport, sampleRateHz)
+
+  return loop && { ...loop, startFrame: loop.startFrame + offsetFrames, endFrame: loop.endFrame + offsetFrames }
+}
+
 // A locate at/past the loop end starts a linear run, without changing the
 // configured loop. Keep this decision fixed for that run, not each callback.
 export const effectiveLoopForStart = <T extends LoopTransport>(

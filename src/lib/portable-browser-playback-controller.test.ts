@@ -3118,7 +3118,7 @@ test('W-E5-1c an edit after a loop wrap reads each audio pass from the PCM the a
     const refresh = await f.controller.refreshSchedule()
     const refreshed = (f.scheduledSources.at(-1) ?? []).filter((source) => source.startFrame < 1_540_000).map((source) => [source.startFrame, source.sourceOffsetFrame])
     expect({ result, adopted, refresh, refreshed })
-      .toEqual({ result: 'adopted', adopted: [[75_856, 27_856], [96_000, 0]], refresh: 'started', refreshed: [[1_440_000, 0], [1_488_000, 0], [1_536_000, 0]] })
+      .toEqual({ result: 'adopted', adopted: [[75_856, 27_856], [96_000, 0]], refresh: 'started', refreshed: [[1_392_000, 0], [1_440_000, 0], [1_488_000, 0], [1_536_000, 0]] })
   } finally { f.controller.dispose() }
 })
 

@@ -13,7 +13,7 @@ import { compileClipInstrumentExpression, type ExpressionNote, type InstrumentEx
 import type { ArpParams, AutomationEnvelope } from '@daw-browser/shared'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import {
-  loopFramesForTransport, splitLoopScheduleRange, type LoopTransport,
+  originOffsetFrames, rawLoopFrames, splitLoopScheduleRange, type LoopTransport,
 } from '@daw-browser/audio-engine/loop-frame-schedule'
 
 export type PortableFrameScheduleAdapterInput = {
@@ -213,11 +213,11 @@ const compileSinglePortableFrameSchedule = (
 export const compilePortableFrameSchedule = (
   input: PortableFrameScheduleAdapterInput,
 ): PortableFrameSchedule => {
-  const loop = loopFramesForTransport(input.loop ?? {
+  const loop = rawLoopFrames(input.loop ?? {
     loopEnabled: false,
     loopStartSec: 0,
     loopEndSec: 0,
-  }, input.sampleRateHz)
+  }, input.sampleRateHz, originOffsetFrames(input.timeOrigin, input.sampleRateHz))
 
   if (!loop) return compileSinglePortableFrameSchedule(input)
   const startFrame = input.timeOrigin.frame

@@ -795,6 +795,29 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     }
   };
 
+  const loadLocalEnvelopes = async (rid: string) => {
+    try {
+      const rows = await loadLocalAutomationEnvelopes(rid);
+
+      if (options.projectId() !== rid) return;
+      setAutomationEnvelopes(rows);
+      setAutomationDataReady(true);
+      untrack(() => persistedAutomation.syncRemote(rows));
+    } catch {
+      if (options.projectId() !== rid) return;
+      setAutomationEnvelopes([]);
+      setAutomationDataReady(true);
+      untrack(() => persistedAutomation.syncRemote([]));
+    }
+  };
+
+  // A local write that retimed the stored envelopes (a tempo change) hands the controller its new rows.
+  const reloadLocalEnvelopes = async () => {
+    const rid = options.projectId();
+
+    if (rid && isLocalId("project", rid)) await loadLocalEnvelopes(rid);
+  };
+
   createTrackedEffect(() => {
     const rid = options.projectId();
 
@@ -816,17 +839,7 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
 
     if (isLocalId("project", rid)) {
       setAutomationDataReady(false);
-      void loadLocalAutomationEnvelopes(rid).then((rows) => {
-        if (options.projectId() !== rid) return;
-        setAutomationEnvelopes(rows);
-        setAutomationDataReady(true);
-        untrack(() => persistedAutomation.syncRemote(rows));
-      }).catch(() => {
-        if (options.projectId() !== rid) return;
-        setAutomationEnvelopes([]);
-        setAutomationDataReady(true);
-        untrack(() => persistedAutomation.syncRemote([]));
-      });
+      void loadLocalEnvelopes(rid);
 
       return;
     }
@@ -1290,6 +1303,7 @@ export function useTimelineAutomationController(options: TimelineAutomationContr
     envelopesByTargetKey: automationEnvelopesByTargetKey,
     evaluatedValuesByTargetKey,
     applyEnvelope: applyAutomationEnvelopeState,
+    reloadLocalEnvelopes,
     overrideTarget: overrideAutomationTarget,
     reEnable: reEnableAutomation,
     overrideCount: () => overriddenAutomationTargetKeys().size,

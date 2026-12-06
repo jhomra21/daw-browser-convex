@@ -426,6 +426,7 @@ const MidiKeyboardToggle: Component<{ midiKeyboard: TransportControlsProps["midi
 const TransportControls: Component<TransportControlsProps> = (props) => {
   const tempo = useTransportTempoController({
     bpm: () => props.timeline.bpm,
+    commitOnRelease: () => props.timeline.tempoCommitsOnRelease,
     onChangeBpm: (bpm) => props.timeline.onChangeBpm(bpm),
   });
 

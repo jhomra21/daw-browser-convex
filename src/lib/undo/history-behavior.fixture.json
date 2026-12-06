@@ -209,6 +209,13 @@
       "redo",
       "Control client is unavailable for name history."
     ],
+    "tempo-change": [
+      "undo",
+      "ok",
+      "redo",
+      "applyProjectTempo",
+      "ok"
+    ],
     "locator-change": [
       "undo",
       "Control client is unavailable for locator history.",
@@ -280,6 +287,7 @@
     "automation-envelope-change": 2,
     "midi-mapping-change": 2,
     "name-change": 2,
+    "tempo-change": 2,
     "locator-change": 2,
     "track-freeze-change": 2,
     "device-delete": 2,

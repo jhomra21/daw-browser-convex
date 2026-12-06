@@ -1,0 +1,56 @@
+{
+ "name": "feat-tempo-local",
+ "sequence": 205,
+ "createdAt": "2026-12-06T15:25:48.371Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "ba8150c26d2fdb02d6582bf1b53beccce73514f55ca6a9b8863e81cd0044c674",
+   "to": "6a140f9159a06e088c1926f1c721eab5f949a370c7617fc8ffcfeff023f8b59f"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 516,
+   "new": 518
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "287f200e0ab183982a90743166283cba17963336",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "277dcd34b4a0ffab0496bc4059aed725d40ff5010ca8c6e8a7a37f08409525a2",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "277dcd34b4a0ffab0496bc4059aed725d40ff5010ca8c6e8a7a37f08409525a2",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b26-bless/live",
+   "resultSha256": "ff394230c2749b9a79d392bceefe114a5139afe4f851a64226da177dce8f7b67",
+   "seconds": 1706.9437505,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

@@ -4,6 +4,7 @@ type InstalledGlobals = {
   navigator?: object
   localStorage?: object
   HTMLElement?: object
+  HTMLInputElement?: object
   PointerEvent?: object
 }
 

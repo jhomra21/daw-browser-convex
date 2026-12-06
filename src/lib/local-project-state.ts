@@ -62,6 +62,13 @@ export const loadLocalProjectState = async <TValue>(
   return row?.value as TValue | undefined
 }
 
+// For a writer that put state rows itself: readers load again, and one that loaded before the write is told to retry.
+export const noteLocalProjectStateWritten = (projectId: string) => {
+  projectStateRevisions.set(projectId, (projectStateRevisions.get(projectId) ?? 0) + 1)
+  pendingProjectStateLoads.delete(projectId)
+  notifyLocalProjectStateChanged(projectId)
+}
+
 export const saveLocalProjectState = async <TValue>(
   projectId: string,
   key: string,
@@ -73,7 +80,5 @@ export const saveLocalProjectState = async <TValue>(
     value: z.json().parse(value),
     updatedAt: now(),
   })
-  projectStateRevisions.set(projectId, (projectStateRevisions.get(projectId) ?? 0) + 1)
-  pendingProjectStateLoads.delete(projectId)
-  notifyLocalProjectStateChanged(projectId)
+  noteLocalProjectStateWritten(projectId)
 }

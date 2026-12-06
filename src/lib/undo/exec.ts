@@ -32,6 +32,8 @@ import { applyAtomicClipSection } from './section-atomic'
 import { flushSharedOutboxOperation } from '~/lib/shared-outbox'
 import { readQueuedClipDeletionRecoveryIds } from '~/lib/shared-outbox-history'
 import { applyLocatorEntry } from './locator-entry'
+import { applyTempoEntry } from './tempo-entry'
+import type { ProjectTempoChange } from '~/lib/timeline-repository/types'
 import { applyNameEntry } from './name-entry'
 import { applyMidiMappingEntry } from './midi-mapping-entry'
 import { applyTrackBounceCloudEntry, applyTrackFlattenCloudEntry, applyTrackFlattenEntry } from './track-flatten-entry'
@@ -119,6 +121,8 @@ export type Deps = {
     applyTrackSend?: (trackId: Track['id'], send: SendChange) => void
     applyTrackPatch: (trackId: Track['id'], patch: Partial<Pick<Track, 'groupId' | 'outputTargetId' | 'color'>> & { index?: number }) => void
     applyAutomationEnvelope: (envelope: AutomationEnvelope | undefined, targetKey: string) => void
+    // Brings the views, the playhead and the engines up to a project tempo change the repository has already stored.
+    applyProjectTempo?: (change: ProjectTempoChange) => Promise<void> | void
   }
 }
 
@@ -958,6 +962,7 @@ const HISTORY_ENTRIES: HistoryEntryDefinitions = {
   'midi-mapping-change': { apply: applyMidiMappingEntry },
   'locator-change': { apply: applyLocatorEntry },
   'name-change': { apply: applyNameEntry },
+  'tempo-change': { apply: applyTempoEntry },
   'track-flatten': { apply: applyTrackFlattenEntry },
   'track-bounce': { apply: applyTrackFlattenEntry },
   'track-bounce-cloud': { apply: (entry, deps, direction) => applyTrackBounceCloudEntry(entry, deps, direction, { refIndex: buildRefIndex(deps) }) },

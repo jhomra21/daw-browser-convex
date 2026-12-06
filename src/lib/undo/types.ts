@@ -171,6 +171,13 @@ export type LocatorHistoryEntry = {
   data: { before: ProjectLocator | null; after: ProjectLocator | null }
 }
 
+// One project tempo change. A replay retimes the project again from the bpm it records, so the entry needs no row data.
+export type TempoHistoryEntry = {
+  type: 'tempo-change'
+  projectId: string
+  data: { fromBpm: number; toBpm: number }
+}
+
 // One rename of a track or a clip, replayed through project control.
 export type NameHistoryEntry = {
   type: 'name-change'
@@ -480,6 +487,7 @@ export type HistoryEntry =
   | MidiMappingHistoryEntry
   | LocatorHistoryEntry
   | NameHistoryEntry
+  | TempoHistoryEntry
   | TrackFreezeHistoryEntry
   | TrackFlattenHistoryEntry
   | TrackFlattenCloudHistoryEntry

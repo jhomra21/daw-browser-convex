@@ -131,6 +131,7 @@ import { localVstStateOwnerId } from "~/lib/external-plugin-artifacts";
 import TimelineChrome from "./timeline/timeline-chrome";
 import { createTimelineLocators } from "./timeline/create-timeline-locators";
 import { createTimelineRename } from "./timeline/create-timeline-rename";
+import { createTimelineTempo } from "./timeline/create-timeline-tempo";
 import { createProjectControlClient } from "~/lib/project-control-client";
 import AppMessageDialog, {
   type AppMessageDialogState,
@@ -982,6 +983,13 @@ const Timeline: Component<TimelineProps> = (props) => {
     });
   };
 
+  const tempo = createTimelineTempo({
+    projectId, clampBpm, setCloudBpm: setBpm, cloudMoveActive: localProject.cloudMoveActive,
+    isRecording: recordingTargetLock.holdsTempo, isPlaying, playheadSec, seekPlayhead,
+    refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
+    reloadAutomation: automation.reloadLocalEnvelopes, pushHistory, trackEdit, notify,
+  });
+
   historyActions = {
     insertLocalTrack: (track, index) => projection.insertLocalTrack(track, index),
     removeLocalTrack: (trackId) => projection.removeLocalTrack(trackId),
@@ -1022,6 +1030,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       projection.updateLocalTrack(track, index, patch);
     },
     applyAutomationEnvelope: automation.applyEnvelope,
+    applyProjectTempo: (change) => tempo.applyChange(change),
   };
 
   const pendingDeleteTrackClipCount = createMemo(() => {
@@ -1747,10 +1756,6 @@ const Timeline: Component<TimelineProps> = (props) => {
   const canChangeTimeSignature = () => !localProject.cloudMoveActive()
     && (isLocalId("project", projectId()) || currentProjectRole() === "owner");
 
-  const changeBpm = (next: number) => {
-    if (!localProject.cloudMoveActive()) setBpm(clampBpm(next));
-  };
-
   const addAudioTrack = () => addTrack();
   const addReturnTrack = () => addTrack({ channelRole: "return" });
   const addGroupTrack = () => addTrack({ channelRole: "group" });
@@ -2459,7 +2464,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     midiMapMode: { onToggle: midiMapping.map.toggle },
     timeline: {
       bpm: bpm(),
-      onChangeBpm: changeBpm,
+      onChangeBpm: tempo.changeBpm,
+      tempoCommitsOnRelease: isLocalId("project", projectId()),
       timeSignature: timeSignature(),
       timeSignatureEditable: canChangeTimeSignature(),
       onChangeTimeSignature: setTimeSignature,
@@ -2526,7 +2532,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     samples: dashboardSamples.samples,
     refreshSamples: dashboardSamples.refreshSamples,
     bpm,
-    setBpm: changeBpm,
+    setBpm: tempo.changeBpm,
     metronomeEnabled,
     toggleMetronome: () => setMetronomeEnabled((prev) => !prev),
     gridEnabled,

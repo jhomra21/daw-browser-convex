@@ -460,6 +460,9 @@ export function useTimelineHistory(
         applyAutomationEnvelope: (envelope, targetKey) => {
           runVisibleAction(scopeKey, () => sourceActions.applyAutomationEnvelope(envelope, targetKey))
         },
+        applyProjectTempo: (change) => (
+          readCurrentScopeKey() === scopeKey ? sourceActions.applyProjectTempo?.(change) : undefined
+        ),
       }
 
       try {

@@ -25,6 +25,9 @@ export const RECORDING_TARGET_LOCKED_BADGE = 'Recording target locked'
 export const RECORDING_TARGET_FINISHING = 'Finishing recording…'
 export const RECORDING_TARGET_LOCKED_REASON = 'Finish recording to delete this track or change its routing.'
 
+// A take captures the project tempo when it starts (see midi-recording-controller.ts), so the tempo waits for it.
+export const RECORDING_TARGET_TEMPO_LOCKED_REASON = 'Finish recording to change the tempo.'
+
 type RecordingTargetLockState = 'starting' | 'recording' | 'finishing' | 'released'
 
 // What a take is bound to: the target, its group and output chain, and the destinations of its sends.
@@ -119,9 +122,12 @@ export const createRecordingTargetLock = (tracks: Accessor<readonly ClosureTrack
     refuseTransition,
     refuseChange,
     refuseDelete: (trackIds: Iterable<string>) => refuseChange([], trackIds),
-    refuseHistory: (entry: HistoryEntry, direction: 'undo' | 'redo') => (
-      refuseTransition(tracks(), projectTrackStructure(entry, direction, tracks()))
-    ),
+    holdsTempo: () => state() !== 'released',
+    refuseHistory: (entry: HistoryEntry, direction: 'undo' | 'redo') => {
+      if (entry.type === 'tempo-change') return currentState === 'released' ? undefined : RECORDING_TARGET_TEMPO_LOCKED_REASON
+
+      return refuseTransition(tracks(), projectTrackStructure(entry, direction, tracks()))
+    },
   }
 }
 

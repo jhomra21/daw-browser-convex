@@ -536,7 +536,7 @@ export const executeLocalControlRequestInTransactionV1 = (
     afterSnapshot: ControlPlanV1['snapshot']
   }>()
 
-  assertLocalTrackFreezes(context.rows, request.actions)
+  assertLocalTrackFreezes(context.rows, request.actions, context.snapshot.project.tempoBpm)
 
   const fullPlan = planControlRequestV1(context.snapshot, request, recoveryById, {
     trace: {

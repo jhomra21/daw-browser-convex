@@ -2,6 +2,7 @@ import { canonicalJson, hashRecoveryPayloadSyncV1 } from '@daw-browser/control'
 import { isMixerAutomationParameter, type AutomationEnvelope } from '@daw-browser/shared'
 import type { TrackFreeze } from '@daw-browser/timeline-core/track-freeze'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
+import { clipTimebase, secondsToBeats } from '@daw-browser/timeline-core/retempo'
 
 // Sub-microsecond float noise must not change a fingerprint.
 const roundSec = (value: number) => Math.round(value * 1e6) / 1e6
@@ -20,6 +21,7 @@ export type LockedInputsFingerprintInput = {
     // The VST3 processors of the track as persisted (order, bypass, parameter values). Absent for a track with none.
     external?: readonly object[]
   }
+  bpm: number
   automationEnvelopes: readonly AutomationEnvelope[]
   sidechainSources: readonly { sourceTrackId: string; effectInstanceId: string; lockedInputsFingerprint: string }[]
   sampleAssetHashes: Readonly<Record<string, string>>
@@ -45,7 +47,7 @@ export const lockedInputsFingerprint = (input: LockedInputsFingerprintInput): st
       targetKey: envelope.targetKey,
       parameterId: envelope.parameterId,
       enabled: envelope.enabled,
-      points: envelope.points.map((point) => ({ timeSec: roundSec(point.timeSec), value: point.value, interpolation: point.interpolation })),
+      points: envelope.points.map((point) => ({ timeBeats: secondsToBeats(point.timeSec, input.bpm), value: point.value, interpolation: point.interpolation })),
     }))
     .sort(byText((envelope) => envelope.targetKey)),
   sidechainSources: [...input.sidechainSources].sort(byText((source) => `${source.sourceTrackId}:${source.effectInstanceId}`)),
@@ -58,14 +60,16 @@ export const lockedInputsFingerprint = (input: LockedInputsFingerprintInput): st
 export const LOCKED_INPUTS_CHANGED_MESSAGE = 'The track\'s devices changed since this freeze was rendered. Freeze the track again.'
 
 /** Every clip field the frozen windows depend on. Name and colour are cosmetic and left out. */
-export const clipsFingerprint = (clips: readonly Clip[]): string => hashJson(
+export const clipsFingerprint = (clips: readonly Clip[], bpm: number): string => hashJson(
   clips
     .map((clip) => ({
       id: clip.id,
       historyRef: clip.historyRef,
-      startSec: roundSec(clip.startSec),
-      duration: roundSec(clip.duration),
-      leftPadSec: roundOptionalSec(clip.leftPadSec),
+      startBeats: secondsToBeats(clip.startSec, bpm),
+      duration: clipTimebase(clip) === 'beats' ? secondsToBeats(clip.duration, bpm) : roundSec(clip.duration),
+      leftPadBeats: clip.audioWarp?.enabled === true && clip.leftPadSec !== undefined
+        ? secondsToBeats(clip.leftPadSec, bpm)
+        : roundOptionalSec(clip.leftPadSec),
       bufferOffsetSec: roundOptionalSec(clip.bufferOffsetSec),
       sourceAssetKey: clip.sourceAssetKey,
       gain: clip.gain,

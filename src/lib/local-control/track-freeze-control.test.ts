@@ -57,7 +57,7 @@ const setup = async () => {
   await db.put('assets', uploadAssetRow())
 
   const fingerprints = async (trackId: string) => {
-    const value = localControlTrackFreezeFingerprints({ entities: await db.getAll('entities'), assets: await db.getAll('assets') }, trackId, renderedWith)
+    const value = localControlTrackFreezeFingerprints({ entities: await db.getAll('entities'), assets: await db.getAll('assets') }, trackId, renderedWith, 120)
 
     if (!value) throw new Error('Expected the track to exist.')
 

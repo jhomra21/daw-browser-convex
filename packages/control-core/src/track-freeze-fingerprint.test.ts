@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { automationTargetKey, type AutomationEnvelope } from '@daw-browser/shared'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
-import { retempoClip } from '@daw-browser/timeline-core/retempo'
+import { retempoAutomationPoints, retempoClip } from '@daw-browser/timeline-core/retempo'
 import { clipsFingerprint, lockedInputsFingerprint, type LockedInputsFingerprintInput } from './track-freeze-fingerprint'
 
 const envelope = (trackId: string | undefined, parameterId: string, overrides: Partial<AutomationEnvelope> = {}): AutomationEnvelope => {
@@ -24,6 +24,7 @@ const track: Track = { id: 't1', name: 'Synth', volume: 0.8, clips: [], kind: 'i
 
 const base = (): LockedInputsFingerprintInput => ({
   track,
+  bpm: 120,
   devices: {
     instances: [
       { id: 'fx-1', kind: 'reverb', bypassed: false, params: { decay: 2 } },
@@ -104,9 +105,23 @@ describe('lockedInputsFingerprint', () => {
   }
 
   it('ignores sub-microsecond float noise in automation times', () => {
-    const noisy = fingerprint((input) => ({ ...input, automationEnvelopes: [envelope('t1', 'utility.gainDb', { points: [{ id: 'p1', timeSec: 1 + 1e-9, value: 0.5, interpolation: 'linear' }] })] }))
+    const noisy = fingerprint((input) => ({ ...input, automationEnvelopes: [envelope('t1', 'utility.gainDb', { points: [{ id: 'p1', timeSec: 1 + 1e-11, value: 0.5, interpolation: 'linear' }] })] }))
 
     expect(noisy).toBe(lockedInputsFingerprint(base()))
+  })
+
+  it('keeps beat-positioned device automation equal after a tempo rewrite', () => {
+    const original = base()
+    const points = original.automationEnvelopes[0]?.points ?? []
+    const moved = retempoAutomationPoints(points, 120, 90)
+
+    const atOtherTempo = {
+      ...original,
+      bpm: 90,
+      automationEnvelopes: [{ ...original.automationEnvelopes[0]!, points: moved }],
+    }
+
+    expect(lockedInputsFingerprint(atOtherTempo)).toBe(lockedInputsFingerprint(original))
   })
 })
 
@@ -156,5 +171,12 @@ describe('clipsFingerprint', () => {
 
     expect(clipsFingerprint([movedAtTempo], 90)).toBe(clipsFingerprint([original], 120))
     expect(clipsFingerprint([{ ...movedAtTempo, startSec: movedAtTempo.startSec + 0.1 }], 90)).not.toBe(clipsFingerprint([original], 120))
+  })
+
+  it('keeps unwarped audio duration in seconds while its beat-positioned start moves', () => {
+    const original = clip({ bufferOffsetSec: 3 })
+    const movedAtTempo = { ...original, ...retempoClip(original, 120, 90) }
+
+    expect(clipsFingerprint([movedAtTempo], 90)).toBe(clipsFingerprint([original], 120))
   })
 })

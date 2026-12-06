@@ -8,7 +8,6 @@
 // - a frozen track with no devices shows the lock over "No devices on this track" -> one message
 // - a MIDI clip refused on a frozen track only logs a warning                     -> the refusal is shown to the user
 import '~/index.css'
-import { clipsFingerprint } from '@daw-browser/control-core'
 import { render } from '@solidjs/web'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/solid-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
@@ -90,7 +89,7 @@ const run = async () => {
 
       if (!track || !fingerprints) throw new Error('The track was not stored.')
 
-      return { ...freezeOf(trackId, asset.id, renderedBpm, bodySec, tailSec, historyRef), lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track.clips) }
+      return { ...freezeOf(trackId, asset.id, renderedBpm, bodySec, tailSec, historyRef), lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: fingerprints.clipsFingerprint }
     }
 
     const frozenTrack = async (name: string) => {

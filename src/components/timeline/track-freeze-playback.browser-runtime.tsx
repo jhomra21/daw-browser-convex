@@ -48,7 +48,6 @@ import { createLocalExternalProcessorCache, setLocalExternalProcessor } from '~/
 import { createLocalAsset } from '~/lib/local-assets'
 import { createLocalProject, openLocalProjectDb } from '~/lib/local-project-db'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
-import { clipsFingerprint } from '@daw-browser/control-core'
 import { readLocalFrozenTrack, readLocalTrackFingerprints } from '~/lib/freeze/read-local-frozen-tracks'
 import { setLocalTrackFreeze } from '~/lib/freeze/local-track-freeze-store'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
@@ -113,7 +112,7 @@ const headerPhase = async (results: Record<string, boolean>, data: Record<string
 
     if (!fingerprints || !current) throw new Error('The track was not stored.')
 
-    await setLocalTrackFreeze(project.id, { ...freezeOf(track.id, assetKey, bpm, bodySec, tailSec, clip.historyRef), lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(current.clips) })
+    await setLocalTrackFreeze(project.id, { ...freezeOf(track.id, assetKey, bpm, bodySec, tailSec, clip.historyRef), lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: fingerprints.clipsFingerprint })
 
     return track
   }

@@ -90,7 +90,7 @@ const seedFrozenSampler = async () => {
 
   if (!track || !fingerprints) throw new Error('The seeded track has no fingerprints.')
 
-  const freeze: TrackFreeze = { ...seeded.freeze, lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track.clips), renderedBpm: 120 }
+  const freeze: TrackFreeze = { ...seeded.freeze, lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track.clips, 120), renderedBpm: 120 }
   await setLocalTrackFreeze(projectId, freeze)
 
   return { ...seeded, sample, freeze }
@@ -174,7 +174,7 @@ const seedFrozenVst3 = async () => {
   if (!track) throw new Error('The seeded track is missing.')
   const vst3 = await readLocalTrackVst3(projectId, keys.id)
   const fingerprints = await readLocalTrackFreezeFingerprints(projectId, track, vst3)
-  const freeze: TrackFreeze = { ...seeded.freeze, vst3, lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track.clips) }
+  const freeze: TrackFreeze = { ...seeded.freeze, vst3, lockedInputsFingerprint: fingerprints.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track.clips, 120) }
   await setLocalTrackFreeze(projectId, freeze)
 
   return { ...seeded, freeze, processor }
@@ -206,6 +206,6 @@ test('a missing file wins over stale, and a new record clears stale and edited',
   // Refreeze: the record of the new render carries the fingerprints of what the track is now.
   await clearLocalTrackFreeze(projectId, keys.id)
   const fresh = await readLocalTrackFingerprints(projectId, keys.id)
-  await setLocalTrackFreeze(projectId, { ...freeze, lockedInputsFingerprint: fresh!.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track!.clips) })
+  await setLocalTrackFreeze(projectId, { ...freeze, lockedInputsFingerprint: fresh!.lockedInputsFingerprint, clipsFingerprintAtFreeze: clipsFingerprint(track!.clips, 120) })
   expect(await statusOf(projectId, keys.id, 120, 'after refreeze')).toMatchObject({ state: 'frozen', edited: false })
 })

@@ -226,6 +226,7 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
           mapMode.active() && !props.disabled && "ring-1 ring-cyan-400/70 data-[midi-map-selected]:ring-2 data-[midi-map-selected]:ring-cyan-300",
         )}
         data-midi-map-selected={mapMode.anchor() === slider ? "" : undefined}
+        data-typed-value-draft={typedValue.draft() === null ? undefined : ""}
         ref={(el) => (slider = el)}
         title={props.title}
         aria-label={props.ariaLabel}

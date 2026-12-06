@@ -36,9 +36,19 @@ const isMenuKeyboardTarget = (target: EventTarget | null) => (
   && target.closest('[role="menu"], [role="menubar"]') !== null
 )
 
+// A range slider is a pointer control, not a text field. It owns keys only while its typed-value draft is open.
+const isPointerControlKeyboardTarget = (target: EventTarget | null) => (
+  target instanceof Element
+  && target.matches('input[type="range"]:not([data-typed-value-draft])')
+)
+
+const isTextFieldKeyboardTarget = (target: EventTarget | null) => (
+  isEditableKeyboardTarget(target) && !isPointerControlKeyboardTarget(target)
+)
+
 // Who owns a keyboard event's composed path: a text field, an overlay, or (null) the timeline.
 export const keyboardTargetOwner = (path: readonly EventTarget[]): "editable" | "overlay" | null => {
-  if (path.some(isEditableKeyboardTarget)) return "editable"
+  if (path.some(isTextFieldKeyboardTarget)) return "editable"
 
   if (path.some(isDialogKeyboardTarget) || path.some(isMenuKeyboardTarget)) return "overlay"
 

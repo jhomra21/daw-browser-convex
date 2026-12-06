@@ -26,7 +26,11 @@ const mount = (commitOnRelease: boolean, updateBpm = true) => {
   const controller = createRoot(() => useTransportTempoController({
     bpm: () => bpm,
     commitOnRelease: () => commitOnRelease,
-    onChangeBpm: (next) => { commits.push(next); if (updateBpm) bpm = next },
+    onChangeBpm: (next) => {
+      commits.push(next)
+
+      if (updateBpm) bpm = next
+    },
   }))
 
   flush()
@@ -72,7 +76,9 @@ test('a typed value commits once, on Enter', () => {
   flush()
   controller.commitTempo()
   controller.setTempoEditing(false)
+
   if (controller.tempoEditing()) controller.commitTempo()
+
   controller.setTempoEditing(false)
 
   expect(commits).toEqual([96])
@@ -82,10 +88,14 @@ test('Escape cancels a typed value and blur does not commit', () => {
   const { controller, commits } = mount(true)
   controller.setTempoEditing(true)
   controller.setTempoDraft('96')
+  flush()
   controller.setTempoDraft('120')
   controller.setTempoEditing(false)
+
   if (controller.tempoEditing()) controller.commitTempo()
+
   controller.setTempoEditing(false)
+  flush()
 
   expect(commits).toEqual([])
   expect(controller.tempoDraft()).toBe('120')
@@ -95,7 +105,10 @@ test('a typed value commits once on blur', () => {
   const { controller, commits } = mount(true)
   controller.setTempoEditing(true)
   controller.setTempoDraft('96')
+  flush()
+
   if (controller.tempoEditing()) controller.commitTempo()
+
   controller.setTempoEditing(false)
 
   expect(commits).toEqual([96])

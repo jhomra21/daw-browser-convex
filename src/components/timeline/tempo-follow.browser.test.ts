@@ -49,11 +49,13 @@ const exercise = async (browser: Browser) => {
   await browser('press', 'Control+z')
   const restored = await bpmIs(120)
   const undone = await read()
+  await browser('press', 'Control+z')
+  const secondUndo = await read()
 
-  return { changed, restored, before, after, undone }
+  return { changed, restored, before, after, undone, secondUndo }
 }
 
-const verify = (before: Truth, after: Truth, undone: Truth) => {
+const verify = (before: Truth, after: Truth, undone: Truth, secondUndo: Truth) => {
   const results: Record<string, boolean> = {}
   const check = (name: string, ok: boolean) => { results[name] = ok }
   const beatsOf = (truth: Truth, id: string, key: 'startSec' | 'duration' | 'leftPadSec') => beats(truth.clips[id]?.[key] ?? Number.NaN, truth.bpm)
@@ -74,6 +76,7 @@ const verify = (before: Truth, after: Truth, undone: Truth) => {
   check('loop-brace-keeps-its-beats', near(beats(after.loop.startSec, after.bpm), beats(before.loop.startSec, before.bpm)) && near(beats(after.loop.endSec, after.bpm), beats(before.loop.endSec, before.bpm)))
   check('loop-enabled-stays', after.loop.enabled === before.loop.enabled)
   check('undo-restores-the-exact-rows', JSON.stringify(undone) === JSON.stringify(before))
+  check('second-undo-does-not-change-the-tempo', secondUndo.bpm === undone.bpm)
 
   return results
 }
@@ -88,14 +91,14 @@ test('typing a tempo keeps every beat position of a local project and one Ctrl+Z
     viewport: { width: 1400, height: 1000 },
     interact: async (browser) => {
       captured = await exercise(browser)
-      Object.assign(outcome, { 'tempo-field-changes-the-project-tempo': captured.changed, 'undo-restores-the-tempo': captured.restored }, verify(captured.before, captured.after, captured.undone))
+      Object.assign(outcome, { 'tempo-field-changes-the-project-tempo': captured.changed, 'undo-restores-the-tempo': captured.restored }, verify(captured.before, captured.after, captured.undone, captured.secondUndo))
       await browser('eval', `window.__browserFixtureResults = ${JSON.stringify(outcome)}`)
     },
   })
 
   if (captured) {
     await mkdir(new URL('./', ARTIFACT), { recursive: true })
-    await writeFile(ARTIFACT, JSON.stringify({ change: '120 to 90 BPM through the tempo field, then Ctrl+Z', results: outcome, before: captured.before, after: captured.after, undone: captured.undone }, null, 2) + '\n')
+    await writeFile(ARTIFACT, JSON.stringify({ change: '120 to 90 BPM through the tempo field, then Ctrl+Z', results: outcome, before: captured.before, after: captured.after, undone: captured.undone, secondUndo: captured.secondUndo }, null, 2) + '\n')
   }
 
   expect(Object.entries(outcome).filter(([, ok]) => !ok).map(([name]) => name)).toEqual([])

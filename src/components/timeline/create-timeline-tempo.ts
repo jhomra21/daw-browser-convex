@@ -30,6 +30,8 @@ type Options = {
 
 // A tempo change keeps every beat position in place and records one history entry.
 export const createTimelineTempo = (options: Options) => {
+  let cloudWriteQueue: Promise<void> = Promise.resolve()
+
   // The views, the playhead and the automation engine take the new seconds once the repository has stored them.
   // A playing transport restates the tempo itself, so only a stopped playhead moves with its beat.
   const applyChange = async ({ fromBpm, toBpm }: ProjectTempoChange) => {
@@ -79,7 +81,8 @@ export const createTimelineTempo = (options: Options) => {
         return
       }
 
-      void options.trackEdit(applyCloudWrite(projectId, bpm))
+      cloudWriteQueue = cloudWriteQueue.then(() => applyCloudWrite(projectId, bpm))
+      void options.trackEdit(cloudWriteQueue)
 
       return
     }

@@ -55,6 +55,7 @@ const setup = async (mode: 'hold' | 'fail') => {
     cloudLocators: () => undefined,
     canEdit: () => true,
     pushHistory: (entry) => { pushed.push(entry) },
+    trackEdit: (edit) => edit,
     playheadSec: () => 0,
     endSec: () => 20,
     locate: () => undefined,

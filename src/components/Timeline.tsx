@@ -546,7 +546,7 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   let historyActions: TimelineHistoryActions | undefined = undefined;
 
-  const { pushHistory, handleUndo, handleRedo, canUndo, canRedo } = useTimelineHistory({
+  const { pushHistory, trackEdit, handleUndo, handleRedo, canUndo, canRedo } = useTimelineHistory({
     acceptance,
     projectId,
     userId,
@@ -1070,7 +1070,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   };
 
   const effectCommit = createTimelineEffectCommit({ projectId, tracks: renderTracks, pushHistory });
-  const deleteDevice = createTimelineDeviceDelete({ projectId, userId, tracks: renderTracks, convexClient, convexApi, pushHistory, notify });
+  const deleteDevice = createTimelineDeviceDelete({ projectId, userId, tracks: renderTracks, convexClient, convexApi, pushHistory, trackEdit, notify });
 
   let scrollRef: HTMLDivElement | undefined;
   let fileInputRef: HTMLInputElement | undefined;
@@ -1768,6 +1768,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     cloudLocators: () => fullView.data?.locators,
     canEdit: canCreateTrack,
     pushHistory,
+    trackEdit,
     playheadSec,
     endSec: () => timelineContentEndSec(renderTracks()),
     locate: locatePlayhead,
@@ -1784,6 +1785,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     selectedTrackId: selection.selectedTrackId,
     locators: locators.ruler,
     pushHistory,
+    trackEdit,
     notify,
     refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
   });

@@ -12,6 +12,7 @@ import {
   type NamedTimelineTarget,
   type TimelineRenameTarget,
 } from '~/lib/timeline-rename'
+import type { TrackEdit } from '~/hooks/useTimelineHistory'
 import { buildNameHistoryEntry } from '~/lib/undo/builders'
 import { getClipHistoryRef, getTrackHistoryRef } from '~/lib/undo/refs'
 import type { HistoryEntry } from '~/lib/undo/types'
@@ -30,6 +31,7 @@ type Options = {
   focusedLocatorId?: Accessor<string | undefined>
   locators: Pick<LocatorRulerModel, 'setRenamingId'>
   pushHistory: (entry: HistoryEntry) => void
+  trackEdit: TrackEdit
   notify: (title: string, message: string) => void
   // A local project's timeline is rebuilt from its stored rows after a committed edit.
   refreshLocalTimeline: () => Promise<void>
@@ -133,7 +135,7 @@ export const createTimelineRename = (options: Options) => {
 
     if (name === undefined) return Promise.resolve(false)
     const submission = { projectId: options.projectId(), control: options.control(), ref: historyRefOf(target) }
-    const edit = queue.then(() => save(target, name, submission))
+    const edit = options.trackEdit(queue.then(() => save(target, name, submission)))
     queue = edit
 
     return edit

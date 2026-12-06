@@ -43,6 +43,7 @@ const results: Record<string, boolean> = {}
 const nameButton = (name: string) => [...document.querySelectorAll<HTMLElement>('[data-track-name]')].find((candidate) => candidate.textContent === name)
 const devices = () => [...document.querySelectorAll<HTMLElement>('[data-effect-kind="reverb"]')]
 const device = () => devices()[0]
+const instrument = () => document.querySelector<HTMLElement>('[data-instrument-device]')
 const clip = () => document.querySelector<HTMLElement>('[data-timeline-clip="1"]')
 const trackDialog = () => [...document.querySelectorAll('[role="dialog"]')].some((dialog) => dialog.textContent?.includes('Delete this track?'))
 
@@ -61,6 +62,8 @@ const press = (target: Element | null, init: KeyboardEventInit) => (target ?? do
 const pressOnFocus = (init: KeyboardEventInit) => press(document.activeElement, init)
 const title = () => device()?.querySelector('[data-effect-shell-header] > div span')
 const knobOf = () => device()?.querySelector<HTMLElement>('[role="slider"]')
+const instrumentKnob = () => instrument()?.querySelector<HTMLElement>('[role="slider"]')
+const pressUndo = () => press(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true })
 
 const main = async () => {
   const project = await createLocalProject(`Device delete key ${crypto.randomUUID()}`)
@@ -102,6 +105,26 @@ const main = async () => {
   await eventually(() => device() !== null)
 
   await eventually(() => devices().length === 3)
+
+  // Delete and Backspace after clicking an instrument knob remove the instrument, not the track.
+  const synthKnob = instrumentKnob()
+  pointerDown(synthKnob)
+  pointerUp(synthKnob)
+  await sleep(500)
+  pressOnFocus({ key: 'Delete', code: 'Delete' })
+  results['instrument-knob-delete-removes-instrument'] = await eventually(() => instrument() === null)
+  results['instrument-knob-delete-keeps-track'] = nameButton('Keys') !== undefined && !trackDialog()
+  pressUndo()
+  await eventually(() => instrument() !== null)
+
+  const restoredSynthKnob = instrumentKnob()
+  pointerDown(restoredSynthKnob)
+  pointerUp(restoredSynthKnob)
+  await sleep(500)
+  pressOnFocus({ key: 'Backspace', code: 'Backspace' })
+  results['instrument-knob-backspace-removes-instrument'] = await eventually(() => instrument() === null)
+  pressUndo()
+  await eventually(() => instrument() !== null)
 
   // Delete on a focused knob and in a text field belongs to that control.
   knobOf()?.focus()

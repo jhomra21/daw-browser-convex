@@ -138,6 +138,14 @@ const main = async () => {
   field.remove()
   results['instrument-stays-when-typing'] = instrument() !== null && !trackDialog()
 
+  // Delete from a clicked instrument knob has the same history behavior as Delete from its title.
+  const clickedKnob = knobOf()
+  pointerDown(clickedKnob)
+  await sleep(500)
+  pressOnFocus({ key: 'Delete', code: 'Delete' })
+  results['instrument-knob-delete-removes-the-instrument'] = await eventually(() => instrument() === null)
+  results['instrument-knob-undo-restores-the-instrument'] = await pressUntil(pressUndo, () => instrument() !== null && effectIds().join() === original.join())
+
   // Selected by its title, Delete removes the instrument, not the track, and undo and redo follow.
   pointerDown(instrumentTitle())
   pressOnFocus({ key: 'Delete', code: 'Delete' })

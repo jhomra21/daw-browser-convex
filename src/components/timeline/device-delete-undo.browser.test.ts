@@ -6,5 +6,5 @@ test('Delete and Delete device remove an effect or the instrument, and Undo and 
   const { results } = await runServedBrowserFixture(new URL('./device-delete-undo.browser-runtime.tsx', import.meta.url), { styled: true, viewport: { width: 1280, height: 900 } })
 
   expect(Object.entries(results).filter(([, passed]) => !passed).map(([name]) => name)).toEqual([])
-  expect(Object.keys(results)).toHaveLength(15)
+  expect(Object.keys(results)).toHaveLength(16)
 }, 240_000)

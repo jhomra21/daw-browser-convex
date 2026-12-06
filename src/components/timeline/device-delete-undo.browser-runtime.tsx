@@ -130,7 +130,7 @@ const main = async () => {
   results['instrument-stays-on-a-focused-knob'] = instrument() !== null && !trackDialog()
 
   const field = document.createElement('input')
-  document.body.append(field)
+  instrument()?.append(field)
   pointerDown(instrumentTitle())
   field.focus()
   press(field, { key: 'Backspace', code: 'Backspace' })
@@ -145,6 +145,13 @@ const main = async () => {
   pressOnFocus({ key: 'Delete', code: 'Delete' })
   results['instrument-knob-delete-removes-the-instrument'] = await eventually(() => instrument() === null)
   results['instrument-knob-undo-restores-the-instrument'] = await pressUntil(pressUndo, () => instrument() !== null && effectIds().join() === original.join())
+
+  const backspaceKnob = knobOf()
+  pointerDown(backspaceKnob)
+  await sleep(500)
+  pressOnFocus({ key: 'Backspace', code: 'Backspace' })
+  results['instrument-knob-backspace-removes-the-instrument'] = await eventually(() => instrument() === null)
+  await pressUntil(pressUndo, () => instrument() !== null && effectIds().join() === original.join())
 
   // Selected by its title, Delete removes the instrument, not the track, and undo and redo follow.
   pointerDown(instrumentTitle())

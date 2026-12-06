@@ -22,6 +22,7 @@ import {
   controlHistoryEntrySchemaV1,
   controlHistoryQuerySchemaV1,
   controlHistoryResultSchemaV1,
+  controlRecoveriesResultSchemaV1,
   controlRequestDigestV1,
   controlErrorSchemaV1,
   controlLimitsV1,
@@ -394,6 +395,46 @@ test('validates bounded strict control history contracts', () => {
     continueCursor: '_end_cursor',
     isDone: true,
   })).toThrow()
+})
+
+test('V1 reply readers skip unknown recovery kinds without weakening request validation', () => {
+  const knownRecovery = {
+    actionIndex: 0,
+    id: 'recovery-1',
+    kind: 'track.delete',
+    expiresAt: 600,
+  }
+  const futureRecovery = { ...knownRecovery, id: 'recovery-future', kind: 'future.kind' }
+  const historyEntry = {
+    id: 'commit-1',
+    projectId: 'project-1',
+    actorSubject: 'user-1',
+    actorRole: 'editor',
+    idempotencyKey: 'history-key',
+    requestDigest: '0'.repeat(64),
+    priorRevision: 1,
+    revision: 2,
+    applied: true,
+    createdAt: 1,
+    recoveries: [futureRecovery, knownRecovery],
+  }
+  const history = controlHistoryResultSchemaV1.parse({
+    entries: [historyEntry, { ...historyEntry, id: 'commit-2', recoveries: [knownRecovery] }],
+    continueCursor: '_end_cursor',
+    isDone: true,
+  })
+
+  expect(history.entries).toHaveLength(2)
+  expect(history.entries[0]?.recoveries).toEqual([knownRecovery])
+  expect(history.entries[1]?.recoveries).toEqual([knownRecovery])
+
+  expect(controlRecoveriesResultSchemaV1.parse({
+    entries: [futureRecovery, knownRecovery],
+    continueCursor: '_end_cursor',
+    isDone: true,
+  }).entries).toEqual([knownRecovery])
+
+  expect(() => parseControlCommitRequestV1(commit([{ kind: 'future.action' }]))).toThrow()
 })
 
 test('accepts opaque project IDs and rejects URL-interpretable project IDs everywhere', () => {

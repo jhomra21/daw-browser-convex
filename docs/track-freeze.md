@@ -1,6 +1,6 @@
 # Track Freeze
 
-**Last updated: 2026-12-03**
+**Last updated: 2026-12-06**
 
 Freeze turns a track's instrument and effects into audio, so the track plays a file instead of running its devices. It follows Ableton Live 11 and 12: Freeze, Unfreeze, Flatten (Live 11) and Bounce Track in Place (Live 12). It works the same in local and cloud projects. VST3 tracks can be frozen only in the desktop app on a local project.
 
@@ -71,7 +71,7 @@ Frozen audio is stretch-warped like a warped clip in Live. A frozen clip has war
 - A tempo change does **not** make a freeze stale. The header shows "Frozen · N BPM", the tempo it was frozen at.
 - Outside 0.75x to 1.33x of the freeze tempo the stretch loses quality, and the tooltip says so. Freeze again at the project tempo.
 - A time-signature change has no effect.
-- **Clip timing follows its timebase.** MIDI and warped clips, plus automation, move in seconds to keep their beat positions when the project tempo changes. Unwarped audio keeps its duration in seconds while its start follows its beat. A frozen file is never rewritten; its clips stretch at the project tempo relative to the recorded tempo.
+- **Clip timing follows its timebase.** MIDI and warped clips keep their beat positions and scale their length when the project tempo changes. Unwarped audio keeps its length in seconds while its start follows its beat. Automation, the loop and locators move with the beat. A frozen file is never rewritten; its clips stretch at the project tempo relative to the recorded tempo.
 - **The tail rings on at a slower tempo.** An unwarped audio clip can span its window at the freeze tempo but end before the file body at a slower one (it reads `duration x ratio` of the file). It still gets its tail: the tail clip starts at the clip's end and reads the rendered tail from the file's body end, stretched like the body, with the short seam fades. The unplayed rest of the body (`duration x (1 - ratio)` of the file) is skipped, as live notes stop at the clip end while the release and reverb ring on. A clip trimmed shorter than its window gets no tail at any tempo. The freeze render test reports the frozen export against the unfrozen one at 108 BPM without asserting a null.
 - **Flatten at one tempo.** Flatten writes the clips as they play at the project tempo of that moment and keeps stretch on with the freeze tempo as the source. A tail flattened at one tempo keeps that length if you change the tempo later, so it is not sample-identical to the frozen track at the new tempo. The Flatten test reports this difference without asserting it.
 - **Pre-warm.** Stretching takes about 11 s per audio minute. The app prepares the stretch of every frozen track in the background when the tempo, a freeze or a clip placement changes. If you press Play before it finishes, Play waits for it. Ordinary warped clips are not pre-warmed.

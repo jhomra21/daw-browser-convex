@@ -227,10 +227,19 @@ test('renames submitted before a project switch still commit to their own projec
   const history: HistoryEntry[] = []
   let refreshes = 0
 
+  // The first project's commits wait behind a slow server.
+  const slowControl: ProjectControlClient = {
+    ...first.control,
+    commitV1: async (...args) => {
+      await gate
+
+      return first.control.commitV1(...args)
+    },
+  }
+
   const rename = createRoot(() => createTimelineRename({
     projectId: () => current.id,
-    // The first project's commits wait behind a slow server.
-    control: () => current === first ? { ...first.control, commitV1: async (...args) => { await gate; return first.control.commitV1(...args) } } : current.control,
+    control: () => current === first ? slowControl : current.control,
     userId: () => 'user',
     tracks: () => current.tracks,
     canEdit: () => true,

@@ -21,6 +21,8 @@ import { editProject } from "./projectRows";
 import { automationPointValidator } from "./validators";
 import { guardFrozenDeviceAutomation } from "./trackFreezeGuards";
 import { fail } from "./errors";
+import { retempoAutomationPoints } from "@daw-browser/timeline-core/retempo";
+import { tempoToConvertTo } from "./tempoBasis";
 
 type InstrumentEffectRow = {
   type: string;
@@ -270,6 +272,7 @@ export const serverSetEnvelope = mutation({
     enabled: v.boolean(),
     points: v.array(automationPointValidator),
     updatedAt: v.number(),
+    basisTempoBpm: v.optional(v.number()),
   },
   handler: async (ctx, input) => {
     const userId = await requireAuthenticatedUserId(ctx);
@@ -279,7 +282,14 @@ export const serverSetEnvelope = mutation({
       ? await resolveAutomationTrackId(ctx, input.projectId, input.trackId)
       : undefined;
 
-    const result = await editProject(ctx, input.projectId, () => setAutomationEnvelopeRow(ctx, { ...input, trackId }));
+    const basisTempoBpm = input.basisTempoBpm;
+    const targetTempoBpm = await tempoToConvertTo(ctx, input.projectId, basisTempoBpm);
+
+    const points = targetTempoBpm !== undefined && basisTempoBpm !== undefined
+      ? retempoAutomationPoints(input.points, basisTempoBpm, targetTempoBpm)
+      : input.points;
+
+    const result = await editProject(ctx, input.projectId, () => setAutomationEnvelopeRow(ctx, { ...input, trackId, points }));
 
     return result.envelopeId;
   },

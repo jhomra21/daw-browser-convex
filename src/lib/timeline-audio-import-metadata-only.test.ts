@@ -67,6 +67,7 @@ test('creates a local audio clip from persisted metadata without an AudioBuffer'
       project: {
         projectId: () => project.id,
         userId: () => undefined,
+        bpm: () => 120,
         tracks: () => [track],
         isActiveProjectTrack: () => true,
       },
@@ -173,7 +174,7 @@ test('C0F a local import during native playback is decoded, staged and installed
     await f.playback.handlePlay(untrack(tracks)); await f.frame()
 
     const transaction = createAudioImportTransaction({
-      project: { projectId: () => project.id, userId: () => undefined, tracks: () => [target], isActiveProjectTrack: () => true },
+      project: { projectId: () => project.id, userId: () => undefined, bpm: () => 120, tracks: () => [target], isActiveProjectTrack: () => true },
       clips: {
         buffers: {
           writer: { storeBuffer: () => undefined, storeBuffers: () => undefined, removeBuffer: () => undefined },

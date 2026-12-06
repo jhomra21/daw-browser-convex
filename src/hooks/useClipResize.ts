@@ -545,6 +545,7 @@ export function useClipResize(options: ClipResizeOptions): ClipResizeHandlers {
             clipId: clip.id,
             startSec: clip.startSec,
             duration: clip.duration,
+            basisTempoBpm: options.bpm(),
             leftPadSec: clip.leftPadSec ?? 0,
             bufferOffsetSec: clip.bufferOffsetSec ?? 0,
             midiOffsetBeats: clip.midiOffsetBeats ?? 0,

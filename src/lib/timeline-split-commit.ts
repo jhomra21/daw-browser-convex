@@ -39,6 +39,7 @@ const timingOf = (clip: SplitTiming): SplitTiming => ({
 type SplitCommitInput = {
   projectId: string
   userId: string | undefined
+  basisTempoBpm?: number
   plan: readonly PlannedClipSplit[]
   insertLocalClip: (trackId: Track['id'], clip: RuntimeClip) => void
   removeLocalClips: (clipIds: Iterable<string>) => void
@@ -60,7 +61,7 @@ const createLocalSplit = async (input: SplitCommitInput, items: BatchClipCreateI
     audioBufferCache: input.audioBufferCache,
   })
 
-  const writes = createTimelineClipWriteAdapter({ projectId: input.projectId, userId: input.userId })
+  const writes = createTimelineClipWriteAdapter({ projectId: input.projectId, userId: input.userId, basisTempoBpm: input.basisTempoBpm })
 
   const restoreTiming = async (planned: PlannedClipSplit) => {
     if (!await writes.updateClipTiming({ clipId: planned.clip.id, ...timingOf(planned.clip) })) throw new Error('A trim could not be put back.')
@@ -110,6 +111,7 @@ const createCloudSplit = async (input: SplitCommitInput, items: BatchClipCreateI
     return await createProjectedClips({
       projectId: input.projectId,
       items,
+      basisTempoBpm: input.basisTempoBpm,
       createMany: async (creates, operationId) => {
         let offset = 0
 
@@ -119,7 +121,7 @@ const createCloudSplit = async (input: SplitCommitInput, items: BatchClipCreateI
           const timing = normalizeClipTimingPatch(timingOf(planned.left))
 
           return {
-            timing: { clipId: planned.clip.id, ...timing, fades: planned.left.fades ? normalizeClipFades(planned.left.fades, timing.duration) : undefined },
+            timing: { clipId: planned.clip.id, ...timing, basisTempoBpm: input.basisTempoBpm, fades: planned.left.fades ? normalizeClipFades(planned.left.fades, timing.duration) : undefined },
             expected: { startSec: planned.clip.startSec, duration: planned.clip.duration },
             creates: halves,
           }

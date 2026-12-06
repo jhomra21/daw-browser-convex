@@ -116,6 +116,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
   const persistence = createClipDragPersistence({
     projectId,
     userId,
+    bpm: options.bpm,
     convexClient,
     convexApi,
     insertLocalTrack,
@@ -623,6 +624,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
         const created = await commitDuplicatedClipDrag({
           projectId: rid,
           userId: createUserId,
+          basisTempoBpm: options.bpm(),
           items: plan,
           baseTracks: base,
           addedTrackId,

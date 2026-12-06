@@ -1594,6 +1594,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     removeLocalClips: projection.removeLocalClips,
     selection,
     playheadSec,
+    bpm,
     uploadToR2: clipBuffers.uploadToR2,
     audioBufferCache: clipBuffers.writer,
     projectId,

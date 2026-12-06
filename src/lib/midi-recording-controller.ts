@@ -255,6 +255,7 @@ export const createMidiTrackRecordingController = (
           clipId: take.clipId,
           startSec: take.startSec,
           duration: checkpoint.duration,
+          basisTempoBpm: take.bpm,
           midi: checkpoint.midi,
           operationId: crypto.randomUUID(),
         },
@@ -296,7 +297,7 @@ export const createMidiTrackRecordingController = (
       } else {
         const result = await publishSharedTimelineOperation(take.projectId, {
           kind: 'clips.create',
-          payload: { trackId: track.id, ...clip, clipKind: 'midi', operationId: crypto.randomUUID() },
+          payload: { trackId: track.id, ...clip, basisTempoBpm: take.bpm, clipKind: 'midi', operationId: crypto.randomUUID() },
         })
 
         clipId = isJsonString(result) ? result : null
@@ -586,6 +587,7 @@ export const createMidiTrackRecordingController = (
 
     options.pauseTransport()
     const startSec = Math.max(0, options.playheadSec())
+    const basisTempoBpm = options.bpm()
     const initialMidi: MidiClip = { wave: 'sine', notes: [] }
     let clipId: string | null = null
     let startedTake: ActiveTake | null = null
@@ -604,7 +606,7 @@ export const createMidiTrackRecordingController = (
           payload: {
             trackId: track.id, startSec, duration: 0.001, name: 'MIDI Recording',
             color: trackColorForClip(track.color) ?? 'clip-midi', midi: initialMidi,
-            clipKind: 'midi', operationId: crypto.randomUUID(),
+            basisTempoBpm, clipKind: 'midi', operationId: crypto.randomUUID(),
           },
         })
 
@@ -635,7 +637,7 @@ export const createMidiTrackRecordingController = (
       const session = createMidiRecordingSession(startSec)
 
       const take: ActiveTake = {
-        projectId, userId, local, track, clipId, startSec, bpm: options.bpm(), session,
+        projectId, userId, local, track, clipId, startSec, bpm: basisTempoBpm, session,
         checkpoints: null,
         eventVersion: 0,
         sourceIds: new Set(), historyPushed: false,

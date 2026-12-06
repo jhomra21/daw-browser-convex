@@ -123,6 +123,7 @@ export const createInsertMidiClipAction = (options: InsertMidiClipOptions) => as
   const created = await createProjectedClips({
     projectId,
     items,
+    basisTempoBpm: options.timeline.bpm(),
     createMany: async (payloads, operationId) => {
       const result = await publishSharedTimelineOperation(
         projectId,

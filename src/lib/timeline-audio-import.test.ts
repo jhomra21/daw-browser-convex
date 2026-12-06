@@ -84,6 +84,7 @@ test('host audio import persists bytes and the canonical local asset identity', 
       project: {
         projectId: () => project.id,
         userId: () => undefined,
+        bpm: () => 120,
         tracks: () => [track],
         isActiveProjectTrack: () => true,
       },
@@ -170,6 +171,7 @@ test('rethrows an aborted cloud upload instead of converting it to a failed impo
       project: {
         projectId: () => 'cloud-project',
         userId: () => 'user-1',
+        bpm: () => 120,
         tracks: () => [track],
         isActiveProjectTrack: () => true,
       },

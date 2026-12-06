@@ -196,6 +196,38 @@ test("device row mutations stamp rows and advance the project once per edit", as
   expect(await projectRevision(t, projectId)).toBe(7);
 });
 
+test("retimes queued automation points from their basis tempo", async () => {
+  const t = newTest();
+  const projectId = "phase-3b1-tempo-basis";
+  await createProject(t, projectId);
+  const trackId = await seedTrack(t, projectId);
+
+  await t.run(async (ctx) => {
+    const project = await ctx.db.query("projects").withIndex("by_room", (q) => q.eq("projectId", projectId)).unique();
+
+    if (!project) throw new Error("Expected project.");
+    await ctx.db.patch(project._id, { tempoBpm: 90 });
+  });
+
+  await t.withIdentity({ subject: owner }).mutation(api.automation.serverSetEnvelope, {
+    projectId,
+    targetKind: "track",
+    trackId: String(trackId),
+    parameterId: "volume",
+    enabled: true,
+    points: [{ id: "point-1", timeSec: 4, value: 0.5, interpolation: "linear" }],
+    updatedAt: 1,
+    basisTempoBpm: 120,
+  });
+
+  const envelope = await t.run(async (ctx) => await ctx.db
+    .query("automationEnvelopes")
+    .withIndex("by_project_target_key", (q) => q.eq("projectId", projectId))
+    .unique());
+
+  expect(envelope?.points).toEqual([{ id: "point-1", timeSec: 4 * 120 / 90, value: 0.5, interpolation: "linear" }]);
+});
+
 test("device setters consolidate canonical, legacy, and duplicate device rows", async () => {
   const t = newTest();
   const projectId = "phase-3b1-device-duplicates";

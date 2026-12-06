@@ -21,6 +21,7 @@ type SelectionController = {
 type DuplicateCommitInput = {
   projectId: string;
   userId?: string;
+  basisTempoBpm?: number;
   items: BatchClipCreateItem[];
   baseTracks: Track[];
   addedTrackId: Track["id"] | null;
@@ -82,6 +83,7 @@ const createProjectedCloudClips = async (input: DuplicateCommitInput) => {
   return await createProjectedClips({
     projectId: input.projectId,
     items: input.items,
+    basisTempoBpm: input.basisTempoBpm,
     createMany: input.createManyCloudClips,
     insertLocalClip: input.insertLocalClip,
     audioBufferCache: input.audioBufferCache,

@@ -30,6 +30,7 @@ type UploadedAudioClipInput = {
   trackId: TrackId
   trackRef?: string
   startSec: number
+  basisTempoBpm?: number
   file: File
   decoded?: AudioBuffer
   durationSec?: number
@@ -169,12 +170,15 @@ export async function createUploadedAudioClip(input: UploadedAudioClipInput): Pr
 
   const operationId = crypto.randomUUID()
 
-  const queuedClipPayload = buildQueuedAudioClipCreatePayload({
-    projectId: input.projectId,
-    trackId: input.trackId,
-    clip,
-    operationId,
-  })
+  const queuedClipPayload = {
+    ...buildQueuedAudioClipCreatePayload({
+      projectId: input.projectId,
+      trackId: input.trackId,
+      clip,
+      operationId,
+    }),
+    basisTempoBpm: input.basisTempoBpm,
+  }
 
   const upload = await uploadClipSampleUrl({
     projectId: input.projectId,
@@ -345,6 +349,7 @@ export async function createLocalAudioClip(input: LocalAudioClipInput): Promise<
 async function createManyClips(input: {
   projectId: string
   items: readonly BatchClipCreateItem[]
+  basisTempoBpm?: number
   createMany: (items: ReturnType<typeof buildClipCreatePayload>[], operationId: string) => Promise<Array<string | null>>
   audioBufferCache?: ClipBufferWriter
   grantClipWrites?: (clipIds: Iterable<string>, scope?: OptimisticGrantScope | null) => void
@@ -357,11 +362,14 @@ async function createManyClips(input: {
   const operationId = crypto.randomUUID()
   const items = input.items.map(sanitizeNewClipCreateItem)
 
-  const payloadItems = items.map((item) => buildClipCreatePayload({
-    projectId: input.projectId,
-    trackId: item.trackId,
-    clip: item.clip,
-    freezeSourceClipKey: item.freezeSourceClipKey,
+  const payloadItems = items.map((item) => ({
+    ...buildClipCreatePayload({
+      projectId: input.projectId,
+      trackId: item.trackId,
+      clip: item.clip,
+      freezeSourceClipKey: item.freezeSourceClipKey,
+    }),
+    basisTempoBpm: input.basisTempoBpm,
   }))
 
   const clipIds = await input.createMany(payloadItems, operationId)
@@ -392,6 +400,7 @@ async function createManyClips(input: {
 export async function createProjectedClips(input: {
   projectId: string
   items: readonly BatchClipCreateItem[]
+  basisTempoBpm?: number
   createMany: (items: ReturnType<typeof buildClipCreatePayload>[], operationId: string) => Promise<Array<string | null>>
   insertLocalClip: (trackId: TrackId, clip: RuntimeClip) => void
   audioBufferCache: ClipBufferWriter

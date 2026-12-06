@@ -355,8 +355,11 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     const created = await createProjectedClips({
       projectId: rid,
       items: pending,
+      basisTempoBpm: bpm(),
       createMany: async (items, operationId) => {
-        const result = await publishSharedTimelineOperation(rid, buildSharedClipCreateManyOperation({ items }, operationId))
+        const result = await publishSharedTimelineOperation(rid, buildSharedClipCreateManyOperation({
+          items,
+        }, operationId))
 
         return Array.isArray(result) ? result.map((item) => isString(item) ? item : null) : []
       },
@@ -410,6 +413,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     const split = await commitTimelineSplit({
       projectId: rid,
       userId: userId(),
+      basisTempoBpm: bpm(),
       plan,
       insertLocalClip,
       removeLocalClips,
@@ -467,6 +471,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
     const consolidated = await commitTimelineConsolidate({
       projectId: rid,
       userId: uid,
+      basisTempoBpm: bpm(),
       tracks: tracks(),
       plan,
       insertLocalClip,
@@ -607,8 +612,11 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
       const cloud = await createProjectedClips({
         projectId: rid,
         items: pending,
+        basisTempoBpm: bpm(),
         createMany: async (items, operationId) => {
-          const result = await publishSharedTimelineOperation(rid, buildSharedClipCreateManyOperation({ items }, operationId))
+          const result = await publishSharedTimelineOperation(rid, buildSharedClipCreateManyOperation({
+            items,
+          }, operationId))
 
           return Array.isArray(result) ? result.map((item) => isString(item) ? item : null) : []
         },
@@ -638,7 +646,7 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
       })
     }
 
-    const automationWriter = createTimelineAutomationWriteAdapter({ projectId: rid, userId: uid })
+    const automationWriter = createTimelineAutomationWriteAdapter({ projectId: rid, userId: uid, basisTempoBpm: bpm() })
     const envelopesByTargetKey = new Map(automationEnvelopes().map((envelope) => [envelope.targetKey, envelope]))
     const updatedAt = Date.now()
 

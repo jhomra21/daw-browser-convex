@@ -24,7 +24,7 @@
    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts": "551caf24fefa2b5c697faff9c3b37053c095364366d68cc26c24254628d9fac3",
    "tools/acceptance/ae-08-processor-state-fuzz-host.ts": "13e168d8424d5167a9b4b00d272b15826ad1a33417478ff3d28dab6c8c7f7f56",
    "src/components/timeline/create-timeline-effect-commit.ts": "d484104548d68392c418cb02098eebbfc0880cb18e65d3cee92fd57a557beef9",
-   "src/components/Timeline.tsx": "9508aef59a6533da4d5abf0b7d6072b8871315908a2c191c73ac5f23c72cf16b",
+   "src/components/Timeline.tsx": "d3645e4e06dea938a14849cebaa2d4b346dfe3174c63afa242e0e41370b24b0f",
    "src/components/Timeline.test.ts": "696ee6ade05492ec5cec9eb6c1912466501c73199ae8049c331393d431d3aa1d",
    "src/lib/desktop/native-playback-lifecycle.browser.test.ts": "aff5e382921482627095d4b01441a044fec4168a2303c2590a2403cbc77edfe8",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-runner.ts": "b235c55943deae01731def5a9b36e02ea01d2d30b0b751ed59b1ba88ee9f7fe8",
@@ -74,8 +74,8 @@
    "tools/acceptance/ae-08-phase-5-fixture.ts": "3bb316603a5bca5824b9a772ab29d9525cc28feb062a80e8e959efd1c8aa463a",
    "tools/acceptance/ae-08-live-graph.ts": "28172913dc52c18bde74ee68164ab799354987738dd7a1e0f1202d698065c0c9",
    "tools/performance/30-track/native-spool-wav.test.ts": "c45c841717be1dc771e1bc7327706b29357aabbc0b7c299536c24ac88becdabf",
-   "src/lib/timeline-audio-import.ts": "dd7f77d2d936121551b125a6543b65eaa90de3b39717230c90a7e9e754e454ad",
-   "src/lib/timeline-audio-import-metadata-only.test.ts": "6dbde94e5ca069dd0b1c253321a4542a98af58e3df001bd0c8d214a99be6206f",
+   "src/lib/timeline-audio-import.ts": "1c6558101cd683671a2a036e195be1f54f43f9dad6c66dc654b97cc505d907d6",
+   "src/lib/timeline-audio-import-metadata-only.test.ts": "063ece77788ad92c4ae991bbff0e33bd2b2d6bbd5f4a7f374ebf47af515c6cef",
    "src/hooks/useTimelineProjectionState.test.ts": "700be6070236c02864cb1d4a357ec0dbea7f1885b68d4a6b0396d0010e67bc62",
    "tools/acceptance/b5c-playback-witness-support.ts": "b6896c716bb3800c39150904935d8f7ec8853f3e56f099c2774ed569c36a76a1"
   }

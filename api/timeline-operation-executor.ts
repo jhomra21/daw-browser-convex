@@ -196,6 +196,7 @@ export const executeTimelineOperation = async (
           startSec: move.startSec,
           toTrackId: move.trackId,
         })),
+        basisTempoBpm: operation.payload.basisTempoBpm,
       })
     case 'clips.setTiming':
       return await context.convex.mutation(convexApi.clips.serverSetTiming, operation.payload)
@@ -454,6 +455,7 @@ export const executeTimelineOperation = async (
         enabled: operation.payload.enabled,
         points: operation.payload.points,
         updatedAt: operation.payload.updatedAt,
+        basisTempoBpm: operation.payload.basisTempoBpm,
       })
     case 'automation.deleteEnvelope':
       return await context.convex.mutation(convexApi.automation.serverDeleteEnvelope, {

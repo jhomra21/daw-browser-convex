@@ -10,6 +10,7 @@ import { z } from 'zod'
 type ClipWriteContext = {
   projectId: string
   userId: string | undefined
+  basisTempoBpm?: number
 }
 
 const toSharedClipFades = (fades: ClipFades) => ({
@@ -89,7 +90,7 @@ const signedOutClipWrites = {
 }
 
 // Cloud writes are durable shared-outbox operations, replayed until the server accepts them.
-const createCloudClipWrites = (projectId: string, userId: string) => {
+const createCloudClipWrites = (projectId: string, userId: string, basisTempoBpm: number | undefined) => {
   const publishApplied = async (operation: Parameters<typeof publishDurableSharedTimelineOperation>[0]['operation']) => {
     const result = z.json().parse(await publishDurableSharedTimelineOperation({
       projectId,
@@ -143,7 +144,7 @@ const createCloudClipWrites = (projectId: string, userId: string) => {
 
       return { removedIds, recoveryIdsByClipId, recoveryOperationId: published.recoveryOperationId }
     },
-    moveClips: (moves: MoveClipInput[]) => publishApplied({ kind: 'clips.moveMany', payload: { moves } }),
+    moveClips: (moves: MoveClipInput[]) => publishApplied({ kind: 'clips.moveMany', payload: { moves, basisTempoBpm } }),
     setAudioWarp: (clipId: string, audioWarp: AudioWarp) => publishApplied({ kind: 'clips.setAudioWarp', payload: { clipId, audioWarp } }),
     setGain: (clipId: string, gain: number) => publishApplied({ kind: 'clips.setGain', payload: { clipId, gain } }),
     setFades: (clipId: string, fades: ClipFades) => publishApplied({ kind: 'clips.setFades', payload: { clipId, fades: toSharedClipFades(fades) } }),
@@ -151,13 +152,13 @@ const createCloudClipWrites = (projectId: string, userId: string) => {
       const timing = { clipId: input.clipId, ...normalizeClipTimingPatch(input) }
       const fades = input.fades ? normalizeClipFades(input.fades, input.duration) : undefined
 
-      if (input.audioWarp === undefined) return publishApplied({ kind: 'clips.setTiming', payload: { ...timing, fades } })
+      if (input.audioWarp === undefined) return publishApplied({ kind: 'clips.setTiming', payload: { ...timing, basisTempoBpm, fades } })
 
       const audioWarp = normalizeAudioWarp(input.audioWarp)
 
       return publishApplied({
         kind: 'clips.setTimingAndAudioWarp',
-        payload: { ...timing, audioWarp: audioWarp ? audioWarp : undefined, fades },
+        payload: { ...timing, basisTempoBpm, audioWarp: audioWarp ? audioWarp : undefined, fades },
       })
     },
   } satisfies ClipWrites
@@ -168,7 +169,7 @@ const createCloudClipWrites = (projectId: string, userId: string) => {
 export const createTimelineClipWriteAdapter = (context: ClipWriteContext) => {
   const writes: ClipWrites = isLocalId('project', context.projectId)
     ? createLocalClipWrites(context.projectId)
-    : context.userId ? createCloudClipWrites(context.projectId, context.userId) : signedOutClipWrites
+    : context.userId ? createCloudClipWrites(context.projectId, context.userId, context.basisTempoBpm) : signedOutClipWrites
 
   return {
     deleteClips: async (clipIds: string[]) => clipIds.length === 0 ? emptyDeletion() : await writes.deleteClips(clipIds),

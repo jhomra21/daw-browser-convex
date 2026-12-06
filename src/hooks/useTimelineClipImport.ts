@@ -249,6 +249,7 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
     project: {
       projectId,
       userId,
+      bpm,
       tracks,
       isActiveProjectTrack,
     },

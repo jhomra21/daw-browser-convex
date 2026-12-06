@@ -33,6 +33,7 @@ type ConvexApiType = typeof convexApi
 type ImportProjectContext = {
   projectId: () => string | undefined
   userId: () => string | undefined
+  bpm: () => number
   tracks: () => Track[]
   isActiveProjectTrack: (projectId: string, trackId: TrackId) => boolean
 }
@@ -113,7 +114,12 @@ export function createAudioImportTransaction(context: AudioImportTransactionCont
     const userId = context.project.userId()
 
     if (!projectId || !userId) return null
-    const operation = buildSharedClipCreateOperation(buildClipCreatePayload({ projectId, trackId, clip }))
+
+    const operation = buildSharedClipCreateOperation({
+      ...buildClipCreatePayload({ projectId, trackId, clip }),
+      basisTempoBpm: context.project.bpm(),
+    })
+
     const result = await publishDurableSharedTimelineOperation({ projectId, userId, operation, throwQueued: true })
 
     return isJsonString(result) ? result : null
@@ -336,6 +342,7 @@ export function createAudioImportTransaction(context: AudioImportTransactionCont
         trackId: input.track.id,
         trackRef: trackRefFor(input.track.id),
         startSec: input.startSec,
+        basisTempoBpm: context.project.bpm(),
         file: input.file,
         decoded: input.decoded,
         durationSec: sourceMetadata.durationSec,

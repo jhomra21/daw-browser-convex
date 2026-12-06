@@ -83,6 +83,7 @@ export type SharedClipTimingPayload = {
   clipId: string
   startSec: number
   duration: number
+  basisTempoBpm?: number
   leftPadSec?: number
   bufferOffsetSec?: number
   midiOffsetBeats?: number
@@ -118,6 +119,7 @@ export type SharedTimelineClipCreatePayload = {
   trackId: string
   startSec: number
   duration: number
+  basisTempoBpm?: number
   name?: string
   sampleUrl?: string
   assetKey?: string
@@ -167,19 +169,19 @@ export type SharedTimelineOperation =
   | { kind: 'clips.create'; payload: SharedTimelineClipCreatePayload }
   | { kind: 'clips.createMany'; payload: { items: SharedTimelineClipCreatePayload[]; operationId?: string } }
   | { kind: 'clips.removeMany'; payload: { clipIds: string[]; operationId: string } }
-  | { kind: 'clips.moveMany'; payload: { moves: MoveClipInput[] } }
+  | { kind: 'clips.moveMany'; payload: { moves: MoveClipInput[]; basisTempoBpm?: number } }
   | { kind: 'clips.setTiming'; payload: SharedClipTimingPayload }
   // Every right half of a split and the trim of the clip it was cut from, applied as one all-or-nothing write.
   | { kind: 'clips.split'; payload: { splits: SharedClipSplitPayload[]; operationId: string } }
   // The merged clips are created and their source clips deleted as one all-or-nothing write.
   | { kind: 'clips.consolidate'; payload: { consolidations: SharedClipConsolidatePayload[]; operationId: string } }
-  | { kind: 'clips.setTimingAndAudioWarp'; payload: { clipId: string; startSec: number; duration: number; leftPadSec?: number; bufferOffsetSec?: number; midiOffsetBeats?: number; audioWarp?: AudioWarpPayload; fades?: SharedClipFades } }
+  | { kind: 'clips.setTimingAndAudioWarp'; payload: { clipId: string; startSec: number; duration: number; basisTempoBpm?: number; leftPadSec?: number; bufferOffsetSec?: number; midiOffsetBeats?: number; audioWarp?: AudioWarpPayload; fades?: SharedClipFades } }
   | { kind: 'clips.setAudioWarp'; payload: { clipId: string; audioWarp: AudioWarpPayload } }
   | { kind: 'clips.setGain'; payload: { clipId: string; gain: number } }
   | { kind: 'clips.setFades'; payload: { clipId: string; fades: SharedClipFades } }
   | { kind: 'clips.setColor'; payload: { clipId: string; color: string } }
   | { kind: 'clips.setMidi'; payload: { clipId: string; midi: MidiClip; operationId: string } }
-  | { kind: 'clips.setMidiAndTiming'; payload: { clipId: string; startSec: number; duration: number; midi: MidiClip; operationId: string } }
+  | { kind: 'clips.setMidiAndTiming'; payload: { clipId: string; startSec: number; duration: number; basisTempoBpm?: number; midi: MidiClip; operationId: string } }
   | { kind: 'tracks.setRouting'; payload: { trackId: string; routing: TrackRouting } }
   | { kind: 'sidechains.setRoute'; payload: { projectId: string; sourceTrackId: string; targetTrackId: string; effectInstanceId: string } }
   | { kind: 'sidechains.removeRoute'; payload: { projectId: string; targetTrackId: string; effectInstanceId: string } }
@@ -258,7 +260,7 @@ export type SharedTimelineOperation =
   | { kind: 'effects.setMasterSpectralParams'; payload: { params: SpectralParamsEnvelope; instanceId: string; paramsVersion?: number } }
   | { kind: 'effects.setMasterReverbParams'; payload: { params: SharedReverbParams; instanceId: string; paramsVersion?: number } }
   | { kind: 'effects.reorderMasterAudioChain'; payload: { order: AudioEffectOrderItem[] } }
-  | { kind: 'automation.setEnvelope'; payload: { targetKind: 'track' | 'master'; trackId?: string; effectInstanceId?: string; parameterId: string; enabled: boolean; points: AutomationPoint[]; updatedAt: number } }
+  | { kind: 'automation.setEnvelope'; payload: { targetKind: 'track' | 'master'; trackId?: string; effectInstanceId?: string; parameterId: string; enabled: boolean; points: AutomationPoint[]; updatedAt: number; basisTempoBpm?: number } }
   | { kind: 'automation.deleteEnvelope'; payload: { targetKind: 'track' | 'master'; trackId?: string; effectInstanceId?: string; parameterId: string } }
 
 export type SharedTimelineOperationKind = SharedTimelineOperation['kind']
@@ -446,6 +448,7 @@ export const readSharedTimelineClipCreatePayload = (
     trackId: value.trackId,
     startSec: value.startSec,
     duration: value.duration,
+    basisTempoBpm: readOptionalNumber(value.basisTempoBpm),
     name: readOptionalString(value.name),
     sampleUrl: readOptionalString(value.sampleUrl),
     assetKey: readOptionalString(value.assetKey),
@@ -818,7 +821,7 @@ const parseClipRemoveMany = (payload: JsonObject): SharedTimelineOperation | nul
 const parseClipMoveMany = (payload: JsonObject): SharedTimelineOperation | null => {
   const moves = readMoves(payload.moves)
 
-  return moves.length > 0 ? { kind: 'clips.moveMany', payload: { moves } } : null
+  return moves.length > 0 ? { kind: 'clips.moveMany', payload: { moves, basisTempoBpm: readOptionalNumber(payload.basisTempoBpm) } } : null
 }
 
 const readClipTimingPayload = (payload: JsonObject) => {
@@ -830,6 +833,7 @@ const readClipTimingPayload = (payload: JsonObject) => {
 
   return {
     clipId: payload.clipId,
+    basisTempoBpm: readOptionalNumber(payload.basisTempoBpm),
     ...normalizeClipTimingPatch({
       startSec: payload.startSec,
       duration: payload.duration,
@@ -1038,6 +1042,7 @@ const parseClipMidiAndTiming = (payload: JsonObject): SharedTimelineOperation | 
         clipId: payload.clipId,
         startSec: payload.startSec,
         duration: payload.duration,
+        basisTempoBpm: readOptionalNumber(payload.basisTempoBpm),
         midi: normalizeMidiClip(payload.midi),
         operationId: payload.operationId,
       },
@@ -1705,6 +1710,7 @@ const parseAutomationSetEnvelope = (payload: JsonObject): SharedTimelineOperatio
       enabled: payload.enabled,
       points,
       updatedAt: payload.updatedAt,
+      basisTempoBpm: readOptionalNumber(payload.basisTempoBpm),
     },
   } : null
 }

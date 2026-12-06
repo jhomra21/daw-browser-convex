@@ -90,4 +90,15 @@ const key = (slider: HTMLInputElement | null, type: 'keydown' | 'keyup', keyName
     && document.activeElement === control.slider
 }
 
+{
+  const control = mount()
+  control.slider?.focus()
+  key(control.slider, 'keydown', '2')
+  flush()
+  results['typed-volume-draft-marks-the-slider'] = control.slider?.hasAttribute('data-typed-value-draft') === true
+  key(control.slider, 'keydown', 'Escape')
+  flush()
+  results['typed-volume-draft-clears-the-marker'] = control.slider?.hasAttribute('data-typed-value-draft') === false
+}
+
 Object.defineProperty(window, '__browserFixtureResults', { value: results })

@@ -46,9 +46,15 @@ const modalChildren = document.createElement('div')
 
 modalChildren.append(modalButton, input, host)
 
+const rangeSlider = document.createElement('input')
+
+rangeSlider.type = 'range'
+
+rangeSlider.id = 'range-slider'
+
 const root = document.createElement('div')
 
-document.body.append(arrangement, button, root)
+document.body.append(arrangement, button, rangeSlider, root)
 
 const dispose = render(() => {
   useTimelineKeyboard({
@@ -159,6 +165,13 @@ const scenarios = () => {
   results.endPlayhead = playheadSec === 12
   check('backspace', arrangement, { key: 'Backspace' }, ['delete'])
   check('duplicate', arrangement, { key: 'd', ctrlKey: true }, ['duplicate'])
+  check('range-slider-undo', rangeSlider, { key: 'z', ctrlKey: true }, ['undo'])
+  check('range-slider-space', rangeSlider, { key: ' ', code: 'Space' }, ['space'])
+  check('range-slider-arrow-keeps-arrangement', rangeSlider, { key: 'ArrowLeft' }, [])
+  rangeSlider.setAttribute('data-typed-value-draft', '')
+  check('range-slider-draft-backspace-is-not-delete', rangeSlider, { key: 'Backspace' }, [])
+  check('range-slider-draft-space-is-typed', rangeSlider, { key: ' ', code: 'Space' }, [])
+  rangeSlider.removeAttribute('data-typed-value-draft')
   check('select-all', arrangement, { key: 'a', ctrlKey: true }, ['select-all'])
   check('transport', arrangement, { key: ' ', code: 'Space' }, ['space'])
   check('follow-shortcut', arrangement, { key: 'F', altKey: true, shiftKey: true }, ['follow'])

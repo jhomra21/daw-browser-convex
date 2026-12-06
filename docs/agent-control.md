@@ -122,6 +122,8 @@ track.color.cascade
 track.ungroup
 ```
 
+When `project.settings.set` changes `tempoBpm`, it also moves clips, automation points, the loop brace, and locators to preserve their beat positions. Unwarped audio keeps its duration in seconds while its start follows the beat; this is an intentional V1 mutation semantic change, and oversized rewrites are refused by the planner cap.
+
 ### Mixer
 
 ```text

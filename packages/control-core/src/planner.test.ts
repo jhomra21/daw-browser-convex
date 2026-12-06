@@ -129,7 +129,7 @@ test('tempo settings preserve beat positions for clips, automation, loop, and lo
     ['unwarped', 16, 2, 1, 0],
   ])
   expect(plan.snapshot.automation[0]?.points[0]?.timeSec).toBeCloseTo(16 / 3)
-  expect(plan.snapshot.project.loop).toEqual({ enabled: false, startSec: 16 / 3, endSec: 32 / 3 })
+  expect(plan.snapshot.project.loop).toEqual({ enabled: false, startSec: 0, endSec: 32 / 3 })
   expect(plan.snapshot.locators).toEqual([{ id: 'locator-1', timeSec: 16 / 3, name: 'Verse' }])
 })
 

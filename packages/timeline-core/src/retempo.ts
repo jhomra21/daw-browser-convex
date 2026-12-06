@@ -23,7 +23,7 @@ export const clipTimebase = (clip: Pick<Clip, 'midi' | 'audioWarp'>): ClipTimeba
 )
 
 export const retempoClip = (
-  clip: Clip,
+  clip: Pick<Clip, 'startSec' | 'duration' | 'leftPadSec' | 'audioWarp' | 'midi' | 'fades'>,
   oldBpm: number,
   newBpm: number,
 ): RetempoClipPatch => {

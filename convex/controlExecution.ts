@@ -196,9 +196,55 @@ export async function executeControlPlanV1(
       case "project.rename":
         result = await setProjectNameRow(ctx, input.projectId, action.name)
         break
-      case "project.settings.set":
+      case "project.settings.set": {
         result = await setProjectTimelineSettingsRow(ctx, input.projectId, action)
+
+        if (entry.tempoChange) {
+          for (const moved of entry.tempoChange.clips) {
+            const clipId = requiredId(ctx, "clips", moved.id)
+            const current = await ctx.db.get(clipId)
+
+            if (!current || current.projectId !== input.projectId) fail("not-found", "Tempo change clip was not found.")
+            await ctx.db.patch(clipId, {
+              startSec: moved.startSec,
+              duration: moved.duration,
+              leftPadSec: moved.leftPadSec,
+            })
+          }
+
+          const automationRows = await ctx.db.query("automationEnvelopes")
+            .withIndex("by_project", (query: any) => query.eq("projectId", input.projectId))
+            .collect()
+
+          for (const moved of entry.tempoChange.automation) {
+            const targetKind = "master" in moved.target ? "master" : "track"
+            const trackId = "trackId" in moved.target ? requiredId(ctx, "tracks", moved.target.trackId) : undefined
+            const current = automationRows.find((row: any) => (
+              row.targetKind === targetKind
+              && String(row.trackId ?? "") === String(trackId ?? "")
+              && row.effectInstanceId === moved.effectInstanceId
+              && row.parameterId === moved.parameterId
+            ))
+
+            if (!current) fail("not-found", "Tempo change automation was not found.")
+            await ctx.db.patch(current._id, { points: moved.points, updatedAt: Date.now() })
+          }
+
+          if (entry.tempoChange.locators.length > 0) {
+            const locatorRows = await ctx.db.query("locators")
+              .withIndex("by_project", (query: any) => query.eq("projectId", input.projectId))
+              .collect()
+            for (const moved of entry.tempoChange.locators) {
+              const locator = locatorRows.find((row: any) => row.locatorId === moved.id)
+
+              if (!locator) fail("not-found", "Tempo change locator was not found.")
+              await ctx.db.patch(locator._id, { timeSec: moved.timeSec })
+            }
+          }
+        }
+
         break
+      }
       case "track.create": {
         const created = await createTrackRow(ctx, edit, {
           projectId: input.projectId,

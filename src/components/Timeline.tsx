@@ -313,6 +313,25 @@ const Timeline: Component<TimelineProps> = (props) => {
     },
   });
 
+  const cloudTempoSnapshotWaiters = new Set<{ bpm: number; resolve: (ready: boolean) => void }>();
+  createEffect(() => bpm(), (currentBpm) => {
+    for (const waiter of cloudTempoSnapshotWaiters) {
+      if (waiter.bpm !== currentBpm) continue;
+      cloudTempoSnapshotWaiters.delete(waiter);
+      waiter.resolve(true);
+    }
+  });
+  onCleanup(() => {
+    for (const waiter of cloudTempoSnapshotWaiters) waiter.resolve(false);
+    cloudTempoSnapshotWaiters.clear();
+  });
+
+  const waitForCloudTempoSnapshot = (targetBpm: number) => {
+    if (bpm() === targetBpm) return Promise.resolve(true);
+
+    return new Promise<boolean>((resolve) => cloudTempoSnapshotWaiters.add({ bpm: targetBpm, resolve }));
+  };
+
   const identity = useTimelineIdentity({
     projectId,
     serverData: () => fullView.data,
@@ -990,7 +1009,7 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   const tempo = createTimelineTempo({
     projectId, clampBpm, control: projectControl, canChangeCloudTempo: canChangeTimeSignature, cloudMoveActive: localProject.cloudMoveActive,
-    isRecording: recordingTargetLock.holdsTempo, isPlaying, playheadSec, seekPlayhead,
+    isRecording: recordingTargetLock.holdsTempo, isPlaying, playheadSec, seekPlayhead, waitForCloudTempoSnapshot,
     refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     reloadAutomation: automation.reloadLocalEnvelopes, pushHistory, trackEdit, notify,
   });

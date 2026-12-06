@@ -10,6 +10,7 @@ import Timeline from '~/components/Timeline'
 import { AppPreferencesProvider } from '~/context/app-preferences'
 import { MidiAccessProvider } from '~/context/midi-access'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
+import { createLocalAsset } from '~/lib/local-assets'
 import { convexApi, convexClient } from '~/lib/convex'
 import { loadLocalAutomationEnvelopes, setLocalAutomationEnvelope } from '~/lib/local-automation'
 import { createLocalProject } from '~/lib/local-project-db'
@@ -30,12 +31,35 @@ const eventually = async (check: () => boolean) => {
   return false
 }
 
+const wavFile = () => {
+  const sampleRate = 48_000
+  const durationSec = 6
+  const frames = sampleRate * durationSec
+  const bytes = new DataView(new ArrayBuffer(44 + frames * 2))
+  const text = (offset: number, value: string) => [...value].forEach((character, index) => bytes.setUint8(offset + index, character.charCodeAt(0)))
+
+  text(0, 'RIFF'); bytes.setUint32(4, 36 + frames * 2, true); text(8, 'WAVEfmt ')
+  bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true)
+  bytes.setUint32(24, sampleRate, true); bytes.setUint32(28, sampleRate * 2, true); bytes.setUint16(32, 2, true); bytes.setUint16(34, 16, true)
+  text(36, 'data'); bytes.setUint32(40, frames * 2, true)
+
+  for (let index = 0; index < frames; index += 1) bytes.setInt16(44 + index * 2, Math.round(0.3 * 32767 * Math.sin(2 * Math.PI * 220 * index / sampleRate)), true)
+
+  return { file: new File([bytes.buffer], 'tempo-follow.wav', { type: 'audio/wav' }), sampleRate, durationSec }
+}
+
 const main = async () => {
+  const audioContext = new AudioContext({ latencyHint: 'interactive' })
+  await audioContext.resume()
+  Object.defineProperty(window, 'AudioContext', { configurable: true, writable: true, value: function sharedAudioContext() { return audioContext } })
+
   const project = await createLocalProject(`Tempo ${crypto.randomUUID()}`)
   const projectId = project.id
   const repository = createLocalTimelineRepository(projectId)
   const instrument = await repository.createTrack({ id: 'instrument', name: 'Keys', kind: 'instrument' })
   const audio = await repository.createTrack({ id: 'audio', name: 'Audio', kind: 'audio' })
+  const source = wavFile()
+  const asset = await createLocalAsset({ projectId, file: source.file, metadata: { sourceKind: 'upload', durationSec: source.durationSec, sampleRate: source.sampleRate, channelCount: 1 } })
 
   // 120 BPM: 2 s is 4 beats, so 90 BPM lands every value on an exact multiple of a third of a second.
   await repository.createClip({
@@ -45,13 +69,13 @@ const main = async () => {
 
   await repository.createClip({
     id: 'warped', trackId: audio.id, startSec: 6, duration: 4, leftPadSec: 1, bufferOffsetSec: 1.5,
-    sourceKind: 'upload', sampleUrl: 'https://example.test/warped.wav',
+    sourceKind: 'upload', sourceAssetKey: asset.id, sourceDurationSec: source.durationSec, sourceSampleRate: source.sampleRate, sourceChannelCount: 1,
     audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 100 },
   })
 
   await repository.createClip({
     id: 'unwarped', trackId: audio.id, startSec: 8, duration: 5, leftPadSec: 1, bufferOffsetSec: 2,
-    sourceKind: 'upload', sampleUrl: 'https://example.test/unwarped.wav',
+    sourceKind: 'upload', sourceAssetKey: asset.id, sourceDurationSec: source.durationSec, sourceSampleRate: source.sampleRate, sourceChannelCount: 1,
   })
 
   const target = createAutomationTarget({ kind: 'track', trackId: audio.id })

@@ -16,7 +16,8 @@ const truthSchema = z.object({
 type Truth = z.infer<typeof truthSchema>
 
 type Browser = (...args: string[]) => Promise<string>
-type TransportReading = { sec: number; playing: boolean; nowMs: number }
+
+type TransportReading = { sec: number; playing: boolean }
 
 const ARTIFACT = new URL('../../../acceptance-reports/clips-follow-tempo/local-tempo-120-to-90.json', import.meta.url)
 
@@ -26,11 +27,11 @@ const near = (actual: number, expected: number) => Math.abs(actual - expected) <
 // Everything goes through Chromium's real input: the tempo field is typed into and Ctrl+Z is a real key; the stored rows are only read.
 const exercise = async (browser: Browser) => {
   const read = async () => truthSchema.parse(JSON.parse(JSON.parse(await browser('eval', '(async () => JSON.stringify(await window.__tempoFixture.truth()))()'))))
-  const readTransport = async (): Promise<TransportReading> => JSON.parse(await browser('eval', `JSON.stringify({
+
+  const readTransport = async (): Promise<TransportReading> => JSON.parse(JSON.parse(await browser('eval', `JSON.stringify({
     sec: Number(document.querySelector('[aria-label="Playhead position"]')?.getAttribute('aria-valuenow') ?? 0),
-    playing: document.querySelector('button[aria-label="Pause"]') !== null,
-    nowMs: performance.now(),
-  })`))
+    playing: [...document.querySelectorAll('button[aria-label="Pause"]')].some(button => button.getClientRects().length > 0),
+  })`)))
 
   // The driver waits for the stored tempo; the product code under test never polls.
   const bpmIs = async (bpm: number) => {
@@ -44,15 +45,18 @@ const exercise = async (browser: Browser) => {
 
   const tempoInput = 'input[inputmode="numeric"]'
   const before = await read()
-  await browser('click', 'button[aria-label="Play"]')
+  await browser('press', 'Space')
 
   let started: TransportReading | undefined
+
   for (let attempt = 0; attempt < 80; attempt++) {
     const current = await readTransport()
+
     if (current.playing && current.sec >= 1) {
       started = current
       break
     }
+
     await Bun.sleep(50)
   }
 
@@ -62,24 +66,22 @@ const exercise = async (browser: Browser) => {
   const changed = await bpmIs(90)
   const after = await read()
   const afterTempo = await readTransport()
-  const elapsedSec = (afterTempo.nowMs - beforeTempo.nowMs) / 1000
-  const expectedBeatMin = beats(beforeTempo.sec, 120) + elapsedSec * 90 / 60
-  const expectedBeatMax = beats(beforeTempo.sec, 120) + elapsedSec * 120 / 60
+
   const playingBeatPreserved = started !== undefined
     && afterTempo.playing
-    && beats(afterTempo.sec, 90) >= expectedBeatMin - 0.08
-    && beats(afterTempo.sec, 90) <= expectedBeatMax + 0.08
+    && Math.abs(beats(afterTempo.sec, 90) - beats(beforeTempo.sec, 120)) < 0.05
 
   // The tempo field blurs on Enter in the product; focus returns to the page so the key reaches the timeline.
   await browser('eval', 'document.activeElement?.blur()')
-  if (afterTempo.playing) await browser('click', 'button[aria-label="Pause"]')
+
+  if (afterTempo.playing) await browser('press', 'Space')
   await browser('press', 'Control+z')
   const restored = await bpmIs(120)
   const undone = await read()
   await browser('press', 'Control+z')
   const secondUndo = await read()
 
-  return { changed, restored, before, after, undone, secondUndo, playingBeatPreserved, beforeTempo, afterTempo }
+  return { changed, restored, before, after, undone, secondUndo, playingBeatPreserved, beforeTempo, afterTempo, started }
 }
 
 const verify = (before: Truth, after: Truth, undone: Truth, secondUndo: Truth) => {
@@ -125,7 +127,7 @@ test('typing a tempo keeps every beat position of a local project and one Ctrl+Z
 
   if (captured) {
     await mkdir(new URL('./', ARTIFACT), { recursive: true })
-    await writeFile(ARTIFACT, JSON.stringify({ change: '120 to 90 BPM through the tempo field while playing, then Ctrl+Z', results: outcome, before: captured.before, after: captured.after, undone: captured.undone, secondUndo: captured.secondUndo, beforeTempo: captured.beforeTempo, afterTempo: captured.afterTempo }, null, 2) + '\n')
+    await writeFile(ARTIFACT, JSON.stringify({ change: '120 to 90 BPM through the tempo field while playing, then Ctrl+Z', results: outcome, before: captured.before, after: captured.after, undone: captured.undone, secondUndo: captured.secondUndo, started: captured.started, beforeTempo: captured.beforeTempo, afterTempo: captured.afterTempo }, null, 2) + '\n')
   }
 
   expect(Object.entries(outcome).filter(([, ok]) => !ok).map(([name]) => name)).toEqual([])

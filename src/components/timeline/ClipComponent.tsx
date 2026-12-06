@@ -627,7 +627,9 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
   const clipElement = (
     <div
       class={cn(
-        "group absolute overflow-hidden border z-20 select-none",
+        "group absolute border select-none",
+        // The name editor may be wider than a short clip, so it is not clipped and sits above its neighbours.
+        renaming() ? "overflow-visible z-30" : "overflow-hidden z-20",
         isGhost()
           ? "border-dashed opacity-60 pointer-events-none"
           : props.isSelected
@@ -864,7 +866,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
             name={props.clip.name}
             label="Clip name"
             maxLength={nameMaxLength}
-            class="m-0.5 h-4 w-[calc(100%-4px)] border border-primary bg-timeline-surface px-1 text-xs leading-none text-foreground outline-none"
+            class="m-0.5 h-4 w-[calc(100%-4px)] min-w-32 border border-primary bg-timeline-surface px-1 text-xs leading-none text-foreground outline-none"
             onDone={(name) => void props.contextMenu.rename.finish({ kind: "clip", id: props.clip.id }, name)}
           />
         </Show>

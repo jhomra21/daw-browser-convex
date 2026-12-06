@@ -35,6 +35,10 @@ type Options = {
   refreshLocalTimeline: () => Promise<void>
 }
 
+// The project, its control client and the target's history ref as of the moment the edit was submitted: a project switched to
+// while the edit waits in the queue neither receives it nor shapes its history entry.
+type Submission = { projectId: string; control: ProjectControlClient; ref: string }
+
 // What the track header and the clip need of Rename: which one is being edited, and how an edit starts and ends.
 export type TimelineRenameModel = {
   editing: Accessor<NamedTimelineTarget | undefined>
@@ -99,12 +103,9 @@ export const createTimelineRename = (options: Options) => {
   // One edit at a time: each is built from the project as the one before left it, and its history entry is recorded in commit order.
   let queue: Promise<unknown> = Promise.resolve()
 
-  const save = async (target: NamedTimelineTarget, name: string) => {
-    const projectId = options.projectId()
-    const ref = historyRefOf(target)
-
+  const save = async (target: NamedTimelineTarget, name: string, { projectId, control, ref }: Submission) => {
     try {
-      const { before, committed } = await commitKeyedProjectAction(options.control(), projectId, (fresh) => {
+      const { before, committed } = await commitKeyedProjectAction(control, projectId, (fresh) => {
         const stored = storedTimelineName(fresh, target)
 
         return stored === undefined || stored === name ? undefined : timelineRenameAction(target, name)
@@ -115,7 +116,7 @@ export const createTimelineRename = (options: Options) => {
       if (!committed || from === undefined) return false
       options.pushHistory(buildNameHistoryEntry({ projectId, target: target.kind, ref, from, to: name }))
 
-      if (isLocalId('project', projectId)) await options.refreshLocalTimeline()
+      if (isLocalId('project', projectId) && options.projectId() === projectId) await options.refreshLocalTimeline()
 
       return true
     } catch (cause) {
@@ -131,7 +132,8 @@ export const createTimelineRename = (options: Options) => {
     const name = value === undefined || previous === undefined ? undefined : resolveTimelineRenameValue(value, previous)
 
     if (name === undefined) return Promise.resolve(false)
-    const edit = queue.then(() => save(target, name))
+    const submission = { projectId: options.projectId(), control: options.control(), ref: historyRefOf(target) }
+    const edit = queue.then(() => save(target, name, submission))
     queue = edit
 
     return edit

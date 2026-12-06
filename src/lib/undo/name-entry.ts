@@ -16,10 +16,11 @@ export const applyNameEntry = async (entry: NameHistoryEntry, deps: Deps, direct
 
   if (id === undefined) throw new Error(`${kind === 'track' ? 'Track' : 'Clip'} not found for name-change history entry`)
   const target = { kind, id }
-  const name = direction === 'undo' ? from : to
+  const [expected, name] = direction === 'undo' ? [to, from] : [from, to]
 
+  // Like a locator edit, a rename replays only over the name it made or replaced. A name someone else changed since is theirs: nothing is written.
   await commitProjectAction(control, deps.projectId, (snapshot) => (
-    storedTimelineName(snapshot, target) === name ? undefined : timelineRenameAction(target, name)
+    storedTimelineName(snapshot, target) === expected ? timelineRenameAction(target, name) : undefined
   ))
 
   if (isLocalHistoryProject(deps)) await deps.actions.refreshLocalTimeline?.()

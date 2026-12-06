@@ -1,10 +1,12 @@
 import {
+  createEffect,
   createMemo,
   createSignal,
   For,
   Show,
   onCleanup,
   onSettled,
+  untrack,
   type Accessor,
   type Component,
 } from "solid-js";
@@ -347,6 +349,24 @@ export default function TimelineWorkspace(props: Props) {
       return clip !== undefined && isClipWithinRenderRange(clip, props.viewport.overscanRange);
     },
   ));
+
+  // Rename opens its editor in the clip, so a clip outside the render range is scrolled into view first (at the same zoom).
+  createEffect(
+    () => {
+      const editing = props.sidebar.rename.editing();
+      const clip = editing?.kind === "clip" ? props.trackLookup.clipById.get(editing.id) : undefined;
+
+      return untrack(() => {
+        if (!clip || isClipWithinRenderRange(clip, props.viewport.overscanRange)) return undefined;
+        const { startSec, endSec } = props.viewport.visibleRange;
+
+        return { startSec: clip.startSec, endSec: clip.startSec + endSec - startSec };
+      });
+    },
+    (range) => {
+      if (range) props.viewport.commitVisibleRange(range);
+    },
+  );
 
   const trackAreaHeight = () =>
     props.trackLayout.scrollingHeightPx +

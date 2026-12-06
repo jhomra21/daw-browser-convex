@@ -72,6 +72,11 @@ export function resolveClipId(index: HistoryRefIndex, clipRef: ClipRef | undefin
   return index.clipIdByRef.get(clipRef)
 }
 
+// A section edit (consolidate, split) records its clip recreations in the entries it wraps.
+const flattenSectionEdits = (entries: HistoryEntry[]): HistoryEntry[] => (
+  entries.flatMap((entry) => entry.type === 'section-edit' ? [entry, ...flattenSectionEdits(entry.data.entries)] : [entry])
+)
+
 export function buildHistoryRefIndex(entries: HistoryEntry[] | undefined, tracks: Track[] = []): HistoryRefIndex {
   const trackIdByRef = new Map<TrackRef, Track['id']>()
   const clipIdByRef = new Map<ClipRef, string>()
@@ -88,7 +93,7 @@ export function buildHistoryRefIndex(entries: HistoryEntry[] | undefined, tracks
     }
   }
 
-  for (const entry of entries ?? []) {
+  for (const entry of flattenSectionEdits(entries ?? [])) {
     switch (entry.type) {
       case 'track-create':
         {

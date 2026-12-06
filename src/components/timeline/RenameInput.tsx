@@ -1,4 +1,4 @@
-import { onSettled, type Component } from 'solid-js'
+import { onCleanup, onSettled, type Component } from 'solid-js'
 
 type RenameInputProps = {
   name: string
@@ -27,6 +27,9 @@ export const RenameInput: Component<RenameInputProps> = (props) => {
     input?.select()
   })
 
+  // An editor that leaves the page (its clip scrolled out of range, deleted, its track removed) abandons the edit.
+  onCleanup(() => finish(undefined))
+
   return (
     <input
       ref={(element) => { input = element }}
@@ -35,6 +38,7 @@ export const RenameInput: Component<RenameInputProps> = (props) => {
       maxlength={props.maxLength}
       class={props.class}
       onPointerDown={(event) => event.stopPropagation()}
+      onPointerUp={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onDblClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {

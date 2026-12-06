@@ -117,6 +117,7 @@ test('a cloud tempo accessor follows the latest subscription settings', () => {
     tempoBpm: 120, loopEnabled: false, loopStartSec: 0, loopEndSec: 0,
     timeSignatureNumerator: 4, timeSignatureDenominator: 4,
   })
+
   const preferences = createRoot(() => useTimelinePreferences({
     projectId: () => 'cloud-project',
     cloudTimelineSettings: settings,

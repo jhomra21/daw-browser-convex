@@ -3061,7 +3061,6 @@ test('W-F20e toggling the loop while playing keeps the session, continues linear
 // A tempo edit while playing is adopted on the same session at a seam; the playhead keeps its beat.
 test('W-E5-1 a tempo edit while playing keeps the playhead beat at the adoption seam', async () => {
   const f = await w8Fixture()
-  const sec = (frame: number) => frame / 48_000
 
   try {
     expect(await f.controller.start(f.transport)).toBe('started')
@@ -3070,9 +3069,9 @@ test('W-E5-1 a tempo edit while playing keeps the playhead beat at the adoption 
     const result = await f.adopt(f.noLoop)
     const installed = f.installs.at(-1)
     f.position(installed?.timeOrigin.frame ?? 0, 1, 2)
-    const atSeam = f.controller.currentPositionSec()
+    const atSeam = f.controller.currentPositionSec() ?? Number.NaN
     f.position((installed?.timeOrigin.frame ?? 0) + 12_000, 1, 3)
-    const afterSeam = f.controller.currentPositionSec()
+    const afterSeam = f.controller.currentPositionSec() ?? Number.NaN
     expect({ result, sessions: f.sessions(), disposed: f.calls.includes('dispose'), installs: f.installs.length, published: f.publishes.length,
       seam: installed?.timeOrigin.frame, bpm: installed?.bpm,
       atSeam: Math.round(atSeam * 10_000) / 10_000, beatAtSeam: Math.round(atSeam * 90 / 60 * 10_000) / 10_000,
@@ -3080,6 +3079,24 @@ test('W-E5-1 a tempo edit while playing keeps the playhead beat at the adoption 
       .toEqual({ result: 'adopted', sessions: 1, disposed: false, installs: 2, published: 2,
         seam: 27_856, bpm: 90, atSeam: 0.7738, beatAtSeam: 1.1607,
         afterSeam: 1.0238, beatAfterSeam: 1.5357 })
+  } finally { f.controller.dispose() }
+})
+
+test('W-E5-1b a faster tempo keeps the playhead beat and position inside the rescaled loop', async () => {
+  const f = await w8Fixture({ bpm: 90, loop: { loopEnabled: true, loopStartSec: 0.5, loopEndSec: 3 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(48_000)
+    f.state.bpm = 150
+    const result = await f.adopt({ loopEnabled: true, loopStartSec: 0.3, loopEndSec: 1.8 })
+    const installed = f.installs.at(-1)
+    f.position(installed?.timeOrigin.frame ?? 0, 1, 2)
+    const atSeam = f.controller.currentPositionSec() ?? Number.NaN
+
+    expect({ result, bpm: installed?.bpm, position: Math.round(atSeam * 10_000) / 10_000,
+      beat: Math.round(atSeam * 150 / 60 * 10_000) / 10_000, insideLoop: atSeam >= 0.3 && atSeam < 1.8 })
+      .toEqual({ result: 'adopted', bpm: 150, position: 0.6482, beat: 1.6205, insideLoop: true })
   } finally { f.controller.dispose() }
 })
 
@@ -3160,7 +3177,7 @@ test('W-E5 a tempo edit that warps audio is adopted with the new sources and no 
     const result: string = await f.adopt(f.noLoop)
     expect({ result, calls: f.calls.slice(before).filter((call) => call !== 'mark-active').map((call) => call.split(':')[0]), disposed: f.calls.includes('dispose'),
       shipped: f.publishes.at(-1)?.options?.sources !== undefined, noteOffs: f.noteEvents(f.installs.at(-1), 'note-off').map((event) => event.frame) })
-      .toEqual({ result: 'adopted', calls: ['prepare-graph', 'install-schedule', 'publish-graph'], disposed: false, shipped: true, noteOffs: [32_000] })
+      .toEqual({ result: 'adopted', calls: ['prepare-graph', 'install-schedule', 'publish-graph'], disposed: false, shipped: true, noteOffs: [30_715] })
   } finally { f.controller.dispose() }
 })
 

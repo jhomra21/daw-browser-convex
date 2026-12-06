@@ -229,6 +229,7 @@ const createHarness = (
     removeLocalClips: () => undefined,
     selection,
     playheadSec: () => 0,
+    bpm: () => 120,
     uploadToR2: async () => null,
     audioBufferCache: {
       storeBuffer: () => undefined,

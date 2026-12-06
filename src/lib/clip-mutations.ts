@@ -12,6 +12,7 @@ type PersistClipTimingInput = {
   clipId: string
   startSec: number
   duration: number
+  basisTempoBpm?: number
   leftPadSec?: number
   bufferOffsetSec?: number
   midiOffsetBeats?: number
@@ -33,6 +34,7 @@ export async function persistClipTiming(
     clipId: toCloudClipId(input.clipId),
     startSec: timing.startSec,
     duration: timing.duration,
+    basisTempoBpm: input.basisTempoBpm,
     leftPadSec: timing.leftPadSec,
     bufferOffsetSec: timing.bufferOffsetSec,
     midiOffsetBeats: timing.midiOffsetBeats,
@@ -66,6 +68,7 @@ export async function persistClipTimingAndAudioWarp(
     clipId: toCloudClipId(input.clipId),
     startSec: timing.startSec,
     duration: timing.duration,
+    basisTempoBpm: input.basisTempoBpm,
     leftPadSec: timing.leftPadSec,
     bufferOffsetSec: timing.bufferOffsetSec,
     midiOffsetBeats: timing.midiOffsetBeats,

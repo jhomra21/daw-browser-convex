@@ -391,6 +391,52 @@ test("leaves queued clip timing unchanged when basis tempo matches or is absent"
   expect(legacy).toMatchObject({ startSec: 4, duration: 2 });
 });
 
+test("retimes direct clip moves and MIDI resizing from their basis tempo", async () => {
+  const t = newTest();
+  const trackId = await seedWritableTrack(t);
+
+  const clips = await t.run(async (ctx) => {
+    const project = await ctx.db.query("projects").withIndex("by_room", (q) => q.eq("projectId", "project-1")).unique();
+
+    if (!project) throw new Error("Expected project.");
+    await ctx.db.patch(project._id, { tempoBpm: 90 });
+
+    const midiId = await ctx.db.insert("clips", {
+      projectId: "project-1", trackId, startSec: 0, duration: 1, midi: { wave: "sine", notes: [] },
+    });
+
+    const audioId = await ctx.db.insert("clips", {
+      projectId: "project-1", trackId, startSec: 0, duration: 1,
+    });
+
+    for (const clipId of [midiId, audioId]) {
+      await ctx.db.insert("ownerships", { projectId: "project-1", ownerUserId: owner, clipId });
+    }
+
+    return { midiId, audioId };
+  });
+
+  const user = t.withIdentity({ subject: owner });
+
+  expect(await user.mutation(api.clips.move, {
+    clipId: clips.midiId, startSec: 4, basisTempoBpm: 120,
+  })).toEqual({ status: "applied" });
+  expect(await user.mutation(api.clips.setTiming, {
+    clipId: clips.midiId, startSec: 4, duration: 2, basisTempoBpm: 120,
+  })).toEqual({ status: "applied" });
+  expect(await user.mutation(api.clips.setTiming, {
+    clipId: clips.audioId, startSec: 4, duration: 2, basisTempoBpm: 120,
+  })).toEqual({ status: "applied" });
+
+  const [midi, audio] = await t.run(async (ctx) => [
+    await ctx.db.get(clips.midiId),
+    await ctx.db.get(clips.audioId),
+  ]);
+
+  expect(midi).toMatchObject({ startSec: 4 * 120 / 90, duration: 2 * 120 / 90 });
+  expect(audio).toMatchObject({ startSec: 4 * 120 / 90, duration: 2 });
+});
+
 test("retimes queued clip creates and create batches from their basis tempo", async () => {
   const t = newTest();
   const trackId = await seedWritableTrack(t);

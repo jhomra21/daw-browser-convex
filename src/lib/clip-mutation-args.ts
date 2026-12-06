@@ -7,11 +7,13 @@ import type { convexApi } from '~/lib/convex'
 export function buildClipMoveMutationInput(input: {
   clipId: string
   startSec: number
+  basisTempoBpm?: number
   toTrackId?: string
 }): FunctionArgs<typeof convexApi.clips.move> {
   return {
     clipId: toCloudClipId(input.clipId),
     startSec: normalizeClipStartSec(input.startSec),
+    basisTempoBpm: input.basisTempoBpm,
     toTrackId: toCloudTrackIdOptional(input.toTrackId),
   }
 }

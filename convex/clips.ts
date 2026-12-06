@@ -23,6 +23,7 @@ import { audioWarpValidator, clipFadesValidator, midiValidator } from './validat
 import { recoveryRetention } from './retention'
 import { normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { retempoClip, retempoSeconds } from '@daw-browser/timeline-core/retempo'
+import { tempoToConvertTo } from './tempoBasis'
 import { hashCanonicalJsonSyncV1, hashMidiClipSyncV1 } from '@daw-browser/control'
 import { consolidateOverlaps, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, readActiveTrackFreeze, type FrozenWindowSource } from './trackFreezeGuards'
@@ -304,18 +305,9 @@ const timingAtCurrentProjectTempo = async (
   clip: Doc<'clips'>,
   input: ClipTimingMutationInput,
 ) => {
-  if (input.basisTempoBpm === undefined) return input
+  const targetTempoBpm = await tempoToConvertTo(ctx, clip.projectId, input.basisTempoBpm)
 
-  if (!Number.isInteger(input.basisTempoBpm) || input.basisTempoBpm < 30 || input.basisTempoBpm > 300) {
-    fail('validation', 'Clip basis tempo must be an integer from 30 to 300 BPM.')
-  }
-
-  const project = await ctx.db
-    .query('projects')
-    .withIndex('by_room', (q) => q.eq('projectId', clip.projectId))
-    .unique()
-
-  if (!project || project.tempoBpm === input.basisTempoBpm) return input
+  if (targetTempoBpm === undefined || input.basisTempoBpm === undefined) return input
 
   return {
     ...input,
@@ -323,7 +315,7 @@ const timingAtCurrentProjectTempo = async (
       ...clip,
       ...input,
       fades: input.fades ? normalizeClipFades(input.fades, input.duration) : clip.fades,
-    }, input.basisTempoBpm, project.tempoBpm),
+    }, input.basisTempoBpm, targetTempoBpm),
   }
 }
 
@@ -332,20 +324,11 @@ const createPatchAtCurrentProjectTempo = async (
   patch: ClipCreatePatch,
   basisTempoBpm: number | undefined,
 ) => {
-  if (basisTempoBpm === undefined) return patch
+  const targetTempoBpm = await tempoToConvertTo(ctx, patch.projectId, basisTempoBpm)
 
-  if (!Number.isInteger(basisTempoBpm) || basisTempoBpm < 30 || basisTempoBpm > 300) {
-    fail('validation', 'Clip basis tempo must be an integer from 30 to 300 BPM.')
-  }
+  if (targetTempoBpm === undefined || basisTempoBpm === undefined) return patch
 
-  const project = await ctx.db
-    .query('projects')
-    .withIndex('by_room', (q) => q.eq('projectId', patch.projectId))
-    .unique()
-
-  if (!project || project.tempoBpm === basisTempoBpm) return patch
-
-  return { ...patch, ...retempoClip(patch, basisTempoBpm, project.tempoBpm) }
+  return { ...patch, ...retempoClip(patch, basisTempoBpm, targetTempoBpm) }
 }
 
 const applyClipTimingPatch = async (
@@ -1001,15 +984,22 @@ export const move = mutation({
   args: {
     clipId: v.id('clips'),
     startSec: v.number(),
+    basisTempoBpm: v.optional(v.number()),
     toTrackId: v.optional(v.id('tracks')),
   },
-  handler: async (ctx, { clipId, startSec, toTrackId }) => {
+  handler: async (ctx, { clipId, startSec, basisTempoBpm, toTrackId }) => {
     const userId = await requireAuthenticatedUserId(ctx)
     const access = await getClipWriteAccess(ctx, clipId, userId)
 
     if (!access) return { status: 'rejected' as const }
     const clip = access.clip
-    const nextStartSec = normalizeClipStartSec(startSec)
+    const targetTempoBpm = await tempoToConvertTo(ctx, clip.projectId, basisTempoBpm)
+
+    const retemperedStartSec = targetTempoBpm === undefined || basisTempoBpm === undefined
+      ? startSec
+      : retempoSeconds(startSec, basisTempoBpm, targetTempoBpm)
+
+    const nextStartSec = normalizeClipStartSec(retemperedStartSec)
     const nextTrackId = toTrackId ?? clip.trackId
 
     if (await isTrackLockedByOther(ctx, clip.trackId, userId)) return { status: 'rejected' as const }
@@ -1094,20 +1084,11 @@ const moveManyForUser = async (
 
     if (!projectId) return { status: 'rejected' as const }
 
-    if (basisTempoBpm !== undefined) {
-      if (!Number.isInteger(basisTempoBpm) || basisTempoBpm < 30 || basisTempoBpm > 300) {
-        fail('validation', 'Clip basis tempo must be an integer from 30 to 300 BPM.')
-      }
+    const targetTempoBpm = await tempoToConvertTo(ctx, projectId, basisTempoBpm)
 
-      const project = await ctx.db
-        .query('projects')
-        .withIndex('by_room', (q) => q.eq('projectId', projectId))
-        .unique()
-
-      if (project && project.tempoBpm !== basisTempoBpm) {
-        for (const patch of patches) {
-          patch.startSec = retempoSeconds(patch.startSec, basisTempoBpm, project.tempoBpm)
-        }
+    if (targetTempoBpm !== undefined && basisTempoBpm !== undefined) {
+      for (const patch of patches) {
+        patch.startSec = retempoSeconds(patch.startSec, basisTempoBpm, targetTempoBpm)
       }
     }
 

@@ -22,6 +22,7 @@ import { automationPointValidator } from "./validators";
 import { guardFrozenDeviceAutomation } from "./trackFreezeGuards";
 import { fail } from "./errors";
 import { retempoAutomationPoints } from "@daw-browser/timeline-core/retempo";
+import { tempoToConvertTo } from "./tempoBasis";
 
 type InstrumentEffectRow = {
   type: string;
@@ -282,17 +283,10 @@ export const serverSetEnvelope = mutation({
       : undefined;
 
     const basisTempoBpm = input.basisTempoBpm;
+    const targetTempoBpm = await tempoToConvertTo(ctx, input.projectId, basisTempoBpm);
 
-    if (basisTempoBpm !== undefined && (!Number.isInteger(basisTempoBpm) || basisTempoBpm < 30 || basisTempoBpm > 300)) {
-      fail("validation", "Automation basis tempo must be an integer from 30 to 300 BPM.");
-    }
-
-    const project = basisTempoBpm === undefined
-      ? null
-      : await ctx.db.query("projects").withIndex("by_room", (q) => q.eq("projectId", input.projectId)).unique();
-
-    const points = project && basisTempoBpm !== undefined && basisTempoBpm !== project.tempoBpm
-      ? retempoAutomationPoints(input.points, basisTempoBpm, project.tempoBpm)
+    const points = targetTempoBpm !== undefined && basisTempoBpm !== undefined
+      ? retempoAutomationPoints(input.points, basisTempoBpm, targetTempoBpm)
       : input.points;
 
     const result = await editProject(ctx, input.projectId, () => setAutomationEnvelopeRow(ctx, { ...input, trackId, points }));

@@ -82,7 +82,7 @@ type UseTrackRecordingOptions = {
   removeLocalClips: (clipIds: Iterable<string>) => void
   selection: TimelineSelectionController
   playheadSec: Accessor<number>
-  bpm?: Accessor<number>
+  bpm: Accessor<number>
   uploadToR2: UploadToR2
   audioBufferCache: ClipBufferWriter
   projectId: Accessor<string | undefined>
@@ -667,7 +667,7 @@ export function useTrackRecording(options: UseTrackRecordingOptions): UseTrackRe
         trackId: saveTrackId,
         trackRef: getTrackHistoryRef(targetTrack),
         startSec: nonOverlapStart,
-        basisTempoBpm: options.bpm?.(),
+        basisTempoBpm: options.bpm(),
         file,
         durationSec: baseDuration,
         source: sourceMetadata,

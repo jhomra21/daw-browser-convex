@@ -116,6 +116,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
   const persistence = createClipDragPersistence({
     projectId,
     userId,
+    bpm: options.bpm,
     convexClient,
     convexApi,
     insertLocalTrack,

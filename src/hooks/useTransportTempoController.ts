@@ -7,7 +7,7 @@ type TempoPointerEvent = Pick<PointerEvent, 'clientY' | 'pointerId' | 'shiftKey'
 
 type UseTransportTempoControllerOptions = {
   bpm: Accessor<number>
-  // A local tempo change rewrites the project, so a drag only shows its draft and commits once, on release.
+  // A tempo change rewrites the project, so a drag only shows its draft and commits once, on release.
   commitOnRelease: Accessor<boolean>
   onChangeBpm: (next: number) => void
 }

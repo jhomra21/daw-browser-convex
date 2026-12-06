@@ -1,13 +1,15 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
 import { clampBpm } from '@daw-browser/timeline-core/project-defaults'
+import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
+import { createProjectControlClient } from '~/lib/project-control-client'
 import { saveLocalProjectState } from '~/lib/local-project-state'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import type { HistoryEntry } from '~/lib/undo/types'
 import { createTimelineTempo } from './create-timeline-tempo'
 
-const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?: boolean; cloudMoveActive?: boolean } = {}) => {
+const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?: boolean; cloudMoveActive?: boolean; canChangeCloudTempo?: boolean; refuseCloudCommit?: boolean } = {}) => {
   const project = await createLocalProject(`Tempo control ${crypto.randomUUID()}`)
   const repository = createLocalTimelineRepository(project.id)
   const track = await repository.createTrack({ id: 'instrument', kind: 'instrument' })
@@ -17,11 +19,25 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
   const history: HistoryEntry[] = []
   const tracked: Promise<unknown>[] = []
   let playhead = 6
+  const realControl = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
+
+  const control = {
+    ...realControl,
+    previewV1: (request: Parameters<typeof realControl.previewV1>[0]) => realControl.previewV1({ ...request, projectId: project.id }),
+    commitV1: (request: Parameters<typeof realControl.commitV1>[0]) => {
+      calls.push(`control:${request.actions[0]?.kind}`)
+
+      if (overrides.refuseCloudCommit) return Promise.reject(new Error('Project write was refused.'))
+
+      return realControl.commitV1({ ...request, projectId: project.id })
+    },
+  }
 
   const tempo = createTimelineTempo({
     projectId: () => overrides.cloud ? 'cloud-project' : project.id,
     clampBpm,
-    setCloudBpm: (bpm) => calls.push(`cloud:${bpm}`),
+    control: () => control,
+    canChangeCloudTempo: () => overrides.canChangeCloudTempo ?? true,
     cloudMoveActive: () => overrides.cloudMoveActive ?? false,
     isRecording: () => overrides.recording ?? false,
     isPlaying: () => overrides.playing ?? false,
@@ -38,7 +54,7 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
     notify: (title) => calls.push(`notify:${title}`),
   })
 
-  return { project, repository, tempo, calls, history, tracked, playhead: () => playhead }
+  return { project, repository, control: realControl, tempo, calls, history, tracked, playhead: () => playhead }
 }
 
 test('a local tempo change retimes the project, refreshes the views and records one history entry', async () => {
@@ -80,13 +96,37 @@ test('a change to the tempo it already has records nothing', async () => {
   expect(calls).toEqual([])
 })
 
-test('a cloud project only writes its tempo setting, as before', async () => {
-  const { tempo, tracked, history, calls } = await setup({ cloud: true })
+test('a cloud tempo change commits the control action once and records one history entry', async () => {
+  const { repository, control, tempo, tracked, history, calls, playhead } = await setup({ cloud: true })
 
   tempo.changeBpm(90.4)
+  await Promise.all(tracked)
 
-  expect(calls).toEqual(['cloud:90'])
-  expect(tracked).toEqual([])
+  expect(calls).toEqual(['control:project.settings.set'])
+  expect(history).toEqual([{ type: 'tempo-change', projectId: 'cloud-project', data: { fromBpm: 120, toBpm: 90 } }])
+  expect((await control.snapshotV2()).project.tempoBpm).toBe(90)
+  expect((await repository.loadSnapshot()).clips[0]?.startSec).toBeCloseTo(4, 9)
+  expect(playhead()).toBeCloseTo(8, 9)
+})
+
+test('a refused cloud tempo change leaves project tempo and history unchanged', async () => {
+  const { control, tempo, tracked, history, calls } = await setup({ cloud: true, refuseCloudCommit: true })
+
+  tempo.changeBpm(90)
+  await Promise.all(tracked)
+
+  expect((await control.snapshotV2()).project.tempoBpm).toBe(120)
+  expect(history).toEqual([])
+  expect(calls).toContain('notify:Tempo')
+})
+
+test('a non-owner cannot change a cloud project tempo', async () => {
+  const { tempo, tracked, history, calls } = await setup({ cloud: true, canChangeCloudTempo: false })
+
+  tempo.changeBpm(90)
+  await Promise.all(tracked)
+
+  expect(calls).toEqual(['notify:Tempo'])
   expect(history).toEqual([])
 })
 

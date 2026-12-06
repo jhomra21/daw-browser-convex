@@ -1,8 +1,11 @@
 import { retempoSeconds } from '@daw-browser/timeline-core/retempo'
 import { isLocalId } from '@daw-browser/shared'
+import { readControlErrorV1 } from '@daw-browser/control'
 import { RECORDING_TARGET_TEMPO_LOCKED_REASON } from '~/lib/track-recording-target'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import type { ProjectTempoChange } from '~/lib/timeline-repository/types'
+import type { ProjectControlClient } from '~/lib/project-control-client'
+import { commitKeyedProjectAction } from '~/lib/project-control-commit'
 import type { TrackEdit } from '~/hooks/useTimelineHistory'
 import { buildTempoHistoryEntry } from '~/lib/undo/builders'
 import type { HistoryEntry } from '~/lib/undo/types'
@@ -10,8 +13,8 @@ import type { HistoryEntry } from '~/lib/undo/types'
 type Options = {
   projectId: () => string
   clampBpm: (bpm: number) => number
-  // A cloud project keeps its tempo setting alone; its clips do not follow yet.
-  setCloudBpm: (bpm: number) => void
+  control: () => ProjectControlClient
+  canChangeCloudTempo: () => boolean
   cloudMoveActive: () => boolean
   // A take captured the tempo when it started, so a local project's tempo waits for it.
   isRecording: () => boolean
@@ -25,18 +28,20 @@ type Options = {
   notify: (title: string, message: string) => void
 }
 
-// The project tempo: a local project keeps every beat position of its clips, automation, locators and loop when it changes,
-// and records one history entry; a cloud project only stores the setting.
+// A tempo change keeps every beat position in place and records one history entry.
 export const createTimelineTempo = (options: Options) => {
   // The views, the playhead and the automation engine take the new seconds once the repository has stored them.
   // A playing transport restates the tempo itself, so only a stopped playhead moves with its beat.
   const applyChange = async ({ fromBpm, toBpm }: ProjectTempoChange) => {
     if (!options.isPlaying()) options.seekPlayhead(retempoSeconds(options.playheadSec(), fromBpm, toBpm))
-    await options.refreshLocalTimeline()
-    await options.reloadAutomation()
+
+    if (isLocalId('project', options.projectId())) {
+      await options.refreshLocalTimeline()
+      await options.reloadAutomation()
+    }
   }
 
-  const write = async (projectId: string, bpm: number) => {
+  const applyLocalWrite = async (projectId: string, bpm: number) => {
     const change = await createLocalTimelineRepository(projectId).setProjectTempo(bpm)
 
     if (!change) return
@@ -45,13 +50,36 @@ export const createTimelineTempo = (options: Options) => {
     if (options.projectId() === projectId) await applyChange(change)
   }
 
+  const applyCloudWrite = async (projectId: string, bpm: number) => {
+    try {
+      const { before, committed } = await commitKeyedProjectAction(options.control(), projectId, (snapshot) => (
+        snapshot.project.tempoBpm === bpm ? undefined : { kind: 'project.settings.set', tempoBpm: bpm }
+      ))
+
+      if (!committed) return
+
+      const change = { fromBpm: before.project.tempoBpm, toBpm: bpm }
+      options.pushHistory(buildTempoHistoryEntry({ projectId, ...change }))
+
+      if (options.projectId() === projectId) await applyChange(change)
+    } catch (cause) {
+      options.notify('Tempo', readControlErrorV1(cause)?.message ?? (cause instanceof Error ? cause.message : 'The tempo could not be saved.'))
+    }
+  }
+
   const changeBpm = (next: number) => {
     if (options.cloudMoveActive()) return
     const projectId = options.projectId()
     const bpm = options.clampBpm(next)
 
     if (!isLocalId('project', projectId)) {
-      options.setCloudBpm(bpm)
+      if (!options.canChangeCloudTempo()) {
+        options.notify('Tempo', 'Only the project owner can change its tempo.')
+
+        return
+      }
+
+      void options.trackEdit(applyCloudWrite(projectId, bpm))
 
       return
     }
@@ -62,7 +90,7 @@ export const createTimelineTempo = (options: Options) => {
       return
     }
 
-    void options.trackEdit(write(projectId, bpm)).catch(() => options.notify('Tempo', 'The tempo could not be saved.'))
+    void options.trackEdit(applyLocalWrite(projectId, bpm)).catch(() => options.notify('Tempo', 'The tempo could not be saved.'))
   }
 
   return { changeBpm, applyChange }

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
+import { createProjectControlClient } from '~/lib/project-control-client'
 import { saveLocalProjectState } from '~/lib/local-project-state'
 import { unusedHistoryActions } from '~/test-support/unused-history-actions'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
@@ -58,4 +59,55 @@ test('replaying a tempo entry for a project that is already at the target tempo 
 
   expect(await midiStart(repository)).toBe(3)
   expect(applied).toEqual([])
+})
+
+test('cloud tempo undo and redo replay project settings through the control client', async () => {
+  const project = await createLocalProject(`Cloud tempo history ${crypto.randomUUID()}`)
+  const repository = createLocalTimelineRepository(project.id)
+  const track = await repository.createTrack({ id: 'instrument', kind: 'instrument' })
+  await repository.createClip({ id: 'midi', trackId: track.id, startSec: 3, duration: 2, midi: { wave: 'sine', notes: [] } })
+  const local = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
+  const actions: string[] = []
+  const applied: ProjectTempoChange[] = []
+
+  const control = {
+    ...local,
+    previewV1: (request: Parameters<typeof local.previewV1>[0]) => local.previewV1({ ...request, projectId: project.id }),
+    commitV1: (request: Parameters<typeof local.commitV1>[0]) => {
+      actions.push(`${request.actions[0]?.kind}:${request.actions[0]?.kind === 'project.settings.set' ? request.actions[0].tempoBpm : ''}`)
+
+      return local.commitV1({ ...request, projectId: project.id })
+    },
+  }
+
+  const deps: Deps = {
+    convexClient,
+    convexApi,
+    getTracks: () => [],
+    getHistoryEntries: () => [],
+    projectId: 'cloud-project',
+    userId: 'user',
+    persistLocalMix: () => undefined,
+    grantTrackWrite: () => undefined,
+    grantClipWrite: () => undefined,
+    controlClient: control,
+    actions: { ...unusedHistoryActions, applyProjectTempo: (change) => { applied.push(change) } },
+  }
+
+  const entry = buildTempoHistoryEntry({ projectId: 'cloud-project', fromBpm: 120, toBpm: 90 })
+
+  await local.commitV1({
+    version: 'v1',
+    projectId: project.id,
+    expectedRevision: (await local.snapshotV2()).project.revision,
+    idempotencyKey: crypto.randomUUID(),
+    actions: [{ kind: 'project.settings.set', tempoBpm: 90 }],
+  })
+  await execUndo(entry, deps)
+  expect((await local.snapshotV2()).project.tempoBpm).toBe(120)
+
+  await execRedo(entry, deps)
+  expect((await local.snapshotV2()).project.tempoBpm).toBe(90)
+  expect(actions).toEqual(['project.settings.set:120', 'project.settings.set:90'])
+  expect(applied).toEqual([{ fromBpm: 90, toBpm: 120 }, { fromBpm: 120, toBpm: 90 }])
 })

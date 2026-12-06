@@ -34,7 +34,6 @@ type UseTimelinePreferencesOptions = {
   onCloudTimelineSettingsChange?: (
     projectId: string,
     settings: Partial<{
-      tempoBpm: number
       loopEnabled: boolean
       loopStartSec: number
       loopEndSec: number
@@ -50,7 +49,6 @@ type UseTimelinePreferencesReturn = {
   syncMix: Accessor<boolean>
   toggleSyncMix: () => void
   bpm: Accessor<number>
-  setBpm: (value: number) => void
   clampBpm: (value: number) => number
   timeSignature: Accessor<TimeSignature>
   setTimeSignature: (value: TimeSignature) => void
@@ -134,18 +132,6 @@ export function useTimelinePreferences(
   const bpm = () => isLocalProject()
     ? bpmState.value()
     : cloudTimelineSettings()?.tempoBpm ?? DEFAULT_BPM
-
-  const setBpm = (value: number) => {
-    if (isLocalProject()) {
-      bpmState.setValue(value)
-
-      return
-    }
-
-    const projectId = options.projectId()
-
-    if (projectId) options.onCloudTimelineSettingsChange?.(projectId, { tempoBpm: value })
-  }
 
   const timeSignature = (): TimeSignature => {
     if (isLocalProject()) return timeSignatureState.value()
@@ -271,7 +257,6 @@ export function useTimelinePreferences(
     syncMix,
     toggleSyncMix,
     bpm,
-    setBpm,
     clampBpm,
     timeSignature,
     setTimeSignature,

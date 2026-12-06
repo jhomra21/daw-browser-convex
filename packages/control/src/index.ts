@@ -76,13 +76,16 @@ export {
   controlPreviewResultSchemaV1,
   controlApprovalResultSchemaV1,
   controlCommitResultSchemaV1,
+  controlCommitResultOutputSchemaV1,
   controlSnapshotQuerySchemaV1,
   canonicalControlSnapshotQuerySchema,
   controlHistoryQuerySchemaV1,
   controlHistoryEntrySchemaV1,
   controlHistoryResultSchemaV1,
+  controlHistoryResultOutputSchemaV1,
   controlRecoveriesQuerySchemaV1,
   controlRecoveriesResultSchemaV1,
+  controlRecoveriesResultOutputSchemaV1,
 } from './actions'
 
 export type {

@@ -52,6 +52,7 @@ captures a recovery. A V2 snapshot of a project with no locators has no `locator
 limit (the cap of 1000 is enforced by the planner and the Convex mutations), because clients built before locators validate both
 replies with strict schemas. Cloud rows live in the `locators` table (also written by the `locators.add/update/remove` mutations,
 which need an owner or editor) and local ones are `locator` entity rows, so backups and archives carry them.
+V1 history, recovery, and commit readers skip unknown recovery kinds and restored entity kinds in reply lists; request schemas remain strict.
 
 Track freezes are durable project state too. `track.freeze.set` stores the audio a
 client rendered for a track, referencing freeze-kind assets already uploaded to the

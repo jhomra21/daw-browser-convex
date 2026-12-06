@@ -2869,7 +2869,7 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioRun?: { startSec: number; count: number; durationSec: number }; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
   const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
@@ -2887,9 +2887,13 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
     const base = compilation()
     const midi: RuntimeTrack = { ...track, clips: track.clips.map((clip) => ({ ...clip, duration: initial.clipSec ?? clip.duration, midi: clip.midi && { ...clip.midi, notes: [...state.notes] } })) }
 
-    const audio: RuntimeTrack[] = state.audioStartSec === undefined ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: [{
-      id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
-      ...(state.warped && { audioWarp: c9Stretch }) }] }]
+    const audioClips = initial.audioRun
+      ? Array.from({ length: initial.audioRun.count }, (_, index) => ({ startSec: initial.audioRun.startSec + index * initial.audioRun.durationSec, duration: initial.audioRun.durationSec }))
+      : state.audioStartSec === undefined ? [] : [{ startSec: state.audioStartSec, duration: 1 }]
+
+    const audio: RuntimeTrack[] = audioClips.length === 0 ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: audioClips.map((clip, index) => ({
+      id: index === 0 ? 'clip-audio-w8' : `clip-audio-w8-${index}`, name: 'Audio', color: '#fff', ...clip, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
+      ...(state.warped && { audioWarp: c9Stretch }) })) }]
 
     const tracks = [midi, ...audio]
     const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer() }] : []
@@ -3206,6 +3210,36 @@ test('W-F20e enabling a loop the playhead is already past adopts a note edit on 
     f.state.notes = [w8Note('note', 0), w8Note('added', 4)]
     const result = await f.adopt({ loopEnabled: true, loopStartSec: 0, loopEndSec: 0.0625 })
     expect({ result, sessions: f.sessions(), faults: f.faults }).toEqual({ result: 'adopted', sessions: 1, faults: [] })
+  } finally { f.controller.dispose() }
+})
+
+// 257 consecutive 40 ms clips from 12 s sit past the new 0-2 s loop, so none of them can play, yet a linear window over the
+// old position would hold more than the 256 sources the worklet takes. The provisional step needs only the graph.
+test('W-E5-1h a tempo edit adopts a loop whose provisional linear window would hold more sources than the worklet takes', async () => {
+  const f = await w8Fixture({ bpm: 60, audioRun: { startSec: 12, count: 257, durationSec: 0.04 }, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 4 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(24_000, 1, 1)
+    f.state.bpm = 120
+    const result = await f.adopt({ loopEnabled: true, loopStartSec: 0, loopEndSec: 2 })
+    expect({ result, faults: f.faults }).toEqual({ result: 'adopted', faults: [] })
+  } finally { f.controller.dispose() }
+})
+
+// Frame 188_852 is the exclusive end of the four-beat loop at 61 BPM, so the run is linear. Its position at 62 BPM maps
+// to the new loop's exclusive end, and the run must stay linear: nothing plays from the loop start.
+test('W-E5-1i a position at the exclusive old loop end stays linear when the new tempo rounds the new loop end onto it', async () => {
+  const f = await w8Fixture({ bpm: 61, clipSec: 40, audioRun: { startSec: 0, count: 1, durationSec: 40 }, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 4 * 60 / 61 } })
+
+  try {
+    expect(await f.controller.ensurePrepared({ ...f.transport, state: 'paused', playheadSec: 188_852 / 48_000 })).toBe('started')
+    f.state.bpm = 62
+    const result = await f.adopt({ loopEnabled: true, loopStartSec: 0, loopEndSec: 4 * 60 / 62 })
+    const installed = f.installs.at(-1)
+    const seam = installed?.timeOrigin.frame ?? 0
+    expect({ result, seam, fromLoopStart: w8ShippedStarts(f).filter((frame) => frame > seam && frame < seam + 1_000) })
+      .toEqual({ result: 'adopted', seam: 188_852, fromLoopStart: [] })
   } finally { f.controller.dispose() }
 })
 

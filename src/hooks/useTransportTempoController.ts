@@ -1,4 +1,4 @@
-import { createEffect, createSignal, untrack, type Accessor } from 'solid-js'
+import { createEffect, createSignal, type Accessor } from 'solid-js'
 
 import { clampBpm } from '@daw-browser/timeline-core/project-defaults'
 
@@ -27,7 +27,7 @@ export function useTransportTempoController(
   options: UseTransportTempoControllerOptions,
 ): UseTransportTempoControllerReturn {
   const [tempoDraft, setTempoDraft] = createSignal(String(options.bpm()))
-  const [tempoEditing, setTempoEditing] = createSignal(false)
+  let tempoEditing = false
   // Read by the pointer handlers right after they write it, so it is a plain variable, not a signal.
   let tempoDragActive = false
   let tempoDragStartY = 0
@@ -38,11 +38,15 @@ export function useTransportTempoController(
   createEffect(
     options.bpm,
     (value) => {
-      if (!untrack(() => tempoEditing())) {
+      if (!tempoEditing) {
         setTempoDraft(String(value))
       }
     },
   )
+
+  const setTempoEditing = (value: boolean) => {
+    tempoEditing = value
+  }
 
   const sanitizeTempo = (value: number) => {
     if (!Number.isFinite(value)) return options.bpm()
@@ -132,7 +136,7 @@ export function useTransportTempoController(
   return {
     tempoDraft,
     setTempoDraft,
-    tempoEditing,
+    tempoEditing: () => tempoEditing,
     setTempoEditing,
     commitTempo,
     beginTempoDrag,

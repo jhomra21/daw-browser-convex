@@ -11,17 +11,6 @@ export type AutomationPoint = {
   interpolation: AutomationInterpolation
 }
 
-export const retempoAutomationPoints = (
-  points: readonly AutomationPoint[],
-  oldBpm: number,
-  newBpm: number,
-): AutomationPoint[] => points.map((point) => ({
-  ...point,
-  timeSec: oldBpm === newBpm
-    ? point.timeSec
-    : Math.round(point.timeSec * oldBpm / 60 * 1e9) / 1e9 * 60 / newBpm,
-}))
-
 export type AutomationTarget =
   | { kind: 'track'; trackId: string; effectInstanceId?: string }
   | { kind: 'master'; effectInstanceId?: string }

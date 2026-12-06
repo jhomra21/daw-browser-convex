@@ -1,8 +1,6 @@
-import { retempoAutomationPoints, retempoLocators } from '@daw-browser/shared'
+import type { AutomationPoint, ProjectLocator } from '@daw-browser/shared'
 import { normalizeClipFades } from './clip-fades'
 import type { Clip } from './types'
-
-export { retempoAutomationPoints, retempoLocators }
 
 export type ClipTimebase = 'beats' | 'seconds'
 
@@ -13,6 +11,7 @@ export type LoopRange = {
 
 export type RetempoClipPatch = Pick<Clip, 'startSec' | 'duration' | 'leftPadSec' | 'fades'>
 
+// Seconds go through beats rounded to 1e-9, so a tempo change and its reverse come back to the same seconds.
 const secondsAtTempo = (seconds: number, oldBpm: number, newBpm: number) => (
   oldBpm === newBpm
     ? seconds
@@ -60,3 +59,15 @@ export const retempoLoopRange = (
   startSec: secondsAtTempo(loop.startSec, oldBpm, newBpm),
   endSec: secondsAtTempo(loop.endSec, oldBpm, newBpm),
 })
+
+export const retempoAutomationPoints = (
+  points: readonly AutomationPoint[],
+  oldBpm: number,
+  newBpm: number,
+): AutomationPoint[] => points.map((point) => ({ ...point, timeSec: secondsAtTempo(point.timeSec, oldBpm, newBpm) }))
+
+export const retempoLocators = (
+  locators: readonly ProjectLocator[],
+  oldBpm: number,
+  newBpm: number,
+): ProjectLocator[] => locators.map((locator) => ({ ...locator, timeSec: secondsAtTempo(locator.timeSec, oldBpm, newBpm) }))

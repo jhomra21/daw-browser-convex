@@ -123,11 +123,22 @@ const main = async () => {
   results['effect-redo-deletes-it-again'] = await pressUntil(pressRedo, () => effectIds().join() === [original[0], original[2]].join())
   await pressUntil(pressUndo, () => effectIds().length === 3)
 
-  // The instrument: Delete in a field or on a focused knob belongs to that control.
-  knobOf()?.focus()
-  pressOnFocus({ key: 'Delete', code: 'Delete' })
-  await sleep(300)
-  results['instrument-stays-on-a-focused-knob'] = instrument() !== null && !trackDialog()
+  // Backspace while typing a value into a knob edits that value; it removes neither the effect nor the instrument.
+  const typeAndErase = async (knob: HTMLElement | null | undefined) => {
+    pointerDown(knob)
+    await sleep(50)
+    press(knob ?? null, { key: '5', code: 'Digit5' })
+    press(knob ?? null, { key: 'Backspace', code: 'Backspace' })
+    press(knob ?? null, { key: 'Escape', code: 'Escape' })
+    await sleep(300)
+  }
+
+  await typeAndErase(document.querySelector(`[data-effect-id="${original[1]}"]`)?.querySelector<HTMLElement>('[role="slider"]'))
+  results['effect-stays-while-typing-a-knob-value'] = effectIds().join() === original.join()
+  await typeAndErase(knobOf())
+  results['instrument-stays-while-typing-a-knob-value'] = instrument() !== null && !trackDialog()
+
+  // The instrument: Delete in a field belongs to that field.
 
   const field = document.createElement('input')
   instrument()?.append(field)

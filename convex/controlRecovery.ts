@@ -5,8 +5,6 @@ import {
   isCloudRecoveryOwnershipV1,
   parseStoredRecoveryPayload,
   recoveryCapturedPayloadSchemaV2,
-  timelineRangeRecoveryAutomationDigestV2,
-  timelineRangeRecoveryClipDigestV2,
   timelineRangeRecoveryOwnershipDigestV2,
   type ControlActionV1,
   type ContextualRefV1,
@@ -19,6 +17,9 @@ import {
   deriveTrackDeletionAfterStatesV1,
   deriveTrackUngroupAfterStatesV1,
   mergeRecoveryTrackOrderV1,
+  rangeRecoveryAtTempo,
+  rangeRecoveryAutomationDigest,
+  rangeRecoveryClipDigest,
 } from "@daw-browser/control-core";
 import type { NormalizedTrackControlStateV1, TimelineRangeDeletePatchV1 } from "@daw-browser/control-core";
 import {
@@ -422,7 +423,10 @@ export const captureRecoveryPayload = async (
     if (deleted.some((entry) => entry === null)) return null;
     const automationRows = await readProjectAutomation(ctx.db, input.projectId);
 
+    const { tempoBpm } = snapshot.project;
+
     return {
+      tempoBpm,
       range: { trackIds: patch.trackIds, startSec: action.startSec, endSec: action.endSec },
       deletedClips: deleted.filter((entry) => entry !== null).map((entry) => ({
         id: entry.id,
@@ -437,7 +441,7 @@ export const captureRecoveryPayload = async (
         return {
           id: entry.clipId,
           before: clipPayload(clip),
-          expectedAfterDigest: timelineRangeRecoveryClipDigestV2(entry.after),
+          expectedAfterDigest: rangeRecoveryClipDigest(entry.after, tempoBpm),
         };
       }),
       createdClips: await Promise.all(patch.clipCreates.map(async (entry) => {
@@ -451,7 +455,7 @@ export const captureRecoveryPayload = async (
 
         return {
           id: entry.placeholderId,
-          expectedAfterDigest: timelineRangeRecoveryClipDigestV2(entry.after),
+          expectedAfterDigest: rangeRecoveryClipDigest(entry.after, tempoBpm),
           expectedOwnershipDigest: timelineRangeRecoveryOwnershipDigestV2(ownershipPayload(sourceOwnership)),
         };
       })),
@@ -468,7 +472,7 @@ export const captureRecoveryPayload = async (
         return {
           id: String(row._id),
           before: automationPayload(row),
-          expectedAfterDigest: timelineRangeRecoveryAutomationDigestV2(entry.after),
+          expectedAfterDigest: rangeRecoveryAutomationDigest(entry.after, tempoBpm),
         };
       }),
     };
@@ -1340,8 +1344,9 @@ const restoreTimelineRange = async (
   for (const trackId of input.data.range.trackIds) await requireTrack(ctx, input.projectId, trackId, input.actionIndex);
   const snapshot = await readProjectControlSnapshotV2(ctx, input.projectId);
   const snapshotClipById = new Map(snapshot.clips.map((clip) => [clip.id, clip]));
+  const data = rangeRecoveryAtTempo(input.data, snapshot.project.tempoBpm);
 
-  for (const deletion of input.data.deletedClips) {
+  for (const deletion of data.deletedClips) {
     const originalId = ctx.db.normalizeId("clips", deletion.id);
 
     if (originalId && await ctx.db.get(originalId)) {
@@ -1353,29 +1358,29 @@ const restoreTimelineRange = async (
     }
   }
 
-  for (const update of input.data.updatedClips) {
+  for (const update of data.updatedClips) {
     const current = snapshotClipById.get(update.id);
 
-    if (!current || timelineRangeRecoveryClipDigestV2(current) !== update.expectedAfterDigest) {
+    if (!current || rangeRecoveryClipDigest(current, data.tempoBpm) !== update.expectedAfterDigest) {
       throw new ControlDomainError("validation", "Recovery state has drifted.", input.actionIndex);
     }
   }
 
-  const selectedTrackIds = new Set(input.data.range.trackIds);
+  const selectedTrackIds = new Set(data.range.trackIds);
 
-  for (const creation of input.data.createdClips) {
+  for (const creation of data.createdClips) {
     const current = snapshotClipById.get(creation.id);
     const id = ctx.db.normalizeId("clips", creation.id);
     const ownership = id ? await ctx.db.query("ownerships").withIndex("by_clip", (q) => q.eq("clipId", id)).unique() : null;
 
     if (
       !current || !selectedTrackIds.has(current.trackId)
-      || timelineRangeRecoveryClipDigestV2(current) !== creation.expectedAfterDigest
+      || rangeRecoveryClipDigest(current, data.tempoBpm) !== creation.expectedAfterDigest
       || !ownership || timelineRangeRecoveryOwnershipDigestV2(ownershipPayload(ownership)) !== creation.expectedOwnershipDigest
     ) throw new ControlDomainError("validation", "Recovery state has drifted.", input.actionIndex);
   }
 
-  for (const update of input.data.automation) {
+  for (const update of data.automation) {
     const currentId = ctx.db.normalizeId("automationEnvelopes", update.id);
     const row = currentId ? await ctx.db.get(currentId) : null;
 
@@ -1388,12 +1393,12 @@ const restoreTimelineRange = async (
         ))
       : undefined;
 
-    if (!current || timelineRangeRecoveryAutomationDigestV2(current) !== update.expectedAfterDigest) {
+    if (!current || rangeRecoveryAutomationDigest(current, data.tempoBpm) !== update.expectedAfterDigest) {
       throw new ControlDomainError("validation", "Recovery state has drifted.", input.actionIndex);
     }
   }
 
-  for (const creation of input.data.createdClips) {
+  for (const creation of data.createdClips) {
     const id = ctx.db.normalizeId("clips", creation.id);
 
     if (!id) throw new Error("Range recovery clip mapping is unavailable.");
@@ -1404,7 +1409,7 @@ const restoreTimelineRange = async (
     await ctx.db.delete(id);
   }
 
-  for (const update of input.data.updatedClips) {
+  for (const update of data.updatedClips) {
     const id = ctx.db.normalizeId("clips", update.id);
     const track = await requireTrack(ctx, input.projectId, update.before.trackId, input.actionIndex);
 
@@ -1412,7 +1417,7 @@ const restoreTimelineRange = async (
     await ctx.db.patch(id, await restoredClipFields(ctx, input.projectId, update.before, track._id));
   }
 
-  for (const deletion of input.data.deletedClips) {
+  for (const deletion of data.deletedClips) {
     const track = await requireTrack(ctx, input.projectId, deletion.before.trackId, input.actionIndex);
     const ownership = deletion.ownership;
 
@@ -1430,7 +1435,7 @@ const restoreTimelineRange = async (
     mappings.push({ entity: "clip", sourceId: deletion.id, restoredId: String(id) });
   }
 
-  for (const update of input.data.automation) {
+  for (const update of data.automation) {
     const currentId = ctx.db.normalizeId("automationEnvelopes", update.id);
     const current = currentId ? await ctx.db.get(currentId) : null;
 

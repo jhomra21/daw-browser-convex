@@ -452,6 +452,8 @@ const validateRecoveryRangeDataV2 = (
 }
 
 const recoveryRangeDataSchemaV2 = z.object({
+  // The project tempo the clips' and automation's seconds were captured at. A recovery from before it was recorded has none.
+  tempoBpm: finiteNumberSchema.int().min(30).max(300).optional(),
   range: z.object({
     trackIds: z.array(stableIdSchema).min(1).max(controlLimitsV1.maxRecoveryEntities),
     startSec: secondsSchema,

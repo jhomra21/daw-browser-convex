@@ -29,14 +29,12 @@ import {
 import type { ProjectLocator, ProjectMidiMapping } from '@daw-browser/shared'
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { recoveryLimitsV1 } from '@daw-browser/control/recovery-limits'
-import {
-  timelineRangeRecoveryAutomationDigestV2,
-  timelineRangeRecoveryClipDigestV2,
-  type ControlActionV1 as CanonicalControlActionV1,
-  type ProjectSnapshotV1 as CanonicalProjectSnapshotV1,
-  type ProjectSnapshotV2 as CanonicalProjectSnapshotV2,
-  type RecoveryPayload,
-  type SnapshotTrackFreeze,
+import type {
+  ControlActionV1 as CanonicalControlActionV1,
+  ProjectSnapshotV1 as CanonicalProjectSnapshotV1,
+  ProjectSnapshotV2 as CanonicalProjectSnapshotV2,
+  RecoveryPayload,
+  SnapshotTrackFreeze,
 } from '@daw-browser/control'
 import { canonical, same } from './canonical'
 import { validateAutomationTarget } from './automation-target'
@@ -50,6 +48,7 @@ import { mergeRecoveryTrackOrderV1 } from './recovery-track-order'
 import { buildTimelineRangeDeletePatchV1, type TimelineRangeDeletePatchV1 } from './timeline-range-delete'
 import { applyTempoChange, type TempoChangePatchV1 } from './tempo-change'
 import { retempoLoopRange } from '@daw-browser/timeline-core/retempo'
+import { rangeRecoveryAtTempo, rangeRecoveryAutomationDigest, rangeRecoveryClipDigest } from './range-recovery-tempo'
 
 type ContextualRefV1 = { source: 'persisted'; id: string } | { source: 'client'; clientRef: string }
 
@@ -1673,7 +1672,7 @@ export function planControlRequestV1(
         }
 
         if (availableRecovery.payload.kind === 'timeline.range.delete') {
-          const data = availableRecovery.payload.data
+          const data = rangeRecoveryAtTempo(availableRecovery.payload.data, snapshot.project.tempoBpm)
           const selectedTrackIds = new Set(data.range.trackIds)
 
           for (const trackId of selectedTrackIds) {
@@ -1687,7 +1686,7 @@ export function planControlRequestV1(
           for (const update of data.updatedClips) {
             const current = clips.get(update.id)
 
-            if (!current || timelineRangeRecoveryClipDigestV2(current) !== update.expectedAfterDigest) {
+            if (!current || rangeRecoveryClipDigest(current, data.tempoBpm) !== update.expectedAfterDigest) {
               planError(actionIndex, 'validation', 'Recovery state has drifted.')
             }
           }
@@ -1697,7 +1696,7 @@ export function planControlRequestV1(
           for (const creation of data.createdClips) {
             const current = clips.get(creation.id)
 
-            if (!current || !selectedTrackIds.has(current.trackId) || timelineRangeRecoveryClipDigestV2(current) !== creation.expectedAfterDigest) {
+            if (!current || !selectedTrackIds.has(current.trackId) || rangeRecoveryClipDigest(current, data.tempoBpm) !== creation.expectedAfterDigest) {
               planError(actionIndex, 'validation', 'Recovery state has drifted.')
             }
 
@@ -1712,7 +1711,7 @@ export function planControlRequestV1(
               && automation.parameterId === update.before.parameterId
             ))
 
-            if (!current || timelineRangeRecoveryAutomationDigestV2(current) !== update.expectedAfterDigest) {
+            if (!current || rangeRecoveryAutomationDigest(current, data.tempoBpm) !== update.expectedAfterDigest) {
               planError(actionIndex, 'validation', 'Recovery state has drifted.')
             }
           }

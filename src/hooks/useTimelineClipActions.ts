@@ -651,7 +651,9 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
       })
     }
 
-    const automationWriter = createTimelineAutomationWriteAdapter({ projectId: rid, userId: uid, basisTempoBpm })
+    // The clips took time to create; the envelopes read now are at the tempo of now, so the points the paste leaves alone are not converted.
+    const automationBasisTempoBpm = bpm()
+    const automationWriter = createTimelineAutomationWriteAdapter({ projectId: rid, userId: uid, basisTempoBpm: automationBasisTempoBpm })
     const envelopesByTargetKey = new Map(automationEnvelopes().map((envelope) => [envelope.targetKey, envelope]))
     const updatedAt = Date.now()
 
@@ -664,11 +666,12 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
         projectId: rid,
         destinationStartSec,
         updatedAt,
+        retempo: { fromBpm: basisTempoBpm, toBpm: automationBasisTempoBpm },
       })
 
       // Device lanes of a frozen track refuse; its clips are already pasted and its volume lane passes.
       if (await automationWriter.setEnvelope(next).catch(refuseFrozenEdit('Automation paste refused'))) {
-        historyEntries.push(buildAutomationEnvelopeHistoryEntry({ projectId: rid, before: existing ?? null, after: next }))
+        historyEntries.push(buildAutomationEnvelopeHistoryEntry({ projectId: rid, before: existing ?? null, after: next, basisTempoBpm: automationBasisTempoBpm }))
         applyAutomationEnvelope(next, next.targetKey)
       }
     }

@@ -23,7 +23,7 @@ import { audioWarpValidator, clipFadesValidator, midiValidator } from './validat
 import { recoveryRetention } from './retention'
 import { normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { retempoClip, retempoSeconds } from '@daw-browser/timeline-core/retempo'
-import { tempoToConvertTo } from './tempoBasis'
+import { secondsAtProjectTempo, tempoToConvertTo } from './tempoBasis'
 import { hashCanonicalJsonSyncV1, hashMidiClipSyncV1 } from '@daw-browser/control'
 import { consolidateOverlaps, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, readActiveTrackFreeze, type FrozenWindowSource } from './trackFreezeGuards'
@@ -1044,6 +1044,7 @@ const moveManyForUser = async (
 ) => {
     const patches: Array<{ clipId: Id<'clips'>; startSec: number; trackId: Id<'tracks'> }> = []
     let projectId: string | undefined
+    let startAtProjectTempo = (startSec: number) => startSec
 
     for (const move of moves) {
       const access = await getClipWriteAccess(ctx, move.clipId, userId)
@@ -1051,8 +1052,10 @@ const moveManyForUser = async (
       if (!access) return { status: 'rejected' as const }
       const clip = access.clip
 
-      if (projectId === undefined) projectId = clip.projectId
-      else if (projectId !== clip.projectId) return { status: 'rejected' as const }
+      if (projectId === undefined) {
+        projectId = clip.projectId
+        startAtProjectTempo = await secondsAtProjectTempo(ctx, clip.projectId, basisTempoBpm)
+      } else if (projectId !== clip.projectId) return { status: 'rejected' as const }
       const nextTrackId = move.toTrackId ?? clip.trackId
 
       if (await isTrackLockedByOther(ctx, clip.trackId, userId)) return { status: 'rejected' as const }
@@ -1070,7 +1073,7 @@ const moveManyForUser = async (
         if (isMergedTrackLockedByOther(targetTrack, userId)) return { status: 'rejected' as const }
       }
 
-      const nextStartSec = normalizeClipStartSec(move.startSec)
+      const nextStartSec = normalizeClipStartSec(startAtProjectTempo(move.startSec))
 
       if (clip.trackId === nextTrackId && clip.startSec === nextStartSec) continue
       patches.push({
@@ -1083,14 +1086,6 @@ const moveManyForUser = async (
     if (patches.length === 0) return { status: 'noop' as const }
 
     if (!projectId) return { status: 'rejected' as const }
-
-    const targetTempoBpm = await tempoToConvertTo(ctx, projectId, basisTempoBpm)
-
-    if (targetTempoBpm !== undefined && basisTempoBpm !== undefined) {
-      for (const patch of patches) {
-        patch.startSec = retempoSeconds(patch.startSec, basisTempoBpm, targetTempoBpm)
-      }
-    }
 
     await withProjectEdit(ctx, projectId, async (edit) => {
       for (const patch of patches) {
@@ -1115,11 +1110,12 @@ export const moveMany = mutation({
       startSec: v.number(),
       toTrackId: v.optional(v.id('tracks')),
     })),
+    basisTempoBpm: v.optional(v.number()),
   },
-  handler: async (ctx, { moves }) => {
+  handler: async (ctx, { moves, basisTempoBpm }) => {
     const userId = await requireAuthenticatedUserId(ctx)
 
-    return await moveManyForUser(ctx, moves, userId)
+    return await moveManyForUser(ctx, moves, userId, basisTempoBpm)
   },
 })
 

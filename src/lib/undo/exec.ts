@@ -35,7 +35,7 @@ import { applyLocatorEntry } from './locator-entry'
 import { applyTempoEntry } from './tempo-entry'
 import type { ProjectTempoChange } from '~/lib/timeline-repository/types'
 import { applyNameEntry } from './name-entry'
-import { retempoForReplay } from './tempo-replay'
+import { clampFades, rebasedInFlight, retempoForReplay } from './tempo-replay'
 import { applyMidiMappingEntry } from './midi-mapping-entry'
 import { applyTrackBounceCloudEntry, applyTrackFlattenCloudEntry, applyTrackFlattenEntry } from './track-flatten-entry'
 import { applyTrackFreezeEntry } from './track-freeze-entry'
@@ -373,11 +373,15 @@ async function applyAutomationEnvelopeEntry(entry: Extract<HistoryEntry, { type:
 async function applyClipTimingEntry(entry: Extract<HistoryEntry, { type: 'clip-timing' }>, deps: Deps, direction: HistoryDirection) {
   const index = buildRefIndex(deps)
   const clipId = requireResolved(resolveClipId(index, entry.data.clipRef), 'Clip not found for clip-timing history entry')
-  const timing = pickDirectionalValue(direction, entry.data.from, entry.data.to)
+  const timing = clampFades(pickDirectionalValue(direction, entry.data.from, entry.data.to))
   await persistHistoryClipTimingOrThrow(deps, clipId, timing, 'Failed to apply clip timing during history replay')
-  deps.actions.commitClipTiming(clipId, timing)
 
-  if (timing.audioWarp) deps.actions.commitClipAudioWarp(clipId, timing.audioWarp)
+  if (!rebasedInFlight(deps)) {
+    deps.actions.commitClipTiming(clipId, timing)
+
+    if (timing.audioWarp) deps.actions.commitClipAudioWarp(clipId, timing.audioWarp)
+  }
+
   deps.actions.rescheduleChangedClips([clipId])
 }
 
@@ -882,7 +886,8 @@ async function applyClipsMoveEntry(entry: HistoryEntryOf<'clips-move'>, deps: De
   })
 
   await persistHistoryClipMovesOrThrow(deps, moves, 'Failed to move clip during history replay')
-  deps.actions.commitClipMoves(moves)
+
+  if (!rebasedInFlight(deps)) deps.actions.commitClipMoves(moves)
   deps.actions.rescheduleChangedClips(moves.map((move) => move.clipId))
 }
 

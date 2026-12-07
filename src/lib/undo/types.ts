@@ -287,6 +287,8 @@ type HistoryEntryBody =
           sourceKind?: AudioSourceKind
           midi?: any
           timing?: ClipOffsets
+          audioWarp?: AudioWarp
+          fades?: ClipFades
           deleteOperationId?: string
           freezeSourceClipKey?: string
         }

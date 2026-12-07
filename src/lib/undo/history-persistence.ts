@@ -974,6 +974,7 @@ export const persistHistoryClipMovesOrThrow = async (
         startSec: move.startSec,
         toTrackId: move.trackId,
       })),
+      basisTempoBpm: deps.basisTempoBpm,
     }),
   );
 

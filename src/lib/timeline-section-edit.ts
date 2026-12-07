@@ -1,4 +1,5 @@
 import { automationTargetKey, valueAtAutomationTime, type AutomationEnvelope, type AutomationInterpolation, type AutomationTarget, type ClipCreateSnapshot } from '@daw-browser/shared'
+import { retempoSeconds } from '@daw-browser/timeline-core/retempo'
 import type { Clip, Track } from '@daw-browser/timeline-core/types'
 import { trackFreezeClipKey } from '@daw-browser/timeline-core/track-freeze'
 import { splitClip } from '@daw-browser/timeline-core/split-clip'
@@ -140,13 +141,17 @@ export const pasteAutomationFragment = (input: {
   projectId: string
   destinationStartSec: number
   updatedAt: number
+  // The tempo the fragment and destination were made at, and the tempo the envelope is at: only the pasted points are converted.
+  retempo?: { fromBpm: number; toBpm: number }
 }): AutomationEnvelope => {
   const target: AutomationTarget = { kind: 'track', trackId: input.fragment.targetTrackId }
   const targetKey = automationTargetKey(target, input.fragment.parameterId)
-  const destinationEndSec = input.destinationStartSec + Math.max(...input.fragment.points.map((point) => point.timeOffsetSec))
+  const atEnvelopeTempo = (seconds: number) => input.retempo ? retempoSeconds(seconds, input.retempo.fromBpm, input.retempo.toBpm) : seconds
+  const destinationStartSec = atEnvelopeTempo(input.destinationStartSec)
+  const destinationEndSec = atEnvelopeTempo(input.destinationStartSec + Math.max(...input.fragment.points.map((point) => point.timeOffsetSec)))
 
   const preserved = input.envelope?.points.filter((point) => (
-    point.timeSec < input.destinationStartSec || point.timeSec > destinationEndSec
+    point.timeSec < destinationStartSec || point.timeSec > destinationEndSec
   )) ?? []
 
   return {
@@ -160,7 +165,7 @@ export const pasteAutomationFragment = (input: {
       ...preserved,
       ...input.fragment.points.map((point) => ({
         id: `${point.id}:paste:${input.destinationStartSec}`,
-        timeSec: input.destinationStartSec + point.timeOffsetSec,
+        timeSec: atEnvelopeTempo(input.destinationStartSec + point.timeOffsetSec),
         value: point.value,
         interpolation: point.interpolation,
       })),

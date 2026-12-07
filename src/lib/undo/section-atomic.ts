@@ -7,6 +7,7 @@ import { buildLocalClip } from '~/lib/clip-create'
 import type { Deps } from './exec'
 import { buildHistoryClipCreatePayload, isLocalHistoryProject, syncHistoryClipCreateEntryIds } from './history-persistence'
 import { buildHistoryRefIndex, resolveClipId, resolveTrackId, type HistoryRefIndex } from './refs'
+import { clampFades, rebasedInFlight } from './tempo-replay'
 import type { ClipTiming, HistoryEntry } from './types'
 
 type Direction = 'undo' | 'redo'
@@ -149,7 +150,7 @@ const stageClipDelete = (entry: Extract<HistoryEntry, { type: 'clip-delete' }>, 
 
 const stageClipTiming = (entry: Extract<HistoryEntry, { type: 'clip-timing' }>, request: Request, context: Context): Staged | undefined => {
   const clipId = resolveClipId(context.index, entry.data.clipRef)
-  const timing = context.direction === 'undo' ? entry.data.from : entry.data.to
+  const timing = clampFades(context.direction === 'undo' ? entry.data.from : entry.data.to)
 
   // A gain is written by its own operation, which this transaction does not cover.
   if (!clipId || timing.gain !== undefined) return undefined
@@ -248,16 +249,20 @@ export const applyAtomicClipSection = async (section: SectionEntry, children: re
   // the onUpdate listeners (simple_client.ts:447-486); useConvexQuery writes them with setQueryData (src/lib/convex.ts:106-113) and
   // TanStack's notifyManager hands them to subscribers in a setTimeout(0) task (query-core notifyManager.ts:17,35). This
   // continuation is a microtask of the message task, so the swap lands before the rows are observable and no frame separates them.
-  const removed = projections.flatMap((projection) => projection.removed)
+  // A tempo that moved in flight made the server convert what this request carried, so the overlays would show seconds the
+  // rows do not hold: none is kept, and the snapshot swaps the whole section at once.
+  if (!rebasedInFlight(deps)) {
+    const removed = projections.flatMap((projection) => projection.removed)
 
-  if (removed.length > 0) deps.actions.removeLocalClips(removed)
+    if (removed.length > 0) deps.actions.removeLocalClips(removed)
 
-  for (const { trackId, clip } of added) deps.actions.insertLocalClip(trackId, clip)
+    for (const { trackId, clip } of added) deps.actions.insertLocalClip(trackId, clip)
 
-  for (const { clipId, timing } of timings) {
-    deps.actions.commitClipTiming(clipId, timing)
+    for (const { clipId, timing } of timings) {
+      deps.actions.commitClipTiming(clipId, timing)
 
-    if (timing.audioWarp) deps.actions.commitClipAudioWarp(clipId, timing.audioWarp)
+      if (timing.audioWarp) deps.actions.commitClipAudioWarp(clipId, timing.audioWarp)
+    }
   }
 
   const changedIds = [...added.map(({ clip }) => clip.id), ...timings.map(({ clipId }) => clipId)]

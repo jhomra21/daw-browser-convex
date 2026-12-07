@@ -452,10 +452,12 @@ export function buildAutomationEnvelopeHistoryEntry(input: {
   projectId: string
   before: AutomationEnvelope | null
   after: AutomationEnvelope | null
+  basisTempoBpm?: number
 }): Extract<HistoryEntry, { type: 'automation-envelope-change' }> {
   return {
     type: 'automation-envelope-change',
     projectId: input.projectId,
+    basisTempoBpm: input.basisTempoBpm,
     data: {
       before: input.before,
       after: input.after,

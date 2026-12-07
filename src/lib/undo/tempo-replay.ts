@@ -1,3 +1,4 @@
+import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { retempoAutomationPoints, retempoClip, retempoSeconds } from '@daw-browser/timeline-core/retempo'
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import type { Clip } from '@daw-browser/timeline-core/types'
@@ -10,14 +11,28 @@ type ClipKind = Pick<Clip, 'midi' | 'audioWarp'>
 // Whether a clip follows beats is a property of the clip, not of the entry, so a timing is converted by what its clip is.
 export type ClipKindOf = (clipRef: string) => ClipKind | undefined
 
+// Fades are left out of the conversion: it would clamp them to the length at `toBpm` and history would keep the clamp. See clampFades.
 const timingAt = (timing: ClipTiming, kind: ClipKind | undefined, fromBpm: number, toBpm: number): ClipTiming => ({
   ...timing,
-  ...retempoClip({ ...timing, midi: kind?.midi, audioWarp: timing.audioWarp ?? kind?.audioWarp }, fromBpm, toBpm),
+  ...retempoClip({ ...timing, fades: undefined, midi: kind?.midi, audioWarp: timing.audioWarp ?? kind?.audioWarp }, fromBpm, toBpm),
 })
+
+// A fade is clamped to the clip it is written to, at the write, so history still holds the fade the clip had.
+export const clampFades = (timing: ClipTiming): ClipTiming => (
+  timing.fades && timing.fades.fadeInSec + timing.fades.fadeOutSec > timing.duration
+    ? { ...timing, fades: normalizeClipFades(timing.fades, timing.duration) }
+    : timing
+)
+
+// A write that resolves after the tempo moved was converted again by the server, so the seconds the replay sent are not the
+// rows' seconds; nothing projected from them is kept, and the snapshot shows the rows.
+export const rebasedInFlight = (deps: Pick<Deps, 'getBpm' | 'basisTempoBpm'>) => (
+  deps.basisTempoBpm !== undefined && deps.getBpm?.() !== deps.basisTempoBpm
+)
 
 const clipKindsOf = (entries: readonly HistoryEntry[], kindOf: ClipKindOf): ClipKindOf => {
   const created = new Map(entries.flatMap((entry) => entry.type === 'clip-create'
-    ? [[entry.data.clip.clipRef, { midi: entry.data.clip.midi, audioWarp: entry.data.clip.timing?.audioWarp }] as const]
+    ? [[entry.data.clip.clipRef, { midi: entry.data.clip.midi, audioWarp: entry.data.clip.audioWarp }] as const]
     : []))
 
   return (clipRef) => created.get(clipRef) ?? kindOf(clipRef)
@@ -30,19 +45,24 @@ const clipKindsOf = (entries: readonly HistoryEntry[], kindOf: ClipKindOf): Clip
 const retempoHistoryEntry = (entry: HistoryEntry, toBpm: number, kindOf: ClipKindOf, inheritedBpm?: number): boolean => {
   const fromBpm = entry.basisTempoBpm ?? inheritedBpm
 
+  // A child's own stamp wins, so a section whose stamp already matches still visits its children.
+  if (entry.type === 'section-edit') {
+    const kinds = clipKindsOf(entry.data.entries, kindOf)
+
+    for (const child of entry.data.entries) {
+      const converted = retempoHistoryEntry(child, toBpm, kinds, fromBpm)
+
+      if (!converted && child.basisTempoBpm === undefined && fromBpm !== undefined && fromBpm !== toBpm) child.basisTempoBpm = fromBpm
+    }
+
+    if (entry.basisTempoBpm !== undefined) entry.basisTempoBpm = toBpm
+
+    return true
+  }
+
   if (fromBpm === undefined || fromBpm === toBpm) return true
 
   switch (entry.type) {
-    case 'section-edit': {
-      const kinds = clipKindsOf(entry.data.entries, kindOf)
-
-      for (const child of entry.data.entries) {
-        if (!retempoHistoryEntry(child, toBpm, kinds, fromBpm) && child.basisTempoBpm === undefined) child.basisTempoBpm = fromBpm
-      }
-
-      break
-    }
-
     case 'clips-move':
       entry.data.moves = entry.data.moves.map((move) => ({
         ...move,
@@ -60,11 +80,11 @@ const retempoHistoryEntry = (entry: HistoryEntry, toBpm: number, kindOf: ClipKin
 
     case 'clip-create': {
       const { clip } = entry.data
-      const patch = retempoClip({ ...clip, ...clip.timing, audioWarp: clip.timing?.audioWarp }, fromBpm, toBpm)
+      const patch = retempoClip({ ...clip, fades: undefined, leftPadSec: clip.timing?.leftPadSec }, fromBpm, toBpm)
       clip.startSec = patch.startSec
       clip.duration = patch.duration
 
-      if (clip.timing) clip.timing = { ...clip.timing, leftPadSec: patch.leftPadSec, fades: patch.fades }
+      if (clip.timing) clip.timing = { ...clip.timing, leftPadSec: patch.leftPadSec }
       break
     }
 
@@ -89,7 +109,7 @@ const retempoHistoryEntry = (entry: HistoryEntry, toBpm: number, kindOf: ClipKin
 export const retempoForReplay = (entry: HistoryEntry, deps: Pick<Deps, 'getBpm' | 'getTracks' | 'getHistoryEntries'>) => {
   const bpm = entry.basisTempoBpm === undefined ? undefined : deps.getBpm?.()
 
-  if (bpm === undefined || bpm === entry.basisTempoBpm) return bpm
+  if (bpm === undefined || (bpm === entry.basisTempoBpm && entry.type !== 'section-edit')) return bpm
 
   const clipById = createTimelineTrackIndex(deps.getTracks()).clipById
   const index = buildHistoryRefIndex(deps.getHistoryEntries(), deps.getTracks())

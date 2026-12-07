@@ -448,8 +448,9 @@ test("converts each move's start to the project tempo before it decides a move i
     if (!project) throw new Error("Expected project.");
     await ctx.db.patch(project._id, { tempoBpm: 60 });
 
-    const movingId = await ctx.db.insert("clips", { projectId: "project-1", trackId, startSec: 0, duration: 2 });
-    const settledId = await ctx.db.insert("clips", { projectId: "project-1", trackId, startSec: 8, duration: 2 });
+    const midi = { wave: "sine" as const, notes: [] };
+    const movingId = await ctx.db.insert("clips", { projectId: "project-1", trackId, startSec: 0, duration: 2, midi });
+    const settledId = await ctx.db.insert("clips", { projectId: "project-1", trackId, startSec: 8, duration: 2, midi });
 
     for (const clipId of [movingId, settledId]) {
       await ctx.db.insert("ownerships", { projectId: "project-1", ownerUserId: owner, clipId });

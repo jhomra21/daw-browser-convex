@@ -17,7 +17,8 @@ export const Route = createFileRoute('/about')({
 
 // A card puts its image in a 320 px column beside the text once the card itself is 42rem wide (container query, so the
 // grid only turns two-column at 2xl, where a card is wide enough). Stacked, the image fills the card's width below the text in
-// a fixed 288 px frame; object-cover trims the screenshot and position picks the edge that is kept.
+// a fixed 288 px frame; object-cover trims the screenshot and position picks the part that is kept. A screenshot must stay
+// taller than the column frame, or object-cover trims its sides instead of its bottom.
 function FeatureImage(props: { src: string; alt: string; position?: string }) {
   return (
     <div class="px-6 pb-6 @2xl:w-80 @2xl:shrink-0 @2xl:p-0">
@@ -121,7 +122,7 @@ function About() {
             title="Live collaboration"
             description="Work on the same project with friends at the same time."
             example="Invite a friend. They tweak the EQ while you record a new take."
-            visual={<FeatureImage src="/about/collaboration.webp" alt="The project chat open over the shared arrangement, with a short conversation" />}
+            visual={<FeatureImage src="/about/collaboration.webp" alt="The project chat with three messages and the message box" position="object-[center_52%] @2xl:object-top" />}
           >
             <>
               <li>See clip edits, loops and mixer changes as they happen.</li>
@@ -159,14 +160,7 @@ function About() {
             title="Effects"
             description="Shape your sound with built-in effects."
             example="Cut low end with EQ, then add delay or reverb for space."
-            visual={
-              <div class="grid grid-cols-2 gap-2 px-6 pb-6 @2xl:w-80 @2xl:shrink-0 @2xl:grid-cols-1 @2xl:grid-rows-4 @2xl:p-4">
-                <img src="/devices/compressor.png" alt="Compressor panel" class="aspect-4/3 w-full border border-neutral-800 object-cover object-left-top @2xl:aspect-auto @2xl:h-full @2xl:object-top" loading="lazy" />
-                <img src="/devices/reverb.png" alt="Reverb panel" class="aspect-4/3 w-full border border-neutral-800 object-cover object-left-top @2xl:aspect-auto @2xl:h-full @2xl:object-top" loading="lazy" />
-                <img src="/devices/delay.png" alt="Delay panel" class="aspect-4/3 w-full border border-neutral-800 object-cover object-left-top @2xl:aspect-auto @2xl:h-full @2xl:object-top" loading="lazy" />
-                <img src="/devices/saturator.png" alt="Saturator panel" class="aspect-4/3 w-full border border-neutral-800 object-cover object-left-top @2xl:aspect-auto @2xl:h-full @2xl:object-top" loading="lazy" />
-              </div>
-            }
+            visual={<FeatureImage src="/about/effects.webp" alt="The EQ Eight and Delay devices in the device chain of a track" />}
           >
             <>
               <li>EQ, compressor, delay, reverb and more.</li>
@@ -192,7 +186,7 @@ function About() {
             title="Browser and desktop"
             description="Work in the browser, or use the Mac app when you need VST3 plug-ins."
             example="Open a project with a VST3 instrument in the browser. That track is marked Desktop only and the rest still plays."
-            visual={<FeatureImage src="/about/desktop.webp" alt="The device browser listing the built-in effects, above the Synth in the open device chain" />}
+            visual={<FeatureImage src="/about/desktop.webp" alt="The device browser listing the built-in effects beside the arrangement, above the Drum Rack in the open device chain" />}
           >
             <>
               <li>The Mac app hosts VST3 plug-ins.</li>

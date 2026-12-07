@@ -85,6 +85,9 @@ const barWidth = 53.2
 // The CSS-pixel box of the first leaf element with this text, below minTop and right of minLeft.
 const boxOf = async (text: string, region: { minLeft?: number; maxTop?: number } = {}): Promise<Crop> => JSON.parse(JSON.parse(await browser('eval', 'JSON.stringify((() => { const match = [...document.querySelectorAll("*")].find((element) => element.children.length === 0 && element.textContent.trim() === ' + JSON.stringify(text) + ' && element.getBoundingClientRect().left >= ' + (region.minLeft ?? 0) + ' && element.getBoundingClientRect().top <= ' + (region.maxTop ?? 99999) + '); if (!match) throw new Error("No text " + ' + JSON.stringify(text) + '); const box = match.getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: box.height } })())')))
 
+// A device panel is the touch-none ancestor of its title, which is found inside the device chain so the browser list is skipped.
+const boxOfDevice = async (title: string): Promise<Crop> => JSON.parse(JSON.parse(await browser('eval', 'JSON.stringify((() => { const match = [...document.querySelectorAll(".device-chain-scroll *")].find((element) => element.children.length === 0 && element.textContent.trim() === ' + JSON.stringify(title) + '); const box = match.closest(".touch-none").getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: box.height } })())')))
+
 const boxOfSelector = async (selector: string): Promise<Crop> => JSON.parse(JSON.parse(await browser('eval', 'JSON.stringify((() => { const box = document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: box.height } })())')))
 
 // The note editor scrolls vertically over all 128 pitches; this puts pitch 72 at its top edge.
@@ -158,16 +161,31 @@ try {
 
   await run('ffmpeg', '-y', '-loglevel', 'error', '-i', hero, '-vf', 'crop=' + viewport.width * 2 + ':' + Math.round(viewport.width * 2 * 630 / 1200) + ':0:0,scale=1200:630:flags=lanczos', '-q:v', '3', outputDirectory + '/og.jpg')
 
-  // Browser and desktop: the device browser listing the built-in effects over the open device chain of the Keys track; none of
-  // it needs a plug-in. A cloud project cannot hold a VST3 (moving it to the cloud is refused) and the browser only labels
-  // tracks of local projects "Desktop only", so that label cannot be photographed from the demo project.
+  // Effects: the EQ Eight and Delay of the Keys chain, one above the other. A device is wider than the 320 px column, so each
+  // crop keeps its header and its left controls; together they are about as tall as the card, so the card shows both. Scrolling the chain puts both on screen at once.
   await browser('eval', '(() => { [...document.querySelectorAll("*")].find((element) => element.children.length === 0 && element.textContent.trim() === "Effects" && element.getBoundingClientRect().top < 120).click(); return true })()')
   await settle()
+  await browser('eval', '(() => { document.querySelector(".device-chain-scroll").scrollLeft += ' + ((await boxOfDevice('EQ Eight')).x - 4) + '; return true })()')
+  await settle()
+  const effects = await shot('effects')
+  const [eq, delay] = await Promise.all([boxOfDevice('EQ Eight'), boxOfDevice('Delay')])
+  await writeImage('effects', [
+    { shot: effects, crop: { x: eq.x, y: eq.y, width: 320, height: 215 } },
+    { shot: effects, crop: { x: delay.x, y: delay.y, width: 320, height: 145 } },
+  ], { quality: 82, maxWidth: 640 })
+
+  // Browser and desktop: the left edge of the whole app. The device browser lists the built-in effects beside the first clips
+  // of the arrangement, over the open device chain of the Drums track (a Drum Rack with its Compressor); none of it needs a
+  // plug-in. A cloud project cannot hold a VST3 (moving it to the cloud is refused) and the browser only labels tracks of
+  // local projects "Desktop only", so that label cannot be photographed from the demo project.
+  await clickPoint(arrangementLeft + barWidth * 0.5, (await boxOf('Drums', { minLeft: 1000 })).y + 12)
+  await click('effects')
+  await settle()
   const overview = await shot('overview')
-  const chainTop = (await boxOf('Synth')).y
+  const chain = await boxOfSelector('.device-chain-scroll')
   await writeImage('desktop', [
-    { shot: overview, crop: { x: 0, y: 28, width: 330, height: 330 } },
-    { shot: overview, crop: { x: 0, y: chainTop - 8, width: 330, height: 130 } },
+    { shot: overview, crop: { x: 0, y: 0, width: 320, height: 285 } },
+    { shot: overview, crop: { x: 0, y: chain.y, width: 320, height: 100 } },
   ], { quality: 82, maxWidth: 640 })
 
   // Clips and the loop brace: bars 1 to 6 of the arrangement.

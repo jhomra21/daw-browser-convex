@@ -245,6 +245,33 @@ const projectClip = (
 const stableSourceIdentity = (trackId: string, clipId: string) =>
   `source:${trackId.length}:${trackId}:${clipId.length}:${clipId}`
 
+// An event that began before the range stays in it from the range start, reading on from where its source cursor then is:
+// the renderer advances it by the asset's rate over the session's per output frame.
+const emitterFor = (input: PortableClipProject) => {
+  const range = input.emitStartFrame
+
+  if (!range) return <T extends AudioCoreSampleSourceEventDto>(event: T): T | undefined => event
+  const preparedAssets = [...(input.preparedStretchAssets?.values() ?? [])].map((prepared) => prepared.asset)
+  const assetById = new Map([...input.assets.values(), ...preparedAssets].map((asset) => [asset.assetId, asset]))
+
+  return <T extends AudioCoreSampleSourceEventDto>(event: T): T | undefined => {
+    if (event.startFrame >= range.start && event.startFrame < range.end) return event
+
+    if (event.startFrame >= range.start || event.stopFrame <= range.start) return undefined
+    const asset = assetById.get(event.assetId)
+    const rate = (asset?.sampleRateHz ?? input.sampleRateHz) / input.sampleRateHz
+    const elapsedFrames = range.start - event.startFrame
+    const sourceOffsetDelta = Math.min(event.sourceFrameCount, Math.max(0, elapsedFrames * rate))
+    const sourcePosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + sourceOffsetDelta
+    const { frame: sourceOffsetFrame, fraction: sourceOffsetFraction } = sourceCursorAt(sourcePosition)
+    const sourceEndPosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + event.sourceFrameCount
+    // The rounded count of a mixed-rate event can end a frame past the asset once its cursor has a fraction.
+    const sourceFrameCount = Math.min(Math.ceil(sourceEndPosition - sourceOffsetFrame - sourceOffsetFraction), (asset?.frameCount ?? Infinity) - sourceOffsetFrame)
+
+    return sourceFrameCount > 0 ? { ...event, startFrame: range.start, sourceOffsetFrame, sourceOffsetFraction, sourceFrameCount } : undefined
+  }
+}
+
 export const projectPortableClipEvents = (input: PortableClipProject): PortableClipProjection => {
   if (!finitePositiveInteger(input.sampleRateHz)) return unsupported(['The portable sample rate is invalid.'])
 
@@ -255,6 +282,8 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
   if (!Number.isFinite(input.rangeStartSec) || (input.rangeEndSec !== undefined && (!Number.isFinite(input.rangeEndSec) || input.rangeEndSec <= input.rangeStartSec))) {
     return unsupported(['The portable scheduling range is invalid.'])
   }
+
+  const emit = emitterFor(input)
 
   const loop = loopFramesForTransport(input.loop ?? {
     loopEnabled: false,
@@ -276,6 +305,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
       const projection = projectPortableClipEvents({
         ...input,
         loop: undefined,
+        emitStartFrame: undefined,
         rangeStartSec: arrangementStartSec,
         rangeEndSec: arrangementEndSec,
       })
@@ -288,7 +318,8 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
 
       for (const event of projection.events) {
         const shift = slice.nativeStartFrame - slice.arrangementStartFrame
-        events.push({
+
+        const shifted = emit({
           ...event,
           startFrame: event.startFrame + shift,
           stopFrame: event.stopFrame + shift,
@@ -298,6 +329,8 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
           fadeOutEndFrame: event.fadeOutEndFrame + shift,
           sourceIdentity: `${event.sourceIdentity ?? stableSourceIdentity(event.sourceNodeId, event.assetId)}:loop:${slice.iteration}`,
         })
+
+        if (shifted) events.push(shifted)
       }
     }
 
@@ -333,45 +366,11 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
       } else if ('skipped' in result) {
         continue
       } else {
-        const emitRange = input.emitStartFrame
+        const emitted = emit(result.event)
 
-        if (emitRange === undefined) {
-          events.push(result.event)
+        if (emitted) {
+          events.push(emitted)
           sequence += 1
-        } else if (result.event.startFrame >= emitRange.start && result.event.startFrame < emitRange.end) {
-          events.push(result.event)
-          sequence += 1
-        } else if (result.event.startFrame < emitRange.start && result.event.stopFrame > emitRange.start) {
-          const timelineFrames = result.event.stopFrame - result.event.startFrame
-          const elapsedFrames = emitRange.start - result.event.startFrame
-
-          const sourceOffsetDelta = Math.min(
-            result.event.sourceFrameCount,
-            Math.max(0, result.event.sourceFrameCount * elapsedFrames / timelineFrames),
-          )
-
-          const sourcePosition = result.event.sourceOffsetFrame
-            + (result.event.sourceOffsetFraction ?? 0)
-            + sourceOffsetDelta
-
-          const { frame: sourceOffsetFrame, fraction: sourceOffsetFraction } = sourceCursorAt(sourcePosition)
-
-          const sourceEndPosition = result.event.sourceOffsetFrame
-            + (result.event.sourceOffsetFraction ?? 0)
-            + result.event.sourceFrameCount
-
-          const sourceFrameCount = Math.ceil(sourceEndPosition - sourceOffsetFrame - sourceOffsetFraction)
-
-          if (sourceFrameCount > 0) {
-            events.push({
-              ...result.event,
-              startFrame: emitRange.start,
-              sourceOffsetFrame,
-              sourceOffsetFraction,
-              sourceFrameCount,
-            })
-            sequence += 1
-          }
         }
       }
     }

@@ -16,6 +16,7 @@ import {
 
 export const portableWasmProtocolVersion = 2
 export const portableWasmMaxPendingEvents = 256
+export const portableSourceCapacityReason = `Portable source schedule exceeds the ${portableWasmMaxPendingEvents}-event capacity.`
 export const portableWasmMaxInstrumentEvents = 256
 export const portableWasmMaxGraphNodes = 64
 export const portableWasmMaxGraphEdges = 256

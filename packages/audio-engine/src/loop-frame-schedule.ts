@@ -24,6 +24,16 @@ export const loopFramesForTransport = (
   return { startFrame, endFrame, lengthFrames: endFrame - startFrame }
 }
 
+// The loop moved by whole frames: its frames round once, as every schedule reads them, and the shift adds to those, so the
+// loop keeps one period wherever the shift puts it.
+export const shiftLoopByFrames = <T extends LoopTransport>(loop: T, deltaFrames: number, sampleRateHz: number): T => {
+  const frames = loopFramesForTransport(loop, sampleRateHz)
+
+  return frames
+    ? { ...loop, loopStartSec: (frames.startFrame + deltaFrames) / sampleRateHz, loopEndSec: (frames.endFrame + deltaFrames) / sampleRateHz }
+    : loop
+}
+
 // A locate at/past the loop end starts a linear run, without changing the
 // configured loop. Keep this decision fixed for that run, not each callback.
 export const effectiveLoopForStart = <T extends LoopTransport>(

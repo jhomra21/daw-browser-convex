@@ -47,7 +47,7 @@
    "tools/acceptance/device-control-cost.browser-runtime.tsx": "a8a9861f9a3786ecb198fb33a0adb2aa620f398c0dda5d8833ed01abc8de0d7d",
    "tools/acceptance/device-control-cost.ts": "ab97ddaff19cee82638c77af7393e6a3ddc914ce4b636de730fee18b57257bd0",
    "src/hooks/useEffectsPanelAudioSync.test.ts": "a25fe1396f872e925d453b88945463ef1ee73d4b9f7d34a1b2fe4a4c6b243c5f",
-   "src/lib/portable-browser-playback-controller.test.ts": "966831c0eb8739bf60257828c911bd7eaab1b6f3e67da16713a5724b3eb1be37",
+   "src/lib/portable-browser-playback-controller.test.ts": "4bf2cdeac888b8148aea6f04ecc10f20e46655836baa9f3fae3b60bde4728d5a",
    "src/components/timeline/create-persisted-effect-state.test.ts": "4015e82cc121cb819afb990b2078c06ca996e0732fcb9184592f324682c5eead",
    "src/components/timeline/create-effects-panel-audio-effects-state.test.ts": "0da64041beda5de695b159d1652f3359119aff52097923a45ebc744adc8e3708",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "e135859dbf208ad31c5a2ec3b6c61be47812793f8333131f7dbfb42adaf37ece",
@@ -62,7 +62,7 @@
    "public/audio-worklets/daw-portable-graph-envelope-v3.js": "1d08c60952958db91a2dfc7fabec764da6bc42a85bf132a79fc7e932b76a55a5",
    "public/audio-worklets/daw-portable-audio-core-host-v2.js": "fbfdea4bd9642d34cc920c079812f39969ad92c447b26e0c3ec9067e0185a49e",
    "public/audio-worklets/daw-portable-audio-core-processor-v2.js": "0c597b80b1c295c0ac739c613ae98ad3b5c6f92fcab99b3dbec088aefc4085b3",
-   "packages/audio-engine/src/portable-wasm-protocol.ts": "43706a8b33fbd0c1d18e7983d5cb74735d3cfc4ce03c6fa9ad339ca01b42a218",
+   "packages/audio-engine/src/portable-wasm-protocol.ts": "2f9a06f0124ea9db65cf7bf9cb3cd1135d523f4195cd17962567264d0436b8c3",
    "packages/audio-engine/src/backends/wasm-audio-worklet-backend.ts": "b74e90e9294e1e7c1a101e78faed82c92a9c985ae56bdcf75e25f5bde89259ce",
    "packages/audio-engine/src/native-host-wire.ts": "b134463929a93f1626cc29e40ccd2527a7c6816b2df7544caed9c9de24fb66ad",
    "packages/audio-engine/src/native-host-wire.test.ts": "fb65a3af9980532c19fa1a1b960a59b7fd3eab08c5dc9617d4b92bb580466d09",
@@ -2072,7 +2072,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 199,
+     "pass": 208,
      "skip": 0,
      "fail": 0
     },
@@ -2311,7 +2311,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/portable-clip-projector.test.ts": {
-      "pass": 13,
+      "pass": 15,
       "skip": 0,
       "fail": 0
      },
@@ -2341,7 +2341,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/portable-session-compiler.test.ts": {
-      "pass": 24,
+      "pass": 27,
       "skip": 0,
       "fail": 0
      },
@@ -2913,7 +2913,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 519,
+     "pass": 528,
      "skip": 3,
      "fail": 0
     },
@@ -3220,7 +3220,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/portable-clip-projector.test.ts": {
-      "pass": 13,
+      "pass": 15,
       "skip": 0,
       "fail": 0
      },
@@ -3250,7 +3250,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/portable-session-compiler.test.ts": {
-      "pass": 24,
+      "pass": 27,
       "skip": 0,
       "fail": 0
      },
@@ -35107,7 +35107,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -35288,7 +35288,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 196,
+      "pass": 205,
       "skip": 0,
       "fail": 3
      },
@@ -41375,7 +41375,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -41507,7 +41507,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 184,
+      "pass": 193,
       "skip": 0,
       "fail": 15
      },
@@ -41639,7 +41639,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -41774,9 +41774,9 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 178,
+      "pass": 186,
       "skip": 0,
-      "fail": 21
+      "fail": 22
      },
      "fails": [
       "B6f5 a playing portable session adopts a mixer edit on the same session and follows it",
@@ -41793,6 +41793,7 @@
       "W-C9-track-R a track added and deleted during a take is adopted and the take goes on",
       "W-E3-8 a seek with the loop on after a wrap and a loop adoption resets the position map to the target",
       "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
+      "W-F20f an edit after a wrap adopts audio clip sources placed in raw frames and the next refresh keeps them there",
       "W-R11 Play on a paused session with its loop on resumes the same session and plays the paused edit",
       "W-R7 an adoption that shortens the window while recording does not make the refresh schedule a source twice",
       "W-UD7p-1 a note edit on a paused prepared session is adopted in place",
@@ -41912,7 +41913,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -42043,7 +42044,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 197,
+      "pass": 206,
       "skip": 0,
       "fail": 2
      },
@@ -42286,7 +42287,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -42418,9 +42419,9 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 192,
+      "pass": 200,
       "skip": 0,
-      "fail": 7
+      "fail": 8
      },
      "fails": [
       "B6f5 R6 a schedule refresh after an adoption continues the adopted revision",
@@ -42429,6 +42430,7 @@
       "W-C9-clip-R an audio clip move during a take is adopted and the take refresh schedules the moved clip once",
       "W-C9-track-5 a reorder is the session's own graph again: unchanged, nothing published, and the next edit keeps the node order",
       "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
+      "W-F20f an edit after a wrap adopts audio clip sources placed in raw frames and the next refresh keeps them there",
       "W-R7 an adoption that shortens the window while recording does not make the refresh schedule a source twice"
      ],
      "fuzz": null,
@@ -46568,7 +46570,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -46754,15 +46756,16 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 194,
+      "pass": 202,
       "skip": 0,
-      "fail": 5
+      "fail": 6
      },
      "fails": [
       "B6f5 R6 a schedule refresh after an adoption continues the adopted revision",
       "W-C9-clip-R an audio clip move during a take is adopted and the take refresh schedules the moved clip once",
       "W-C9-track-5 a reorder is the session's own graph again: unchanged, nothing published, and the next edit keeps the node order",
       "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
+      "W-F20f an edit after a wrap adopts audio clip sources placed in raw frames and the next refresh keeps them there",
       "W-R7 an adoption that shortens the window while recording does not make the refresh schedule a source twice"
      ],
      "fuzz": null,
@@ -46936,7 +46939,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -47063,7 +47066,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 197,
+      "pass": 206,
       "skip": 0,
       "fail": 2
      },
@@ -47178,7 +47181,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -47375,7 +47378,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 153,
+      "pass": 162,
       "skip": 0,
       "fail": 46
      },
@@ -47636,7 +47639,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -47762,7 +47765,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 198,
+      "pass": 207,
       "skip": 0,
       "fail": 1
      },
@@ -49692,7 +49695,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -49819,7 +49822,7 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 193,
+      "pass": 202,
       "skip": 0,
       "fail": 6
      },
@@ -49938,7 +49941,7 @@
      "exit": 0,
      "applied": 0,
      "counts": {
-      "pass": 199,
+      "pass": 208,
       "skip": 0,
       "fail": 0
      },
@@ -50065,9 +50068,9 @@
      "exit": 1,
      "applied": 1,
      "counts": {
-      "pass": 181,
+      "pass": 189,
       "skip": 0,
-      "fail": 18
+      "fail": 19
      },
      "fails": [
       "B6f5 D6 an adoption during portable recording keeps the take and its capture blocks continuous",
@@ -50087,6 +50090,7 @@
       "W-C9-warp-4 warp turned on or off while playing swaps the ordinary asset and the Stretch artifact at the seam",
       "W-F20c a loop edit after a wrap maps positions across the seam, compiles the loop shifted and extends in place from the arrangement position",
       "W-F20e toggling the loop while playing keeps the session, continues linearly and keeps a passed loop off",
+      "W-F20f an edit after a wrap adopts audio clip sources placed in raw frames and the next refresh keeps them there",
       "W-R7 an adoption that shortens the window while recording does not make the refresh schedule a source twice"
      ],
      "fuzz": null,

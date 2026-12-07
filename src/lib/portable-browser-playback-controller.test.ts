@@ -32,10 +32,15 @@ import { resolveLiveMixerGraph } from '@daw-browser/audio-engine/live-mixer-runt
 import { compilePortableSynthState } from '@daw-browser/audio-engine/mixer/graph-contract'
 import type { PortableFrameSchedule, PortableFrameScheduleEvent } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import {
+  parsePortableWasmControlMessage,
+  portableWasmMaxInstrumentEvents,
+  portableWasmMaxPendingEvents,
   portableWasmPagedMaxChannels,
   portableWasmPagedPageFrames,
   portableWasmPagedSlotCount,
+  portableWasmProtocolVersion,
   type PortableWasmControlMessage,
+  type PortableWasmPreparedSourceEvent,
   type PortableWasmStatusMessage,
 } from '@daw-browser/audio-engine/portable-wasm-protocol'
 import { audioCoreContractVersion, synthParameterRegistry } from '@daw-browser/audio-core-contract'
@@ -394,10 +399,10 @@ const pagedDescriptor = (
 const context: AudioContext = Object.assign(Object.create(null), { sampleRate: 48_000 })
 
 class TestAudioBuffer implements AudioBuffer {
-  readonly duration = 1
-  readonly length = 48_000
+  readonly length: number
   readonly numberOfChannels = 1
   readonly sampleRate = 48_000
+  constructor(readonly duration = 1) { this.length = duration * 48_000 }
   copyFromChannel(destination: Float32Array, channelNumber: number) { destination.fill(0); void channelNumber }
   copyToChannel() {}
   getChannelData() { return new Float32Array(this.length) }
@@ -1478,6 +1483,90 @@ test('fits metadata-only ordinary startup pages and refreshes from the bounded h
   expect(initialSession.writtenPages.size).toBeGreaterThan(0)
   expect(controller.isActive()).toBeTrue()
   controller.dispose()
+})
+
+// Two long clips from 0 fill every page slot at startup and both stop at the window end, so the pages the extension needs
+// are not free until then. A shortage with headroom left to the end waits for the next tick; once the headroom is the
+// rollover margin the extension can no longer land in time, and the refresh fails visibly instead of leaving a gap.
+test('a refresh whose pages stay pinned past its headroom reports a fault and stops at the old end', async () => {
+  const calls: string[] = []
+  const faults: string[] = []
+  const session = createSession(calls, async () => undefined, undefined, true)
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async (transport) => pagedCompilation(transport),
+    getAudioContext: () => context,
+    scheduleHorizonSec: 30,
+    resolveSource: async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', []),
+    backend: { createPlaybackSession: async () => session },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  try {
+    await expect(controller.start(pagedCompilation().snapshot.transport)).resolves.toBe('started')
+    const results: string[] = []
+
+    for (const [index, frame] of [900_000, 1_000_000, 1_040_000, 1_046_000, 1_046_900].entries()) {
+      session.emitPosition(frame, index + 1)
+      results.push(await controller.refreshSchedule())
+    }
+
+    expect({
+      results,
+      faulted: faults.length > 0,
+      running: session.transports.at(-1)?.running,
+    }).toEqual({ results: ['started', 'started', 'started', 'unavailable', 'unavailable'], faulted: true, running: false })
+  } finally { controller.dispose() }
+})
+
+// The first clip ends before the window does, so its pages free while the second clip's extension waits: the retry that
+// finds them installs the continuation at the old end, with no gap.
+test('a refresh that finds its pages pinned extends from the old end once an earlier clip frees them', async () => {
+  const calls: string[] = []
+  const faults: string[] = []
+  const shipped: { startFrame: number; stopFrame: number }[][] = []
+  const base = createSession(calls, async () => undefined, undefined, true)
+
+  const session = { ...base, schedulePreparedSources: async (_revision: number, _epoch: number, events: readonly PortableWasmPreparedSourceEvent[]) => {
+    shipped.push(events.map(({ startFrame, stopFrame }) => ({ startFrame, stopFrame })))
+  } }
+
+  const compiled = (transport: LivePlaybackTransport) => {
+    const paged = pagedCompilation(transport)
+    const tracks = paged.snapshot.tracks.map((candidate, index) => ({ ...candidate, clips: candidate.clips.map((clip) => ({ ...clip, duration: index === 0 ? 20 : 32 })) }))
+
+    return { ...paged, snapshot: { ...paged.snapshot, tracks, mixer: { ...paged.snapshot.mixer, graph: resolveLiveMixerGraph(tracks, {}) } } }
+  }
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async (transport) => compiled(transport),
+    getAudioContext: () => context,
+    scheduleHorizonSec: 30,
+    resolveSource: async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', []),
+    backend: { createPlaybackSession: async () => session },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  try {
+    await expect(controller.start(compiled(pagedCompilation().snapshot.transport).snapshot.transport)).resolves.toBe('started')
+    const oldEnd = Math.max(...(shipped[0] ?? []).map((source) => source.stopFrame))
+    const results: string[] = []
+
+    for (const [index, frame] of [900_000, 950_000, 970_000].entries()) {
+      session.emitPosition(frame, index + 1)
+      results.push(await controller.refreshSchedule())
+    }
+
+    expect({
+      faults,
+      results,
+      running: session.transports.at(-1)?.running,
+      continuation: (shipped.at(-1) ?? []).filter((source) => source.startFrame >= oldEnd).map((source) => source.startFrame),
+      shipments: shipped.length,
+    }).toEqual({ faults: [], results: ['started', 'started', 'started'], running: true, continuation: [oldEnd], shipments: 2 })
+  } finally { controller.dispose() }
 })
 
 test('reports unavailable before graph publication when the minimum paged window cannot fit', async () => {
@@ -2869,7 +2958,7 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
   const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
@@ -2878,7 +2967,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
   const epochs: number[] = []
   const tempos: number[] = []
   const faults: string[] = []
-  const scheduledSources: { sequence: number; startFrame: number }[][] = []
+  const scheduledSources: { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number; sourceOffsetFraction: number }[][] = []
   let sessions = 0
   let adoptionCompiles = 0
   let positionListener: ((message: Extract<PortableWasmStatusMessage, { type: 'transport-position' }>) => void) | undefined
@@ -2888,11 +2977,13 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
     const midi: RuntimeTrack = { ...track, clips: track.clips.map((clip) => ({ ...clip, duration: initial.clipSec ?? clip.duration, midi: clip.midi && { ...clip.midi, notes: [...state.notes] } })) }
 
     const audio: RuntimeTrack[] = state.audioStartSec === undefined ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: [{
-      id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
-      ...(state.warped && { audioWarp: c9Stretch }) }] }]
+      id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: initial.audioSec ?? 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec),
+      ...(state.warped && { audioWarp: c9Stretch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
+      id: `short-${index}`, name: 'Short', color: '#fff', startSec: 30.01 + index * 0.05, duration: 0.04, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
+    }))] }]
 
     const tracks = [midi, ...audio]
-    const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer() }] : []
+    const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec) }] : []
 
     return { ...base, snapshot: { ...base.snapshot, bpm: state.bpm, transport, tracks, assets,
       mixer: { ...base.snapshot.mixer, fx: overlayHeldInstruments(base.snapshot.mixer.fx, state.held), graph: resolveLiveMixerGraph(tracks, base.snapshot.mixer.fx.trackFx), automationEnvelopes: state.automation } } }
@@ -2909,7 +3000,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
       return compile(transport)
     },
     fingerprintSnapshot: b6f5Fingerprint, getProjectGeneration: () => state.projectGeneration,
-    getAudioContext: () => options.audioContext ?? context, select: async () => selected,
+    getAudioContext: () => options.audioContext ?? context, select: async () => selected, scheduleHorizonSec: initial.horizonSec,
     createPreparedStretchRepository: c9StretchRepository,
     reportFault: (message) => faults.push(message),
     createRecordingWriter: () => ({ ready: Promise.resolve(), write: () => undefined, finalize: async () => ({ capturedFrames: 0 }),
@@ -2928,9 +3019,9 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
       return { ...withInstall, prepareGraph: base.prepareGraph, publishGraph: base.publishGraph,
         setTempo: (bpm: number) => { tempos.push(bpm) },
-        scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number }[]) => {
+        scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number; sourceOffsetFraction?: number }[]) => {
           calls.push('schedule-sources')
-          scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame })))
+          scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame, stopFrame: event.stopFrame, sourceOffsetFrame: event.sourceOffsetFrame, sourceOffsetFraction: event.sourceOffsetFraction ?? 0 })))
         },
         setTransport: async (epoch: number, running: boolean, frame: number) => {
           epochs.push(epoch)
@@ -3026,6 +3117,148 @@ test('W-F20d a loop edit with an audio clip present is adopted with the sources 
     const result = await f.adopt({ loopEnabled: true, loopStartSec: 0, loopEndSec: 2 })
     expect({ result, starts: w8ShippedStarts(f).filter((start) => start < 200_000), sessions: f.sessions(), disposed: f.calls.includes('dispose') })
       .toEqual({ result: 'adopted', starts: [3_856, 96_000, 192_000], sessions: 1, disposed: false })
+  } finally { f.controller.dispose() }
+})
+
+// Raw frames run on through a loop, so after a wrap a schedule's raw origin is ahead of the arrangement position. The
+// audio sources a schedule carries are placed in raw frames too and read their PCM from the clip's start, not from the
+// raw frame: the 1 s clip of a 1 s loop restarts at raw 96000 after the seam, reading from 0.
+test('W-F20f an edit after a wrap adopts audio clip sources placed in raw frames and the next refresh keeps them there', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, clipSec: 40, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 1 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(72_000, 1, 1)
+    f.state.notes = [w8Note('note', 0), w8Note('added', 1)]
+    const result = await f.adopt(f.transport)
+    const ordinary = f.publishes.at(-1)?.options?.sources?.ordinary ?? []
+
+    // The clip spans the seam (raw 75856, arrangement 27856) and restarts from its first frame with the loop at raw 96000.
+    expect({ result, faults: f.faults, sources: ordinary.slice(0, 2).map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame, fadeInStart: source.fadeInStartFrame })) })
+      .toEqual({ result: 'adopted', faults: [], sources: [
+        { start: 75_856, stop: 96_000, offset: 27_856, fadeInStart: 48_000 },
+        { start: 96_000, stop: 144_000, offset: 0, fadeInStart: 96_000 },
+      ] })
+    const windowEnd = ordinary.at(-1)?.stopFrame ?? 0
+    f.position(windowEnd - 1_000, 1, 2)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    expect({ faults: f.faults, extension: f.scheduledSources.at(-1)?.filter((source) => source.startFrame >= windowEnd).slice(0, 2).map((source) => source.startFrame) })
+      .toEqual({ faults: [], extension: [windowEnd, windowEnd + 48_000] })
+  } finally { f.controller.dispose() }
+})
+
+// A loop slice that ends where the window does is cut there, so its clip goes on past the window end. The refresh lists the
+// rest of it from the window end, once and without a gap: the held slice stops at 1_440_000 and the 1.1 s loop's 27th pass
+// (from 1_425_600) is still 38_400 frames long.
+test('W-F20g a refresh continues an audio loop slice that spans the old window end, from the old end', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 1.1 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+
+    const around = f.scheduledSources.at(-1)?.filter((source) => source.stopFrame > 1_400_000 && source.startFrame < 1_500_000)
+      .map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame, fraction: source.sourceOffsetFraction }))
+
+    // The renderer reads one asset frame per output frame here, so the cursor at the cut is exactly the elapsed 14_400.
+    expect({ faults: f.faults, around }).toEqual({ faults: [], around: [
+      { start: 1_425_600, stop: 1_440_000, offset: 0, fraction: 0 },
+      { start: 1_440_000, stop: 1_478_400, offset: 14_400, fraction: 0 },
+      { start: 1_478_400, stop: 1_531_200, offset: 0, fraction: 0 },
+    ] })
+  } finally { f.controller.dispose() }
+})
+
+// A 100 s clip is cut at the 30 s window end, so the refresh lists the rest of it from the cut: the held event stops at
+// 1_440_000 and the continuation starts there at the asset frame the held one reached, with no gap and no overlap.
+test('W-F20h a linear refresh continues an audio clip that spans the old window end, from the cut', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    const table = (f.scheduledSources.at(-1) ?? []).map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame, fraction: source.sourceOffsetFraction }))
+
+    expect({ faults: f.faults, table }).toEqual({ faults: [], table: [
+      { start: 0, stop: 1_440_000, offset: 0, fraction: 0 },
+      { start: 1_440_000, stop: 2_880_000, offset: 1_440_000, fraction: 0 },
+    ] })
+  } finally { f.controller.dispose() }
+})
+
+// The table the worklet takes holds the sources still playing and the new ones: a 120 ms loop lists 250 sources per 30 s,
+// so the refresh at 25 s (42 still held) fits its window to the 256 the engine takes together, not 256 alone.
+test('W-F20i a loop refresh fits the held and the new sources together within the source limit', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [], loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 0.12 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_201_000, 1, 1)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    const table = f.scheduledSources.at(-1) ?? []
+
+    expect({ faults: f.faults, fits: table.length <= portableWasmMaxPendingEvents, extended: Math.max(...table.map((source) => source.stopFrame)) > 1_440_000 })
+      .toEqual({ faults: [], fits: true, extended: true })
+  } finally { f.controller.dispose() }
+})
+
+// At 115.2 BPM the loop 0.9375..1.9375 beats is 23_437.5..48_437.5 frames, which rounds to [23_438, 48_438): 25_000 frames.
+// A refresh shifts those integer frames by how far raw runs ahead of the arrangement, so every pass it lists is 25_000
+// long, as the passes before it; adding the shift in seconds first rounds the end down a frame. After three wraps raw runs
+// 75_000 frames ahead, where the 2.5 s window ends at 120_000.
+test('W-F20j a loop refresh keeps one loop period when the raw frames run ahead of the arrangement', async () => {
+  const loop = { loopEnabled: true, loopStartSec: 0.9375 * 60 / 115.2, loopEndSec: 1.9375 * 60 / 115.2 }
+  const f = await w8Fixture({ bpm: 115.2, audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [], loop, horizonSec: 2.5 })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(119_000, 1, 1)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    const starts = (f.scheduledSources.at(-1) ?? []).map((source) => source.startFrame).filter((frame) => frame > 120_000)
+
+    expect({ faults: f.faults, periods: [...new Set(starts.slice(1).map((frame, index) => frame - (starts[index] ?? 0)))] })
+      .toEqual({ faults: [], periods: [25_000] })
+  } finally { f.controller.dispose() }
+})
+
+// 257 clips 50 ms apart from 30.01 s are more sources than the engine takes at once, so the refresh at the 30 s window end
+// lists as many as fit and the next refresh the rest.
+test('W-F20k a refresh whose window holds more sources than the engine takes extends with the ones that fit', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: [] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    const result = await f.controller.refreshSchedule()
+    const table = f.scheduledSources.at(-1) ?? []
+
+    expect({ result, faults: f.faults, firstStart: Math.min(...table.filter((source) => source.startFrame > 1_440_000).map((source) => source.startFrame)), fits: table.length > 0 && table.length <= portableWasmMaxPendingEvents })
+      .toEqual({ result: 'started', faults: [], firstStart: 1_440_480, fits: true })
+  } finally { f.controller.dispose() }
+})
+
+// 257 clips 50 ms apart from 30.01 s and 140 notes 50 ms apart from 30 s: the window that holds the clips the engine takes
+// holds 280 MIDI events, more than the worklet installs. Every extension the refresh ships fits both limits.
+test('W-F20l a refresh fits the source and the schedule event limits together after shrinking the window', async () => {
+  const notes = Array.from({ length: 140 }, (_, index) => w8Note(`n${index}`, 60 + index * 0.1, 0.05))
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    const result = await f.controller.refreshSchedule()
+    const schedule = f.installs.at(-1)
+    const table = f.scheduledSources.at(-1) ?? []
+
+    expect({
+      result,
+      faults: f.faults,
+      sources: table.length > 0 && table.length <= portableWasmMaxPendingEvents,
+      events: (schedule?.events.length ?? 0) > 0 && (schedule?.events.length ?? 0) <= portableWasmMaxInstrumentEvents,
+      accepted: parsePortableWasmControlMessage({ version: portableWasmProtocolVersion, type: 'install-schedule', requestId: 1, schedule })?.type,
+    }).toEqual({ result: 'started', faults: [], sources: true, events: true, accepted: 'install-schedule' })
   } finally { f.controller.dispose() }
 })
 

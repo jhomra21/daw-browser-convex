@@ -80,7 +80,7 @@ export const createPlaybackSeek = ({ input, stretchRepository, playback }: Porta
         }),
       })
 
-      if (fit === "refused" || fit === "no-fit") throw new Error("Portable playback could not fit the window at the seek target.")
+      if (fit === "refused" || fit === "no-fit" || fit === "no-extension") throw new Error("Portable playback could not fit the window at the seek target.")
       paged = fit.paged
       await session.installSchedule(fit.candidate.schedule)
       const ordinary = ordinarySourcesOf(fit.sources, playback.activePreparedStretchAssets, playback.activeOrdinaryDescriptors)

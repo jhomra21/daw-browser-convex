@@ -28,6 +28,7 @@ import {
   portableWasmMaxGraphEdges,
   portableWasmMaxGraphNodes,
   portableWasmMaxPendingEvents,
+  portableSourceCapacityReason,
   portableWasmProtocolVersion,
   parsePortableWasmControlMessage,
 } from './portable-wasm-protocol'
@@ -47,7 +48,7 @@ import {
 import type { PortablePreparedStretchAsset } from './portable-stretch-preparation'
 import type { PortablePagedStretchAsset } from './portable-stretch-paging'
 import { resolveGraphProcessor } from './mixer/resolve-graph-processor'
-import type { LoopTransport } from './loop-frame-schedule'
+import { loopFramesForTransport, type LoopTransport } from './loop-frame-schedule'
 import type {
   PortableAssetRegistryEntry,
   PortableAssetRegistryInput,
@@ -528,6 +529,10 @@ export type PreparedPortableSessionInput = PortableSessionCompilerInput & {
   sourceRangeEndSec: number
   sourceFirstSequence: number
   loop?: LoopTransport
+  // Compiles the graph and its assets alone, with no source window to validate.
+  graphOnly?: boolean
+  // Sources that began earlier are kept from this raw frame, reading on from where their cursor then is.
+  sourceEmitFromFrame?: number
 }
 
 type PortableInstrumentConfiguration = Exclude<PreparedPortableSession, { supported: false }>['instruments'][number]
@@ -751,6 +756,18 @@ const prepareSources = (
     return { reasons: ['Portable source scheduling range is invalid.'] }
   }
 
+  // The schedule counts raw frames, which run on through a loop, so its origin can sit at a raw frame other than its own
+  // timeline frame. Its loop is in raw frames; clips are projected in arrangement frames, against the loop read there. The
+  // raw bounds round to frames first, as the note schedule rounds them, so both schedules share one loop period.
+  const originOffsetFrames = input.schedule.timeOrigin.frame - Math.round(input.schedule.timeOrigin.timelineSec * input.sampleRateHz)
+  const rawLoop = input.loop && loopFramesForTransport(input.loop, input.sampleRateHz)
+
+  const arrangementLoop = input.loop && rawLoop ? {
+    ...input.loop,
+    loopStartSec: (rawLoop.startFrame - originOffsetFrames) / input.sampleRateHz,
+    loopEndSec: (rawLoop.endFrame - originOffsetFrames) / input.sampleRateHz,
+  } : input.loop
+
   const projection = projectPortableClipEvents({
     tracks: input.tracks,
     assets: new Map<string, AudioAssetRef>(
@@ -772,7 +789,8 @@ const prepareSources = (
     firstSequence: input.sourceFirstSequence,
     includeStableIdentity: true,
     allowInstruments: true,
-    loop: input.loop,
+    loop: arrangementLoop,
+    emitStartFrame: input.sourceEmitFromFrame === undefined ? undefined : { start: input.sourceEmitFromFrame - originOffsetFrames, end: Infinity },
   })
 
   if (!projection.supported) return { reasons: [...projection.reasons] }
@@ -785,7 +803,16 @@ const prepareSources = (
   const assetById = new Map(assets.map((asset) => [asset.assetId, asset]))
   const identities = new Set<string>()
 
-  const ordered = [...projection.events].sort((left, right) => (
+  // Only positions on the transport move to raw frames; the PCM cursor (sourceOffsetFrame and its fraction) is the asset's.
+  const ordered = projection.events.map((event) => ({
+    ...event,
+    startFrame: event.startFrame + originOffsetFrames,
+    stopFrame: event.stopFrame + originOffsetFrames,
+    fadeInStartFrame: event.fadeInStartFrame + originOffsetFrames,
+    fadeInEndFrame: event.fadeInEndFrame + originOffsetFrames,
+    fadeOutStartFrame: event.fadeOutStartFrame + originOffsetFrames,
+    fadeOutEndFrame: event.fadeOutEndFrame + originOffsetFrames,
+  })).sort((left, right) => (
     // Source ordering is canonical: timeline start frame, then the
     // project-domain track/clip identity. Source sequences are assigned only
     // after this ordering and never share the frame-schedule namespace.
@@ -862,7 +889,7 @@ const prepareSources = (
   }
 
   if (sources.length > portableWasmMaxPendingEvents) {
-    reasons.push(`Portable source schedule exceeds the ${portableWasmMaxPendingEvents}-event capacity.`)
+    reasons.push(portableSourceCapacityReason)
   }
 
   return reasons.length > 0 ? { reasons } : { sources, reasons: [] }
@@ -926,7 +953,7 @@ export const compilePreparedPortableSession = (
 
   if (!withInstruments.graph) return unsupported(withInstruments.reasons)
   graph = withInstruments.graph
-  const sourceCompilation = prepareSources(input, assets, graph)
+  const sourceCompilation = input.graphOnly ? { sources: [], reasons: [] } : prepareSources(input, assets, graph)
 
   if (!sourceCompilation.sources) return unsupported(sourceCompilation.reasons)
   const scheduleRange = sourceFrameRange(input.schedule, input.sourceRangeEndSec)

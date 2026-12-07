@@ -1,8 +1,8 @@
 import { LIVE_SCHEDULE_HORIZON_SEC } from "@daw-browser/audio-engine/audio-engine"
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import type { PreparedPortableSession } from "@daw-browser/audio-engine/portable-session-compiler"
-import { portableWasmPagedPageFrames } from "@daw-browser/audio-engine/portable-wasm-protocol"
-import { effectiveLoopForStart, loopFramesForTransport } from "@daw-browser/audio-engine/loop-frame-schedule"
+import { portableSourceCapacityReason, portableWasmMaxPendingEvents, portableWasmPagedPageFrames } from "@daw-browser/audio-engine/portable-wasm-protocol"
+import { effectiveLoopForStart, loopFramesForTransport, shiftLoopByFrames } from "@daw-browser/audio-engine/loop-frame-schedule"
 import type { LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import { instrumentLiveParameters } from "@daw-browser/audio-engine/instrument-live-state"
 import {
@@ -99,14 +99,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     // The window plays the arrangement from here at the raw frame the session stands on, with the loop shifted by how far
     // raw runs ahead of the arrangement, as an adoption's schedule does.
     const runLoop = effectiveLoopForStart(transport, arrangementNow, context.sampleRate)
-    const deltaSec = (currentFrame - arrangementNow) / context.sampleRate
-
-    const windowTransport: LivePlaybackTransport = {
-      ...transport,
-      loopEnabled: runLoop.loopEnabled,
-      loopStartSec: runLoop.loopStartSec + deltaSec,
-      loopEndSec: runLoop.loopEndSec + deltaSec,
-    }
+    const windowTransport: LivePlaybackTransport = { ...transport, ...shiftLoopByFrames(runLoop, currentFrame - arrangementNow, context.sampleRate) }
 
     const refreshAbortController = new AbortController()
     playback.startupAbortController = refreshAbortController
@@ -168,6 +161,8 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           undefined,
           playback.activeOrdinaryDescriptors,
           currentFrame,
+          // A clip or loop slice the old window cut goes on past its end: the rest is listed from there.
+          { emitFromFrame: extensionStartFrame },
         )
 
         const fitted = fitScheduleWindow(requestedExtensionSec, compileWindow)
@@ -175,9 +170,14 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
         const fit = await fitPagedWindow({
           horizonSec: fitted.horizonSec,
           pageSec,
+          maxSources: portableWasmMaxPendingEvents - baselineOrdinarySources.length - baselinePreparedSources.length,
+          minEndFrame: extensionStartFrame,
           isNew: (source) => source.startFrame >= extensionStartFrame && !held.has(`${source.sourceNodeId}:${source.startFrame}`),
           compile: (candidateHorizonSec) => {
             const candidate = compileWindow(candidateHorizonSec)
+
+            // A shorter window holds fewer sources and events: the worklet takes at most maxScheduleEvents of each.
+            if (candidate.supported ? candidate.schedule.events.length > maxScheduleEvents : candidate.reasons.includes(portableSourceCapacityReason)) return "too-large"
 
             return candidate.supported
               && candidate.graph.revision === playback.activeRevision
@@ -200,7 +200,11 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
 
         if (fit === "refused") return "unavailable"
 
-        if (fit === "no-fit") throw new Error("Portable schedule refresh could not fit the pinned page horizon.")
+        // Nothing was installed: the next tick tries again, with the pages released since, until the old window is within
+        // the rollover margin and an extension could no longer land before it ends.
+        if (fit === "no-extension" && baselineEndFrame - currentFrame > adoptionSeamLeadFrames(context.sampleRate, playback.seamRoundTripsMs)) return "started"
+
+        if (fit === "no-fit" || fit === "no-extension") throw new Error("Portable schedule refresh could not fit the pinned page horizon.")
         prepared = fit.candidate
         paged = fit.paged
         extensionSources = fit.sources
@@ -373,12 +377,13 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       const folded = withAcceptedLiveInstrumentValues(next, previous, playback.activeSnapshot ?? previous)
 
       // The schedule plays the arrangement from `arrangementAt` at raw frame `rawFrame`, with the loop as given.
-      const compileFrom = (rawFrame: number, arrangementAt: number, scheduleLoop: AdoptionLoop, horizonFrames: number) => preparedSession(
+      const compileFrom = (rawFrame: number, arrangementAt: number, scheduleLoop: AdoptionLoop, horizonFrames: number, graphOnly = false) => preparedSession(
         { ...folded, revision: revision + 1, transport: { ...folded.transport, ...scheduleLoop, playheadSec: arrangementAt / sampleRate } },
-        sampleRate, playback.epoch, projectGeneration, horizonFrames / sampleRate, 1, resources.preparedStretchAssets, undefined, resources.ordinaryDescriptors, rawFrame)
+        sampleRate, playback.epoch, projectGeneration, horizonFrames / sampleRate, 1, resources.preparedStretchAssets, undefined, resources.ordinaryDescriptors, rawFrame, { graphOnly })
 
-      // The graph does not depend on the origin, so it is prepared first and the seam is chosen after that round trip.
-      const provisional = compileFrom(playback.positionFrame, arrangementNow, folded.transport, range.endFrame - playback.positionFrame)
+      // The graph does not depend on the origin, so it is prepared first and the seam is chosen after that round trip. No source
+      // window is compiled for it: the seam decides which sources play.
+      const provisional = compileFrom(playback.positionFrame, arrangementNow, folded.transport, range.endFrame - playback.positionFrame, true)
 
       if (!provisional.supported) return failed("unsupported")
       await session.prepareGraph(provisional.graph)
@@ -427,12 +432,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       const seamArrangement = arrangementFrameAt(playback.positionSegments, seamFrame)
       const deltaFrames = seamFrame - seamArrangement
       const runLoop = effectiveLoopForStart(folded.transport, seamArrangement, sampleRate)
-
-      const scheduleLoop: AdoptionLoop = {
-        loopEnabled: runLoop.loopEnabled,
-        loopStartSec: runLoop.loopStartSec + deltaFrames / sampleRate,
-        loopEndSec: runLoop.loopEndSec + deltaFrames / sampleRate,
-      }
+      const scheduleLoop: AdoptionLoop = shiftLoopByFrames(runLoop, deltaFrames, sampleRate)
 
       // The recording refresh reads raw frames as arrangement frames.
       if (playback.recording && deltaFrames !== 0) return failed()

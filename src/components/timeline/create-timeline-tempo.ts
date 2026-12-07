@@ -24,8 +24,6 @@ type Options = {
   seekPlayhead: (sec: number) => void
   // The subscribed cloud project. Its tempo is the same snapshot as its clips, so a locate compiles the moved clips.
   cloudProject: () => { projectId: string; tempoBpm: number } | undefined
-  // Resolves true once the project subscription shows the new tempo, so a locate compiles the moved clips.
-  waitForCloudTempoSnapshot?: (fromBpm: number, toBpm: number) => Promise<boolean>
   refreshLocalTimeline: () => Promise<void>
   reloadAutomation: () => Promise<void>
   pushHistory: (entry: HistoryEntry) => void
@@ -36,59 +34,37 @@ type Options = {
 // A tempo change keeps every beat position in place and records one history entry.
 export const createTimelineTempo = (options: Options) => {
   let cloudWriteQueue: Promise<void> = Promise.resolve()
-  // A cloud change this client reports through applyChange locates there; the subscription locates every other one.
-  const reported = new Set<string>()
-  let located: string | undefined
-  let seen: { projectId: string; tempoBpm: number } | undefined
-  const changeKey = (fromBpm: number, toBpm: number) => `${fromBpm}>${toBpm}`
 
   const locate = (playheadSec: number, { fromBpm, toBpm }: ProjectTempoChange) => options.seekPlayhead(retempoSeconds(playheadSec, fromBpm, toBpm))
 
-  createEffect(options.cloudProject, (project) => {
-    const previous = seen
-    seen = project && project.projectId === options.projectId() ? project : undefined
+  // The subscription locates every cloud tempo change, own or remote. The transport kept the old tempo until this snapshot,
+  // so the current playhead is the beat to keep. Scalars are tracked because the query adapter mutates one project proxy in place.
+  createEffect(
+    () => {
+      const projectId = options.cloudProject()?.projectId
+      const tempoBpm = options.cloudProject()?.tempoBpm
 
-    if (!seen || previous?.projectId !== seen.projectId || previous.tempoBpm === seen.tempoBpm) return
+      return projectId !== undefined && tempoBpm !== undefined && projectId === options.projectId() ? { projectId, tempoBpm } : undefined
+    },
+    (current, previous) => {
+      if (!current || previous?.projectId !== current.projectId || previous.tempoBpm === current.tempoBpm) return
 
-    const change = { fromBpm: previous.tempoBpm, toBpm: seen.tempoBpm }
-    const key = changeKey(change.fromBpm, change.toBpm)
+      if (!options.isRecording()) locate(options.playheadSec(), { fromBpm: previous.tempoBpm, toBpm: current.tempoBpm })
+    },
+  )
 
-    if (reported.has(key)) return
-    located = key
-
-    if (!options.isRecording()) locate(options.playheadSec(), change)
-  })
-
-  // The new timeline data must be visible before a locate compiles its playback snapshot.
-  const applyChange = async ({ fromBpm, toBpm }: ProjectTempoChange, playheadAtChange = options.playheadSec()) => {
+  // A local project's new timeline data must be visible before a locate compiles its playback snapshot. A cloud project
+  // has nothing to apply: its subscription delivers the data and locates.
+  const applyChange = async (change: ProjectTempoChange, playheadAtChange = options.playheadSec()) => {
     const projectId = options.projectId()
 
-    if (isLocalId('project', projectId)) {
-      await options.refreshLocalTimeline()
-      await options.reloadAutomation()
-    } else {
-      const key = changeKey(fromBpm, toBpm)
+    if (!isLocalId('project', projectId)) return
 
-      // The subscription showed this change before it was reported, and already located.
-      if (located === key) {
-        located = undefined
+    await options.refreshLocalTimeline()
+    await options.reloadAutomation()
 
-        return
-      }
-
-      reported.add(key)
-
-      try {
-        if (options.waitForCloudTempoSnapshot && !(await options.waitForCloudTempoSnapshot(fromBpm, toBpm))) return
-      } finally {
-        reported.delete(key)
-      }
-    }
-
-    // Recording keeps its captured tempo and take position, even for a remote cloud tempo change.
-    if (options.projectId() === projectId && !options.isRecording()) {
-      locate(playheadAtChange, { fromBpm, toBpm })
-    }
+    // Recording keeps its captured tempo and take position.
+    if (options.projectId() === projectId && !options.isRecording()) locate(playheadAtChange, change)
   }
 
   const applyLocalWrite = async (projectId: string, bpm: number) => {
@@ -103,8 +79,6 @@ export const createTimelineTempo = (options: Options) => {
 
   const applyCloudWrite = async (projectId: string, bpm: number) => {
     try {
-      const playheadAtChange = options.playheadSec()
-
       const { before, committed } = await commitKeyedProjectAction(options.control(), projectId, (snapshot) => (
         snapshot.project.tempoBpm === bpm ? undefined : { kind: 'project.settings.set', tempoBpm: bpm }
       ))
@@ -113,8 +87,6 @@ export const createTimelineTempo = (options: Options) => {
 
       const change = { fromBpm: before.project.tempoBpm, toBpm: bpm }
       options.pushHistory(buildTempoHistoryEntry({ projectId, ...change }))
-
-      if (options.projectId() === projectId) await applyChange(change, playheadAtChange)
     } catch (cause) {
       options.notify('Tempo', readControlErrorV1(cause)?.message ?? (cause instanceof Error ? cause.message : 'The tempo could not be saved.'))
     }

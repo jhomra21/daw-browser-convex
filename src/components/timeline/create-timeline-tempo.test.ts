@@ -11,7 +11,10 @@ import type { HistoryEntry } from '~/lib/undo/types'
 import { createTimelineTempo } from './create-timeline-tempo'
 
 type Arrival = 'before-commit-resolves' | 'after-commit-resolves' | 'never'
+
 type Overrides = { cloud?: boolean; playing?: boolean; recording?: boolean; cloudMoveActive?: boolean; canChangeCloudTempo?: boolean; refuseCloudCommit?: boolean; playheadDuringWrite?: number }
+
+const arrivalHooks = (arrival: Arrival) => ({ arrival })
 
 const setup = async (overrides: Overrides = {}) => {
   const project = await createLocalProject(`Tempo control ${crypto.randomUUID()}`)
@@ -25,7 +28,7 @@ const setup = async (overrides: Overrides = {}) => {
   let playhead = 6
   const realControl = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
   const [openProjectId, setOpenProjectId] = createSignal(overrides.cloud ? 'cloud-project' : project.id)
-  const hooks: { arrival: Arrival } = { arrival: overrides.cloud ? 'after-commit-resolves' : 'never' }
+  const hooks = arrivalHooks(overrides.cloud ? 'after-commit-resolves' : 'never')
   const commit = Promise.withResolvers<void>()
 
   // The query adapter hands the timeline one long-lived store proxy; a new snapshot changes its fields, never its identity.
@@ -67,6 +70,7 @@ const setup = async (overrides: Overrides = {}) => {
 
       const settled = committed.then((result) => {
         commit.resolve()
+
         if (arrival === 'before-commit-resolves') subscriptionShows('cloud-project', tempoBpm)
 
         return result
@@ -292,6 +296,7 @@ for (const arrival of ['before-commit-resolves', 'after-commit-resolves'] as con
     // The history replay commits, then reports the change; the subscription races that report.
     if (arrival === 'before-commit-resolves') subscriptionShows('cloud-project', 90)
     await tempo.applyChange({ fromBpm: 120, toBpm: 90 })
+
     if (arrival === 'after-commit-resolves') subscriptionShows('cloud-project', 90)
 
     expect(seeks(calls)).toEqual(['seek:8'])

@@ -132,7 +132,6 @@ import TimelineChrome from "./timeline/timeline-chrome";
 import { createTimelineLocators } from "./timeline/create-timeline-locators";
 import { createTimelineRename } from "./timeline/create-timeline-rename";
 import { createTimelineTempo } from "./timeline/create-timeline-tempo";
-import { createTempoSnapshotWait } from "./timeline/create-tempo-snapshot-wait";
 import { createProjectControlClient } from "~/lib/project-control-client";
 import AppMessageDialog, {
   type AppMessageDialogState,
@@ -314,8 +313,6 @@ const Timeline: Component<TimelineProps> = (props) => {
       })
     },
   });
-
-  const waitForCloudTempoSnapshot = createTempoSnapshotWait(bpm);
 
   const identity = useTimelineIdentity({
     projectId,
@@ -995,7 +992,7 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   const tempo = createTimelineTempo({
     projectId, clampBpm, control: projectControl, canChangeCloudTempo: canChangeTimeSignature, cloudMoveActive: localProject.cloudMoveActive,
-    isRecording: recordingTargetLock.holdsTempo, isPlaying, playheadSec, seekPlayhead, waitForCloudTempoSnapshot,
+    isRecording: recordingTargetLock.holdsTempo, isPlaying, playheadSec, seekPlayhead,
     cloudProject: () => fullView.data?.project,
     refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     reloadAutomation: automation.reloadLocalEnvelopes, pushHistory, trackEdit, notify,

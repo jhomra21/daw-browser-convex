@@ -19,7 +19,7 @@ Changing the project tempo keeps the arrangement on its beats, as Ableton Live d
 - Only the project owner can change a cloud project's tempo.
 - Dragging the tempo field changes the tempo when you release it, not while you drag.
 - Changing tempo while playing locates the transport to the same beat, with a brief audible jump. A paused playhead also stays on its beat.
-- When another client changes a cloud project's tempo (a collaborator, or the owner in another tab), your transport locates to the same beat as soon as the subscription shows the new tempo. The tempo and the moved clips arrive in one snapshot. Your own change and your own undo or redo locate once, not twice.
+- When another client changes a cloud project's tempo (a collaborator, or the owner in another tab), your transport locates to the same beat as soon as the subscription shows the new tempo. The tempo and the moved clips arrive in one snapshot. Every cloud tempo change, your own and your own undo or redo included, is located once, by the subscription, from the playhead at that moment.
 - A take being recorded is never located, and opening or switching to a project does not locate.
 - A local project's tempo cannot change while a take is recording.
 - A collaborator's clip or automation edit carries the tempo it was made at. If the owner changed the tempo before the edit reached the server, the server moves the edit to keep its beat. Unwarped audio keeps its length in seconds.

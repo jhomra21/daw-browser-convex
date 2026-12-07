@@ -8597,6 +8597,50 @@ test('a ruler locate while a take saves after a refresh fault does not hang the 
   }, false)
 })
 
+// The fault's Pause is still saving the take when the next tick comes: the run has already faulted, so that tick starts no
+// refresh and a second fault does not notify or pause again. The next Play refreshes normally.
+test('a refresh fault while a take saves starts no further refresh in that run and the next Play refreshes normally', async () => {
+  await runB6f5(async (live, world, flushRaf) => {
+    const recording = b6f5cRecording()
+
+    try {
+      await live.playFrom(1)
+      const session = live.liveSession()
+      await live.playback.portableRecording.start(recording.input)
+      recording.capture(512)
+      recording.events.splice(0)
+      live.take.live = true
+      live.take.save.armed = true
+      world.installFailures = 1
+      session?.report(30.75 * 48_000)
+      flushRaf()
+      await live.take.save.reached.promise
+      world.installFailures = 1
+      session?.report(31 * 48_000)
+      flushRaf()
+
+      for (let turn = 0; turn < 2_000; turn += 1) await Promise.resolve()
+      releaseB6fLive(live.take.save)
+      await live.until(() => session?.transports.at(-1) === false)
+      await live.until(() => !live.playback.isPortableBrowserPlayback())
+      await live.settle()
+      expect({ faults: live.faults.length, finalizes: recording.events.filter((event) => event === 'recording-capture-finalize').length,
+        stops: recording.events.filter((event) => event === 'transport-stop').length, finalizedFrames: recording.finalizedFrames })
+        .toEqual({ faults: 1, finalizes: 1, stops: 1, finalizedFrames: [512] })
+
+      world.installFailures = 0
+      await live.playback.handlePlay(live.tracks())
+      await live.until(() => live.playback.isPlaying())
+      const resumed = live.liveSession()
+      const installed = resumed?.installedRevisions.length ?? 0
+      resumed?.report(120 * 48_000)
+      flushRaf()
+      await live.until(() => (resumed?.installedRevisions.length ?? 0) > installed)
+      expect({ faults: live.faults.length, playing: live.playback.isPlaying() }).toEqual({ faults: 1, playing: true })
+    } finally { recording.restore() }
+  }, false)
+})
+
 // The refresh's install acknowledgment arrives after a Pause and a new Play: that refresh belongs to a transport that no
 // longer exists, so it faults nothing and leaves the newer run playing.
 test('a refresh superseded by a Pause and a new Play reports no fault and leaves the new run playing', async () => {

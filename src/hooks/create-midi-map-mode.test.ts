@@ -133,7 +133,7 @@ test('an open Mapping Browser refreshes after an in-place cloud view rewrite', a
 })
 
 test('an unrelated cloud track rewrite keeps unchanged Mapping Browser rows', async () => {
-  const { project, control, map, add } = await setup()
+  const { project, control, add } = await setup()
   await add('m1', 0, 1)
 
   const [cloudView, setCloudView] = createStore({
@@ -141,6 +141,7 @@ test('an unrelated cloud track rewrite keeps unchanged Mapping Browser rows', as
     tracks: [{ id: 'track-1', volume: 1 }],
     effects: [],
   })
+
   let snapshots = 0
 
   const mapping = createRoot(() => createMidiMapMode({
@@ -164,6 +165,7 @@ test('an unrelated cloud track rewrite keeps unchanged Mapping Browser rows', as
   mapping.toggle()
   await waitFor(() => snapshots, 1)
   const row = mapping.rows()[0]
+
   if (!row) throw new Error('Expected a mapping row.')
 
   setCloudView(reconcile({
@@ -181,8 +183,11 @@ test('a stale project refresh failure does not replace the current project error
   const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
   const snapshot = await control.snapshotV2()
   const [projectId, setProjectId] = createSignal('project-a')
+
   type Snapshot = Awaited<ReturnType<typeof control.snapshotV2>>
+
   const requests: Array<{ resolve: (value: Snapshot) => void; reject: (cause: Error) => void }> = []
+
   const map = createRoot(() => createMidiMapMode({
     projectId,
     userId: () => 'user-1',

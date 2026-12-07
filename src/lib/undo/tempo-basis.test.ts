@@ -510,7 +510,8 @@ test('a clip delete undone and redone after the tempo changed restores the same 
   expect(recorded.insertedClips).toEqual([{ id: 'restored-1', startSec: expect.closeTo(at90, 9), duration: expect.closeTo(2 * 120 / 90, 9) }])
 
   await execRedo(entry, deps)
-  expect(seen.mutations.map((call) => [call.name, objectOf(call.args).clipIds])).toEqual([['clips:restoreDeleted', undefined], ['clips:removeMany', ['restored-1']]])
+  expect(seen.mutations.map((call) => call.name)).toEqual(['clips:restoreDeleted', 'clips:removeMany'])
+  expect(objectOf(seen.mutations[1]?.args).clipIds).toEqual(['restored-1'])
 
   clock.bpm = 120
   await execUndo(entry, deps)

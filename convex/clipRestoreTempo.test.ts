@@ -24,6 +24,7 @@ const deleteThenChangeTempo = async () => {
 
     if (!project) throw new Error("Expected project.");
     await ctx.db.patch(project._id, { tempoBpm: 120 });
+
     const addTrack = async (kind: "instrument" | "audio", index: number) => {
       const trackId = await ctx.db.insert("tracks", { projectId: "project-1", name: kind, index, kind });
       await ctx.db.insert("mixerChannels", { projectId: "project-1", trackId, volume: 0.8, channelRole: "track", sends: [] });

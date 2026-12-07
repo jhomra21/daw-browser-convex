@@ -487,7 +487,7 @@ test("restores range-deleted clips and automation after verifying semantic drift
 
     if (payload.kind !== "timeline.range.delete") throw new Error("Expected range recovery payload.");
     expect(Object.keys(payload.data).sort()).toEqual([
-      "automation", "createdClips", "deletedClips", "range", "updatedClips",
+      "automation", "createdClips", "deletedClips", "range", "tempoBpm", "updatedClips",
     ]);
     expect(payload.data.range).toEqual({ trackIds: [String(track)], startSec: 1, endSec: 3 });
     expect(payload.data.deletedClips[0]).toMatchObject({ id: clips.deleted, before: { name: "Deleted", historyRef: "deleted-history" } });

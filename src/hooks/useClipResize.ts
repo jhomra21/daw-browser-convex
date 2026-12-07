@@ -435,6 +435,8 @@ export function useClipResize(options: ClipResizeOptions): ClipResizeHandlers {
     if (clip) {
       setDraftClipTiming(clip.id, null)
       const rid = options.projectId()
+      // The write and its undo entry name the tempo the seconds were made at, even if the project tempo moves while the write is in flight.
+      const basisTempoBpm = options.bpm()
 
       const from = {
         startSec: resizeOrigStart,
@@ -472,7 +474,7 @@ export function useClipResize(options: ClipResizeOptions): ClipResizeHandlers {
 
       const pushHistory = () => {
         if (rid) {
-          options.historyPush(buildClipTimingHistoryEntry({ projectId: rid, clip, from, to }))
+          options.historyPush(buildClipTimingHistoryEntry({ projectId: rid, clip, from, to, basisTempoBpm }))
         }
       }
 
@@ -545,7 +547,7 @@ export function useClipResize(options: ClipResizeOptions): ClipResizeHandlers {
             clipId: clip.id,
             startSec: clip.startSec,
             duration: clip.duration,
-            basisTempoBpm: options.bpm(),
+            basisTempoBpm,
             leftPadSec: clip.leftPadSec ?? 0,
             bufferOffsetSec: clip.bufferOffsetSec ?? 0,
             midiOffsetBeats: clip.midiOffsetBeats ?? 0,

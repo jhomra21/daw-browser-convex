@@ -105,8 +105,8 @@ type TimelineClipActionsHandlers = {
   hasTimelineClipboard: Accessor<boolean>
 }
 
-const buildSectionHistoryEntry = (projectId: string, entries: HistoryEntry[]): HistoryEntry | null => (
-  entries.length > 0 ? { type: 'section-edit', projectId, data: { entries } } : null
+const buildSectionHistoryEntry = (projectId: string, entries: HistoryEntry[], basisTempoBpm?: number): HistoryEntry | null => (
+  entries.length > 0 ? { type: 'section-edit', projectId, basisTempoBpm, data: { entries } } : null
 )
 
 export function useTimelineClipActions(options: TimelineClipActionsOptions): TimelineClipActionsHandlers {
@@ -352,10 +352,12 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
 
     if (!rid || !uid || pending.length === 0) return
 
+    const basisTempoBpm = bpm()
+
     const created = await createProjectedClips({
       projectId: rid,
       items: pending,
-      basisTempoBpm: bpm(),
+      basisTempoBpm,
       createMany: async (items, operationId) => {
         const result = await publishSharedTimelineOperation(rid, buildSharedClipCreateManyOperation({
           items,
@@ -379,6 +381,7 @@ export function useTimelineClipActions(options: TimelineClipActionsOptions): Tim
         trackRef: getTrackHistoryRef(tsSnapshot.find((entry) => entry.id === item.trackId)),
         clipId: item.clipId,
         clip: item.clip,
+        basisTempoBpm,
       })
     }
 
@@ -595,6 +598,8 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
     const tsSnapshot = tracks()
     let created: Array<{ trackId: Track['id']; clipId: string; clip: BatchClipCreateItem['clip'] }> = []
     const uid = userId()
+    // The clips, the automation and the undo entry of one paste name the same tempo.
+    const basisTempoBpm = bpm()
 
     if (isLocalId('project', rid)) {
       const local = await createProjectedLocalClips({
@@ -612,7 +617,7 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
       const cloud = await createProjectedClips({
         projectId: rid,
         items: pending,
-        basisTempoBpm: bpm(),
+        basisTempoBpm,
         createMany: async (items, operationId) => {
           const result = await publishSharedTimelineOperation(rid, buildSharedClipCreateManyOperation({
             items,
@@ -646,7 +651,9 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
       })
     }
 
-    const automationWriter = createTimelineAutomationWriteAdapter({ projectId: rid, userId: uid, basisTempoBpm: bpm() })
+    // The clips took time to create; the envelopes read now are at the tempo of now, so the points the paste leaves alone are not converted.
+    const automationBasisTempoBpm = bpm()
+    const automationWriter = createTimelineAutomationWriteAdapter({ projectId: rid, userId: uid, basisTempoBpm: automationBasisTempoBpm })
     const envelopesByTargetKey = new Map(automationEnvelopes().map((envelope) => [envelope.targetKey, envelope]))
     const updatedAt = Date.now()
 
@@ -659,16 +666,17 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
         projectId: rid,
         destinationStartSec,
         updatedAt,
+        retempo: { fromBpm: basisTempoBpm, toBpm: automationBasisTempoBpm },
       })
 
       // Device lanes of a frozen track refuse; its clips are already pasted and its volume lane passes.
       if (await automationWriter.setEnvelope(next).catch(refuseFrozenEdit('Automation paste refused'))) {
-        historyEntries.push(buildAutomationEnvelopeHistoryEntry({ projectId: rid, before: existing ?? null, after: next }))
+        historyEntries.push(buildAutomationEnvelopeHistoryEntry({ projectId: rid, before: existing ?? null, after: next, basisTempoBpm: automationBasisTempoBpm }))
         applyAutomationEnvelope(next, next.targetKey)
       }
     }
 
-    const historyEntry = buildSectionHistoryEntry(rid, historyEntries)
+    const historyEntry = buildSectionHistoryEntry(rid, historyEntries, basisTempoBpm)
 
     if (historyEntry) historyPush(historyEntry)
 

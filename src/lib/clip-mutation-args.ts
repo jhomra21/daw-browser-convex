@@ -24,8 +24,10 @@ export function buildClipMoveManyMutationInput(input: {
     startSec: number
     toTrackId?: string
   }>
+  basisTempoBpm?: number
 }): FunctionArgs<typeof convexApi.clips.moveMany> {
   return {
+    basisTempoBpm: input.basisTempoBpm,
     moves: input.moves.map((move) => ({
       clipId: toCloudClipId(move.clipId),
       startSec: normalizeClipStartSec(move.startSec),

@@ -245,7 +245,7 @@ export type DeviceDeleteHistoryEntry = {
   data: { trackRef?: TrackRef; device: DeviceRef; recoveryId: string }
 }
 
-export type HistoryEntry =
+type HistoryEntryBody =
   | {
       type: 'section-edit'
       projectId: string
@@ -287,6 +287,8 @@ export type HistoryEntry =
           sourceKind?: AudioSourceKind
           midi?: any
           timing?: ClipOffsets
+          audioWarp?: AudioWarp
+          fades?: ClipFades
           deleteOperationId?: string
           freezeSourceClipKey?: string
         }
@@ -494,6 +496,10 @@ export type HistoryEntry =
   | TrackBounceHistoryEntry
   | TrackBounceCloudHistoryEntry
   | DeviceDeleteHistoryEntry
+
+// The project tempo a cloud entry's seconds were made at, stamped when it is pushed. Replay sends it as basisTempoBpm so the
+// server keeps the edit's beat after a tempo change. A section's children replay at the tempo of the section.
+export type HistoryEntry = HistoryEntryBody & { basisTempoBpm?: number }
 
 export type MergeKey = string
 

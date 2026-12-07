@@ -523,12 +523,15 @@ export function buildClipCreateHistoryEntry(input: {
   clip: ClipCreateSnapshot
   // A redo creates the clip again; on a frozen track it plays the window of the clip it was cut from.
   freezeSourceClipKey?: string
+  // The tempo the write used, so replay can convert the clip's seconds if the project tempo has moved since.
+  basisTempoBpm?: number
 }): Extract<HistoryEntry, { type: 'clip-create' }> {
   const localClip = buildLocalClip({ id: input.clipId, clip: input.clip })
 
   return {
     type: 'clip-create',
     projectId: input.projectId,
+    basisTempoBpm: input.basisTempoBpm,
     data: {
       trackRef: input.trackRef ?? input.trackId,
       clip: {
@@ -547,6 +550,7 @@ export function pushClipCreateHistory(input: {
   trackRef?: string
   clipId: string
   clip: ClipCreateSnapshot
+  basisTempoBpm?: number
 }) {
   if (!input.projectId || !input.historyPush) return
 
@@ -556,5 +560,6 @@ export function pushClipCreateHistory(input: {
     trackRef: input.trackRef,
     clipId: input.clipId,
     clip: input.clip,
+    basisTempoBpm: input.basisTempoBpm,
   }))
 }

@@ -139,5 +139,5 @@ export const commitTimelineConsolidate = async (input: ConsolidateCommitInput) =
     return merged ? [merged] : []
   })
 
-  return { created, consolidated, entry: { type: 'section-edit' as const, projectId: input.projectId, data: { entries } } }
+  return { created, consolidated, entry: { type: 'section-edit' as const, projectId: input.projectId, basisTempoBpm: input.basisTempoBpm, data: { entries } } }
 }

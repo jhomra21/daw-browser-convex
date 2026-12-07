@@ -85,7 +85,7 @@ export const createInsertMidiClipAction = (options: InsertMidiClipOptions) => as
     options.notify("Insert MIDI clip refused", message);
   };
 
-  const applyCreated = (created: Awaited<ReturnType<typeof createProjectedLocalClips>>) => {
+  const applyCreated = (created: Awaited<ReturnType<typeof createProjectedLocalClips>>, basisTempoBpm?: number) => {
     if (created.length === 0) return;
     const nextSelection = buildCreatedClipSelection(created);
 
@@ -99,6 +99,7 @@ export const createInsertMidiClipAction = (options: InsertMidiClipOptions) => as
         trackRef: getTrackHistoryRef(tracks.find((track) => track.id === item.trackId)),
         clipId: item.clipId,
         clip: item.clip,
+        basisTempoBpm,
       });
     }
   };
@@ -120,10 +121,12 @@ export const createInsertMidiClipAction = (options: InsertMidiClipOptions) => as
 
   if (!userId) return;
 
+  const basisTempoBpm = options.timeline.bpm();
+
   const created = await createProjectedClips({
     projectId,
     items,
-    basisTempoBpm: options.timeline.bpm(),
+    basisTempoBpm,
     createMany: async (payloads, operationId) => {
       const result = await publishSharedTimelineOperation(
         projectId,
@@ -138,5 +141,5 @@ export const createInsertMidiClipAction = (options: InsertMidiClipOptions) => as
     grantScope: { projectId, userId },
   }).catch(notifyFrozenRefusal);
 
-  if (created) applyCreated(created);
+  if (created) applyCreated(created, basisTempoBpm);
 };

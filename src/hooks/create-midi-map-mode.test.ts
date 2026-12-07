@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { createRoot, createStore, reconcile } from 'solid-js'
+import { createRoot, createSignal, createStore, reconcile } from 'solid-js'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import type { ControlActionV1 } from '@daw-browser/control'
 import { convexApi, convexClient } from '~/lib/convex'
@@ -130,6 +130,88 @@ test('an open Mapping Browser refreshes after an in-place cloud view rewrite', a
   }))
   await waitFor(() => snapshots, 2)
   expect(pushed).toEqual([])
+})
+
+test('an unrelated cloud track rewrite keeps unchanged Mapping Browser rows', async () => {
+  const { project, control, map, add } = await setup()
+  await add('m1', 0, 1)
+
+  const [cloudView, setCloudView] = createStore({
+    midiMappings: [{ mappingId: 'initial' }],
+    tracks: [{ id: 'track-1', volume: 1 }],
+    effects: [],
+  })
+  let snapshots = 0
+
+  const mapping = createRoot(() => createMidiMapMode({
+    projectId: () => project.id,
+    userId: () => 'local',
+    midi: { subscribe: () => () => undefined },
+    pushHistory: () => undefined,
+    trackEdit: (edit) => edit,
+    replays: () => 0,
+    cloudView: () => cloudView,
+    control: () => ({
+      ...control,
+      snapshotV2: async () => {
+        snapshots += 1
+
+        return control.snapshotV2()
+      },
+    }),
+  }))
+
+  mapping.toggle()
+  await waitFor(() => snapshots, 1)
+  const row = mapping.rows()[0]
+  if (!row) throw new Error('Expected a mapping row.')
+
+  setCloudView(reconcile({
+    midiMappings: [{ mappingId: 'initial' }],
+    tracks: [{ id: 'track-1', volume: 0.5 }],
+    effects: [],
+  }))
+  await waitFor(() => snapshots, 2)
+
+  expect(mapping.rows()[0]).toBe(row)
+})
+
+test('a stale project refresh failure does not replace the current project error', async () => {
+  const project = await createLocalProject(`Map mode ${crypto.randomUUID()}`)
+  const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
+  const snapshot = await control.snapshotV2()
+  const [projectId, setProjectId] = createSignal('project-a')
+  type Snapshot = Awaited<ReturnType<typeof control.snapshotV2>>
+  const requests: Array<{ resolve: (value: Snapshot) => void; reject: (cause: Error) => void }> = []
+  const map = createRoot(() => createMidiMapMode({
+    projectId,
+    userId: () => 'user-1',
+    midi: { subscribe: () => () => undefined },
+    pushHistory: () => undefined,
+    trackEdit: (edit) => edit,
+    replays: () => 0,
+    control: () => ({
+      ...control,
+      snapshotV2: () => new Promise<Snapshot>((resolve, reject) => {
+        requests.push({
+          resolve,
+          reject,
+        })
+      }),
+    }),
+  }))
+
+  map.toggle()
+  await waitFor(() => requests.length, 1)
+  setProjectId('project-b')
+  await waitFor(() => requests.length, 2)
+  requests[1]?.resolve(snapshot)
+  await waitFor(() => map.rows().length, 0)
+  requests[0]?.reject(new Error('Project A failed'))
+  await Promise.resolve()
+  await Promise.resolve()
+
+  expect(map.error()).toBeUndefined()
 })
 
 const waitFor = async <Value>(read: () => Value, expected: Value) => {

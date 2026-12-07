@@ -32,10 +32,13 @@ import { resolveLiveMixerGraph } from '@daw-browser/audio-engine/live-mixer-runt
 import { compilePortableSynthState } from '@daw-browser/audio-engine/mixer/graph-contract'
 import type { PortableFrameSchedule, PortableFrameScheduleEvent } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import {
+  parsePortableWasmControlMessage,
+  portableWasmMaxInstrumentEvents,
   portableWasmMaxPendingEvents,
   portableWasmPagedMaxChannels,
   portableWasmPagedPageFrames,
   portableWasmPagedSlotCount,
+  portableWasmProtocolVersion,
   type PortableWasmControlMessage,
   type PortableWasmStatusMessage,
 } from '@daw-browser/audio-engine/portable-wasm-protocol'
@@ -1481,10 +1484,10 @@ test('fits metadata-only ordinary startup pages and refreshes from the bounded h
   controller.dispose()
 })
 
-// Two clips from 0 fill every page slot at startup, so until their held events stop at the window end no extension fits.
-// Each tick up to the seam finds the pages still pinned and tries again; past the seam the pages are free and the
-// extension installs. Playback is never stopped, and nothing is reported as a fault, while the shortage lasts.
-test('a refresh that finds its pages still pinned waits for the next tick and extends once they are free', async () => {
+// Two long clips from 0 fill every page slot at startup and both stop at the window end, so the pages the extension needs
+// are not free until then. A shortage with headroom left to the end waits for the next tick; once the headroom is the
+// rollover margin the extension can no longer land in time, and the refresh fails visibly instead of leaving a gap.
+test('a refresh whose pages stay pinned past its headroom reports a fault and stops at the old end', async () => {
   const calls: string[] = []
   const faults: string[] = []
   const session = createSession(calls, async () => undefined, undefined, true)
@@ -1502,10 +1505,57 @@ test('a refresh that finds its pages still pinned waits for the next tick and ex
   try {
     await expect(controller.start(pagedCompilation().snapshot.transport)).resolves.toBe('started')
     const installsAtStart = calls.filter((call) => call.startsWith('install-schedule')).length
-    const stopsAtStart = session.transports.filter((transport) => !transport.running).length
     const results: string[] = []
 
-    for (const [index, frame] of [900_000, 1_000_000, 1_040_000, 1_046_000, 1_046_700, 1_046_780, 1_046_900, 1_100_000].entries()) {
+    for (const [index, frame] of [900_000, 1_000_000, 1_040_000, 1_046_000, 1_046_900].entries()) {
+      session.emitPosition(frame, index + 1)
+      results.push(await controller.refreshSchedule())
+    }
+
+    expect({
+      results,
+      faulted: faults.length > 0,
+      running: session.transports.at(-1)?.running,
+      extended: calls.filter((call) => call.startsWith('install-schedule')).length > installsAtStart,
+    }).toEqual({ results: ['started', 'started', 'started', 'unavailable', 'unavailable'], faulted: true, running: false, extended: false })
+  } finally { controller.dispose() }
+})
+
+// The first clip ends before the window does, so its pages free while the second clip's extension waits: the retry that
+// finds them installs the continuation at the old end, with no gap.
+test('a refresh that finds its pages pinned extends from the old end once an earlier clip frees them', async () => {
+  const calls: string[] = []
+  const faults: string[] = []
+  const shipped: { startFrame: number; stopFrame: number; assetId: string }[][] = []
+  const base = createSession(calls, async () => undefined, undefined, true)
+
+  const session = { ...base, schedulePreparedSources: async (_revision: number, _epoch: number, events: readonly { startFrame: number; stopFrame: number; assetId: string }[]) => {
+    shipped.push(events.map(({ startFrame, stopFrame, assetId }) => ({ startFrame, stopFrame, assetId })))
+  } }
+
+  const compiled = (transport: LivePlaybackTransport) => {
+    const paged = pagedCompilation(transport)
+    const tracks = paged.snapshot.tracks.map((candidate, index) => ({ ...candidate, clips: candidate.clips.map((clip) => ({ ...clip, duration: index === 0 ? 20 : 32 })) }))
+
+    return { ...paged, snapshot: { ...paged.snapshot, tracks, mixer: { ...paged.snapshot.mixer, graph: resolveLiveMixerGraph(tracks, {}) } } }
+  }
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async (transport) => compiled(transport),
+    getAudioContext: () => context,
+    scheduleHorizonSec: 30,
+    resolveSource: async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', []),
+    backend: { createPlaybackSession: async () => session },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  try {
+    await expect(controller.start(compiled(pagedCompilation().snapshot.transport).snapshot.transport)).resolves.toBe('started')
+    const oldEnd = Math.max(...(shipped[0] ?? []).map((source) => source.stopFrame))
+    const results: string[] = []
+
+    for (const [index, frame] of [900_000, 950_000, 970_000].entries()) {
       session.emitPosition(frame, index + 1)
       results.push(await controller.refreshSchedule())
     }
@@ -1513,12 +1563,12 @@ test('a refresh that finds its pages still pinned waits for the next tick and ex
     expect({
       faults,
       results,
-      stops: session.transports.filter((transport) => !transport.running).length - stopsAtStart,
-      extended: calls.filter((call) => call.startsWith('install-schedule')).length > installsAtStart,
-    }).toEqual({ faults: [], results: results.map(() => 'started'), stops: 0, extended: true })
+      running: session.transports.at(-1)?.running,
+      continuation: (shipped.at(-1) ?? []).filter((source) => source.startFrame >= oldEnd).map((source) => ({ assetId: source.assetId, startFrame: source.startFrame })),
+      shipments: shipped.length,
+    }).toEqual({ faults: [], results: ['started', 'started', 'started'], running: true, continuation: [{ assetId: 'asset-b', startFrame: oldEnd }], shipments: 2 })
   } finally { controller.dispose() }
 })
-
 test('reports unavailable before graph publication when the minimum paged window cannot fit', async () => {
   const calls: string[] = []
   const readCalls: string[] = []
@@ -3189,6 +3239,28 @@ test('W-F20k a refresh whose window holds more sources than the engine takes ext
   } finally { f.controller.dispose() }
 })
 
+// 257 clips 50 ms apart from 30.01 s and 140 notes 50 ms apart from 30 s: the window that holds the clips the engine takes
+// holds 280 MIDI events, more than the worklet installs. Every extension the refresh ships fits both limits.
+test('W-F20l a refresh fits the source and the schedule event limits together after shrinking the window', async () => {
+  const notes = Array.from({ length: 140 }, (_, index) => w8Note(`n${index}`, 60 + index * 0.1, 0.05))
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    const result = await f.controller.refreshSchedule()
+    const schedule = f.installs.at(-1)
+    const table = f.scheduledSources.at(-1) ?? []
+
+    expect({
+      result,
+      faults: f.faults,
+      sources: table.length > 0 && table.length <= portableWasmMaxPendingEvents,
+      events: (schedule?.events.length ?? 0) > 0 && (schedule?.events.length ?? 0) <= portableWasmMaxInstrumentEvents,
+      accepted: parsePortableWasmControlMessage({ version: portableWasmProtocolVersion, type: 'install-schedule', requestId: 1, schedule })?.type,
+    }).toEqual({ result: 'started', faults: [], sources: true, events: true, accepted: 'install-schedule' })
+  } finally { f.controller.dispose() }
+})
 // Loop off and on while playing stay on one session. Off after a wrap continues linearly from the arrangement
 // position; a loop whose end the playhead has passed stays off for the run, as a start would (its adoption installs a
 // linear schedule); a wider loop turns on.

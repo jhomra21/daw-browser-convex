@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { loopFramesForTransport } from './loop-frame-schedule'
 import {
   createDefaultChorusParams,
   createDefaultCompressorParams,
@@ -860,6 +861,44 @@ test('places loop-sliced sources and their fades in the raw frames of an origin 
     { startFrame: 72_000, stopFrame: 96_000, sourceOffsetFrame: 24_000, fadeInStartFrame: 48_000, fadeInEndFrame: 60_000, fadeOutStartFrame: 84_000, fadeOutEndFrame: 96_000 },
     { startFrame: 96_000, stopFrame: 144_000, sourceOffsetFrame: 0, fadeInStartFrame: 96_000, fadeInEndFrame: 108_000, fadeOutStartFrame: 132_000, fadeOutEndFrame: 144_000 },
   ])
+})
+
+// The schedule's note loop and the sources' loop are both read from the raw loop bounds, rounded to raw frames first, so
+// one loop period serves both. At 115.2 BPM beat 0.9375..1.9375 plus a 25_000-frame origin offset lands on a half frame.
+test('shares the note schedule\'s integer raw loop frames when the origin is ahead of its timeline frame', () => {
+  const base = sourceSessionInput([{ ...sourceTrack(), clips: [{ ...sourceTrack().clips[0]!, startSec: 0, duration: 1 }] }])
+  const offsetSec = 25_000 / 48_000
+  const loop = { loopEnabled: true, loopStartSec: 0.9375 * 60 / 115.2 + offsetSec, loopEndSec: 1.9375 * 60 / 115.2 + offsetSec }
+  const rawLoop = loopFramesForTransport(loop, 48_000)
+
+  const result = compilePreparedPortableSession({
+    ...base,
+    sampleRateHz: 48_000,
+    schedule: { ...base.schedule, sampleRateHz: 48_000, timeOrigin: { timelineSec: 0.5, frame: 24_000 + 25_000 } },
+    sourceRangeEndSec: 3,
+    loop,
+  })
+
+  expect(result).toMatchObject({ supported: true })
+
+  if (!result.supported) throw new Error(result.reasons.join('\n'))
+  expect(rawLoop).toEqual({ startFrame: 48_438, endFrame: 73_438, lengthFrames: 25_000 })
+  expect(result.sources.slice(0, 3).map((source) => source.startFrame)).toEqual([49_000, 73_438, 98_438])
+})
+
+// A graph-only compile prepares the graph and its assets and leaves the source window alone: a window that holds more
+// sources than the engine takes, or one that never plays, does not make the graph unsupported.
+test('compiles the graph alone without validating the source window', () => {
+  const clips = Array.from({ length: 300 }, (_, index) => ({ ...sourceTrack().clips[0]!, id: `clip-${index}`, startSec: 2 + index * 0.01, duration: 0.005 }))
+  const base = sourceSessionInput([{ ...sourceTrack(), clips }])
+
+  expect(compilePreparedPortableSession({ ...base, sourceRangeEndSec: 20 })).toMatchObject({ supported: false })
+  const graphOnly = compilePreparedPortableSession({ ...base, sourceRangeEndSec: 20, graphOnly: true })
+
+  expect(graphOnly).toMatchObject({ supported: true, sources: [] })
+
+  if (!graphOnly.supported) throw new Error(graphOnly.reasons.join('\n'))
+  expect(graphOnly.graph.assets.length).toBeGreaterThan(0)
 })
 
 test('atomically assembles a deterministic fixture-proven portable live session', () => {

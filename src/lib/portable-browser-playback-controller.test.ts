@@ -394,10 +394,10 @@ const pagedDescriptor = (
 const context: AudioContext = Object.assign(Object.create(null), { sampleRate: 48_000 })
 
 class TestAudioBuffer implements AudioBuffer {
-  readonly duration = 1
-  readonly length = 48_000
+  readonly length: number
   readonly numberOfChannels = 1
   readonly sampleRate = 48_000
+  constructor(readonly duration = 1) { this.length = duration * 48_000 }
   copyFromChannel(destination: Float32Array, channelNumber: number) { destination.fill(0); void channelNumber }
   copyToChannel() {}
   getChannelData() { return new Float32Array(this.length) }
@@ -2869,7 +2869,7 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
   const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
@@ -2878,7 +2878,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
   const epochs: number[] = []
   const tempos: number[] = []
   const faults: string[] = []
-  const scheduledSources: { sequence: number; startFrame: number }[][] = []
+  const scheduledSources: { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number }[][] = []
   let sessions = 0
   let adoptionCompiles = 0
   let positionListener: ((message: Extract<PortableWasmStatusMessage, { type: 'transport-position' }>) => void) | undefined
@@ -2888,11 +2888,11 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
     const midi: RuntimeTrack = { ...track, clips: track.clips.map((clip) => ({ ...clip, duration: initial.clipSec ?? clip.duration, midi: clip.midi && { ...clip.midi, notes: [...state.notes] } })) }
 
     const audio: RuntimeTrack[] = state.audioStartSec === undefined ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: [{
-      id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
+      id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: initial.audioSec ?? 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec),
       ...(state.warped && { audioWarp: c9Stretch }) }] }]
 
     const tracks = [midi, ...audio]
-    const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer() }] : []
+    const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec) }] : []
 
     return { ...base, snapshot: { ...base.snapshot, bpm: state.bpm, transport, tracks, assets,
       mixer: { ...base.snapshot.mixer, fx: overlayHeldInstruments(base.snapshot.mixer.fx, state.held), graph: resolveLiveMixerGraph(tracks, base.snapshot.mixer.fx.trackFx), automationEnvelopes: state.automation } } }
@@ -2928,9 +2928,9 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
       return { ...withInstall, prepareGraph: base.prepareGraph, publishGraph: base.publishGraph,
         setTempo: (bpm: number) => { tempos.push(bpm) },
-        scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number }[]) => {
+        scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number }[]) => {
           calls.push('schedule-sources')
-          scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame })))
+          scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame, stopFrame: event.stopFrame, sourceOffsetFrame: event.sourceOffsetFrame })))
         },
         setTransport: async (epoch: number, running: boolean, frame: number) => {
           epochs.push(epoch)
@@ -3055,6 +3055,31 @@ test('W-F20f an edit after a wrap adopts audio clip sources placed in raw frames
       .toEqual({ faults: [], extension: [windowEnd, windowEnd + 48_000] })
   } finally { f.controller.dispose() }
 })
+
+// A loop slice that ends where the window does is cut there, so its clip goes on past the window end. The refresh lists the
+// rest of it from the window end, once and without a gap: the held slice stops at 1_440_000 and the 1.1 s loop's 27th pass
+// (from 1_425_600) is still 38_400 frames long.
+test('W-F20g a refresh continues an audio loop slice that spans the old window end, from the old end', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 1.1 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    const around = f.scheduledSources.at(-1)?.filter((source) => source.stopFrame > 1_400_000 && source.startFrame < 1_500_000)
+      .map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame }))
+
+    expect({ faults: f.faults, around }).toEqual({ faults: [], around: [
+      { start: 1_425_600, stop: 1_440_000, offset: 0 },
+      { start: 1_440_000, stop: 1_478_400, offset: 14_400 },
+      { start: 1_478_400, stop: 1_531_200, offset: 0 },
+    ] })
+  } finally { f.controller.dispose() }
+})
+
+// A linear refresh lists a clip that spans the old window end from the cut as well, but only the loop's refresh is
+// continued; the linear gap (held clip stops at 1_440_000 and nothing follows) is the behaviour master has.
+test.todo('a linear refresh continues an audio clip that spans the old window end')
 
 // Loop off and on while playing stay on one session. Off after a wrap continues linearly from the arrangement
 // position; a loop whose end the playhead has passed stays off for the run, as a start would (its adoption installs a

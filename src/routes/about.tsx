@@ -15,11 +15,11 @@ export const Route = createFileRoute('/about')({
   component: About,
 })
 
-function FeatureImage(props: { src: string }) {
+// The screenshots are captured at the column's aspect, so object-cover only trims a few pixels; position picks the edge kept when it does.
+function FeatureImage(props: { src: string; alt: string; position?: string }) {
   return (
     <div class="relative hidden min-h-55 md:block md:w-80 md:shrink-0">
-      <img src={props.src} alt="" class="absolute inset-0 h-full w-full object-cover object-right opacity-90" />
-      <div class="absolute inset-0 bg-gradient-to-l from-neutral-900/80 to-transparent" />
+      <img src={props.src} alt={props.alt} loading="lazy" class={`absolute inset-0 h-full w-full object-cover ${props.position ?? 'object-top'}`} />
     </div>
   )
 }
@@ -106,8 +106,8 @@ function About() {
           </div>
         </div>
 
-        <div class="about-hero-media mx-auto mt-12 aspect-video w-full max-w-5xl overflow-hidden border border-neutral-800 bg-neutral-900/60 shadow-2xl">
-          <img src="/landing-page-thumbnail.png" alt="MediaBunny DAW screenshot" class="w-full h-full object-contain p-4" loading='eager' />
+        <div class="about-hero-media mx-auto mt-12 w-full max-w-5xl overflow-hidden border border-neutral-800 bg-neutral-900/60 shadow-2xl">
+          <img src="/about/hero.webp" alt="An arrangement of drums, bass, keys, lead and pluck tracks with the Synth and EQ devices open below it" width="2400" height="1876" class="block h-auto w-full" loading="eager" />
         </div>
       </section>
 
@@ -117,7 +117,7 @@ function About() {
             title="Live collaboration"
             description="Work on the same project with friends at the same time."
             example="Invite a friend. They tweak the EQ while you record a new take."
-            visual={<FeatureImage src="/landing-page-projects.png" />}
+            visual={<FeatureImage src="/about/collaboration.webp" alt="The project chat open beside the shared arrangement" />}
           >
             <>
               <li>See clip edits, loops and mixer changes as they happen.</li>
@@ -129,7 +129,7 @@ function About() {
             title="Clips & timeline"
             description="Arrange audio and MIDI on a grid, with loops."
             example="Drop in your stems, set snap to 1/16, and build a chorus by looping and duplicating clips."
-            visual={<FeatureImage src="/landing-page-samples.png" />}
+            visual={<FeatureImage src="/about/clips.webp" alt="MIDI clips on the arrangement, with the loop brace and locators above them" />}
           >
             <>
               <li>Drag, split, duplicate and loop clips.</li>
@@ -142,7 +142,7 @@ function About() {
             title="MIDI instruments"
             description="Play and sketch with Synth, Sampler, Drum Rack, Granular and the Arpeggiator."
             example="Sketch a bass line with the Arpeggiator, then shape its sound with Synth."
-            visual={<FeatureImage src="/landing-page-synth.png" />}
+            visual={<FeatureImage src="/about/midi.webp" alt="The Synth device above the MIDI note editor" />}
           >
             <>
               <li>Record MIDI and edit notes.</li>
@@ -156,11 +156,11 @@ function About() {
             description="Shape your sound with built-in effects."
             example="Cut low end with EQ, then add delay or reverb for space."
             visual={
-              <div class="grid grid-cols-2 content-center gap-2 p-4 md:w-80 md:shrink-0">
-                <img src="/devices/compressor.png" alt="Compressor panel" class="w-full border border-neutral-800" />
-                <img src="/devices/reverb.png" alt="Reverb panel" class="w-full border border-neutral-800" />
-                <img src="/devices/delay.png" alt="Delay panel" class="w-full border border-neutral-800" />
-                <img src="/devices/saturator.png" alt="Saturator panel" class="w-full border border-neutral-800" />
+              <div class="grid grid-cols-2 gap-2 p-4 md:w-80 md:shrink-0 md:grid-cols-1 md:grid-rows-4">
+                <img src="/devices/compressor.png" alt="Compressor panel" class="w-full border border-neutral-800 md:h-full md:object-cover md:object-top" loading="lazy" />
+                <img src="/devices/reverb.png" alt="Reverb panel" class="w-full border border-neutral-800 md:h-full md:object-cover md:object-top" loading="lazy" />
+                <img src="/devices/delay.png" alt="Delay panel" class="w-full border border-neutral-800 md:h-full md:object-cover md:object-top" loading="lazy" />
+                <img src="/devices/saturator.png" alt="Saturator panel" class="w-full border border-neutral-800 md:h-full md:object-cover md:object-top" loading="lazy" />
               </div>
             }
           >
@@ -174,7 +174,7 @@ function About() {
             title="Cloud projects"
             description="Keep projects in the cloud and share them with the people you choose."
             example="Send a friend an editor link, and a viewer link to someone who only needs to listen."
-            visual={<FeatureImage src="/landing-page-projects.png" />}
+            visual={<FeatureImage src="/about/projects.webp" alt="The projects dashboard listing cloud projects" position="object-left-top" />}
           >
             <>
               <li>Sign in to open your projects.</li>
@@ -188,7 +188,7 @@ function About() {
             title="Browser and desktop"
             description="Work in the browser, or use the Mac app when you need VST3 plug-ins."
             example="Open a project with a VST3 instrument in the browser. That track is marked Desktop only and the rest still plays."
-            visual={<FeatureImage src="/landing-page-thumbnail.png" />}
+            visual={<FeatureImage src="/about/desktop.webp" alt="The built-in effects in the browser, which need no plug-ins" />}
           >
             <>
               <li>The Mac app hosts VST3 plug-ins.</li>

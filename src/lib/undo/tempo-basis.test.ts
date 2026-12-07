@@ -468,7 +468,7 @@ test('the history hook stamps a cloud entry that carries no basis with the proje
 
   expect(seen.mutations.map((call) => [call.name, basisOf(call.args)])).toEqual([
     ['clips:setTiming', 90],
-    ['clips:moveMany', undefined],
+    ['clips:moveMany', 90],
   ])
   expect(startOf(itemsOf(seen.mutations[1]?.args, 'moves')[0])).toBeCloseTo(at90, 9)
 })

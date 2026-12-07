@@ -21,6 +21,8 @@ type Options = {
   isPlaying: () => boolean
   playheadSec: () => number
   seekPlayhead: (sec: number) => void
+  // Resolves true once the project subscription shows the new tempo, so a locate compiles the moved clips.
+  waitForCloudTempoSnapshot?: (fromBpm: number, toBpm: number) => Promise<boolean>
   refreshLocalTimeline: () => Promise<void>
   reloadAutomation: () => Promise<void>
   pushHistory: (entry: HistoryEntry) => void
@@ -32,28 +34,37 @@ type Options = {
 export const createTimelineTempo = (options: Options) => {
   let cloudWriteQueue: Promise<void> = Promise.resolve()
 
-  // The views, the playhead and the automation engine take the new seconds once the repository has stored them.
-  // A playing transport restates the tempo itself, so only a stopped playhead moves with its beat.
-  const applyChange = async ({ fromBpm, toBpm }: ProjectTempoChange) => {
-    if (!options.isPlaying()) options.seekPlayhead(retempoSeconds(options.playheadSec(), fromBpm, toBpm))
+  // The new timeline data must be visible before a locate compiles its playback snapshot.
+  const applyChange = async ({ fromBpm, toBpm }: ProjectTempoChange, playheadAtChange = options.playheadSec()) => {
+    const projectId = options.projectId()
 
-    if (isLocalId('project', options.projectId())) {
+    if (isLocalId('project', projectId)) {
       await options.refreshLocalTimeline()
       await options.reloadAutomation()
+    } else if (options.waitForCloudTempoSnapshot && !(await options.waitForCloudTempoSnapshot(fromBpm, toBpm))) {
+      return
+    }
+
+    // Recording keeps its captured tempo and take position, even for a remote cloud tempo change.
+    if (options.projectId() === projectId && !options.isRecording()) {
+      options.seekPlayhead(retempoSeconds(playheadAtChange, fromBpm, toBpm))
     }
   }
 
   const applyLocalWrite = async (projectId: string, bpm: number) => {
+    const playheadAtChange = options.playheadSec()
     const change = await createLocalTimelineRepository(projectId).setProjectTempo(bpm)
 
     if (!change) return
     options.pushHistory(buildTempoHistoryEntry({ projectId, ...change }))
 
-    if (options.projectId() === projectId) await applyChange(change)
+    if (options.projectId() === projectId) await applyChange(change, playheadAtChange)
   }
 
   const applyCloudWrite = async (projectId: string, bpm: number) => {
     try {
+      const playheadAtChange = options.playheadSec()
+
       const { before, committed } = await commitKeyedProjectAction(options.control(), projectId, (snapshot) => (
         snapshot.project.tempoBpm === bpm ? undefined : { kind: 'project.settings.set', tempoBpm: bpm }
       ))
@@ -63,7 +74,7 @@ export const createTimelineTempo = (options: Options) => {
       const change = { fromBpm: before.project.tempoBpm, toBpm: bpm }
       options.pushHistory(buildTempoHistoryEntry({ projectId, ...change }))
 
-      if (options.projectId() === projectId) await applyChange(change)
+      if (options.projectId() === projectId) await applyChange(change, playheadAtChange)
     } catch (cause) {
       options.notify('Tempo', readControlErrorV1(cause)?.message ?? (cause instanceof Error ? cause.message : 'The tempo could not be saved.'))
     }

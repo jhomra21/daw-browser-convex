@@ -437,6 +437,53 @@ test("retimes direct clip moves and MIDI resizing from their basis tempo", async
   expect(audio).toMatchObject({ startSec: 4 * 120 / 90, duration: 2 });
 });
 
+// A replay prepared at 90 BPM names its tempo; the server is at 60 BPM by the time it runs. 5 1/3 s at 90 is the beat 8 s at 60 holds.
+test("converts each move's start to the project tempo before it decides a move is a noop", async () => {
+  const t = newTest();
+  const trackId = await seedWritableTrack(t);
+
+  const clips = await t.run(async (ctx) => {
+    const project = await ctx.db.query("projects").withIndex("by_room", (q) => q.eq("projectId", "project-1")).unique();
+
+    if (!project) throw new Error("Expected project.");
+    await ctx.db.patch(project._id, { tempoBpm: 60 });
+
+    const movingId = await ctx.db.insert("clips", { projectId: "project-1", trackId, startSec: 0, duration: 2 });
+    const settledId = await ctx.db.insert("clips", { projectId: "project-1", trackId, startSec: 8, duration: 2 });
+
+    for (const clipId of [movingId, settledId]) {
+      await ctx.db.insert("ownerships", { projectId: "project-1", ownerUserId: owner, clipId });
+    }
+
+    return { movingId, settledId };
+  });
+
+  const user = t.withIdentity({ subject: owner });
+  const preparedAt90 = 16 / 3;
+
+  expect(await user.mutation(api.clips.moveMany, {
+    moves: [{ clipId: clips.movingId, startSec: preparedAt90 }],
+    basisTempoBpm: 90,
+  })).toEqual({ status: "applied" });
+  expect((await t.run(async (ctx) => await ctx.db.get(clips.movingId)))?.startSec).toBeCloseTo(8, 9);
+
+  expect(await user.mutation(api.clips.moveMany, {
+    moves: [{ clipId: clips.settledId, startSec: preparedAt90 }],
+    basisTempoBpm: 90,
+  })).toEqual({ status: "noop" });
+  expect(await user.mutation(api.clips.serverMoveMany, {
+    moves: [{ clipId: String(clips.settledId), startSec: preparedAt90 }],
+    basisTempoBpm: 90,
+  })).toEqual({ status: "noop" });
+  expect((await t.run(async (ctx) => await ctx.db.get(clips.settledId)))?.startSec).toBe(8);
+
+  expect(await user.mutation(api.clips.moveMany, {
+    moves: [{ clipId: clips.settledId, startSec: 8 }],
+    basisTempoBpm: 90,
+  })).toEqual({ status: "applied" });
+  expect((await t.run(async (ctx) => await ctx.db.get(clips.settledId)))?.startSec).toBeCloseTo(12, 9);
+});
+
 test("retimes queued clip creates and create batches from their basis tempo", async () => {
   const t = newTest();
   const trackId = await seedWritableTrack(t);

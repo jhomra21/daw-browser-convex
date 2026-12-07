@@ -236,4 +236,27 @@ describe('timeline section edit helpers', () => {
     expect(pasted.points.some((point) => point.timeSec === 10)).toBe(false)
   })
 
+  // The envelope was read at 90 BPM, the copied points were made at 120: only the pasted points are converted.
+  test('automation paste converts the pasted points to the envelope tempo and leaves the others alone', () => {
+    const fragment = buildAutomationFragment(envelope(), { startSec: 1, endSec: 5 })
+    expect(fragment).not.toBeNull()
+
+    if (!fragment) return
+    const untouched = { id: 'p4', timeSec: 24, value: 0.5, interpolation: 'linear' as const }
+
+    const pasted = pasteAutomationFragment({
+      envelope: { ...envelope(), points: [...envelope().points, untouched] },
+      fragment,
+      projectId: 'project-1',
+      destinationStartSec: 8,
+      updatedAt: 2,
+      retempo: { fromBpm: 120, toBpm: 90 },
+    })
+
+    expect(pasted.points.find((point) => point.id === 'p4')?.timeSec).toBe(24)
+    expect(pasted.points.filter((point) => point.id.includes(':paste:')).map((point) => point.timeSec)).toEqual(
+      [0, 1, 3, 4].map((offsetSec) => expect.closeTo((8 + offsetSec) * 120 / 90, 9)),
+    )
+  })
+
 })

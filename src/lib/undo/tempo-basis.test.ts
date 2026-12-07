@@ -9,6 +9,10 @@
 // - the server converts a second time                      -> the basis sent is the current tempo, not the stamp
 // - unwarped audio is stretched                            -> an audio clip keeps its duration
 // - a stamp is read when history is pushed, not when the seconds were made -> the writers stamp the basis they sent
+// - the server rebases a write the client prepared earlier -> the overlay is left to the snapshot, not kept at request-time seconds
+// - history keeps a clamp made for another tempo           -> a fade longer than the clip returns with the tempo
+// - a clip create is read at the wrong level                -> warp, pad and fade follow the snapshot's own fields
+// - a child's stamp is skipped because its section matches  -> the child converts from its own stamp
 // - an entry with no stamp or no tempo source              -> master behaviour
 import 'fake-indexeddb/auto'
 import { afterEach, expect, test } from 'bun:test'
@@ -47,13 +51,21 @@ const tracks: Track[] = [{
   ],
 }]
 
-type Recorded = { moves: unknown[]; timings: Array<{ clipId: string; patch: unknown }>; envelopes: Array<AutomationEnvelope | undefined> }
+type Recorded = {
+  moves: unknown[]
+  timings: Array<{ clipId: string; patch: unknown }>
+  envelopes: Array<AutomationEnvelope | undefined>
+  inserted: string[]
+  removed: string[]
+}
 
 const recorder = () => {
-  const recorded: Recorded = { moves: [], timings: [], envelopes: [] }
+  const recorded: Recorded = { moves: [], timings: [], envelopes: [], inserted: [], removed: [] }
 
   const actions: Deps['actions'] = {
-    insertLocalTrack: noop, removeLocalTrack: noop, insertLocalClip: noop, replaceLocalClip: noop, removeLocalClips: noop,
+    insertLocalTrack: noop, removeLocalTrack: noop, replaceLocalClip: noop,
+    insertLocalClip: (_trackId, clip) => { recorded.inserted.push(clip.id) },
+    removeLocalClips: (clipIds) => { recorded.removed.push(...clipIds) },
     commitClipMoves: (moves) => { recorded.moves.push(...moves) },
     commitClipTiming: (clipId, patch) => { recorded.timings.push({ clipId, patch }) },
     commitClipAudioWarp: noop, commitClipFades: noop, commitClipMidi: noop,
@@ -122,15 +134,17 @@ afterEach(() => {
   teardown = []
 })
 
-const capture = (): Capture => {
+// `onMutation` runs when a mutation reaches the server, to move the project tempo while the write is in flight.
+const capture = (onMutation?: () => void): Capture => {
   const seen: Capture = { operations: [], mutations: [] }
   const originalMutation = convexClient.mutation
 
   Reflect.set(convexClient, 'mutation', async (reference: Parameters<typeof getFunctionName>[0], args: JsonValue) => {
     const name = getFunctionName(reference)
     seen.mutations.push({ name, args: JSON.parse(JSON.stringify(args)) })
+    onMutation?.()
 
-    if (name === 'clipSectionEdit:apply') return { createdIds: ['created-1'], restoredClipIds: [], recoveries: [], absentClipIds: [] }
+    if (name === 'clipSectionEdit:apply') return { createdIds: itemsOf(args, 'creates').map((_, position) => `created-${position + 1}`), restoredClipIds: [], recoveries: [], absentClipIds: [] }
 
     return { status: 'applied' }
   })
@@ -147,17 +161,18 @@ const capture = (): Capture => {
   return seen
 }
 
-// The project tempo is bpm; the entry's seconds were made at its own stamp.
+// The project tempo is bpm; the entry's seconds were made at its own stamp. `clock.bpm` is the tempo the client sees now.
 const replay = (entry: HistoryEntry, bpm: number | undefined) => {
   const { recorded, actions } = recorder()
+  const clock = { bpm: bpm ?? 0 }
 
   const deps: Deps = {
     convexClient, convexApi, getTracks: () => tracks, getHistoryEntries: () => [entry], projectId, userId: 'user-1',
     persistLocalMix: noop, grantTrackWrite: noop, grantClipWrite: noop, actions,
-    getBpm: bpm === undefined ? undefined : () => bpm,
+    getBpm: bpm === undefined ? undefined : () => clock.bpm,
   }
 
-  return { recorded, deps }
+  return { recorded, deps, clock }
 }
 
 const basisOf = (value: JsonValue | undefined) => isJsonObject(value) ? value.basisTempoBpm : undefined
@@ -223,6 +238,122 @@ test('a warped resize undone converts the audio and names the current tempo', as
 
   expect(recorded.timings).toMatchObject([{ patch: { startSec: at90, duration: 2 * 120 / 90 } }])
   expect(seen.mutations.map((call) => [call.name, basisOf(call.args)])).toEqual([['clips:setTimingAndAudioWarp', 90]])
+})
+
+// The server rebases a write when the project tempo moved after the client prepared it, so the seconds the client sent are not
+// the seconds the row holds. The overlay is left to the server snapshot instead of keeping the request-time values.
+test('a move the server rebases in flight sends the tempo it was prepared at and leaves the overlay to the snapshot', async () => {
+  const entry = move(120)
+  const run = replay(entry, 90)
+  const seen = capture(() => { run.clock.bpm = 60 })
+  await execUndo(entry, run.deps)
+
+  expect(seen.mutations.map((call) => [call.name, basisOf(call.args)])).toEqual([['clips:moveMany', 90]])
+  expect(run.recorded.moves).toEqual([])
+})
+
+test('a resize the server rebases in flight leaves the overlay to the snapshot', async () => {
+  const entry = timing('clip-ref-1', 120)
+  const run = replay(entry, 90)
+  const seen = capture(() => { run.clock.bpm = 60 })
+  await execUndo(entry, run.deps)
+
+  expect(seen.mutations.map((call) => [call.name, basisOf(call.args)])).toEqual([['clips:setTiming', 90]])
+  expect(run.recorded.timings).toEqual([])
+})
+
+test('an atomic section the server rebases in flight leaves every overlay to the snapshot', async () => {
+  const entry = split(120)
+  const run = replay(entry, 90)
+  const seen = capture(() => { run.clock.bpm = 60 })
+  await execRedo(entry, run.deps)
+
+  expect(seen.mutations.map((call) => call.name)).toEqual(['clipSectionEdit:apply'])
+  expect(itemsOf(seen.mutations[0]?.args, 'timings').map(basisOf)).toEqual([90])
+  expect(run.recorded).toMatchObject({ timings: [], inserted: [], removed: [] })
+})
+
+const longFade = { fadeInSec: 1.5, fadeOutSec: 0, fadeInCurve: 0, fadeOutCurve: 0 }
+const fadeOf = (value: JsonValue | undefined) => objectOf(objectOf(value).fades).fadeInSec
+
+// A fade is clamped to the clip it is written to. History keeps the fade the clip had, so a tempo that shortens the clip
+// and the tempo that restores it give the fade back.
+test('a fade longer than the clip at another tempo comes back when the tempo returns', async () => {
+  const entry: HistoryEntry = {
+    type: 'clip-timing',
+    projectId,
+    basisTempoBpm: 120,
+    data: { clipRef: 'clip-ref-1', from: { startSec: 4, duration: 2, fades: longFade }, to: { startSec: 6, duration: 2, fades: longFade } },
+  }
+
+  const seen = capture()
+  await execUndo(entry, replay(entry, 240).deps)
+  await execUndo(entry, replay(entry, 120).deps)
+
+  expect(seen.mutations.map((call) => [objectOf(call.args).duration, fadeOf(call.args)])).toEqual([[1, 1], [2, 1.5]])
+})
+
+const warpedAudioCreate = (basisTempoBpm: number): HistoryEntry => ({
+  type: 'section-edit',
+  projectId,
+  basisTempoBpm,
+  data: {
+    entries: [{
+      type: 'clip-create',
+      projectId,
+      data: {
+        trackRef: 'track-1',
+        clip: {
+          clipRef: 'clip-ref-3',
+          startSec: 4,
+          duration: 2,
+          name: 'Loop',
+          sampleUrl: 'https://samples.test/loop.wav',
+          sourceAssetKey: 'asset-1',
+          sourceKind: 'url',
+          source: { durationSec: 8, sampleRate: 48000, channelCount: 2 },
+          audioWarp: warp,
+          timing: { leftPadSec: 0.5 },
+          fades: longFade,
+        },
+      },
+    }],
+  },
+})
+
+test('a warped audio clip recreated at another tempo keeps its beats in length and pad, and its fade', async () => {
+  const entry = warpedAudioCreate(120)
+  const seen = capture()
+  await execRedo(entry, replay(entry, 240).deps)
+  const [create] = itemsOf(seen.mutations[0]?.args, 'creates')
+
+  expect(objectOf(create).startSec).toBeCloseTo(2, 9)
+  expect(objectOf(create).duration).toBeCloseTo(1, 9)
+  expect(objectOf(create).leftPadSec).toBeCloseTo(0.25, 9)
+  expect(fadeOf(create)).toBe(1.5)
+})
+
+test("a child's own stamp is honoured when its section's stamp already matches the tempo", async () => {
+  const entry: HistoryEntry = {
+    type: 'section-edit',
+    projectId,
+    basisTempoBpm: 90,
+    data: {
+      entries: [{
+        type: 'clip-timing',
+        projectId,
+        basisTempoBpm: 120,
+        data: { clipRef: 'clip-ref-1', from: { startSec: 4, duration: 2 }, to: { startSec: 6, duration: 3 } },
+      }],
+    },
+  }
+
+  const seen = capture()
+  const { recorded, deps } = replay(entry, 90)
+  await execUndo(entry, deps)
+
+  expect(recorded.timings).toMatchObject([{ clipId: 'clip-1', patch: { startSec: at90, duration: 2 * 120 / 90 } }])
+  expect(itemsOf(seen.mutations[0]?.args, 'timings').map(startOf)).toEqual([expect.closeTo(at90, 9)])
 })
 
 test('an automation edit undone converts its points locally and on the wire', async () => {

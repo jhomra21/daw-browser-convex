@@ -69,7 +69,6 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     }
 
     const previousSession = playback.active
-
     const generation = playback.lifecycleGeneration
     const projectGeneration = input.getProjectGeneration?.() ?? 0
     const intent = playback.transportIntent
@@ -224,9 +223,8 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           })), ...paged.events],
         })
 
-        // Only a refresh that crossed the old end while in flight faults: one that starts already past it is a late tick (a
-        // throttled tab) and refreshing from the current position is the recovery.
-        // The worklet rendered past the old end while the refresh worked: the extension would miss its first events.
+        // The worklet rendered past the old end while the refresh worked: the extension would miss its first events. A refresh
+        // that starts already past it is a late tick (a throttled tab), and refreshing from the current position recovers it.
         if (currentFrame <= baselineEndFrame && playback.positionFrame > baselineEndFrame) throw new Error("Portable schedule refresh finished after the old window had ended.")
         await previousSession.installSchedule(prepared.schedule)
 

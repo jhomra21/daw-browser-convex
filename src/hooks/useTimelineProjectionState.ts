@@ -1,4 +1,4 @@
-import { createEffect, createSignal, deep, type Accessor, untrack } from 'solid-js'
+import { createEffect, createSignal, type Accessor } from 'solid-js'
 
 import {
   buildServerTimelineIndex,
@@ -246,16 +246,16 @@ export function useTimelineProjectionState(
     },
   )
 
-  const reconcile = (data: TimelineViewLike) => {
-    const next = reconcileTimelineProjectionSnapshot({
-      committedClipEditsById: committedClipEditsById(),
-      pendingTrackEntriesById: pendingTrackEntriesById(),
-      pendingClipCreatesById: pendingClipCreatesById(),
-      removedTrackIds: removedTrackIds(),
-      removedClipIds: removedClipIds(),
-      pendingTrackLocksById: pendingTrackLocksById(),
-    }, data)
+  const reconcileWith = (data: TimelineViewLike) => reconcileTimelineProjectionSnapshot({
+    committedClipEditsById: committedClipEditsById(),
+    pendingTrackEntriesById: pendingTrackEntriesById(),
+    pendingClipCreatesById: pendingClipCreatesById(),
+    removedTrackIds: removedTrackIds(),
+    removedClipIds: removedClipIds(),
+    pendingTrackLocksById: pendingTrackLocksById(),
+  }, data)
 
+  const applyReconciled = (next: ReturnType<typeof reconcileWith>) => {
     setCommittedClipEditsById(next.committedClipEditsById)
     setPendingTrackEntriesById(next.pendingTrackEntriesById)
     setPendingClipCreatesById(next.pendingClipCreatesById)
@@ -264,24 +264,17 @@ export function useTimelineProjectionState(
     setPendingTrackLocksById(next.pendingTrackLocksById)
   }
 
+  const reconcile = (data: TimelineViewLike) => applyReconciled(reconcileWith(data))
+
   createEffect(
     () => {
       const data = options.serverData()
 
-      if (!data) return undefined
-      // reconcile reads the pending projection state it then rewrites.
-      committedClipEditsById()
-      pendingTrackEntriesById()
-      pendingClipCreatesById()
-      removedTrackIds()
-      removedClipIds()
-      pendingTrackLocksById()
-
-      // The query layer rewrites its store in place, so its identity never changes: track every row and hand the apply a fresh wrapper per rewrite.
-      return { data: deep(data) }
+      // The query layer rewrites its store in place, so the view's identity never changes: reconciling here tracks the rows and pending maps it actually reads.
+      return data ? reconcileWith(data) : undefined
     },
-    (view) => {
-      if (view) untrack(() => reconcile(view.data))
+    (next) => {
+      if (next) applyReconciled(next)
     },
   )
 

@@ -3,7 +3,7 @@ import { audioCoreContractVersion } from '@daw-browser/audio-core-contract'
 import type { AudioAssetRef } from '@daw-browser/audio-core-contract'
 import type { PreparedStretchArtifactRepository } from '@daw-browser/audio-engine/prepared-stretch-store'
 import type { AudioPcmSourceDescriptor } from '@daw-browser/shared'
-import { preparePagedSources } from '~/lib/portable-paged-sources'
+import { fitPagedWindow, preparePagedSources } from '~/lib/portable-paged-sources'
 import type { PortableSession } from '~/lib/portable-paged-sources'
 import type { PreparedPortableSource } from '@daw-browser/audio-engine/portable-session-compiler'
 
@@ -113,4 +113,42 @@ test('a paged preparation failure is not replaced by a disposed session rejectin
   } finally {
     process.off('unhandledRejection', onUnhandled)
   }
+})
+
+const prepared = async () => ({ events: [], preparations: [] })
+
+// A refresh keeps the sources still playing up to its old end, so a window shrunk to end at or before that end would
+// schedule the same frames twice once the next refresh continues from the shorter end: no size below it fits.
+test('a window that would end at or before the minimum end fits at no size', async () => {
+  const attempts: number[] = []
+
+  const fit = await fitPagedWindow({
+    horizonSec: 4,
+    pageSec: 1,
+    minEndFrame: 10,
+    compile: (horizonSec) => ({ sources: [], scheduleRange: { startFrame: 0, endFrame: 7 + horizonSec } }),
+    prepare: async () => {
+      attempts.push(attempts.length)
+
+      if (attempts.length === 1) throw new Error('Portable paged playback requires 65 prepared ranges')
+
+      return prepared()
+    },
+  })
+
+  expect(fit).toBe('no-fit')
+  expect(attempts).toEqual([0])
+})
+
+// The engine takes one table of the held and the new sources, so the new ones may fill only what the held leave.
+test('a window shrinks until its new sources fit beside the held ones', async () => {
+  const fit = await fitPagedWindow({
+    horizonSec: 4,
+    pageSec: 1,
+    maxSources: 25,
+    compile: (horizonSec) => ({ sources: Array.from({ length: horizonSec * 10 }, (_, index) => source(`s${index}`, index + 1)), scheduleRange: { startFrame: 0, endFrame: 100 + horizonSec } }),
+    prepare: prepared,
+  })
+
+  expect(fit === 'refused' || fit === 'no-fit' ? fit : fit.sources.length).toBe(20)
 })

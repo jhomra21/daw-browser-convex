@@ -32,6 +32,7 @@ import { resolveLiveMixerGraph } from '@daw-browser/audio-engine/live-mixer-runt
 import { compilePortableSynthState } from '@daw-browser/audio-engine/mixer/graph-contract'
 import type { PortableFrameSchedule, PortableFrameScheduleEvent } from '@daw-browser/audio-engine/portable-frame-scheduling'
 import {
+  portableWasmMaxPendingEvents,
   portableWasmPagedMaxChannels,
   portableWasmPagedPageFrames,
   portableWasmPagedSlotCount,
@@ -2869,7 +2870,7 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[] } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
   const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
@@ -2878,7 +2879,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
   const epochs: number[] = []
   const tempos: number[] = []
   const faults: string[] = []
-  const scheduledSources: { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number }[][] = []
+  const scheduledSources: { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number; sourceOffsetFraction: number }[][] = []
   let sessions = 0
   let adoptionCompiles = 0
   let positionListener: ((message: Extract<PortableWasmStatusMessage, { type: 'transport-position' }>) => void) | undefined
@@ -2909,7 +2910,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
       return compile(transport)
     },
     fingerprintSnapshot: b6f5Fingerprint, getProjectGeneration: () => state.projectGeneration,
-    getAudioContext: () => options.audioContext ?? context, select: async () => selected,
+    getAudioContext: () => options.audioContext ?? context, select: async () => selected, scheduleHorizonSec: initial.horizonSec,
     createPreparedStretchRepository: c9StretchRepository,
     reportFault: (message) => faults.push(message),
     createRecordingWriter: () => ({ ready: Promise.resolve(), write: () => undefined, finalize: async () => ({ capturedFrames: 0 }),
@@ -2928,9 +2929,9 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
       return { ...withInstall, prepareGraph: base.prepareGraph, publishGraph: base.publishGraph,
         setTempo: (bpm: number) => { tempos.push(bpm) },
-        scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number }[]) => {
+        scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number; sourceOffsetFraction?: number }[]) => {
           calls.push('schedule-sources')
-          scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame, stopFrame: event.stopFrame, sourceOffsetFrame: event.sourceOffsetFrame })))
+          scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame, stopFrame: event.stopFrame, sourceOffsetFrame: event.sourceOffsetFrame, sourceOffsetFraction: event.sourceOffsetFraction ?? 0 })))
         },
         setTransport: async (epoch: number, running: boolean, frame: number) => {
           epochs.push(epoch)
@@ -3068,19 +3069,69 @@ test('W-F20g a refresh continues an audio loop slice that spans the old window e
     expect(await f.controller.refreshSchedule()).toBe('started')
 
     const around = f.scheduledSources.at(-1)?.filter((source) => source.stopFrame > 1_400_000 && source.startFrame < 1_500_000)
-      .map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame }))
+      .map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame, fraction: source.sourceOffsetFraction }))
 
+    // The renderer reads one asset frame per output frame here, so the cursor at the cut is exactly the elapsed 14_400.
     expect({ faults: f.faults, around }).toEqual({ faults: [], around: [
-      { start: 1_425_600, stop: 1_440_000, offset: 0 },
-      { start: 1_440_000, stop: 1_478_400, offset: 14_400 },
-      { start: 1_478_400, stop: 1_531_200, offset: 0 },
+      { start: 1_425_600, stop: 1_440_000, offset: 0, fraction: 0 },
+      { start: 1_440_000, stop: 1_478_400, offset: 14_400, fraction: 0 },
+      { start: 1_478_400, stop: 1_531_200, offset: 0, fraction: 0 },
     ] })
   } finally { f.controller.dispose() }
 })
 
-// A linear refresh lists a clip that spans the old window end from the cut as well, but only the loop's refresh is
-// continued; the linear gap (held clip stops at 1_440_000 and nothing follows) is the behaviour master has.
-test.todo('a linear refresh continues an audio clip that spans the old window end', () => undefined)
+// A 100 s clip is cut at the 30 s window end, so the refresh lists the rest of it from the cut: the held event stops at
+// 1_440_000 and the continuation starts there at the asset frame the held one reached, with no gap and no overlap.
+test('W-F20h a linear refresh continues an audio clip that spans the old window end, from the cut', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    const table = (f.scheduledSources.at(-1) ?? []).map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame, fraction: source.sourceOffsetFraction }))
+
+    expect({ faults: f.faults, table }).toEqual({ faults: [], table: [
+      { start: 0, stop: 1_440_000, offset: 0, fraction: 0 },
+      { start: 1_440_000, stop: 2_880_000, offset: 1_440_000, fraction: 0 },
+    ] })
+  } finally { f.controller.dispose() }
+})
+
+// The table the worklet takes holds the sources still playing and the new ones: a 120 ms loop lists 250 sources per 30 s,
+// so the refresh at 25 s (42 still held) fits its window to the 256 the engine takes together, not 256 alone.
+test('W-F20i a loop refresh fits the held and the new sources together within the source limit', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [], loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 0.12 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_201_000, 1, 1)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    const table = f.scheduledSources.at(-1) ?? []
+
+    expect({ faults: f.faults, fits: table.length <= portableWasmMaxPendingEvents, extended: Math.max(...table.map((source) => source.stopFrame)) > 1_440_000 })
+      .toEqual({ faults: [], fits: true, extended: true })
+  } finally { f.controller.dispose() }
+})
+
+// At 115.2 BPM the loop 0.9375..1.9375 beats is 23_437.5..48_437.5 frames, which rounds to [23_438, 48_438): 25_000 frames.
+// A refresh shifts those integer frames by how far raw runs ahead of the arrangement, so every pass it lists is 25_000
+// long, as the passes before it; adding the shift in seconds first rounds the end down a frame. After three wraps raw runs
+// 75_000 frames ahead, where the 2.5 s window ends at 120_000.
+test('W-F20j a loop refresh keeps one loop period when the raw frames run ahead of the arrangement', async () => {
+  const loop = { loopEnabled: true, loopStartSec: 0.9375 * 60 / 115.2, loopEndSec: 1.9375 * 60 / 115.2 }
+  const f = await w8Fixture({ bpm: 115.2, audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [], loop, horizonSec: 2.5 })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(119_000, 1, 1)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    const starts = (f.scheduledSources.at(-1) ?? []).map((source) => source.startFrame).filter((frame) => frame > 120_000)
+
+    expect({ faults: f.faults, periods: [...new Set(starts.slice(1).map((frame, index) => frame - (starts[index] ?? 0)))] })
+      .toEqual({ faults: [], periods: [25_000] })
+  } finally { f.controller.dispose() }
+})
 
 // Loop off and on while playing stay on one session. Off after a wrap continues linearly from the arrangement
 // position; a loop whose end the playhead has passed stays off for the run, as a start would (its adoption installs a

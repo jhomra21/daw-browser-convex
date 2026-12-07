@@ -436,3 +436,23 @@ test('reports unsupported project features without producing a partial schedule'
     }],
   })
 })
+
+// The renderer reads asset frames at asset rate / session rate per output frame, so a continuation's cursor at the cut is
+// the elapsed output frames times that ratio, not a share of the rounded source frame count: 80_000 output frames of a
+// 44.1 kHz asset on a 48 kHz session are exactly 73_500 asset frames.
+test('continues an event from the cut at the renderer\'s asset rate', () => {
+  expect(projectPortableClipEvents({
+    tracks: [{ id: 'track-1', name: 'track-1', volume: 1, clips: [clip({ startSec: 0, duration: 3.3333, bufferOffsetSec: 0, fades: undefined })] }],
+    assets: new Map([['source-1', { ...asset, frameCount: 150_000, sampleRateHz: 44_100 }]]),
+    bpm: 120,
+    sampleRateHz: 48_000,
+    rangeStartSec: 0,
+    rangeEndSec: 10,
+    emitStartFrame: { start: 80_000, end: Infinity },
+    epoch: 1,
+    firstSequence: 1,
+  })).toMatchObject({
+    supported: true,
+    events: [{ startFrame: 80_000, stopFrame: 159_998, sourceOffsetFrame: 73_500, sourceOffsetFraction: 0, sourceFrameCount: 73_500 }],
+  })
+})

@@ -2,6 +2,7 @@ import type { FunctionReturnType } from 'convex/server'
 
 import type { convexApi } from '~/lib/convex'
 import {
+  isLocalId,
   normalizeAudioWarp,
   normalizeLegacyMidiClip,
   normalizeTrackChannelRole,
@@ -17,6 +18,7 @@ import { localSidechainRouteRowId } from '~/lib/local-effects'
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { z } from 'zod'
 import { CLIP_ROW_KIND, SIDECHAIN_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { createEffect, deep, type Accessor } from 'solid-js'
 
 type FullTimelineView = FunctionReturnType<typeof convexApi.timeline.fullView>
 
@@ -244,4 +246,37 @@ export const cacheRemoteTimelineSnapshot = (
 ): Promise<void> => withLocalProjectAssetLock(
   projectId,
   () => cacheRemoteTimelineSnapshotUnlocked(projectId, data),
+)
+
+type CacheableTimelineView = {
+  tracks: unknown
+  clips: unknown
+  sidechainRoutes: unknown
+  mixerSettings: unknown
+}
+
+export const createRemoteTimelineCacheEffect = <View extends CacheableTimelineView>(options: {
+  projectId: Accessor<string>
+  data: Accessor<View | undefined>
+  cache: (projectId: string, data: View) => void | Promise<void>
+}) => createEffect(
+  () => {
+    const projectId = options.projectId()
+    const data = options.data()
+
+    if (!projectId || isLocalId('project', projectId) || !data) return undefined
+
+    deep(data.tracks)
+    deep(data.clips)
+    deep(data.sidechainRoutes)
+    deep(data.mixerSettings)
+
+    return { projectId, data }
+  },
+  (cached) => {
+    if (!cached) return
+    const { projectId, data } = cached
+
+    void Promise.resolve(options.cache(projectId, data)).catch(() => undefined)
+  },
 )

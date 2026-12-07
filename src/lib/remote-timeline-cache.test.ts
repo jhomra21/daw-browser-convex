@@ -10,6 +10,7 @@ test('remote timeline cache follows in-place server row rewrites', () => {
     sidechainRoutes: [],
     mixerSettings: { masterVolume: 1 },
   })
+
   const writes: string[] = []
   let dispose = () => {}
 

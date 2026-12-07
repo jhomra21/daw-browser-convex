@@ -24,7 +24,7 @@ import {
 import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
 import { migrateLocalLegacyMidiMappings } from '~/lib/local-control/local-control-midi-migration'
 import { useSessionQuery } from '~/lib/session'
-import { cacheRemoteTimelineSnapshot } from '~/lib/remote-timeline-cache'
+import { cacheRemoteTimelineSnapshot, createRemoteTimelineCacheEffect } from '~/lib/remote-timeline-cache'
 import { useTimelineProjectRoute } from './useTimelineProjectRoute'
 import { clearShareTokenFromLocation } from '~/lib/location-search-param'
 import { getNextUntitledProjectName } from '~/lib/project-naming'
@@ -296,13 +296,11 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
     isProjectRole(projectRole.data) ? projectRole.data : null
   ))
 
-  createEffect(
-    () => ({ rid: projectId(), data: fullView.data }),
-    ({ rid, data }) => {
-      if (!rid || isLocalId('project', rid) || !data) return
-      void cacheRemoteTimelineSnapshot(rid, data).catch(() => undefined)
-    },
-  )
+  createRemoteTimelineCacheEffect({
+    projectId,
+    data: () => fullView.data,
+    cache: cacheRemoteTimelineSnapshot,
+  })
 
   createEffect(
     () => ({ token: acceptingShareToken(), uid: userId() }),

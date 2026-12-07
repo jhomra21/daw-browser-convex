@@ -228,6 +228,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   // Bound once during setup after the recording hook, before effects run.
   let recordingKeepLatencyNodeIds: () => ReadonlySet<string> = () => new Set();
   let isTakeInProgress: () => boolean = () => false;
+  let pauseTransport: () => void | Promise<void> = () => undefined;
   const [masterCollapsed, setMasterCollapsed] = createSignal(true);
   const [metronomeEnabled, setMetronomeEnabled] = createSignal(false);
   const [exportOpen, setExportOpen] = createSignal(false);
@@ -782,6 +783,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       projectGeneration: mountedProjectGeneration,
       compileSnapshot: (transport, context) => compilePlaybackSnapshot(transport, context, getAutomationPatches),
       reportFault: (message) => notify("Playback unavailable", message),
+      pauseTransport: () => pauseTransport(),
       createPreparedStretchRepository: frozenStretch.createRepository,
     },
   });
@@ -1749,6 +1751,7 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   const toggleRecording = recordingTransport.record;
   const handleTransportPause = recordingTransport.pause;
+  pauseTransport = handleTransportPause;
   const handleTransportStop = recordingTransport.stop;
 
   const addTrack = async (options?: Parameters<typeof createTimelineTrack>[0]) => {

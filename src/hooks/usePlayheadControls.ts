@@ -50,6 +50,7 @@ type Options = {
     projectGeneration?: Accessor<number>
     compileSnapshot: (transport: LivePlaybackTransport, context?: LivePlaybackCompileContext) => Promise<LivePlaybackSnapshotCompilation>
     reportFault?: (message: string) => void
+    pauseTransport?: () => void | Promise<void>
     createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
   }
 }

@@ -8477,8 +8477,7 @@ test('the Timeline tick refreshes an adopted portable session at the revision it
   }, false)
 })
 
-// A refresh fault is reported through the Timeline's own callback, which ends its tick: no later refresh runs, so the fault
-// itself must stop the worklet.
+// A refresh fault ends playback as a user Pause does: the session stays live, paused, with its worklet stopped.
 test('a refresh the worklet rejects stops the portable session and reports the fault', async () => {
   await runB6f5(async (live, world, flushRaf) => {
     await live.playFrom(1)
@@ -8488,7 +8487,7 @@ test('a refresh the worklet rejects stops the portable session and reports the f
     flushRaf()
     await live.until(() => session?.transports.at(-1) === false)
     expect({ faults: live.faults.length, playing: live.playback.isPlaying(), portableActive: live.playback.isPortableBrowserPlayback(), workletRunning: session?.transports.at(-1) })
-      .toEqual({ faults: 1, playing: false, portableActive: false, workletRunning: false })
+      .toEqual({ faults: 1, playing: false, portableActive: true, workletRunning: false })
   }, false)
 })
 
@@ -8522,7 +8521,7 @@ test('a refresh fault during a portable take finalizes the whole take before the
       await live.playback.portableRecording.start(recording.input)
       recording.capture(512)
       recording.events.splice(0)
-      live.settleTakeBeforePause(() => live.playback.portableRecording.stop())
+      live.settleTakeBeforePause(async () => { await live.playback.portableRecording.stop() })
       world.installFailures = 1
       session?.report(30.75 * 48_000)
       flushRaf()
@@ -9287,8 +9286,10 @@ const b6f5cRecording = () => {
 
       report = (capturedFrames) => {
         if (!take) return
+
         const data: PortableWasmStatusMessage = { version: portableWasmProtocolVersion, type: 'recording-capture-diagnostics', ...take, capturedFrames,
           droppedFrames: 0, droppedBlocks: 0, availableBlocks: 0, queuedBlocks: 0, rms: 0, peak: 0, fatal: false, active: true }
+
         port.onmessage?.call(port, new MessageEvent('message', { data }))
       }
 
@@ -9315,6 +9316,7 @@ const b6f5cRecording = () => {
     onmessage: ((event: { data: object }) => void) | null = null
     postMessage(message: { type: string; generation: number; sessionId: string; capturedFrames?: number }) {
       if (message.type === 'finalize' && message.capturedFrames !== undefined) finalizedFrames.push(message.capturedFrames)
+
       const reply = message.type === 'start' ? { type: 'ready' } : message.type === 'finalize' ? { type: 'finalized', capturedFrames: message.capturedFrames }
         : message.type === 'abort' ? { type: 'aborted' } : undefined
 

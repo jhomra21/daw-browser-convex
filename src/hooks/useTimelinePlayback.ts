@@ -390,6 +390,14 @@ export function useTimelinePlayback(
     resolveSource: portableBrowserOptions?.resolveAudioSource,
     createPreparedStretchRepository: portableBrowserOptions?.createPreparedStretchRepository,
     reportFault: (message) => {
+      // A session that is playing ends through the transport's own Pause, which settles a take and keeps the position
+      // the audio stopped at.
+      if (playing && portableBrowserPlayback.isActive()) {
+        portableBrowserOptions?.reportFault?.(message)
+
+        return Promise.resolve((portableBrowserOptions?.pauseTransport ?? handlePause)()).catch(() => undefined)
+      }
+
       audioEngine.onTransportPause()
       setActiveBackend('idle')
 

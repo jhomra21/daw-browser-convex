@@ -164,6 +164,7 @@ export type PortableBrowserPlaybackControllerInput = {
   getProjectGeneration?: () => number
   resolveSource?: AudioPcmSourceResolver
   createBuffer?: (channels: number, frames: number, sampleRate: number) => AudioBuffer
+  // A fault on a playing session may settle the transport first: a Promise returned here is awaited before the session is torn down.
   reportFault?: (message: string) => void
   onGraphContinuity?: (message: Extract<PortableWasmStatusMessage, { type: "graph-continuity" }>) => void
   // A resubmitted adoption or seek ended without failing: the caller compares its baseline against what is now playing.

@@ -6,6 +6,7 @@ import type { ExportEffectsProjection } from "~/lib/export/export-effect-rows";
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import { createMemo, createSignal, untrack, createRenderEffect, flush } from 'solid-js';
+import { createRecordingTransportPolicy } from '~/hooks/recording-dispatch';
 import { createFlushedRoot as createRoot } from '~/test-support/create-flushed-root';
 import { isServer } from '@solidjs/web'
 
@@ -7318,6 +7319,12 @@ type B6fLiveEdit = 'none' | 'structure' | 'volume'
 
 const b6fLiveHold = (): B6fLiveHold => ({ armed: false, held: [], reached: Promise.withResolvers<void>() })
 
+// The policy reads only these members of the MIDI controller; no MIDI take exists in these scenarios.
+const idleMidiRecording = {
+  isStarting: () => false, isRecording: () => false, hasLiveTake: () => false, hasPendingCleanup: () => false,
+  recordingTrackId: () => null, stopRecording: async () => undefined, startRecording: async () => false,
+} as unknown as Parameters<typeof createRecordingTransportPolicy>[0]['midi']
+
 const holdB6fLive = (hold: B6fLiveHold, resume: () => void) => {
   hold.held.push(resume)
   hold.reached.resolve()
@@ -7984,7 +7991,9 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
   // Called synchronously wherever the hook reads the desired tracks, the follow at the end of a rebuild included.
   let onTracksRead: (() => void) | undefined
 
-  let settleTake: (() => Promise<void>) | undefined
+  // The take the recording policy settles before a Pause; `save` holds the take's write open once capture has finalized.
+  const take = { live: false, save: b6fLiveHold() }
+  let transportPolicy: ReturnType<typeof createRecordingTransportPolicy> | undefined
 
   const playback = useTimelinePlayback(engine, { getTracks: () => { onTracksRead?.();
 
@@ -7994,7 +8003,29 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
   }, { projectGeneration: generation, compileSnapshot, reportFault: (message) => faults.push(message),
     // The Timeline's recording transport: a take is finalized before the playback pauses.
-    pauseTransport: async () => { await settleTake?.(); await playback.handlePause() } })
+    pauseTransport: () => transportPolicy?.pause() })
+
+  // The Timeline's own recording policy over the real playback; only the audio take controller is a stand-in.
+  transportPolicy = createRecordingTransportPolicy({
+    audio: {
+      isRecording: () => take.live,
+      isStarting: () => false,
+      recordingTrackId: () => null,
+      toggleRecording: async () => ({ ok: false }),
+      stopRecording: async () => {
+        await playback.portableRecording.stop()
+
+        if (take.save.armed) await new Promise<void>((resolve) => holdB6fLive(take.save, resolve))
+        take.live = false
+      },
+    },
+    midi: idleMidiRecording,
+    playback: { isPlaying: playback.isPlaying, play: () => playback.handlePlay(tracks()), playFromStopPosition: () => playback.handlePlay(tracks()),
+      pause: playback.handlePause, reserveStop: playback.reserveStop },
+    armedTrack: () => undefined,
+    notify: () => undefined,
+    project: { id: () => projectId(), provisionalClipId: () => null, cancelImports: () => undefined, navigate: () => undefined },
+  })
 
   // Timeline.tsx captureStructuralPlaybackIntent and rebuildPlaybackBackend, as written there.
   const captureStructuralPlaybackIntent = (): TimelineEditIntent => ({ projectId: projectId(), projectGeneration: generation() })
@@ -8212,7 +8243,7 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
 
   const rebuild = (next: Track[]) => syncPlaybackBackend(next)
 
-  return { playback, faults, tracks, settleTakeBeforePause: (settle: () => Promise<void>) => { settleTake = settle }, observeTracksRead: (observer: () => void) => { onTracksRead = observer }, edit, replaceInstrument, addEffect, insertEffect, insertLimiter, rebuild, expectEnd, settle, until, playFrom, pausedAt, resumingRebuild, setTracks, setVolume, setBpm, setLoop: (value: ReturnType<typeof loop>) => { setLoop(value); flush() }, hideAudioContext: () => { audioHidden = true }, readCompileTracksAtStart: () => { compileReadsAtStart = true }, mark: () => world.seq,
+  return { playback, faults, tracks, take, observeTracksRead: (observer: () => void) => { onTracksRead = observer }, edit, replaceInstrument, addEffect, insertEffect, insertLimiter, rebuild, expectEnd, settle, until, playFrom, pausedAt, resumingRebuild, setTracks, setVolume, setBpm, setLoop: (value: ReturnType<typeof loop>) => { setLoop(value); flush() }, hideAudioContext: () => { audioHidden = true }, readCompileTracksAtStart: () => { compileReadsAtStart = true }, mark: () => world.seq,
     locate: (sec: number) => playback.setPlayhead(sec, tracks()),
     liveSession: () => world.sessions.filter((session) => !session.closed).at(-1),
     holds: { resume: resumeHold, compile: compileHold, transport: world.transportHold, pause: world.pauseHold, install: world.installHold } }
@@ -8486,8 +8517,11 @@ test('a refresh the worklet rejects stops the portable session and reports the f
     session?.report(30 * 48_000)
     flushRaf()
     await live.until(() => session?.transports.at(-1) === false)
-    expect({ faults: live.faults.length, playing: live.playback.isPlaying(), portableActive: live.playback.isPortableBrowserPlayback(), workletRunning: session?.transports.at(-1) })
-      .toEqual({ faults: 1, playing: false, portableActive: true, workletRunning: false })
+    // The Pause settles on the worklet's acknowledgment: the session is then inactive but still prepared.
+    await live.until(() => !live.playback.isPortableBrowserPlayback())
+    expect({ faults: live.faults.length, playing: live.playback.isPlaying(), portableActive: live.playback.isPortableBrowserPlayback(),
+      prepared: live.playback.isPortableBrowserPlaybackPrepared(), workletRunning: session?.transports.at(-1) })
+      .toEqual({ faults: 1, playing: false, portableActive: false, prepared: true, workletRunning: false })
   }, false)
 })
 
@@ -8521,13 +8555,43 @@ test('a refresh fault during a portable take finalizes the whole take before the
       await live.playback.portableRecording.start(recording.input)
       recording.capture(512)
       recording.events.splice(0)
-      live.settleTakeBeforePause(async () => { await live.playback.portableRecording.stop() })
+      live.take.live = true
       world.installFailures = 1
       session?.report(30.75 * 48_000)
       flushRaf()
       await live.until(() => session?.transports.at(-1) === false)
       expect({ faults: live.faults.length, events: recording.events, finalizedFrames: recording.finalizedFrames })
         .toEqual({ faults: 1, events: ['recording-capture-finalize', 'transport-stop'], finalizedFrames: [512] })
+    } finally { recording.restore() }
+  }, false)
+})
+
+// The fault's Pause waits for the take's write; a ruler locate meanwhile queues a seek behind the refresh. The refresh must
+// not wait for that Pause, or the seek, the Pause and the refresh wait on each other and the worklet never stops.
+test('a ruler locate while a take saves after a refresh fault does not hang the Pause', async () => {
+  await runB6f5(async (live, world, flushRaf) => {
+    const recording = b6f5cRecording()
+
+    try {
+      await live.playFrom(1)
+      const session = live.liveSession()
+      await live.playback.portableRecording.start(recording.input)
+      recording.capture(512)
+      recording.events.splice(0)
+      live.take.live = true
+      live.take.save.armed = true
+      world.installFailures = 1
+      session?.report(30.75 * 48_000)
+      flushRaf()
+      await live.take.save.reached.promise
+      live.locate(10)
+      await live.settle()
+      releaseB6fLive(live.take.save)
+      await live.until(() => session?.transports.at(-1) === false)
+      await live.until(() => !live.playback.isPortableBrowserPlayback())
+      expect({ faults: live.faults.length, playing: live.playback.isPlaying(), portableActive: live.playback.isPortableBrowserPlayback(),
+        workletRunning: session?.transports.at(-1), finalizedFrames: recording.finalizedFrames, take: live.take.live })
+        .toEqual({ faults: 1, playing: false, portableActive: false, workletRunning: false, finalizedFrames: [512], take: false })
     } finally { recording.restore() }
   }, false)
 })

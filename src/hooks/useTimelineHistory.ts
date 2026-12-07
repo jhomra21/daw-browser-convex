@@ -317,32 +317,51 @@ export function useTimelineHistory(
       const entry = mode === 'undo' ? manager.reserveUndo() : manager.reserveRedo()
 
       if (!entry) return
-      const refusal = options.recordingTargetLock?.refuseHistory(entry, mode)
 
-      if (refusal) {
-        if (mode === 'undo') manager.restoreUndo(entry)
-        else manager.restoreRedo(entry)
-        options.notify?.(RECORDING_TARGET_LOCKED_BADGE, refusal)
+      try {
+        const refusal = options.recordingTargetLock?.refuseHistory(entry, mode)
 
-        return
-      }
+        if (refusal) {
+          if (mode === 'undo') manager.restoreUndo(entry)
+          else manager.restoreRedo(entry)
+          options.notify?.(RECORDING_TARGET_LOCKED_BADGE, refusal)
 
-      const initializeDeleteOperationId = (candidate: HistoryEntry): boolean => {
-        if (candidate.type === 'section-edit') {
-          return candidate.data.entries.reduce(
-            (changed, child) => initializeDeleteOperationId(child) || changed,
-            false,
-          )
+          return
         }
 
-        if (candidate.type === 'control-range-delete') {
-          if (mode === 'undo' && !candidate.data.restoreOperationId) {
-            candidate.data.restoreOperationId = crypto.randomUUID()
+        const initializeDeleteOperationId = (candidate: HistoryEntry): boolean => {
+          if (candidate.type === 'section-edit') {
+            return candidate.data.entries.reduce(
+              (changed, child) => initializeDeleteOperationId(child) || changed,
+              false,
+            )
+          }
+
+          if (candidate.type === 'control-range-delete') {
+            if (mode === 'undo' && !candidate.data.restoreOperationId) {
+              candidate.data.restoreOperationId = crypto.randomUUID()
+
+              return true
+            }
+
+            if (mode === 'redo' && !candidate.data.deleteOperationId) {
+              candidate.data.deleteOperationId = crypto.randomUUID()
+
+              return true
+            }
+
+            return false
+          }
+
+          if (isLocalId('project', scope.projectId)) return false
+
+          if (mode === 'undo' && candidate.type === 'clip-create' && !candidate.data.clip.deleteOperationId) {
+            candidate.data.clip.deleteOperationId = crypto.randomUUID()
 
             return true
           }
 
-          if (mode === 'redo' && !candidate.data.deleteOperationId) {
+          if (mode === 'redo' && candidate.type === 'clip-delete' && !candidate.data.deleteOperationId) {
             candidate.data.deleteOperationId = crypto.randomUUID()
 
             return true
@@ -351,125 +370,107 @@ export function useTimelineHistory(
           return false
         }
 
-        if (isLocalId('project', scope.projectId)) return false
+        manager.mutate(() => initializeDeleteOperationId(entry))
 
-        if (mode === 'undo' && candidate.type === 'clip-create' && !candidate.data.clip.deleteOperationId) {
-          candidate.data.clip.deleteOperationId = crypto.randomUUID()
+        const sourceActions = options.getActions()
+        const workingTracks = cloneHistoryTracks(context.tracks)
 
-          return true
+        const actions: TimelineHistoryActions = {
+          insertLocalTrack: (track, index) => {
+            insertTrackIntoHistoryModel(workingTracks, track, index)
+            runVisibleAction(scopeKey, () => sourceActions.insertLocalTrack(track, index))
+          },
+          removeLocalTrack: (trackId) => {
+            removeTrackFromHistoryModel(workingTracks, trackId)
+            runVisibleAction(scopeKey, () => sourceActions.removeLocalTrack(trackId))
+          },
+          insertLocalClip: (trackId, clip) => {
+            insertClipIntoHistoryModel(workingTracks, trackId, clip)
+            runVisibleAction(scopeKey, () => sourceActions.insertLocalClip(trackId, clip))
+          },
+          replaceLocalClip: (trackId, clip) => {
+            insertClipIntoHistoryModel(workingTracks, trackId, clip)
+            runVisibleAction(scopeKey, () => sourceActions.replaceLocalClip(trackId, clip))
+          },
+          removeLocalClips: (clipIds) => {
+            removeClipsFromHistoryModel(workingTracks, clipIds)
+            runVisibleAction(scopeKey, () => sourceActions.removeLocalClips(clipIds))
+          },
+          commitClipMoves: (moves) => {
+            commitClipMovesInHistoryModel(workingTracks, moves)
+            runVisibleAction(scopeKey, () => sourceActions.commitClipMoves(moves))
+          },
+          commitClipTiming: (clipId, patch) => {
+            commitClipTimingInHistoryModel(workingTracks, clipId, patch)
+            runVisibleAction(scopeKey, () => sourceActions.commitClipTiming(clipId, patch))
+          },
+          commitClipAudioWarp: (clipId, audioWarp) => {
+            commitClipAudioWarpInHistoryModel(workingTracks, clipId, audioWarp)
+            runVisibleAction(scopeKey, () => sourceActions.commitClipAudioWarp(clipId, audioWarp))
+          },
+          commitClipFades: (clipId, fades) => {
+            commitClipFadesInHistoryModel(workingTracks, clipId, fades)
+            runVisibleAction(scopeKey, () => sourceActions.commitClipFades(clipId, fades))
+          },
+          commitClipMidi: (clipId, midi) => {
+            commitClipMidiInHistoryModel(workingTracks, clipId, midi)
+            runVisibleAction(scopeKey, () => sourceActions.commitClipMidi(clipId, midi))
+          },
+          rescheduleChangedClips: (clipIds) => {
+            runVisibleAction(scopeKey, () => sourceActions.rescheduleChangedClips(clipIds))
+          },
+          pauseTimelineFollow: () => {
+            runVisibleAction(scopeKey, () => sourceActions.pauseTimelineFollow?.())
+          },
+          refreshLocalTimeline: () => (
+            readCurrentScopeKey() === scopeKey
+              ? sourceActions.refreshLocalTimeline?.() ?? Promise.resolve()
+              : Promise.resolve()
+          ),
+          cancelTrackVolumeWrite: (trackId) => {
+            runVisibleAction(scopeKey, () => sourceActions.cancelTrackVolumeWrite(trackId))
+          },
+          cancelTrackPanWrite: (trackId) => {
+            runVisibleAction(scopeKey, () => sourceActions.cancelTrackPanWrite?.(trackId))
+          },
+          cancelTrackRoutingWrite: (trackId, sendTargetId) => {
+            runVisibleAction(scopeKey, () => sourceActions.cancelTrackRoutingWrite(trackId, sendTargetId))
+          },
+          cancelTrackMixWrite: (trackId) => {
+            runVisibleAction(scopeKey, () => sourceActions.cancelTrackMixWrite(trackId))
+          },
+          applyTrackVolume: (trackId, volume, scopeValue) => {
+            applyTrackVolumeInHistoryModel(workingTracks, trackId, volume)
+            runVisibleAction(scopeKey, () => sourceActions.applyTrackVolume(trackId, volume, scopeValue))
+          },
+          applyTrackPan: (trackId, pan, scopeValue) => {
+            applyTrackPanInHistoryModel(workingTracks, trackId, pan)
+            runVisibleAction(scopeKey, () => sourceActions.applyTrackPan?.(trackId, pan, scopeValue))
+          },
+          applyTrackMixState: (trackId, patch, scopeValue) => {
+            applyTrackMixStateInHistoryModel(workingTracks, trackId, patch)
+            runVisibleAction(scopeKey, () => sourceActions.applyTrackMixState(trackId, patch, scopeValue))
+          },
+          applyTrackRouting: (trackId, routing) => {
+            applyTrackRoutingInHistoryModel(workingTracks, trackId, routing)
+            runVisibleAction(scopeKey, () => sourceActions.applyTrackRouting(trackId, routing))
+          },
+          applyTrackSend: (trackId, send) => {
+            applySendInHistoryModel(workingTracks, trackId, send)
+            runVisibleAction(scopeKey, () => sourceActions.applyTrackSend?.(trackId, send))
+          },
+          applyTrackPatch: (trackId, patch) => {
+            applyTrackPatchInHistoryModel(workingTracks, trackId, patch)
+            runVisibleAction(scopeKey, () => sourceActions.applyTrackPatch(trackId, patch))
+          },
+          applyAutomationEnvelope: (envelope, targetKey) => {
+            runVisibleAction(scopeKey, () => sourceActions.applyAutomationEnvelope(envelope, targetKey))
+          },
+          applyProjectTempo: (change) => (
+            readCurrentScopeKey() === scopeKey ? sourceActions.applyProjectTempo?.(change) : undefined
+          ),
         }
 
-        if (mode === 'redo' && candidate.type === 'clip-delete' && !candidate.data.deleteOperationId) {
-          candidate.data.deleteOperationId = crypto.randomUUID()
-
-          return true
-        }
-
-        return false
-      }
-
-      manager.mutate(() => initializeDeleteOperationId(entry))
-
-      const sourceActions = options.getActions()
-      const workingTracks = cloneHistoryTracks(context.tracks)
-
-      const actions: TimelineHistoryActions = {
-        insertLocalTrack: (track, index) => {
-          insertTrackIntoHistoryModel(workingTracks, track, index)
-          runVisibleAction(scopeKey, () => sourceActions.insertLocalTrack(track, index))
-        },
-        removeLocalTrack: (trackId) => {
-          removeTrackFromHistoryModel(workingTracks, trackId)
-          runVisibleAction(scopeKey, () => sourceActions.removeLocalTrack(trackId))
-        },
-        insertLocalClip: (trackId, clip) => {
-          insertClipIntoHistoryModel(workingTracks, trackId, clip)
-          runVisibleAction(scopeKey, () => sourceActions.insertLocalClip(trackId, clip))
-        },
-        replaceLocalClip: (trackId, clip) => {
-          insertClipIntoHistoryModel(workingTracks, trackId, clip)
-          runVisibleAction(scopeKey, () => sourceActions.replaceLocalClip(trackId, clip))
-        },
-        removeLocalClips: (clipIds) => {
-          removeClipsFromHistoryModel(workingTracks, clipIds)
-          runVisibleAction(scopeKey, () => sourceActions.removeLocalClips(clipIds))
-        },
-        commitClipMoves: (moves) => {
-          commitClipMovesInHistoryModel(workingTracks, moves)
-          runVisibleAction(scopeKey, () => sourceActions.commitClipMoves(moves))
-        },
-        commitClipTiming: (clipId, patch) => {
-          commitClipTimingInHistoryModel(workingTracks, clipId, patch)
-          runVisibleAction(scopeKey, () => sourceActions.commitClipTiming(clipId, patch))
-        },
-        commitClipAudioWarp: (clipId, audioWarp) => {
-          commitClipAudioWarpInHistoryModel(workingTracks, clipId, audioWarp)
-          runVisibleAction(scopeKey, () => sourceActions.commitClipAudioWarp(clipId, audioWarp))
-        },
-        commitClipFades: (clipId, fades) => {
-          commitClipFadesInHistoryModel(workingTracks, clipId, fades)
-          runVisibleAction(scopeKey, () => sourceActions.commitClipFades(clipId, fades))
-        },
-        commitClipMidi: (clipId, midi) => {
-          commitClipMidiInHistoryModel(workingTracks, clipId, midi)
-          runVisibleAction(scopeKey, () => sourceActions.commitClipMidi(clipId, midi))
-        },
-        rescheduleChangedClips: (clipIds) => {
-          runVisibleAction(scopeKey, () => sourceActions.rescheduleChangedClips(clipIds))
-        },
-        pauseTimelineFollow: () => {
-          runVisibleAction(scopeKey, () => sourceActions.pauseTimelineFollow?.())
-        },
-        refreshLocalTimeline: () => (
-          readCurrentScopeKey() === scopeKey
-            ? sourceActions.refreshLocalTimeline?.() ?? Promise.resolve()
-            : Promise.resolve()
-        ),
-        cancelTrackVolumeWrite: (trackId) => {
-          runVisibleAction(scopeKey, () => sourceActions.cancelTrackVolumeWrite(trackId))
-        },
-        cancelTrackPanWrite: (trackId) => {
-          runVisibleAction(scopeKey, () => sourceActions.cancelTrackPanWrite?.(trackId))
-        },
-        cancelTrackRoutingWrite: (trackId, sendTargetId) => {
-          runVisibleAction(scopeKey, () => sourceActions.cancelTrackRoutingWrite(trackId, sendTargetId))
-        },
-        cancelTrackMixWrite: (trackId) => {
-          runVisibleAction(scopeKey, () => sourceActions.cancelTrackMixWrite(trackId))
-        },
-        applyTrackVolume: (trackId, volume, scopeValue) => {
-          applyTrackVolumeInHistoryModel(workingTracks, trackId, volume)
-          runVisibleAction(scopeKey, () => sourceActions.applyTrackVolume(trackId, volume, scopeValue))
-        },
-        applyTrackPan: (trackId, pan, scopeValue) => {
-          applyTrackPanInHistoryModel(workingTracks, trackId, pan)
-          runVisibleAction(scopeKey, () => sourceActions.applyTrackPan?.(trackId, pan, scopeValue))
-        },
-        applyTrackMixState: (trackId, patch, scopeValue) => {
-          applyTrackMixStateInHistoryModel(workingTracks, trackId, patch)
-          runVisibleAction(scopeKey, () => sourceActions.applyTrackMixState(trackId, patch, scopeValue))
-        },
-        applyTrackRouting: (trackId, routing) => {
-          applyTrackRoutingInHistoryModel(workingTracks, trackId, routing)
-          runVisibleAction(scopeKey, () => sourceActions.applyTrackRouting(trackId, routing))
-        },
-        applyTrackSend: (trackId, send) => {
-          applySendInHistoryModel(workingTracks, trackId, send)
-          runVisibleAction(scopeKey, () => sourceActions.applyTrackSend?.(trackId, send))
-        },
-        applyTrackPatch: (trackId, patch) => {
-          applyTrackPatchInHistoryModel(workingTracks, trackId, patch)
-          runVisibleAction(scopeKey, () => sourceActions.applyTrackPatch(trackId, patch))
-        },
-        applyAutomationEnvelope: (envelope, targetKey) => {
-          runVisibleAction(scopeKey, () => sourceActions.applyAutomationEnvelope(envelope, targetKey))
-        },
-        applyProjectTempo: (change) => (
-          readCurrentScopeKey() === scopeKey ? sourceActions.applyProjectTempo?.(change) : undefined
-        ),
-      }
-
-      try {
         await executor(entry, {
           convexClient: options.convexClient,
           convexApi: options.convexApi,

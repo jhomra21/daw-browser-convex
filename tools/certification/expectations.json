@@ -76,7 +76,7 @@
    "tools/performance/30-track/native-spool-wav.test.ts": "c45c841717be1dc771e1bc7327706b29357aabbc0b7c299536c24ac88becdabf",
    "src/lib/timeline-audio-import.ts": "1c6558101cd683671a2a036e195be1f54f43f9dad6c66dc654b97cc505d907d6",
    "src/lib/timeline-audio-import-metadata-only.test.ts": "063ece77788ad92c4ae991bbff0e33bd2b2d6bbd5f4a7f374ebf47af515c6cef",
-   "src/hooks/useTimelineProjectionState.test.ts": "700be6070236c02864cb1d4a357ec0dbea7f1885b68d4a6b0396d0010e67bc62",
+   "src/hooks/useTimelineProjectionState.test.ts": "c439030944d4d456e171d1238864501c1ca46ea4c76269e0a9e381465b8aec84",
    "tools/acceptance/b5c-playback-witness-support.ts": "b6896c716bb3800c39150904935d8f7ec8853f3e56f099c2774ed569c36a76a1"
   }
  },
@@ -1748,7 +1748,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 8,
+     "pass": 12,
      "skip": 1,
      "fail": 0
     },
@@ -2777,7 +2777,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 120,
+     "pass": 124,
      "skip": 1,
      "fail": 0
     },

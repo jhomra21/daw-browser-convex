@@ -216,6 +216,7 @@ test('a failed range save replaces the row with the stored range', async () => {
       commitV1: async () => { throw new Error('Save failed') },
     }),
   }))
+
   failedMap.toggle()
   await waitFor(() => failedMap.rows().length, 1)
   const stored = failedMap.rows()[0]
@@ -264,6 +265,7 @@ test('a range save failure from a previous project does not set the current proj
         : selectedControl
     },
   }))
+
   map.toggle()
   await waitFor(() => map.rows().length, 1)
   const row = map.rows()[0]

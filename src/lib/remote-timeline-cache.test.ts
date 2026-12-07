@@ -156,6 +156,7 @@ test('remote timeline cache coalesces writes to the latest pending snapshot', as
 
 test('remote timeline cache keeps pending snapshots for each project', async () => {
   const [projectId, setProjectId] = createSignal('project-a')
+
   const [data, setData] = createStore({
     tracks: [{ id: 'track-1', name: 'Original A' }],
     clips: [],

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { convexTest } from "convex-test";
 
 import { api } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import schema from "./schema";
 
 const modules = {
@@ -22,7 +23,7 @@ const range = { startSec: 1.1234567891, endSec: 2.7182818285 };
 
 // A MIDI clip and an unwarped audio clip, each cut by a range delete at 120 BPM, with a whole clip inside the range and
 // an automation lane that loses a point. Returns the recovery of that delete.
-const rangeDeleteAt120 = async () => {
+const rangeDeleteAt120 = async (audioSource: Partial<Doc<"clips">> = {}) => {
   const t = convexTest(schema, modules);
   const user = t.withIdentity({ subject: owner });
   await user.mutation(api.projects.createOwnedRoom, { projectId });
@@ -45,7 +46,7 @@ const rangeDeleteAt120 = async () => {
     const audioTrack = await addTrack("audio", 1);
 
     const addClip = async (trackId: typeof midiTrack, name: string, startSec: number, duration: number, midi?: { wave: "sine"; notes: [{ beat: number; length: number; pitch: number }] }) => {
-      const clipId = await ctx.db.insert("clips", { projectId, trackId, name, startSec, duration, midi, bufferOffsetSec: 0, midiOffsetBeats: 0 });
+      const clipId = await ctx.db.insert("clips", { projectId, trackId, name, startSec, duration, midi, bufferOffsetSec: 0, midiOffsetBeats: 0, ...(midi ? undefined : audioSource) });
       await ctx.db.insert("ownerships", { projectId, ownerUserId: owner, clipId });
 
       return String(clipId);
@@ -112,6 +113,20 @@ test("range delete undo with no tempo change puts everything back", async () => 
     { name: "midi-inside", startSec: 1.25, duration: 0.5 },
     { name: "midi-split", startSec: 0, duration: 4 },
   ]);
+});
+
+test("range delete undo restores a built-in sample clip, which has no project asset row", async () => {
+  const { t, restore } = await rangeDeleteAt120({
+    sourceAssetKey: "asset:default:default/Kick.wav",
+    sourceKind: "url",
+    sourceDurationSec: 0.4,
+    sourceSampleRate: 48_000,
+    sourceChannelCount: 2,
+    sampleUrl: "/api/default-sample?key=default%2FKick.wav",
+  });
+
+  await restore();
+  expect((await clipRows(t)).map((clip) => clip.name)).toEqual(["audio-inside", "audio-split", "midi-inside", "midi-split"]);
 });
 
 test("range delete undo after a tempo change restores the clips on the beats they had; unwarped audio keeps its length", async () => {

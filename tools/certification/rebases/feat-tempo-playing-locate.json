@@ -1,0 +1,44 @@
+{
+ "name": "feat-tempo-playing-locate",
+ "sequence": 208,
+ "createdAt": "2026-12-07T00:12:30.202Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "d3645e4e06dea938a14849cebaa2d4b346dfe3174c63afa242e0e41370b24b0f",
+   "to": "53641411110ea52d26246dfa3d0796696b714ac912543e30392fd60f5be109fb"
+  }
+ ],
+ "changes": [],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "b0658ec8bb378f1a48c4629842362d264f650b85",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "9400372c98b87bbe6f07afdc82ce842e6001c421808ca2245c1839b2187dcf5e",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "9400372c98b87bbe6f07afdc82ce842e6001c421808ca2245c1839b2187dcf5e",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b29-bless/live",
+   "resultSha256": "485baf781bfc3455d30a417a6fd07d9fb5313de53e9843dc66b189b2c6e38212",
+   "seconds": 1894.259638208,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

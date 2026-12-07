@@ -55,6 +55,8 @@ export const createPlaybackSchedule = ({ input, stretchRepository, playback }: P
 const refreshSchedule = (): Promise<PortableStartResult> => {
     // An adoption in flight owns the session's revision and schedule; the next tick refreshes after it.
     if (!playback.playing || !playback.active || playback.refreshPromise || playback.adopting || playback.pendingSeeks > 0) return playback.refreshPromise ?? Promise.resolve<PortableStartResult>("started")
+
+    if (playback.refreshFaultedIntent === playback.transportIntent) return Promise.resolve("started")
     const context = input.getAudioContext()
 
     if (!context) return Promise.resolve("started")
@@ -80,6 +82,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     // this refresh would make a Pause awaited here wait on the refresh that waits on it.
     const fault = (message: string): Promise<void> => {
       if (!current()) return Promise.resolve()
+      playback.refreshFaultedIntent = intent
 
       if (!input.onRefreshFault) {
         input.reportFault?.(message)

@@ -197,6 +197,8 @@ export type PortablePlaybackState = {
   activeSourceSequence: number
   refreshPromise: Promise<PortableStartResult> | undefined
   transportIntent: number
+  // The transport run whose refresh faulted: its Pause is under way, so no further refresh may start in that run.
+  refreshFaultedIntent: number | undefined
   activeRevision: number | undefined
   activeGraph: AudioCoreGraphSnapshot | undefined
   activeSnapshot: LivePlaybackSnapshot | undefined
@@ -261,6 +263,7 @@ export const createPlaybackState = (): PortablePlaybackState => ({
   activeSourceSequence: 0,
   refreshPromise: undefined,
   transportIntent: 0,
+  refreshFaultedIntent: undefined,
   activeRevision: undefined,
   activeGraph: undefined,
   activeSnapshot: undefined,

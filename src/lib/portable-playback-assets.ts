@@ -1,7 +1,7 @@
 import type { AudioAssetRef, PlanarPcm } from "@daw-browser/audio-core-contract"
 import type { PreparedPortableSession } from "@daw-browser/audio-engine/portable-session-compiler"
 import type { PortableAssetRegistryInput } from "@daw-browser/audio-engine/portable-session-types"
-import { portableWasmPagedMaxChannels } from "@daw-browser/audio-engine/portable-wasm-protocol"
+import { portableSourceCapacityReason, portableWasmPagedMaxChannels } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { compilePreparedPortableLiveSession } from "~/lib/portable-live-session"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 import type { PortablePreparedStretchAsset } from "@daw-browser/audio-engine/portable-stretch-preparation"
@@ -194,21 +194,31 @@ export const resolveOrdinaryDescriptors = async (
 export const maxScheduleEvents = 256
 export const minScheduleWindowSec = 0.1
 
+// A window holding more sources or schedule events than the worklet takes: a shorter one holds fewer.
+export const scheduleEventsTooLarge = (prepared: PreparedPortableSession) =>
+  prepared.supported && prepared.schedule.events.length > maxScheduleEvents
+
+export const windowTooLarge = (prepared: PreparedPortableSession) =>
+  scheduleEventsTooLarge(prepared) || (!prepared.supported && prepared.reasons.includes(portableSourceCapacityReason))
+
 /**
- * `compile` at `horizonSec`, halved until its schedule fits the worklet's event limit. A ramp costs an event every 2.5 ms
- * and notes cost two each, so a dense window holds less than a quiet one; the refill carries the rest. A compile that is
- * unsupported is returned as it is.
+ * `compile` at `horizonSec`, halved until its sources and schedule fit the worklet's limits. A ramp costs an event every
+ * 2.5 ms and notes cost two each, so a dense window holds less than a quiet one; the refill carries the rest. A compile that
+ * is unsupported for another reason is returned as it is.
  */
 export const fitScheduleWindow = (
   horizonSec: number,
   compile: (horizonSec: number) => PreparedPortableSession,
+  isTooLarge: (prepared: PreparedPortableSession) => boolean = windowTooLarge,
 ) => {
   for (let window = horizonSec; ; window /= 2) {
     const prepared = compile(window)
 
-    if (!prepared.supported || prepared.schedule.events.length <= maxScheduleEvents) return { prepared, horizonSec: window }
+    if (!isTooLarge(prepared)) return { prepared, horizonSec: window }
 
     if (window / 2 < minScheduleWindowSec) {
+      if (!prepared.supported) return { prepared, horizonSec: window }
+
       return {
         prepared: { supported: false, reasons: [`The schedule holds ${prepared.schedule.events.length} events in ${window.toFixed(2)} s, more than the ${maxScheduleEvents} the audio engine takes.`] } satisfies PreparedPortableSession,
         horizonSec: window,

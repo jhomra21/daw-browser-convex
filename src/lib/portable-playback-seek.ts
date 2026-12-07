@@ -1,7 +1,7 @@
 import { LIVE_SCHEDULE_HORIZON_SEC } from "@daw-browser/audio-engine/audio-engine"
 import { portableWasmPagedPageFrames } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { effectiveLoopForStart } from "@daw-browser/audio-engine/loop-frame-schedule"
-import { fitScheduleWindow, preparedSession } from "~/lib/portable-playback-assets"
+import { fitScheduleWindow, preparedSession, windowTooLarge } from "~/lib/portable-playback-assets"
 import { preparePagedSources, withPreparations, ordinarySourcesOf, fitPagedWindow, replaceSourcesAtomically } from "~/lib/portable-paged-sources"
 import { type PortableSeekResult, initialPositionSegments, type AdoptionLoop, maxAdoptionResubmits, portablePagedPreparationCapacity, type PortableControllerContext, safeProjectGeneration, retryWaitReports, arrangementFrame } from "~/lib/portable-playback-state"
 import type { SessionLifecycle } from "~/lib/portable-playback-session"
@@ -38,12 +38,16 @@ export const createPlaybackSeek = ({ input, stretchRepository, playback }: Porta
     const compile = (windowSec: number) => {
       const candidate = compileAt(windowSec)
 
+      if (windowTooLarge(candidate)) return "too-large"
+
       return candidate.supported && candidate.graph.revision === revision ? candidate : undefined
     }
 
     const fitted = fitScheduleWindow(horizonSec, compileAt)
 
-    if (!compile(fitted.horizonSec)) {
+    const first = compile(fitted.horizonSec)
+
+    if (!first || first === "too-large") {
       console.warn("[portable-playback] seek refused: the active snapshot does not compile at the target")
 
       return "rebuild"

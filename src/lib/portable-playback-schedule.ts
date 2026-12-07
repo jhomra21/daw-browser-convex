@@ -1,13 +1,14 @@
 import { LIVE_SCHEDULE_HORIZON_SEC } from "@daw-browser/audio-engine/audio-engine"
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import type { PreparedPortableSession } from "@daw-browser/audio-engine/portable-session-compiler"
-import { portableSourceCapacityReason, portableWasmMaxPendingEvents, portableWasmPagedPageFrames } from "@daw-browser/audio-engine/portable-wasm-protocol"
+import { portableWasmMaxPendingEvents, portableWasmPagedPageFrames } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { effectiveLoopForStart, loopFramesForTransport, shiftLoopByFrames } from "@daw-browser/audio-engine/loop-frame-schedule"
 import type { LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import { instrumentLiveParameters } from "@daw-browser/audio-engine/instrument-live-state"
 import {
   fitScheduleWindow,
   maxScheduleEvents,
+  windowTooLarge,
   minScheduleWindowSec,
   resolveOrdinaryDescriptors,
   preparedSession,
@@ -182,8 +183,8 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           compile: (candidateHorizonSec) => {
             const candidate = compileWindow(candidateHorizonSec)
 
-            // A shorter window holds fewer sources and events: the worklet takes at most maxScheduleEvents of each.
-            if (candidate.supported ? candidate.schedule.events.length > maxScheduleEvents : candidate.reasons.includes(portableSourceCapacityReason)) return "too-large"
+            // A shorter window holds fewer sources and events: the worklet takes at most that many of each.
+            if (windowTooLarge(candidate)) return "too-large"
 
             return candidate.supported
               && candidate.graph.revision === playback.activeRevision

@@ -3275,11 +3275,11 @@ const w8InstalledWindow = (f: Awaited<ReturnType<typeof w8Fixture>>) => {
     sources: table.length > 0 && table.length <= portableWasmMaxPendingEvents,
     events: (schedule?.events.length ?? 0) <= portableWasmMaxInstrumentEvents,
     firstStart: Math.min(...table.map((source) => source.startFrame)),
-    accepted: parsePortableWasmControlMessage({ version: portableWasmProtocolVersion, type: 'install-schedule', requestId: 1, schedule })?.type,
+    accepted: parsePortableWasmControlMessage({ version: portableWasmProtocolVersion, type: 'install-schedule', requestId: 1, schedule })?.type === 'install-schedule',
   }
 }
 
-const w8Capped = { faults: [], sources: true, events: true, firstStart: 1_440_480, accepted: 'install-schedule' }
+const w8Capped = { faults: [], sources: true, events: true, firstStart: 1_440_480, accepted: true }
 
 const w8RefreshExtends = async (f: Awaited<ReturnType<typeof w8Fixture>>, epoch: number) => {
   const before = Math.max(...(f.scheduledSources.at(-1) ?? []).map((source) => source.startFrame))

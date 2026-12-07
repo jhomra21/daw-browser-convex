@@ -1,7 +1,5 @@
-import type { FunctionReturnType } from 'convex/server'
-import { createEffect, createSignal, type Accessor, untrack } from 'solid-js'
+import { createEffect, createSignal, type Accessor } from 'solid-js'
 
-import type { convexApi } from '~/lib/convex'
 import {
   buildServerTimelineIndex,
   isClipPatchReflected,
@@ -14,8 +12,6 @@ import {
 import type { Track } from '@daw-browser/timeline-core/types'
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { TimelineSnapshot } from '~/lib/timeline-repository/types'
-
-type FullTimelineView = FunctionReturnType<typeof convexApi.timeline.fullView>
 
 type PendingClipCreate<TTrackId extends string = Track['id']> = { trackId: TTrackId; clip: Track['clips'][number] }
 
@@ -30,7 +26,7 @@ type TimelineProjectionSnapshot<TTrackId extends string = Track['id']> = {
 
 type UseTimelineProjectionStateOptions = {
   projectId: Accessor<string>
-  serverData: Accessor<FullTimelineView | undefined>
+  serverData: Accessor<TimelineViewLike | undefined>
   rememberTrackProjection: (track: Pick<Track, 'id' | 'historyRef' | 'name'> | null | undefined) => void
   rememberClipHistoryRef: (clip: Pick<Track['clips'][number], 'id' | 'historyRef'> | null | undefined) => void
 }
@@ -161,7 +157,7 @@ export function reconcileTimelineProjectionSnapshot<TTrackId extends string>(
 
 function collectTrackClipIds(options: {
   trackId: Track['id']
-  serverData: FullTimelineView | undefined
+  serverData: TimelineViewLike | undefined
   pendingClipCreatesById: Map<string, PendingClipCreate>
   removedClipIds: Set<string>
   committedClipEditsById: Map<string, ClipTimelinePatch>
@@ -250,16 +246,16 @@ export function useTimelineProjectionState(
     },
   )
 
-  const reconcile = (data: TimelineViewLike) => {
-    const next = reconcileTimelineProjectionSnapshot({
-      committedClipEditsById: committedClipEditsById(),
-      pendingTrackEntriesById: pendingTrackEntriesById(),
-      pendingClipCreatesById: pendingClipCreatesById(),
-      removedTrackIds: removedTrackIds(),
-      removedClipIds: removedClipIds(),
-      pendingTrackLocksById: pendingTrackLocksById(),
-    }, data)
+  const reconcileWith = (data: TimelineViewLike) => reconcileTimelineProjectionSnapshot({
+    committedClipEditsById: committedClipEditsById(),
+    pendingTrackEntriesById: pendingTrackEntriesById(),
+    pendingClipCreatesById: pendingClipCreatesById(),
+    removedTrackIds: removedTrackIds(),
+    removedClipIds: removedClipIds(),
+    pendingTrackLocksById: pendingTrackLocksById(),
+  }, data)
 
+  const applyReconciled = (next: ReturnType<typeof reconcileWith>) => {
     setCommittedClipEditsById(next.committedClipEditsById)
     setPendingTrackEntriesById(next.pendingTrackEntriesById)
     setPendingClipCreatesById(next.pendingClipCreatesById)
@@ -268,23 +264,17 @@ export function useTimelineProjectionState(
     setPendingTrackLocksById(next.pendingTrackLocksById)
   }
 
+  const reconcile = (data: TimelineViewLike) => applyReconciled(reconcileWith(data))
+
   createEffect(
     () => {
       const data = options.serverData()
 
-      if (!data) return undefined
-      // reconcile reads the pending projection state it then rewrites.
-      committedClipEditsById()
-      pendingTrackEntriesById()
-      pendingClipCreatesById()
-      removedTrackIds()
-      removedClipIds()
-      pendingTrackLocksById()
-
-      return data
+      // The query layer rewrites its store in place, so the view's identity never changes: reconciling here tracks the rows and pending maps it actually reads.
+      return data ? reconcileWith(data) : undefined
     },
-    (data) => {
-      if (data) untrack(() => reconcile(data))
+    (next) => {
+      if (next) applyReconciled(next)
     },
   )
 

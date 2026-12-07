@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
 
-import { createEffect, createSignal } from 'solid-js';
+import { createEffect, createSignal, createStore, reconcile } from 'solid-js';
 import { createFlushedRoot as createRoot, flushChain } from '~/test-support/create-flushed-root';
 import { isServer } from '@solidjs/web'
 import type { TimelineSnapshot } from '~/lib/timeline-repository/types'
@@ -631,3 +631,51 @@ test.skipIf(isServer)('C0G play, delete a track, undo, Pause and Play resumes th
     restored: [{ id: outcome.changedClipId, duration: 0.25, buffered: true, midi: false, sampleUrl: undefined }],
     revisions: [1, 2], cold: [], playing: true, faults: [], changedClipId: undefined })
 })
+
+const cloudView = (clip: { startSec: number; duration?: number }) => ({
+  tracks: [{ _id: 'track-1', index: 0, kind: 'audio', channelRole: 'track', collapsed: false, lockedBy: null }],
+  clips: [{ _id: 'clip-1', trackId: 'track-1', duration: 4, ...clip }],
+})
+
+const mountCloudProjection = () => {
+  // The query layer hands out one reconciled store and rewrites it in place, so the object itself never changes identity.
+  const [serverData, setServerData] = createStore(cloudView({ startSec: 2 }))
+  let dispose = () => {}
+
+  const projection = createRoot((cleanup) => {
+    dispose = cleanup
+
+    return useTimelineProjectionState({
+      projectId: () => 'cloud-project', serverData: () => serverData,
+      rememberTrackProjection: () => {}, rememberClipHistoryRef: () => {},
+    })
+  })
+
+  const serve = (clip: Parameters<typeof cloudView>[0]) => {
+    setServerData(reconcile(cloudView(clip)))
+    flushChain()
+  }
+
+  return { projection, serve, dispose }
+}
+
+for (const edit of ['drag', 'resize'] as const) {
+  for (const later of ['tempo change', 'collaborator move'] as const) {
+    test.skipIf(isServer)(`a confirmed own ${edit} releases its overlay so a later ${later} reaches the clip`, () => {
+      const { projection, serve, dispose } = mountCloudProjection()
+
+      try {
+        if (edit === 'drag') projection.commitClipMoves([{ clipId: 'clip-1', trackId: 'track-1', startSec: 3 }])
+        else projection.commitClipTiming('clip-1', { startSec: 3, duration: 6 })
+        flushChain()
+        expect(projection.committedClipEditsById().size).toBe(1)
+
+        serve({ startSec: 3, duration: edit === 'resize' ? 6 : 4 })
+        expect(projection.committedClipEditsById().size).toBe(0)
+
+        serve({ startSec: later === 'tempo change' ? 4 : 7, duration: edit === 'resize' ? 8 : 4 })
+        expect(projection.committedClipEditsById().size).toBe(0)
+      } finally { dispose() }
+    })
+  }
+}

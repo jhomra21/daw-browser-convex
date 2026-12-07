@@ -1,0 +1,67 @@
+{
+ "name": "fix-drag-overlay-after-tempo",
+ "sequence": 214,
+ "createdAt": "2026-12-07T17:32:29.967Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/hooks/useTimelineProjectionState.test.ts",
+   "from": "700be6070236c02864cb1d4a357ec0dbea7f1885b68d4a6b0396d0010e67bc62",
+   "to": "c439030944d4d456e171d1238864501c1ca46ea4c76269e0a9e381465b8aec84"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-coordinator",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 120,
+   "new": 124
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-projection",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 8,
+   "new": 12
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "29b5c14402e51f7934a4e46c88065d347f48dead",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "2bbab95e2092dd2231786b9f34a6fa293e3fd75eb4010fd1946ac135aeca50fb",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "2bbab95e2092dd2231786b9f34a6fa293e3fd75eb4010fd1946ac135aeca50fb",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b39-bless/live",
+   "resultSha256": "6e4c625b59b22fb31859976888da73f8c019df025106ab611cb181fe836e2f2e",
+   "seconds": 2101.232085542,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

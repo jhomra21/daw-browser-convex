@@ -38,6 +38,9 @@ export type MidiMapMode = {
   refresh: () => Promise<void>
 }
 
+// The rows a mapping snapshot reads; the query layer rewrites them in place.
+export type CloudMappingView = { midiMappings: unknown; tracks: unknown; effects: unknown }
+
 type Options = {
   projectId: Accessor<string>
   userId: Accessor<string>
@@ -48,20 +51,9 @@ type Options = {
   // Counts the undos and redos that replayed a mapping edit, so the Mapping Browser reads the stored mappings again.
   replays: Accessor<number>
   // A cloud project's live data: it changes when a collaborator edits a mapping or deletes what one targets.
-  cloudView?: Accessor<unknown>
+  cloudView?: Accessor<CloudMappingView | undefined>
 }
 
-const isCloudMappingView = (value: unknown): value is {
-  midiMappings: unknown
-  tracks: unknown
-  effects: unknown
-} => (
-  typeof value === 'object'
-  && value !== null
-  && 'midiMappings' in value
-  && 'tracks' in value
-  && 'effects' in value
-)
 
 // Project-wide MIDI Map Mode: pick a control, send the next message, and the mapping is committed through project control.
 export const createMidiMapMode = (options: Options): MidiMapMode => {
@@ -159,7 +151,7 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
 
       const cloudView = options.cloudView?.()
 
-      if (isCloudMappingView(cloudView)) {
+      if (cloudView) {
         deep(cloudView.midiMappings)
         deep(cloudView.tracks)
         deep(cloudView.effects)

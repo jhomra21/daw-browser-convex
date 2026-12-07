@@ -739,6 +739,41 @@ test("validates recovered audio clip sources against the projected asset set", (
   }, new Map([["track", trackRecovery]]))).toThrow('Asset "asset-1" was not found.')
 });
 
+test("restores a deleted built-in sample clip, which has no project asset row", () => {
+  const base = snapshot();
+  base.tracks[0].kind = "audio";
+  base.clips = [];
+
+  const kick = {
+    projectId: "project-1", trackId: "track-1", name: "Kick", startSec: 7, duration: 0.4,
+    sourceAssetKey: "asset:default:default/Kick.wav", sourceKind: "url", sourceDurationSec: 0.4,
+    sourceSampleRate: 48_000, sourceChannelCount: 2, sampleUrl: "/api/default-sample?key=default%2FKick.wav",
+  } satisfies Extract<RecoveryPayload, { kind: "clip.delete" }>["data"]["clip"];
+
+  const clipDelete = recovery({ version: 2, kind: "clip.delete", data: { clipId: "clip-1", clip: kick, ownership } });
+
+  const rangeDelete = recovery({
+    version: 2,
+    kind: "timeline.range.delete",
+    data: {
+      range: { trackIds: ["track-1"], startSec: 6, endSec: 8.5 },
+      deletedClips: [{ id: "clip-1", before: kick, ownership }],
+      updatedClips: [], createdClips: [], automation: [], tempoBpm: 120,
+    },
+  });
+
+  for (const [id, payload] of [["clip", clipDelete], ["range", rangeDelete]] as const) {
+    const restored = planControlRequestV1(base, {
+      projectId: "project-1",
+      actions: [{ kind: "recovery.restore", recovery: { id } }],
+    }, new Map([[id, payload]]));
+
+    expect(restored.snapshot.clips).toHaveLength(1);
+    expect(restored.snapshot.clips[0]?.startSec).toBe(7);
+    expect(restored.snapshot.clips[0]?.source).toBeUndefined();
+  }
+});
+
 test("restores a historical 501-note MIDI recovery without V2 write validation", () => {
   const base = snapshot()
   base.clips = []

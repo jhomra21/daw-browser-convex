@@ -631,27 +631,39 @@ export const ordinarySourcesOf = (
   && !ordinaryDescriptors.has(source.assetId)
 ))
 
+type PreparedSource = Extract<PreparedPortableSession, { supported: true }>["sources"][number]
+
 // Shrinks a window a page at a time until its paged sources fit the session's page and preparation capacity. `refused`
-// is a window that does not compile; `no-fit` is one that fits at no size.
-export const fitPagedWindow = async (input: {
+// is a window that does not compile; `no-fit` is one that fits at no size; `no-extension` is one that only fits ending at
+// or before `minEndFrame`, which the session may fit again once the pages its playing sources pin are free.
+export const fitPagedWindow = async <Candidate extends { sources: readonly PreparedSource[]; scheduleRange: { endFrame: number } }>(input: {
   horizonSec: number
   pageSec: number
-  compile: (horizonSec: number) => Extract<PreparedPortableSession, { supported: true }> | undefined
+  compile: (horizonSec: number) => Candidate | undefined
   // A refresh keeps the sources it holds and prepares the rest.
-  isNew?: (source: Extract<PreparedPortableSession, { supported: true }>["sources"][number]) => boolean
-  prepare: (sources: Extract<PreparedPortableSession, { supported: true }>["sources"]) => ReturnType<typeof preparePagedSources>
+  isNew?: (source: PreparedSource) => boolean
+  // The most new sources the engine's source table takes beside the ones a refresh holds.
+  maxSources?: number
+  // A refresh keeps the sources it holds up to its old end: a window ending at or before it would list those frames again.
+  minEndFrame?: number
+  prepare: (sources: readonly PreparedSource[]) => ReturnType<typeof preparePagedSources>
 }): Promise<{
-  candidate: Extract<PreparedPortableSession, { supported: true }>
-  sources: Extract<PreparedPortableSession, { supported: true }>["sources"]
+  candidate: Candidate
+  sources: readonly PreparedSource[]
   paged: Awaited<ReturnType<typeof preparePagedSources>>
-} | "refused" | "no-fit"> => {
+} | "refused" | "no-fit" | "no-extension"> => {
   const { isNew } = input
 
   for (let horizonSec = input.horizonSec; horizonSec >= input.pageSec || horizonSec === input.horizonSec; horizonSec -= input.pageSec) {
     const candidate = input.compile(horizonSec)
 
     if (!candidate) return "refused"
+
+
+    if (input.minEndFrame !== undefined && candidate.scheduleRange.endFrame <= input.minEndFrame) return "no-extension"
     const sources = isNew ? candidate.sources.filter(isNew) : candidate.sources
+
+    if (input.maxSources !== undefined && sources.length > input.maxSources) continue
 
     try {
       return { candidate, sources, paged: await input.prepare(sources) }

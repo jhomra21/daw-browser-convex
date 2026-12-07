@@ -119,7 +119,7 @@ const prepared = async () => ({ events: [], preparations: [] })
 
 // A refresh keeps the sources still playing up to its old end, so a window shrunk to end at or before that end would
 // schedule the same frames twice once the next refresh continues from the shorter end: no size below it fits.
-test('a window that would end at or before the minimum end fits at no size', async () => {
+test('a window that would end at or before the minimum end is no extension', async () => {
   const attempts: number[] = []
 
   const fit = await fitPagedWindow({
@@ -136,7 +136,7 @@ test('a window that would end at or before the minimum end fits at no size', asy
     },
   })
 
-  expect(fit).toBe('no-fit')
+  expect(fit).toBe('no-extension')
   expect(attempts).toEqual([0])
 })
 
@@ -150,5 +150,5 @@ test('a window shrinks until its new sources fit beside the held ones', async ()
     prepare: prepared,
   })
 
-  expect(fit === 'refused' || fit === 'no-fit' ? fit : fit.sources.length).toBe(20)
+  expect(fit === 'refused' || fit === 'no-fit' || fit === 'no-extension' ? fit : fit.sources.length).toBe(20)
 })

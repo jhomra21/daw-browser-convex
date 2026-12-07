@@ -453,6 +453,6 @@ test('continues an event from the cut at the renderer\'s asset rate', () => {
     firstSequence: 1,
   })).toMatchObject({
     supported: true,
-    events: [{ startFrame: 80_000, stopFrame: 159_998, sourceOffsetFrame: 73_500, sourceOffsetFraction: 0, sourceFrameCount: 73_500 }],
+    events: [{ startFrame: 80_000, stopFrame: 159_998, sourceOffsetFrame: 73_500, sourceOffsetFraction: 0, sourceFrameCount: 73_499 }],
   })
 })

@@ -70,6 +70,7 @@ const installTap = async (context: AudioContext) => {
   const url = URL.createObjectURL(new Blob([tapModule], { type: 'text/javascript' }))
 
   try { await context.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) }
+
   const node = new AudioWorkletNode(context, 'long-clip-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })
   const blocks: { time: number; peak: number }[] = []
 

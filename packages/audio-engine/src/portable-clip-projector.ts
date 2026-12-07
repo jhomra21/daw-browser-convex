@@ -245,22 +245,29 @@ const projectClip = (
 const stableSourceIdentity = (trackId: string, clipId: string) =>
   `source:${trackId.length}:${trackId}:${clipId.length}:${clipId}`
 
-// An event that began before the range stays in it from the range start, reading on from where its source cursor then is.
-const emitWithin = <T extends AudioCoreSampleSourceEventDto>(event: T, range: PortableClipProject['emitStartFrame']): T | undefined => {
-  if (!range) return event
+// An event that began before the range stays in it from the range start, reading on from where its source cursor then is:
+// the renderer advances it by the asset's rate over the session's per output frame.
+const emitterFor = (input: PortableClipProject) => {
+  const range = input.emitStartFrame
 
-  if (event.startFrame >= range.start && event.startFrame < range.end) return event
+  if (!range) return <T extends AudioCoreSampleSourceEventDto>(event: T): T | undefined => event
+  const preparedAssets = [...(input.preparedStretchAssets?.values() ?? [])].map((prepared) => prepared.asset)
+  const assetRates = new Map([...input.assets.values(), ...preparedAssets].map((asset) => [asset.assetId, asset.sampleRateHz]))
 
-  if (event.startFrame >= range.start || event.stopFrame <= range.start) return undefined
-  const timelineFrames = event.stopFrame - event.startFrame
-  const elapsedFrames = range.start - event.startFrame
-  const sourceOffsetDelta = Math.min(event.sourceFrameCount, Math.max(0, event.sourceFrameCount * elapsedFrames / timelineFrames))
-  const sourcePosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + sourceOffsetDelta
-  const { frame: sourceOffsetFrame, fraction: sourceOffsetFraction } = sourceCursorAt(sourcePosition)
-  const sourceEndPosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + event.sourceFrameCount
-  const sourceFrameCount = Math.ceil(sourceEndPosition - sourceOffsetFrame - sourceOffsetFraction)
+  return <T extends AudioCoreSampleSourceEventDto>(event: T): T | undefined => {
+    if (event.startFrame >= range.start && event.startFrame < range.end) return event
 
-  return sourceFrameCount > 0 ? { ...event, startFrame: range.start, sourceOffsetFrame, sourceOffsetFraction, sourceFrameCount } : undefined
+    if (event.startFrame >= range.start || event.stopFrame <= range.start) return undefined
+    const rate = (assetRates.get(event.assetId) ?? input.sampleRateHz) / input.sampleRateHz
+    const elapsedFrames = range.start - event.startFrame
+    const sourceOffsetDelta = Math.min(event.sourceFrameCount, Math.max(0, elapsedFrames * rate))
+    const sourcePosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + sourceOffsetDelta
+    const { frame: sourceOffsetFrame, fraction: sourceOffsetFraction } = sourceCursorAt(sourcePosition)
+    const sourceEndPosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + event.sourceFrameCount
+    const sourceFrameCount = Math.ceil(sourceEndPosition - sourceOffsetFrame - sourceOffsetFraction)
+
+    return sourceFrameCount > 0 ? { ...event, startFrame: range.start, sourceOffsetFrame, sourceOffsetFraction, sourceFrameCount } : undefined
+  }
 }
 
 export const projectPortableClipEvents = (input: PortableClipProject): PortableClipProjection => {
@@ -273,6 +280,8 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
   if (!Number.isFinite(input.rangeStartSec) || (input.rangeEndSec !== undefined && (!Number.isFinite(input.rangeEndSec) || input.rangeEndSec <= input.rangeStartSec))) {
     return unsupported(['The portable scheduling range is invalid.'])
   }
+
+  const emit = emitterFor(input)
 
   const loop = loopFramesForTransport(input.loop ?? {
     loopEnabled: false,
@@ -308,7 +317,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
       for (const event of projection.events) {
         const shift = slice.nativeStartFrame - slice.arrangementStartFrame
 
-        const shifted = emitWithin({
+        const shifted = emit({
           ...event,
           startFrame: event.startFrame + shift,
           stopFrame: event.stopFrame + shift,
@@ -317,7 +326,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
           fadeOutStartFrame: event.fadeOutStartFrame + shift,
           fadeOutEndFrame: event.fadeOutEndFrame + shift,
           sourceIdentity: `${event.sourceIdentity ?? stableSourceIdentity(event.sourceNodeId, event.assetId)}:loop:${slice.iteration}`,
-        }, input.emitStartFrame)
+        })
 
         if (shifted) events.push(shifted)
       }
@@ -355,7 +364,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
       } else if ('skipped' in result) {
         continue
       } else {
-        const emitted = emitWithin(result.event, input.emitStartFrame)
+        const emitted = emit(result.event)
 
         if (emitted) {
           events.push(emitted)

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
-import { createRoot, createSignal, flush } from 'solid-js'
+import { createRoot, createSignal, createStore, flush } from 'solid-js'
 import { clampBpm } from '@daw-browser/timeline-core/project-defaults'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
@@ -8,10 +8,12 @@ import { createProjectControlClient } from '~/lib/project-control-client'
 import { saveLocalProjectState } from '~/lib/local-project-state'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import type { HistoryEntry } from '~/lib/undo/types'
-import { createTempoSnapshotWait } from './create-tempo-snapshot-wait'
 import { createTimelineTempo } from './create-timeline-tempo'
 
-const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?: boolean; cloudMoveActive?: boolean; canChangeCloudTempo?: boolean; refuseCloudCommit?: boolean; subscriptionArrives?: 'before-commit-resolves' | 'after-commit-resolves' } = {}) => {
+type Arrival = 'before-commit-resolves' | 'after-commit-resolves' | 'never'
+type Overrides = { cloud?: boolean; playing?: boolean; recording?: boolean; cloudMoveActive?: boolean; canChangeCloudTempo?: boolean; refuseCloudCommit?: boolean; playheadDuringWrite?: number }
+
+const setup = async (overrides: Overrides = {}) => {
   const project = await createLocalProject(`Tempo control ${crypto.randomUUID()}`)
   const repository = createLocalTimelineRepository(project.id)
   const track = await repository.createTrack({ id: 'instrument', kind: 'instrument' })
@@ -23,11 +25,25 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
   let playhead = 6
   const realControl = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
   const [openProjectId, setOpenProjectId] = createSignal(overrides.cloud ? 'cloud-project' : project.id)
-  const [cloudProject, setCloudProject] = createSignal<{ projectId: string; tempoBpm: number } | undefined>(overrides.cloud ? { projectId: 'cloud-project', tempoBpm: 120 } : undefined)
+  const hooks: { arrival: Arrival } = { arrival: overrides.cloud ? 'after-commit-resolves' : 'never' }
+  const commit = Promise.withResolvers<void>()
 
-  // The project subscription: the new tempo reaches the timeline, as a convex update would.
+  // The query adapter hands the timeline one long-lived store proxy; a new snapshot changes its fields, never its identity.
+  const [view, setView] = createStore<{ project?: { projectId: string; tempoBpm: number } }>({
+    project: overrides.cloud ? { projectId: 'cloud-project', tempoBpm: 120 } : undefined,
+  })
+
   const subscriptionShows = (projectId: string, tempoBpm: number) => {
-    setCloudProject({ projectId, tempoBpm })
+    setView((draft) => {
+      if (!draft.project) {
+        draft.project = { projectId, tempoBpm }
+
+        return
+      }
+
+      draft.project.projectId = projectId
+      draft.project.tempoBpm = tempoBpm
+    })
     flush()
   }
 
@@ -44,18 +60,21 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
 
       if (action?.kind !== 'project.settings.set' || action.tempoBpm === undefined) return committed
       const { tempoBpm } = action
+      const { arrival } = hooks
 
-      if (overrides.subscriptionArrives === 'before-commit-resolves') {
-        return committed.then((result) => {
-          subscriptionShows('cloud-project', tempoBpm)
+      // The transport kept running at the old tempo while the write was in flight.
+      if (overrides.playheadDuringWrite !== undefined) playhead = overrides.playheadDuringWrite
 
-          return result
-        })
-      }
+      const settled = committed.then((result) => {
+        commit.resolve()
+        if (arrival === 'before-commit-resolves') subscriptionShows('cloud-project', tempoBpm)
 
-      void committed.then(() => queueMicrotask(() => subscriptionShows('cloud-project', tempoBpm)))
+        return result
+      })
 
-      return committed
+      if (arrival === 'after-commit-resolves') void settled.then(() => queueMicrotask(() => subscriptionShows('cloud-project', tempoBpm)))
+
+      return settled
     },
   }
 
@@ -68,8 +87,7 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
     isRecording: () => overrides.recording ?? false,
     isPlaying: () => overrides.playing ?? false,
     playheadSec: () => playhead,
-    cloudProject,
-    waitForCloudTempoSnapshot: overrides.cloud ? createTempoSnapshotWait(() => cloudProject()?.tempoBpm ?? 0) : undefined,
+    cloudProject: () => view.project,
     seekPlayhead: (sec) => {
       calls.push(`seek:${sec}`)
       playhead = sec
@@ -85,7 +103,14 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
     notify: (title) => calls.push(`notify:${title}`),
   }))
 
-  return { project, repository, control: realControl, tempo, calls, history, tracked, playhead: () => playhead, subscriptionShows, switchProject: setOpenProjectId }
+  // Lets a write's commit continuation, then a subscription queued behind it, run.
+  const settle = async () => {
+    await Promise.all(tracked)
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+
+  return { project, repository, control: realControl, tempo, calls, history, tracked, hooks, committed: commit.promise, settle, playhead: () => playhead, subscriptionShows, switchProject: setOpenProjectId }
 }
 
 test('a local tempo change retimes the project, refreshes the views and records one history entry', async () => {
@@ -129,10 +154,10 @@ test('a change to the tempo it already has records nothing', async () => {
 })
 
 test('a cloud tempo change commits the control action once and records one history entry', async () => {
-  const { repository, control, tempo, tracked, history, calls, playhead } = await setup({ cloud: true })
+  const { repository, control, tempo, settle, history, calls, playhead } = await setup({ cloud: true })
 
   tempo.changeBpm(90.4)
-  await Promise.all(tracked)
+  await settle()
 
   expect(calls).toEqual(['control:project.settings.set', 'seek:8'])
   expect(history).toEqual([{ type: 'tempo-change', projectId: 'cloud-project', data: { fromBpm: 120, toBpm: 90 } }])
@@ -142,11 +167,11 @@ test('a cloud tempo change commits the control action once and records one histo
 })
 
 test('back-to-back cloud tempo changes serialize against the latest project revision', async () => {
-  const { tempo, tracked, history, calls } = await setup({ cloud: true })
+  const { tempo, settle, history, calls } = await setup({ cloud: true })
 
   tempo.changeBpm(90)
   tempo.changeBpm(90)
-  await Promise.all(tracked)
+  await settle()
 
   expect(calls).toEqual(['control:project.settings.set', 'seek:8'])
   expect(calls).not.toContain('notify:Tempo')
@@ -251,27 +276,80 @@ test('a local project tempo is not located by the cloud subscription', async () 
 })
 
 for (const arrival of ['before-commit-resolves', 'after-commit-resolves'] as const) {
-  test(`an own cloud tempo change locates once when the subscription shows it ${arrival.replaceAll('-', ' ')}`, async () => {
-    const { tempo, tracked, calls } = await setup({ cloud: true, playing: true, subscriptionArrives: arrival })
+  test(`an own cloud tempo change locates once, from the current playhead, when the subscription shows it ${arrival.replaceAll('-', ' ')}`, async () => {
+    const { tempo, settle, calls, hooks } = await setup({ cloud: true, playing: true, playheadDuringWrite: 9 })
 
+    hooks.arrival = arrival
     tempo.changeBpm(90)
-    await Promise.all(tracked)
-    await Promise.resolve()
+    await settle()
 
-    expect(seeks(calls)).toEqual(['seek:8'])
+    expect(seeks(calls)).toEqual(['seek:12'])
   })
 
-  test(`an own undo or redo of the tempo locates once when the subscription shows it ${arrival.replaceAll('-', ' ')}`, async () => {
+  test(`an own undo or redo of the tempo locates once, through the subscription, ${arrival.replaceAll('-', ' ')}`, async () => {
     const { tempo, subscriptionShows, calls } = await setup({ cloud: true, playing: true })
 
     // The history replay commits, then reports the change; the subscription races that report.
-    const reported = arrival === 'before-commit-resolves'
-      ? (subscriptionShows('cloud-project', 90), tempo.applyChange({ fromBpm: 120, toBpm: 90 }))
-      : tempo.applyChange({ fromBpm: 120, toBpm: 90 }).then(() => undefined)
-
+    if (arrival === 'before-commit-resolves') subscriptionShows('cloud-project', 90)
+    await tempo.applyChange({ fromBpm: 120, toBpm: 90 })
     if (arrival === 'after-commit-resolves') subscriptionShows('cloud-project', 90)
-    await reported
 
     expect(seeks(calls)).toEqual(['seek:8'])
   })
 }
+
+test('reporting a cloud change does not locate or wait for the subscription', async () => {
+  const { tempo, calls } = await setup({ cloud: true, playing: true })
+
+  await tempo.applyChange({ fromBpm: 120, toBpm: 90 })
+
+  expect(seeks(calls)).toEqual([])
+})
+
+test('a cloud write the subscription never shows does not block the writes behind it', async () => {
+  const { tempo, settle, calls, hooks } = await setup({ cloud: true, playing: true })
+
+  hooks.arrival = 'never'
+  tempo.changeBpm(90)
+  tempo.changeBpm(110)
+  await settle()
+
+  expect(calls.filter((call) => call === 'control:project.settings.set')).toHaveLength(2)
+})
+
+test('a remote change in another project locates while a write in the first project is unshown', async () => {
+  const { tempo, settle, calls, hooks, committed, switchProject, subscriptionShows } = await setup({ cloud: true, playing: true })
+
+  hooks.arrival = 'never'
+  tempo.changeBpm(90)
+  await committed
+  switchProject('project-b')
+  flush()
+  subscriptionShows('project-b', 120)
+  subscriptionShows('project-b', 90)
+  await settle()
+
+  expect(seeks(calls)).toEqual(['seek:8'])
+})
+
+test('a snapshot that jumps 120 to 90 over an own write of 110 to 90 locates once', async () => {
+  const { tempo, settle, calls, hooks } = await setup({ cloud: true, playing: true })
+
+  hooks.arrival = 'never'
+  tempo.changeBpm(110)
+  await settle()
+  hooks.arrival = 'after-commit-resolves'
+  tempo.changeBpm(90)
+  await settle()
+
+  expect(seeks(calls)).toEqual(['seek:8'])
+})
+
+test('an own cloud change is left where it is while a take records', async () => {
+  const { tempo, settle, calls } = await setup({ cloud: true, playing: true, recording: true })
+
+  tempo.changeBpm(90)
+  await settle()
+
+  expect(seeks(calls)).toEqual([])
+})

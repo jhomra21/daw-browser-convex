@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { clampBpm } from '@daw-browser/timeline-core/project-defaults'
 import { convexApi, convexClient } from '~/lib/convex'
 import { createLocalProject } from '~/lib/local-project-db'
@@ -7,9 +8,10 @@ import { createProjectControlClient } from '~/lib/project-control-client'
 import { saveLocalProjectState } from '~/lib/local-project-state'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import type { HistoryEntry } from '~/lib/undo/types'
+import { createTempoSnapshotWait } from './create-tempo-snapshot-wait'
 import { createTimelineTempo } from './create-timeline-tempo'
 
-const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?: boolean; cloudMoveActive?: boolean; canChangeCloudTempo?: boolean; refuseCloudCommit?: boolean } = {}) => {
+const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?: boolean; cloudMoveActive?: boolean; canChangeCloudTempo?: boolean; refuseCloudCommit?: boolean; subscriptionArrives?: 'before-commit-resolves' | 'after-commit-resolves' } = {}) => {
   const project = await createLocalProject(`Tempo control ${crypto.randomUUID()}`)
   const repository = createLocalTimelineRepository(project.id)
   const track = await repository.createTrack({ id: 'instrument', kind: 'instrument' })
@@ -20,6 +22,14 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
   const tracked: Promise<unknown>[] = []
   let playhead = 6
   const realControl = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
+  const [openProjectId, setOpenProjectId] = createSignal(overrides.cloud ? 'cloud-project' : project.id)
+  const [cloudProject, setCloudProject] = createSignal<{ projectId: string; tempoBpm: number } | undefined>(overrides.cloud ? { projectId: 'cloud-project', tempoBpm: 120 } : undefined)
+
+  // The project subscription: the new tempo reaches the timeline, as a convex update would.
+  const subscriptionShows = (projectId: string, tempoBpm: number) => {
+    setCloudProject({ projectId, tempoBpm })
+    flush()
+  }
 
   const control = {
     ...realControl,
@@ -29,12 +39,22 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
 
       if (overrides.refuseCloudCommit) return Promise.reject(new Error('Project write was refused.'))
 
-      return realControl.commitV1({ ...request, projectId: project.id })
+      const committed = realControl.commitV1({ ...request, projectId: project.id })
+      const action = request.actions[0]
+
+      if (action?.kind !== 'project.settings.set' || action.tempoBpm === undefined) return committed
+      const { tempoBpm } = action
+
+      if (overrides.subscriptionArrives === 'before-commit-resolves') return committed.then((result) => { subscriptionShows('cloud-project', tempoBpm); return result })
+
+      void committed.then(() => queueMicrotask(() => subscriptionShows('cloud-project', tempoBpm)))
+
+      return committed
     },
   }
 
-  const tempo = createTimelineTempo({
-    projectId: () => overrides.cloud ? 'cloud-project' : project.id,
+  const tempo = createRoot(() => createTimelineTempo({
+    projectId: openProjectId,
     clampBpm,
     control: () => control,
     canChangeCloudTempo: () => overrides.canChangeCloudTempo ?? true,
@@ -42,6 +62,8 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
     isRecording: () => overrides.recording ?? false,
     isPlaying: () => overrides.playing ?? false,
     playheadSec: () => playhead,
+    cloudProject,
+    waitForCloudTempoSnapshot: overrides.cloud ? createTempoSnapshotWait(() => cloudProject()?.tempoBpm ?? 0) : undefined,
     seekPlayhead: (sec) => {
       calls.push(`seek:${sec}`)
       playhead = sec
@@ -55,9 +77,9 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
       return edit
     },
     notify: (title) => calls.push(`notify:${title}`),
-  })
+  }))
 
-  return { project, repository, control: realControl, tempo, calls, history, tracked, playhead: () => playhead }
+  return { project, repository, control: realControl, tempo, calls, history, tracked, playhead: () => playhead, subscriptionShows, switchProject: setOpenProjectId }
 }
 
 test('a local tempo change retimes the project, refreshes the views and records one history entry', async () => {
@@ -164,3 +186,86 @@ test('a local tempo change waits for the take in progress, which captured the te
   expect(tracked).toEqual([])
   expect((await repository.loadSnapshot()).clips[0]?.startSec).toBe(3)
 })
+
+const seeks = (calls: string[]) => calls.filter((call) => call.startsWith('seek:'))
+
+test('another client changing a playing cloud project tempo locates the transport to the same beat', async () => {
+  const { subscriptionShows, calls, playhead } = await setup({ cloud: true, playing: true })
+
+  subscriptionShows('cloud-project', 90)
+
+  expect(seeks(calls)).toEqual(['seek:8'])
+  expect(playhead()).toBeCloseTo(8, 9)
+})
+
+test('another client changing the tempo of a paused cloud project keeps the playhead on its beat, as an own change does', async () => {
+  const { subscriptionShows, calls } = await setup({ cloud: true })
+
+  subscriptionShows('cloud-project', 90)
+
+  expect(seeks(calls)).toEqual(['seek:8'])
+})
+
+test('successive remote tempo changes each locate from the playhead they found', async () => {
+  const { subscriptionShows, calls } = await setup({ cloud: true, playing: true })
+
+  subscriptionShows('cloud-project', 90)
+  subscriptionShows('cloud-project', 180)
+
+  expect(seeks(calls)).toEqual(['seek:8', 'seek:4'])
+})
+
+test('a remote tempo change leaves the take being recorded where it is', async () => {
+  const { subscriptionShows, calls } = await setup({ cloud: true, playing: true, recording: true })
+
+  subscriptionShows('cloud-project', 90)
+
+  expect(seeks(calls)).toEqual([])
+})
+
+test('opening or switching to a cloud project does not locate', async () => {
+  const { subscriptionShows, switchProject, calls } = await setup({ cloud: true, playing: true })
+
+  switchProject('other-project')
+  flush()
+  subscriptionShows('other-project', 90)
+  subscriptionShows('cloud-project', 150)
+  switchProject('cloud-project')
+  flush()
+
+  expect(seeks(calls)).toEqual([])
+})
+
+test('a local project tempo is not located by the cloud subscription', async () => {
+  const { subscriptionShows, calls } = await setup({ playing: true })
+
+  subscriptionShows('cloud-project', 90)
+
+  expect(seeks(calls)).toEqual([])
+})
+
+for (const arrival of ['before-commit-resolves', 'after-commit-resolves'] as const) {
+  test(`an own cloud tempo change locates once when the subscription shows it ${arrival.replaceAll('-', ' ')}`, async () => {
+    const { tempo, tracked, calls } = await setup({ cloud: true, playing: true, subscriptionArrives: arrival })
+
+    tempo.changeBpm(90)
+    await Promise.all(tracked)
+    await Promise.resolve()
+
+    expect(seeks(calls)).toEqual(['seek:8'])
+  })
+
+  test(`an own undo or redo of the tempo locates once when the subscription shows it ${arrival.replaceAll('-', ' ')}`, async () => {
+    const { tempo, subscriptionShows, calls } = await setup({ cloud: true, playing: true })
+
+    // The history replay commits, then reports the change; the subscription races that report.
+    const reported = arrival === 'before-commit-resolves'
+      ? (subscriptionShows('cloud-project', 90), tempo.applyChange({ fromBpm: 120, toBpm: 90 }))
+      : tempo.applyChange({ fromBpm: 120, toBpm: 90 }).then(() => undefined)
+
+    if (arrival === 'after-commit-resolves') subscriptionShows('cloud-project', 90)
+    await reported
+
+    expect(seeks(calls)).toEqual(['seek:8'])
+  })
+}

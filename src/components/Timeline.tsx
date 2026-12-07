@@ -996,6 +996,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   const tempo = createTimelineTempo({
     projectId, clampBpm, control: projectControl, canChangeCloudTempo: canChangeTimeSignature, cloudMoveActive: localProject.cloudMoveActive,
     isRecording: recordingTargetLock.holdsTempo, isPlaying, playheadSec, seekPlayhead, waitForCloudTempoSnapshot,
+    cloudProject: () => fullView.data?.project,
     refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     reloadAutomation: automation.reloadLocalEnvelopes, pushHistory, trackEdit, notify,
   });

@@ -45,7 +45,13 @@ const setup = async (overrides: { cloud?: boolean; playing?: boolean; recording?
       if (action?.kind !== 'project.settings.set' || action.tempoBpm === undefined) return committed
       const { tempoBpm } = action
 
-      if (overrides.subscriptionArrives === 'before-commit-resolves') return committed.then((result) => { subscriptionShows('cloud-project', tempoBpm); return result })
+      if (overrides.subscriptionArrives === 'before-commit-resolves') {
+        return committed.then((result) => {
+          subscriptionShows('cloud-project', tempoBpm)
+
+          return result
+        })
+      }
 
       void committed.then(() => queueMicrotask(() => subscriptionShows('cloud-project', tempoBpm)))
 

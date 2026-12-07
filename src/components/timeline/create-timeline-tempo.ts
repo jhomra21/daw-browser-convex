@@ -1,3 +1,4 @@
+import { createEffect } from 'solid-js'
 import { retempoSeconds } from '@daw-browser/timeline-core/retempo'
 import { isLocalId } from '@daw-browser/shared'
 import { readControlErrorV1 } from '@daw-browser/control'
@@ -21,6 +22,8 @@ type Options = {
   isPlaying: () => boolean
   playheadSec: () => number
   seekPlayhead: (sec: number) => void
+  // The subscribed cloud project. Its tempo is the same snapshot as its clips, so a locate compiles the moved clips.
+  cloudProject: () => { projectId: string; tempoBpm: number } | undefined
   // Resolves true once the project subscription shows the new tempo, so a locate compiles the moved clips.
   waitForCloudTempoSnapshot?: (fromBpm: number, toBpm: number) => Promise<boolean>
   refreshLocalTimeline: () => Promise<void>
@@ -33,6 +36,28 @@ type Options = {
 // A tempo change keeps every beat position in place and records one history entry.
 export const createTimelineTempo = (options: Options) => {
   let cloudWriteQueue: Promise<void> = Promise.resolve()
+  // A cloud change this client reports through applyChange locates there; the subscription locates every other one.
+  const reported = new Set<string>()
+  let located: string | undefined
+  let seen: { projectId: string; tempoBpm: number } | undefined
+  const changeKey = (fromBpm: number, toBpm: number) => `${fromBpm}>${toBpm}`
+
+  const locate = (playheadSec: number, { fromBpm, toBpm }: ProjectTempoChange) => options.seekPlayhead(retempoSeconds(playheadSec, fromBpm, toBpm))
+
+  createEffect(options.cloudProject, (project) => {
+    const previous = seen
+    seen = project && project.projectId === options.projectId() ? project : undefined
+
+    if (!seen || previous?.projectId !== seen.projectId || previous.tempoBpm === seen.tempoBpm) return
+
+    const change = { fromBpm: previous.tempoBpm, toBpm: seen.tempoBpm }
+    const key = changeKey(change.fromBpm, change.toBpm)
+
+    if (reported.has(key)) return
+    located = key
+
+    if (!options.isRecording()) locate(options.playheadSec(), change)
+  })
 
   // The new timeline data must be visible before a locate compiles its playback snapshot.
   const applyChange = async ({ fromBpm, toBpm }: ProjectTempoChange, playheadAtChange = options.playheadSec()) => {
@@ -41,13 +66,28 @@ export const createTimelineTempo = (options: Options) => {
     if (isLocalId('project', projectId)) {
       await options.refreshLocalTimeline()
       await options.reloadAutomation()
-    } else if (options.waitForCloudTempoSnapshot && !(await options.waitForCloudTempoSnapshot(fromBpm, toBpm))) {
-      return
+    } else {
+      const key = changeKey(fromBpm, toBpm)
+
+      // The subscription showed this change before it was reported, and already located.
+      if (located === key) {
+        located = undefined
+
+        return
+      }
+
+      reported.add(key)
+
+      try {
+        if (options.waitForCloudTempoSnapshot && !(await options.waitForCloudTempoSnapshot(fromBpm, toBpm))) return
+      } finally {
+        reported.delete(key)
+      }
     }
 
     // Recording keeps its captured tempo and take position, even for a remote cloud tempo change.
     if (options.projectId() === projectId && !options.isRecording()) {
-      options.seekPlayhead(retempoSeconds(playheadAtChange, fromBpm, toBpm))
+      locate(playheadAtChange, { fromBpm, toBpm })
     }
   }
 

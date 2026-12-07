@@ -230,6 +230,56 @@ test('a failed range save replaces the row with the stored range', async () => {
   expect(refreshed?.mapping.outputMin).toBe(0.2)
 })
 
+test('a range save failure from a previous project does not set the current project error', async () => {
+  const { project, control, add } = await setup()
+  await add('m1', 0.2, 0.8)
+  const projectB = await createLocalProject(`Map mode ${crypto.randomUUID()}`)
+  const controlB = createProjectControlClient({ projectId: projectB.id, convexClient, convexApi })
+  const [projectId, setProjectId] = createSignal(project.id)
+
+  let rejectSave = (_cause: Error) => {}
+  let beginSave = () => {}
+  const saveStarted = new Promise<void>((resolve) => { beginSave = resolve })
+  const saveFailure = new Promise<never>((_resolve, reject) => { rejectSave = reject })
+
+  const map = createRoot(() => createMidiMapMode({
+    projectId,
+    userId: () => 'local',
+    midi: { subscribe: () => () => undefined },
+    pushHistory: () => undefined,
+    trackEdit: (edit) => edit,
+    replays: () => 0,
+    control: () => {
+      const selectedControl = projectId() === project.id ? control : controlB
+
+      return projectId() === project.id
+        ? {
+          ...selectedControl,
+          commitV1: () => {
+            beginSave()
+
+            return saveFailure
+          },
+        }
+        : selectedControl
+    },
+  }))
+  map.toggle()
+  await waitFor(() => map.rows().length, 1)
+  const row = map.rows()[0]
+
+  if (!row) throw new Error('Expected a mapping row.')
+
+  const save = map.setRange(row.mapping, { outputMin: 0.6 })
+  await saveStarted
+  setProjectId(projectB.id)
+  await waitFor(() => map.error(), undefined)
+  rejectSave(new Error('Project A save failed'))
+  await save
+
+  expect(map.error()).toBeUndefined()
+})
+
 test('a stale project refresh failure does not replace the current project error', async () => {
   const project = await createLocalProject(`Map mode ${crypto.randomUUID()}`)
   const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })

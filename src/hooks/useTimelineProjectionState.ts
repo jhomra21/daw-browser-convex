@@ -1,7 +1,5 @@
-import type { FunctionReturnType } from 'convex/server'
-import { createEffect, createSignal, type Accessor, untrack } from 'solid-js'
+import { createEffect, createSignal, deep, type Accessor, untrack } from 'solid-js'
 
-import type { convexApi } from '~/lib/convex'
 import {
   buildServerTimelineIndex,
   isClipPatchReflected,
@@ -14,8 +12,6 @@ import {
 import type { Track } from '@daw-browser/timeline-core/types'
 import type { ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import type { TimelineSnapshot } from '~/lib/timeline-repository/types'
-
-type FullTimelineView = FunctionReturnType<typeof convexApi.timeline.fullView>
 
 type PendingClipCreate<TTrackId extends string = Track['id']> = { trackId: TTrackId; clip: Track['clips'][number] }
 
@@ -30,7 +26,7 @@ type TimelineProjectionSnapshot<TTrackId extends string = Track['id']> = {
 
 type UseTimelineProjectionStateOptions = {
   projectId: Accessor<string>
-  serverData: Accessor<FullTimelineView | undefined>
+  serverData: Accessor<TimelineViewLike | undefined>
   rememberTrackProjection: (track: Pick<Track, 'id' | 'historyRef' | 'name'> | null | undefined) => void
   rememberClipHistoryRef: (clip: Pick<Track['clips'][number], 'id' | 'historyRef'> | null | undefined) => void
 }
@@ -161,7 +157,7 @@ export function reconcileTimelineProjectionSnapshot<TTrackId extends string>(
 
 function collectTrackClipIds(options: {
   trackId: Track['id']
-  serverData: FullTimelineView | undefined
+  serverData: TimelineViewLike | undefined
   pendingClipCreatesById: Map<string, PendingClipCreate>
   removedClipIds: Set<string>
   committedClipEditsById: Map<string, ClipTimelinePatch>
@@ -281,10 +277,11 @@ export function useTimelineProjectionState(
       removedClipIds()
       pendingTrackLocksById()
 
-      return data
+      // The query layer rewrites its store in place, so its identity never changes: track every row and hand the apply a fresh wrapper per rewrite.
+      return { data: deep(data) }
     },
-    (data) => {
-      if (data) untrack(() => reconcile(data))
+    (view) => {
+      if (view) untrack(() => reconcile(view.data))
     },
   )
 

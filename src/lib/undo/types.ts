@@ -45,6 +45,7 @@ export type ClipSnapshot = {
   sourceKind?: AudioSourceKind
   midi?: any
   timing?: ClipOffsets
+  audioWarp?: AudioWarp
   gain?: number
   fades?: ClipFades
 }

@@ -153,3 +153,62 @@ test('remote timeline cache coalesces writes to the latest pending snapshot', as
     dispose()
   }
 })
+
+test('remote timeline cache keeps pending snapshots for each project', async () => {
+  const [projectId, setProjectId] = createSignal('project-a')
+  const [data, setData] = createStore({
+    tracks: [{ id: 'track-1', name: 'Original A' }],
+    clips: [],
+    sidechainRoutes: [],
+    mixerSettings: { masterVolume: 1 },
+  })
+
+  let releaseWrite = () => {}
+  const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve })
+  const writes: Array<{ projectId: string; name: string }> = []
+  let dispose = () => {}
+
+  createRoot((cleanup) => {
+    dispose = cleanup
+    createRemoteTimelineCacheEffect({
+      projectId,
+      data: () => data,
+      cache: async (targetProjectId, snapshot) => {
+        if (writes.length === 0) await writeGate
+        writes.push({ projectId: targetProjectId, name: snapshot.tracks[0]?.name ?? '' })
+      },
+    })
+  })
+
+  try {
+    setData(reconcile({
+      tracks: [{ id: 'track-1', name: 'Renamed A' }],
+      clips: [],
+      sidechainRoutes: [],
+      mixerSettings: { masterVolume: 1 },
+    }))
+    flushChain()
+    setProjectId('project-b')
+    setData(reconcile({
+      tracks: [{ id: 'track-2', name: 'Track B' }],
+      clips: [],
+      sidechainRoutes: [],
+      mixerSettings: { masterVolume: 1 },
+    }))
+    flushChain()
+
+    releaseWrite()
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(writes).toEqual([
+      { projectId: 'project-a', name: 'Original A' },
+      { projectId: 'project-a', name: 'Renamed A' },
+      { projectId: 'project-b', name: 'Track B' },
+    ])
+  } finally {
+    releaseWrite()
+    dispose()
+  }
+})

@@ -100,7 +100,7 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
 
   let latestRefresh = 0
 
-  const refresh = async () => {
+  const refreshRows = async (retainUnchanged: boolean) => {
     const projectId = options.projectId()
     const current = ++latestRefresh
 
@@ -108,7 +108,8 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
       const snapshot = await readControl().snapshotV2()
 
       if (projectId === options.projectId() && current === latestRefresh) {
-        setRows((previous) => retainUnchangedMappingRows(mappingRows(snapshot), previous))
+        const next = mappingRows(snapshot)
+        setRows(retainUnchanged ? (previous) => retainUnchangedMappingRows(next, previous) : next)
       }
     } catch (cause) {
       if (projectId === options.projectId() && current === latestRefresh) {
@@ -116,6 +117,8 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
       }
     }
   }
+
+  const refresh = () => refreshRows(false)
 
   // The edit and its history entry: what undo restores is the stored record from before the edit.
   const commit = (id: string, build: Parameters<typeof commitProjectAction>[2]) => options.trackEdit((async () => {
@@ -140,8 +143,10 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
         setRows((previous) => retainUnchangedMappingRows(mappingRows(snapshot), previous))
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The MIDI mapping could not be saved.')
-      await refresh()
+      if (projectId === options.projectId()) {
+        setError(cause instanceof Error ? cause.message : 'The MIDI mapping could not be saved.')
+        await refresh()
+      }
     }
   })())
 
@@ -182,7 +187,7 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
       return [options.projectId(), options.replays(), localChanges()]
     },
     (key) => {
-      if (key) void refresh()
+      if (key) void refreshRows(true)
     },
   )
 

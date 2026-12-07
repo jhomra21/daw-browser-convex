@@ -63,7 +63,6 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     const currentFrame = playback.positionFrame
     const range = playback.activeScheduleRange
 
-
     // A window that dense notes or a ramp cut short is refilled once half of it has played.
     if (!range || range.endFrame - currentFrame > Math.min(Math.round(leadSec * context.sampleRate), Math.floor((range.endFrame - range.startFrame) / 2))) {
       return Promise.resolve("started")
@@ -270,7 +269,6 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
             }
           }))
         }
-
 
         return stopWithFault(error instanceof Error ? error.message : "Portable schedule refresh failed.")
       }

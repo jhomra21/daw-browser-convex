@@ -751,6 +751,17 @@ const prepareSources = (
     return { reasons: ['Portable source scheduling range is invalid.'] }
   }
 
+  // The schedule counts raw frames, which run on through a loop, so its origin can sit at a raw frame other than its own
+  // timeline frame. Its loop is in raw frames; clips are projected in arrangement frames, against the loop read there.
+  const originOffsetFrames = input.schedule.timeOrigin.frame - Math.round(input.schedule.timeOrigin.timelineSec * input.sampleRateHz)
+  const originOffsetSec = originOffsetFrames / input.sampleRateHz
+
+  const arrangementLoop = input.loop && {
+    ...input.loop,
+    loopStartSec: input.loop.loopStartSec - originOffsetSec,
+    loopEndSec: input.loop.loopEndSec - originOffsetSec,
+  }
+
   const projection = projectPortableClipEvents({
     tracks: input.tracks,
     assets: new Map<string, AudioAssetRef>(
@@ -772,7 +783,7 @@ const prepareSources = (
     firstSequence: input.sourceFirstSequence,
     includeStableIdentity: true,
     allowInstruments: true,
-    loop: input.loop,
+    loop: arrangementLoop,
   })
 
   if (!projection.supported) return { reasons: [...projection.reasons] }
@@ -785,7 +796,16 @@ const prepareSources = (
   const assetById = new Map(assets.map((asset) => [asset.assetId, asset]))
   const identities = new Set<string>()
 
-  const ordered = [...projection.events].sort((left, right) => (
+  // Only positions on the transport move to raw frames; the PCM cursor (sourceOffsetFrame and its fraction) is the asset's.
+  const ordered = projection.events.map((event) => ({
+    ...event,
+    startFrame: event.startFrame + originOffsetFrames,
+    stopFrame: event.stopFrame + originOffsetFrames,
+    fadeInStartFrame: event.fadeInStartFrame + originOffsetFrames,
+    fadeInEndFrame: event.fadeInEndFrame + originOffsetFrames,
+    fadeOutStartFrame: event.fadeOutStartFrame + originOffsetFrames,
+    fadeOutEndFrame: event.fadeOutEndFrame + originOffsetFrames,
+  })).sort((left, right) => (
     // Source ordering is canonical: timeline start frame, then the
     // project-domain track/clip identity. Source sequences are assigned only
     // after this ordering and never share the frame-schedule namespace.

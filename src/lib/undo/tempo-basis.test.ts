@@ -56,15 +56,19 @@ type Recorded = {
   timings: Array<{ clipId: string; patch: unknown }>
   envelopes: Array<AutomationEnvelope | undefined>
   inserted: string[]
+  insertedClips: Array<{ id: string; startSec: number; duration: number }>
   removed: string[]
 }
 
 const recorder = () => {
-  const recorded: Recorded = { moves: [], timings: [], envelopes: [], inserted: [], removed: [] }
+  const recorded: Recorded = { moves: [], timings: [], envelopes: [], inserted: [], insertedClips: [], removed: [] }
 
   const actions: Deps['actions'] = {
     insertLocalTrack: noop, removeLocalTrack: noop, replaceLocalClip: noop,
-    insertLocalClip: (_trackId, clip) => { recorded.inserted.push(clip.id) },
+    insertLocalClip: (_trackId, clip) => {
+      recorded.inserted.push(clip.id)
+      recorded.insertedClips.push({ id: clip.id, startSec: clip.startSec, duration: clip.duration })
+    },
     removeLocalClips: (clipIds) => { recorded.removed.push(...clipIds) },
     commitClipMoves: (moves) => { recorded.moves.push(...moves) },
     commitClipTiming: (clipId, patch) => { recorded.timings.push({ clipId, patch }) },
@@ -123,6 +127,14 @@ const split = (basisTempoBpm?: number): HistoryEntry => ({
   },
 })
 
+// A deleted clip: its recovery holds the seconds it had when it was deleted.
+const deletion = (basisTempoBpm: number | undefined, clip: { clipRef: string; midi?: { wave: 'sine'; notes: [] } }): HistoryEntry => ({
+  type: 'clip-delete',
+  projectId,
+  basisTempoBpm,
+  data: { items: [{ trackRef: 'track-1', clip: { startSec: 4, duration: 2, recoveryId: 'rec-1', ...clip } }] },
+})
+
 const operationBody = z.object({ kind: z.string(), payload: z.json().optional() })
 
 type Capture = { operations: Array<{ kind: string; payload: JsonValue }>; mutations: Array<{ name: string; args: JsonValue }> }
@@ -144,7 +156,17 @@ const capture = (onMutation?: () => void): Capture => {
     seen.mutations.push({ name, args: JSON.parse(JSON.stringify(args)) })
     onMutation?.()
 
-    if (name === 'clipSectionEdit:apply') return { createdIds: itemsOf(args, 'creates').map((_, position) => `created-${position + 1}`), restoredClipIds: [], recoveries: [], absentClipIds: [] }
+    if (name === 'clipSectionEdit:apply') {
+      const restoredClipIds = itemsOf(args, 'restoreRecoveryIds').map((_, position) => `restored-${position + 1}`)
+
+      return { createdIds: itemsOf(args, 'creates').map((_, position) => `created-${position + 1}`), restoredClipIds, recoveries: [], absentClipIds: [] }
+    }
+
+    if (name === 'clips:restoreDeleted') return { status: 'applied', clipId: 'restored-1' }
+
+    if (name === 'clips:removeMany') {
+      return { removedClipIds: itemsOf(args, 'clipIds'), recoveries: itemsOf(args, 'clipIds').map((sourceClipId) => ({ sourceClipId, recoveryId: 'rec-2' })) }
+    }
 
     return { status: 'applied' }
   })
@@ -476,4 +498,54 @@ test('the history hook stamps a cloud entry that carries no basis with the proje
 test('the stamp survives saving and loading history', () => {
   const entry = move(120)
   expect(normalizePersistedHistory(serializePersistedHistory({ undo: [entry], redo: [] }))).toEqual({ undo: [entry], redo: [] })
+})
+
+test('a clip delete undone and redone after the tempo changed restores the same beat, and a later undo converts again', async () => {
+  const seen = capture()
+  const entry = deletion(120, { clipRef: 'clip-ref-del', midi: { wave: 'sine', notes: [] } })
+  const { recorded, deps, clock } = replay(entry, 90)
+  await execUndo(entry, deps)
+
+  expect(seen.mutations.map((call) => call.name)).toEqual(['clips:restoreDeleted'])
+  expect(recorded.insertedClips).toEqual([{ id: 'restored-1', startSec: expect.closeTo(at90, 9), duration: expect.closeTo(2 * 120 / 90, 9) }])
+
+  await execRedo(entry, deps)
+  expect(seen.mutations.map((call) => [call.name, objectOf(call.args).clipIds])).toEqual([['clips:restoreDeleted', undefined], ['clips:removeMany', ['restored-1']]])
+
+  clock.bpm = 120
+  await execUndo(entry, deps)
+  expect(recorded.insertedClips[1]).toEqual({ id: 'restored-1', startSec: expect.closeTo(4, 9), duration: expect.closeTo(2, 9) })
+  expect(objectOf(seen.mutations[2]?.args).recoveryId).toBe('rec-2')
+})
+
+test('an unwarped audio clip delete undone at another tempo returns at its beat and keeps its length in seconds', async () => {
+  capture()
+  const entry = deletion(120, { clipRef: 'clip-ref-del-audio' })
+  const { recorded, deps } = replay(entry, 90)
+  await execUndo(entry, deps)
+
+  expect(recorded.insertedClips).toEqual([{ id: 'restored-1', startSec: expect.closeTo(at90, 9), duration: 2 }])
+})
+
+test('a consolidate undone at another tempo restores its sources at their beat', async () => {
+  const seen = capture()
+
+  const entry: HistoryEntry = {
+    type: 'section-edit',
+    projectId,
+    basisTempoBpm: 120,
+    data: {
+      entries: [
+        { type: 'clip-create', projectId, data: { trackRef: 'track-1', clip: { clipRef: 'clip-ref-1', currentId: 'clip-1', startSec: 4, duration: 2, midi: { wave: 'sine', notes: [] } } } },
+        deletion(undefined, { clipRef: 'clip-ref-src', midi: { wave: 'sine', notes: [] } }),
+      ],
+    },
+  }
+
+  const { recorded, deps } = replay(entry, 90)
+  await execUndo(entry, deps)
+
+  expect(seen.mutations.map((call) => call.name)).toEqual(['clipSectionEdit:apply'])
+  expect(objectOf(seen.mutations[0]?.args).restoreRecoveryIds).toEqual(['rec-1'])
+  expect(recorded.insertedClips).toEqual([{ id: 'restored-1', startSec: expect.closeTo(at90, 9), duration: expect.closeTo(2 * 120 / 90, 9) }])
 })

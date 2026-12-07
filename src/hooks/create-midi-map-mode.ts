@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup, onSettled, type Accessor } from 'solid-js'
+import { createEffect, createMemo, createSignal, deep, onCleanup, onSettled, type Accessor } from 'solid-js'
 import type { ControlActionV1 } from '@daw-browser/control'
 import { isLocalId, type ProjectMidiMapping } from '@daw-browser/shared'
 import { convexApi, convexClient } from '~/lib/convex'
@@ -50,6 +50,18 @@ type Options = {
   // A cloud project's live data: it changes when a collaborator edits a mapping or deletes what one targets.
   cloudView?: Accessor<unknown>
 }
+
+const isCloudMappingView = (value: unknown): value is {
+  midiMappings: unknown
+  tracks: unknown
+  effects: unknown
+} => (
+  typeof value === 'object'
+  && value !== null
+  && 'midiMappings' in value
+  && 'tracks' in value
+  && 'effects' in value
+)
 
 // Project-wide MIDI Map Mode: pick a control, send the next message, and the mapping is committed through project control.
 export const createMidiMapMode = (options: Options): MidiMapMode => {
@@ -142,7 +154,19 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
   )
 
   createEffect(
-    () => active() ? [options.projectId(), options.replays(), options.cloudView?.(), localChanges()] : undefined,
+    () => {
+      if (!active()) return undefined
+
+      const cloudView = options.cloudView?.()
+
+      if (isCloudMappingView(cloudView)) {
+        deep(cloudView.midiMappings)
+        deep(cloudView.tracks)
+        deep(cloudView.effects)
+      }
+
+      return [options.projectId(), options.replays(), localChanges()]
+    },
     (key) => {
       if (key) void refresh()
     },

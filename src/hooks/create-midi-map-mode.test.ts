@@ -92,9 +92,17 @@ test('an open Mapping Browser follows a mapping another editor adds', async () =
 test('an open Mapping Browser refreshes after an in-place cloud view rewrite', async () => {
   const project = await createLocalProject(`Map mode ${crypto.randomUUID()}`)
   const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
-  const [cloudView, setCloudView] = createStore({ revision: 0 })
+
+  const [cloudView, setCloudView] = createStore({
+    midiMappings: [{ mappingId: 'initial' }],
+    tracks: [],
+    effects: [],
+  })
+
   let snapshots = 0
+
   const pushed: HistoryEntry[] = []
+
   const map = createRoot(() => createMidiMapMode({
     projectId: () => 'cloud-project',
     userId: () => 'user-1',
@@ -115,7 +123,11 @@ test('an open Mapping Browser refreshes after an in-place cloud view rewrite', a
 
   map.toggle()
   await waitFor(() => snapshots, 1)
-  setCloudView(reconcile({ revision: 1 }))
+  setCloudView(reconcile({
+    midiMappings: [{ mappingId: 'updated' }],
+    tracks: [],
+    effects: [],
+  }))
   await waitFor(() => snapshots, 2)
   expect(pushed).toEqual([])
 })

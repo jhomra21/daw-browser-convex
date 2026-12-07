@@ -15,11 +15,16 @@ export const Route = createFileRoute('/about')({
   component: About,
 })
 
-function FeatureImage(props: { src: string }) {
+// A card puts its image in a 320 px column beside the text once the card itself is 42rem wide (container query, so the
+// grid only turns two-column at 2xl, where a card is wide enough). Stacked, the image fills the card's width below the text in
+// a fixed 288 px frame; object-cover trims the screenshot and position picks the part that is kept. A screenshot must stay
+// taller than the column frame, or object-cover trims its sides instead of its bottom.
+function FeatureImage(props: { src: string; alt: string; position?: string }) {
   return (
-    <div class="relative hidden min-h-55 md:block md:w-80 md:shrink-0">
-      <img src={props.src} alt="" class="absolute inset-0 h-full w-full object-cover object-right opacity-90" />
-      <div class="absolute inset-0 bg-gradient-to-l from-neutral-900/80 to-transparent" />
+    <div class="px-6 pb-6 @2xl:w-80 @2xl:shrink-0 @2xl:p-0">
+      <div class="relative h-72 border border-neutral-800 @2xl:h-full @2xl:min-h-55 @2xl:border-0">
+        <img src={props.src} alt={props.alt} loading="lazy" class={`absolute inset-0 h-full w-full object-cover ${props.position ?? 'object-top'}`} />
+      </div>
     </div>
   )
 }
@@ -32,9 +37,9 @@ function FeatureCard(props: {
   visual: JSX.Element
 }) {
   return (
-    <div class="about-feature-card h-full min-h-85 overflow-hidden border border-neutral-800 bg-neutral-900/60">
-      <div class="h-full md:flex">
-        <div class="p-6 md:flex-1">
+    <div class="about-feature-card @container h-full min-h-85 overflow-hidden border border-neutral-800 bg-neutral-900/60">
+      <div class="h-full @2xl:flex">
+        <div class="p-6 @2xl:flex-1">
           <h3 class="text-lg font-semibold">{props.title}</h3>
           <p class="mt-2 text-neutral-300">{props.description}</p>
           <ul class="mt-4 list-disc space-y-1 pl-5 text-sm text-neutral-300">
@@ -106,18 +111,18 @@ function About() {
           </div>
         </div>
 
-        <div class="about-hero-media mx-auto mt-12 aspect-video w-full max-w-5xl overflow-hidden border border-neutral-800 bg-neutral-900/60 shadow-2xl">
-          <img src="/landing-page-thumbnail.png" alt="MediaBunny DAW screenshot" class="w-full h-full object-contain p-4" loading='eager' />
+        <div class="about-hero-media mx-auto mt-12 w-full max-w-5xl overflow-hidden border border-neutral-800 bg-neutral-900/60 shadow-2xl">
+          <img src="/about/hero.webp" alt="An arrangement of drums, bass, keys, lead and pluck tracks with the Synth and EQ devices open below it" width="2400" height="1876" class="block h-auto w-full" loading="eager" />
         </div>
       </section>
 
       <section id="features" class="container mx-auto px-4 py-16">
-        <div class="grid gap-6 md:grid-cols-2">
+        <div class="grid gap-6 2xl:grid-cols-2">
           <FeatureCard
             title="Live collaboration"
             description="Work on the same project with friends at the same time."
             example="Invite a friend. They tweak the EQ while you record a new take."
-            visual={<FeatureImage src="/landing-page-projects.png" />}
+            visual={<FeatureImage src="/about/collaboration.webp" alt="The project chat with three messages and the message box" position="object-[center_52%] @2xl:object-top" />}
           >
             <>
               <li>See clip edits, loops and mixer changes as they happen.</li>
@@ -129,7 +134,7 @@ function About() {
             title="Clips & timeline"
             description="Arrange audio and MIDI on a grid, with loops."
             example="Drop in your stems, set snap to 1/16, and build a chorus by looping and duplicating clips."
-            visual={<FeatureImage src="/landing-page-samples.png" />}
+            visual={<FeatureImage src="/about/clips.webp" alt="MIDI clips on the arrangement, with the loop brace and locators above them" />}
           >
             <>
               <li>Drag, split, duplicate and loop clips.</li>
@@ -142,7 +147,7 @@ function About() {
             title="MIDI instruments"
             description="Play and sketch with Synth, Sampler, Drum Rack, Granular and the Arpeggiator."
             example="Sketch a bass line with the Arpeggiator, then shape its sound with Synth."
-            visual={<FeatureImage src="/landing-page-synth.png" />}
+            visual={<FeatureImage src="/about/midi.webp" alt="The Synth device above the MIDI note editor" />}
           >
             <>
               <li>Record MIDI and edit notes.</li>
@@ -155,14 +160,7 @@ function About() {
             title="Effects"
             description="Shape your sound with built-in effects."
             example="Cut low end with EQ, then add delay or reverb for space."
-            visual={
-              <div class="grid grid-cols-2 content-center gap-2 p-4 md:w-80 md:shrink-0">
-                <img src="/devices/compressor.png" alt="Compressor panel" class="w-full border border-neutral-800" />
-                <img src="/devices/reverb.png" alt="Reverb panel" class="w-full border border-neutral-800" />
-                <img src="/devices/delay.png" alt="Delay panel" class="w-full border border-neutral-800" />
-                <img src="/devices/saturator.png" alt="Saturator panel" class="w-full border border-neutral-800" />
-              </div>
-            }
+            visual={<FeatureImage src="/about/effects.webp" alt="The EQ Eight and Delay devices in the device chain of a track" />}
           >
             <>
               <li>EQ, compressor, delay, reverb and more.</li>
@@ -173,12 +171,12 @@ function About() {
           <FeatureCard
             title="Cloud projects"
             description="Keep projects in the cloud and share them with the people you choose."
-            example="Send a friend an editor link, and a viewer link to someone who only needs to listen."
-            visual={<FeatureImage src="/landing-page-projects.png" />}
+            example="Copy the share link and send it to a friend. They open your project in their browser, listen along and chat."
+            visual={<FeatureImage src="/about/projects.webp" alt="The project settings with the Copy share link button and a member who has viewer access" />}
           >
             <>
               <li>Sign in to open your projects.</li>
-              <li>Share an invite link as an editor or a viewer. Revoke access any time.</li>
+              <li>Share an invite link. Remove anyone's access any time.</li>
               <li>Everyone's edits appear live.</li>
               <li>Chat inside the project.</li>
             </>
@@ -188,7 +186,7 @@ function About() {
             title="Browser and desktop"
             description="Work in the browser, or use the Mac app when you need VST3 plug-ins."
             example="Open a project with a VST3 instrument in the browser. That track is marked Desktop only and the rest still plays."
-            visual={<FeatureImage src="/landing-page-thumbnail.png" />}
+            visual={<FeatureImage src="/about/desktop.webp" alt="The device browser listing the built-in effects beside the arrangement, above the Drum Rack in the open device chain" />}
           >
             <>
               <li>The Mac app hosts VST3 plug-ins.</li>

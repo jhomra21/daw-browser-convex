@@ -15,11 +15,15 @@ export const Route = createFileRoute('/about')({
   component: About,
 })
 
-// The screenshots are captured at the column's aspect, so object-cover only trims a few pixels; position picks the edge kept when it does.
+// A card puts its image in a 320 px column beside the text once the card itself is 42rem wide (container query, so the
+// two-column grid at xl stacks them again). Stacked, the image sits below the text in a fixed 256 px frame; object-cover
+// trims the screenshot and position picks the edge that is kept.
 function FeatureImage(props: { src: string; alt: string; position?: string }) {
   return (
-    <div class="relative hidden min-h-55 md:block md:w-80 md:shrink-0">
-      <img src={props.src} alt={props.alt} loading="lazy" class={`absolute inset-0 h-full w-full object-cover ${props.position ?? 'object-top'}`} />
+    <div class="px-6 pb-6 @2xl:w-80 @2xl:shrink-0 @2xl:p-0">
+      <div class="relative mx-auto h-64 max-w-80 border border-neutral-800 @2xl:h-full @2xl:min-h-55 @2xl:max-w-none @2xl:border-0">
+        <img src={props.src} alt={props.alt} loading="lazy" class={`absolute inset-0 h-full w-full object-cover ${props.position ?? 'object-top'}`} />
+      </div>
     </div>
   )
 }
@@ -32,9 +36,9 @@ function FeatureCard(props: {
   visual: JSX.Element
 }) {
   return (
-    <div class="about-feature-card h-full min-h-85 overflow-hidden border border-neutral-800 bg-neutral-900/60">
-      <div class="h-full md:flex">
-        <div class="p-6 md:flex-1">
+    <div class="about-feature-card @container h-full min-h-85 overflow-hidden border border-neutral-800 bg-neutral-900/60">
+      <div class="h-full @2xl:flex">
+        <div class="p-6 @2xl:flex-1">
           <h3 class="text-lg font-semibold">{props.title}</h3>
           <p class="mt-2 text-neutral-300">{props.description}</p>
           <ul class="mt-4 list-disc space-y-1 pl-5 text-sm text-neutral-300">
@@ -112,12 +116,12 @@ function About() {
       </section>
 
       <section id="features" class="container mx-auto px-4 py-16">
-        <div class="grid gap-6 md:grid-cols-2">
+        <div class="grid gap-6 xl:grid-cols-2">
           <FeatureCard
             title="Live collaboration"
             description="Work on the same project with friends at the same time."
             example="Invite a friend. They tweak the EQ while you record a new take."
-            visual={<FeatureImage src="/about/collaboration.webp" alt="The project chat open beside the shared arrangement" />}
+            visual={<FeatureImage src="/about/collaboration.webp" alt="The project chat open over the shared arrangement, with a short conversation" />}
           >
             <>
               <li>See clip edits, loops and mixer changes as they happen.</li>
@@ -156,11 +160,11 @@ function About() {
             description="Shape your sound with built-in effects."
             example="Cut low end with EQ, then add delay or reverb for space."
             visual={
-              <div class="grid grid-cols-2 gap-2 p-4 md:w-80 md:shrink-0 md:grid-cols-1 md:grid-rows-4">
-                <img src="/devices/compressor.png" alt="Compressor panel" class="w-full border border-neutral-800 md:h-full md:object-cover md:object-top" loading="lazy" />
-                <img src="/devices/reverb.png" alt="Reverb panel" class="w-full border border-neutral-800 md:h-full md:object-cover md:object-top" loading="lazy" />
-                <img src="/devices/delay.png" alt="Delay panel" class="w-full border border-neutral-800 md:h-full md:object-cover md:object-top" loading="lazy" />
-                <img src="/devices/saturator.png" alt="Saturator panel" class="w-full border border-neutral-800 md:h-full md:object-cover md:object-top" loading="lazy" />
+              <div class="grid grid-cols-2 gap-2 px-6 pb-6 @2xl:w-80 @2xl:shrink-0 @2xl:grid-cols-1 @2xl:grid-rows-4 @2xl:p-4">
+                <img src="/devices/compressor.png" alt="Compressor panel" class="aspect-4/3 w-full border border-neutral-800 object-cover object-left-top @2xl:aspect-auto @2xl:h-full @2xl:object-top" loading="lazy" />
+                <img src="/devices/reverb.png" alt="Reverb panel" class="aspect-4/3 w-full border border-neutral-800 object-cover object-left-top @2xl:aspect-auto @2xl:h-full @2xl:object-top" loading="lazy" />
+                <img src="/devices/delay.png" alt="Delay panel" class="aspect-4/3 w-full border border-neutral-800 object-cover object-left-top @2xl:aspect-auto @2xl:h-full @2xl:object-top" loading="lazy" />
+                <img src="/devices/saturator.png" alt="Saturator panel" class="aspect-4/3 w-full border border-neutral-800 object-cover object-left-top @2xl:aspect-auto @2xl:h-full @2xl:object-top" loading="lazy" />
               </div>
             }
           >
@@ -173,12 +177,12 @@ function About() {
           <FeatureCard
             title="Cloud projects"
             description="Keep projects in the cloud and share them with the people you choose."
-            example="Send a friend an editor link, and a viewer link to someone who only needs to listen."
-            visual={<FeatureImage src="/about/projects.webp" alt="The projects dashboard listing cloud projects" position="object-left-top" />}
+            example="Copy the share link and send it to a friend. They open your project in their browser, listen along and chat."
+            visual={<FeatureImage src="/about/projects.webp" alt="The project settings with the Copy share link button and a member who has viewer access" />}
           >
             <>
               <li>Sign in to open your projects.</li>
-              <li>Share an invite link as an editor or a viewer. Revoke access any time.</li>
+              <li>Share an invite link. Remove anyone's access any time.</li>
               <li>Everyone's edits appear live.</li>
               <li>Chat inside the project.</li>
             </>
@@ -188,7 +192,7 @@ function About() {
             title="Browser and desktop"
             description="Work in the browser, or use the Mac app when you need VST3 plug-ins."
             example="Open a project with a VST3 instrument in the browser. That track is marked Desktop only and the rest still plays."
-            visual={<FeatureImage src="/about/desktop.webp" alt="The built-in effects in the browser, which need no plug-ins" />}
+            visual={<FeatureImage src="/about/desktop.webp" alt="The device browser listing the built-in effects, above the Synth in the open device chain" />}
           >
             <>
               <li>The Mac app hosts VST3 plug-ins.</li>

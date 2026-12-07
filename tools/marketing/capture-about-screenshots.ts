@@ -1,19 +1,23 @@
-// Captures the images the /about page shows into public/about/*.webp, from a signed-in session on a cloud demo project.
-// Usage: bun tools/marketing/capture-about-screenshots.ts <baseUrl> <projectId> [authStatePath]
-//   authStatePath is an agent-browser storage state of a signed-in user that can open the project.
-// Also writes og.jpg (1200x630, the top of the hero) for the link previews in index.html: they need JPEG or PNG, not WebP.
+// Captures the images the /about page shows into public/about/*.webp, from signed-in sessions on a cloud demo project.
+// Usage: bun tools/marketing/capture-about-screenshots.ts <baseUrl> <projectId> <ownerStatePath> [guestStatePath]
+//   Each state is an agent-browser storage state. The owner owns the project. The guest is a second account: the owner's
+//   share link gives it access, and its chat reply is what the collaboration image shows. Without a guest state the chat
+//   shows only the owner's messages and the Members list stays empty.
+// Column images are at most 640 px wide: the page shows them in a 320 px column at device pixel ratio 2. Also writes og.jpg
+// (1200x630, the top of the hero) for the link previews in index.html: they need JPEG or PNG, not WebP.
 // Needs ffmpeg and cwebp. Build the demo project with tools/marketing/about-demo-project.ts (File > Import .dawproject, then Move to cloud).
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { agentBrowser } from '../../src/test-support/agent-browser'
 
-const [baseUrl, projectId, authStatePath] = process.argv.slice(2)
+const [baseUrl, projectId, ownerStatePath, guestStatePath] = process.argv.slice(2)
 
-if (!baseUrl || !projectId) throw new Error('Usage: bun tools/marketing/capture-about-screenshots.ts <baseUrl> <projectId> [authStatePath]')
+if (!baseUrl || !projectId || !ownerStatePath) throw new Error('Usage: bun tools/marketing/capture-about-screenshots.ts <baseUrl> <projectId> <ownerStatePath> [guestStatePath]')
 
 const outputDirectory = process.cwd() + '/public/about'
 const scratch = await mkdtemp(tmpdir() + '/about-shots-')
 const browser = agentBrowser('about-screenshots', { timeoutMs: 60_000 })
+const guest = agentBrowser('about-screenshots-guest', { timeoutMs: 60_000 })
 
 // A viewport CSS size; screenshots are device pixel ratio 2, so every crop below is in CSS pixels.
 const viewport = { width: 1600, height: 1250 }
@@ -47,8 +51,10 @@ const shot = async (name: string) => {
   return path
 }
 
+type Browser = typeof browser
+
 // Script clicks and DOM lookups: pointer coordinates go stale when panels reflow, so rows are found by their text.
-const click = (label: string) => browser('eval', '(() => { const match = [...document.querySelectorAll("button")].find((button) => button.textContent.trim().toLowerCase() === ' + JSON.stringify(label.toLowerCase()) + '); if (!match) throw new Error("No button " + ' + JSON.stringify(label) + '); match.click(); return true })()')
+const click = (label: string, session: Browser = browser) => session('eval', '(() => { const match = [...document.querySelectorAll("button")].find((button) => button.textContent.trim().toLowerCase() === ' + JSON.stringify(label.toLowerCase()) + '); if (!match) throw new Error("No button " + ' + JSON.stringify(label) + '); match.click(); return true })()')
 
 const settle = () => browser('eval', 'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
 
@@ -63,9 +69,11 @@ const viewMenu = async (item: string) => {
   await browser('find', 'text', item, 'click')
 }
 
+const tracksLoaded = '["Drums", "Bass", "Keys", "Lead", "Pluck", "Texture", "A Reverb"].every((name) => document.body.innerText.includes(name))'
+
 const openProject = async () => {
   await browser('open', projectUrl)
-  await browser('wait', '--fn', '["Drums", "Bass", "Keys", "Lead", "Pluck", "Texture", "A Reverb"].every((name) => document.body.innerText.includes(name))')
+  await browser('wait', '--fn', tracksLoaded)
   await viewMenu('Zoom to Fit')
   await settle()
 }
@@ -77,18 +85,67 @@ const barWidth = 53.2
 // The CSS-pixel box of the first leaf element with this text, below minTop and right of minLeft.
 const boxOf = async (text: string, region: { minLeft?: number; maxTop?: number } = {}): Promise<Crop> => JSON.parse(JSON.parse(await browser('eval', 'JSON.stringify((() => { const match = [...document.querySelectorAll("*")].find((element) => element.children.length === 0 && element.textContent.trim() === ' + JSON.stringify(text) + ' && element.getBoundingClientRect().left >= ' + (region.minLeft ?? 0) + ' && element.getBoundingClientRect().top <= ' + (region.maxTop ?? 99999) + '); if (!match) throw new Error("No text " + ' + JSON.stringify(text) + '); const box = match.getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: box.height } })())')))
 
-const dialogBox = async (): Promise<Crop> => JSON.parse(JSON.parse(await browser('eval', 'JSON.stringify((() => { const box = document.querySelector("[role=dialog]").getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: box.height } })())')))
+const boxOfSelector = async (selector: string): Promise<Crop> => JSON.parse(JSON.parse(await browser('eval', 'JSON.stringify((() => { const box = document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: box.height } })())')))
 
 // The note editor scrolls vertically over all 128 pitches; this puts pitch 72 at its top edge.
 const scrollMidiEditor = () => browser('eval', '(() => { const editor = [...document.querySelectorAll("div.overflow-y-auto")].find((element) => element.scrollHeight > 1500); editor.scrollTop = (127 - 72) * (editor.scrollHeight / 128); return true })()')
+
+// The browser's own clipboard write is captured instead, so the share link can be handed to the guest session.
+const captureClipboard = () => browser('eval', '(() => { window.__copied = ""; Object.defineProperty(navigator, "clipboard", { value: { writeText: (text) => { window.__copied = text; return Promise.resolve() } }, configurable: true }); return true })()')
+
+const copyShareLink = async () => {
+  await captureClipboard()
+  // The button shows before the session and project role load, and is disabled until then.
+  await browser('wait', '--fn', '[...document.querySelectorAll("button")].some((button) => button.textContent.trim() === "Copy share link" && !button.disabled)')
+  await click('copy share link')
+  await browser('wait', '--text', 'Copied')
+}
+
+const dashboardUrl = projectUrl + '&dashboard=projects'
+
+// The owner copies the share link from the project settings; the guest opens it, which accepts the invite and opens the project.
+const inviteGuest = async () => {
+  await browser('open', dashboardUrl)
+  await browser('wait', '--text', 'Copy share link')
+  await copyShareLink()
+  const shareUrl: string = JSON.parse(await browser('eval', 'window.__copied'))
+
+  await guest('open', shareUrl)
+  await guest('wait', '--fn', tracksLoaded)
+}
+
+const guestReply = 'Opened your link, the pluck sounds great with the extra reverb.'
+
+// The guest answers in the project chat once; an earlier run's reply stays in the history, so a rerun does not repeat it.
+const guestChat = async () => {
+  await guest('open', projectUrl)
+  await guest('wait', '--fn', tracksLoaded)
+  await click('room chat', guest)
+  await guest('wait', 'textarea')
+  await guest('wait', '--text', 'Drop the Lead in')
+
+  if (await guest('eval', 'document.body.innerText.includes(' + JSON.stringify(guestReply) + ')') === 'true') return
+
+  await guest('click', 'textarea')
+  await guest('type', 'textarea', guestReply)
+  await guest('key', 'Enter')
+  await guest('wait', '--text', guestReply)
+}
 
 await mkdir(outputDirectory, { recursive: true })
 
 try {
   // The state loads when the browser launches, so it comes first; the viewport applies to the launched browser.
-  await browser(...(authStatePath ? ['--state', authStatePath] : []), 'open', 'about:blank')
+  await browser('--state', ownerStatePath, 'open', 'about:blank')
   await browser('set', 'viewport', String(viewport.width), String(viewport.height), '2')
   await browser('set', 'media', 'dark')
+
+  if (guestStatePath) {
+    await guest('--state', guestStatePath, 'open', 'about:blank')
+    await guest('set', 'viewport', String(viewport.width), String(viewport.height), '2')
+    await guest('set', 'media', 'dark')
+  }
+
   await openProject()
 
   // Keys is selected, so the bottom panel shows its Synth and EQ.
@@ -101,13 +158,26 @@ try {
 
   await run('ffmpeg', '-y', '-loglevel', 'error', '-i', hero, '-vf', 'crop=' + viewport.width * 2 + ':' + Math.round(viewport.width * 2 * 630 / 1200) + ':0:0,scale=1200:630:flags=lanczos', '-q:v', '3', outputDirectory + '/og.jpg')
 
+  // Browser and desktop: the device browser listing the built-in effects over the open device chain of the Keys track; none of
+  // it needs a plug-in. A cloud project cannot hold a VST3 (moving it to the cloud is refused) and the browser only labels
+  // tracks of local projects "Desktop only", so that label cannot be photographed from the demo project.
+  await browser('eval', '(() => { [...document.querySelectorAll("*")].find((element) => element.children.length === 0 && element.textContent.trim() === "Effects" && element.getBoundingClientRect().top < 120).click(); return true })()')
+  await settle()
+  const overview = await shot('overview')
+  const chainTop = (await boxOf('Synth')).y
+  await writeImage('desktop', [
+    { shot: overview, crop: { x: 0, y: 28, width: 330, height: 330 } },
+    { shot: overview, crop: { x: 0, y: chainTop - 8, width: 330, height: 130 } },
+  ], { quality: 82, maxWidth: 640 })
+
   // Clips and the loop brace: bars 1 to 6 of the arrangement.
   await clickPoint(arrangementLeft + barWidth * 12, (await boxOf('Lead', { minLeft: 1000 })).y + 12)
   await settle()
   const clips = await shot('clips')
-  await writeImage('clips', [{ shot: clips, crop: { x: arrangementLeft - 1, y: 36, width: 330, height: 576 } }], { quality: 82 })
+  await writeImage('clips', [{ shot: clips, crop: { x: arrangementLeft - 1, y: 36, width: 320, height: 576 } }], { quality: 82, maxWidth: 640 })
 
-  // The Synth of the Keys track over its MIDI notes.
+  // The Synth of the Keys track over its MIDI notes. The note editor is tall so the card's column stays filled when a taller
+  // neighbour stretches it.
   await clickPoint(arrangementLeft + barWidth * 0.5, keysY)
   await click('effects')
   await settle()
@@ -120,37 +190,47 @@ try {
   const editorTop = (await boxOf('MIDI Editor')).y
 
   await writeImage('midi', [
-    { shot: synth, crop: { x: 0, y: synthTop - 8, width: 330, height: 290 } },
-    { shot: notes, crop: { x: 0, y: editorTop - 6, width: 330, height: 290 } },
-  ], { quality: 82 })
+    { shot: synth, crop: { x: 0, y: synthTop - 8, width: 330, height: 200 } },
+    { shot: notes, crop: { x: 0, y: editorTop - 6, width: 330, height: 350 } },
+  ], { quality: 82, maxWidth: 640 })
 
-  // Collaboration: the project chat over the shared arrangement.
+  // Collaboration: the project chat, with the guest's reply beside the owner's messages.
+  if (guestStatePath) {
+    await inviteGuest()
+    await guestChat()
+  }
+
+  await openProject()
   await click('room chat')
   await browser('wait', 'textarea')
   // The demo project's chat history loads after the panel opens; photograph it with its messages.
-  await browser('wait', '--text', 'Drop the Lead in')
+  await browser('wait', '--text', guestStatePath ? guestReply : 'Drop the Lead in')
   await settle()
   const collaboration = await shot('collaboration')
-  const chat = await boxOf('Room Chat', { minLeft: 200 })
-  await writeImage('collaboration', [{ shot: collaboration, crop: { x: chat.x - 20, y: chat.y - 140, width: 380, height: 660 } }], { quality: 82 })
+  const chat = await boxOfSelector('div.fixed.z-50')
+  await writeImage('collaboration', [{ shot: collaboration, crop: { x: chat.x, y: chat.y, width: chat.width, height: chat.height } }], { quality: 82, maxWidth: 640 })
 
-  // Browser and desktop: the built-in effects need no plug-ins, so the browser lists them all.
-  await openProject()
-  await browser('eval', '(() => { [...document.querySelectorAll("*")].find((element) => element.children.length === 0 && element.textContent.trim() === "Effects" && element.getBoundingClientRect().top < 120).click(); return true })()')
-  await settle()
-  const devices = await shot('devices')
-  await writeImage('desktop', [{ shot: devices, crop: { x: 0, y: 28, width: 280, height: 490 } }], { quality: 82 })
+  // Cloud projects: the project settings with the Copy share link button and its members, above the project list. At this
+  // width the settings column fits without clipping its buttons. The crop is taller than the card's column so object-cover
+  // trims its bottom, never its sides.
+  await browser('set', 'viewport', '780', '1000', '2')
+  await browser('open', dashboardUrl)
+  await browser('wait', '--text', 'Copy share link')
 
-  // The cloud projects list, at a narrow viewport so the dashboard is a tall card.
-  await browser('set', 'viewport', '640', '1120', '2')
-  await browser('open', baseUrl + '/')
-  await browser('wait', '--text', 'Cloud projects')
+  if (guestStatePath) await browser('wait', '--text', 'Remove')
+
+  // A member row names the guest by its account id; blur it so the image does not publish it.
+  await browser('eval', '(() => { const id = [...document.querySelectorAll("div")].find((element) => element.children.length === 0 && /^[A-Za-z0-9]{24,}$/.test(element.textContent.trim())); if (id) id.style.filter = "blur(6px)"; return true })()')
   await settle()
   const dashboard = await shot('projects')
-  const dialog = await dialogBox()
-  const heading = await boxOf('Open a local project')
-  await writeImage('projects', [{ shot: dashboard, crop: { x: heading.x - 24, y: dialog.y, width: dialog.x + dialog.width - heading.x + 24, height: dialog.height } }], { quality: 82 })
+  const settings = await boxOf('Project settings')
+  const dialog = await boxOfSelector('[role=dialog]')
+  const left = settings.x - 12
+  const top = settings.y - 14
+  await writeImage('projects', [{ shot: dashboard, crop: { x: left, y: top, width: dialog.x + dialog.width - left, height: dialog.y + dialog.height - top } }], { quality: 82, maxWidth: 640 })
 } finally {
   await browser('close')
+
+  if (guestStatePath) await guest('close')
   await rm(scratch, { recursive: true, force: true })
 }

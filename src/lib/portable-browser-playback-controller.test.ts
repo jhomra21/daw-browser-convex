@@ -2958,7 +2958,7 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; shortClipStartSec?: number; shortClipIntervalSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
   const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
@@ -2979,7 +2979,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
     const audio: RuntimeTrack[] = state.audioStartSec === undefined ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: [{
       id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: initial.audioSec ?? 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec),
       ...(state.warped && { audioWarp: c9Stretch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
-      id: `short-${index}`, name: 'Short', color: '#fff', startSec: 30.01 + index * 0.05, duration: 0.04, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
+      id: `short-${index}`, name: 'Short', color: '#fff', startSec: (initial.shortClipStartSec ?? 30.01) + index * (initial.shortClipIntervalSec ?? 0.05), duration: 0.04, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
     }))] }]
 
     const tracks = [midi, ...audio]
@@ -3239,6 +3239,27 @@ test('W-F20k a refresh whose window holds more sources than the engine takes ext
   } finally { f.controller.dispose() }
 })
 
+test('W-F20q a source-limited refresh keeps the page-step search with a held source', async () => {
+  const f = await w8Fixture({
+    audioStartSec: 0, audioSec: 60, shortClips: 257, shortClipStartSec: 1.21, shortClipIntervalSec: 0.00229,
+    clipSec: 60, notes: [], horizonSec: 1.2,
+  })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(57_000, 1, 1)
+    const result = await f.controller.refreshSchedule()
+    const table = f.scheduledSources.at(-1) ?? []
+
+    expect({
+      result,
+      faults: f.faults,
+      held: table.some((source) => source.startFrame === 0 && source.stopFrame > 57_000),
+      extended: Math.max(...table.map((source) => source.stopFrame)) > 57_600,
+    }).toEqual({ result: 'started', faults: [], held: true, extended: true })
+  } finally { f.controller.dispose() }
+})
+
 // 257 clips 50 ms apart from 30.01 s and 140 notes 50 ms apart from 30 s: the window that holds the clips the engine takes
 // holds 280 MIDI events, more than the worklet installs. Every extension the refresh ships fits both limits.
 test('W-F20l a refresh fits the source and the schedule event limits together after shrinking the window', async () => {
@@ -3259,6 +3280,77 @@ test('W-F20l a refresh fits the source and the schedule event limits together af
       events: (schedule?.events.length ?? 0) > 0 && (schedule?.events.length ?? 0) <= portableWasmMaxInstrumentEvents,
       accepted: parsePortableWasmControlMessage({ version: portableWasmProtocolVersion, type: 'install-schedule', requestId: 1, schedule })?.type,
     }).toEqual({ result: 'started', faults: [], sources: true, events: true, accepted: 'install-schedule' })
+  } finally { f.controller.dispose() }
+})
+
+// The caps bind a start and a seek as they bind a refresh: a window at 29 s reaches the 257 clips and the 140 notes just after
+// 30 s, so it shrinks to what the engine takes and the refresh carries the rest.
+const w8CappedNotes = Array.from({ length: 140 }, (_, index) => w8Note(`n${index}`, 60 + index * 0.1, 0.05))
+
+const w8InstalledWindow = (f: Awaited<ReturnType<typeof w8Fixture>>) => {
+  const schedule = f.installs.at(-1)
+  const table = f.scheduledSources.at(-1) ?? []
+
+  return {
+    faults: f.faults,
+    sources: table.length > 0 && table.length <= portableWasmMaxPendingEvents,
+    events: (schedule?.events.length ?? 0) <= portableWasmMaxInstrumentEvents,
+    firstStart: Math.min(...table.map((source) => source.startFrame)),
+    accepted: parsePortableWasmControlMessage({ version: portableWasmProtocolVersion, type: 'install-schedule', requestId: 1, schedule })?.type === 'install-schedule',
+  }
+}
+
+const w8Capped = { faults: [], sources: true, events: true, firstStart: 1_440_480, accepted: true }
+
+const w8RefreshExtends = async (f: Awaited<ReturnType<typeof w8Fixture>>, epoch: number) => {
+  const before = Math.max(...(f.scheduledSources.at(-1) ?? []).map((source) => source.startFrame))
+
+  f.position(before, epoch, 1)
+  const result = await f.controller.refreshSchedule()
+  const table = f.scheduledSources.at(-1) ?? []
+
+  return { result, faults: f.faults, extended: Math.max(...table.map((source) => source.startFrame)) > before }
+}
+
+test('W-F20m a start at 29 s fits a window of the 257 clips the engine takes and the refresh extends it', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: [] })
+
+  try {
+    expect(await f.controller.start({ ...f.transport, playheadSec: 29 })).toBe('started')
+    expect(w8InstalledWindow(f)).toEqual(w8Capped)
+    expect(await w8RefreshExtends(f, 1)).toEqual({ result: 'started', faults: [], extended: true })
+  } finally { f.controller.dispose() }
+})
+
+test('W-F20n a seek to 29 s fits a window of the 257 clips the engine takes and the refresh extends it', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: [] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    expect(await f.controller.seek(29, f.noLoop)).toBe('started')
+    expect(w8InstalledWindow(f)).toEqual(w8Capped)
+    expect(await w8RefreshExtends(f, 2)).toEqual({ result: 'started', faults: [], extended: true })
+  } finally { f.controller.dispose() }
+})
+
+test('W-F20o a start at 29 s fits the source and the schedule event limits together with 140 notes after 30 s', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: w8CappedNotes })
+
+  try {
+    expect(await f.controller.start({ ...f.transport, playheadSec: 29 })).toBe('started')
+    expect(w8InstalledWindow(f)).toEqual(w8Capped)
+    expect(await w8RefreshExtends(f, 1)).toEqual({ result: 'started', faults: [], extended: true })
+  } finally { f.controller.dispose() }
+})
+
+test('W-F20p a seek to 29 s fits the source and the schedule event limits together with 140 notes after 30 s', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: w8CappedNotes })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    expect(await f.controller.seek(29, f.noLoop)).toBe('started')
+    expect(w8InstalledWindow(f)).toEqual(w8Capped)
+    expect(await w8RefreshExtends(f, 2)).toEqual({ result: 'started', faults: [], extended: true })
   } finally { f.controller.dispose() }
 })
 

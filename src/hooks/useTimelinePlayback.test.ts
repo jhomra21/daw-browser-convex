@@ -7319,11 +7319,13 @@ type B6fLiveEdit = 'none' | 'structure' | 'volume'
 
 const b6fLiveHold = (): B6fLiveHold => ({ armed: false, held: [], reached: Promise.withResolvers<void>() })
 
-// The policy reads only these members of the MIDI controller; no MIDI take exists in these scenarios.
+// No MIDI take exists in these scenarios.
+const [midiIdle] = createSignal(false)
+
 const idleMidiRecording = {
-  isStarting: () => false, isRecording: () => false, hasLiveTake: () => false, hasPendingCleanup: () => false,
+  isStarting: midiIdle, isRecording: () => false, hasLiveTake: () => false, hasPendingCleanup: midiIdle,
   recordingTrackId: () => null, stopRecording: async () => undefined, startRecording: async () => false,
-} as unknown as Parameters<typeof createRecordingTransportPolicy>[0]['midi']
+}
 
 const holdB6fLive = (hold: B6fLiveHold, resume: () => void) => {
   hold.held.push(resume)
@@ -7993,7 +7995,6 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
 
   // The take the recording policy settles before a Pause; `save` holds the take's write open once capture has finalized.
   const take = { live: false, save: b6fLiveHold() }
-  let transportPolicy: ReturnType<typeof createRecordingTransportPolicy> | undefined
 
   const playback = useTimelinePlayback(engine, { getTracks: () => { onTracksRead?.();
 
@@ -8003,10 +8004,10 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
   }, { projectGeneration: generation, compileSnapshot, reportFault: (message) => faults.push(message),
     // The Timeline's recording transport: a take is finalized before the playback pauses.
-    pauseTransport: () => transportPolicy?.pause() })
+    pauseTransport: () => transportPolicy.pause() })
 
   // The Timeline's own recording policy over the real playback; only the audio take controller is a stand-in.
-  transportPolicy = createRecordingTransportPolicy({
+  const transportPolicy = createRecordingTransportPolicy({
     audio: {
       isRecording: () => take.live,
       isStarting: () => false,

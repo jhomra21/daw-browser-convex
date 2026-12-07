@@ -77,11 +77,18 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     // A Pause or a newer Play since the refresh began made it a refresh of a transport that no longer exists.
     const current = () => owned() && intent === playback.transportIntent && playback.playing
 
-    // The fault ends playback through the host's own Pause, which settles a take and keeps the position the audio stopped at.
-    const fault = async (message: string): Promise<PortableStartResult> => {
-      if (current()) await input.reportFault?.(message)
+    // The host's Pause settles a take and keeps the position the audio stopped at. It runs on its own: a seek queued behind
+    // this refresh would make a Pause awaited here wait on the refresh that waits on it.
+    const fault = (message: string): Promise<void> => {
+      if (!current()) return Promise.resolve()
 
-      return "unavailable"
+      if (!input.onRefreshFault) {
+        input.reportFault?.(message)
+
+        return Promise.resolve()
+      }
+
+      return input.onRefreshFault(message).catch(() => undefined)
     }
 
     const arrangementNow = arrangementFrame(playback)
@@ -217,6 +224,8 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           })), ...paged.events],
         })
 
+        // Only a refresh that crossed the old end while in flight faults: one that starts already past it is a late tick (a
+        // throttled tab) and refreshing from the current position is the recovery.
         // The worklet rendered past the old end while the refresh worked: the extension would miss its first events.
         if (currentFrame <= baselineEndFrame && playback.positionFrame > baselineEndFrame) throw new Error("Portable schedule refresh finished after the old window had ended.")
         await previousSession.installSchedule(prepared.schedule)
@@ -246,11 +255,11 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           playback.activeFrameSchedule = baselineSchedule
         } catch (rollbackError) {
           if (!owned()) return "unavailable"
-          // The fault settles a take on this session before the session goes.
-          const result = await fault(rollbackError instanceof Error ? rollbackError.message : "Portable schedule refresh rollback failed.")
-          void teardownSession()
+          // The fault's Pause settles a take on this session before the session goes.
+          void fault(rollbackError instanceof Error ? rollbackError.message : "Portable schedule refresh rollback failed.")
+            .then(() => owned() ? teardownSession() : undefined)
 
-          return result
+          return "unavailable"
         }
 
         if (paged) {
@@ -263,9 +272,15 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           }))
         }
 
-        return fault(error instanceof Error ? error.message : "Portable schedule refresh failed.")
+        void fault(error instanceof Error ? error.message : "Portable schedule refresh failed.")
+
+        return "unavailable"
       }
-    })().catch((cause: unknown) => fault(cause instanceof Error ? cause.message : "Portable schedule refresh failed.")).finally(() => {
+    })().catch((cause: unknown): PortableStartResult => {
+      void fault(cause instanceof Error ? cause.message : "Portable schedule refresh failed.")
+
+      return "unavailable"
+    }).finally(() => {
       if (playback.startupAbortController === refreshAbortController) {
         playback.startupAbortController = undefined
       }

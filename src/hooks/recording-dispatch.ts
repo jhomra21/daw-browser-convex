@@ -90,7 +90,8 @@ export const dispatchRecordingToggle = async (
 type RecordingTransportOptions = {
   audio: Pick<ReturnType<typeof useTrackRecording>,
     'isRecording' | 'isStarting' | 'recordingTrackId' | 'toggleRecording' | 'stopRecording'>
-  midi: ReturnType<typeof createMidiTrackRecordingController>
+  midi: Pick<ReturnType<typeof createMidiTrackRecordingController>,
+    'isStarting' | 'isRecording' | 'hasLiveTake' | 'hasPendingCleanup' | 'recordingTrackId' | 'stopRecording' | 'startRecording'>
   playback: {
     isPlaying: () => boolean
     play: () => Promise<void>

@@ -114,6 +114,44 @@ test("restores historical sample URL audio without authoritative source metadata
   expect(restoredClip).toMatchObject({ sampleUrl: "https://legacy.example/audio.wav" });
 });
 
+test("restores a built-in sample clip, which has no project asset row", async () => {
+  const t = newTest();
+  const trackId = await seedWritableTrack(t);
+  const sampleUrl = "/api/default-sample?key=default%2FBrash%20Full%20Metal%20Kick.wav";
+
+  const clipId = await t.run(async (ctx) => {
+    await ctx.db.patch(trackId, { kind: "audio" });
+
+    const id = await ctx.db.insert("clips", {
+      projectId: "project-1", trackId, startSec: 7, duration: 0.4,
+      sourceAssetKey: "asset:default:default/Brash Full Metal Kick.wav", sourceKind: "url", sourceDurationSec: 0.4,
+      sourceSampleRate: 48_000, sourceChannelCount: 2, sampleUrl,
+    });
+
+    await ctx.db.insert("ownerships", { projectId: "project-1", ownerUserId: owner, clipId: id });
+
+    return id;
+  });
+
+  const user = t.withIdentity({ subject: owner });
+  const deleted = await user.mutation(api.clips.removeMany, { projectId: "project-1", clipIds: [clipId], operationId: "restore-built-in-sample" });
+  const recoveryId = deleted.recoveries[0]?.recoveryId;
+
+  if (!recoveryId) throw new Error("Expected deletion recovery.");
+
+  const restored = await user.mutation(api.clips.restoreDeleted, { recoveryId: String(recoveryId) });
+
+  expect(restored.status).toBe("applied");
+
+  const restoredClip = await t.run(async (ctx) => {
+    const id = restored.clipId ? ctx.db.normalizeId("clips", restored.clipId) : null;
+
+    return id ? await ctx.db.get(id) : null;
+  });
+
+  expect(restoredClip).toMatchObject({ sampleUrl, sourceAssetKey: "asset:default:default/Brash Full Metal Kick.wav" });
+});
+
 test("replacing an authoritative clip source clears its obsolete sample URL", async () => {
   const t = newTest();
   const trackId = await seedWritableTrack(t);

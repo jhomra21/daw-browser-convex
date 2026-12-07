@@ -1967,13 +1967,15 @@ export const restoreDeletedForUser = async (ctx: MutationCtx, userId: string, re
     )
   ) return { status: 'rejected' as const, reason: 'invalid-audio-source' }
 
-  const asset = clip.sourceAssetKey === undefined
+  const defaultSampleKey = defaultSampleKeyFromAssetKey(audioSource?.assetKey)
+
+  const asset = clip.sourceAssetKey === undefined || defaultSampleKey
     ? undefined
     : audioSource?.assetKey
     ? await findSampleRow(ctx, { projectId: recovery.projectId, assetKey: audioSource.assetKey })
     : undefined
 
-  if (!clip.midi && clip.sourceAssetKey !== undefined && !asset) return { status: 'rejected' as const, reason: 'missing-audio-asset' }
+  if (!clip.midi && clip.sourceAssetKey !== undefined && !asset && !defaultSampleKey) return { status: 'rejected' as const, reason: 'missing-audio-asset' }
   const audioSourceFields = audioSource === undefined ? {} : buildClipAudioSourceFields(audioSource)
 
   const restoredId = await insertOwnedClipRow(ctx, {
@@ -1991,6 +1993,7 @@ export const restoreDeletedForUser = async (ctx: MutationCtx, userId: string, re
     name: clip.name,
     ...(asset
       ? { sampleUrl: `/api/samples/${encodeURIComponent(recovery.projectId)}/${encodeURIComponent(asset.assetKey)}` }
+      : defaultSampleKey ? { sampleUrl: defaultSampleUrl(defaultSampleKey) }
       : isJsonString(clip.sampleUrl) ? { sampleUrl: clip.sampleUrl } : {}),
     midi: clip.midi === undefined ? undefined : normalizeLegacyMidiClip(clip.midi),
     midiOffsetBeats: clip.midiOffsetBeats,

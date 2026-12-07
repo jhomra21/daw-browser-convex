@@ -3262,6 +3262,77 @@ test('W-F20l a refresh fits the source and the schedule event limits together af
   } finally { f.controller.dispose() }
 })
 
+// The caps bind a start and a seek as they bind a refresh: a window at 29 s reaches the 257 clips and the 140 notes just after
+// 30 s, so it shrinks to what the engine takes and the refresh carries the rest.
+const w8CappedNotes = Array.from({ length: 140 }, (_, index) => w8Note(`n${index}`, 60 + index * 0.1, 0.05))
+
+const w8InstalledWindow = (f: Awaited<ReturnType<typeof w8Fixture>>) => {
+  const schedule = f.installs.at(-1)
+  const table = f.scheduledSources.at(-1) ?? []
+
+  return {
+    faults: f.faults,
+    sources: table.length > 0 && table.length <= portableWasmMaxPendingEvents,
+    events: (schedule?.events.length ?? 0) <= portableWasmMaxInstrumentEvents,
+    firstStart: Math.min(...table.map((source) => source.startFrame)),
+    accepted: parsePortableWasmControlMessage({ version: portableWasmProtocolVersion, type: 'install-schedule', requestId: 1, schedule })?.type,
+  }
+}
+
+const w8Capped = { faults: [], sources: true, events: true, firstStart: 1_440_480, accepted: 'install-schedule' }
+
+const w8RefreshExtends = async (f: Awaited<ReturnType<typeof w8Fixture>>, epoch: number) => {
+  const before = Math.max(...(f.scheduledSources.at(-1) ?? []).map((source) => source.startFrame))
+
+  f.position(before, epoch, 1)
+  const result = await f.controller.refreshSchedule()
+  const table = f.scheduledSources.at(-1) ?? []
+
+  return { result, faults: f.faults, extended: Math.max(...table.map((source) => source.startFrame)) > before }
+}
+
+test('W-F20m a start at 29 s fits a window of the 257 clips the engine takes and the refresh extends it', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: [] })
+
+  try {
+    expect(await f.controller.start({ ...f.transport, playheadSec: 29 })).toBe('started')
+    expect(w8InstalledWindow(f)).toEqual(w8Capped)
+    expect(await w8RefreshExtends(f, 1)).toEqual({ result: 'started', faults: [], extended: true })
+  } finally { f.controller.dispose() }
+})
+
+test('W-F20n a seek to 29 s fits a window of the 257 clips the engine takes and the refresh extends it', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: [] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    expect(await f.controller.seek(29, f.noLoop)).toBe('started')
+    expect(w8InstalledWindow(f)).toEqual(w8Capped)
+    expect(await w8RefreshExtends(f, 2)).toEqual({ result: 'started', faults: [], extended: true })
+  } finally { f.controller.dispose() }
+})
+
+test('W-F20o a start at 29 s fits the source and the schedule event limits together with 140 notes after 30 s', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: w8CappedNotes })
+
+  try {
+    expect(await f.controller.start({ ...f.transport, playheadSec: 29 })).toBe('started')
+    expect(w8InstalledWindow(f)).toEqual(w8Capped)
+    expect(await w8RefreshExtends(f, 1)).toEqual({ result: 'started', faults: [], extended: true })
+  } finally { f.controller.dispose() }
+})
+
+test('W-F20p a seek to 29 s fits the source and the schedule event limits together with 140 notes after 30 s', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: w8CappedNotes })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    expect(await f.controller.seek(29, f.noLoop)).toBe('started')
+    expect(w8InstalledWindow(f)).toEqual(w8Capped)
+    expect(await w8RefreshExtends(f, 2)).toEqual({ result: 'started', faults: [], extended: true })
+  } finally { f.controller.dispose() }
+})
+
 // Loop off and on while playing stay on one session. Off after a wrap continues linearly from the arrangement
 // position; a loop whose end the playhead has passed stays off for the run, as a start would (its adoption installs a
 // linear schedule); a wider loop turns on.

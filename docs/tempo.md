@@ -23,10 +23,10 @@ Changing the project tempo keeps the arrangement on its beats, as Ableton Live d
 - A take being recorded is never located, and opening or switching to a project does not locate.
 - A local project's tempo cannot change while a take is recording.
 - A collaborator's clip or automation edit carries the tempo it was made at. If the owner changed the tempo before the edit reached the server, the server moves the edit to keep its beat. Unwarped audio keeps its length in seconds.
-
-- A cloud undo or redo of a clip move, resize, split, clip create, or automation edit carries the tempo the entry's seconds were made at, recorded when the entry was pushed. After a tempo change, undo puts the clip back on its old beat, and redo puts it back on the new one. Unwarped audio keeps its length in seconds. Local projects need no record: a tempo change is its own undo step, so older steps replay only after it is undone.
+- A cloud clip move, resize, split, consolidate, paste, duplicate or MIDI insert, and each cloud undo entry it leaves, carry the tempo the edit's seconds were made at: the tempo the write used, not the tempo when the entry reached history. Before an undo or redo replays, the client converts the entry's seconds to the project tempo now, with the rules above, and the replay projects and sends the converted seconds. Unwarped audio keeps its length in seconds. The entry then holds the converted seconds under the current tempo, so the next replay converts only what changed since. Local projects need no record: a tempo change is its own undo step, so older steps replay only after it is undone.
+- The converted replay names the current tempo as its basis, so the server converts again only if the tempo changes while the replay is in flight.
 
 ## Known limits
 
 - Undo of a clip delete, a range delete, a consolidate (all restored from a deletion record), and undo or redo of clip fades and locator edits replay stored seconds with no tempo. After a tempo change by someone else, they come back at the old seconds, not the old beat.
-- An edit that waited in the offline queue is stamped with the tempo at the moment it reached history, which can be later than the tempo it was made at.
+- A cloud automation lane edit, a sample detail or warp change, a recording and an imported clip are stamped with the tempo when they reach history, which can be later than the tempo they were made at. This includes an edit that waited in the offline queue.

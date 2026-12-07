@@ -1,5 +1,4 @@
 import { isLocalId } from "@daw-browser/shared";
-import type { Accessor } from "solid-js";
 import type { convexApi, convexClient } from "~/lib/convex";
 import type { OptimisticGrantScope } from "~/lib/optimistic-grant-scope";
 import { createLocalTimelineRepository } from "~/lib/timeline-repository/local-timeline-repository";
@@ -18,7 +17,6 @@ type ConvexApi = typeof convexApi;
 type Input = {
   projectId: () => string;
   userId: () => string;
-  bpm: Accessor<number>;
   convexClient: ConvexClient;
   convexApi: ConvexApi;
   insertLocalTrack: (track: Track, index: number) => void;
@@ -110,13 +108,13 @@ export const createClipDragPersistence = (input: Input) => {
     await createLocalTimelineRepository(input.projectId()).moveClips(moves);
   };
 
-  const moveCloudClip = async (move: ClipMove) => {
+  const moveCloudClip = async (move: ClipMove, basisTempoBpm: number) => {
     const result = await input.convexClient.mutation(
       input.convexApi.clips.move,
       buildClipMoveMutationInput({
         clipId: move.clipId,
         startSec: move.startSec,
-        basisTempoBpm: input.bpm(),
+        basisTempoBpm,
         toTrackId: move.trackId,
       }),
     );

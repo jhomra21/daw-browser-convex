@@ -116,7 +116,6 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
   const persistence = createClipDragPersistence({
     projectId,
     userId,
-    bpm: options.bpm,
     convexClient,
     convexApi,
     insertLocalTrack,
@@ -768,6 +767,8 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
     owner: typeof gesture
   }) => {
     const previousMoves = previousMovesFrom(input.plannedMoves, input.previousPositions)
+    // The writes and the undo entry name the same tempo, even if the project tempo moves while they are in flight.
+    const basisTempoBpm = options.bpm()
     let moveFailureNotified = false
 
     const notifyMoveFailure = () => {
@@ -779,6 +780,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
     void commitMovedClipDrag({
       projectId: projectId(),
       userId: userId(),
+      basisTempoBpm,
       plannedMoves: input.plannedMoves,
       previousMoves,
       previousPositions: input.previousPositions,
@@ -792,7 +794,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
       moveLocalClips: persistence.moveLocalClips,
       moveCloudClip: async (move) => {
         try {
-          const applied = await persistence.moveCloudClip(move)
+          const applied = await persistence.moveCloudClip(move, basisTempoBpm)
 
           if (!applied) notifyMoveFailure()
 

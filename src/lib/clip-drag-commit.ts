@@ -69,6 +69,7 @@ export const commitDuplicatedClipDrag = async (input: DuplicateCommitInput) => {
       trackRef: getTrackHistoryRef(input.baseTracks.find((entry) => entry.id === item.trackId)),
       clipId: item.clipId,
       clip: item.clip,
+      basisTempoBpm: input.basisTempoBpm,
     });
   }
 
@@ -95,6 +96,8 @@ const createProjectedCloudClips = async (input: DuplicateCommitInput) => {
 type MoveCommitInput = {
   projectId: string;
   userId: string;
+  // The tempo the cloud writes used; the undo entry carries it so replay can convert the seconds if the tempo has moved since.
+  basisTempoBpm?: number;
   plannedMoves: ClipMove[];
   previousMoves: ClipMove[];
   previousPositions: Map<string, { trackId: Track["id"]; startSec: number }>;
@@ -136,6 +139,7 @@ const pushMoveHistory = (
       from: input.previousPositions.get(move.clipId) ?? { trackId: move.trackId, startSec: move.startSec },
       to: { trackId: move.trackId, startSec: move.startSec },
     })),
+    basisTempoBpm: input.basisTempoBpm,
   }));
 };
 

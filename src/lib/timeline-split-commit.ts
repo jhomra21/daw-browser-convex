@@ -171,7 +171,7 @@ const buildSplitEntry = (input: SplitCommitInput, items: readonly BatchClipCreat
     })),
   ]
 
-  return { type: 'section-edit', projectId: input.projectId, data: { entries } }
+  return { type: 'section-edit', projectId: input.projectId, basisTempoBpm: input.basisTempoBpm, data: { entries } }
 }
 
 // One user command: every right half is created, the originals are shortened, and one history entry reverses all of it.

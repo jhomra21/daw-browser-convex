@@ -35,6 +35,7 @@ import { applyLocatorEntry } from './locator-entry'
 import { applyTempoEntry } from './tempo-entry'
 import type { ProjectTempoChange } from '~/lib/timeline-repository/types'
 import { applyNameEntry } from './name-entry'
+import { retempoForReplay } from './tempo-replay'
 import { applyMidiMappingEntry } from './midi-mapping-entry'
 import { applyTrackBounceCloudEntry, applyTrackFlattenCloudEntry, applyTrackFlattenEntry } from './track-flatten-entry'
 import { applyTrackFreezeEntry } from './track-freeze-entry'
@@ -74,7 +75,8 @@ export type Deps = {
   getHistoryEntries: () => HistoryEntry[]
   projectId: string
   userId: string
-  // The tempo the replayed entry's seconds were made at; cloud writes that accept a basis send it.
+  // The project tempo now. A stamped entry is converted to it before it replays; `basisTempoBpm` is then the tempo its seconds are at.
+  getBpm?: () => number
   basisTempoBpm?: number
   persistLocalMix: (projectId: string, trackId: Track['id'], patch: LocalMixPatch) => void
   isCurrentScope?: () => boolean
@@ -977,8 +979,9 @@ const entryOf = <Type extends HistoryEntry['type']>(type: Type): HistoryEntryDef
 
 async function execHistoryEntry(entry: HistoryEntry, deps: Deps, direction: HistoryDirection) {
   assert(entry.projectId === deps.projectId, `History entry room mismatch: expected ${deps.projectId}, received ${entry.projectId}`)
-  const scoped = entry.basisTempoBpm === undefined ? deps : { ...deps, basisTempoBpm: entry.basisTempoBpm }
-  await entryOf(entry.type).apply(entry, scoped, direction)
+  const bpm = retempoForReplay(entry, deps)
+
+  await entryOf(entry.type).apply(entry, bpm === undefined ? deps : { ...deps, basisTempoBpm: bpm }, direction)
 }
 
 export function execUndo(entry: HistoryEntry, deps: Deps) {

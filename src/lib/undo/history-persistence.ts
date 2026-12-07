@@ -28,7 +28,7 @@ import {
   synthAutomationKey,
   trackCreationIndex,
 } from "@daw-browser/shared";
-import { buildClipRemoveManyMutationInput } from "~/lib/clip-mutation-args";
+import { buildClipMoveManyMutationInput, buildClipRemoveManyMutationInput } from "~/lib/clip-mutation-args";
 import { persistClipAudioWarp, persistClipTiming, persistClipTimingAndAudioWarp } from "~/lib/clip-mutations";
 import { localEffectRowId, restoreLocalTrackEffectChain, setLocalEffect, setLocalEffectInstance } from "~/lib/local-effects";
 import { deleteLocalAutomationEnvelope, setLocalAutomationEnvelope } from "~/lib/local-automation";
@@ -954,7 +954,7 @@ export const persistHistoryClipColorOrThrow = async (
 };
 
 export const persistHistoryClipMovesOrThrow = async (
-  deps: Pick<Deps, "projectId" | "basisTempoBpm">,
+  deps: Deps,
   moves: ClipMove[],
   message: string,
 ) => {
@@ -966,10 +966,16 @@ export const persistHistoryClipMovesOrThrow = async (
     return;
   }
 
-  const result = await publishSharedTimelineOperation(deps.projectId, {
-    kind: "clips.moveMany",
-    payload: { moves, basisTempoBpm: deps.basisTempoBpm },
-  });
+  const result = await deps.convexClient.mutation(
+    deps.convexApi.clips.moveMany,
+    buildClipMoveManyMutationInput({
+      moves: moves.map((move) => ({
+        clipId: move.clipId,
+        startSec: move.startSec,
+        toTrackId: move.trackId,
+      })),
+    }),
+  );
 
-  assert(isAppliedSharedTimelineOperationResult(result), message);
+  assert(result?.status === "applied", message);
 };

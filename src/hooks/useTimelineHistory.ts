@@ -47,7 +47,7 @@ type UseTimelineHistoryOptions = {
   acceptance?: PlaybackAcceptanceObserver
   projectId: Accessor<string>
   userId: Accessor<string>
-  // The project tempo; a cloud entry is stamped with it when pushed.
+  // The project tempo: stamps a cloud entry no writer stamped, and is what replay converts a stamped entry to.
   bpm?: Accessor<number>
   getTracks: () => Track[]
   convexClient: typeof convexClient
@@ -248,8 +248,9 @@ export function useTimelineHistory(
     const scope = readCurrentScope()
 
     if (!scope || scope.projectId !== entry.projectId) return
-    const basisTempoBpm = isLocalId('project', scope.projectId) ? undefined : options.bpm?.()
-    getScopeContext(scope).manager.push(basisTempoBpm === undefined ? entry : { ...entry, basisTempoBpm: entry.basisTempoBpm ?? basisTempoBpm }, mergeKey, mergeWindowMs)
+    // A writer that sent a basis stamps its entry with it; the tempo now is only the fallback for the rest. A local project needs no stamp.
+    const basisTempoBpm = isLocalId('project', scope.projectId) ? undefined : entry.basisTempoBpm ?? options.bpm?.()
+    getScopeContext(scope).manager.push(basisTempoBpm === entry.basisTempoBpm ? entry : { ...entry, basisTempoBpm }, mergeKey, mergeWindowMs)
     flushPendingSharedOutboxHistoryUpdates()
   }
 
@@ -481,6 +482,7 @@ export function useTimelineHistory(
           projectId: scope.projectId,
           userId: scope.userId,
           persistLocalMix: options.persistLocalMix,
+          getBpm: options.bpm,
           isCurrentScope: () => readCurrentScopeKey() === scopeKey,
           replayInstanceEffectParams: options.replayInstanceEffectParams,
           reserveInstanceEffectEdit: options.reserveInstanceEffectEdit,

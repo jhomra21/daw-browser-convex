@@ -10,7 +10,7 @@ test('cloud clip move and resize persistence include the edit-time project tempo
   ])
 
   expect(drag).toContain('const basisTempoBpm = options.bpm()')
-  expect(dragPersistence).toContain('basisTempoBpm: input.basisTempoBpm')
+  expect(dragPersistence).toContain('moveCloudClip = async (move: ClipMove, basisTempoBpm: number)')
   expect(resize).toContain('const basisTempoBpm = options.bpm()')
   expect(clipMutations).toContain('basisTempoBpm: input.basisTempoBpm')
 })
@@ -19,6 +19,6 @@ test('cloud clip move and resize persistence include the edit-time project tempo
 test('a resize stamps its history entry with the tempo it wrote at', async () => {
   const resize = await readFile(new URL('./useClipResize.ts', import.meta.url), 'utf8')
 
-  expect(resize).toContain('options.historyPush({ ...buildClipTimingHistoryEntry({ projectId: rid, clip, from, to }), basisTempoBpm })')
+  expect(resize).toContain('buildClipTimingHistoryEntry({ projectId: rid, clip, from, to, basisTempoBpm })')
   expect(resize).not.toContain('basisTempoBpm: options.bpm()')
 })

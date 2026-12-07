@@ -586,12 +586,14 @@ export function buildClipsMoveHistoryEntry(input: {
     from: { trackId: Track['id']; startSec: number }
     to: { trackId: Track['id']; startSec: number }
   }>
+  basisTempoBpm?: number
 }): Extract<HistoryEntry, { type: 'clips-move' }> {
   const trackIndex = createTimelineTrackIndex(input.tracks)
 
   return {
     type: 'clips-move',
     projectId: input.projectId,
+    basisTempoBpm: input.basisTempoBpm,
     data: {
       moves: input.moves.map((move) => ({
         clipRef: getClipHistoryRef(trackIndex.clipById.get(move.clipId)),
@@ -613,10 +615,12 @@ export function buildClipTimingHistoryEntry(input: {
   clip: Track['clips'][number]
   from: Extract<HistoryEntry, { type: 'clip-timing' }>['data']['from']
   to: Extract<HistoryEntry, { type: 'clip-timing' }>['data']['to']
+  basisTempoBpm?: number
 }): Extract<HistoryEntry, { type: 'clip-timing' }> {
   return {
     type: 'clip-timing',
     projectId: input.projectId,
+    basisTempoBpm: input.basisTempoBpm,
     data: {
       clipRef: getClipHistoryRef(input.clip),
       from: input.from,

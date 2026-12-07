@@ -162,7 +162,13 @@ const replay = (entry: HistoryEntry, bpm: number | undefined) => {
 
 const basisOf = (value: JsonValue | undefined) => isJsonObject(value) ? value.basisTempoBpm : undefined
 const objectOf = (value: JsonValue | undefined) => isJsonObject(value) ? value : {}
-const itemsOf = (value: JsonValue | undefined, key: string) => { const items = objectOf(value)[key]; return Array.isArray(items) ? items : [] }
+
+const itemsOf = (value: JsonValue | undefined, key: string) => {
+  const items = objectOf(value)[key]
+
+  return Array.isArray(items) ? items : []
+}
+
 const startOf = (item: JsonValue | undefined) => isJsonObject(item) ? item.startSec : undefined
 
 test('a move undone and redone after the tempo changed 120 -> 90 projects and sends the seconds of the same beat', async () => {
@@ -270,7 +276,7 @@ test('an entry with no stamp, or a replay with no tempo source, keeps the master
 
   expect(startOf(itemsOf(seen.mutations[0]?.args, 'moves')[0])).toBe(4)
   expect(unstampedRun.recorded.moves).toEqual([{ clipId: 'clip-1', trackId: 'track-1', startSec: 4 }])
-  expect(basisOf(seen.mutations[1]?.args)).toBe(120)
+  expect(basisOf(seen.mutations[1]?.args)).toBeUndefined()
   expect(objectOf(seen.mutations[1]?.args).startSec).toBe(4)
 })
 
@@ -292,7 +298,11 @@ test('a drag move stamps its entry with the tempo it wrote at, not the tempo whe
     cleanupUnusedAddedTrack: noop,
     historyPush: (entry) => { pushed.push(entry) },
     moveLocalClips: async () => undefined,
-    moveCloudClip: async () => { bpm = 90; return true },
+    moveCloudClip: async () => {
+      bpm = 90
+
+      return true
+    },
     selection: { selectPrimaryClip: noop },
   })
 

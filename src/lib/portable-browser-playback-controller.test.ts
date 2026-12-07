@@ -1516,7 +1516,7 @@ test('a refresh whose pages stay pinned past its headroom reports a fault and st
       results,
       faulted: faults.length > 0,
       running: session.transports.at(-1)?.running,
-    }).toEqual({ results: ['started', 'started', 'started', 'unavailable', 'unavailable'], faulted: true, running: false })
+    }).toEqual({ results: ['started', 'started', 'started', 'unavailable', 'started'], faulted: true, running: false })
   } finally { controller.dispose() }
 })
 

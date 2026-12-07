@@ -195,7 +195,6 @@ export type PortablePlaybackState = {
   activeSourceSequence: number
   refreshPromise: Promise<PortableStartResult> | undefined
   transportIntent: number
-  failedRefreshEndFrame: number | undefined
   activeRevision: number | undefined
   activeGraph: AudioCoreGraphSnapshot | undefined
   activeSnapshot: LivePlaybackSnapshot | undefined
@@ -260,7 +259,6 @@ export const createPlaybackState = (): PortablePlaybackState => ({
   activeSourceSequence: 0,
   refreshPromise: undefined,
   transportIntent: 0,
-  failedRefreshEndFrame: undefined,
   activeRevision: undefined,
   activeGraph: undefined,
   activeSnapshot: undefined,

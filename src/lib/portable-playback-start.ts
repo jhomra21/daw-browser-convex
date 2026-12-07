@@ -332,7 +332,6 @@ const commitRuntime = (runtime: PreparedRuntime, runTransport: boolean) => {
     playback.activeSourceSequence = runtime.prepared.sources.length === 0
       ? 0
       : runtime.prepared.sources[runtime.prepared.sources.length - 1]?.sequence ?? 0
-    playback.failedRefreshEndFrame = undefined
   }
 
 const startAttempt = async (

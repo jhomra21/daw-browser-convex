@@ -63,16 +63,6 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     const currentFrame = playback.positionFrame
     const range = playback.activeScheduleRange
 
-    if (playback.failedRefreshEndFrame !== undefined && currentFrame >= playback.failedRefreshEndFrame) {
-      const session = playback.active
-      playback.playing = false
-      playback.failedRefreshEndFrame = undefined
-      playback.activeTransport = playback.activeTransport ? { ...playback.activeTransport, state: "paused" } : undefined
-      void session?.setTransport(playback.epoch, false, currentFrame).catch(() => undefined)
-      input.reportFault?.("Portable playback reached the end of its active schedule after refresh failed.")
-
-      return Promise.resolve("unavailable")
-    }
 
     // A window that dense notes or a ramp cut short is refilled once half of it has played.
     if (!range || range.endFrame - currentFrame > Math.min(Math.round(leadSec * context.sampleRate), Math.floor((range.endFrame - range.startFrame) / 2))) {
@@ -80,6 +70,20 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     }
 
     const previousSession = playback.active
+
+    // The fault callback ends the Timeline's tick, so no later refresh could stop the worklet: the fault does.
+    const stopWithFault = (message: string): PortableStartResult => {
+      if (playback.active === previousSession) {
+        playback.playing = false
+        playback.activeTransport = playback.activeTransport ? { ...playback.activeTransport, state: "paused" } : undefined
+        void previousSession?.setTransport(playback.epoch, false, playback.positionFrame).catch(() => undefined)
+      }
+
+      input.reportFault?.(message)
+
+      return "unavailable"
+    }
+
     const generation = playback.lifecycleGeneration
     const projectGeneration = input.getProjectGeneration?.() ?? 0
     const intent = playback.transportIntent
@@ -219,6 +223,9 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
             preparationId: source.preparation.id,
           })), ...paged.events],
         })
+
+        // The worklet rendered past the old end while the refresh worked: the extension would miss its first events.
+        if (currentFrame <= baselineEndFrame && playback.positionFrame > baselineEndFrame) throw new Error("Portable schedule refresh finished after the old window had ended.")
         await previousSession.installSchedule(prepared.schedule)
 
         if (
@@ -264,16 +271,11 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           }))
         }
 
-        playback.failedRefreshEndFrame = playback.activeScheduleRange?.endFrame
-        input.reportFault?.(error instanceof Error ? error.message : "Portable schedule refresh failed.")
 
-        return "unavailable"
+        return stopWithFault(error instanceof Error ? error.message : "Portable schedule refresh failed.")
       }
     })().catch((cause: unknown): PortableStartResult => {
-      playback.failedRefreshEndFrame = playback.activeScheduleRange?.endFrame
-      input.reportFault?.(cause instanceof Error ? cause.message : "Portable schedule refresh failed.")
-
-      return "unavailable"
+      return stopWithFault(cause instanceof Error ? cause.message : "Portable schedule refresh failed.")
     }).finally(() => {
       if (playback.startupAbortController === refreshAbortController) {
         playback.startupAbortController = undefined

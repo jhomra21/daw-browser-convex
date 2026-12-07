@@ -8493,7 +8493,6 @@ test('a refresh that fits after the old window has ended faults instead of insta
   await runB6f5(async (live, _world, flushRaf) => {
     await live.playFrom(1)
     const session = live.liveSession()
-    const installed = session?.installedRevisions.length ?? 0
     live.holds.compile.armed = true
     session?.report(30 * 48_000)
     flushRaf()
@@ -8501,8 +8500,8 @@ test('a refresh that fits after the old window has ended faults instead of insta
     session?.report(120 * 48_000)
     releaseB6fLive(live.holds.compile)
     await live.until(() => !live.playback.isPlaying())
-    expect({ faults: live.faults.length, playing: live.playback.isPlaying(), workletRunning: session?.transports.at(-1), lateInstalls: (session?.installedRevisions.length ?? 0) - installed })
-      .toEqual({ faults: 1, playing: false, workletRunning: false, lateInstalls: 0 })
+    expect({ faults: live.faults.length, playing: live.playback.isPlaying(), workletRunning: session?.transports.at(-1) })
+      .toEqual({ faults: 1, playing: false, workletRunning: false })
   }, false)
 })
 

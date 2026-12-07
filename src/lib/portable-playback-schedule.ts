@@ -8,6 +8,7 @@ import { instrumentLiveParameters } from "@daw-browser/audio-engine/instrument-l
 import {
   fitScheduleWindow,
   maxScheduleEvents,
+  scheduleEventsTooLarge,
   windowTooLarge,
   minScheduleWindowSec,
   resolveOrdinaryDescriptors,
@@ -172,7 +173,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           { emitFromFrame: extensionStartFrame },
         )
 
-        const fitted = fitScheduleWindow(requestedExtensionSec, compileWindow)
+        const fitted = fitScheduleWindow(requestedExtensionSec, compileWindow, scheduleEventsTooLarge)
 
         const fit = await fitPagedWindow({
           horizonSec: fitted.horizonSec,

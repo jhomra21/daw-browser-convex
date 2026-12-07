@@ -195,9 +195,11 @@ export const maxScheduleEvents = 256
 export const minScheduleWindowSec = 0.1
 
 // A window holding more sources or schedule events than the worklet takes: a shorter one holds fewer.
-export const windowTooLarge = (prepared: PreparedPortableSession) => prepared.supported
-  ? prepared.schedule.events.length > maxScheduleEvents
-  : prepared.reasons.includes(portableSourceCapacityReason)
+export const scheduleEventsTooLarge = (prepared: PreparedPortableSession) =>
+  prepared.supported && prepared.schedule.events.length > maxScheduleEvents
+
+export const windowTooLarge = (prepared: PreparedPortableSession) =>
+  scheduleEventsTooLarge(prepared) || (!prepared.supported && prepared.reasons.includes(portableSourceCapacityReason))
 
 /**
  * `compile` at `horizonSec`, halved until its sources and schedule fit the worklet's limits. A ramp costs an event every
@@ -207,11 +209,12 @@ export const windowTooLarge = (prepared: PreparedPortableSession) => prepared.su
 export const fitScheduleWindow = (
   horizonSec: number,
   compile: (horizonSec: number) => PreparedPortableSession,
+  isTooLarge: (prepared: PreparedPortableSession) => boolean = windowTooLarge,
 ) => {
   for (let window = horizonSec; ; window /= 2) {
     const prepared = compile(window)
 
-    if (!windowTooLarge(prepared)) return { prepared, horizonSec: window }
+    if (!isTooLarge(prepared)) return { prepared, horizonSec: window }
 
     if (window / 2 < minScheduleWindowSec) {
       if (!prepared.supported) return { prepared, horizonSec: window }

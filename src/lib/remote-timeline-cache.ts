@@ -263,7 +263,7 @@ export const createRemoteTimelineCacheEffect = <View extends CacheableTimelineVi
   type CacheInput = { projectId: string; data: Pick<View, keyof CacheableTimelineView> }
 
   let writing = false
-  let pending: CacheInput | undefined
+  const pending = new Map<string, CacheInput>()
 
   const write = async (input: CacheInput): Promise<void> => {
     try {
@@ -272,10 +272,11 @@ export const createRemoteTimelineCacheEffect = <View extends CacheableTimelineVi
       // Remote cache persistence must not interrupt the live timeline.
     }
 
-    if (pending) {
-      const next = pending
-      pending = undefined
-      void write(next)
+    const next = pending.entries().next()
+
+    if (!next.done) {
+      pending.delete(next.value[0])
+      void write(next.value[1])
     } else {
       writing = false
     }
@@ -301,7 +302,7 @@ export const createRemoteTimelineCacheEffect = <View extends CacheableTimelineVi
     (cached) => {
       if (!cached) return
 
-      if (writing) pending = cached
+      if (writing) pending.set(cached.projectId, cached)
       else {
         writing = true
         void write(cached)

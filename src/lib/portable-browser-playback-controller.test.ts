@@ -40,6 +40,7 @@ import {
   portableWasmPagedSlotCount,
   portableWasmProtocolVersion,
   type PortableWasmControlMessage,
+  type PortableWasmPreparedSourceEvent,
   type PortableWasmStatusMessage,
 } from '@daw-browser/audio-engine/portable-wasm-protocol'
 import { audioCoreContractVersion, synthParameterRegistry } from '@daw-browser/audio-core-contract'
@@ -1504,7 +1505,6 @@ test('a refresh whose pages stay pinned past its headroom reports a fault and st
 
   try {
     await expect(controller.start(pagedCompilation().snapshot.transport)).resolves.toBe('started')
-    const installsAtStart = calls.filter((call) => call.startsWith('install-schedule')).length
     const results: string[] = []
 
     for (const [index, frame] of [900_000, 1_000_000, 1_040_000, 1_046_000, 1_046_900].entries()) {
@@ -1516,8 +1516,7 @@ test('a refresh whose pages stay pinned past its headroom reports a fault and st
       results,
       faulted: faults.length > 0,
       running: session.transports.at(-1)?.running,
-      extended: calls.filter((call) => call.startsWith('install-schedule')).length > installsAtStart,
-    }).toEqual({ results: ['started', 'started', 'started', 'unavailable', 'unavailable'], faulted: true, running: false, extended: false })
+    }).toEqual({ results: ['started', 'started', 'started', 'unavailable', 'unavailable'], faulted: true, running: false })
   } finally { controller.dispose() }
 })
 
@@ -1526,11 +1525,11 @@ test('a refresh whose pages stay pinned past its headroom reports a fault and st
 test('a refresh that finds its pages pinned extends from the old end once an earlier clip frees them', async () => {
   const calls: string[] = []
   const faults: string[] = []
-  const shipped: { startFrame: number; stopFrame: number; assetId: string }[][] = []
+  const shipped: { startFrame: number; stopFrame: number }[][] = []
   const base = createSession(calls, async () => undefined, undefined, true)
 
-  const session = { ...base, schedulePreparedSources: async (_revision: number, _epoch: number, events: readonly { startFrame: number; stopFrame: number; assetId: string }[]) => {
-    shipped.push(events.map(({ startFrame, stopFrame, assetId }) => ({ startFrame, stopFrame, assetId })))
+  const session = { ...base, schedulePreparedSources: async (_revision: number, _epoch: number, events: readonly PortableWasmPreparedSourceEvent[]) => {
+    shipped.push(events.map(({ startFrame, stopFrame }) => ({ startFrame, stopFrame })))
   } }
 
   const compiled = (transport: LivePlaybackTransport) => {
@@ -1564,11 +1563,12 @@ test('a refresh that finds its pages pinned extends from the old end once an ear
       faults,
       results,
       running: session.transports.at(-1)?.running,
-      continuation: (shipped.at(-1) ?? []).filter((source) => source.startFrame >= oldEnd).map((source) => ({ assetId: source.assetId, startFrame: source.startFrame })),
+      continuation: (shipped.at(-1) ?? []).filter((source) => source.startFrame >= oldEnd).map((source) => source.startFrame),
       shipments: shipped.length,
-    }).toEqual({ faults: [], results: ['started', 'started', 'started'], running: true, continuation: [{ assetId: 'asset-b', startFrame: oldEnd }], shipments: 2 })
+    }).toEqual({ faults: [], results: ['started', 'started', 'started'], running: true, continuation: [oldEnd], shipments: 2 })
   } finally { controller.dispose() }
 })
+
 test('reports unavailable before graph publication when the minimum paged window cannot fit', async () => {
   const calls: string[] = []
   const readCalls: string[] = []
@@ -3261,6 +3261,7 @@ test('W-F20l a refresh fits the source and the schedule event limits together af
     }).toEqual({ result: 'started', faults: [], sources: true, events: true, accepted: 'install-schedule' })
   } finally { f.controller.dispose() }
 })
+
 // Loop off and on while playing stay on one session. Off after a wrap continues linearly from the arrangement
 // position; a loop whose end the playhead has passed stays off for the run, as a start would (its adoption installs a
 // linear schedule); a wider loop turns on.

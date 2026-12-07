@@ -635,7 +635,7 @@ type PreparedSource = Extract<PreparedPortableSession, { supported: true }>["sou
 
 // Shrinks a window a page at a time until its paged sources fit the session's page and preparation capacity. `refused`
 // is a window that does not compile; `no-fit` is one that fits at no size; `no-extension` is one that only fits ending at
-// or before `minEndFrame`, or that lacks pages the playing sources pin (`pagesMayFree`): the session may fit again once
+// or before `minEndFrame`, or that lacks pages the playing sources pin: the session may fit again once
 // they are free. A candidate the compile calls `too-large` holds more sources than the engine takes, so a shorter one is tried.
 export const fitPagedWindow = async <Candidate extends { sources: readonly PreparedSource[]; scheduleRange: { endFrame: number } }>(input: {
   horizonSec: number
@@ -647,7 +647,6 @@ export const fitPagedWindow = async <Candidate extends { sources: readonly Prepa
   maxSources?: number
   // A refresh keeps the sources it holds up to its old end: a window ending at or before it would list those frames again.
   minEndFrame?: number
-  pagesMayFree?: boolean
   prepare: (sources: readonly PreparedSource[]) => ReturnType<typeof preparePagedSources>
 }): Promise<{
   candidate: Candidate
@@ -677,7 +676,7 @@ export const fitPagedWindow = async <Candidate extends { sources: readonly Prepa
     }
   }
 
-  return short && input.pagesMayFree ? "no-extension" : "no-fit"
+  return short ? "no-extension" : "no-fit"
 }
 
 const scheduleSourcesInGlobalOrder = async (input: {

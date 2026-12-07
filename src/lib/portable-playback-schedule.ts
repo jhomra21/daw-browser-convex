@@ -172,12 +172,12 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           pageSec,
           maxSources: portableWasmMaxPendingEvents - baselineOrdinarySources.length - baselinePreparedSources.length,
           minEndFrame: extensionStartFrame,
-          pagesMayFree: baselinePreparations.length > 0,
           isNew: (source) => source.startFrame >= extensionStartFrame && !held.has(`${source.sourceNodeId}:${source.startFrame}`),
           compile: (candidateHorizonSec) => {
             const candidate = compileWindow(candidateHorizonSec)
 
-            if (!candidate.supported && candidate.reasons.includes(portableSourceCapacityReason)) return "too-large"
+            // A shorter window holds fewer sources and events: the worklet takes at most maxScheduleEvents of each.
+            if (candidate.supported ? candidate.schedule.events.length > maxScheduleEvents : candidate.reasons.includes(portableSourceCapacityReason)) return "too-large"
 
             return candidate.supported
               && candidate.graph.revision === playback.activeRevision
@@ -200,10 +200,11 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
 
         if (fit === "refused") return "unavailable"
 
-        // Nothing was installed: the next tick tries again, with the pages that have been released since.
-        if (fit === "no-extension") return "started"
+        // Nothing was installed: the next tick tries again, with the pages released since, until the old window is within
+        // the rollover margin and an extension could no longer land before it ends.
+        if (fit === "no-extension" && baselineEndFrame - currentFrame > adoptionSeamLeadFrames(context.sampleRate, playback.seamRoundTripsMs)) return "started"
 
-        if (fit === "no-fit") throw new Error("Portable schedule refresh could not fit the pinned page horizon.")
+        if (fit === "no-fit" || fit === "no-extension") throw new Error("Portable schedule refresh could not fit the pinned page horizon.")
         prepared = fit.candidate
         paged = fit.paged
         extensionSources = fit.sources

@@ -224,14 +224,15 @@ const lastAudibleSec = (wav: Awaited<ReturnType<typeof readFloat32Wav>>) => {
 
 // Informational: the stretch of a frozen track is not the live render at another tempo (the notes of a live track move with
 // the tempo, the frozen file is stretched), so the numbers are reported, not asserted. The tail must still ring on.
-test('reports the export of a track frozen at 120 BPM against the unfrozen export at 108 BPM', async () => {
-  const world = await createWorld()
-  let tracks = await world.refresh()
+// Both projects change tempo the way the app does: the clips are rewritten onto their beats, so the second chord's clip
+// is 2 beats long at 108 BPM, as it was at 120.
+const exportAtTempo = async (world: Awaited<ReturnType<typeof createWorld>>, bpm: number) => {
+  const tracks = await world.refresh()
 
   const harness = createFreezeRenderHarness({
     projectId: world.projectId,
     getTracks: () => tracks,
-    getBpm: () => 108,
+    getBpm: () => bpm,
     readAssetFile: async (assetKey) => {
       const result = await readLocalAssetBytes(world.projectId, assetKey)
 
@@ -239,14 +240,23 @@ test('reports the export of a track frozen at 120 BPM against the unfrozen expor
     },
   })
 
-  const live = await harness.exportProject(world.spool)
-  expect((await world.controller.freeze(world.keys.id)).type).toBe('frozen')
-  tracks = await world.refresh()
-  const frozen = await harness.exportProject(world.spool)
-  const parity = compareRenders(live, frozen)
-  const lastClipEndSec = 31
+  return { render: await harness.exportProject(world.spool), tracks }
+}
 
-  // The second chord's clip ends at 31 s on the timeline; its reverb rings past that while frozen, as it does live.
+test('reports the export of a track frozen at 120 BPM against the unfrozen export at 108 BPM', async () => {
+  const unfrozen = await createWorld()
+  await unfrozen.repository.setProjectTempo(108)
+  const { render: live } = await exportAtTempo(unfrozen, 108)
+
+  const world = await createWorld()
+  expect((await world.controller.freeze(world.keys.id)).type).toBe('frozen')
+  await world.repository.setProjectTempo(108)
+  const { render: frozen, tracks } = await exportAtTempo(world, 108)
+  const parity = compareRenders(live, frozen)
+  const lastClipEndSec = Math.max(...(tracks.find((track) => track.id === world.keys.id)?.clips ?? []).map((clip) => clip.startSec + clip.duration))
+
+  // The second chord's clip ends at 31 s * 120 / 108 on the timeline; its reverb rings past that while frozen, as it does live.
+  expect(lastClipEndSec).toBeCloseTo(31 * 120 / 108, 6)
   expect(lastAudibleSec(frozen)).toBeGreaterThan(lastClipEndSec + 0.5)
   report.set('parity-108-bpm', { project: 'Keys frozen at 120 BPM, exported at 108 BPM, against the unfrozen export at 108 BPM', lastAudibleSecLive: lastAudibleSec(live), lastAudibleSecFrozen: lastAudibleSec(frozen), lastClipEndSec, ...parity })
 }, 240_000)

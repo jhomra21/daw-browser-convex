@@ -1,7 +1,7 @@
 import { LIVE_SCHEDULE_HORIZON_SEC } from "@daw-browser/audio-engine/audio-engine"
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import type { PreparedPortableSession } from "@daw-browser/audio-engine/portable-session-compiler"
-import { portableWasmMaxPendingEvents, portableWasmPagedPageFrames } from "@daw-browser/audio-engine/portable-wasm-protocol"
+import { portableSourceCapacityReason, portableWasmMaxPendingEvents, portableWasmPagedPageFrames } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { effectiveLoopForStart, loopFramesForTransport, shiftLoopByFrames } from "@daw-browser/audio-engine/loop-frame-schedule"
 import type { LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import { instrumentLiveParameters } from "@daw-browser/audio-engine/instrument-live-state"
@@ -172,9 +172,12 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           pageSec,
           maxSources: portableWasmMaxPendingEvents - baselineOrdinarySources.length - baselinePreparedSources.length,
           minEndFrame: extensionStartFrame,
+          pagesMayFree: baselinePreparations.length > 0,
           isNew: (source) => source.startFrame >= extensionStartFrame && !held.has(`${source.sourceNodeId}:${source.startFrame}`),
           compile: (candidateHorizonSec) => {
             const candidate = compileWindow(candidateHorizonSec)
+
+            if (!candidate.supported && candidate.reasons.includes(portableSourceCapacityReason)) return "too-large"
 
             return candidate.supported
               && candidate.graph.revision === playback.activeRevision

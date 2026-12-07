@@ -635,17 +635,19 @@ type PreparedSource = Extract<PreparedPortableSession, { supported: true }>["sou
 
 // Shrinks a window a page at a time until its paged sources fit the session's page and preparation capacity. `refused`
 // is a window that does not compile; `no-fit` is one that fits at no size; `no-extension` is one that only fits ending at
-// or before `minEndFrame`, which the session may fit again once the pages its playing sources pin are free.
+// or before `minEndFrame`, or that lacks pages the playing sources pin (`pagesMayFree`): the session may fit again once
+// they are free. A candidate the compile calls `too-large` holds more sources than the engine takes, so a shorter one is tried.
 export const fitPagedWindow = async <Candidate extends { sources: readonly PreparedSource[]; scheduleRange: { endFrame: number } }>(input: {
   horizonSec: number
   pageSec: number
-  compile: (horizonSec: number) => Candidate | undefined
+  compile: (horizonSec: number) => Candidate | "too-large" | undefined
   // A refresh keeps the sources it holds and prepares the rest.
   isNew?: (source: PreparedSource) => boolean
   // The most new sources the engine's source table takes beside the ones a refresh holds.
   maxSources?: number
   // A refresh keeps the sources it holds up to its old end: a window ending at or before it would list those frames again.
   minEndFrame?: number
+  pagesMayFree?: boolean
   prepare: (sources: readonly PreparedSource[]) => ReturnType<typeof preparePagedSources>
 }): Promise<{
   candidate: Candidate
@@ -653,12 +655,14 @@ export const fitPagedWindow = async <Candidate extends { sources: readonly Prepa
   paged: Awaited<ReturnType<typeof preparePagedSources>>
 } | "refused" | "no-fit" | "no-extension"> => {
   const { isNew } = input
+  let short = false
 
   for (let horizonSec = input.horizonSec; horizonSec >= input.pageSec || horizonSec === input.horizonSec; horizonSec -= input.pageSec) {
     const candidate = input.compile(horizonSec)
 
     if (!candidate) return "refused"
 
+    if (candidate === "too-large") continue
 
     if (input.minEndFrame !== undefined && candidate.scheduleRange.endFrame <= input.minEndFrame) return "no-extension"
     const sources = isNew ? candidate.sources.filter(isNew) : candidate.sources
@@ -669,10 +673,11 @@ export const fitPagedWindow = async <Candidate extends { sources: readonly Prepa
       return { candidate, sources, paged: await input.prepare(sources) }
     } catch (error) {
       if (!(error instanceof Error) || !error.message.includes("requires ")) throw error
+      short = true
     }
   }
 
-  return "no-fit"
+  return short && input.pagesMayFree ? "no-extension" : "no-fit"
 }
 
 const scheduleSourcesInGlobalOrder = async (input: {

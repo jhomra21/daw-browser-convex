@@ -8,17 +8,21 @@ const measurementSchema = z.object({
   seconds: z.array(z.object({ loudest: z.number(), silentBlocks: z.number() })),
 })
 
-const ARTIFACT = new URL('../../../acceptance-reports/portable-long-clip-refresh/long-clip-45s.json', import.meta.url)
+const artifact = (name: string) => new URL(`../../../acceptance-reports/portable-long-clip-refresh/${name}.json`, import.meta.url)
 
 // Playback runs in real time: the 30 s window ends 30 s in, the refresh extends it at 25 s, and the rest of the 45 s clip is
 // measured up to the 38th second.
 const MEASURED_SECONDS = 38
 
-test('a 45 s audio clip keeps sounding, without a gap or doubling, past the first 30 s schedule window of portable playback', async () => {
+// The 44.1 kHz asset on the 48 kHz session reads at a fractional ratio, so its continuation after the cut has a fractional cursor.
+test.each([
+  { rate: 48_000, runtime: './portable-long-clip-refresh.browser-runtime.tsx', name: 'long-clip-45s' },
+  { rate: 44_100, runtime: './portable-long-clip-refresh-44100.browser-runtime.tsx', name: 'long-clip-45s-44100' },
+])('a 45 s audio clip at $rate Hz keeps sounding, without a gap or doubling, past the first 30 s schedule window of portable playback', async ({ rate, runtime, name }) => {
   const outcome: Record<string, boolean> = {}
   let measurement: z.infer<typeof measurementSchema> | undefined
 
-  await runBrowserFixture(new URL('./portable-long-clip-refresh.browser-runtime.tsx', import.meta.url), {
+  await runBrowserFixture(new URL(runtime, import.meta.url), {
     styled: true,
     served: true,
     viewport: { width: 1400, height: 1000 },
@@ -45,8 +49,8 @@ test('a 45 s audio clip keeps sounding, without a gap or doubling, past the firs
   })
 
   if (measurement) {
-    await mkdir(new URL('./', ARTIFACT), { recursive: true })
-    await writeFile(ARTIFACT, JSON.stringify({ change: 'a 45 s sine clip played from 0 through the Timeline on the portable browser backend, output measured per 128-frame block', measuredSeconds: MEASURED_SECONDS, results: outcome, measurement }, null, 2) + '\n')
+    await mkdir(new URL('./', artifact(name)), { recursive: true })
+    await writeFile(artifact(name), JSON.stringify({ change: `a 45 s ${rate} Hz sine clip played from 0 through the Timeline on the portable browser backend, output measured per 128-frame block`, measuredSeconds: MEASURED_SECONDS, results: outcome, measurement }, null, 2) + '\n')
   }
 
   expect(Object.entries(outcome).filter(([, ok]) => !ok).map(([name]) => name)).toEqual([])

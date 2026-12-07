@@ -1,0 +1,172 @@
+{
+  "change": "a 45 s 44100 Hz sine clip played from 0 through the Timeline on the portable browser backend, output measured per 128-frame block",
+  "measuredSeconds": 38,
+  "results": {
+    "the-clip-is-audible": true,
+    "the-measured-span-is-complete": true,
+    "no-silent-block-from-the-second-second-to-the-end": true,
+    "the-clip-sounds-past-the-first-window-end": true,
+    "no-second-doubles-the-clip": true
+  },
+  "measurement": {
+    "firstAudibleSec": 0.992,
+    "seconds": [
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      },
+      {
+        "loudest": 0.2399948090314865,
+        "silentBlocks": 0
+      }
+    ]
+  }
+}

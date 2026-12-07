@@ -252,19 +252,21 @@ const emitterFor = (input: PortableClipProject) => {
 
   if (!range) return <T extends AudioCoreSampleSourceEventDto>(event: T): T | undefined => event
   const preparedAssets = [...(input.preparedStretchAssets?.values() ?? [])].map((prepared) => prepared.asset)
-  const assetRates = new Map([...input.assets.values(), ...preparedAssets].map((asset) => [asset.assetId, asset.sampleRateHz]))
+  const assetById = new Map([...input.assets.values(), ...preparedAssets].map((asset) => [asset.assetId, asset]))
 
   return <T extends AudioCoreSampleSourceEventDto>(event: T): T | undefined => {
     if (event.startFrame >= range.start && event.startFrame < range.end) return event
 
     if (event.startFrame >= range.start || event.stopFrame <= range.start) return undefined
-    const rate = (assetRates.get(event.assetId) ?? input.sampleRateHz) / input.sampleRateHz
+    const asset = assetById.get(event.assetId)
+    const rate = (asset?.sampleRateHz ?? input.sampleRateHz) / input.sampleRateHz
     const elapsedFrames = range.start - event.startFrame
     const sourceOffsetDelta = Math.min(event.sourceFrameCount, Math.max(0, elapsedFrames * rate))
     const sourcePosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + sourceOffsetDelta
     const { frame: sourceOffsetFrame, fraction: sourceOffsetFraction } = sourceCursorAt(sourcePosition)
     const sourceEndPosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + event.sourceFrameCount
-    const sourceFrameCount = Math.ceil(sourceEndPosition - sourceOffsetFrame - sourceOffsetFraction)
+    // The rounded count of a mixed-rate event can end a frame past the asset once its cursor has a fraction.
+    const sourceFrameCount = Math.min(Math.ceil(sourceEndPosition - sourceOffsetFrame - sourceOffsetFraction), (asset?.frameCount ?? Infinity) - sourceOffsetFrame)
 
     return sourceFrameCount > 0 ? { ...event, startFrame: range.start, sourceOffsetFrame, sourceOffsetFraction, sourceFrameCount } : undefined
   }

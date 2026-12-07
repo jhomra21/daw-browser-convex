@@ -1502,6 +1502,7 @@ test('a refresh that finds its pages still pinned waits for the next tick and ex
   try {
     await expect(controller.start(pagedCompilation().snapshot.transport)).resolves.toBe('started')
     const installsAtStart = calls.filter((call) => call.startsWith('install-schedule')).length
+    const stopsAtStart = session.transports.filter((transport) => !transport.running).length
     const results: string[] = []
 
     for (const [index, frame] of [900_000, 1_000_000, 1_040_000, 1_046_000, 1_046_700, 1_046_780, 1_046_900, 1_100_000].entries()) {
@@ -1512,9 +1513,9 @@ test('a refresh that finds its pages still pinned waits for the next tick and ex
     expect({
       faults,
       results,
-      stopped: calls.includes('stop-transport'),
+      stops: session.transports.filter((transport) => !transport.running).length - stopsAtStart,
       extended: calls.filter((call) => call.startsWith('install-schedule')).length > installsAtStart,
-    }).toEqual({ faults: [], results: results.map(() => 'started'), stopped: false, extended: true })
+    }).toEqual({ faults: [], results: results.map(() => 'started'), stops: 0, extended: true })
   } finally { controller.dispose() }
 })
 

@@ -28,6 +28,7 @@ import {
   portableWasmMaxGraphEdges,
   portableWasmMaxGraphNodes,
   portableWasmMaxPendingEvents,
+  portableSourceCapacityReason,
   portableWasmProtocolVersion,
   parsePortableWasmControlMessage,
 } from './portable-wasm-protocol'
@@ -888,7 +889,7 @@ const prepareSources = (
   }
 
   if (sources.length > portableWasmMaxPendingEvents) {
-    reasons.push(`Portable source schedule exceeds the ${portableWasmMaxPendingEvents}-event capacity.`)
+    reasons.push(portableSourceCapacityReason)
   }
 
   return reasons.length > 0 ? { reasons } : { sources, reasons: [] }

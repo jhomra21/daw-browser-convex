@@ -1,5 +1,5 @@
 {
-  "change": "a 45 s sine clip played from 0 through the Timeline on the portable browser backend, output measured per 128-frame block",
+  "change": "a 45 s 48000 Hz sine clip played from 0 through the Timeline on the portable browser backend, output measured per 128-frame block",
   "measuredSeconds": 38,
   "results": {
     "the-clip-is-audible": true,
@@ -9,7 +9,7 @@
     "no-second-doubles-the-clip": true
   },
   "measurement": {
-    "firstAudibleSec": 0.8426666666666667,
+    "firstAudibleSec": 0.005333333333333333,
     "seconds": [
       {
         "loudest": 0.23999755084514618,

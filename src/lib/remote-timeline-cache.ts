@@ -142,7 +142,7 @@ const timelineCacheSignature = (input: {
 
 const cacheRemoteTimelineSnapshotUnlocked = async (
   projectId: string,
-  data: FullTimelineView,
+  data: Pick<FullTimelineView, keyof CacheableTimelineView>,
 ): Promise<void> => {
   const timestamp = now()
   const tracks = data.tracks.map((track, index) => toTrackRow(track, index, timestamp))
@@ -242,7 +242,7 @@ const cacheRemoteTimelineSnapshotUnlocked = async (
 
 export const cacheRemoteTimelineSnapshot = (
   projectId: string,
-  data: FullTimelineView,
+  data: Pick<FullTimelineView, keyof CacheableTimelineView>,
 ): Promise<void> => withLocalProjectAssetLock(
   projectId,
   () => cacheRemoteTimelineSnapshotUnlocked(projectId, data),
@@ -258,25 +258,54 @@ type CacheableTimelineView = {
 export const createRemoteTimelineCacheEffect = <View extends CacheableTimelineView>(options: {
   projectId: Accessor<string>
   data: Accessor<View | undefined>
-  cache: (projectId: string, data: View) => void | Promise<void>
-}) => createEffect(
-  () => {
-    const projectId = options.projectId()
-    const data = options.data()
+  cache: (projectId: string, data: Pick<View, keyof CacheableTimelineView>) => void | Promise<void>
+}) => {
+  type CacheInput = { projectId: string; data: Pick<View, keyof CacheableTimelineView> }
 
-    if (!projectId || isLocalId('project', projectId) || !data) return undefined
+  let writing = false
+  let pending: CacheInput | undefined
 
-    deep(data.tracks)
-    deep(data.clips)
-    deep(data.sidechainRoutes)
-    deep(data.mixerSettings)
+  const write = async (input: CacheInput): Promise<void> => {
+    try {
+      await options.cache(input.projectId, input.data)
+    } catch {
+      // Remote cache persistence must not interrupt the live timeline.
+    }
 
-    return { projectId, data }
-  },
-  (cached) => {
-    if (!cached) return
-    const { projectId, data } = cached
+    if (pending) {
+      const next = pending
+      pending = undefined
+      void write(next)
+    } else {
+      writing = false
+    }
+  }
 
-    void Promise.resolve(options.cache(projectId, data)).catch(() => undefined)
-  },
-)
+  return createEffect(
+    () => {
+      const projectId = options.projectId()
+      const data = options.data()
+
+      if (!projectId || isLocalId('project', projectId) || !data) return undefined
+
+      return {
+        projectId,
+        data: {
+          tracks: deep(data.tracks),
+          clips: deep(data.clips),
+          sidechainRoutes: deep(data.sidechainRoutes),
+          mixerSettings: deep(data.mixerSettings),
+        },
+      }
+    },
+    (cached) => {
+      if (!cached) return
+
+      if (writing) pending = cached
+      else {
+        writing = true
+        void write(cached)
+      }
+    },
+  )
+}

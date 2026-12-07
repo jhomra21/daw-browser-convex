@@ -4,7 +4,7 @@ import { createFlushedRoot as createRoot, flushChain } from '~/test-support/crea
 import { withLocalProjectAssetLock } from './local-project-asset-lock'
 import { createRemoteTimelineCacheEffect } from './remote-timeline-cache'
 
-test('remote timeline cache follows in-place server row rewrites', () => {
+test('remote timeline cache follows in-place server row rewrites', async () => {
   const [data, setData] = createStore({
     tracks: [{ id: 'track-1', name: 'Original' }],
     clips: [],
@@ -36,6 +36,7 @@ test('remote timeline cache follows in-place server row rewrites', () => {
       mixerSettings: { masterVolume: 1 },
     }))
     flushChain()
+    await Promise.resolve()
     expect(writes).toEqual(['Original', 'Moved by collaborator'])
   } finally {
     dispose()
@@ -49,6 +50,7 @@ test('remote timeline cache snapshots its input before an async write and projec
     sidechainRoutes: [],
     mixerSettings: { masterVolume: 1 },
   })
+
   const [projectId, setProjectId] = createSignal('cloud-project')
   let releaseWrite = () => {}
   const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve })
@@ -99,14 +101,17 @@ test('remote timeline cache coalesces writes to the latest pending snapshot', as
     sidechainRoutes: [],
     mixerSettings: { masterVolume: 1 },
   })
+
   let releaseLock = () => {}
   let beginLock = () => {}
   const lockStarted = new Promise<void>((resolve) => { beginLock = resolve })
   const lockGate = new Promise<void>((resolve) => { releaseLock = resolve })
+
   const lock = withLocalProjectAssetLock('cloud-project', async () => {
     beginLock()
     await lockGate
   })
+
   const writes: string[] = []
   let finishWrites = () => {}
   const twoWritesFinished = new Promise<void>((resolve) => { finishWrites = resolve })
@@ -120,6 +125,7 @@ test('remote timeline cache coalesces writes to the latest pending snapshot', as
       data: () => data,
       cache: (projectId, snapshot) => withLocalProjectAssetLock(projectId, async () => {
         writes.push(snapshot.tracks[0]?.name ?? '')
+
         if (writes.length === 2) finishWrites()
       }),
     })
@@ -135,6 +141,7 @@ test('remote timeline cache coalesces writes to the latest pending snapshot', as
       }))
       flushChain()
     }
+
     expect(writes).toEqual([])
     releaseLock()
     await lock

@@ -23,7 +23,7 @@ import { audioWarpValidator, clipFadesValidator, midiValidator } from './validat
 import { recoveryRetention } from './retention'
 import { normalizeClipFades, type ClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { retempoClip, retempoSeconds } from '@daw-browser/timeline-core/retempo'
-import { secondsAtProjectTempo, tempoToConvertTo } from './tempoBasis'
+import { projectTempoBpm, restoredTimingAtProjectTempo, secondsAtProjectTempo, tempoToConvertTo } from './tempoBasis'
 import { hashCanonicalJsonSyncV1, hashMidiClipSyncV1 } from '@daw-browser/control'
 import { consolidateOverlaps, consolidateRefusals } from '@daw-browser/timeline-core/consolidate-midi'
 import { assignClipWindow, frozenWindowForNewClip, frozenWindowOfClip, guardFrozenClipEdit, guardFrozenClipMove, readActiveTrackFreeze, type FrozenWindowSource } from './trackFreezeGuards'
@@ -766,12 +766,10 @@ export const deleteClipRow = async (
   const track = await ctx.db.get(clip.trackId)
   await guardFrozenClipEdit(ctx, clip.trackId, { kind: 'clip-delete' })
 
-  const recoveryPayload = clipDeletionRecoveryPayload(
-    clip,
-    ownership,
-    track?.projectId === input.projectId ? track.historyRef : undefined,
-    await frozenWindowOfClip(ctx, clip),
-  )
+  const recoveryPayload = {
+    ...clipDeletionRecoveryPayload(clip, ownership, track?.projectId === input.projectId ? track.historyRef : undefined, await frozenWindowOfClip(ctx, clip)),
+    tempoBpm: await projectTempoBpm(ctx, clip.projectId),
+  }
 
   const recoveryId = input.recovery
     ? await ctx.db.insert('clipDeletionRecoveries', {
@@ -1996,6 +1994,7 @@ export const restoreDeletedForUser = async (ctx: MutationCtx, userId: string, re
       : isJsonString(clip.sampleUrl) ? { sampleUrl: clip.sampleUrl } : {}),
     midi: clip.midi === undefined ? undefined : normalizeLegacyMidiClip(clip.midi),
     midiOffsetBeats: clip.midiOffsetBeats,
+    ...await restoredTimingAtProjectTempo(ctx, clip, payload.tempoBpm),
   }, ownership.ownerUserId, { windowId: isJsonString(clip.freezeWindowId) ? clip.freezeWindowId : undefined })
 
   await pruneClipDeletionRecoveryReceipts(ctx, {

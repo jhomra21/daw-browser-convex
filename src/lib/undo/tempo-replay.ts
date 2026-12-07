@@ -1,10 +1,11 @@
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
+import type { ProjectLocator } from '@daw-browser/shared'
 import { retempoAutomationPoints, retempoClip, retempoSeconds } from '@daw-browser/timeline-core/retempo'
 import { createTimelineTrackIndex } from '@daw-browser/timeline-core/track-index'
 import type { Clip } from '@daw-browser/timeline-core/types'
 import { buildHistoryRefIndex, resolveClipId } from './refs'
 import type { Deps } from './exec'
-import type { ClipTiming, HistoryEntry } from './types'
+import type { ClipSnapshot, ClipTiming, HistoryEntry } from './types'
 
 type ClipKind = Pick<Clip, 'midi' | 'audioWarp'>
 
@@ -16,6 +17,13 @@ const timingAt = (timing: ClipTiming, kind: ClipKind | undefined, fromBpm: numbe
   ...timing,
   ...retempoClip({ ...timing, fades: undefined, midi: kind?.midi, audioWarp: timing.audioWarp ?? kind?.audioWarp }, fromBpm, toBpm),
 })
+
+// A snapshot's pad sits under `timing`. Fades are left out for the reason given at timingAt.
+const snapshotAt = <Snapshot extends Pick<ClipSnapshot, 'startSec' | 'duration' | 'midi' | 'audioWarp' | 'timing'>>(clip: Snapshot, fromBpm: number, toBpm: number): Snapshot => {
+  const patch = retempoClip({ ...clip, fades: undefined, leftPadSec: clip.timing?.leftPadSec }, fromBpm, toBpm)
+
+  return { ...clip, startSec: patch.startSec, duration: patch.duration, timing: clip.timing && { ...clip.timing, leftPadSec: patch.leftPadSec } }
+}
 
 // A fade is clamped to the clip it is written to, at the write, so history still holds the fade the clip had.
 export const clampFades = (timing: ClipTiming): ClipTiming => (
@@ -78,13 +86,20 @@ const retempoHistoryEntry = (entry: HistoryEntry, toBpm: number, kindOf: ClipKin
       break
     }
 
-    case 'clip-create': {
-      const { clip } = entry.data
-      const patch = retempoClip({ ...clip, fades: undefined, leftPadSec: clip.timing?.leftPadSec }, fromBpm, toBpm)
-      clip.startSec = patch.startSec
-      clip.duration = patch.duration
+    case 'clip-create':
+      entry.data.clip = snapshotAt(entry.data.clip, fromBpm, toBpm)
+      break
 
-      if (clip.timing) clip.timing = { ...clip.timing, leftPadSec: patch.leftPadSec }
+    // A cloud clip comes back from its deletion record, which the server converts from the tempo it was deleted at.
+    // This is the same conversion for the clip the timeline shows until that snapshot arrives.
+    case 'clip-delete':
+      entry.data.items = entry.data.items.map((item) => ({ ...item, clip: snapshotAt(item.clip, fromBpm, toBpm) }))
+      break
+
+    case 'locator-change': {
+      const at = (locator: ProjectLocator | null) => locator && { ...locator, timeSec: retempoSeconds(locator.timeSec, fromBpm, toBpm) }
+      entry.data.before = at(entry.data.before)
+      entry.data.after = at(entry.data.after)
       break
     }
 

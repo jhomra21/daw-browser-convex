@@ -1481,6 +1481,43 @@ test('fits metadata-only ordinary startup pages and refreshes from the bounded h
   controller.dispose()
 })
 
+// Two clips from 0 fill every page slot at startup, so until their held events stop at the window end no extension fits.
+// Each tick up to the seam finds the pages still pinned and tries again; past the seam the pages are free and the
+// extension installs. Playback is never stopped, and nothing is reported as a fault, while the shortage lasts.
+test('a refresh that finds its pages still pinned waits for the next tick and extends once they are free', async () => {
+  const calls: string[] = []
+  const faults: string[] = []
+  const session = createSession(calls, async () => undefined, undefined, true)
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async (transport) => pagedCompilation(transport),
+    getAudioContext: () => context,
+    scheduleHorizonSec: 30,
+    resolveSource: async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', []),
+    backend: { createPlaybackSession: async () => session },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  try {
+    await expect(controller.start(pagedCompilation().snapshot.transport)).resolves.toBe('started')
+    const installsAtStart = calls.filter((call) => call.startsWith('install-schedule')).length
+    const results: string[] = []
+
+    for (const [index, frame] of [900_000, 1_000_000, 1_040_000, 1_046_000, 1_046_700, 1_046_780, 1_046_900, 1_100_000].entries()) {
+      session.emitPosition(frame, index + 1)
+      results.push(await controller.refreshSchedule())
+    }
+
+    expect({
+      faults,
+      results,
+      stopped: calls.includes('stop-transport'),
+      extended: calls.filter((call) => call.startsWith('install-schedule')).length > installsAtStart,
+    }).toEqual({ faults: [], results: results.map(() => 'started'), stopped: false, extended: true })
+  } finally { controller.dispose() }
+})
+
 test('reports unavailable before graph publication when the minimum paged window cannot fit', async () => {
   const calls: string[] = []
   const readCalls: string[] = []
@@ -2870,7 +2907,7 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
   const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
@@ -2890,7 +2927,9 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
     const audio: RuntimeTrack[] = state.audioStartSec === undefined ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: [{
       id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: initial.audioSec ?? 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec),
-      ...(state.warped && { audioWarp: c9Stretch }) }] }]
+      ...(state.warped && { audioWarp: c9Stretch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
+      id: `short-${index}`, name: 'Short', color: '#fff', startSec: 30.01 + index * 0.05, duration: 0.04, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
+    }))] }]
 
     const tracks = [midi, ...audio]
     const assets = audio.length ? [{ assetId: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec) }] : []
@@ -3130,6 +3169,22 @@ test('W-F20j a loop refresh keeps one loop period when the raw frames run ahead 
 
     expect({ faults: f.faults, periods: [...new Set(starts.slice(1).map((frame, index) => frame - (starts[index] ?? 0)))] })
       .toEqual({ faults: [], periods: [25_000] })
+  } finally { f.controller.dispose() }
+})
+
+// 257 clips 50 ms apart from 30.01 s are more sources than the engine takes at once, so the refresh at the 30 s window end
+// lists as many as fit and the next refresh the rest.
+test('W-F20k a refresh whose window holds more sources than the engine takes extends with the ones that fit', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, shortClips: 257, clipSec: 60, notes: [] })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    const result = await f.controller.refreshSchedule()
+    const table = f.scheduledSources.at(-1) ?? []
+
+    expect({ result, faults: f.faults, firstStart: Math.min(...table.filter((source) => source.startFrame > 1_440_000).map((source) => source.startFrame)), fits: table.length > 0 && table.length <= portableWasmMaxPendingEvents })
+      .toEqual({ result: 'started', faults: [], firstStart: 1_440_480, fits: true })
   } finally { f.controller.dispose() }
 })
 

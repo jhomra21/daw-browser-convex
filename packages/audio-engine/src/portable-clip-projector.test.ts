@@ -437,6 +437,24 @@ test('reports unsupported project features without producing a partial schedule'
   })
 })
 
+// A 45 s clip of a 44.1 kHz asset (1_984_500 frames) refreshed at raw 1_201_536 and cut at 1_440_000: the cursor reaches
+// asset frame 1_323_000, so the continuation may read the 661_500 frames the asset has left and no more.
+test('a continuation of a mixed-rate event stays within the asset', () => {
+  const projection = projectPortableClipEvents({
+    tracks: [{ id: 'track-1', name: 'track-1', volume: 1, clips: [clip({ startSec: 0, duration: 45, bufferOffsetSec: 0, fades: undefined })] }],
+    assets: new Map([['source-1', { ...asset, frameCount: 1_984_500, sampleRateHz: 44_100 }]]),
+    bpm: 120,
+    sampleRateHz: 48_000,
+    rangeStartSec: 1_201_536 / 48_000,
+    rangeEndSec: 60,
+    emitStartFrame: { start: 1_440_000, end: Infinity },
+    epoch: 1,
+    firstSequence: 1,
+  })
+
+  expect(projection.supported && projection.events.map((event) => event.sourceOffsetFrame + event.sourceFrameCount)).toEqual([1_984_500])
+})
+
 // The renderer reads asset frames at asset rate / session rate per output frame, so a continuation's cursor at the cut is
 // the elapsed output frames times that ratio, not a share of the rounded source frame count: 80_000 output frames of a
 // 44.1 kHz asset on a 48 kHz session are exactly 73_500 asset frames.

@@ -838,6 +838,30 @@ test('keeps rolling source windows supported when older clips are out of range',
   })
 })
 
+// After a loop wrap the schedule's origin is a raw frame ahead of its timeline frame (here 0.5 s at raw 72_000, so the raw
+// loop is 1..2 s). Sources are placed in raw frames, fades included, and keep the asset's own cursor.
+test('places loop-sliced sources and their fades in the raw frames of an origin ahead of its timeline frame', () => {
+  const base = sourceSessionInput([{
+    ...sourceTrack(),
+    clips: [{ ...sourceTrack().clips[0]!, startSec: 0, fades: { fadeInSec: 0.25, fadeOutSec: 0.25, fadeInCurve: 0, fadeOutCurve: 0 } }],
+  }])
+
+  const result = compilePreparedPortableSession({
+    ...base,
+    schedule: { ...base.schedule, timeOrigin: { timelineSec: 0.5, frame: 72_000 } },
+    sourceRangeEndSec: 2.5,
+    loop: { loopEnabled: true, loopStartSec: 1, loopEndSec: 2 },
+  })
+
+  expect(result).toMatchObject({ supported: true })
+
+  if (!result.supported) throw new Error(result.reasons.join('\n'))
+  expect(result.sources.slice(0, 2)).toMatchObject([
+    { startFrame: 72_000, stopFrame: 96_000, sourceOffsetFrame: 24_000, fadeInStartFrame: 48_000, fadeInEndFrame: 60_000, fadeOutStartFrame: 84_000, fadeOutEndFrame: 96_000 },
+    { startFrame: 96_000, stopFrame: 144_000, sourceOffsetFrame: 0, fadeInStartFrame: 96_000, fadeInEndFrame: 108_000, fadeOutStartFrame: 132_000, fadeOutEndFrame: 144_000 },
+  ])
+})
+
 test('atomically assembles a deterministic fixture-proven portable live session', () => {
   const input = portableSessionInput()
   const prepared = compilePreparedPortableSession(input)

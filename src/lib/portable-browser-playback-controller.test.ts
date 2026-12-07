@@ -3029,6 +3029,33 @@ test('W-F20d a loop edit with an audio clip present is adopted with the sources 
   } finally { f.controller.dispose() }
 })
 
+// Raw frames run on through a loop, so after a wrap a schedule's raw origin is ahead of the arrangement position. The
+// audio sources a schedule carries are placed in raw frames too and read their PCM from the clip's start, not from the
+// raw frame: the 1 s clip of a 1 s loop restarts at raw 96000 after the seam, reading from 0.
+test('W-F20f an edit after a wrap adopts audio clip sources placed in raw frames and the next refresh keeps them there', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, clipSec: 40, loop: { loopEnabled: true, loopStartSec: 0, loopEndSec: 1 } })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(72_000, 1, 1)
+    f.state.notes = [w8Note('note', 0), w8Note('added', 1)]
+    const result = await f.adopt(f.transport)
+    const ordinary = f.publishes.at(-1)?.options?.sources?.ordinary ?? []
+
+    // The clip spans the seam (raw 75856, arrangement 27856) and restarts from its first frame with the loop at raw 96000.
+    expect({ result, faults: f.faults, sources: ordinary.slice(0, 2).map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame, fadeInStart: source.fadeInStartFrame })) })
+      .toEqual({ result: 'adopted', faults: [], sources: [
+        { start: 75_856, stop: 96_000, offset: 27_856, fadeInStart: 48_000 },
+        { start: 96_000, stop: 144_000, offset: 0, fadeInStart: 96_000 },
+      ] })
+    const windowEnd = ordinary.at(-1)?.stopFrame ?? 0
+    f.position(windowEnd - 1_000, 1, 2)
+    expect(await f.controller.refreshSchedule()).toBe('started')
+    expect({ faults: f.faults, extension: f.scheduledSources.at(-1)?.filter((source) => source.startFrame >= windowEnd).slice(0, 2).map((source) => source.startFrame) })
+      .toEqual({ faults: [], extension: [windowEnd, windowEnd + 48_000] })
+  } finally { f.controller.dispose() }
+})
+
 // Loop off and on while playing stay on one session. Off after a wrap continues linearly from the arrangement
 // position; a loop whose end the playhead has passed stays off for the run, as a start would (its adoption installs a
 // linear schedule); a wider loop turns on.

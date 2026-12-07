@@ -7899,7 +7899,7 @@ type B6f5Session = { createdSeq: number; closed: boolean; graph: AudioCoreGraphS
 
 // `refusals`: the next adopting publishes the worklet rejects, a mechanism failure the controller retries.
 type B6f5World = { seq: number; refusals: number; installFailures: number; sessions: B6f5Session[]; transportHold: B6fLiveHold
-  pauseHold: B6fLiveHold; onNode?: () => void }
+  pauseHold: B6fLiveHold; installHold: B6fLiveHold; onNode?: () => void }
 
 type B6f5Kind = 'mixer' | 'master' | 'automation' | 'structural' | 'proc-live' | 'proc-nonlive' | 'synth-live' | 'synth-nonlive' | 'sampled'
 
@@ -7984,13 +7984,17 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
   // Called synchronously wherever the hook reads the desired tracks, the follow at the end of a rebuild included.
   let onTracksRead: (() => void) | undefined
 
+  let settleTake: (() => Promise<void>) | undefined
+
   const playback = useTimelinePlayback(engine, { getTracks: () => { onTracksRead?.();
 
  return tracks() }, bpm, loopEnabled: () => loop().enabled,
     loopStartSec: () => loop().start, loopEndSec: () => loop().end }, {
     enabled: () => nativeEnabled, projectId, projectGeneration: generation, compileSnapshot, playbackInputs,
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
-  }, { projectGeneration: generation, compileSnapshot, reportFault: (message) => faults.push(message) })
+  }, { projectGeneration: generation, compileSnapshot, reportFault: (message) => faults.push(message),
+    // The Timeline's recording transport: a take is finalized before the playback pauses.
+    pauseTransport: async () => { await settleTake?.(); await playback.handlePause() } })
 
   // Timeline.tsx captureStructuralPlaybackIntent and rebuildPlaybackBackend, as written there.
   const captureStructuralPlaybackIntent = (): TimelineEditIntent => ({ projectId: projectId(), projectGeneration: generation() })
@@ -8208,10 +8212,10 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
 
   const rebuild = (next: Track[]) => syncPlaybackBackend(next)
 
-  return { playback, faults, tracks, observeTracksRead: (observer: () => void) => { onTracksRead = observer }, edit, replaceInstrument, addEffect, insertEffect, insertLimiter, rebuild, expectEnd, settle, until, playFrom, pausedAt, resumingRebuild, setTracks, setVolume, setBpm, setLoop: (value: ReturnType<typeof loop>) => { setLoop(value); flush() }, hideAudioContext: () => { audioHidden = true }, readCompileTracksAtStart: () => { compileReadsAtStart = true }, mark: () => world.seq,
+  return { playback, faults, tracks, settleTakeBeforePause: (settle: () => Promise<void>) => { settleTake = settle }, observeTracksRead: (observer: () => void) => { onTracksRead = observer }, edit, replaceInstrument, addEffect, insertEffect, insertLimiter, rebuild, expectEnd, settle, until, playFrom, pausedAt, resumingRebuild, setTracks, setVolume, setBpm, setLoop: (value: ReturnType<typeof loop>) => { setLoop(value); flush() }, hideAudioContext: () => { audioHidden = true }, readCompileTracksAtStart: () => { compileReadsAtStart = true }, mark: () => world.seq,
     locate: (sec: number) => playback.setPlayhead(sec, tracks()),
     liveSession: () => world.sessions.filter((session) => !session.closed).at(-1),
-    holds: { resume: resumeHold, compile: compileHold, transport: world.transportHold, pause: world.pauseHold } }
+    holds: { resume: resumeHold, compile: compileHold, transport: world.transportHold, pause: world.pauseHold, install: world.installHold } }
 }
 
 const runB6f5 = async (body: (live: ReturnType<typeof mountB6f5>, world: B6f5World, flushRaf: () => void) => Promise<void>, nativeEnabled: boolean) => {
@@ -8222,7 +8226,7 @@ const runB6f5 = async (body: (live: ReturnType<typeof mountB6f5>, world: B6f5Wor
     fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch'),
   }
 
-  const world: B6f5World = { seq: 0, refusals: 0, installFailures: 0, sessions: [], transportHold: b6fLiveHold(), pauseHold: b6fLiveHold() }
+  const world: B6f5World = { seq: 0, refusals: 0, installFailures: 0, sessions: [], transportHold: b6fLiveHold(), pauseHold: b6fLiveHold(), installHold: b6fLiveHold() }
 
   class FakeAudioContext {
     readonly sampleRate = 48_000
@@ -8304,6 +8308,7 @@ const runB6f5 = async (body: (live: ReturnType<typeof mountB6f5>, world: B6f5Wor
 
           if (message.type === 'transport' && message.running && world.transportHold.armed) holdB6fLive(world.transportHold, deliver)
           else if (message.type === 'transport' && !message.running && world.pauseHold.armed) holdB6fLive(world.pauseHold, deliver)
+          else if (message.type === 'install-schedule' && world.installHold.armed) holdB6fLive(world.installHold, deliver)
           else deliver()
         },
         close: () => { session.closed = true },
@@ -8502,6 +8507,72 @@ test('a refresh that fits after the old window has ended faults instead of insta
     await live.until(() => !live.playback.isPlaying())
     expect({ faults: live.faults.length, playing: live.playback.isPlaying(), workletRunning: session?.transports.at(-1) })
       .toEqual({ faults: 1, playing: false, workletRunning: false })
+  }, false)
+})
+
+// A refresh fault pauses through the Timeline's own Pause: the take is finalized first and the playhead stays where the
+// audio stopped.
+test('a refresh fault during a portable take finalizes the whole take before the session pauses', async () => {
+  await runB6f5(async (live, world, flushRaf) => {
+    const recording = b6f5cRecording()
+
+    try {
+      await live.playFrom(1)
+      const session = live.liveSession()
+      await live.playback.portableRecording.start(recording.input)
+      recording.capture(512)
+      recording.events.splice(0)
+      live.settleTakeBeforePause(() => live.playback.portableRecording.stop())
+      world.installFailures = 1
+      session?.report(30.75 * 48_000)
+      flushRaf()
+      await live.until(() => session?.transports.at(-1) === false)
+      expect({ faults: live.faults.length, events: recording.events, finalizedFrames: recording.finalizedFrames })
+        .toEqual({ faults: 1, events: ['recording-capture-finalize', 'transport-stop'], finalizedFrames: [512] })
+    } finally { recording.restore() }
+  }, false)
+})
+
+// The refresh's install acknowledgment arrives after a Pause and a new Play: that refresh belongs to a transport that no
+// longer exists, so it faults nothing and leaves the newer run playing.
+test('a refresh superseded by a Pause and a new Play reports no fault and leaves the new run playing', async () => {
+  await runB6f5(async (live, world, flushRaf) => {
+    await live.playFrom(1)
+    const session = live.liveSession()
+    live.holds.install.armed = true
+    session?.report(30 * 48_000)
+    flushRaf()
+    await live.holds.install.reached.promise
+    live.holds.install.armed = false
+    await live.playback.handlePause()
+    const play = live.playback.handlePlay(live.tracks())
+    releaseB6fLive(live.holds.install)
+    await play
+    await live.until(() => false)
+    expect({ faults: live.faults, playing: live.playback.isPlaying(), open: session?.closed === false, workletRunning: session?.transports.at(-1) })
+      .toEqual({ faults: [], playing: true, open: true, workletRunning: true })
+  }, false)
+})
+
+test('after a refresh fault the playhead shows where playback stopped and the next Play starts there', async () => {
+  await runB6f5(async (live, world, flushRaf) => {
+    await live.playFrom(1)
+    const session = live.liveSession()
+    world.installFailures = 1
+    live.holds.install.armed = true
+    session?.report(30 * 48_000)
+    flushRaf()
+    await live.holds.install.reached.promise
+    // The worklet plays on while the refresh works; the fault finds it at 30.75 s.
+    session?.report(30.75 * 48_000)
+    releaseB6fLive(live.holds.install)
+    await live.until(() => !live.playback.isPlaying())
+    await live.settle()
+    expect({ faults: live.faults.length, playhead: live.playback.playheadSec() }).toEqual({ faults: 1, playhead: 30.75 })
+    await live.playback.handlePlay(live.tracks())
+    await live.until(() => live.playback.isPlaying())
+    const started = world.sessions.flatMap((entry) => entry.positions).filter((entry) => entry.running).at(-1)
+    expect(started?.sec).toBe(30.75)
   }, false)
 })
 
@@ -9200,6 +9271,10 @@ test('B6f5c a group colour cascading to its clips while playing is neither adopt
 // writer worker answer the recording messages as the real ones do.
 const b6f5cRecording = () => {
   const controls: string[] = []
+  // The controls and the worklet's stops in the order the worklet took them; the writer's finalized frame counts.
+  const events: string[] = []
+  const finalizedFrames: number[] = []
+  let report: ((capturedFrames: number) => void) | undefined
   const previous = { node: Object.getOwnPropertyDescriptor(globalThis, 'AudioWorkletNode'), worker: Object.getOwnPropertyDescriptor(globalThis, 'Worker') }
   const Base = globalThis.AudioWorkletNode
 
@@ -9209,9 +9284,20 @@ const b6f5cRecording = () => {
       const port = this.port
       const post = port.postMessage.bind(port)
       let take: { generation: number; sessionId: number } | undefined
+
+      report = (capturedFrames) => {
+        if (!take) return
+        const data: PortableWasmStatusMessage = { version: portableWasmProtocolVersion, type: 'recording-capture-diagnostics', ...take, capturedFrames,
+          droppedFrames: 0, droppedBlocks: 0, availableBlocks: 0, queuedBlocks: 0, rms: 0, peak: 0, fatal: false, active: true }
+        port.onmessage?.call(port, new MessageEvent('message', { data }))
+      }
+
       port.postMessage = (message: PortableWasmControlMessage) => {
+        if (message.type === 'transport' && !message.running) events.push('transport-stop')
+
         if (!message.type.startsWith('recording-capture-')) return post(message)
         controls.push(message.type)
+        events.push(message.type)
 
         if (message.type === 'recording-capture-configure') take = { generation: message.generation, sessionId: message.sessionId }
 
@@ -9228,6 +9314,7 @@ const b6f5cRecording = () => {
   class WriterWorker {
     onmessage: ((event: { data: object }) => void) | null = null
     postMessage(message: { type: string; generation: number; sessionId: string; capturedFrames?: number }) {
+      if (message.type === 'finalize' && message.capturedFrames !== undefined) finalizedFrames.push(message.capturedFrames)
       const reply = message.type === 'start' ? { type: 'ready' } : message.type === 'finalize' ? { type: 'finalized', capturedFrames: message.capturedFrames }
         : message.type === 'abort' ? { type: 'aborted' } : undefined
 
@@ -9259,7 +9346,7 @@ const b6f5cRecording = () => {
     }
   }
 
-  return { controls, input, restore, endDevice: () => onEnded?.(new Event('ended')) }
+  return { controls, events, finalizedFrames, capture: (capturedFrames: number) => report?.(capturedFrames), input, restore, endDevice: () => onEnded?.(new Event('ended')) }
 }
 
 test('B6f5c a structural edit during a portable take is adopted in place and the take stops or is cancelled afterwards', async () => {

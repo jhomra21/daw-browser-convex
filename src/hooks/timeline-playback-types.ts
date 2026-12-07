@@ -43,6 +43,8 @@ export type PortableBrowserPlaybackOptions = {
   projectGeneration?: Accessor<number>
   compileSnapshot: (transport: LivePlaybackTransport, context?: LivePlaybackCompileContext) => Promise<LivePlaybackSnapshotCompilation>
   reportFault?: (message: string) => void
+  // The transport's own Pause, which settles a take before it pauses; a fault ends playback through it.
+  pauseTransport?: () => void | Promise<void>
   resolveAudioSource?: AudioPcmSourceResolver
   createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
 }

@@ -1,14 +1,15 @@
-import type { FunctionReturnType } from 'convex/server'
 import { createEffect, createSignal, type Accessor } from 'solid-js'
 
-import type { convexApi } from '~/lib/convex'
 import type { Track } from '@daw-browser/timeline-core/types'
 
-type FullTimelineView = FunctionReturnType<typeof convexApi.timeline.fullView>
+type TimelineIdentityView = {
+  tracks: Array<{ _id: Track['id']; name?: string }>
+  clips: Array<{ _id: string }>
+}
 
 type UseTimelineIdentityOptions = {
   projectId: Accessor<string>
-  serverData: Accessor<FullTimelineView | undefined>
+  serverData: Accessor<TimelineIdentityView | undefined>
 }
 
 type UseTimelineIdentityReturn = {
@@ -86,17 +87,25 @@ export function useTimelineIdentity(
     () => {
       const data = options.serverData()
 
-      return data ? { data, historyRefs: trackHistoryRefsById() } : undefined
+      if (!data) return undefined
+      const historyRefs = trackHistoryRefsById()
+
+      return {
+        tracks: data.tracks.map((track) => ({
+          trackId: track._id,
+          historyRef: historyRefs.get(track._id) ?? track._id,
+          name: track.name,
+        })),
+        clipIds: data.clips.map((clip) => String(clip._id)),
+      }
     },
     (server) => {
       if (!server) return
-      const { data, historyRefs } = server
 
       setTrackHistoryRefsById((current) => {
         let next: Map<Track['id'], string> | null = null
 
-        for (const track of data.tracks) {
-          const trackId = track._id
+        for (const { trackId } of server.tracks) {
 
           if (current.has(trackId)) continue
 
@@ -110,10 +119,7 @@ export function useTimelineIdentity(
       setTrackNamesByHistoryRef((current) => {
         let next: Map<string, string> | null = null
 
-        for (let index = 0; index < data.tracks.length; index++) {
-          const trackId = data.tracks[index]._id
-          const historyRef = historyRefs.get(trackId) ?? trackId
-          const name = data.tracks[index]?.name
+        for (const { historyRef, name } of server.tracks) {
 
           if (!name || current.get(historyRef) === name) continue
 
@@ -127,8 +133,7 @@ export function useTimelineIdentity(
       setClipHistoryRefsById((current) => {
         let next: Map<string, string> | null = null
 
-        for (const clip of data.clips) {
-          const clipId = String(clip._id)
+        for (const clipId of server.clipIds) {
 
           if (current.has(clipId)) continue
 

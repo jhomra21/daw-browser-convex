@@ -8,7 +8,9 @@ test('identity remembers tracks added and renamed by an in-place cloud view rewr
     tracks: [{ _id: 'track-1', name: 'Original' }],
     clips: [],
   })
+
   let dispose = () => {}
+
   const identity = createRoot((cleanup) => {
     dispose = cleanup
 

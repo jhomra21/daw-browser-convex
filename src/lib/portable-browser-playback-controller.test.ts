@@ -3066,6 +3066,7 @@ test('W-F20g a refresh continues an audio loop slice that spans the old window e
     expect(await f.controller.start(f.transport)).toBe('started')
     f.position(1_439_000, 1, 1)
     expect(await f.controller.refreshSchedule()).toBe('started')
+
     const around = f.scheduledSources.at(-1)?.filter((source) => source.stopFrame > 1_400_000 && source.startFrame < 1_500_000)
       .map((source) => ({ start: source.startFrame, stop: source.stopFrame, offset: source.sourceOffsetFrame }))
 
@@ -3079,7 +3080,7 @@ test('W-F20g a refresh continues an audio loop slice that spans the old window e
 
 // A linear refresh lists a clip that spans the old window end from the cut as well, but only the loop's refresh is
 // continued; the linear gap (held clip stops at 1_440_000 and nothing follows) is the behaviour master has.
-test.todo('a linear refresh continues an audio clip that spans the old window end')
+test.todo('a linear refresh continues an audio clip that spans the old window end', () => undefined)
 
 // Loop off and on while playing stay on one session. Off after a wrap continues linearly from the arrangement
 // position; a loop whose end the playhead has passed stays off for the run, as a start would (its adoption installs a

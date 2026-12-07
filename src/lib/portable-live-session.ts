@@ -40,6 +40,8 @@ type PortableLiveSessionAdapterInput = Omit<
   sourceFirstSequence: number
   sourceRangeStartSec?: number
   loop?: LoopTransport
+  graphOnly?: boolean
+  sourceEmitFromFrame?: number
 }
 
 /**
@@ -63,6 +65,8 @@ export const compilePreparedPortableLiveSession = (
   sourceRangeEndSec: input.rangeEndSec,
   sourceRangeStartSec: input.sourceRangeStartSec,
   loop: input.loop,
+  graphOnly: input.graphOnly,
+  sourceEmitFromFrame: input.sourceEmitFromFrame,
   schedule: compilePortableLiveFrameSchedule(snapshot, input),
   sourceFirstSequence: input.sourceFirstSequence,
 })

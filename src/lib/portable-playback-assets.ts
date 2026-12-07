@@ -229,6 +229,8 @@ export const preparedSession = (
   ordinaryDescriptors: ReadonlyMap<string, PortableOrdinaryDescriptor> = new Map(),
   // The raw frame that plays the playhead, when it is not the playhead's own frame (see PositionSegment).
   originFrame = Math.round(snapshot.transport.playheadSec * sampleRateHz),
+  // graphOnly leaves the source window uncompiled; emitFromFrame keeps sources that began earlier from that raw frame on.
+  options: { graphOnly?: boolean; emitFromFrame?: number } = {},
 ): PreparedPortableSession => compilePreparedPortableLiveSession(snapshot, {
   assetRegistry: assetRegistry(snapshot, projectGeneration, preparedStretchAssets, ordinaryDescriptors),
   preparedStretchAssets: new Map(preparedStretchAssets.map((asset) => [asset.clipId, asset])),
@@ -249,4 +251,6 @@ export const preparedSession = (
   stableNoteIds: true,
   sourceFirstSequence,
   loop: snapshot.transport,
+  graphOnly: options.graphOnly,
+  sourceEmitFromFrame: options.emitFromFrame,
 })

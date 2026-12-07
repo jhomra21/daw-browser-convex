@@ -168,6 +168,9 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           undefined,
           playback.activeOrdinaryDescriptors,
           currentFrame,
+          // A loop slice the old window cut goes on past its end: the rest is listed from there. A linear run lists what starts
+          // from the old end, as it always has.
+          { emitFromFrame: windowTransport.loopEnabled ? extensionStartFrame : undefined },
         )
 
         const fitted = fitScheduleWindow(requestedExtensionSec, compileWindow)
@@ -373,12 +376,13 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       const folded = withAcceptedLiveInstrumentValues(next, previous, playback.activeSnapshot ?? previous)
 
       // The schedule plays the arrangement from `arrangementAt` at raw frame `rawFrame`, with the loop as given.
-      const compileFrom = (rawFrame: number, arrangementAt: number, scheduleLoop: AdoptionLoop, horizonFrames: number) => preparedSession(
+      const compileFrom = (rawFrame: number, arrangementAt: number, scheduleLoop: AdoptionLoop, horizonFrames: number, graphOnly = false) => preparedSession(
         { ...folded, revision: revision + 1, transport: { ...folded.transport, ...scheduleLoop, playheadSec: arrangementAt / sampleRate } },
-        sampleRate, playback.epoch, projectGeneration, horizonFrames / sampleRate, 1, resources.preparedStretchAssets, undefined, resources.ordinaryDescriptors, rawFrame)
+        sampleRate, playback.epoch, projectGeneration, horizonFrames / sampleRate, 1, resources.preparedStretchAssets, undefined, resources.ordinaryDescriptors, rawFrame, { graphOnly })
 
-      // The graph does not depend on the origin, so it is prepared first and the seam is chosen after that round trip.
-      const provisional = compileFrom(playback.positionFrame, arrangementNow, folded.transport, range.endFrame - playback.positionFrame)
+      // The graph does not depend on the origin, so it is prepared first and the seam is chosen after that round trip. No source
+      // window is compiled for it: the seam decides which sources play.
+      const provisional = compileFrom(playback.positionFrame, arrangementNow, folded.transport, range.endFrame - playback.positionFrame, true)
 
       if (!provisional.supported) return failed("unsupported")
       await session.prepareGraph(provisional.graph)

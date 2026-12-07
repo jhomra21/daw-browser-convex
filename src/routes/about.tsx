@@ -16,12 +16,12 @@ export const Route = createFileRoute('/about')({
 })
 
 // A card puts its image in a 320 px column beside the text once the card itself is 42rem wide (container query, so the
-// two-column grid at xl stacks them again). Stacked, the image sits below the text in a fixed 256 px frame; object-cover
-// trims the screenshot and position picks the edge that is kept.
+// grid only turns two-column at 2xl, where a card is wide enough). Stacked, the image fills the card's width below the text in
+// a fixed 288 px frame; object-cover trims the screenshot and position picks the edge that is kept.
 function FeatureImage(props: { src: string; alt: string; position?: string }) {
   return (
     <div class="px-6 pb-6 @2xl:w-80 @2xl:shrink-0 @2xl:p-0">
-      <div class="relative mx-auto h-64 max-w-80 border border-neutral-800 @2xl:h-full @2xl:min-h-55 @2xl:max-w-none @2xl:border-0">
+      <div class="relative h-72 border border-neutral-800 @2xl:h-full @2xl:min-h-55 @2xl:border-0">
         <img src={props.src} alt={props.alt} loading="lazy" class={`absolute inset-0 h-full w-full object-cover ${props.position ?? 'object-top'}`} />
       </div>
     </div>
@@ -116,7 +116,7 @@ function About() {
       </section>
 
       <section id="features" class="container mx-auto px-4 py-16">
-        <div class="grid gap-6 xl:grid-cols-2">
+        <div class="grid gap-6 2xl:grid-cols-2">
           <FeatureCard
             title="Live collaboration"
             description="Work on the same project with friends at the same time."

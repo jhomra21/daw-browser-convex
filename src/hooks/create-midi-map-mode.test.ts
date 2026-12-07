@@ -178,6 +178,58 @@ test('an unrelated cloud track rewrite keeps unchanged Mapping Browser rows', as
   expect(mapping.rows()[0]).toBe(row)
 })
 
+test('an explicit refresh replaces a row after invalid range input', async () => {
+  const { map, add } = await setup()
+  await add('m1', 0.2, 0.8)
+  map.toggle()
+  await waitFor(() => map.rows().length, 1)
+  const before = map.rows()[0]
+
+  if (!before) throw new Error('Expected a mapping row.')
+
+  await map.refresh()
+
+  const after = map.rows()[0]
+
+  expect(after).not.toBe(before)
+  expect(after?.mapping.outputMin).toBe(0.2)
+})
+
+test('a failed range save replaces the row with the stored range', async () => {
+  const { project, control, map, add } = await setup()
+  await add('m1', 0.2, 0.8)
+  map.toggle()
+  await waitFor(() => map.rows().length, 1)
+  const before = map.rows()[0]
+
+  if (!before) throw new Error('Expected a mapping row.')
+
+  const failedMap = createRoot(() => createMidiMapMode({
+    projectId: () => project.id,
+    userId: () => 'local',
+    midi: { subscribe: () => () => undefined },
+    pushHistory: () => undefined,
+    trackEdit: (edit) => edit,
+    replays: () => 0,
+    control: () => ({
+      ...control,
+      commitV1: async () => { throw new Error('Save failed') },
+    }),
+  }))
+  failedMap.toggle()
+  await waitFor(() => failedMap.rows().length, 1)
+  const stored = failedMap.rows()[0]
+
+  if (!stored) throw new Error('Expected a mapping row.')
+
+  await failedMap.setRange(stored.mapping, { outputMin: 0.6 })
+
+  const refreshed = failedMap.rows()[0]
+
+  expect(refreshed).not.toBe(stored)
+  expect(refreshed?.mapping.outputMin).toBe(0.2)
+})
+
 test('a stale project refresh failure does not replace the current project error', async () => {
   const project = await createLocalProject(`Map mode ${crypto.randomUUID()}`)
   const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })

@@ -408,6 +408,7 @@ export function isHistoryEntryValue(
     && typeof value.type === 'string'
     && typeof value.projectId === 'string'
     && isJsonObject(value.data)
+    && (value.basisTempoBpm === undefined || isNumber(value.basisTempoBpm))
     && isHistoryEntryType(value.type)
     && formatOf(value.type).validate(value.data, { allowSectionEdit, version })
 }

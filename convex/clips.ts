@@ -300,7 +300,7 @@ export const buildClipRowTimingPatch = (clip: Doc<'clips'>, input: ClipTimingMut
   return patch
 }
 
-const timingAtCurrentProjectTempo = async (
+export const timingAtCurrentProjectTempo = async (
   ctx: MutationCtx,
   clip: Doc<'clips'>,
   input: ClipTimingMutationInput,

@@ -18,22 +18,6 @@ export function buildClipMoveMutationInput(input: {
   }
 }
 
-export function buildClipMoveManyMutationInput(input: {
-  moves: Array<{
-    clipId: string
-    startSec: number
-    toTrackId?: string
-  }>
-}): FunctionArgs<typeof convexApi.clips.moveMany> {
-  return {
-    moves: input.moves.map((move) => ({
-      clipId: toCloudClipId(move.clipId),
-      startSec: normalizeClipStartSec(move.startSec),
-      toTrackId: toCloudTrackIdOptional(move.toTrackId),
-    })),
-  }
-}
-
 export function buildClipRemoveManyMutationInput(input: {
   projectId: string
   clipIds: string[]

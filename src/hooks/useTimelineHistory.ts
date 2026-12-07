@@ -47,6 +47,8 @@ type UseTimelineHistoryOptions = {
   acceptance?: PlaybackAcceptanceObserver
   projectId: Accessor<string>
   userId: Accessor<string>
+  // The project tempo; a cloud entry is stamped with it when pushed.
+  bpm?: Accessor<number>
   getTracks: () => Track[]
   convexClient: typeof convexClient
   convexApi: typeof convexApi
@@ -246,7 +248,8 @@ export function useTimelineHistory(
     const scope = readCurrentScope()
 
     if (!scope || scope.projectId !== entry.projectId) return
-    getScopeContext(scope).manager.push(entry, mergeKey, mergeWindowMs)
+    const basisTempoBpm = isLocalId('project', scope.projectId) ? undefined : options.bpm?.()
+    getScopeContext(scope).manager.push(basisTempoBpm === undefined ? entry : { ...entry, basisTempoBpm: entry.basisTempoBpm ?? basisTempoBpm }, mergeKey, mergeWindowMs)
     flushPendingSharedOutboxHistoryUpdates()
   }
 

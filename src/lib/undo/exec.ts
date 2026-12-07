@@ -74,6 +74,8 @@ export type Deps = {
   getHistoryEntries: () => HistoryEntry[]
   projectId: string
   userId: string
+  // The tempo the replayed entry's seconds were made at; cloud writes that accept a basis send it.
+  basisTempoBpm?: number
   persistLocalMix: (projectId: string, trackId: Track['id'], patch: LocalMixPatch) => void
   isCurrentScope?: () => boolean
   replayInstanceEffectParams?: <Effect extends EffectType>(payload: {
@@ -975,7 +977,8 @@ const entryOf = <Type extends HistoryEntry['type']>(type: Type): HistoryEntryDef
 
 async function execHistoryEntry(entry: HistoryEntry, deps: Deps, direction: HistoryDirection) {
   assert(entry.projectId === deps.projectId, `History entry room mismatch: expected ${deps.projectId}, received ${entry.projectId}`)
-  await entryOf(entry.type).apply(entry, deps, direction)
+  const scoped = entry.basisTempoBpm === undefined ? deps : { ...deps, basisTempoBpm: entry.basisTempoBpm }
+  await entryOf(entry.type).apply(entry, scoped, direction)
 }
 
 export function execUndo(entry: HistoryEntry, deps: Deps) {

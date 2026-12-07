@@ -17,7 +17,7 @@ type Request = {
   deleteClipIds: string[]
   restoreRecoveryIds: string[]
   creates: Array<ReturnType<typeof buildHistoryClipCreatePayload>>
-  timings: Array<{ clipId: string } & ReturnType<typeof normalizeClipTimingPatch> & Pick<ClipTiming, 'fades'> & { audioWarp?: ClipTiming['audioWarp'] }>
+  timings: Array<{ clipId: string; basisTempoBpm?: number } & ReturnType<typeof normalizeClipTimingPatch> & Pick<ClipTiming, 'fades'> & { audioWarp?: ClipTiming['audioWarp'] }>
 }
 
 const resultSchema = z.object({
@@ -66,7 +66,7 @@ const stageClipCreate = (entry: Extract<HistoryEntry, { type: 'clip-create' }>, 
 
   if (!trackId || clip.currentId) return undefined
   const position = request.creates.length
-  request.creates.push(buildHistoryClipCreatePayload(context.deps.projectId, trackId, clip))
+  request.creates.push(buildHistoryClipCreatePayload(context.deps.projectId, trackId, clip, context.deps.basisTempoBpm))
 
   return (result) => {
     const clipId = result.createdIds[position]
@@ -156,6 +156,7 @@ const stageClipTiming = (entry: Extract<HistoryEntry, { type: 'clip-timing' }>, 
 
   const written: Request['timings'][number] = {
     clipId,
+    basisTempoBpm: context.deps.basisTempoBpm,
     ...normalizeClipTimingPatch({
       startSec: timing.startSec,
       duration: timing.duration,

@@ -551,6 +551,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     acceptance,
     projectId,
     userId,
+    bpm,
     getTracks: renderTracks,
     convexClient,
     convexApi,

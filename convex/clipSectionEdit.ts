@@ -10,6 +10,7 @@ import {
   removeManyForUser,
   restoreDeletedForUser,
   setClipTimingRow,
+  timingAtCurrentProjectTempo,
 } from './clips'
 import { fail } from './errors'
 import { requireAuthenticatedUserId } from './identity'
@@ -37,6 +38,7 @@ export const apply = mutation({
       clipId: v.string(),
       startSec: v.number(),
       duration: v.number(),
+      basisTempoBpm: v.optional(v.number()),
       leftPadSec: v.optional(v.number()),
       bufferOffsetSec: v.optional(v.number()),
       midiOffsetBeats: v.optional(v.number()),
@@ -92,7 +94,7 @@ export const apply = mutation({
             if (!access || access.clip.projectId !== projectId) fail('forbidden', 'Actor cannot edit this clip.')
 
             if (await isTrackLockedByOther(ctx, access.clip.trackId, userId)) fail('forbidden', 'Actor cannot edit clips on a locked track.')
-            const written = await setClipTimingRow(ctx, { projectId, clipId, patch: buildClipRowTimingPatch(access.clip, timing) })
+            const written = await setClipTimingRow(ctx, { projectId, clipId, patch: buildClipRowTimingPatch(access.clip, await timingAtCurrentProjectTempo(ctx, access.clip, timing)) })
 
             if (!written.snapshotChanged) fail('validation', 'Clip timing did not change.')
           }

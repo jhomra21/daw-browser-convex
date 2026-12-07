@@ -24,6 +24,9 @@ Changing the project tempo keeps the arrangement on its beats, as Ableton Live d
 - A local project's tempo cannot change while a take is recording.
 - A collaborator's clip or automation edit carries the tempo it was made at. If the owner changed the tempo before the edit reached the server, the server moves the edit to keep its beat. Unwarped audio keeps its length in seconds.
 
+- A cloud undo or redo of a clip move, resize, split, clip create, or automation edit carries the tempo the entry's seconds were made at, recorded when the entry was pushed. After a tempo change, undo puts the clip back on its old beat, and redo puts it back on the new one. Unwarped audio keeps its length in seconds. Local projects need no record: a tempo change is its own undo step, so older steps replay only after it is undone.
+
 ## Known limits
 
-- Undo replays the seconds an edit had when it was made. A collaborator who undoes an edit made before the owner changed the tempo puts the clip back at the old seconds, not the old beat.
+- Undo of a clip delete, a range delete, a consolidate (all restored from a deletion record), and undo or redo of clip fades and locator edits replay stored seconds with no tempo. After a tempo change by someone else, they come back at the old seconds, not the old beat.
+- An edit that waited in the offline queue is stamped with the tempo at the moment it reached history, which can be later than the tempo it was made at.

@@ -28,7 +28,7 @@ import {
   synthAutomationKey,
   trackCreationIndex,
 } from "@daw-browser/shared";
-import { buildClipMoveManyMutationInput, buildClipRemoveManyMutationInput } from "~/lib/clip-mutation-args";
+import { buildClipRemoveManyMutationInput } from "~/lib/clip-mutation-args";
 import { persistClipAudioWarp, persistClipTiming, persistClipTimingAndAudioWarp } from "~/lib/clip-mutations";
 import { localEffectRowId, restoreLocalTrackEffectChain, setLocalEffect, setLocalEffectInstance } from "~/lib/local-effects";
 import { deleteLocalAutomationEnvelope, setLocalAutomationEnvelope } from "~/lib/local-automation";
@@ -463,8 +463,8 @@ export const persistHistoryRestoreUngroup = async (deps: Pick<Deps, "projectId">
 type HistoryClipSnapshot = ClipCreateSnapshot & { clipRef?: string; currentId?: string; legacyHistory?: boolean; freezeSourceClipKey?: string };
 
 // History snapshots may hold MIDI older than today's create limits; a new clip is always created from the sanitized form.
-export const buildHistoryClipCreatePayload = (projectId: string, trackId: Track["id"], clip: HistoryClipSnapshot) => (
-  buildClipCreatePayload({
+export const buildHistoryClipCreatePayload = (projectId: string, trackId: Track["id"], clip: HistoryClipSnapshot, basisTempoBpm?: number) => ({
+  ...buildClipCreatePayload({
     projectId,
     trackId,
     freezeSourceClipKey: clip.freezeSourceClipKey,
@@ -472,8 +472,9 @@ export const buildHistoryClipCreatePayload = (projectId: string, trackId: Track[
       ...clip,
       midi: clip.midi ? sanitizeLegacyMidiClipForCreate(clip.midi) : undefined,
     },
-  })
-);
+  }),
+  basisTempoBpm,
+});
 
 export const createHistoryClip = async (
   deps: Deps,
@@ -502,7 +503,7 @@ export const createHistoryClip = async (
     return isJsonString(result) ? result : null;
   }
 
-  const operation = buildSharedClipCreateOperation(buildHistoryClipCreatePayload(deps.projectId, trackId, clip));
+  const operation = buildSharedClipCreateOperation(buildHistoryClipCreatePayload(deps.projectId, trackId, clip, deps.basisTempoBpm));
 
   const result = await publishSharedTimelineOperation(deps.projectId, operation);
 
@@ -598,6 +599,7 @@ export const persistHistoryTrackAutomation = async (
       enabled: envelope.enabled,
       points: envelope.points,
       updatedAt: envelope.updatedAt,
+      basisTempoBpm: deps.basisTempoBpm,
     },
   })));
 };
@@ -736,6 +738,7 @@ export const persistHistoryAutomationEnvelope = async (
         enabled: envelope.enabled,
         points: envelope.points,
         updatedAt: envelope.updatedAt,
+        basisTempoBpm: deps.basisTempoBpm,
       },
     });
 
@@ -842,6 +845,7 @@ export const persistHistoryClipTimingOrThrow = async (
       clipId,
       startSec: timing.startSec,
       duration: timing.duration,
+      basisTempoBpm: deps.basisTempoBpm,
       leftPadSec: timing.leftPadSec ?? 0,
       bufferOffsetSec: timing.bufferOffsetSec ?? 0,
       midiOffsetBeats: timing.midiOffsetBeats ?? 0,
@@ -852,6 +856,7 @@ export const persistHistoryClipTimingOrThrow = async (
       clipId,
       startSec: timing.startSec,
       duration: timing.duration,
+      basisTempoBpm: deps.basisTempoBpm,
       leftPadSec: timing.leftPadSec ?? 0,
       bufferOffsetSec: timing.bufferOffsetSec ?? 0,
       midiOffsetBeats: timing.midiOffsetBeats ?? 0,
@@ -949,7 +954,7 @@ export const persistHistoryClipColorOrThrow = async (
 };
 
 export const persistHistoryClipMovesOrThrow = async (
-  deps: Deps,
+  deps: Pick<Deps, "projectId" | "basisTempoBpm">,
   moves: ClipMove[],
   message: string,
 ) => {
@@ -961,16 +966,10 @@ export const persistHistoryClipMovesOrThrow = async (
     return;
   }
 
-  const result = await deps.convexClient.mutation(
-    deps.convexApi.clips.moveMany,
-    buildClipMoveManyMutationInput({
-      moves: moves.map((move) => ({
-        clipId: move.clipId,
-        startSec: move.startSec,
-        toTrackId: move.trackId,
-      })),
-    }),
-  );
+  const result = await publishSharedTimelineOperation(deps.projectId, {
+    kind: "clips.moveMany",
+    payload: { moves, basisTempoBpm: deps.basisTempoBpm },
+  });
 
-  assert(result?.status === "applied", message);
+  assert(isAppliedSharedTimelineOperationResult(result), message);
 };

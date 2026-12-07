@@ -13,8 +13,9 @@ import 'fake-indexeddb/auto'
 import { afterEach, expect, test } from 'bun:test'
 import { getFunctionName } from 'convex/server'
 import { createRoot, flush } from 'solid-js'
+import { z } from 'zod'
 import { isJsonObject, type AutomationEnvelope, type JsonValue } from '@daw-browser/shared'
-import type { Track } from '@daw-browser/timeline-core/types'
+import type { AudioWarp, Track } from '@daw-browser/timeline-core/types'
 import { useTimelineHistory } from '~/hooks/useTimelineHistory'
 import { convexApi, convexClient } from '~/lib/convex'
 import { installFetch } from '~/test-support/install-fetch'
@@ -50,15 +51,20 @@ const move = (basisTempoBpm?: number): HistoryEntry => ({
   data: { moves: [{ clipRef: 'clip-ref-1', from: { trackRef: 'track-1', startSec: 4 }, to: { trackRef: 'track-1', startSec: 6 } }] },
 })
 
-const timing = (basisTempoBpm: number | undefined, warped = false): HistoryEntry => ({
+const warp: AudioWarp = { enabled: true, mode: 'repitch', sourceBpm: 120 }
+
+const timing = (basisTempoBpm: number | undefined): HistoryEntry => ({
   type: 'clip-timing',
   projectId,
   basisTempoBpm,
-  data: {
-    clipRef: 'clip-ref-1',
-    from: { startSec: 4, duration: 2, ...(warped ? { audioWarp: { enabled: true, mode: 'repitch', sourceBpm: 120 } } : {}) },
-    to: { startSec: 6, duration: 3, ...(warped ? { audioWarp: { enabled: true, mode: 'repitch', sourceBpm: 120 } } : {}) },
-  },
+  data: { clipRef: 'clip-ref-1', from: { startSec: 4, duration: 2 }, to: { startSec: 6, duration: 3 } },
+})
+
+const warpedTiming = (basisTempoBpm: number): HistoryEntry => ({
+  type: 'clip-timing',
+  projectId,
+  basisTempoBpm,
+  data: { clipRef: 'clip-ref-1', from: { startSec: 4, duration: 2, audioWarp: warp }, to: { startSec: 6, duration: 3, audioWarp: warp } },
 })
 
 const envelope = (points: number[]): AutomationEnvelope => ({
@@ -98,6 +104,8 @@ const split = (basisTempoBpm?: number): HistoryEntry => ({
   },
 })
 
+const operationBody = z.object({ kind: z.string(), payload: z.json().optional() })
+
 type Capture = { operations: Array<{ kind: string; payload: JsonValue }>; mutations: Array<{ name: string; args: JsonValue }> }
 
 let teardown: Array<() => void> = []
@@ -121,9 +129,7 @@ const capture = (): Capture => {
   })
 
   const restoreFetch = installFetch(async (_url, init) => {
-    const body: JsonValue = JSON.parse(init?.body?.toString() ?? 'null')
-
-    if (!isJsonObject(body) || typeof body.kind !== 'string') throw new Error('Unexpected request')
+    const body = operationBody.parse(JSON.parse(init?.body?.toString() ?? 'null'))
     seen.operations.push({ kind: body.kind, payload: body.payload ?? null })
 
     return new Response(JSON.stringify(body.kind === 'clips.create' ? 'created-1' : { status: 'applied' }), { status: 200 })
@@ -158,7 +164,7 @@ test('a move undone and redone after the tempo changed carries the tempo its sec
 test('a resize undone sends its tempo with the timing, warped or not', async () => {
   const seen = capture()
   const plain = timing(120)
-  const warped = timing(120, true)
+  const warped = warpedTiming(120)
   await execUndo(plain, deps(plain))
   await execUndo(warped, deps(warped))
 

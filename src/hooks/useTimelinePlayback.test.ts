@@ -7892,11 +7892,13 @@ type B6f5Session = { createdSeq: number; closed: boolean; graph: AudioCoreGraphS
   // The worklet's transport-position report at a raw frame, on the epoch of the last transport it took.
   report: (frame: number) => void
   installedRevisions: number[]
+  // The `running` of each transport message the worklet took.
+  transports: boolean[]
   positions: { seq: number; sec: number; running: boolean }[]
   proc: { seq: number; values: number[] }[]; inst: { seq: number; events: { target: number; value: number }[] }[] }
 
 // `refusals`: the next adopting publishes the worklet rejects, a mechanism failure the controller retries.
-type B6f5World = { seq: number; refusals: number; sessions: B6f5Session[]; transportHold: B6fLiveHold
+type B6f5World = { seq: number; refusals: number; installFailures: number; sessions: B6f5Session[]; transportHold: B6fLiveHold
   pauseHold: B6fLiveHold; onNode?: () => void }
 
 type B6f5Kind = 'mixer' | 'master' | 'automation' | 'structural' | 'proc-live' | 'proc-nonlive' | 'synth-live' | 'synth-nonlive' | 'sampled'
@@ -8206,7 +8208,7 @@ const mountB6f5 = (world: B6f5World, nativeEnabled: boolean) => {
 
   const rebuild = (next: Track[]) => syncPlaybackBackend(next)
 
-  return { playback, tracks, observeTracksRead: (observer: () => void) => { onTracksRead = observer }, edit, replaceInstrument, addEffect, insertEffect, insertLimiter, rebuild, expectEnd, settle, until, playFrom, pausedAt, resumingRebuild, setTracks, setVolume, setBpm, setLoop: (value: ReturnType<typeof loop>) => { setLoop(value); flush() }, hideAudioContext: () => { audioHidden = true }, readCompileTracksAtStart: () => { compileReadsAtStart = true }, mark: () => world.seq,
+  return { playback, faults, tracks, observeTracksRead: (observer: () => void) => { onTracksRead = observer }, edit, replaceInstrument, addEffect, insertEffect, insertLimiter, rebuild, expectEnd, settle, until, playFrom, pausedAt, resumingRebuild, setTracks, setVolume, setBpm, setLoop: (value: ReturnType<typeof loop>) => { setLoop(value); flush() }, hideAudioContext: () => { audioHidden = true }, readCompileTracksAtStart: () => { compileReadsAtStart = true }, mark: () => world.seq,
     locate: (sec: number) => playback.setPlayhead(sec, tracks()),
     liveSession: () => world.sessions.filter((session) => !session.closed).at(-1),
     holds: { resume: resumeHold, compile: compileHold, transport: world.transportHold, pause: world.pauseHold } }
@@ -8220,7 +8222,7 @@ const runB6f5 = async (body: (live: ReturnType<typeof mountB6f5>, world: B6f5Wor
     fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch'),
   }
 
-  const world: B6f5World = { seq: 0, refusals: 0, sessions: [], transportHold: b6fLiveHold(), pauseHold: b6fLiveHold() }
+  const world: B6f5World = { seq: 0, refusals: 0, installFailures: 0, sessions: [], transportHold: b6fLiveHold(), pauseHold: b6fLiveHold() }
 
   class FakeAudioContext {
     readonly sampleRate = 48_000
@@ -8232,7 +8234,7 @@ const runB6f5 = async (body: (live: ReturnType<typeof mountB6f5>, world: B6f5Wor
     readonly port: { onmessage: ((event: { data: PortableWasmStatusMessage }) => void) | null; postMessage: (message: PortableWasmControlMessage) => void; close: () => void }
     constructor() {
       const session: B6f5Session = { createdSeq: ++world.seq, closed: false, graph: undefined, publishedRevision: undefined, parameters: '',
-        adoptions: 0, installedBpm: [], installedNoteOns: [], installedRevisions: [], report: () => {}, positions: [], proc: [], inst: [] }
+        adoptions: 0, installedBpm: [], installedNoteOns: [], installedRevisions: [], transports: [], report: () => {}, positions: [], proc: [], inst: [] }
 
       world.sessions.push(session)
       world.onNode?.()
@@ -8268,8 +8270,17 @@ const runB6f5 = async (body: (live: ReturnType<typeof mountB6f5>, world: B6f5Wor
 
           if (message.type === 'transport') transportEpoch = message.epoch
 
-          if (message.type === 'transport') session.positions.push({ seq: world.seq, sec: message.frame / 48_000, running: message.running })
+          if (message.type === 'transport') {
+            session.transports.push(message.running)
+            session.positions.push({ seq: world.seq, sec: message.frame / 48_000, running: message.running })
+          }
+
           let response = portableResponseFor(message)
+
+          if (message.type === 'install-schedule' && world.installFailures > 0) {
+            world.installFailures -= 1
+            response = { version: portableWasmProtocolVersion, type: 'schedule-installed', requestId: message.requestId, revision: message.schedule.revision, epoch: message.schedule.transportEpoch, result: 'rejected' }
+          }
 
           if (message.type === 'publish-graph' && refused) {
             response = { version: portableWasmProtocolVersion, type: 'graph-published', requestId: message.requestId, revision: message.revision, result: 'rejected' }
@@ -8458,6 +8469,40 @@ test('the Timeline tick refreshes an adopted portable session at the revision it
     expect({ refreshed: (session?.installedRevisions.length ?? 0) > installed, revision: session?.installedRevisions.at(-1),
       adopted: session?.publishedRevision, same: live.liveSession() === session, sessions: world.sessions.length })
       .toEqual({ refreshed: true, revision: session?.publishedRevision, adopted: session?.publishedRevision, same: true, sessions: 1 })
+  }, false)
+})
+
+// A refresh fault is reported through the Timeline's own callback, which ends its tick: no later refresh runs, so the fault
+// itself must stop the worklet.
+test('a refresh the worklet rejects stops the portable session and reports the fault', async () => {
+  await runB6f5(async (live, world, flushRaf) => {
+    await live.playFrom(1)
+    const session = live.liveSession()
+    world.installFailures = 1
+    session?.report(30 * 48_000)
+    flushRaf()
+    await live.until(() => session?.transports.at(-1) === false)
+    expect({ faults: live.faults.length, playing: live.playback.isPlaying(), portableActive: live.playback.isPortableBrowserPlayback(), workletRunning: session?.transports.at(-1) })
+      .toEqual({ faults: 1, playing: false, portableActive: false, workletRunning: false })
+  }, false)
+})
+
+// The fit succeeds, but the compile held the refresh while the worklet rendered past the old window's end: the extension
+// would install after its first event should have played.
+test('a refresh that fits after the old window has ended faults instead of installing late', async () => {
+  await runB6f5(async (live, _world, flushRaf) => {
+    await live.playFrom(1)
+    const session = live.liveSession()
+    const installed = session?.installedRevisions.length ?? 0
+    live.holds.compile.armed = true
+    session?.report(30 * 48_000)
+    flushRaf()
+    await live.holds.compile.reached.promise
+    session?.report(120 * 48_000)
+    releaseB6fLive(live.holds.compile)
+    await live.until(() => !live.playback.isPlaying())
+    expect({ faults: live.faults.length, playing: live.playback.isPlaying(), workletRunning: session?.transports.at(-1), lateInstalls: (session?.installedRevisions.length ?? 0) - installed })
+      .toEqual({ faults: 1, playing: false, workletRunning: false, lateInstalls: 0 })
   }, false)
 })
 

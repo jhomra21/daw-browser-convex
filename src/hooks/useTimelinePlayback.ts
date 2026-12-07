@@ -389,6 +389,10 @@ export function useTimelinePlayback(
     getProjectGeneration: portableBrowserOptions?.projectGeneration,
     resolveSource: portableBrowserOptions?.resolveAudioSource,
     createPreparedStretchRepository: portableBrowserOptions?.createPreparedStretchRepository,
+    onRefreshFault: async (message) => {
+      portableBrowserOptions?.reportFault?.(message)
+      await (portableBrowserOptions?.pauseTransport ?? handlePause)()
+    },
     reportFault: (message) => {
       audioEngine.onTransportPause()
       setActiveBackend('idle')

@@ -95,7 +95,6 @@ export const createPlaybackSeek = ({ input, stretchRepository, playback }: Porta
       playback.activeSourceSequence = fit.sources.at(-1)?.sequence ?? 0
       playback.activeTransport = { ...target, state: running || resume ? "playing" : "paused" }
       playback.activeSnapshot = { ...snapshot, transport: { ...snapshot.transport, loopEnabled: target.loopEnabled, loopStartSec: target.loopStartSec, loopEndSec: target.loopEndSec } }
-      playback.failedRefreshEndFrame = undefined
 
       // A newer locate or a pause leaves the session stopped at the schedule this one installed.
       if ((running || resume) && intent === playback.transportIntent) {

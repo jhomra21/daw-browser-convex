@@ -165,6 +165,8 @@ export type PortableBrowserPlaybackControllerInput = {
   resolveSource?: AudioPcmSourceResolver
   createBuffer?: (channels: number, frames: number, sampleRate: number) => AudioBuffer
   reportFault?: (message: string) => void
+  // A schedule refresh that failed: the host reports it and ends playback through its own Pause. Settles when that Pause has.
+  onRefreshFault?: (message: string) => Promise<void>
   onGraphContinuity?: (message: Extract<PortableWasmStatusMessage, { type: "graph-continuity" }>) => void
   // A resubmitted adoption or seek ended without failing: the caller compares its baseline against what is now playing.
   onAdoptionResubmitted?: (result: PortableAdoptionResult | PortableStartResult) => void
@@ -195,7 +197,8 @@ export type PortablePlaybackState = {
   activeSourceSequence: number
   refreshPromise: Promise<PortableStartResult> | undefined
   transportIntent: number
-  failedRefreshEndFrame: number | undefined
+  // The transport run whose refresh faulted: its Pause is under way, so no further refresh may start in that run.
+  refreshFaultedIntent: number | undefined
   activeRevision: number | undefined
   activeGraph: AudioCoreGraphSnapshot | undefined
   activeSnapshot: LivePlaybackSnapshot | undefined
@@ -260,7 +263,7 @@ export const createPlaybackState = (): PortablePlaybackState => ({
   activeSourceSequence: 0,
   refreshPromise: undefined,
   transportIntent: 0,
-  failedRefreshEndFrame: undefined,
+  refreshFaultedIntent: undefined,
   activeRevision: undefined,
   activeGraph: undefined,
   activeSnapshot: undefined,

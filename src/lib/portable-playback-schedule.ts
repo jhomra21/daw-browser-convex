@@ -55,6 +55,8 @@ export const createPlaybackSchedule = ({ input, stretchRepository, playback }: P
 const refreshSchedule = (): Promise<PortableStartResult> => {
     // An adoption in flight owns the session's revision and schedule; the next tick refreshes after it.
     if (!playback.playing || !playback.active || playback.refreshPromise || playback.adopting || playback.pendingSeeks > 0) return playback.refreshPromise ?? Promise.resolve<PortableStartResult>("started")
+
+    if (playback.refreshFaultedIntent === playback.transportIntent) return Promise.resolve("started")
     const context = input.getAudioContext()
 
     if (!context) return Promise.resolve("started")
@@ -62,17 +64,6 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     const leadSec = scheduleLeadSec(horizonSec)
     const currentFrame = playback.positionFrame
     const range = playback.activeScheduleRange
-
-    if (playback.failedRefreshEndFrame !== undefined && currentFrame >= playback.failedRefreshEndFrame) {
-      const session = playback.active
-      playback.playing = false
-      playback.failedRefreshEndFrame = undefined
-      playback.activeTransport = playback.activeTransport ? { ...playback.activeTransport, state: "paused" } : undefined
-      void session?.setTransport(playback.epoch, false, currentFrame).catch(() => undefined)
-      input.reportFault?.("Portable playback reached the end of its active schedule after refresh failed.")
-
-      return Promise.resolve("unavailable")
-    }
 
     // A window that dense notes or a ramp cut short is refilled once half of it has played.
     if (!range || range.endFrame - currentFrame > Math.min(Math.round(leadSec * context.sampleRate), Math.floor((range.endFrame - range.startFrame) / 2))) {
@@ -83,6 +74,25 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     const generation = playback.lifecycleGeneration
     const projectGeneration = input.getProjectGeneration?.() ?? 0
     const intent = playback.transportIntent
+    const owned = () => generation === playback.lifecycleGeneration && projectGeneration === (input.getProjectGeneration?.() ?? 0) && playback.active === previousSession
+    // A Pause or a newer Play since the refresh began made it a refresh of a transport that no longer exists.
+    const current = () => owned() && intent === playback.transportIntent && playback.playing
+
+    // The host's Pause settles a take and keeps the position the audio stopped at. It runs on its own: a seek queued behind
+    // this refresh would make a Pause awaited here wait on the refresh that waits on it.
+    const fault = (message: string): Promise<void> => {
+      if (!current()) return Promise.resolve()
+      playback.refreshFaultedIntent = intent
+
+      if (!input.onRefreshFault) {
+        input.reportFault?.(message)
+
+        return Promise.resolve()
+      }
+
+      return input.onRefreshFault(message).catch(() => undefined)
+    }
+
     const arrangementNow = arrangementFrame(playback)
 
     const transport: LivePlaybackTransport = {
@@ -118,11 +128,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       const compilation = await compileSnapshot(transport)
 
       if (
-        generation !== playback.lifecycleGeneration
-        || intent !== playback.transportIntent
-        || projectGeneration !== (input.getProjectGeneration?.() ?? 0)
-        || playback.active !== previousSession
-        || !playback.playing
+        !current()
         || !compilation.supported
         || compilation.snapshot.revision !== playback.activeRevision
       ) return "unavailable"
@@ -219,15 +225,13 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
             preparationId: source.preparation.id,
           })), ...paged.events],
         })
+
+        // The worklet rendered past the old end while the refresh worked: the extension would miss its first events. A refresh
+        // that starts already past it is a late tick (a throttled tab), and refreshing from the current position recovers it.
+        if (currentFrame <= baselineEndFrame && playback.positionFrame > baselineEndFrame) throw new Error("Portable schedule refresh finished after the old window had ended.")
         await previousSession.installSchedule(prepared.schedule)
 
-        if (
-          generation !== playback.lifecycleGeneration
-          || intent !== playback.transportIntent
-          || projectGeneration !== (input.getProjectGeneration?.() ?? 0)
-          || playback.active !== previousSession
-          || !playback.playing
-        ) throw new Error("Portable schedule refresh was cancelled.")
+        if (!current()) throw new Error("Portable schedule refresh was cancelled.")
         playback.activeScheduleRange = prepared.scheduleRange
         playback.activeFrameSchedule = prepared.schedule
         playback.activePreparations = [...baselinePreparations, ...paged.preparations]
@@ -240,6 +244,9 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
 
         return "started"
       } catch (error) {
+        // A session another transport or lifecycle owns holds its own schedule.
+        if (!owned()) return "unavailable"
+
         try {
           await restoreBaseline()
           playback.activePreparations = baselinePreparations
@@ -248,8 +255,10 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           playback.activeScheduleRange = baselineScheduleRange
           playback.activeFrameSchedule = baselineSchedule
         } catch (rollbackError) {
-          void teardownSession()
-          input.reportFault?.(rollbackError instanceof Error ? rollbackError.message : "Portable schedule refresh rollback failed.")
+          if (!owned()) return "unavailable"
+          // The fault's Pause settles a take on this session before the session goes.
+          void fault(rollbackError instanceof Error ? rollbackError.message : "Portable schedule refresh rollback failed.")
+            .then(() => owned() ? teardownSession() : undefined)
 
           return "unavailable"
         }
@@ -264,14 +273,12 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           }))
         }
 
-        playback.failedRefreshEndFrame = playback.activeScheduleRange?.endFrame
-        input.reportFault?.(error instanceof Error ? error.message : "Portable schedule refresh failed.")
+        void fault(error instanceof Error ? error.message : "Portable schedule refresh failed.")
 
         return "unavailable"
       }
     })().catch((cause: unknown): PortableStartResult => {
-      playback.failedRefreshEndFrame = playback.activeScheduleRange?.endFrame
-      input.reportFault?.(cause instanceof Error ? cause.message : "Portable schedule refresh failed.")
+      void fault(cause instanceof Error ? cause.message : "Portable schedule refresh failed.")
 
       return "unavailable"
     }).finally(() => {

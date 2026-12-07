@@ -1488,7 +1488,7 @@ test('fits metadata-only ordinary startup pages and refreshes from the bounded h
 // Two long clips from 0 fill every page slot at startup and both stop at the window end, so the pages the extension needs
 // are not free until then. A shortage with headroom left to the end waits for the next tick; once the headroom is the
 // rollover margin the extension can no longer land in time, and the refresh fails visibly instead of leaving a gap.
-test('a refresh whose pages stay pinned past its headroom reports a fault and stops at the old end', async () => {
+test('a refresh whose pages stay pinned past its headroom reports a fault and leaves the stop to the host', async () => {
   const calls: string[] = []
   const faults: string[] = []
   const session = createSession(calls, async () => undefined, undefined, true)
@@ -1516,7 +1516,7 @@ test('a refresh whose pages stay pinned past its headroom reports a fault and st
       results,
       faulted: faults.length > 0,
       running: session.transports.at(-1)?.running,
-    }).toEqual({ results: ['started', 'started', 'started', 'unavailable', 'unavailable'], faulted: true, running: false })
+    }).toEqual({ results: ['started', 'started', 'started', 'unavailable', 'started'], faulted: true, running: true })
   } finally { controller.dispose() }
 })
 

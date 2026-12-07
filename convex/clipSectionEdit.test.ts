@@ -326,3 +326,22 @@ test("a redo at the recovery limit is refused like the child-by-child replay ref
   expect(separate).toMatchObject({ code: "limit-exceeded" });
   expect(atomic).toMatchObject({ code: "limit-exceeded" });
 });
+
+test("keeps a timing's beat when it was made at an older project tempo", async () => {
+  const world = await seed();
+  await world.t.run(async (ctx) => {
+    const project = await ctx.db.query("projects").withIndex("by_room", (q) => q.eq("projectId", projectId)).unique();
+
+    if (!project) throw new Error("Expected project.");
+    await ctx.db.patch(project._id, { tempoBpm: 90 });
+  });
+
+  await world.user.mutation(api.clipSectionEdit.apply, {
+    ...empty,
+    projectId,
+    operationId: "section-basis",
+    timings: [{ clipId: String(world.clipA), startSec: 4, duration: 2, basisTempoBpm: 120 }],
+  });
+
+  expect(await clipRows(world)).toContainEqual(["A", 4 * 120 / 90, expect.any(Number)]);
+});

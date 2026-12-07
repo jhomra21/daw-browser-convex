@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup, onSettled, type Accessor } from 'solid-js'
+import { createEffect, createMemo, createSignal, deep, onCleanup, onSettled, type Accessor } from 'solid-js'
 import type { ControlActionV1 } from '@daw-browser/control'
 import { isLocalId, type ProjectMidiMapping } from '@daw-browser/shared'
 import { convexApi, convexClient } from '~/lib/convex'
@@ -38,6 +38,9 @@ export type MidiMapMode = {
   refresh: () => Promise<void>
 }
 
+// The rows a mapping snapshot reads; the query layer rewrites them in place.
+export type CloudMappingView = { midiMappings: unknown; tracks: unknown; effects: unknown }
+
 type Options = {
   projectId: Accessor<string>
   userId: Accessor<string>
@@ -48,8 +51,25 @@ type Options = {
   // Counts the undos and redos that replayed a mapping edit, so the Mapping Browser reads the stored mappings again.
   replays: Accessor<number>
   // A cloud project's live data: it changes when a collaborator edits a mapping or deletes what one targets.
-  cloudView?: Accessor<unknown>
+  cloudView?: Accessor<CloudMappingView | undefined>
 }
+
+const retainUnchangedMappingRows = (rows: MappingRow[], previous: MappingRow[]) => {
+  const previousById = new Map(previous.map((row) => [row.mapping.id, row]))
+
+  return rows.map((row) => {
+    const prior = previousById.get(row.mapping.id)
+
+    return prior
+      && prior.path === row.path
+      && prior.name === row.name
+      && prior.resolved === row.resolved
+      && JSON.stringify(prior.mapping) === JSON.stringify(row.mapping)
+      ? prior
+      : row
+  })
+}
+
 
 // Project-wide MIDI Map Mode: pick a control, send the next message, and the mapping is committed through project control.
 export const createMidiMapMode = (options: Options): MidiMapMode => {
@@ -80,18 +100,25 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
 
   let latestRefresh = 0
 
-  const refresh = async () => {
+  const refreshRows = async (retainUnchanged: boolean) => {
     const projectId = options.projectId()
     const current = ++latestRefresh
 
     try {
       const snapshot = await readControl().snapshotV2()
 
-      if (projectId === options.projectId() && current === latestRefresh) setRows(mappingRows(snapshot))
+      if (projectId === options.projectId() && current === latestRefresh) {
+        const next = mappingRows(snapshot)
+        setRows(retainUnchanged ? (previous) => retainUnchangedMappingRows(next, previous) : next)
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The MIDI mappings could not be read.')
+      if (projectId === options.projectId() && current === latestRefresh) {
+        setError(cause instanceof Error ? cause.message : 'The MIDI mappings could not be read.')
+      }
     }
   }
+
+  const refresh = () => refreshRows(false)
 
   // The edit and its history entry: what undo restores is the stored record from before the edit.
   const commit = (id: string, build: Parameters<typeof commitProjectAction>[2]) => options.trackEdit((async () => {
@@ -112,10 +139,14 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
         options.pushHistory(buildMidiMappingHistoryEntry({ projectId, before, after }))
       }
 
-      if (projectId === options.projectId()) setRows(mappingRows(snapshot))
+      if (projectId === options.projectId()) {
+        setRows((previous) => retainUnchangedMappingRows(mappingRows(snapshot), previous))
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The MIDI mapping could not be saved.')
-      await refresh()
+      if (projectId === options.projectId()) {
+        setError(cause instanceof Error ? cause.message : 'The MIDI mapping could not be saved.')
+        await refresh()
+      }
     }
   })())
 
@@ -142,9 +173,21 @@ export const createMidiMapMode = (options: Options): MidiMapMode => {
   )
 
   createEffect(
-    () => active() ? [options.projectId(), options.replays(), options.cloudView?.(), localChanges()] : undefined,
+    () => {
+      if (!active()) return undefined
+
+      const cloudView = options.cloudView?.()
+
+      if (cloudView) {
+        deep(cloudView.midiMappings)
+        deep(cloudView.tracks)
+        deep(cloudView.effects)
+      }
+
+      return [options.projectId(), options.replays(), localChanges()]
+    },
     (key) => {
-      if (key) void refresh()
+      if (key) void refreshRows(true)
     },
   )
 

@@ -2,6 +2,7 @@ import type { FunctionReturnType } from 'convex/server'
 
 import type { convexApi } from '~/lib/convex'
 import {
+  isLocalId,
   normalizeAudioWarp,
   normalizeLegacyMidiClip,
   normalizeTrackChannelRole,
@@ -17,6 +18,7 @@ import { localSidechainRouteRowId } from '~/lib/local-effects'
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
 import { z } from 'zod'
 import { CLIP_ROW_KIND, SIDECHAIN_ROW_KIND, TRACK_ROW_KIND } from '~/lib/local-project-rows'
+import { createEffect, deep, type Accessor } from 'solid-js'
 
 type FullTimelineView = FunctionReturnType<typeof convexApi.timeline.fullView>
 
@@ -140,7 +142,7 @@ const timelineCacheSignature = (input: {
 
 const cacheRemoteTimelineSnapshotUnlocked = async (
   projectId: string,
-  data: FullTimelineView,
+  data: Pick<FullTimelineView, keyof CacheableTimelineView>,
 ): Promise<void> => {
   const timestamp = now()
   const tracks = data.tracks.map((track, index) => toTrackRow(track, index, timestamp))
@@ -240,8 +242,71 @@ const cacheRemoteTimelineSnapshotUnlocked = async (
 
 export const cacheRemoteTimelineSnapshot = (
   projectId: string,
-  data: FullTimelineView,
+  data: Pick<FullTimelineView, keyof CacheableTimelineView>,
 ): Promise<void> => withLocalProjectAssetLock(
   projectId,
   () => cacheRemoteTimelineSnapshotUnlocked(projectId, data),
 )
+
+type CacheableTimelineView = {
+  tracks: unknown
+  clips: unknown
+  sidechainRoutes: unknown
+  mixerSettings: unknown
+}
+
+export const createRemoteTimelineCacheEffect = <View extends CacheableTimelineView>(options: {
+  projectId: Accessor<string>
+  data: Accessor<View | undefined>
+  cache: (projectId: string, data: Pick<View, keyof CacheableTimelineView>) => void | Promise<void>
+}) => {
+  type CacheInput = { projectId: string; data: Pick<View, keyof CacheableTimelineView> }
+
+  let writing = false
+  const pending = new Map<string, CacheInput>()
+
+  const write = async (input: CacheInput): Promise<void> => {
+    try {
+      await options.cache(input.projectId, input.data)
+    } catch {
+      // Remote cache persistence must not interrupt the live timeline.
+    }
+
+    const next = pending.entries().next()
+
+    if (!next.done) {
+      pending.delete(next.value[0])
+      void write(next.value[1])
+    } else {
+      writing = false
+    }
+  }
+
+  return createEffect(
+    () => {
+      const projectId = options.projectId()
+      const data = options.data()
+
+      if (!projectId || isLocalId('project', projectId) || !data) return undefined
+
+      return {
+        projectId,
+        data: {
+          tracks: deep(data.tracks),
+          clips: deep(data.clips),
+          sidechainRoutes: deep(data.sidechainRoutes),
+          mixerSettings: deep(data.mixerSettings),
+        },
+      }
+    },
+    (cached) => {
+      if (!cached) return
+
+      if (writing) pending.set(cached.projectId, cached)
+      else {
+        writing = true
+        void write(cached)
+      }
+    },
+  )
+}

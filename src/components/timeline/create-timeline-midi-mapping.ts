@@ -2,7 +2,7 @@ import { createSignal, type Accessor } from 'solid-js'
 import { convexApi, convexClient } from '~/lib/convex'
 import { saveMappedMove } from './mapped-processor-save'
 import { useMidiAccess } from '~/context/midi-access'
-import { createMidiMapMode } from '~/hooks/create-midi-map-mode'
+import { createMidiMapMode, type CloudMappingView } from '~/hooks/create-midi-map-mode'
 import { useTimelineMappedMoves } from '~/hooks/useTimelineMappedMoves'
 import { createProjectControlClient } from '~/lib/project-control-client'
 import type { HistoryEntry } from '~/lib/undo/types'
@@ -13,7 +13,7 @@ type Options = {
   userId: Accessor<string>
   notify: (title: string, message: string) => void
   // A cloud project's live data, which tells the Mapping Browser a collaborator changed a mapping or its target.
-  cloudView: Accessor<unknown>
+  cloudView: Accessor<CloudMappingView | undefined>
 }
 
 // What the timeline builds after this hook: history and the automation lanes need the hook's signals first, and the hook needs

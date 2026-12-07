@@ -23,13 +23,14 @@ const tracks = (): RuntimeTrack[] => [{
   clips: [{ id: 'clip-1', historyRef: 'clip-ref-1', name: 'Chords', buffer: null, startSec: 2, duration: 8, color: '#fff', midi: { wave: 'sine', notes: [] }, midiOffsetBeats: 3 }],
 }]
 
-const split = (projectId: string) => {
+const split = (projectId: string, basisTempoBpm?: number) => {
   const inserted: RuntimeClip[] = []
   const timings: string[] = []
 
   const run = commitTimelineSplit({
     projectId,
     userId,
+    basisTempoBpm,
     plan: planTimelineSplit({ tracks: tracks(), bpm: BPM, canSplitClip: () => true, target: timelineSplitTarget(null, { sec: 5, trackIds: ['track-1'] }) }),
     insertLocalClip: (_trackId, clip) => { inserted.push(clip) },
     removeLocalClips: () => undefined,
@@ -105,6 +106,26 @@ test('a split the caller sees applied pushes no second undo entry from the outbo
     expect(clipCreateIds(result?.entry)).toEqual(['clip-2'])
     expect(inserted.map((clip) => clip.id)).toEqual(['clip-2'])
     expect(history.entries).toEqual([])
+  } finally {
+    history.unregister()
+    restoreFetch()
+  }
+})
+
+test('a split carries the tempo it was made at on its undo entry, whether the caller or the outbox pushes it', async () => {
+  const projectId = `split-stamp-${crypto.randomUUID()}`
+  const history = watchHistory()
+  let restoreFetch = installFetch(async () => { throw new TypeError('Failed to fetch') })
+
+  try {
+    expect((await split(projectId, 120).run)?.entry).toBeUndefined()
+    restoreFetch()
+    restoreFetch = installFetch(async () => new Response(JSON.stringify(['clip-2']), { status: 200 }))
+    await flushSharedOutbox(projectId, userId, { retryFailed: true })
+    expect(history.entries.map((entry) => entry.basisTempoBpm)).toEqual([120])
+
+    const online = await split(`split-stamp-online-${crypto.randomUUID()}`, 100).run
+    expect(online?.entry?.basisTempoBpm).toBe(100)
   } finally {
     history.unregister()
     restoreFetch()

@@ -345,3 +345,22 @@ test("keeps a timing's beat when it was made at an older project tempo", async (
 
   expect(await clipRows(world)).toContainEqual(["A", 4 * 120 / 90, expect.any(Number)]);
 });
+
+test("leaves a timing alone when its basis is the project's current tempo", async () => {
+  const world = await seed();
+  await world.t.run(async (ctx) => {
+    const project = await ctx.db.query("projects").withIndex("by_room", (q) => q.eq("projectId", projectId)).unique();
+
+    if (!project) throw new Error("Expected project.");
+    await ctx.db.patch(project._id, { tempoBpm: 90 });
+  });
+
+  await world.user.mutation(api.clipSectionEdit.apply, {
+    ...empty,
+    projectId,
+    operationId: "section-basis-current",
+    timings: [{ clipId: String(world.clipA), startSec: 4, duration: 2, basisTempoBpm: 90 }],
+  });
+
+  expect(await clipRows(world)).toContainEqual(["A", 4, expect.any(Number)]);
+});

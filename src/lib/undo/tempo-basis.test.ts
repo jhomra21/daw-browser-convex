@@ -1,14 +1,15 @@
-// A cloud edit's seconds belong to the tempo it was made at. Undo and redo send that tempo as basisTempoBpm on every write
-// that accepts one, so the server keeps the edit's beat when the project tempo changed since.
+// A cloud edit's seconds belong to the tempo it was made at. Replay converts them on the client to the tempo the project has
+// now, projects and sends the converted seconds, and names the current tempo as the basis, so the server only converts again
+// when the tempo moves in flight.
 //
 // How it could fail, and the scenario that catches each
-// - undo of a move sends bare seconds                      -> the moveMany operation carries basisTempoBpm, in both directions
-// - undo of a resize / warp resize sends bare seconds      -> setTiming and setTimingAndAudioWarp carry it
-// - undo of an automation edit sends bare seconds          -> the setEnvelope operation carries it
-// - redo of a clip create sends bare seconds               -> the create payload carries it
-// - an atomic section sends bare seconds                   -> its creates and timings carry it
-// - the entry never learns its tempo                       -> the history hook stamps a pushed cloud entry with the project tempo
-// - an entry from before the stamp                         -> sends no basis, as before
+// - undo projects the old seconds locally                  -> commitClipMoves / commitClipTiming / applyAutomationEnvelope get converted values
+// - undo sends the old seconds to the server               -> the move, timing, automation and section writes carry converted values
+// - the server compares raw seconds and calls a move noop  -> the move request differs from the clip's current seconds
+// - the server converts a second time                      -> the basis sent is the current tempo, not the stamp
+// - unwarped audio is stretched                            -> an audio clip keeps its duration
+// - a stamp is read when history is pushed, not when the seconds were made -> the writers stamp the basis they sent
+// - an entry with no stamp or no tempo source              -> master behaviour
 import 'fake-indexeddb/auto'
 import { afterEach, expect, test } from 'bun:test'
 import { getFunctionName } from 'convex/server'
@@ -17,6 +18,7 @@ import { z } from 'zod'
 import { isJsonObject, type AutomationEnvelope, type JsonValue } from '@daw-browser/shared'
 import type { AudioWarp, Track } from '@daw-browser/timeline-core/types'
 import { useTimelineHistory } from '~/hooks/useTimelineHistory'
+import { commitMovedClipDrag } from '~/lib/clip-drag-commit'
 import { convexApi, convexClient } from '~/lib/convex'
 import { installFetch } from '~/test-support/install-fetch'
 import { execRedo, execUndo, type Deps } from './exec'
@@ -25,6 +27,11 @@ import type { HistoryEntry } from './types'
 
 const projectId = 'project-cloud-tempo'
 const noop = () => undefined
+const at90 = 4 * 120 / 90
+
+const clipOf = (id: string, historyRef: string, extra: Partial<Track['clips'][number]>): Track['clips'][number] => ({
+  id, historyRef, name: id, startSec: 4, duration: 2, color: '#fff', ...extra,
+})
 
 const tracks: Track[] = [{
   id: 'track-1',
@@ -34,37 +41,44 @@ const tracks: Track[] = [{
   kind: 'instrument',
   channelRole: 'track',
   sends: [],
-  clips: [{ id: 'clip-1', historyRef: 'clip-ref-1', name: 'A', startSec: 4, duration: 2, color: '#fff', midi: { wave: 'sine', notes: [] } }],
+  clips: [
+    clipOf('clip-1', 'clip-ref-1', { midi: { wave: 'sine', notes: [] } }),
+    clipOf('clip-audio', 'clip-ref-audio', {}),
+  ],
 }]
 
-const actions: Deps['actions'] = {
-  insertLocalTrack: noop, removeLocalTrack: noop, insertLocalClip: noop, replaceLocalClip: noop, removeLocalClips: noop,
-  commitClipMoves: noop, commitClipTiming: noop, commitClipAudioWarp: noop, commitClipFades: noop, commitClipMidi: noop,
-  rescheduleChangedClips: noop, cancelTrackVolumeWrite: noop, cancelTrackRoutingWrite: noop, cancelTrackMixWrite: noop,
-  applyTrackVolume: noop, applyTrackMixState: noop, applyTrackRouting: noop, applyTrackPatch: noop, applyAutomationEnvelope: noop,
+type Recorded = { moves: unknown[]; timings: Array<{ clipId: string; patch: unknown }>; envelopes: Array<AutomationEnvelope | undefined> }
+
+const recorder = () => {
+  const recorded: Recorded = { moves: [], timings: [], envelopes: [] }
+
+  const actions: Deps['actions'] = {
+    insertLocalTrack: noop, removeLocalTrack: noop, insertLocalClip: noop, replaceLocalClip: noop, removeLocalClips: noop,
+    commitClipMoves: (moves) => { recorded.moves.push(...moves) },
+    commitClipTiming: (clipId, patch) => { recorded.timings.push({ clipId, patch }) },
+    commitClipAudioWarp: noop, commitClipFades: noop, commitClipMidi: noop,
+    rescheduleChangedClips: noop, cancelTrackVolumeWrite: noop, cancelTrackRoutingWrite: noop, cancelTrackMixWrite: noop,
+    applyTrackVolume: noop, applyTrackMixState: noop, applyTrackRouting: noop, applyTrackPatch: noop,
+    applyAutomationEnvelope: (envelope) => { recorded.envelopes.push(envelope) },
+  }
+
+  return { recorded, actions }
 }
 
-const move = (basisTempoBpm?: number): HistoryEntry => ({
+const move = (basisTempoBpm?: number, from = 4, to = 6): HistoryEntry => ({
   type: 'clips-move',
   projectId,
   basisTempoBpm,
-  data: { moves: [{ clipRef: 'clip-ref-1', from: { trackRef: 'track-1', startSec: 4 }, to: { trackRef: 'track-1', startSec: 6 } }] },
+  data: { moves: [{ clipRef: 'clip-ref-1', from: { trackRef: 'track-1', startSec: from }, to: { trackRef: 'track-1', startSec: to } }] },
 })
 
 const warp: AudioWarp = { enabled: true, mode: 'repitch', sourceBpm: 120 }
 
-const timing = (basisTempoBpm: number | undefined): HistoryEntry => ({
+const timing = (clipRef: string, basisTempoBpm: number | undefined, audioWarp?: AudioWarp): HistoryEntry => ({
   type: 'clip-timing',
   projectId,
   basisTempoBpm,
-  data: { clipRef: 'clip-ref-1', from: { startSec: 4, duration: 2 }, to: { startSec: 6, duration: 3 } },
-})
-
-const warpedTiming = (basisTempoBpm: number): HistoryEntry => ({
-  type: 'clip-timing',
-  projectId,
-  basisTempoBpm,
-  data: { clipRef: 'clip-ref-1', from: { startSec: 4, duration: 2, audioWarp: warp }, to: { startSec: 6, duration: 3, audioWarp: warp } },
+  data: { clipRef, from: { startSec: 4, duration: 2, audioWarp }, to: { startSec: 6, duration: 3, audioWarp } },
 })
 
 const envelope = (points: number[]): AutomationEnvelope => ({
@@ -74,7 +88,7 @@ const envelope = (points: number[]): AutomationEnvelope => ({
   targetKey: 'master:volume',
   parameterId: 'volume',
   enabled: true,
-  points: points.map((timeSec, index) => ({ id: `p${index}`, timeSec, value: 0.5, interpolation: 'linear' })),
+  points: points.map((timeSec, index) => ({ id: 'p' + index, timeSec, value: 0.5, interpolation: 'linear' })),
   updatedAt: 1,
 })
 
@@ -83,13 +97,6 @@ const automation = (basisTempoBpm?: number): HistoryEntry => ({
   projectId,
   basisTempoBpm,
   data: { before: envelope([4]), after: envelope([6]) },
-})
-
-const createClip = (basisTempoBpm?: number): HistoryEntry => ({
-  type: 'clip-create',
-  projectId,
-  basisTempoBpm,
-  data: { trackRef: 'track-1', clip: { clipRef: 'clip-ref-2', startSec: 4, duration: 2, name: 'B', midi: { wave: 'sine', notes: [] } } },
 })
 
 const split = (basisTempoBpm?: number): HistoryEntry => ({
@@ -140,83 +147,163 @@ const capture = (): Capture => {
   return seen
 }
 
-const deps = (entry: HistoryEntry): Deps => ({
-  convexClient, convexApi, getTracks: () => tracks, getHistoryEntries: () => [entry], projectId, userId: 'user-1',
-  persistLocalMix: noop, grantTrackWrite: noop, grantClipWrite: noop, actions,
-})
+// The project tempo is bpm; the entry's seconds were made at its own stamp.
+const replay = (entry: HistoryEntry, bpm: number | undefined) => {
+  const { recorded, actions } = recorder()
+
+  const deps: Deps = {
+    convexClient, convexApi, getTracks: () => tracks, getHistoryEntries: () => [entry], projectId, userId: 'user-1',
+    persistLocalMix: noop, grantTrackWrite: noop, grantClipWrite: noop, actions,
+    getBpm: bpm === undefined ? undefined : () => bpm,
+  }
+
+  return { recorded, deps }
+}
 
 const basisOf = (value: JsonValue | undefined) => isJsonObject(value) ? value.basisTempoBpm : undefined
+const objectOf = (value: JsonValue | undefined) => isJsonObject(value) ? value : {}
+const itemsOf = (value: JsonValue | undefined, key: string) => { const items = objectOf(value)[key]; return Array.isArray(items) ? items : [] }
+const startOf = (item: JsonValue | undefined) => isJsonObject(item) ? item.startSec : undefined
 
-test('a move undone and redone after the tempo changed carries the tempo its seconds were made at', async () => {
+test('a move undone and redone after the tempo changed 120 -> 90 projects and sends the seconds of the same beat', async () => {
   const seen = capture()
   const entry = move(120)
-  await execUndo(entry, deps(entry))
-  await execRedo(entry, deps(entry))
+  const { recorded, deps } = replay(entry, 90)
+  await execUndo(entry, deps)
 
-  expect(seen.operations.map((operation) => operation.kind)).toEqual(['clips.moveMany', 'clips.moveMany'])
-  expect(seen.operations.map((operation) => basisOf(operation.payload))).toEqual([120, 120])
-  expect(seen.operations.map((operation) => isJsonObject(operation.payload) && Array.isArray(operation.payload.moves) ? operation.payload.moves : [])).toEqual([
-    [{ clipId: 'clip-1', startSec: 4, trackId: 'track-1' }],
-    [{ clipId: 'clip-1', startSec: 6, trackId: 'track-1' }],
-  ])
+  expect(seen.mutations.map((call) => call.name)).toEqual(['clips:moveMany'])
+  expect(seen.operations).toEqual([])
+  expect(startOf(itemsOf(seen.mutations[0]?.args, 'moves')[0])).toBeCloseTo(at90, 9)
+  expect(recorded.moves).toEqual([{ clipId: 'clip-1', trackId: 'track-1', startSec: at90 }])
+
+  await execRedo(entry, deps)
+  expect(startOf(itemsOf(seen.mutations[1]?.args, 'moves')[0])).toBeCloseTo(6 * 120 / 90, 9)
 })
 
-test('a resize undone sends its tempo with the timing, warped or not', async () => {
+test('a move from 4s to 3s at 120, then a tempo change to 90 (clip now at 4s), is undone to the beat, not skipped as a noop', async () => {
   const seen = capture()
-  const plain = timing(120)
-  const warped = warpedTiming(120)
-  await execUndo(plain, deps(plain))
-  await execUndo(warped, deps(warped))
+  const entry = move(120, 4, 3)
+  const { deps } = replay(entry, 90)
+  await execUndo(entry, deps)
 
-  expect(seen.mutations.map((call) => [call.name, basisOf(call.args)])).toEqual([
-    ['clips:setTiming', 120],
-    ['clips:setTimingAndAudioWarp', 120],
+  const sent = startOf(itemsOf(seen.mutations[0]?.args, 'moves')[0])
+  expect(sent).toBeCloseTo(at90, 9)
+  expect(sent).not.toBe(tracks[0]?.clips[0]?.startSec)
+})
+
+test('a resize undone converts a beat-following clip, keeps the length of unwarped audio, and names the current tempo', async () => {
+  const seen = capture()
+  const midi = timing('clip-ref-1', 120)
+  const audio = timing('clip-ref-audio', 120)
+  const midiRun = replay(midi, 90)
+  const audioRun = replay(audio, 90)
+  await execUndo(midi, midiRun.deps)
+  await execUndo(audio, audioRun.deps)
+
+  expect(midiRun.recorded.timings).toMatchObject([{ clipId: 'clip-1', patch: { startSec: at90, duration: 2 * 120 / 90 } }])
+  expect(audioRun.recorded.timings).toMatchObject([{ clipId: 'clip-audio', patch: { startSec: at90, duration: 2 } }])
+
+  expect(seen.mutations.map((call) => [call.name, objectOf(call.args).startSec, objectOf(call.args).duration, basisOf(call.args)])).toEqual([
+    ['clips:setTiming', expect.closeTo(at90, 9), expect.closeTo(2 * 120 / 90, 9), 90],
+    ['clips:setTiming', expect.closeTo(at90, 9), 2, 90],
   ])
 })
 
-test('an automation edit undone sends its tempo with the envelope', async () => {
+test('a warped resize undone converts the audio and names the current tempo', async () => {
+  const seen = capture()
+  const entry = timing('clip-ref-audio', 120, warp)
+  const { recorded, deps } = replay(entry, 90)
+  await execUndo(entry, deps)
+
+  expect(recorded.timings).toMatchObject([{ patch: { startSec: at90, duration: 2 * 120 / 90 } }])
+  expect(seen.mutations.map((call) => [call.name, basisOf(call.args)])).toEqual([['clips:setTimingAndAudioWarp', 90]])
+})
+
+test('an automation edit undone converts its points locally and on the wire', async () => {
   const seen = capture()
   const entry = automation(120)
-  await execUndo(entry, deps(entry))
+  const { recorded, deps } = replay(entry, 90)
+  await execUndo(entry, deps)
 
-  expect(seen.operations.map((operation) => [operation.kind, basisOf(operation.payload)])).toEqual([['automation.setEnvelope', 120]])
+  const [operation] = seen.operations
+  expect(operation?.kind).toBe('automation.setEnvelope')
+  expect(basisOf(operation?.payload)).toBe(90)
+  expect(itemsOf(operation?.payload, 'points').map((point) => objectOf(point).timeSec)).toEqual([expect.closeTo(at90, 9)])
+  expect(recorded.envelopes.map((value) => value?.points.map((point) => point.timeSec))).toEqual([[expect.closeTo(at90, 9)]])
 })
 
-test('a clip create redone sends its tempo with the create payload', async () => {
-  const seen = capture()
-  const entry = createClip(120)
-  await execRedo(entry, deps(entry))
-
-  expect(seen.operations.map((operation) => [operation.kind, basisOf(operation.payload)])).toEqual([['clips.create', 120]])
-})
-
-test('an atomic section sends its tempo with its creates and timings', async () => {
+test('an atomic split undone and redone converts once on the client and sends the current tempo, so the server converts nothing', async () => {
   const seen = capture()
   const entry = split(120)
-  await execRedo(entry, deps(entry))
+  const { recorded, deps } = replay(entry, 90)
+  await execRedo(entry, deps)
 
   const [call] = seen.mutations
   expect(call?.name).toBe('clipSectionEdit:apply')
-  const args = isJsonObject(call?.args) ? call.args : {}
-  const items = (key: string) => Array.isArray(args[key]) ? args[key].map(basisOf) : []
-  expect(items('creates')).toEqual([120])
-  expect(items('timings')).toEqual([120])
+  const creates = itemsOf(call?.args, 'creates')
+  const timings = itemsOf(call?.args, 'timings')
+  expect(creates.map(basisOf)).toEqual([90])
+  expect(timings.map(basisOf)).toEqual([90])
+  expect(creates.map(startOf)).toEqual([expect.closeTo(5 * 120 / 90, 9)])
+  expect(timings.map((item) => isJsonObject(item) ? item.duration : undefined)).toEqual([expect.closeTo(120 / 90, 9)])
+  expect(recorded.timings).toMatchObject([{ clipId: 'clip-1', patch: { startSec: at90, duration: 120 / 90 } }])
 })
 
-test('an entry written before the stamp sends no basis', async () => {
+test('an entry replayed at the tempo it was made at is sent as it is', async () => {
   const seen = capture()
-  const entry = move()
-  await execUndo(entry, deps(entry))
-  const timed = timing(undefined)
-  await execUndo(timed, deps(timed))
+  const entry = move(120)
+  const { recorded, deps } = replay(entry, 120)
+  await execUndo(entry, deps)
 
-  expect(basisOf(seen.operations[0]?.payload)).toBeUndefined()
-  expect(basisOf(seen.mutations[0]?.args)).toBeUndefined()
+  expect(startOf(itemsOf(seen.mutations[0]?.args, 'moves')[0])).toBe(4)
+  expect(recorded.moves).toEqual([{ clipId: 'clip-1', trackId: 'track-1', startSec: 4 }])
 })
 
-test('the history hook stamps a pushed cloud entry with the project tempo, so an undo after a tempo change carries it', async () => {
+test('an entry with no stamp, or a replay with no tempo source, keeps the master behaviour', async () => {
+  const seen = capture()
+  const unstamped = move()
+  const stamped = timing('clip-ref-1', 120)
+  const unstampedRun = replay(unstamped, 90)
+  const sourcelessRun = replay(stamped, undefined)
+  await execUndo(unstamped, unstampedRun.deps)
+  await execUndo(stamped, sourcelessRun.deps)
+
+  expect(startOf(itemsOf(seen.mutations[0]?.args, 'moves')[0])).toBe(4)
+  expect(unstampedRun.recorded.moves).toEqual([{ clipId: 'clip-1', trackId: 'track-1', startSec: 4 }])
+  expect(basisOf(seen.mutations[1]?.args)).toBe(120)
+  expect(objectOf(seen.mutations[1]?.args).startSec).toBe(4)
+})
+
+test('a drag move stamps its entry with the tempo it wrote at, not the tempo when history is pushed', async () => {
+  const pushed: HistoryEntry[] = []
+  let bpm = 120
+
+  await commitMovedClipDrag({
+    projectId,
+    userId: 'user-1',
+    basisTempoBpm: bpm,
+    plannedMoves: [{ clipId: 'clip-1', trackId: 'track-1', startSec: 6 }],
+    previousMoves: [{ clipId: 'clip-1', trackId: 'track-1', startSec: 4 }],
+    previousPositions: new Map([['clip-1', { trackId: 'track-1', startSec: 4 }]]),
+    selectionAfterCommit: { trackId: 'track-1', clipId: 'clip-1' },
+    addedTrackId: null,
+    trackSnapshotForHistory: tracks,
+    commitClipMoves: noop,
+    cleanupUnusedAddedTrack: noop,
+    historyPush: (entry) => { pushed.push(entry) },
+    moveLocalClips: async () => undefined,
+    moveCloudClip: async () => { bpm = 90; return true },
+    selection: { selectPrimaryClip: noop },
+  })
+
+  expect(bpm).toBe(90)
+  expect(pushed.map((entry) => entry.basisTempoBpm)).toEqual([120])
+})
+
+test('the history hook stamps a cloud entry that carries no basis with the project tempo, and keeps a stamp it was given', async () => {
   const seen = capture()
   let bpm = 120
+  const { actions } = recorder()
 
   const history = createRoot(() => useTimelineHistory({
     projectId: () => projectId,
@@ -233,10 +320,16 @@ test('the history hook stamps a pushed cloud entry with the project tempo, so an
 
   flush()
   history.pushHistory(move())
+  history.pushHistory(timing('clip-ref-1', 100))
   bpm = 90
   await history.handleUndo()
+  await history.handleUndo()
 
-  expect(seen.operations.map((operation) => [operation.kind, basisOf(operation.payload)])).toEqual([['clips.moveMany', 120]])
+  expect(seen.mutations.map((call) => [call.name, basisOf(call.args)])).toEqual([
+    ['clips:setTiming', 90],
+    ['clips:moveMany', undefined],
+  ])
+  expect(startOf(itemsOf(seen.mutations[1]?.args, 'moves')[0])).toBeCloseTo(at90, 9)
 })
 
 test('the stamp survives saving and loading history', () => {

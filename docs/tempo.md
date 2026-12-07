@@ -30,3 +30,5 @@ Changing the project tempo keeps the arrangement on its beats, as Ableton Live d
 
 - Undo of a clip delete, a range delete, a consolidate (all restored from a deletion record), and undo or redo of clip fades and locator edits replay stored seconds with no tempo. After a tempo change by someone else, they come back at the old seconds, not the old beat.
 - A cloud automation lane edit, a sample detail or warp change, a recording and an imported clip are stamped with the tempo when they reach history, which can be later than the tempo they were made at. This includes an edit that waited in the offline queue.
+- If the tempo changes while an undo or redo is on its way to the server, the server keeps the beat, but the editor can briefly show the seconds the replay sent until the new tempo reaches this client. A redo of a paste that also wrote automation can keep showing those seconds until the next edit or reload.
+- A replay clamps fades to the clip length at the tempo it prepared at. If the tempo changes in flight and the clip gets longer, the stored fade stays clamped; the undo entry keeps the full fade.

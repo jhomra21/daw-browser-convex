@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { createRoot } from 'solid-js'
+import { createRoot, createStore, reconcile } from 'solid-js'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import type { ControlActionV1 } from '@daw-browser/control'
 import { convexApi, convexClient } from '~/lib/convex'
@@ -87,6 +87,37 @@ test('an open Mapping Browser follows a mapping another editor adds', async () =
   await waitFor(() => map.rows().map((row) => row.mapping.id), ['m1'])
   await add('m2', 0, 1)
   await waitFor(() => map.rows().map((row) => row.mapping.id).sort(), ['m1', 'm2'])
+})
+
+test('an open Mapping Browser refreshes after an in-place cloud view rewrite', async () => {
+  const project = await createLocalProject(`Map mode ${crypto.randomUUID()}`)
+  const control = createProjectControlClient({ projectId: project.id, convexClient, convexApi })
+  const [cloudView, setCloudView] = createStore({ revision: 0 })
+  let snapshots = 0
+  const pushed: HistoryEntry[] = []
+  const map = createRoot(() => createMidiMapMode({
+    projectId: () => 'cloud-project',
+    userId: () => 'user-1',
+    midi: { subscribe: () => () => undefined },
+    pushHistory: (entry) => pushed.push(entry),
+    trackEdit: (edit) => edit,
+    replays: () => 0,
+    cloudView: () => cloudView,
+    control: () => ({
+      ...control,
+      snapshotV2: async () => {
+        snapshots += 1
+
+        return control.snapshotV2()
+      },
+    }),
+  }))
+
+  map.toggle()
+  await waitFor(() => snapshots, 1)
+  setCloudView(reconcile({ revision: 1 }))
+  await waitFor(() => snapshots, 2)
+  expect(pushed).toEqual([])
 })
 
 const waitFor = async <Value>(read: () => Value, expected: Value) => {

@@ -24,7 +24,7 @@
     "@electron-forge/publisher-github": "7.11.2",
     "@electron-forge/shared-types": "7.11.2",
     "@electron/fuses": "2.1.3",
-    "electron": "43.1.1"
+    "electron": "45.6.1"
   },
   "dependencies": {
     "@daw-browser/audio-core-contract": "workspace:*",

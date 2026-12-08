@@ -63,7 +63,7 @@ export const createRendererLifecycleOwner = (initialGeneration = 0): RendererLif
 
     if (matches.length > 1) return { attempt: undefined, ambiguous: true }
 
-    // Electron 43 exposes only the URL for completion/failure events. With one
+    // Electron 45 exposes only the URL for completion/failure events. With one
     // pending attempt, a redirected completion is still unambiguous.
     if (!hadOverlappingNavigation && pending.length === 1) {
       return { attempt: pending[0], ambiguous: false }

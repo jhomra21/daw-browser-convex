@@ -68,8 +68,8 @@ app.whenReady().then(async () => {
       audioDiagnostics.push({ method, parameters })
     }
   })
-  window.webContents.on("console-message", (_event, _level, message, line, sourceId) => {
-    process.stderr.write(`renderer: ${message} (${sourceId}:${line})\n`)
+  window.webContents.on("console-message", ({ message, lineNumber, sourceId }) => {
+    process.stderr.write(`renderer: ${message} (${sourceId}:${lineNumber})\n`)
   })
   window.webContents.on("did-fail-load", (_event, _code, description, validatedUrl) => {
     process.stderr.write(`load failed: ${description} (${validatedUrl})\n`)

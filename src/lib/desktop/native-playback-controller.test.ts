@@ -7,6 +7,7 @@ import { createRenderEffect, createSignal, flush, untrack } from "solid-js";
 import { createFlushedRoot as createRoot } from "~/test-support/create-flushed-root";
 
 import { createNativePlaybackController, nativePlaybackFaultText, type NativePlaybackFault } from "./native-playback-controller"
+import { engineDisconnectedText, playbackStoppedText, sampleMemoryText } from "~/lib/engine-fault-text"
 import { classifyNativeVst3PlaybackFault, nativeVst3LaunchAuthorizationRequiredMessage } from "~/lib/external-plugin-ui"
 import { createNativeProcessorStateOwner } from "./native-processor-state-owner"
 import { createNativeRetirement } from "./native-retirement"
@@ -7265,7 +7266,7 @@ test('keeps native lock failures unready and preserves the actionable reason', a
   expect(controller.isPrepared()).toBe(false)
   expect(fixture.calls).toContain('rollback')
   expect(fixture.calls).not.toContain('commit')
-  expect(faults.join(' ')).toContain('memory locking unavailable')
+  expect(faults).toEqual([playbackStoppedText])
   expect(paneErrors).toContain('Sample memory locking unavailable. Free memory and retry.')
   await controller.destroy()
 })
@@ -7391,7 +7392,7 @@ test('rejects combined native memory before creating mappings and keeps all rese
   expect(await controller.ensureLivePreview(0)).not.toBe('started')
   expect(fixture.mappedAssetCreateCount).toBe(0)
   expect(controller.isPrepared()).toBe(false)
-  expect(faults.join(' ')).toContain('aggregate')
+  expect(faults).toEqual([sampleMemoryText])
   await controller.destroy()
 })
 
@@ -7434,7 +7435,7 @@ test('rejects regions above the native per-device ceiling without reading or ins
   expect(await controller.ensureLivePreview(0)).not.toBe('started')
   expect(fixture.mappedAssetCreateCount).toBe(0)
   expect(fixture.legacyInstallCount).toBe(0)
-  expect(faults.join(' ')).toContain('1 GiB per device')
+  expect(faults).toEqual([playbackStoppedText])
   await controller.destroy()
 })
 
@@ -7994,12 +7995,25 @@ test("reports the bounded native start stage and sanitized failure", async () =>
   })
 
   await expect(controller.start(input().transport)).resolves.toBe("unavailable")
-  expect(faults).toEqual([
-    "Native playback failed during begin-transaction: native failure <path>",
-  ])
+  expect(faults).toEqual([playbackStoppedText])
 })
 
-test("reports an abort-like compile failure unless playback ownership was cancelled", async () => {
+test("a native start that runs out of sample memory says so in one plain sentence", async () => {
+  const fixture = createBridge("begin", false, false, "Native sample byte aggregate limit exceeded for /Users/secret/kit.wav")
+  const faults: string[] = []
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
+    reportUnavailable: true,
+    compileSnapshot: async () => compileLivePlaybackSnapshot(input()),
+  })
+
+  await expect(controller.start(input().transport)).resolves.toBe("unavailable")
+  expect(faults).toEqual([sampleMemoryText])
+})
+
+test("an abort-like compile failure is a cancellation and reports nothing", async () => {
   const fixture = createBridge()
   const compileEntered = Promise.withResolvers<void>()
   const compileAbortController = new AbortController()
@@ -8031,8 +8045,8 @@ test("reports an abort-like compile failure unless playback ownership was cancel
   compileAbortController.abort()
   await expect(start).resolves.toBe("unavailable")
 
-  expect(faults.some((message) => message.includes("Native playback failed during compile"))).toBe(true)
-  expect(statuses).toEqual(["loading", "error"])
+  expect(faults).toEqual([])
+  expect(statuses).toEqual(["loading"])
   await controller.destroy()
 })
 
@@ -8141,7 +8155,7 @@ test("reports a genuine sampled-instrument replacement failure during playback c
     replacementSync.reject(new Error("Replacement buffer decode failed."))
     await expect(play).resolves.toBe("unavailable")
 
-    expect(faults.some((message) => message.includes("Replacement buffer decode failed."))).toBe(true)
+    expect(faults).toEqual([playbackStoppedText])
     // The superseded release follows the replacement to its failure, and the replacement release fails on its own.
     expect(applyErrors).toHaveLength(2)
     await controller.destroy()
@@ -8623,7 +8637,7 @@ test("fails closed before opening a native transaction when bounded storage is u
 
     expect(await controller.start(input().transport)).toBe("unavailable")
     expect(fixture.calls).not.toContain("begin")
-    expect(faults[0]).toContain("requires IndexedDB and cross-realm Web Locks")
+    expect(faults).toEqual([playbackStoppedText])
     await controller.destroy()
   } finally {
     if (previousIndexedDb) Object.defineProperty(globalThis, "indexedDB", previousIndexedDb)
@@ -12801,7 +12815,7 @@ for (const phase of ["prepare", "publish", "retire"]) for (const cancellation of
     expect(fixture.listenerCounts()).toEqual({ progress: 0, loss: 0 })
 
     if (cancellation === "device-loss") {
-      expect(faults).toEqual(["Audio output device was disconnected. Select an available device in Audio Settings."])
+      expect(faults).toEqual([engineDisconnectedText])
       expect(controller.isPrepared()).toBeFalse()
       expect(fixture.calls.filter((call) => call === "begin")).toHaveLength(1)
       // Project edits continue while the device is unavailable. Recovery must
@@ -16118,9 +16132,34 @@ test("ignores a queued loss from a retired coordinator after replacement", async
   await controller.dispose()
 })
 
-test("host loss reports the fault without starting another backend", async () => {
+test("a first host loss while playing restarts playback from the last position and shows nothing", async () => {
   const fixture = createBridge()
   const faults: string[] = []
+  const compiled: Array<{ state: string; playheadSec: number }> = []
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    compileSnapshot: async (transport) => {
+      compiled.push({ state: transport.state, playheadSec: transport.playheadSec })
+
+      return compileLivePlaybackSnapshot({ ...input(), transport })
+    },
+    reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
+  })
+
+  await controller.start({ ...input().transport, playheadSec: 2 })
+  fixture.emitLoss("The native audio host stopped.")
+  await step7Turns()
+
+  expect({ faults, active: controller.isActive(), begins: fixture.calls.filter((call) => call === "begin").length, compiled })
+    .toEqual({ faults: [], active: true, begins: 2, compiled: [{ state: "playing", playheadSec: 2 }, { state: "playing", playheadSec: 2 }] })
+  await controller.dispose()
+})
+
+test("a host lost again while playback restarts is reported once, in plain words", async () => {
+  const fixture = createBridge()
+  const faults: string[] = []
+  let restartCount = 0
 
   const controller = createObservedController({
     bridge: fixture.bridge,
@@ -16129,12 +16168,91 @@ test("host loss reports the fault without starting another backend", async () =>
   })
 
   await controller.start(input().transport)
-  fixture.emitLoss()
-  expect(controller.isActive()).toBeFalse()
-  expect(faults).toEqual(["Native playback host connection was lost."])
-  expect(controller.isAvailable()).toBeFalse()
-  expect(controller.startLiveMidiNote({ trackId: "instrument", pitch: 60, velocity: 0.8 })).toBeUndefined()
-  expect(fixture.calls).toEqual(["begin", "configure", "install", "graph", "transport", "commit", "start", "schedule", "transport"])
+  const originalStart = fixture.bridge.session.start
+
+  fixture.bridge.session.start = async () => {
+    const reply = await originalStart()
+    restartCount += 1
+
+    if (restartCount === 1) fixture.emitLoss("The native audio host stopped again: internal detail.")
+
+    return reply
+  }
+
+  fixture.emitLoss("The native audio host stopped.")
+  await step7Turns()
+
+  expect({ faults, active: controller.isActive(), restartCount, available: controller.isAvailable() })
+    .toEqual({ faults: [engineDisconnectedText], active: false, restartCount: 1, available: false })
+  expect(fixture.calls.filter((call) => call === "begin")).toHaveLength(2)
+  await controller.dispose()
+})
+
+test("a failed Keep Latency membership update is logged and the start goes on", async () => {
+  const fixture = createBridge("runtime-revision-progress")
+  const faults: string[] = []
+  let keep = new Set<string>()
+
+  const controller = createObservedController({
+    bridge: fixture.bridge, getProjectId: () => "local_project", getKeepLatencyNodeIds: () => keep,
+    reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
+    compileSnapshot: async () => compileLivePlaybackSnapshot(input()),
+  })
+
+  // The membership changes after the graph was prepared, so the start's own update has to publish it.
+  const originalStart = fixture.bridge.session.start
+
+  fixture.bridge.session.start = async () => {
+    keep = new Set(["track"])
+
+    return originalStart()
+  }
+
+  // The host refuses revisions once the run transport is set: the membership update is the first thing to need one.
+  const prepare = fixture.bridge.session.revisions.prepare
+  const setTransport = fixture.bridge.session.setTransport
+  let refuse = false
+  let transports = 0
+
+  fixture.bridge.session.revisions.prepare = async (...args) => refuse ? { ok: false, error: "revision-refused: internal detail", kind: "refused" } : prepare(...args)
+
+  fixture.bridge.session.setTransport = async (...args) => {
+    const reply = await setTransport(...args)
+    transports += 1
+    refuse = transports === 2
+
+    return reply
+  }
+
+  try {
+    expect(await controller.start(input().transport)).toBe("started")
+    expect({ faults, active: controller.isActive() }).toEqual({ faults: [], active: true })
+  } finally { await controller.dispose() }
+})
+
+test("a plug-in worker crash marks only that plug-in failed and playback keeps running with no message", async () => {
+  const fixture = createBridge("runtime-revision-progress")
+  const faults: NativePlaybackFault[] = []
+  const snapshotInput = input()
+
+  const controller = createObservedController({
+    bridge: fixture.bridge, getProjectId: () => "local_project",
+    reportFault: fault => { faults.push(fault) },
+    compileSnapshot: async transport => {
+      const compiled = compileLivePlaybackSnapshot({ ...snapshotInput, transport })
+
+      return compiled.supported ? { ...compiled, snapshot: { ...compiled.snapshot, nativeExternalAttachmentPlan: nativeAttachmentPlan } } : compiled
+    },
+  })
+
+  const instanceId = nativeAttachmentPlan.attachments[0]?.instanceId ?? ""
+
+  try {
+    expect(await controller.start(snapshotInput.transport)).toBe("started")
+    fixture.emitVstInstanceEvent({ kind: "failed", instanceId })
+    await step7Turns()
+    expect({ faults, failed: vstInstanceFailed(instanceId), active: controller.isActive() }).toEqual({ faults: [], failed: true, active: true })
+  } finally { await controller.dispose() }
 })
 
 test("rebuilds the full native session on the next start after host loss", async () => {
@@ -16154,38 +16272,6 @@ test("rebuilds the full native session on the next start after host loss", async
   expect(fixture.calls.filter((call) => call === "install")).toHaveLength(2)
   expect(fixture.calls.filter((call) => call === "stop")).toHaveLength(0)
   expect(fixture.calls.filter((call) => call === "teardown")).toHaveLength(0)
-  await controller.dispose()
-})
-
-test("terminates recovery when the rebuilt host is lost again", async () => {
-  const fixture = createBridge()
-  let recoveryStartCount = 0
-
-  const controller = createObservedController({
-    bridge: fixture.bridge,
-    compileSnapshot: async () => compileLivePlaybackSnapshot(input()),
-  })
-
-  await controller.start(input().transport)
-  fixture.emitLoss()
-  const originalStart = fixture.bridge.session.start
-  fixture.bridge.session.start = async () => {
-    const reply = await originalStart()
-    recoveryStartCount += 1
-
-    if (recoveryStartCount === 1) fixture.emitLoss("The native audio host stopped again.")
-
-    return reply
-  }
-
-  const first = controller.start(input().transport)
-  const second = controller.start(input().transport)
-  expect(second).toBe(first)
-
-  await expect(first).resolves.toBe("unavailable")
-  expect(recoveryStartCount).toBe(1)
-  expect(fixture.calls.filter((call) => call === "begin")).toHaveLength(2)
-  expect(controller.isPrepared()).toBeFalse()
   await controller.dispose()
 })
 
@@ -16234,10 +16320,10 @@ test("preserves the native host loss reason in the playback fault", async () => 
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
   })
 
-  await controller.start(input().transport)
+  await controller.ensureLivePreview(0)
   fixture.emitLoss("The native audio host control request timed out.")
 
-  expect(faults).toEqual(["The native audio host control request timed out."])
+  expect(faults).toEqual([engineDisconnectedText])
   expect(controller.isAvailable()).toBeFalse()
 })
 
@@ -16269,12 +16355,12 @@ test("disables native after a start failure caused by host loss", async () => {
   })
 
   await expect(controller.start(input().transport)).resolves.toBe("unavailable")
-  expect(faults).toEqual(["The native audio host is unavailable."])
+  expect(faults).toEqual([engineDisconnectedText])
   expect(controller.isAvailable()).toBeFalse()
   const callsAfterFailure = fixture.calls.length
   await expect(controller.ensureLivePreview(0)).resolves.toBe("unavailable")
   await expect(controller.start(input().transport)).resolves.toBe("unavailable")
-  expect(faults.at(-1)).toContain("The native audio host is unavailable")
+  expect(faults.at(-1)).toBe(engineDisconnectedText)
   expect(fixture.calls).toHaveLength(callsAfterFailure)
 })
 
@@ -19262,7 +19348,8 @@ test("seek loss during the publication wait ends without a resend", async () => 
     fixture.bridge.session.revisions.inspect = async () => fixture.revisionReply("publish-pending")
     fixture.bridge.session.revisions.rollback = async () => fixture.revisionReply("publish-pending")
     fixture.bridge.session.setTransport = async (transport) => {
-      transportAttempts += 1
+      // The silent restart after the loss sends later epochs; only a resent seek (epoch 2) counts.
+      if (transport.epoch === 2) transportAttempts += 1
 
       if (!transport.running && transport.epoch > 1 && !transportRefused) {
         transportRefused = true
@@ -19335,7 +19422,8 @@ for (const end of ["loss", "dispose"]) {
 
         fixture.bridge.session.revisions.rollback = async () => fixture.revisionReply("publish-pending")
         fixture.bridge.session.setTransport = async (transport) => {
-          transportAttempts += 1
+          // The silent restart after the loss sends later epochs; only a resent seek (epoch 2) counts.
+          if (transport.epoch === 2) transportAttempts += 1
 
           if (!transport.running && transport.epoch > 1 && !transportRefused) {
             transportRefused = true

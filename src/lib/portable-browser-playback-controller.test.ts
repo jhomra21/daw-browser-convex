@@ -57,6 +57,7 @@ import { instruments } from '../../tools/effects-harness/instruments'
 import { renderInstrument } from '../../tools/effects-harness/render-instrument'
 import type { LivePlaybackSnapshot, LivePlaybackTransport } from '~/lib/live-playback-snapshot'
 import { createPortableBrowserPlaybackController, type PortableAdoptionResult } from '~/lib/portable-browser-playback-controller'
+import { playbackStoppedText } from '~/lib/engine-fault-text'
 
 test.each(["synth", "master", "master-structural"])("3B1 r3 portable %s live gain stays live and Utility Swap is left to the schedule follow", async (schedule) => {
   const targetId = schedule === "synth" ? "synth" : "master"
@@ -1629,7 +1630,7 @@ test('reports unavailable before graph publication when the minimum paged window
   })
 
   await expect(controller.start(overfull.snapshot.transport)).resolves.toBe('unavailable')
-  expect(calls).toContain('fault:Portable paged playback requires 130 resident pages, but only 128 are available.')
+  expect(calls).toContain(`fault:${playbackStoppedText}`)
   expect(calls).not.toContain('prepare-graph')
   expect(readCalls).toHaveLength(0)
   controller.dispose()
@@ -2959,7 +2960,7 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; shortClipStartSec?: number; shortClipIntervalSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; shortClipStartSec?: number; shortClipIntervalSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; failWith?: Error; onScheduleSources?: () => void; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
   const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
@@ -3014,7 +3015,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
       })
 
       const withInstall = { ...base, ...createSession(calls, async (schedule) => {
-        if (options.failInstall?.()) throw new Error('Portable playback install-schedule was rejected.')
+        if (options.failInstall?.()) throw options.failWith ?? new Error('Portable playback install-schedule was rejected.')
         installs.push(schedule)
       }) }
 
@@ -3022,12 +3023,13 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
         setTempo: (bpm: number) => { tempos.push(bpm) },
         scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number; sourceOffsetFraction?: number }[]) => {
           calls.push('schedule-sources')
+          options.onScheduleSources?.()
           scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame, stopFrame: event.stopFrame, sourceOffsetFrame: event.sourceOffsetFrame, sourceOffsetFraction: event.sourceOffsetFraction ?? 0 })))
         },
         setTransport: async (epoch: number, running: boolean, frame: number) => {
           epochs.push(epoch)
 
-          if (options.failTransport?.(epoch, running)) throw new Error('Portable playback transport was rejected.')
+          if (options.failTransport?.(epoch, running)) throw options.failWith ?? new Error('Portable playback transport was rejected.')
           await withInstall.setTransport(epoch, running, frame)
         },
         onTransportPosition: (listener: (message: Extract<PortableWasmStatusMessage, { type: 'transport-position' }>) => void) => {
@@ -3996,7 +3998,7 @@ test('W-E3-D6 a seek that keeps failing is a logged defect and the transport-fau
 
     expect({ attempts, prepared: f.controller.isPrepared(), faults: f.faults, disposed: f.calls.includes('dispose'),
       warned: warn.mock.calls.length, defects: error.mock.calls.length })
-      .toEqual({ attempts: 9, prepared: false, faults: ['Portable playback install-schedule was rejected.'], disposed: true, warned: 9, defects: 1 })
+      .toEqual({ attempts: 9, prepared: false, faults: [playbackStoppedText], disposed: true, warned: 9, defects: 1 })
   } finally { warn.mockRestore(); error.mockRestore(); f.controller.dispose() }
 })
 
@@ -5330,14 +5332,16 @@ test('W-C9-track-R a track added and deleted during a take is adopted and the ta
 })
 
 // Live notes: the portable session plays notes sent as instrument events, whether or not the transport runs.
-const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: number } = {}) => {
+const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: number; failEvents?: () => boolean; failPrepare?: () => boolean } = {}) => {
   const clock = { time: options.currentTime }
+  const faults: string[] = []
   const sent: Array<{ epoch: number; events: readonly { nodeId: string; noteId: number; sequence: number; frame: number; type: string; note: number; value: number }[] }> = []
   const transportEpochs: number[] = []
   const calls: string[] = []
 
   const controller = createPortableBrowserPlaybackController({
     compileSnapshot: async () => compilation(),
+    reportFault: (message) => faults.push(message),
     getAudioContext: () => (clock.time === undefined ? context : Object.assign(Object.create(context), { currentTime: clock.time })),
     select: async () => selected,
     backend: { createPlaybackSession: async () => {
@@ -5345,12 +5349,18 @@ const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: n
 
       return {
         ...session,
-        prepareGraph: async () => { await options.holdPrepare },
+        prepareGraph: async () => {
+          if (options.failPrepare?.()) throw new Error('prepare-graph rejected: internal detail')
+          await options.holdPrepare
+        },
         setTransport: async (epoch: number, running: boolean, frame: number) => {
           transportEpochs.push(epoch)
           await session.setTransport(epoch, running, frame)
         },
-        queueInstrumentEvents: async (epoch: number, events: typeof sent[number]['events']) => { sent.push({ epoch, events }) },
+        queueInstrumentEvents: async (epoch: number, events: typeof sent[number]['events']) => {
+          if (options.failEvents?.()) throw new Error('queue-instrument-events rejected: internal detail')
+          sent.push({ epoch, events })
+        },
       }
     } },
   })
@@ -5360,7 +5370,7 @@ const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: n
 
   const epoch = () => transportEpochs.at(-1) ?? 0
 
-  return { controller, transport, sent, epoch, calls, flat, clock }
+  return { controller, transport, sent, epoch, calls, flat, clock, faults }
 }
 
 test('live note on and off reach the paused prepared session in order, in its epoch, for its node', async () => {
@@ -5859,5 +5869,161 @@ test('a Stretch preparation aborted by a pause reports no fault and the next Pla
     expect(f.faults).toEqual([])
     expect(await f.controller.start(f.transport)).toBe('started')
     expect(f.faults).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+// A busy or throttled tab finishes a refresh after the window it extends has already played out: the refresh runs again from
+// where the playhead is, and nothing is shown.
+const abortError = () => Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })
+
+test('a refresh that finishes after its window ended refreshes again from the playhead and reports nothing', async () => {
+  let armed = false
+  const lateReports = new Set<(frame: number, epoch?: number, sequence?: number) => void>()
+
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, {
+    onScheduleSources: () => {
+      if (!armed) return
+      armed = false
+
+      for (const report of lateReports) report(1_441_000, 1, 3)
+    },
+  })
+
+  lateReports.add(f.position)
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    const before = f.scheduledSources.length
+    armed = true
+    const result = await f.controller.refreshSchedule()
+
+    // The late attempt, its rollback and the second attempt each hand their sources to the core.
+    expect({ result, faults: f.faults, attempts: f.scheduledSources.length - before }).toEqual({ result: 'started', faults: [], attempts: 3 })
+    expect(f.scheduledSources.at(-1)?.some((source) => source.startFrame >= 1_440_000)).toBe(true)
+  } finally { f.controller.dispose() }
+})
+
+// The second refresh starts past the old window's end, so it cannot be late again: a worklet that runs on during every
+// refresh costs one more attempt, never a loop and never a message.
+test('a refresh that is late every time runs once more and stops', async () => {
+  const lateReports = new Set<(frame: number, epoch?: number, sequence?: number) => void>()
+  let armed = false
+  let frame = 1_441_000
+
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, {
+    onScheduleSources: () => { if (armed) for (const report of lateReports) report(frame += 1_000, 1, frame) },
+  })
+
+  lateReports.add(f.position)
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    const before = f.scheduledSources.length
+    armed = true
+    const result = await f.controller.refreshSchedule()
+
+    expect({ result, faults: f.faults, attempts: f.scheduledSources.length - before }).toEqual({ result: 'started', faults: [], attempts: 3 })
+  } finally { f.controller.dispose() }
+})
+
+test('a refresh that fails for another reason shows one plain sentence, not the engine message', async () => {
+  let fail = false
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, { failInstall: () => fail })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    fail = true
+    expect(await f.controller.refreshSchedule()).toBe('unavailable')
+    expect(f.faults).toEqual([playbackStoppedText])
+  } finally { f.controller.dispose() }
+})
+
+test('a refresh superseded by a newer attempt reports nothing', async () => {
+  let fail = false
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, { failInstall: () => fail, failWith: abortError() })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    fail = true
+    expect(await f.controller.refreshSchedule()).toBe('unavailable')
+    expect(f.faults).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+test('a seek superseded by a newer one reports nothing and keeps the session', async () => {
+  let fail = false
+  const f = await w8Fixture({ clipSec: 4 }, { failInstall: () => fail, failWith: abortError() })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    await f.controller.pause(0)
+    fail = true
+    expect(await f.controller.seek(2, f.noLoop)).toBe('unavailable')
+    expect({ faults: f.faults, prepared: f.controller.isPrepared() }).toEqual({ faults: [], prepared: true })
+  } finally { f.controller.dispose() }
+})
+
+test('a seek that fails for another reason shows one plain sentence', async () => {
+  let fail = false
+  const f = await w8Fixture({ clipSec: 4 }, { failInstall: () => fail })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    await f.controller.pause(0)
+    fail = true
+    expect(await f.controller.seek(2, f.noLoop)).toBe('unavailable')
+    expect(f.faults).toEqual([playbackStoppedText])
+  } finally { f.controller.dispose() }
+})
+
+test('an edit adoption superseded by a newer attempt is not a failure to retry', async () => {
+  let fail = false
+  const f = await w8Fixture({ clipSec: 40 }, { failInstall: () => fail, failWith: abortError() })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(60_000, 1, 1)
+    f.state.notes = [w8Note('note', 0), w8Note('added', 1)]
+    fail = true
+    expect(await f.adopt(f.noLoop)).toBe('unavailable')
+    expect(f.faults).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+test('a live note that cannot be sent is dropped without a message and the next note plays', async () => {
+  let fail = false
+  const f = liveNoteFixture({ failEvents: () => fail })
+
+  try {
+    expect(await f.controller.ensurePrepared(f.transport)).toBe('started')
+    fail = true
+    f.controller.startLiveNote({ trackId: 'synth', pitch: 60, velocity: 0.5 })
+    await Bun.sleep(0)
+    await Bun.sleep(0)
+    expect(f.faults).toEqual([])
+    fail = false
+    f.controller.startLiveNote({ trackId: 'synth', pitch: 62, velocity: 0.5 })
+    await Bun.sleep(0)
+    await Bun.sleep(0)
+    expect({ faults: f.faults, notes: f.flat().map((event) => [event.type, event.note]) }).toEqual({ faults: [], notes: [['note-on', 62]] })
+  } finally { f.controller.dispose() }
+})
+
+test('a failed preparation of the paused session is reported once, as a plain sentence', async () => {
+  const f = liveNoteFixture({ failPrepare: () => true })
+
+  try {
+    for (let press = 0; press < 3; press++) {
+      f.controller.prepareLiveNotes(f.transport)
+      await Bun.sleep(0)
+      await Bun.sleep(0)
+      await Bun.sleep(0)
+    }
+
+    expect(f.faults).toEqual([playbackStoppedText])
   } finally { f.controller.dispose() }
 })

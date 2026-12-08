@@ -21,12 +21,13 @@ import type { PortableSession } from "~/lib/portable-paged-sources"
 import { type PortableRecordingSession, type PreparedRuntime, type PortableControllerContext, safeProjectGeneration } from "~/lib/portable-playback-state"
 
 export const createSessionLifecycle = ({ input, stretchRepository, playback }: PortableControllerContext) => {
-const reportUnavailable = (reasons: readonly string[], runTransport: boolean) => {
-    const message = `Playback is unavailable: ${reasons.join(" ")}`
-
+// A paused preview that fails the same way again (a live note per key press) says so once; a Play always does.
+  const reportFault = (message: string, runTransport: boolean) => {
     if (runTransport || message !== playback.lastUnavailableMessage) input.reportFault?.(message)
     playback.lastUnavailableMessage = message
   }
+
+const reportUnavailable = (reasons: readonly string[], runTransport: boolean) => reportFault(`Playback is unavailable: ${reasons.join(" ")}`, runTransport)
 
 const releasePreparedStretchAssets = async (assets: readonly PortablePreparedStretch[]) => {
     const leases = new Set(assets.flatMap((asset) => isPagedStretchAsset(asset) ? [asset.lease] : []))
@@ -267,7 +268,7 @@ const failRecording = (session: PortableRecordingSession, error: Error) => {
     }
   }
 
-  return { releaseExpiredPreparations, teardownSession, compileSnapshot, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releasePreparedStretchAssets, releaseRuntime, disposeAdoptionCache, prepareCandidateStretch, clearRecording, dispose, destroy }
+  return { releaseExpiredPreparations, teardownSession, compileSnapshot, reportFault, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releasePreparedStretchAssets, releaseRuntime, disposeAdoptionCache, prepareCandidateStretch, clearRecording, dispose, destroy }
 }
 
 export type SessionLifecycle = ReturnType<typeof createSessionLifecycle>

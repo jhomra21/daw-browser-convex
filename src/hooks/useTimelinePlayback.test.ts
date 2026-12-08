@@ -20,6 +20,7 @@ import { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
 import { instrumentLiveParameters } from '@daw-browser/audio-engine/instrument-live-state'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
 import { nativePlaybackFaultText, type NativePlaybackFault } from '~/lib/desktop/native-playback-controller'
+import { playbackStoppedText } from '~/lib/engine-fault-text'
 import { addInstanceLimit, clearInstanceLimits, clearVstInstanceFailures, instanceLimit, vstInstanceFailed } from '~/lib/desktop/vst-instance-failures'
 import type { AudioEffectRuntimeInstance } from '@daw-browser/audio-engine/audio-engine'
 import type { Track } from '@daw-browser/timeline-core/types'
@@ -165,10 +166,10 @@ test("B6a3 terminal-routing hook host loss during latency publication preserves 
         fixture.emitLoss()
         released.resolve()
         await settleStep5Playback()
-        const lossFault: NativePlaybackFault = { kind: "session-stopped", message: "Native playback host connection was lost." }
-        expect(visibleFault).toEqual(lossFault)
-        expect(faults).toEqual([lossFault])
-        expect(playback.isPlaying()).toBe(false)
+        // A loss while the latency publication waits restarts playback silently: nothing is shown and playback goes on.
+        expect(visibleFault).toBeUndefined()
+        expect(faults).toEqual([])
+        expect(playback.isPlaying()).toBe(true)
       } finally { released.resolve(); dispose(); await settleStep5Playback() }
     })
   } finally {
@@ -1446,7 +1447,7 @@ test.skipIf(isServer)('recording save hydration cannot retire active playback be
   }
 })
 
-test.skipIf(isServer)('pending save hydration still reports real host loss and honors project retirement', async () => {
+test.skipIf(isServer)('pending save hydration restarts silently after a real host loss and honors project retirement', async () => {
   const previousWindow = globalThis.window
   const previousAudioBuffer = Object.getOwnPropertyDescriptor(globalThis, 'AudioBuffer')
   Object.defineProperty(globalThis, 'AudioBuffer', { configurable: true, value: TestAudioBuffer })
@@ -1495,11 +1496,12 @@ test.skipIf(isServer)('pending save hydration still reports real host loss and h
           await flushMicrotasks()
           flushRaf()
           flush()
-          expect(playback.isPlaying()).toBeFalse()
-          expect(playback.isNativePlayback()).toBeFalse()
+          // A host loss restarts playback from where it stood and says nothing; every other transition ends it.
+          expect(playback.isPlaying()).toBe(transition === 'loss')
+          expect(playback.isNativePlayback()).toBe(transition === 'loss')
 
           if (transition === 'loss') {
-            expect(faults).toEqual(['Native playback host connection was lost.'])
+            expect(faults).toEqual([])
           } else if (transition === 'graph-retired') {
             expect(faults).toEqual(['Native audio playback stopped because the native graph is no longer active.'])
           } else {
@@ -4504,7 +4506,7 @@ test('fails safely when the fresh native graph cannot start after insertion', as
 
         expect(rebuildError).toBeInstanceOf(Error)
 
-        if (rebuildError instanceof Error) expect(rebuildError.message).toContain("failed")
+        if (rebuildError instanceof Error) expect(rebuildError.message).toContain("could not be rebuilt")
         await play
         expect(playback.isPlaying()).toBeFalse()
         expect(playback.isNativePlaybackPrepared()).toBeFalse()
@@ -4879,7 +4881,7 @@ test('suppresses native faults while preparing an idle preview', async () => {
   }
 })
 
-test('reports native faults and stops active playback', async () => {
+test('restarts native playback silently after a host loss', async () => {
   const previousWindow = globalThis.window
   const fixture = createNativeHookBridge()
   const faults: string[] = []
@@ -4911,9 +4913,9 @@ test('reports native faults and stops active playback', async () => {
         fixture.emitLoss()
         await flushMicrotasks()
 
-        expect(playback.isPlaying()).toBeFalse()
-        expect(playback.backendDiagnostics().activeBackend).toBe('idle')
-        expect(faults).toEqual(['Native playback host connection was lost.'])
+        expect(playback.isPlaying()).toBeTrue()
+        expect(faults).toEqual([])
+        expect(fixture.calls.filter((call) => call === 'begin')).toHaveLength(2)
         expect(fixture.calls).not.toContain('stop')
         dispose()
       })
@@ -7027,7 +7029,7 @@ test('keeps optional paused structural rebuilds idle when native preview becomes
           owner: 'native',
           projectId: 'project',
         })).rejects.toThrow(
-          'The prepared native playback graph could not be rebuilt: Native playback failed during begin-transaction: The native audio session is unavailable.',
+          `The prepared native playback graph could not be rebuilt: ${playbackStoppedText}`,
         )
 
         expect(faults).toEqual([])
@@ -8526,19 +8528,20 @@ test('a refresh the worklet rejects stops the portable session and reports the f
 
 // The fit succeeds, but the compile held the refresh while the worklet rendered past the old window's end: the extension
 // would install after its first event should have played.
-test('a refresh that fits after the old window has ended faults instead of installing late', async () => {
+test('a refresh that fits after the old window has ended refreshes again instead of installing late or faulting', async () => {
   await runB6f5(async (live, _world, flushRaf) => {
     await live.playFrom(1)
     const session = live.liveSession()
+    const installed = session?.installedRevisions.length ?? 0
     live.holds.compile.armed = true
     session?.report(30 * 48_000)
     flushRaf()
     await live.holds.compile.reached.promise
     session?.report(120 * 48_000)
     releaseB6fLive(live.holds.compile)
-    await live.until(() => !live.playback.isPlaying())
+    await live.until(() => (session?.installedRevisions.length ?? 0) > installed)
     expect({ faults: live.faults.length, playing: live.playback.isPlaying(), workletRunning: session?.transports.at(-1) })
-      .toEqual({ faults: 1, playing: false, workletRunning: false })
+      .toEqual({ faults: 0, playing: true, workletRunning: true })
   }, false)
 })
 

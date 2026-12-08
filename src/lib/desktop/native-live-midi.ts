@@ -35,7 +35,6 @@ type NativeLiveMidiHost = {
     preparedNodes: AudioCoreGraphSnapshot["nodes"] | undefined
   }
   observeControl: <T>(operation: Promise<T>) => Promise<T>
-  reportStopped: (message: string) => void
   ensureLivePreview: (playheadSec: number) => Promise<string>
   // The transport frame of a song position, while the running transport's frames are the song's own.
   transportFrameAt: (songSec: number) => number | undefined
@@ -80,13 +79,12 @@ export const createNativeLiveMidi = (host: NativeLiveMidiHost) => {
       try {
         const reply = await host.observeControl(bridge.session.queueInstrumentEvents(bytes))
 
-        if (!reply.ok && generation === liveInstrumentQueueGeneration) host.reportStopped(reply.error)
+        // One lost live event is dropped: the session keeps playing and the next event is sent.
+        if (!reply.ok && generation === liveInstrumentQueueGeneration) console.error("[native-live-midi] the host refused a live event", reply.error)
 
         return reply.ok
       } catch (error: unknown) {
-        if (generation === liveInstrumentQueueGeneration && host.state().livePreviewActive) {
-          host.reportStopped(error instanceof Error ? error.message : "Native live MIDI event failed.")
-        }
+        if (generation === liveInstrumentQueueGeneration && host.state().livePreviewActive) console.error("[native-live-midi] a live event could not be sent", error)
 
         return false
       }

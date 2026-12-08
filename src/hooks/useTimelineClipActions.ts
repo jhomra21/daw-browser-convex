@@ -793,6 +793,7 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
         startSec: range.startSec,
         endSec: range.endSec,
         recoveryId: recovery.id,
+        basisTempoBpm: snapshot.project.tempoBpm,
       }))
     }
 

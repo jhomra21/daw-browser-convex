@@ -33,3 +33,15 @@ test('MIDI grid targets duplicate cells by durable ID', () => {
   ])
   expect(grid.removeNoteById(reordered, 'missing')).toEqual(reordered)
 })
+
+test("MIDI editor opens scrolled so the clip's notes are centred, or middle C when it has none", () => {
+  const viewportHeight = 400
+  const rowCentre = (pitch: number) => (108 - pitch) * 20 + 10
+  expect(grid.initialScrollTop([], viewportHeight)).toBe(rowCentre(60) - viewportHeight / 2)
+  const notes = [72, 76].map((pitch, index) => grid.noteFromCell({ col: index, row: 108 - pitch }, String(index), 1))
+  expect(grid.initialScrollTop(notes, viewportHeight)).toBe(rowCentre(74) - viewportHeight / 2)
+  const top = [grid.noteFromCell({ col: 0, row: 0 }, 'top', 1)]
+  expect(grid.initialScrollTop(top, viewportHeight)).toBe(0)
+  const bottom = [grid.noteFromCell({ col: 0, row: 96 }, 'bottom', 1)]
+  expect(grid.initialScrollTop(bottom, viewportHeight)).toBe(grid.contentHeight - viewportHeight)
+})

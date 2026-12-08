@@ -35,6 +35,7 @@ type EnsureLocalTrackOptions = Omit<CreateLocalTrackOptions, 'index'> & {
 
 type CreateOptimisticTrackOptions = {
   index?: number
+  name?: string
   projectId: string
   insertLocalTrack: (track: Track, index: number) => void
   grantWrite?: (trackId: Track['id'], scope?: OptimisticGrantScope | null) => void
@@ -110,6 +111,7 @@ export async function createOptimisticTrack(options: CreateOptimisticTrackOption
 
   const operation = buildSharedTrackCreateOperation({
     index,
+    name: options.name,
     kind: options.kind,
     channelRole,
     collapsed,
@@ -126,6 +128,7 @@ export async function createOptimisticTrack(options: CreateOptimisticTrackOption
   return ensureLocalTrack({
     id: trackId,
     index,
+    name: options.name,
     kind: options.kind,
     channelRole,
     collapsed,

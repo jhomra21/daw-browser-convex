@@ -27,7 +27,6 @@ import { useSessionQuery } from '~/lib/session'
 import { cacheRemoteTimelineSnapshot, createRemoteTimelineCacheEffect } from '~/lib/remote-timeline-cache'
 import { useTimelineProjectRoute } from './useTimelineProjectRoute'
 import { clearShareTokenFromLocation } from '~/lib/location-search-param'
-import { getNextUntitledProjectName } from '~/lib/project-naming'
 
 export type TimelineProject = {
   projectId: string
@@ -55,11 +54,12 @@ type CreateOwnedRoomResult =
 
 type CreateProjectWithKindInput = {
   kind: 'local' | 'cloud'
-  name: string
+  /** Without a name, the new project is named automatically. */
+  name?: string
   currentProjectId: string
   ownerUserId?: string
-  createLocal: (name: string) => Promise<string>
-  createCloud: (projectId: string, name: string) => Promise<void>
+  createLocal: (name?: string) => Promise<string>
+  createCloud: (projectId: string, name?: string) => Promise<void>
   flushCurrentProject: (projectId: string) => Promise<void>
   loadLocalProjects: () => Promise<void>
   navigate: (projectId: string) => Promise<void>
@@ -448,7 +448,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
       return
     }
 
-    const replacement = await createLocalProject(getNextUntitledProjectName(projects()))
+    const replacement = await createLocalProject()
     await loadLocalProjects()
     await navigateToRoom(replacement.id)
   }
@@ -509,11 +509,9 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
     const ownerUserId = userId()
 
     try {
-      const kind = request?.kind ?? 'local'
-      const name = request?.name ?? getNextUntitledProjectName(projects())
       await createProjectWithKind({
-        kind,
-        name,
+        kind: request?.kind ?? 'local',
+        name: request?.name,
         currentProjectId,
         ownerUserId,
         createLocal: async (projectName) => (await createLocalProject(projectName)).id,
@@ -575,7 +573,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
         if (targetProjectId === projectId()) {
           await deleteCurrentLocalProjectAccess({
             flushPendingWrites: async () => await flushLocalProjectPendingWrites(targetProjectId),
-            createDestination: async () => (await createLocalProject(getNextUntitledProjectName(projects()))).id,
+            createDestination: async () => (await createLocalProject()).id,
             reloadProjects: async () => await loadLocalProjects(),
             navigate: async (destinationProjectId) => await navigateToRoom(destinationProjectId),
             deleteCurrentProject: async () => await deleteLocalProject(targetProjectId),
@@ -616,7 +614,7 @@ export function useTimelineData(input: UseTimelineDataInput): UseTimelineDataRet
         return { status: 'success' }
       }
 
-      const replacement = await createLocalProject(getNextUntitledProjectName(projects()))
+      const replacement = await createLocalProject()
       await loadLocalProjects()
       await navigateToRoom(replacement.id)
 

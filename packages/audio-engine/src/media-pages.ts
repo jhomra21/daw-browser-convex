@@ -11,7 +11,7 @@ import {
 } from '@daw-browser/shared'
 import { ALL_FORMATS, AudioSampleSink, BlobSource, Input, MP3, OGG, UrlSource, type InputFormat } from 'mediabunny'
 import { yieldToEventLoop } from './event-loop-yield'
-import { readGaplessWindow } from './gapless-window'
+import { readGaplessWindow, type GaplessWindow } from './gapless-window'
 
 const sourceCacheBytes = 8 * 1024 * 1024
 
@@ -60,6 +60,9 @@ export const sha256File = async (
   return hex(hash.digest())
 }
 
+/** Holds one source's gapless window so every read of its pages shares a single set of range requests. */
+export type GaplessMemo = { window?: Promise<GaplessWindow | undefined> }
+
 export type DecodeAudioPagesOptions = {
   startSec?: number
   endSec?: number
@@ -73,6 +76,7 @@ export type DecodeAudioPagesOptions = {
   remoteMaxRetries?: number
   fetchFn?: typeof fetch
   remoteOperation?: RemoteMediaOperation
+  gaplessMemo?: GaplessMemo
 }
 
 const validPageFrames = (value: number) => Number.isSafeInteger(value) && value > 0
@@ -187,6 +191,7 @@ export const createAudioPcmSourceDescriptor = (input: {
   }
 
   const source = input.source
+  const gaplessMemo: GaplessMemo = {}
   const contentHashVerified = source instanceof Blob && input.contentHashVerified === true
 
   return {
@@ -219,6 +224,7 @@ export const createAudioPcmSourceDescriptor = (input: {
         pageFrames,
         fetchFn: input.fetchFn,
         remoteOperation: options.remoteOperation,
+        gaplessMemo,
       })) {
         validatePage(page, input, expectedStartFrame)
         expectedStartFrame += page.frameCount
@@ -430,6 +436,12 @@ const createInputSource = (source: DecodeAudioPageSource, options: DecodeAudioPa
   })
 }
 
+class RangeUnsupportedError extends Error {
+  constructor() {
+    super('Remote audio source does not support range reads.')
+  }
+}
+
 const createRangeReader = (
   source: DecodeAudioPageSource,
   options: DecodeAudioPagesOptions,
@@ -452,7 +464,10 @@ const createRangeReader = (
     ? fetchFn(new Request(source, { headers, signal: options.signal }))
     : fetchFn(source, { headers, signal: options.signal }))
 
-  if (response.status !== 206) throw new Error('Remote audio source does not support range reads.')
+  if (response.status !== 206) {
+    void response.body?.cancel()
+    throw new RangeUnsupportedError()
+  }
 
   return new Uint8Array(await response.arrayBuffer())
 }
@@ -463,10 +478,30 @@ const readInputGaplessWindow = async (
   formats: readonly InputFormat[],
   sampleRate: number,
   read: (start: number, end: number) => Promise<Uint8Array>,
+  memo?: GaplessMemo,
 ) => {
   if (!formats.includes(await input.getFormat())) return undefined
 
-  return readGaplessWindow({ size: await input.source.getSize(), sampleRate, read })
+  // Mediabunny streams a server that answers a range request with 200, so such a source has no window rather than failing.
+  const readWindow = async () => {
+    try {
+      return await readGaplessWindow({ size: await input.source.getSize(), sampleRate, read })
+    } catch (error) {
+      if (error instanceof RangeUnsupportedError) return undefined
+      throw error
+    }
+  }
+
+  if (!memo) return readWindow()
+
+  // A failed read (abort, timeout) is not remembered, so the next read tries again.
+  if (!memo.window) {
+    const window = readWindow()
+    memo.window = window
+    window.catch(() => { memo.window = undefined })
+  }
+
+  return memo.window
 }
 
 export const inspectAudioSourceMetadata = async (
@@ -606,6 +641,7 @@ export async function* decodeAudioPages(
       [MP3],
       trackSampleRate,
       createRangeReader(source, options, ownedRemoteOperation),
+      options.gaplessMemo,
     ))?.leadingFrames ?? 0
 
     const leadingSec = leadingFrames / trackSampleRate

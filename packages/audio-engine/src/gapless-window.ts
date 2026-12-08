@@ -43,8 +43,7 @@ const findAscii = (bytes: Uint8Array, text: string, from = 0) => {
   return -1
 }
 
-const readMp3Window = async (source: GaplessSource): Promise<GaplessWindow | undefined> => {
-  const prefix = await source.read(0, 10)
+const readMp3Window = async (source: GaplessSource, prefix: Uint8Array): Promise<GaplessWindow | undefined> => {
   let start = 0
 
   if (ascii(prefix, 0, 3) === 'ID3' && prefix.length === 10) {
@@ -123,11 +122,12 @@ const readOggWindow = async (source: GaplessSource): Promise<GaplessWindow | und
 
 /** Undefined when the container carries no gapless data, so its own frame count already is the decoded one. */
 export const readGaplessWindow = async (source: GaplessSource): Promise<GaplessWindow | undefined> => {
-  const magic = await source.read(0, 4)
+  // One read serves the magic check and the ID3 header size.
+  const prefix = await source.read(0, 10)
 
-  if (ascii(magic, 0, 4) === 'OggS') return readOggWindow(source)
+  if (ascii(prefix, 0, 4) === 'OggS') return readOggWindow(source)
 
-  return ascii(magic, 0, 3) === 'ID3' || (magic[0] === 0xff && ((magic[1] ?? 0) & 0xe0) === 0xe0)
-    ? readMp3Window(source)
+  return ascii(prefix, 0, 3) === 'ID3' || (prefix[0] === 0xff && ((prefix[1] ?? 0) & 0xe0) === 0xe0)
+    ? readMp3Window(source, prefix)
     : undefined
 }

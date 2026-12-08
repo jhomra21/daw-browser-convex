@@ -296,6 +296,7 @@ test('reads the gapless window once per descriptor, however many times its pages
   })
 
   const gaplessReads = () => ranges.filter((range) => /^bytes=\d+-\d+$/.test(range)).length
+
   const drain = async (options?: Parameters<typeof descriptor.readPages>[0]) => {
     try {
       for await (const page of descriptor.readPages(options)) void page

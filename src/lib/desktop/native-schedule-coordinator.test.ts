@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import "fake-indexeddb/auto"
-import { audioCoreContractVersion } from "@daw-browser/audio-core-contract"
+import { audioCoreContractVersion, audioCoreResamplerMarginFrames } from "@daw-browser/audio-core-contract"
 import { compileLivePlaybackSnapshot, type LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 import type { RuntimeTrack } from "~/lib/timeline-runtime-types"
 import { createDefaultGranularParams, createDefaultReverbParams, createDefaultSynthParams, externalAutomationParameterId, type AutomationEnvelope } from "@daw-browser/shared"
@@ -483,7 +483,7 @@ test("staged source hydration continues the retained cursor without a seam resta
     startFrame, stopFrame, sourceOffsetFrame,
   }))).toEqual([{ startFrame: 0, stopFrame: 144_128, sourceOffsetFrame: 0 }])
   expect(prepared.map((bytes) => Number(new DataView(bytes.buffer).getBigUint64(16, true)))).toEqual([48_128])
-  expect(hydrated).toContain(48_128)
+  expect(hydrated).toContain(48_128 - audioCoreResamplerMarginFrames)
   staged.dispose()
   coordinator.dispose()
 })
@@ -726,7 +726,11 @@ test("preserved origins hydrate only the audible candidate horizon, not the enti
   ranges.length = 0
   const staged = coordinator.stageRevision({ ...snapshot, revision: 2 }, nativeGraphFor(snapshot), 48_128)
   await staged.prime(48_128)
-  expect(ranges).toEqual([{ sourceAssetKey: "source", startFrame: 48_128, endFrame: 144_129 }])
+  expect(ranges).toEqual([{
+    sourceAssetKey: "source",
+    startFrame: 48_128 - audioCoreResamplerMarginFrames,
+    endFrame: 144_129 + audioCoreResamplerMarginFrames,
+  }])
   staged.dispose()
   coordinator.dispose()
 })

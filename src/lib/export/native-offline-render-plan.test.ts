@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { audioCoreResamplerMarginFrames } from '@daw-browser/audio-core-contract'
 import type { NativeExternalAttachmentPlan } from '@daw-browser/plugin-host-protocol'
 import { createDefaultSamplerParams, createDefaultGranularParams, createDefaultSynthParams, createDefaultDrumRackParams, createDefaultCompressorParams, createDefaultLimiterParams, externalAutomationParameterId, type AutomationEnvelope, type SamplerZone } from '@daw-browser/shared'
 import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
@@ -810,7 +811,7 @@ test('represents an unhydrated source as a bounded mapped asset', () => {
     sourceAssetKey: 'asset-1',
     projectId: 'project-1',
     frameCount: 8 * 48_000,
-    ranges: [{ startFrame: 0, frameCount: 48_001 }],
+    ranges: [{ startFrame: 0, frameCount: 48_001 + audioCoreResamplerMarginFrames }],
   })])
 })
 

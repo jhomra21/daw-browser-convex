@@ -2429,10 +2429,13 @@ test('W-C9-warp-7 a warped clip swapped to the new-tempo artifact at the seam cr
 
 // A Re-Pitch source reads the asset at its playback rate on every path the portable core takes a source by: here twice the
 // speed over the ramp, so output frame n holds the asset's frame 2n and the source ends at its stop frame, not the asset's.
-const doubleSpeed = (frame: number) => rampLevel(2 * frame)
+// The source starts 256 frames into the asset: the resampler reads the frames before it, which a source at the asset's own
+// start would find silent.
+const doubleSpeedOffset = 256
+const doubleSpeed = (frame: number) => rampLevel(doubleSpeedOffset + 2 * frame)
 
 test('Re-Pitch an ordinary source scheduled at twice the playback rate reads the asset at twice the speed', async () => {
-  const { host } = await playRamp(['track'], true, [rampSource(1, 0, 512, 1, 'track', 2)])
+  const { host } = await playRamp(['track'], true, [{ ...rampSource(1, 0, 512, 1, 'track', 2), sourceOffsetFrame: doubleSpeedOffset }])
   const rendered = renderBlocks(host, 5)
   expect(matchesRamp(rendered, (frame) => frame < 512 ? doubleSpeed(frame) : 0)).toBe(true)
   expect(rendered[511]).toBeGreaterThan(0.1)
@@ -2441,7 +2444,7 @@ test('Re-Pitch an ordinary source scheduled at twice the playback rate reads the
 test('Re-Pitch a source replaced at a framed publish at twice the playback rate reads the asset at twice the speed', async () => {
   const { host, messages } = await playRamp(['track'], true, [])
   const rendered = renderBlocks(host, 1)
-  publishWithSources(host, ['track'], [{ ...rampSource(1, 800, 1_700, 1, 'track', 2), sourceOffsetFrame: 0 }], 384)
+  publishWithSources(host, ['track'], [{ ...rampSource(1, 800, 1_700, 1, 'track', 2), sourceOffsetFrame: doubleSpeedOffset }], 384)
   rendered.push(...renderBlocks(host, 7))
   expect({ published: sourcePublication(messages), played: matchesRamp(rendered, (frame) => frame < 800 ? 0 : doubleSpeed(frame - 800)), arrived: rendered[1_000] > 0.03 })
     .toEqual({ published: ['published'], played: true, arrived: true })
@@ -2457,7 +2460,7 @@ test('Re-Pitch a paged source scheduled at twice the playback rate reads the pag
   const prepared = messages.flatMap((message) => message.type === 'asset-range-prepared' && message.requestId === 102 && message.result === 'prepared' ? [message.preparationId] : [])[0]
 
   if (prepared === undefined) throw new Error('the paged ramp was not prepared')
-  host.handleMessage({ version: 2, type: 'schedule-prepared-sources', requestId: 120, revision: 1, epoch: 1, events: [{ ...pagedRampSource(1, prepared, 0, 512, 2), sourceOffsetFrame: 0 }] })
+  host.handleMessage({ version: 2, type: 'schedule-prepared-sources', requestId: 120, revision: 1, epoch: 1, events: [{ ...pagedRampSource(1, prepared, 0, 512, 2), sourceOffsetFrame: doubleSpeedOffset }] })
   expect(messages).toContainEqual(expect.objectContaining({ type: 'prepared-sources-scheduled', requestId: 120, result: 'scheduled' }))
   expect(matchesRamp(renderBlocks(host, 5), (frame) => frame < 512 ? doubleSpeed(frame) : 0)).toBe(true)
 })

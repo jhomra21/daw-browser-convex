@@ -150,6 +150,13 @@ if(BUILD_TESTING)
   foreach(group click end mixed-rate seam validation quality)
     add_test(NAME daw-repitch-source-${group} COMMAND daw-repitch-source-test ${group})
   endforeach()
+  # Band-limited resampling of a sample source (SNR, aliasing, bypass, seam, paged margin, CPU): one ctest per group.
+  add_executable(daw-resampler-test tests/resampler_test.cpp)
+  target_compile_features(daw-resampler-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-resampler-test PRIVATE daw-audio-core)
+  foreach(group snr alias bypass seam paged bench)
+    add_test(NAME daw-resampler-${group} COMMAND daw-resampler-test ${group})
+  endforeach()
   # Drum Rack with 128 pads (zone and asset limits, every note, empty pads): one ctest per group, through the public C API.
   add_executable(daw-drum-rack-pads-test tests/drum_rack_pads_test.cpp)
   target_compile_features(daw-drum-rack-pads-test PRIVATE cxx_std_20)

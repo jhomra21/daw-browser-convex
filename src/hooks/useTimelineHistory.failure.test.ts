@@ -3,7 +3,9 @@
 import 'fake-indexeddb/auto'
 import { afterEach, expect, test } from 'bun:test'
 import { getFunctionName } from 'convex/server'
+import { ConvexError } from 'convex/values'
 import { createRoot, flush } from 'solid-js'
+import { LOCKED_INPUTS_CHANGED_MESSAGE } from '@daw-browser/control-core'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { useTimelineHistory, type TimelineHistoryActions } from '~/hooks/useTimelineHistory'
 import { convexApi, convexClient } from '~/lib/convex'
@@ -148,4 +150,62 @@ test('an undo that fails before the replay starts tells the user once and keeps 
   expect(notices).toHaveLength(1)
   expect(history.canUndo()).toBe(false)
   expect(history.canRedo()).toBe(true)
+})
+
+const controlError = (code: string, message: string) => new ConvexError({ version: 'v1', code, message })
+
+const reasons: Array<[string, Error, string, string]> = [
+  ['revision conflict', controlError('revision-conflict', 'Project revision does not match the expected revision.'), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
+  ['validation (drifted recovery)', controlError('validation', 'Recovery state has drifted.'), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
+  ['approval required', controlError('approval-required', 'Approval is required.'), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
+  ['locked inputs changed', new Error(LOCKED_INPUTS_CHANGED_MESSAGE), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
+  ['redo that changes nothing', new Error('Range deletion redo did not change the project.'), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
+  ['control not-found', controlError('not-found', 'Recovery is unavailable.'), 'Something this step needs was deleted.', 'Something this step needs was deleted.'],
+  ['missing track', new Error('Track not found for range deletion history'), 'Something this step needs was deleted.', 'Something this step needs was deleted.'],
+  ['forbidden', controlError('forbidden', 'Viewers cannot execute control actions.'), 'You no longer have permission to edit this project.', 'You no longer have permission to edit this project.'],
+  ['authorization', controlError('authorization', 'Authentication is required.'), 'You no longer have permission to edit this project.', 'You no longer have permission to edit this project.'],
+  ['network failure', new TypeError('Failed to fetch'), "Couldn't reach the server. Check your connection and try again.", "Couldn't reach the server. Check your connection and try again."],
+  ['conflict inside a compensation aggregate', new AggregateError([controlError('revision-conflict', 'x'), new Error('private compensation text')], 'Section history replay failed and compensation was incomplete.'), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
+]
+
+for (const [label, error, undoText, redoText] of reasons) {
+  test(`a ${label} gives a plain reason for undo and redo`, async () => {
+    let failing: Error | undefined
+
+    const actions = () => {
+      if (failing) throw failing
+
+      return { ...unusedHistoryActions, insertLocalClip: noop, removeLocalClips: noop, rescheduleChangedClips: noop }
+    }
+
+    const { server, notices, history } = cloud({ getActions: actions })
+    server.reject = false
+
+    failing = error
+    await history.handleUndo()
+    flush()
+    expect(notices).toEqual([['Undo failed', undoText]])
+
+    failing = undefined
+    await history.handleUndo()
+    flush()
+    failing = error
+    await history.handleRedo()
+    flush()
+    expect(notices[1]).toEqual(['Redo failed', redoText])
+  })
+}
+
+test('an unknown error with private text and a stack still gives only the generic sentence', async () => {
+  const error = new Error('private adapter details at /Users/secret/adapter.ts')
+  error.stack = 'Error: private adapter details\n    at secretFrame (/Users/secret/adapter.ts:1:1)'
+
+  const { notices, history } = cloud({
+    getActions: () => { throw error },
+  })
+
+  await history.handleUndo()
+  flush()
+
+  expect(notices).toEqual([['Undo failed', 'Undo could not be completed.']])
 })

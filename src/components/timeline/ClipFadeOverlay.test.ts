@@ -214,3 +214,40 @@ test('commits slice-relative fade pointer movement in absolute clip time', () =>
 
   expect(next.fadeInSec).toBe(10)
 })
+
+const shadePaths = (fades: Parameters<typeof createFadeOverlayInput>[0]['fades'], slice?: { start: number; duration: number }) => {
+  const input = createFadeOverlayInput({ duration: 10, fades, sliceStartSec: slice?.start ?? 0, sliceDurationSec: slice?.duration ?? 10 })
+
+  return createFadeOverlayPathMemo()(input, normalizeClipFades(fades, 10))
+}
+
+const fadeBoth = { fadeInSec: 2, fadeOutSec: 3, fadeInCurve: 0, fadeOutCurve: 0 }
+
+test('shades the attenuated area above each fade curve out to the clip edges', () => {
+  const paths = shadePaths(fadeBoth)
+
+  expect(paths.fadeInShade.startsWith('M 0 0 L 0 100 L 0 100')).toBe(true)
+  expect(paths.fadeInShade.endsWith('L 20 0 L 20 0 Z')).toBe(true)
+  expect(paths.fadeOutShade.startsWith('M 70 0 L 70 0')).toBe(true)
+  expect(paths.fadeOutShade.endsWith('L 100 100 L 100 100 L 100 0 Z')).toBe(true)
+})
+
+test('shades the silent run before a delayed fade-in start', () => {
+  const paths = shadePaths({ ...fadeBoth, fadeInStartSec: 1, fadeInSec: 3 })
+
+  expect(paths.fadeInShade.startsWith('M 0 0 L 0 100 L 10 100')).toBe(true)
+})
+
+test('draws no shade without a fade, or for a fade wholly outside the slice', () => {
+  expect(shadePaths(undefined).fadeInShade).toBe('')
+  expect(shadePaths(undefined).fadeOutShade).toBe('')
+  expect(shadePaths(fadeBoth, { start: 4, duration: 2 }).fadeInShade).toBe('')
+  expect(shadePaths(fadeBoth, { start: 4, duration: 2 }).fadeOutShade).toBe('')
+})
+
+test('closes the shade at the slice edge when the slice cuts through a fade', () => {
+  const paths = shadePaths(fadeBoth, { start: 0, duration: 1 })
+
+  expect(paths.fadeInShade.endsWith(' 100 0 Z')).toBe(true)
+  expect(paths.fadeInShade.includes('L 100 50')).toBe(true)
+})

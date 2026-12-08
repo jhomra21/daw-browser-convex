@@ -38,6 +38,19 @@ spctl -a -vv "/Volumes/Browser DAW/Browser DAW.app"              # accepted, sou
 hdiutil detach "/Volumes/Browser DAW"
 ```
 
+Notarization does not run the app, so also launch the packaged binary once. A main-process startup error shows an Electron "A JavaScript error occurred in the main process" dialog and leaves no editor window:
+
+```sh
+app="apps/desktop/out/Browser DAW-darwin-arm64/Browser DAW.app"
+"$app/Contents/MacOS/Browser-DAW" > /tmp/daw-launch.log 2>&1 & pid=$!
+sleep 15
+swift -e 'import CoreGraphics; let l = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]; for w in l where (w["kCGWindowOwnerPID"] as? Int) == '"$pid"' { print(w["kCGWindowName"] ?? "", w["kCGWindowBounds"] ?? "") }'
+screencapture -x /tmp/daw-launch.png   # the DAW editor, not an error dialog
+kill "$pid"
+```
+
+The window list must show a DAW window (not only a small dialog), and `/tmp/daw-launch.log` must not mention `JavaScript error`. The main bundle is also covered by `apps/desktop/main-bundle.test.ts`, which evaluates it in Node.
+
 ## Publish
 
 ```sh

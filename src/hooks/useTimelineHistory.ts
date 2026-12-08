@@ -14,6 +14,7 @@ import { loadHistory, saveHistory, type LocalMixPatch } from '~/lib/timeline-sto
 import { createUndoManager, type UndoManager } from '~/lib/undo/manager'
 import type { HistoryEntry, PersistedHistory } from '~/lib/undo/types'
 import { execRedo, execUndo } from '~/lib/undo/exec'
+import { undoFailureReason } from '~/lib/undo/failure-reason'
 import { RECORDING_TARGET_LOCKED_BADGE, type RecordingTargetLock } from '~/lib/track-recording-target'
 import { createProjectControlClient } from '~/lib/project-control-client'
 import {
@@ -511,10 +512,7 @@ export function useTimelineHistory(
         if (mode === 'undo') manager.restoreUndo(entry)
         else manager.restoreRedo(entry)
         console.error(`[Timeline] ${mode} failed`, error)
-        options.notify?.(
-          mode === 'undo' ? 'Undo failed' : 'Redo failed',
-          mode === 'undo' ? 'Undo could not be completed.' : 'Redo could not be completed.',
-        )
+        options.notify?.(mode === 'undo' ? 'Undo failed' : 'Redo failed', undoFailureReason(error, mode))
       }
     }
 

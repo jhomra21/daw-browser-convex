@@ -62,6 +62,6 @@ Restart calls `autoUpdater.quitAndInstall()`, which closes the window first, so 
 ## Current limits
 
 - Apple Silicon (arm64) only. There is no Intel or universal build.
-- Electron 43 requires macOS 12 or newer, and Electron 43 leaves Electron's supported window around mid-December 2026. An Electron upgrade is planned separately.
+- The app ships on Electron 45, which requires macOS 13 or newer (Electron 44 dropped macOS 12). Per <https://releases.electronjs.org/schedule>, Electron 45 reached stable on Oct 19, 2026 and its end of life is tentatively Apr 26, 2027, so plan the next Electron upgrade before then.
 - Windows (Squirrel maker) is configured but not part of this pipeline.
 - The first release cannot be update-tested end to end; updating from `0.1.0` needs a published `0.1.1` or later.

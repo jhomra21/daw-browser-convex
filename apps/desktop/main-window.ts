@@ -85,7 +85,7 @@ export const createMainWindow = (options: {
     rendererSession.lifecycle.failMainFrameNavigation(validatedURL)
   })
   mainWindow.webContents.on("did-stop-loading", () => {
-    // Electron 43 has no navigationId in these typings; this boundary confirms
+    // Electron 45 has no navigationId in these typings; this boundary confirms
     // a previously committed, non-ambiguous attempt before privileged IPC resumes.
     rendererSession.lifecycle.confirmMainFrameNavigation()
   })

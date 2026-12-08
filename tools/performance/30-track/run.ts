@@ -664,7 +664,7 @@ const runElectronBenchmark = async (
     report({
       status: "running",
       stage: "package-verified",
-      package: { identity: "electron-forge-production", platform: "darwin", architecture: "arm64", electronVersion: "43.1.1", appVersion: "0.0.0", asarSha256: appHash, sourceCommit: (await gitText(root, ["rev-parse", "HEAD"])).trim() },
+      package: { identity: "electron-forge-production", platform: "darwin", architecture: "arm64", electronVersion: "45.6.1", appVersion: "0.0.0", asarSha256: appHash, sourceCommit: (await gitText(root, ["rev-parse", "HEAD"])).trim() },
     })
     // agent-browser only supports TCP/WebSocket CDP attachment, not
     // --remote-debugging-pipe. Port 0 lets Chromium atomically bind an
@@ -966,7 +966,7 @@ const runElectronBenchmark = async (
     const processAvailability = processMetricsAvailability([...beforeMetrics, ...duringPlayback])
 
     const evidence: ElectronBenchmarkEvidence = {
-      package: { identity: "electron-forge-production", platform: "darwin", architecture: "arm64", electronVersion: "43.1.1", appVersion: "0.0.0", asarSha256: appHash, sourceCommit: (await gitText(root, ["rev-parse", "HEAD"])).trim() },
+      package: { identity: "electron-forge-production", platform: "darwin", architecture: "arm64", electronVersion: "45.6.1", appVersion: "0.0.0", asarSha256: appHash, sourceCommit: (await gitText(root, ["rev-parse", "HEAD"])).trim() },
       rendererProbe: parsed,
       host: { beforeImport, mounted, beforePlayback, afterPlayback, afterStop, nativePlaybackDelta: delta },
       transport: { playing, stopped },

@@ -32,7 +32,7 @@ export const createAe08Evidence = (directory: string | undefined): AppEvidence |
   )
 }
 
-// Opt-in Chromium trace of every process (DAW_AE08_TRACE=1 beside the evidence directory), written to trace.json at quit. Names the
+// Opt-in Chromium trace of every process (DAW_AE08_TRACE=1 beside the evidence directory), written to trace.json at quit (Perfetto protobuf since Electron 45, not JSON). Names the
 // main-thread tasks that overlap a stalled window. Tracing slows the app, so latency gate runs must not carry it.
 // The tracer is passed in, because the module is also loaded outside Electron, where a value import of it fails.
 let tracing: ContentTracing | undefined

@@ -31,10 +31,14 @@ void expect_result(daw_audio_core_result actual, daw_audio_core_result expected,
 struct Rig {
   daw_audio_core_handle core = 0;
   daw_audio_asset_handle asset = 0;
+  // The core reads the asset through these, so they live as long as it does.
+  const std::vector<float> samples;
+  const float *planes[1];
   uint64_t asset_frames = 0;
   uint32_t sequence = 0;
 
-  Rig(const std::vector<float> &samples, uint32_t asset_rate) : asset_frames(samples.size()) {
+  Rig(std::vector<float> asset_samples, uint32_t asset_rate)
+    : samples(std::move(asset_samples)), planes{samples.data()}, asset_frames(samples.size()) {
     const daw_audio_core_config config{
       .abi_version = DAW_AUDIO_CORE_ABI_VERSION, .max_frames_per_block = 512, .max_channels = 2, .max_assets = 1,
       .sample_rate_hz = kSessionRate,
@@ -43,7 +47,6 @@ struct Rig {
     const daw_audio_core_prepare_request request{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .graph_revision = 1};
     expect_result(daw_audio_core_prepare(core, &request), DAW_AUDIO_CORE_OK, "prepare");
     expect_result(daw_audio_core_publish(core, 1), DAW_AUDIO_CORE_OK, "publish");
-    const float *planes[]{samples.data()};
     const daw_audio_asset_descriptor descriptor{
       .abi_version = DAW_AUDIO_CORE_ABI_VERSION, .revision = 1, .byte_length = samples.size() * sizeof(float),
       .content_hash_prefix = 0, .frame_count = static_cast<uint32_t>(samples.size()), .sample_rate_hz = asset_rate,
@@ -59,7 +62,7 @@ struct Rig {
     return {
       .abi_version = DAW_AUDIO_CORE_ABI_VERSION, .epoch = 1, .sequence = ++sequence, .asset = asset,
       .start_frame = 0, .stop_frame = stop_frame, .source_offset_frame = offset, .source_frame_count = count,
-      .gain = 1.0F, .playback_rate = rate,
+      .gain = 1.0F, .fade_out_start_frame = stop_frame, .fade_out_end_frame = stop_frame, .playback_rate = rate,
     };
   }
 
@@ -114,7 +117,7 @@ void mixed_rate() {
     for (uint32_t frame = 0; frame < ramp.size(); ++frame) ramp[frame] = static_cast<float>(frame) * 0.001F;
     Rig rig(ramp, asset_rate);
     const double step = rate * asset_rate / kSessionRate;
-    const auto frames = static_cast<uint32_t>(3999.0 / step) - 1;
+    const auto frames = static_cast<uint32_t>(3989.0 / step);
     const auto event = rig.source(frames, 10, 3990, rate);
     expect_result(daw_audio_core_schedule_sample_source(rig.core, &event), DAW_AUDIO_CORE_OK, "schedule");
     const auto out = rig.render(frames);
@@ -124,6 +127,27 @@ void mixed_rate() {
     }
     check(worst < 2.0e-5, "the read position advances by rate * asset rate / session rate", worst, 0.0);
   }
+}
+
+// A source swapped out while the transport runs fades over 6 ms (288 frames) and holds its last readable sample if its data
+// ends inside the fade; at rate 2 that sample is output frame 199 of 200, not 399.
+void seam() {
+  std::vector<float> ramp(2000);
+  for (uint32_t frame = 0; frame < ramp.size(); ++frame) ramp[frame] = static_cast<float>(frame) * 0.001F;
+  Rig rig(ramp, kSessionRate);
+  const auto event = rig.source(1000, 0, 400, 2.0);
+  expect_result(daw_audio_core_schedule_sample_source(rig.core, &event), DAW_AUDIO_CORE_OK, "schedule");
+  auto out = rig.render(150);
+  expect_result(daw_audio_core_replace_sample_sources(rig.core, 1, 1, nullptr, 0), DAW_AUDIO_CORE_OK, "replace with no sources");
+  const auto tail = rig.render(400);
+  out.insert(out.end(), tail.begin(), tail.end());
+  double worst = 0.0;
+  for (uint32_t frame = 0; frame < out.size(); ++frame) {
+    const double held = 0.002 * std::min<uint32_t>(frame, 199);
+    const double fade = frame < 150 ? 1.0 : std::max(0.0, 1.0 - (frame - 150.0) / 288.0);
+    worst = std::max(worst, std::abs(static_cast<double>(out[frame]) - held * fade));
+  }
+  check(worst < 1.0e-4, "the fading tail reads at the playback rate and holds the last readable sample", worst, 0.0);
 }
 
 void invalid_rates(const char *what, auto &&accept) {
@@ -168,8 +192,8 @@ void quality() {
       }
       const double snr = 10.0 * std::log10(signal / error);
       std::printf("quality tone=%.0f Hz rate=%.2f -> pitch %.0f Hz snr=%.1f dB\n", hertz, rate, hertz * rate, snr);
-      if (hertz == 1000.0) check(snr > 45.0, "a 1 kHz tone read at a ratio stays within -45 dB of the ideal", snr, 45.0);
-      if (hertz == 5000.0) check(snr > 20.0, "a 5 kHz tone read at a ratio stays within -20 dB of the ideal", snr, 20.0);
+      if (hertz == 1000.0) check(snr > 50.0, "a 1 kHz tone read at a ratio stays within -50 dB of the ideal", snr, 50.0);
+      if (hertz == 5000.0) check(snr > 25.0, "a 5 kHz tone read at a ratio stays within -25 dB of the ideal", snr, 25.0);
     }
   }
 }
@@ -181,6 +205,7 @@ int main(int argc, char **argv) {
   if (group == "click") click();
   else if (group == "end") end();
   else if (group == "mixed-rate") mixed_rate();
+  else if (group == "seam") seam();
   else if (group == "validation") validation();
   else if (group == "quality") quality();
   else { std::fprintf(stderr, "unknown group '%s'\n", group.c_str()); return 2; }

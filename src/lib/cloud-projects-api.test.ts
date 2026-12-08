@@ -1,13 +1,14 @@
 import { afterEach, expect, test } from 'bun:test'
+import type { JsonValueInput } from '@daw-browser/shared'
 import { createShareInvite, listProjectMembers } from './cloud-projects-api'
 
 const originalFetch = globalThis.fetch
 const requests: { url: string; body: unknown }[] = []
 
-const stubFetch = (response: unknown) => {
+const stubFetch = (response: JsonValueInput) => {
   globalThis.fetch = Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
-      requests.push({ url: String(input), body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
+      requests.push({ url: String(input), body: JSON.parse(String(init?.body ?? 'null')) })
 
       return Response.json(response)
     },

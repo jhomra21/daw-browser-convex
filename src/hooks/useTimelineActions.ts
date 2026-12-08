@@ -2,7 +2,7 @@ import type { Accessor } from 'solid-js'
 
 import type { OptimisticGrantScope } from '~/lib/optimistic-grant-scope'
 import { assert, assertDefined, isLocalId, parseJsonValue, trackCreationCollapsed, trackCreationIndex } from '@daw-browser/shared'
-import { createViewerShareInvite } from '~/lib/cloud-projects-api'
+import { createShareInvite, type ShareRole } from '~/lib/cloud-projects-api'
 import { ensureRoomShareLink, getInviteShareUrl } from '~/lib/timeline-share'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { createTimelineTrackStructureBackend } from '~/lib/timeline-track-structure-backend'
@@ -83,7 +83,7 @@ type UseTimelineActionsOptions = {
 
 type UseTimelineActionsReturn = {
   createTimelineTrack: (options?: TimelineTrackCreateOptions, behavior?: TimelineTrackCreateBehavior) => Promise<Track | null>
-  handleShare: () => Promise<string | undefined>
+  handleShare: (role: ShareRole) => Promise<string | undefined>
   jumpToClip: (trackId: Track['id'], clipId: string, startSec: number) => void
   groupSelectedTracks: (trackIds: Track['id'][]) => Promise<void>
   ungroupTrack: (groupId: Track['id']) => Promise<void>
@@ -254,7 +254,7 @@ export function useTimelineActions(
     return track
   }
 
-  async function handleShare(): Promise<string | undefined> {
+  async function handleShare(role: ShareRole): Promise<string | undefined> {
     const currentProjectId = options.room.projectId()
 
     if (isLocalId('project', currentProjectId)) return undefined
@@ -263,7 +263,7 @@ export function useTimelineActions(
 
     if (!projectId || !userId) return undefined
 
-    const token = await createViewerShareInvite(projectId)
+    const token = await createShareInvite(projectId, role)
 
     return token === undefined ? undefined : getInviteShareUrl(projectId, token)
   }

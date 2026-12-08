@@ -4,7 +4,9 @@ import { Hono } from 'hono'
 import type { ApiBindings } from '../app-types'
 
 const database = new Database(':memory:')
+
 database.exec('CREATE TABLE user (id TEXT PRIMARY KEY, name TEXT NOT NULL)')
+
 database.prepare('INSERT INTO user (id, name) VALUES (?, ?)').run('guest-1', 'Ada Guest')
 
 const d1 = {

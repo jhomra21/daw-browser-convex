@@ -1,6 +1,7 @@
 import type { Accessor } from "solid-js";
 import type { TimeSignature } from "@daw-browser/timeline-core/types";
 import type { ProjectLocator } from "@daw-browser/shared";
+import type { ShareRole } from "~/lib/cloud-projects-api";
 import type { ProjectMutationOutcome, TimelineProject } from "~/hooks/useTimelineData";
 import type { CloudBackupStatus } from "~/lib/project-save-status";
 import type { DashboardView } from "~/lib/dashboard-view";
@@ -12,6 +13,8 @@ export type TimelineProjectMenuModel = {
   currentProjectId: string;
   currentUserId?: string;
   canManageSharing: boolean;
+  // The user can play this project but not change it.
+  viewOnly: boolean;
   projects: TimelineProject[];
   onOpenProject: (projectId: string) => void;
   onCreateProject: (request?: { kind: "local" | "cloud"; name: string }) => void | ProjectMutationOutcome | Promise<void | ProjectMutationOutcome>;
@@ -22,7 +25,7 @@ export type TimelineProjectMenuModel = {
   onSignIn: () => void;
   onLogout: () => void | Promise<void>;
   onAbout: () => void;
-  onShare?: () => string | void | Promise<string | void>;
+  onShare?: (role: ShareRole) => string | void | Promise<string | void>;
   onChooseProjectFolder?: () => void | Promise<void>;
   onBackUpNow?: () => void | Promise<void>;
   cloudMove?: CloudMoveMenuModel;

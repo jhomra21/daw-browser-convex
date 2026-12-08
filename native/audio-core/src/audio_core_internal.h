@@ -60,6 +60,10 @@ constexpr uint32_t kMaximumFramesPerBlock = 8192;
 constexpr uint32_t kMaximumChannels = 64;
 constexpr uint32_t kMaximumAssets = DAW_AUDIO_CORE_MAX_ASSETS;
 constexpr uint32_t kMaximumSampleSources = 256;
+// Re-Pitch plays tempo 30 to 300 against a source tempo 30 to 300, so a clip's ratio stays within 1/10 to 10.
+constexpr double kMinimumPlaybackRate = 1.0 / 16.0;
+constexpr double kMaximumPlaybackRate = 16.0;
+inline bool valid_playback_rate(const double rate) { return rate >= kMinimumPlaybackRate && rate <= kMaximumPlaybackRate; }
 // The upper half holds the sources a seam fades out beside the live ones.
 constexpr uint32_t kSampleSourceSlots = kMaximumSampleSources * 2;
 // Live limits are what a request may carry. Entries a plan deletes keep fading
@@ -167,6 +171,7 @@ struct SampleSource {
   uint64_t source_offset_frame = 0;
   float source_offset_fraction = 0.0F;
   uint64_t source_frame_count = 0;
+  double playback_rate = 1.0;
   double reconciled_read_end = 0.0;
   float gain = 0.0F;
   int64_t fade_in_start_frame = 0;

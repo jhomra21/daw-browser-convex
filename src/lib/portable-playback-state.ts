@@ -130,7 +130,6 @@ export type AdoptionCache = {
   preparations: readonly PortablePagedPreparation[]
   assets: readonly string[]
   stretch: readonly PortablePreparedStretch[] | undefined
-  stretchUnplayable: readonly UnplayableItem[]
 }
 
 export type PreparedRuntime = {

@@ -25,12 +25,18 @@ bool ValidNativeInstrumentEvent(const daw_audio_instrument_event& event, const b
   return true;
 }
 
+// The record ends with the playback rate, an f64 at offset 112.
+constexpr std::size_t kSourceEventBytes = 120;
+
+bool ValidPlaybackRate(const double rate) { return rate >= 1.0 / 16.0 && rate <= 16.0; }
+
 bool ValidNativeSampleSourceEvent(const daw_audio_sample_source_event& event) {
   return event.epoch != 0
     && event.sequence != 0
     && event.asset != 0
     && event.stop_frame > event.start_frame
     && event.source_frame_count > 0
+    && ValidPlaybackRate(event.playback_rate)
     && std::isfinite(event.gain)
     && std::isfinite(event.source_offset_fraction)
     && event.source_offset_fraction >= 0.0F && event.source_offset_fraction < 1.0F
@@ -245,10 +251,10 @@ bool AudioHost::QueueSourceEvents(const std::span<const std::uint8_t> payload) {
   if (!claim.acquired) return false;
   if (impl_->prepared_core != 0 || payload.size() < 4) return false;
   const std::uint32_t count = ReadLeU32(payload.data());
-  if (count > DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS || payload.size() != 4 + static_cast<std::size_t>(count) * 112) return false;
+  if (count > DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS || payload.size() != 4 + static_cast<std::size_t>(count) * kSourceEventBytes) return false;
   if (!impl_->HasCapacity(Impl::QueuedControlKind::kSource, count)) return false;
   for (std::uint32_t index = 0; index < count; ++index) {
-    const auto* bytes = payload.data() + 4 + index * 112;
+    const auto* bytes = payload.data() + 4 + index * kSourceEventBytes;
     const auto asset = impl_->assets.find(ReadLeU32(bytes + 20));
     if (asset == impl_->assets.end()
       || !impl_->AssetVisible(asset->second, impl_->active_revision.load(std::memory_order_acquire))) return false;
@@ -273,13 +279,14 @@ bool AudioHost::QueueSourceEvents(const std::span<const std::uint8_t> payload) {
       .fade_in_curve_position = ReadLeFloat(bytes + 100),
       .fade_out_curve = ReadLeFloat(bytes + 104),
       .fade_out_curve_position = ReadLeFloat(bytes + 108),
+      .playback_rate = ReadLeDouble(bytes + 112),
     };
     if (!ValidNativeSampleSourceEvent(event)
       || event.source_offset_frame >= asset->second.frame_count
       || event.source_frame_count > asset->second.frame_count - event.source_offset_frame) return false;
   }
   for (std::uint32_t index = 0; index < count; ++index) {
-    const auto* bytes = payload.data() + 4 + index * 112;
+    const auto* bytes = payload.data() + 4 + index * kSourceEventBytes;
     const auto asset = impl_->assets.find(ReadLeU32(bytes + 20));
     Impl::QueuedControlEvent event{};
     event.kind = Impl::QueuedControlKind::kSource;
@@ -291,7 +298,8 @@ bool AudioHost::QueueSourceEvents(const std::span<const std::uint8_t> payload) {
       .fade_out_start_frame = ReadLeI64(bytes + 76), .fade_out_end_frame = ReadLeI64(bytes + 84),
       .source_offset_fraction = ReadLeFloat(bytes + 92),
       .fade_in_curve = ReadLeFloat(bytes + 96), .fade_in_curve_position = ReadLeFloat(bytes + 100),
-      .fade_out_curve = ReadLeFloat(bytes + 104), .fade_out_curve_position = ReadLeFloat(bytes + 108)};
+      .fade_out_curve = ReadLeFloat(bytes + 104), .fade_out_curve_position = ReadLeFloat(bytes + 108),
+      .playback_rate = ReadLeDouble(bytes + 112)};
     if (!impl_->EnqueueControlEvent(event)) return false;
   }
   return true;
@@ -541,7 +549,7 @@ bool AudioHost::QueueScheduleWindow(const std::span<const std::uint8_t> payload)
   bool has_previous_source = false;
   for (std::uint32_t index = 0; index < source_count; ++index) {
     impl_->schedule_window_error = "invalid source event or sample coverage";
-    if (offset + 112 > payload.size()) return false;
+    if (offset + kSourceEventBytes > payload.size()) return false;
     const auto* bytes = payload.data() + offset;
     const auto source_start = ReadLeU64(bytes + 24);
     const auto source_sequence = ReadLeU64(bytes + 4);
@@ -556,12 +564,14 @@ bool AudioHost::QueueScheduleWindow(const std::span<const std::uint8_t> payload)
     const auto fade_in_curve_position = ReadLeFloat(bytes + 100);
     const auto fade_out_curve = ReadLeFloat(bytes + 104);
     const auto fade_out_curve_position = ReadLeFloat(bytes + 108);
+    const auto playback_rate = ReadLeDouble(bytes + 112);
     const bool seam_origin = prepared && start_frame == publication_frame && source_start <= start_frame;
     const auto scheduled_start = seam_origin ? start_frame : source_start;
     if ((!seam_origin && source_start < start_frame) || source_start >= end_frame || source_sequence == 0
       || (seam_origin && source_stop <= publication_frame)
       || source_stop <= source_start || source_stop > std::numeric_limits<std::int64_t>::max()
       || source_frames == 0 || source_offset > std::numeric_limits<std::uint64_t>::max() - source_frames
+      || !ValidPlaybackRate(playback_rate)
       || fade_in_start > fade_in_end || fade_out_start > fade_out_end
       || !std::isfinite(fade_in_curve) || fade_in_curve < -1.0F || fade_in_curve > 1.0F
       || !std::isfinite(fade_in_curve_position) || fade_in_curve_position < 0.0F || fade_in_curve_position > 1.0F
@@ -604,13 +614,14 @@ bool AudioHost::QueueScheduleWindow(const std::span<const std::uint8_t> payload)
       .fade_in_curve = fade_in_curve,
       .fade_in_curve_position = fade_in_curve_position,
       .fade_out_curve = fade_out_curve,
-      .fade_out_curve_position = fade_out_curve_position};
+      .fade_out_curve_position = fade_out_curve_position,
+      .playback_rate = playback_rate};
     if (event.source.epoch != epoch || staging.record_count >= staging.events.size()) return false;
     staging.events[staging.record_count++] = event;
     previous_source_frame = scheduled_start;
     previous_source_sequence = source_sequence;
     has_previous_source = true;
-    offset += 112;
+    offset += kSourceEventBytes;
   }
   std::string previous_automation_instance;
   std::uint32_t previous_automation_parameter = 0;

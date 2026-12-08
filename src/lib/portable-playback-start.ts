@@ -6,7 +6,7 @@ import {
   portableWasmPagedSlotCount,
 } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { effectiveLoopForStart } from "@daw-browser/audio-engine/loop-frame-schedule"
-import { unplayableOf, type UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
+import { unplayableOf } from "@daw-browser/audio-engine/portable-clip-projector"
 import type { LivePlaybackCompileContext, LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import { fitScheduleWindow, isPagedStretchAsset, resolveOrdinaryDescriptors, preparedSession } from "~/lib/portable-playback-assets"
 import type { PortablePreparedStretch } from "~/lib/portable-playback-assets"
@@ -56,7 +56,6 @@ const prepareRuntime = async (
     let session: PortableSession | undefined
     let unsubscribeSessionFault: (() => void) | undefined
     let preparedStretchAssets: readonly PortablePreparedStretch[] = []
-    let stretchUnplayable: readonly UnplayableItem[] = []
     let runtimePreparations: readonly PortablePagedPreparation[] = []
     const sessionFault: PortableSessionFault = {}
     let transferredStretchOwnership = false
@@ -76,11 +75,10 @@ const prepareRuntime = async (
       if (hasStretchClips(compilation.snapshot)) {
         const preparation = await prepareStretch(compilation.snapshot, projectGeneration, preparationAbortController.signal)
 
-        // Only a superseded start is unsupported: a Stretch clip that cannot be prepared is left out and reported.
+        // Only a superseded start is unsupported: a Stretch clip that cannot be prepared plays as Re-Pitch.
         if (!preparation.supported) return undefined
 
         preparedStretchAssets = preparation.assets
-        stretchUnplayable = preparation.unplayable
       }
 
       if (cancelled()) return undefined
@@ -89,6 +87,8 @@ const prepareRuntime = async (
         compilation.snapshot,
         input.resolveSource,
         preparationAbortController.signal,
+        undefined,
+        preparedStretchAssets,
       )
 
       if (cancelled()) return undefined
@@ -111,7 +111,7 @@ const prepareRuntime = async (
         return undefined
       }
 
-      input.reportUnplayable?.(unplayableOf(compilation.snapshot.unplayable, stretchUnplayable, descriptorUnplayable, prepared.unplayable))
+      input.reportUnplayable?.(unplayableOf(compilation.snapshot.unplayable, descriptorUnplayable, prepared.unplayable))
 
       const selection = await select(prepared.qualification)
 

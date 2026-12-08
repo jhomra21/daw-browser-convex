@@ -143,6 +143,13 @@ if(BUILD_TESTING)
     # (the harness runs the "energy" group itself and reads its output)
     add_test(NAME daw-sampler-playback-${group} COMMAND daw-sampler-playback-test ${group})
   endforeach()
+  # Re-Pitch playback of a sample source (playback_rate): one ctest per group, through the public C API.
+  add_executable(daw-repitch-source-test tests/repitch_source_test.cpp)
+  target_compile_features(daw-repitch-source-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-repitch-source-test PRIVATE daw-audio-core)
+  foreach(group click end mixed-rate seam validation quality)
+    add_test(NAME daw-repitch-source-${group} COMMAND daw-repitch-source-test ${group})
+  endforeach()
   # Drum Rack with 128 pads (zone and asset limits, every note, empty pads): one ctest per group, through the public C API.
   add_executable(daw-drum-rack-pads-test tests/drum_rack_pads_test.cpp)
   target_compile_features(daw-drum-rack-pads-test PRIVATE cxx_std_20)

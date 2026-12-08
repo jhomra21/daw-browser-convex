@@ -106,7 +106,7 @@ test('rejects a production Wasm artifact with the wrong ABI version', async () =
 
   try {
     const manifest = await readFile(fixture.manifestPath, 'utf8')
-    await writeFile(fixture.manifestPath, manifest.replace('"abiVersion":5', '"abiVersion":4'))
+    await writeFile(fixture.manifestPath, manifest.replace('"abiVersion":6', '"abiVersion":5'))
     const result = runValidator(fixture.artifactPath, fixture.manifestPath)
 
     expect(result.exitCode).not.toBe(0)

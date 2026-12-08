@@ -36,6 +36,13 @@ bool wasm_read_f32(const uint8_t *bytes, uint32_t byte_count, uint32_t *offset, 
   return true;
 }
 
+bool wasm_read_f64(const uint8_t *bytes, uint32_t byte_count, uint32_t *offset, double *out) {
+  uint64_t bits = 0;
+  if (!wasm_read_u64(bytes, byte_count, offset, &bits)) return false;
+  __builtin_memcpy(out, &bits, sizeof(bits));
+  return true;
+}
+
 uint32_t wasm_graph_kind(uint32_t kind) {
   if (kind == 1) return DAW_AUDIO_GRAPH_NODE_SOURCE;
   if (kind == 2) return DAW_AUDIO_GRAPH_NODE_INSTRUMENT;
@@ -534,7 +541,8 @@ extern "C" daw_audio_core_result daw_audio_core_wasm_graph_schedule_sample_sourc
   float fade_in_curve,
   float fade_in_curve_position,
   float fade_out_curve,
-  float fade_out_curve_position) {
+  float fade_out_curve_position,
+  double playback_rate) {
   if (!wasm_graph_initialized) return DAW_AUDIO_CORE_NOT_PREPARED;
   const daw_audio_sample_source_event event{
     .abi_version = DAW_AUDIO_CORE_ABI_VERSION,
@@ -556,6 +564,7 @@ extern "C" daw_audio_core_result daw_audio_core_wasm_graph_schedule_sample_sourc
     .fade_in_curve_position = fade_in_curve_position,
     .fade_out_curve = fade_out_curve,
     .fade_out_curve_position = fade_out_curve_position,
+    .playback_rate = playback_rate,
   };
   return daw_audio_core_schedule_sample_source(to_handle(wasm_graph_core), &event);
 }
@@ -573,8 +582,8 @@ extern "C" daw_audio_core_result daw_audio_core_wasm_graph_replace_sample_source
   uint32_t event_count = 0;
   if (!wasm_read_u32(event_bytes, event_byte_count, &offset, &event_count)
     || event_count > kMaximumSampleSources
-    || event_count > UINT32_MAX / 120u
-    || event_byte_count - offset != event_count * 120u) {
+    || event_count > UINT32_MAX / 128u
+    || event_byte_count - offset != event_count * 128u) {
     return DAW_AUDIO_CORE_INVALID_ARGUMENT;
   }
   std::array<daw_audio_sample_source_replacement_event, kMaximumSampleSources> events{};
@@ -599,7 +608,8 @@ extern "C" daw_audio_core_result daw_audio_core_wasm_graph_replace_sample_source
       || !wasm_read_f32(event_bytes, event_byte_count, &offset, &event.fade_in_curve)
       || !wasm_read_f32(event_bytes, event_byte_count, &offset, &event.fade_in_curve_position)
       || !wasm_read_f32(event_bytes, event_byte_count, &offset, &event.fade_out_curve)
-      || !wasm_read_f32(event_bytes, event_byte_count, &offset, &event.fade_out_curve_position)) {
+      || !wasm_read_f32(event_bytes, event_byte_count, &offset, &event.fade_out_curve_position)
+      || !wasm_read_f64(event_bytes, event_byte_count, &offset, &event.playback_rate)) {
       return DAW_AUDIO_CORE_INVALID_ARGUMENT;
     }
     event.abi_version = DAW_AUDIO_CORE_ABI_VERSION;
@@ -740,7 +750,8 @@ extern "C" daw_audio_core_result daw_audio_core_wasm_graph_schedule_prepared_sam
   float fade_in_curve,
   float fade_in_curve_position,
   float fade_out_curve,
-  float fade_out_curve_position) {
+  float fade_out_curve_position,
+  double playback_rate) {
   if (!wasm_graph_initialized) return DAW_AUDIO_CORE_NOT_PREPARED;
   const daw_audio_paged_sample_source_event event{
     .abi_version = DAW_AUDIO_CORE_PAGED_ASSET_ABI_VERSION,
@@ -762,6 +773,7 @@ extern "C" daw_audio_core_result daw_audio_core_wasm_graph_schedule_prepared_sam
     .fade_in_curve_position = fade_in_curve_position,
     .fade_out_curve = fade_out_curve,
     .fade_out_curve_position = fade_out_curve_position,
+    .playback_rate = playback_rate,
   };
   return daw_audio_core_schedule_prepared_sample_source(to_handle(wasm_graph_core), &event);
 }

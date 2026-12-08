@@ -1493,6 +1493,10 @@ export type AudioCoreEventDto = {
   data: readonly number[]
 }
 
+/** The core rejects a source event whose playbackRate is outside this range (native/audio-core kMinimumPlaybackRate/kMaximumPlaybackRate). */
+export const audioCoreMinimumPlaybackRate = 1 / 16
+export const audioCoreMaximumPlaybackRate = 16
+
 export type AudioCoreSampleSourceEventDto = {
   version: typeof audioCoreContractVersion
   epoch: number
@@ -1504,6 +1508,8 @@ export type AudioCoreSampleSourceEventDto = {
   sourceOffsetFrame: number
   sourceOffsetFraction?: number
   sourceFrameCount: number
+  /** Source frames consumed per output frame; absent plays at 1. Re-Pitch shifts pitch by this ratio. */
+  playbackRate?: number
   gain: number
   fadeInStartFrame: number
   fadeInEndFrame: number

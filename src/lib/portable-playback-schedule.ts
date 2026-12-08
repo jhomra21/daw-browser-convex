@@ -362,26 +362,24 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
 
       if (desired === fingerprint(previous)) return "unchanged"
       // This attempt owns what the failed one kept; a failed attempt hands it on again.
-      const owned: AdoptionCache = { fingerprint: desired, preparations: playback.adoptionCache?.preparations ?? [], assets: playback.adoptionCache?.assets ?? [], stretch: playback.adoptionCache?.stretch, stretchUnplayable: playback.adoptionCache?.stretchUnplayable ?? [] }
+      const owned: AdoptionCache = { fingerprint: desired, preparations: playback.adoptionCache?.preparations ?? [], assets: playback.adoptionCache?.assets ?? [], stretch: playback.adoptionCache?.stretch }
       playback.adoptionCache = undefined
       attempt = owned
       // The candidate's Stretch artifacts are prepared at its tempo and placement, as native prepares them. The
       // seam is chosen after this, so a slow preparation spends none of its lead.
 
       if (!owned.stretch) {
-        const stretch = await prepareCandidateStretch(next, projectGeneration)
-        owned.stretch = stretch?.assets
-        owned.stretchUnplayable = stretch?.unplayable ?? []
+        owned.stretch = await prepareCandidateStretch(next, projectGeneration)
       }
 
       if (!owned.stretch || !current()) return "unavailable"
 
       // The candidate's assets: the Stretch artifacts it prepared, and the session's own with what the edit added.
-      const resolved = await resolveOrdinaryDescriptors(next, input.resolveSource, undefined, playback.activeOrdinaryDescriptors)
+      const resolved = await resolveOrdinaryDescriptors(next, input.resolveSource, undefined, playback.activeOrdinaryDescriptors, owned.stretch)
       const resources = { preparedStretchAssets: owned.stretch, ordinaryDescriptors: resolved.descriptors }
 
       if (!current()) return "unavailable"
-      input.reportUnplayable?.(unplayableOf(next.unplayable, owned.stretchUnplayable, resolved.unplayable))
+      input.reportUnplayable?.(unplayableOf(next.unplayable, resolved.unplayable))
       // From here live sends wait for the publish and so reach the revision that carries them; sends already in
       // flight settle first, so the candidate holds every live value the session accepted while the compile ran.
       playback.adoptionPublish = publishing.promise

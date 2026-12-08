@@ -644,28 +644,24 @@ test('keeps raw and prepared assets distinct when clips share a source key', () 
   ])
 })
 
-test('returns typed diagnostics when offline Stretch assets are absent or stale', () => {
+// The 4-frame source at half speed (project 120 bpm over source 240 bpm) plays for 8 timeline frames.
+test.each(['stretch', 'repitch'] as const)('exports a %s clip without a prepared render as Re-Pitch from its source asset', (mode) => {
+  const result = compile([track([clip({ audioWarp: { enabled: true, mode, sourceBpm: 240 } })])])
+
+  if (!result.supported) throw new Error(result.reasons.join('\n'))
+  expect(result.assets.map((entry) => entry.asset.assetId)).toEqual(['portable-export:source-a'])
+  expect(result.events).toMatchObject([{
+    assetId: 'portable-export:source-a',
+    startFrame: 0,
+    stopFrame: 8,
+    sourceFrameCount: 4,
+    playbackRate: 0.5,
+  }])
+})
+
+test('returns a typed diagnostic when an offline Stretch asset is stale', () => {
   const source = clip({
     audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 120 },
-  })
-
-  const missing = compile([track([source])])
-  expect(missing).toMatchObject({
-    supported: false,
-    diagnostics: [{
-      code: 'stretch-prepared-asset-required',
-      clipId: 'clip-1',
-    }],
-  })
-  expect(compile([track([clip({
-    audioWarp: { enabled: true, mode: 'repitch', sourceBpm: 120 },
-  })])])).toMatchObject({
-    supported: false,
-    diagnostics: [{
-      code: 'warp-mode-unsupported',
-      clipId: 'clip-1',
-      message: 'clip-1: repitch warp is not supported by portable export.',
-    }],
   })
 
   const sourceBuffer = source.buffer
@@ -871,14 +867,9 @@ test('reports portable support rejections without emitting a partial snapshot', 
     supported: false,
     reasons: [
       'Live external plugins must be frozen or bypassed before portable export.',
-      'warped: repitch warp is not supported by portable export.',
       'instrument: instrument tracks are not supported.',
     ],
-    diagnostics: [{
-      code: 'warp-mode-unsupported',
-      clipId: 'warped',
-      message: 'warped: repitch warp is not supported by portable export.',
-    }],
+    diagnostics: [],
   })
 })
 

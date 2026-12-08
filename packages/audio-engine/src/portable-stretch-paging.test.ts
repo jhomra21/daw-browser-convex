@@ -17,33 +17,31 @@ const stretchClip = (id: string): Clip<AudioBuffer> => ({
   audioWarp: { enabled: true, sourceBpm: 120, mode: 'stretch' },
 })
 
-test('a preparation aborted by its caller says it was cancelled, not that a clip is bad', async () => {
+const prepare = (clips: Clip<AudioBuffer>[], options: { signal?: AbortSignal, resolveSource?: () => Promise<never> } = {}) =>
+  preparePortablePagedStretchAssets({
+    tracks: [{ clips }],
+    projectBpm: 120,
+    projectGeneration: 1,
+    repository: createPreparedStretchArtifactRepository({ sessionId: 'paging-test' }),
+    ...options,
+  })
+
+test('an abort is a cancellation, not a failed render', async () => {
   const controller = new AbortController()
   controller.abort()
 
-  const result = await preparePortablePagedStretchAssets({
-    tracks: [{ clips: [stretchClip('clip-1')] }],
-    projectBpm: 120,
-    projectGeneration: 1,
-    repository: createPreparedStretchArtifactRepository({ sessionId: 'abort-test' }),
-    signal: controller.signal,
-  })
-
-  expect(result).toMatchObject({ supported: false, cancelled: true })
+  expect(await prepare([stretchClip('clip-1')], { signal: controller.signal })).toMatchObject({ supported: false, cancelled: true })
 })
 
-test('a Stretch clip whose source cannot be read is reported by id and does not fail the clips beside it', async () => {
-  const result = await preparePortablePagedStretchAssets({
-    tracks: [{ clips: [stretchClip('clip-1'), stretchClip('clip-2')] }],
-    projectBpm: 120,
-    projectGeneration: 1,
-    repository: createPreparedStretchArtifactRepository({ sessionId: 'per-clip-test' }),
-    resolveSource: async (clip) => { throw new Error(`${clip.id} file is gone`) },
+// The clips then play as Re-Pitch from their source assets: a failed render never stops playback or export and is not reported as silent.
+test('Stretch clips whose render fails are left without an asset and are not unplayable', async () => {
+  const result = await prepare([stretchClip('clip-1'), stretchClip('clip-2')], {
+    resolveSource: async () => { throw new Error('file is gone') },
   })
 
-  expect(result).toEqual({
-    supported: true,
-    assets: [],
-    unplayable: [{ id: 'clip-1', reason: 'clip-1 file is gone' }, { id: 'clip-2', reason: 'clip-2 file is gone' }],
-  })
+  expect(result).toEqual({ supported: true, assets: [] })
+})
+
+test('a Stretch clip with no source to render is left without an asset', async () => {
+  expect(await prepare([stretchClip('clip-1')])).toEqual({ supported: true, assets: [] })
 })

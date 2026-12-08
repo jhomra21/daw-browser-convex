@@ -33,10 +33,10 @@ export const applyTrackFlattenState = async (
     await Promise.all([
       ...other.rows.filter((row) => !kept.has(keyOf(row))).map((row) => tx.objectStore('entities').delete([row.kind, row.id])),
       ...target.rows.map((row) => tx.objectStore('entities').put(row)),
-      ...target.assetKinds.map(async ({ id, sourceKind }) => {
+      ...target.assetKinds.map(async ({ id, sourceKind, name }) => {
         const asset = await tx.objectStore('assets').get(id)
 
-        if (asset) await tx.objectStore('assets').put({ ...asset, sourceKind })
+        if (asset) await tx.objectStore('assets').put({ ...asset, sourceKind, name: name ?? asset.name })
       }),
     ])
     await tx.done
@@ -54,6 +54,13 @@ export const applyTrackFlattenState = async (
 // Stored rows may hold undefined fields; a history entry is JSON, so the round trip drops them the way a reload would.
 const asJsonRow = (row: LocalProjectEntityRow): LocalProjectEntityRow => ({ ...row, value: JSON.parse(JSON.stringify(row.value)) })
 
+// A kept render is listed with the project's samples, so it takes the name of the clips that play it instead of the render's file name.
+const keptAssetName = (asset: LocalProjectAssetRow, clips: readonly Clip[]) => {
+  const clipName = clips.find((clip) => clip.sourceAssetKey === asset.id)?.name
+
+  return clipName ? `${clipName}.wav` : asset.name
+}
+
 const isForTrack = (row: LocalProjectEntityRow, trackId: string) => isLocalProjectStoredObject(row.value) && row.value.targetId === trackId
 
 const isDeviceAutomationOfTrack = (row: LocalProjectEntityRow, trackId: string) => (
@@ -69,7 +76,7 @@ const isSidechainIntoTrack = (row: LocalProjectEntityRow, trackId: string) => is
 /**
  * The rows a Flatten of one track replaces, read in one transaction: clips become the frozen playback clips, the track becomes an audio
  * track, devices, instrument, arp, device automation, VST3 processors and sidechain routes into the track and the freeze record go,
- * and the freeze files turn into ordinary recordings so the clips may use them.
+ * and the freeze files turn into ordinary recordings, named after the clips that play them, so the clips may use them.
  * A Bounce of an unfrozen track passes the freeze its render made: it was never stored, so no record is removed and undo restores none.
  * `name` renames the track.
  */
@@ -141,12 +148,12 @@ const planFlatten = async (projectId: string, trackId: string, clips: readonly C
 
   const before: TrackFlattenState = {
     rows: [trackRow, ...removed].map(asJsonRow),
-    assetKinds: assetRows.map((asset) => ({ id: asset.id, sourceKind: asset.sourceKind ?? 'freeze' })),
+    assetKinds: assetRows.map((asset) => ({ id: asset.id, sourceKind: asset.sourceKind ?? 'freeze', name: asset.name })),
   }
 
   const after: TrackFlattenState = {
     rows: [audioTrackRow, ...flattenedClipRows].map(asJsonRow),
-    assetKinds: assetRows.map((asset) => ({ id: asset.id, sourceKind: 'recording' })),
+    assetKinds: assetRows.map((asset) => ({ id: asset.id, sourceKind: 'recording', name: keptAssetName(asset, clips) })),
   }
 
   return { before, after }

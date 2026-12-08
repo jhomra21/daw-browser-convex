@@ -1,7 +1,7 @@
 import type { Accessor } from 'solid-js'
 
 import type { OptimisticGrantScope } from '~/lib/optimistic-grant-scope'
-import { assert, assertDefined, isLocalId, parseJsonValue, trackCreationCollapsed, trackCreationIndex } from '@daw-browser/shared'
+import { assert, assertDefined, defaultTrackName, isLocalId, parseJsonValue, trackCreationCollapsed, trackCreationIndex } from '@daw-browser/shared'
 import { createViewerShareInvite } from '~/lib/cloud-projects-api'
 import { ensureRoomShareLink, getInviteShareUrl } from '~/lib/timeline-share'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
@@ -150,6 +150,8 @@ export function useTimelineActions(
   options: UseTimelineActionsOptions,
 ): UseTimelineActionsReturn {
   const trackStructure = (projectId: string) => createTimelineTrackStructureBackend(projectId, options.creation.removeCloudTrack)
+  // Default names of cloud tracks still being created: options.tracks() does not list them yet, so a quick second press would reuse them.
+  const pendingTrackNames = new Set<string>()
 
   async function createTimelineTrack(
     trackOptions: TimelineTrackCreateOptions = {},
@@ -216,9 +218,12 @@ export function useTimelineActions(
     if (!userId) return null
 
     let inserted = false
+    const name = defaultTrackName([...options.tracks().map((track) => track.name), ...pendingTrackNames], channelRole, index)
+    pendingTrackNames.add(name)
 
     const track = await createOptimisticTrack({
       projectId,
+      name,
       insertLocalTrack: (createdTrack, trackIndex) => {
         if (options.room.projectId() !== projectId) return
         inserted = true
@@ -233,7 +238,7 @@ export function useTimelineActions(
       channelRole,
       collapsed,
       color,
-    })
+    }).finally(() => pendingTrackNames.delete(name))
 
     if (!track) return null
 

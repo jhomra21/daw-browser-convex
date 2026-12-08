@@ -32,7 +32,7 @@ import {
 import { currentAutomationDocs } from "./automationRowValues";
 import { currentEffectDocs, writtenRestoreEffects } from "./effectRowParams";
 import { deleteTrackFreezeRows, guardFrozenDevices } from "./trackFreezeGuards";
-import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, effectParamsByInstanceId, effectRowParamsVersionStamp, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, isSidechainCapableKind, normalizeClipColor, normalizeMixerPan, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, normalizeTrackColor, rebaseInstrumentAutomationParameter, sidechainEligibilityError, sidechainTargetEligibilityError, trackCreationCollapsed } from "@daw-browser/shared";
+import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, defaultTrackName, effectParamsByInstanceId, effectRowParamsVersionStamp, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, isSidechainCapableKind, normalizeClipColor, normalizeMixerPan, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, normalizeTrackColor, rebaseInstrumentAutomationParameter, sidechainEligibilityError, sidechainTargetEligibilityError, trackCreationCollapsed } from "@daw-browser/shared";
 
 type DeleteOwnedTrackOptions = {
   onlyIfEmpty?: boolean
@@ -436,7 +436,7 @@ export const createTrackRow = async (
 
   const trackId = await ctx.db.insert("tracks", {
     projectId: input.projectId,
-    name: input.name?.trim() || `Track ${creation.creationIndex + 1}`,
+    name: input.name?.trim() || defaultTrackName(existing.map((track) => track.name), channelRole, creation.creationIndex),
     index: creation.creationIndex,
     kind: input.kind,
     collapsed: trackCreationCollapsed(channelRole, input.collapsed),

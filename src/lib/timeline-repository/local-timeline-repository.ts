@@ -4,7 +4,7 @@ import {
   type LocalProjectEntityRow,
   type LocalProjectStoredValue,
 } from '~/lib/local-project-db'
-import { audioWarpEqual, canonicalTrackCreation, createLocalClipId, createLocalTrackId, hasTrackGroupCycle, hasValidReturnTrackPartition, isLocalProjectAssetKey, isSidechainCapableKind, midiClipEquals, normalizeAudioWarp, normalizeLegacyMidiClip, normalizeMidiClip, normalizeMixerPan, normalizeTrackRouting, sanitizeAudioSourceKind, bestEffort } from '@daw-browser/shared'
+import { audioWarpEqual, canonicalTrackCreation, createLocalClipId, createLocalTrackId, defaultTrackName, hasTrackGroupCycle, hasValidReturnTrackPartition, isLocalProjectAssetKey, isSidechainCapableKind, midiClipEquals, normalizeAudioWarp, normalizeLegacyMidiClip, normalizeMidiClip, normalizeMixerPan, normalizeTrackRouting, sanitizeAudioSourceKind, bestEffort } from '@daw-browser/shared'
 import { notifyLocalProjectChanged } from '~/lib/local-project-changes'
 import { flushRegisteredLocalProjectWrites } from '~/lib/local-project-write-flushers'
 import {
@@ -523,7 +523,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
     const track = buildTimelineTrackRow({
       id,
       historyRef: input.historyRef,
-      name: input.name,
+      name: input.name?.trim() || defaultTrackName(tracks.map((row) => row.name), channelRole, creation.creationIndex),
       index: creation.creationIndex,
       volume: input.volume,
       pan: input.pan === undefined ? undefined : normalizeMixerPan(input.pan),

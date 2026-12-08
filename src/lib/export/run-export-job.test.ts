@@ -27,6 +27,7 @@ import type { SampledInstrumentBuffer } from "@daw-browser/audio-engine/sampled-
 import { sampledInstrumentRegion, sampledInstrumentRegionBytes, sampledInstrumentRegionIdentity } from "@daw-browser/audio-engine/sampled-instrument-region"
 
 import { createLocalProject, deleteLocalProject } from "~/lib/local-project-db"
+import { listLocalExportMetadata } from "~/lib/local-export-metadata"
 import { createLocalAsset, deleteLocalAsset } from "~/lib/local-assets"
 import { loadInstrumentExportBuffers } from "~/lib/export/export-preparation"
 import { runStemExport, runTimelineExport } from "~/lib/export/run-export-job"
@@ -577,6 +578,8 @@ const runStemSpoolProbe = async (input: {
   controller: AbortController
   failEncoding?: boolean
   cancelEncoding?: boolean
+  projectName?: string
+  fileNames?: string[]
 }) => {
   const probe = createStemSpoolProbe(input.events)
 
@@ -647,6 +650,7 @@ const runStemSpoolProbe = async (input: {
       render,
       encoding,
       projectId: undefined,
+      projectName: input.projectName,
       userId: undefined,
       sidechainRoutes: [],
       loadCapturedClipBuffer: async () => undefined,
@@ -661,17 +665,21 @@ const runStemSpoolProbe = async (input: {
         },
         async createStemTarget() {
           return {
-            openFile: async (name) => ({
-              name,
-              target: {
-                mode: "stream",
-                writable: new WritableStream<StreamTargetChunk>(),
-              },
-              commit: async () => ({ byteLength: 8 }),
-              abort: async () => {
-                input.events.push("abort")
-              },
-            }),
+            openFile: async (name) => {
+              input.fileNames?.push(name)
+
+              return {
+                name,
+                target: {
+                  mode: "stream",
+                  writable: new WritableStream<StreamTargetChunk>(),
+                },
+                commit: async () => ({ byteLength: 8 }),
+                abort: async () => {
+                  input.events.push("abort")
+                },
+              }
+            },
           }
         },
       },
@@ -699,6 +707,66 @@ test("multi-format stems replay their lazy spool before removing it after every 
   expect(result.removed).toBe(1)
 })
 
+test("stem files are named after the project and their track", async () => {
+  const fileNames: string[] = []
+  const result = await runStemSpoolProbe({ events: [], controller: new AbortController(), projectName: "My Song", fileNames })
+
+  expect(result.outcome.type).toBe("success")
+  expect(fileNames).toEqual(["My Song - Spool.wav", "My Song - Spool.flac"])
+})
+
+test("a local mixdown proposes the project name and is listed in the project's export history", async () => {
+  const project = await createLocalProject("My Song")
+  const file = captureEncodedFile()
+  let proposedName = ""
+  const openedNames: string[] = []
+
+  try {
+    const outcome = await runTimelineExport({
+      ...alignMixdownInput,
+      nativeRendererRequired: true,
+      projectId: project.id,
+      projectName: "My Song",
+      getTracks: () => [alignTrack("track-align")],
+      renderStateSnapshot,
+      createBuffer: (channels, frames, sampleRate) => new TestDecodedAudioBuffer(frames, sampleRate, channels),
+      nativeOfflinePcmRenderer: async (plan) => createImpulseSpool(plan.totalFrames, IMPULSE_FRAME),
+      outputTargets: {
+        resourceLimits: desktopLimits,
+        async createMixdownTarget(input) {
+          proposedName = input.firstFileName
+
+          return {
+            openFile: async (name) => {
+              openedNames.push(name)
+
+              return {
+                name,
+                target: { mode: "stream", writable: new WritableStream<StreamTargetChunk>() },
+                commit: async () => ({ byteLength: 8 }),
+                abort: async () => undefined,
+              }
+            },
+            saveBuffer: async () => {
+              throw new Error("unexpected buffered save")
+            },
+          }
+        },
+        async createStemTarget() {
+          throw new Error("unexpected stem target")
+        },
+      },
+    })
+
+    expect(outcome.type).toBe("success")
+    expect((await listLocalExportMetadata(project.id)).map((row) => row.name)).toEqual(openedNames)
+    expect(proposedName).toBe("My Song.wav")
+    expect(openedNames).toEqual(["My Song.wav"])
+  } finally {
+    file.restore()
+    await deleteLocalProject(project.id)
+  }
+})
 test("stem encoder failure and cancellation each remove their lazy spool once", async () => {
   const modes: readonly ("failure" | "cancel")[] = ["failure", "cancel"]
 

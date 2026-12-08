@@ -6,6 +6,7 @@ import {
   type ApplicationMenuTemplate,
 } from "./application-menu"
 import type { IpcMain } from "electron"
+import { productName } from "./product"
 import { registerApplicationMenuIpc } from "./ipc/application-menu-ipc"
 import { applicationMenuStateChannel } from "@daw-browser/desktop-protocol/ipc-channels"
 import {
@@ -58,13 +59,24 @@ describe("native application menu", () => {
     }
   })
 
+  test("names the product in the macOS app menu and About items instead of the data directory name", () => {
+    const macTemplate = createApplicationMenuTemplate("darwin", () => {})
+    const windowsTemplate = createApplicationMenuTemplate("win32", () => {})
+    const macApplicationMenu = macTemplate[0]
+
+    expect(macApplicationMenu?.submenu?.[0]).toMatchObject({ id: applicationMenuItemIds.about, label: `About ${productName}` })
+    expect(macApplicationMenu?.submenu?.find((item) => item.role === "hide")).toMatchObject({ label: `Hide ${productName}` })
+    expect(macApplicationMenu?.submenu?.find((item) => item.role === "quit")).toMatchObject({ label: `Quit ${productName}` })
+    expect(flatten(windowsTemplate).find((item) => item.id === applicationMenuItemIds.about)).toMatchObject({ label: `About ${productName}` })
+    expect(JSON.stringify([macTemplate, windowsTemplate])).not.toContain("daw-browser")
+  })
   test("uses native platform templates and control types", () => {
     const macTemplate = createApplicationMenuTemplate("darwin", () => {})
     const windowsTemplate = createApplicationMenuTemplate("win32", () => {})
     const macApplicationMenu = macTemplate[0]
     const macFileMenu = macTemplate.find((item) => item.label === "File")
     const windowsFileMenu = windowsTemplate.find((item) => item.label === "File")
-    expect(macApplicationMenu?.label).toBe("daw-browser")
+    expect(macApplicationMenu?.label).toBe(productName)
     expect(macApplicationMenu?.submenu?.[1]).toMatchObject({
       id: applicationMenuItemIds.generalSettings,
       label: "Settings…",

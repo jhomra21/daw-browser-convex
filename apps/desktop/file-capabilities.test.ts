@@ -127,6 +127,27 @@ describe("desktop file capability manager", () => {
     expect(manager.activeCapabilityCount()).toBe(0)
   })
 
+  test("proposes only the file name part of a suggested name in the save panel", async () => {
+    const proposed: Array<string | undefined> = []
+
+    const manager = createFileCapabilityManager({
+      dialog: {
+        showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
+        showSaveDialog: async (options) => {
+          proposed.push(options.defaultPath)
+
+          return { canceled: true }
+        },
+      },
+      randomBytes: createDeterministicRandom(),
+    })
+
+    await manager.pickOutputFile(scope, "wav", "My Song.wav")
+    await manager.pickOutputFile(scope, "wav", "../../etc/Sneaky.wav")
+    await manager.pickOutputFile(scope, "wav")
+    expect(proposed).toEqual(["My Song.wav", "Sneaky.wav", undefined])
+  })
+
   test("limits mixdown pickers to the requested format and rejects mismatches", async () => {
     const directory = await createTemporaryDirectory()
     const selectedPath = path.join(directory, "mix.mp3")

@@ -12,7 +12,7 @@ import { clientYToTimelineTrackY, calcNonOverlapStart, quantizeSecToGrid, calcNo
 import { trackIndexAtY, type TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { createAudioImportTransaction } from '~/lib/timeline-audio-import'
-import { readAudioFileMetadata } from '~/lib/media/audio-file-metadata'
+import { audioImportExtensions, readAudioFileMetadata } from '~/lib/media/audio-file-metadata'
 import { resolveDefaultSampleReference } from '~/lib/default-sample-cache'
 import { buildTrackClipCreateHistoryEntry } from '~/lib/undo/builders'
 import { isAbortError } from '~/lib/dom-errors'
@@ -603,7 +603,7 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
           multiple: false,
           types: [{
             description: 'Audio files',
-            accept: { 'audio/*': ['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.webm'] },
+            accept: { 'audio/*': audioImportExtensions },
           }],
         })
       } catch (error) {

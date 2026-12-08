@@ -198,6 +198,57 @@ describe('meter worklet lifecycle', () => {
     expect(levels.at(-1)).toEqual({ left: 0, right: 0 })
   })
 
+  test('flags master and track levels when a meter frame reports clipping', async () => {
+    let flush = () => {}
+    const nodes: Array<{ port: { onmessage: ((event: { data: unknown }) => void) | null } }> = []
+
+    class FakeAudioWorkletNode {
+      port = { onmessage: null, postMessage: () => {}, close: () => {} }
+      onprocessorerror: (() => void) | null = null
+      disconnect = () => {}
+
+      constructor() {
+        nodes.push(this)
+      }
+    }
+
+    Object.defineProperty(globalThis, 'AudioWorkletNode', { configurable: true, value: FakeAudioWorkletNode })
+    Object.defineProperty(globalThis, 'requestAnimationFrame', {
+      configurable: true,
+      value: (callback: () => void) => {
+        flush = callback
+
+        return 1
+      },
+    })
+    Object.defineProperty(globalThis, 'cancelAnimationFrame', { configurable: true, value: () => {} })
+    const context = Object.assign(Object.create(null), { audioWorklet: { addModule: () => Promise.resolve() } })
+    const node = Object.assign(Object.create(null), { connect: () => {} })
+    const master: Array<{ left: number; right: number; clipped?: boolean }> = []
+    const tracks: Array<ReadonlyMap<string, { left: number; right: number; clipped?: boolean }>> = []
+    const runtime = createMeteringRuntime()
+    runtime.subscribeMasterStereoLevels((next) => master.push(next))
+    runtime.subscribeTrackStereoLevels((next) => tracks.push(next))
+    runtime.reconnectMasterMeter(context, node, () => true)
+    runtime.reconnectTrackMeters(context, 'track-1', node, () => true)
+    await Bun.sleep(0)
+
+    const frame = (clipping: boolean) => ({ type: 'meter-frame', frameCount: 2048, channels: [
+      { samplePeak: clipping ? 1.4 : 0.5, rms: 0.5, clipping, dcMean: 0, truePeak: null },
+      { samplePeak: 0.5, rms: 0.4, clipping: false, dcMean: 0, truePeak: null },
+    ], correlation: 0 })
+
+    for (const meter of nodes) meter.port.onmessage?.({ data: frame(true) })
+    flush()
+    expect(master.at(-1)).toEqual({ left: 0.5, right: 0.4, clipped: true })
+    expect(tracks.at(-1)?.get('track-1')).toEqual({ left: 0.5, right: 0.4, clipped: true })
+
+    for (const meter of nodes) meter.port.onmessage?.({ data: frame(false) })
+    flush()
+    expect(master.at(-1)?.clipped).toBe(false)
+    expect(tracks.at(-1)?.get('track-1')?.clipped).toBe(false)
+  })
+
   test('invalidates a fault retry when the connected output is no longer current', async () => {
     const nodes: Array<{ onprocessorerror: (() => void) | null }> = []
     let current = true

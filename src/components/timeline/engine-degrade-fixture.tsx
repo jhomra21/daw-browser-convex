@@ -31,7 +31,7 @@ const eventually = async (check: () => boolean) => {
 const sampleRate = 48_000
 const clipSec = 1
 
-const sineWav = (frequency: number, channels = 1) => {
+export const sineWav = (frequency: number, channels = 1) => {
   const frames = sampleRate * clipSec
   const bytes = new DataView(new ArrayBuffer(44 + frames * channels * 2))
   const text = (offset: number, value: string) => [...value].forEach((character, index) => bytes.setUint8(offset + index, character.charCodeAt(0)))

@@ -193,9 +193,14 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     () => sidebar(),
     (model) => {
       const unsubscribe = model.subscribeTrackLevels((levelsByTrackId) => {
+        setClippedTracks((clipped) => {
+          for (const [trackId, levels] of levelsByTrackId) {
+            if (levels.clipped) clipped[trackId] = true;
+          }
+        });
+
         setMeters((current) => {
           for (const [trackId, levels] of levelsByTrackId) {
-            if (levels.clipped) setClippedTracks((clipped) => { clipped[trackId] = true; });
             const left = clampUnit(levels.left);
             const right = clampUnit(levels.right);
             const previous = current[trackId];

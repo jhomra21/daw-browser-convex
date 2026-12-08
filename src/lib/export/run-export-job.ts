@@ -26,6 +26,7 @@ import { nativeInstrumentExportMemory, portableInstrumentExportMemory } from '~/
 import type { NativeTimelinePageManager } from '~/lib/desktop/native-timeline-page-manager'
 import { prepareNativeMappedSources } from '~/lib/export/export-native-sources'
 import { type ExportFileCommit, type TimelineExportRequest, type StemExportSelection, type StemExportRequest, type ExportOutput, type ExportOutcome, NATIVE_EXPORT_UNAVAILABLE_MESSAGE } from '~/lib/export/export-job-types'
+import { userFacingError } from '~/lib/user-facing-error'
 import { throwIfExportAborted, filterTracksToExportRange, ensureNativeStretchBuffers, loadInstrumentExportBuffers } from '~/lib/export/export-preparation'
 import { createExportSeed, createEncodingProgressReporter, requireExportFormats, createMixdownFileName, createSaveTypes, reportFormatProgress, reportStemFormatProgress } from '~/lib/export/export-output-formats'
 
@@ -453,7 +454,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
 
     return {
       type: 'error',
-      message: err instanceof Error ? err.message : 'Export failed',
+      message: userFacingError(err, 'Export failed.'),
       failureOwner: err instanceof NativeOfflineRenderError ? 'native' : undefined,
       renderStarted: err instanceof NativeOfflineRenderError && err.renderedFrames > 0 ? true : undefined,
       outputs,

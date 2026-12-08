@@ -3,7 +3,8 @@ import { useProjectAssetFolders, useProjectSamples, type ProjectAssetFolder } fr
 import type { BrowserFolderRow, BrowserItem, BrowserTreeRow, TimelineLeftBrowserModel, TimelineLeftBrowserState } from "~/lib/timeline-browser/browser-types";
 import type { TimelineDeviceInsertActions } from "~/lib/timeline-device-insert-actions";
 import { SAMPLE_DRAG_DATA_TYPE, serializeSampleDragData, type SampleDragData, type SampleDragReference } from "~/lib/sample-drag-data";
-import { createBrowserDeviceDrag } from "~/hooks/create-browser-device-drag";
+import { createBrowserDeviceDrag, resolveTimelineTrackTarget } from "~/hooks/create-browser-device-drag";
+import { instrumentDropRejection, instrumentInsertTarget } from "~/lib/timeline-browser/instrument-target";
 import type { BrowserDragPayload, BrowserDropTarget } from "~/lib/timeline-browser/browser-drag-types";
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { TimelineTrackLayoutRow } from "~/lib/timeline-track-layout";
@@ -55,6 +56,7 @@ type Options = {
   handleInsertSample: (sample: SampleDragData) => void | Promise<void>;
   onDeviceDrop: (payload: BrowserDragPayload, target: BrowserDropTarget) => void | Promise<void>;
   onExternalPluginInsertionResult?: (title: string, message: string) => void;
+  notify: (title: string, message: string) => void;
   captureStructuralPlaybackIntent?: () => TimelineEditIntent;
   onExternalPluginInserted?: (processor: ExternalProcessor, intent?: TimelineEditIntent) => void | Promise<void>;
   enableNativePlayback?: () => void;
@@ -826,16 +828,20 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
 
     if (!actions?.canWrite || (payload?.kind !== "midi-instrument" && payload?.kind !== "instrument-preset")) return;
     const targetId = options.currentEffectsTargetId();
+    const target = instrumentInsertTarget(targetId, options.tracks());
 
-    if (targetId === "master") return;
-    const laneIndex = options.tracks().findIndex((track) => track.id === targetId);
+    if (target.kind === "none") return;
 
-    if (laneIndex < 0) return;
+    if (target.kind === "new-track") {
+      if (options.canCreateTrack()) void options.onDeviceDrop(payload, target);
+
+      return;
+    }
 
     if (payload.kind === "midi-instrument" && !actions.canAddMidiClip) return;
 
     if (payload.kind === "instrument-preset" && !actions.canSetInstrumentForTarget(targetId)) return;
-    void options.onDeviceDrop(payload, { kind: "track", trackId: targetId, laneIndex });
+    void options.onDeviceDrop(payload, target);
   };
 
   const browserDeviceDrag = createBrowserDeviceDrag({
@@ -894,6 +900,12 @@ export function useTimelineBrowserController(options: Options): Accessor<Timelin
       return false;
     },
     onDrop: options.onDeviceDrop,
+    onDropRejected: (payload, pointer) => {
+      const target = resolveTimelineTrackTarget(pointer, options.scrollElement(), options.timelineSurfaceElement(), options.trackLayout());
+      const message = instrumentDropRejection(payload, target, options.tracks());
+
+      if (message) options.notify("Instrument", message);
+    },
   });
 
   const controller = createMemo(() => ({

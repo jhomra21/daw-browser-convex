@@ -323,7 +323,7 @@ void paged() {
 }
 
 // 64 stereo voices for 10 s of output at 48 kHz in 128-frame blocks, at four steps: seconds to render, for the CPU gate.
-double render_voices(uint32_t asset_rate, double rate) {
+double render_voices(uint32_t asset_rate, double rate, float fraction) {
   const auto asset_frames = static_cast<uint32_t>(asset_rate * 10.0 * rate + 4096);
   std::mt19937 random(11);
   std::uniform_real_distribution<float> noise(-0.05F, 0.05F);
@@ -335,7 +335,8 @@ double render_voices(uint32_t asset_rate, double rate) {
   Rig rig({left, right}, asset_rate, 48000, 128);
   constexpr uint32_t kFrames = 480000;
   for (uint32_t voice = 0; voice < 64; ++voice) {
-    const auto event = rig.source(kFrames, voice * 37, asset_frames - 4096 - voice * 37, rate, 0.01F);
+    auto event = rig.source(kFrames, voice * 37, asset_frames - 4096 - voice * 37, rate, 0.01F);
+    event.source_offset_fraction = fraction;
     rig.schedule(event);
   }
   const auto begin = std::chrono::steady_clock::now();
@@ -347,11 +348,11 @@ double render_voices(uint32_t asset_rate, double rate) {
 
 // The CPU gate: 64 stereo voices for 10 s of output at step 1.5 take under 1 s (10 percent of one core).
 void bench() {
-  struct Bench { const char *name; uint32_t asset_rate; double rate; };
+  struct Bench { const char *name; uint32_t asset_rate; double rate; float fraction; };
   double at_one_and_a_half = 0.0;
-  for (const auto [name, asset_rate, rate] : {Bench{"1.0", 48000, 1.0}, Bench{"44100/48000", 44100, 1.0}, Bench{"1.5", 48000, 1.5}, Bench{"2.0", 48000, 2.0}}) {
+  for (const auto [name, asset_rate, rate, fraction] : {Bench{"1.0", 48000, 1.0, 0.0F}, Bench{"1.0+0.37", 48000, 1.0, 0.37F}, Bench{"44100/48000", 44100, 1.0, 0.0F}, Bench{"1.5", 48000, 1.5, 0.0F}, Bench{"2.0", 48000, 2.0, 0.0F}}) {
     double best = 1.0e9;
-    for (int run = 0; run < 3; ++run) best = std::min(best, render_voices(asset_rate, rate));
+    for (int run = 0; run < 3; ++run) best = std::min(best, render_voices(asset_rate, rate, fraction));
     std::printf("bench step=%s -> %.3f s for 64 stereo voices x 10 s\n", name, best);
     if (rate == 1.5) at_one_and_a_half = best;
   }

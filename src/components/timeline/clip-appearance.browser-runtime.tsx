@@ -7,6 +7,7 @@
 // - The clip body lets the lane grid through          -> every-clip-body-is-opaque
 // - The body or header colour is no longer distinct   -> header-strip-differs-from-the-body
 // - Fade shading only shows on hover                  -> fade-shading-shows-without-hover
+// - Collapsed group overview segments turn translucent -> group-overview-segments-are-opaque
 // - A muted track looks like a live one               -> muted-track-clip-is-washed-out
 // - A selected clip looks like an unselected one      -> selected-clip-body-differs
 import '~/index.css'
@@ -66,9 +67,18 @@ const sparseNotes = [
   { id: 's2', beat: 8, length: 3, pitch: 64, velocity: 1 },
 ]
 
+const oneNote = [{ id: 'o0', beat: 1, length: 4, pitch: 64, velocity: 1 }]
+
+const twoPitches = [
+  { id: 't0', beat: 0, length: 2, pitch: 60, velocity: 1 },
+  { id: 't1', beat: 2, length: 2, pitch: 62, velocity: 1 },
+  { id: 't2', beat: 4, length: 2, pitch: 60, velocity: 1 },
+]
+
 const fadeEverywhere = { fadeInSec: 1, fadeOutSec: 1.2, fadeInCurve: 0, fadeOutCurve: 0 }
 
 const clipEl = (id: string) => document.querySelector<HTMLElement>('[data-timeline-clip-id="' + id + '"]')
+const groupLane = (groupId: string) => document.querySelector<HTMLElement>('[data-timeline-track-lane="' + groupId + '"]')
 const bodyColor = (id: string) => getComputedStyle(clipEl(id) ?? document.body).backgroundColor
 
 const main = async () => {
@@ -108,6 +118,13 @@ const main = async () => {
     muted: await repository.createTrack({ name: 'Muted', kind: 'audio', muted: true }),
     mutedMidi: await repository.createTrack({ name: 'Muted MIDI', kind: 'instrument', muted: true }),
     narrow: await repository.createTrack({ name: 'Narrow', kind: 'instrument' }),
+    single: await repository.createTrack({ name: 'Single note', kind: 'instrument' }),
+    group: await repository.createTrack({ name: 'Group', kind: 'audio', channelRole: 'group', collapsed: true }),
+  }
+
+  const groupChildren = {
+    audio: await repository.createTrack({ name: 'In group audio', kind: 'audio', groupId: tracks.group.id }),
+    midi: await repository.createTrack({ name: 'In group MIDI', kind: 'instrument', groupId: tracks.group.id }),
   }
 
   await audio('fades-green', tracks.fades.id, { duration: 5, fades: fadeEverywhere, name: 'Fades default' })
@@ -127,6 +144,10 @@ const main = async () => {
   await audio('color-grey', tracks.colors.id, { startSec: 9, duration: 3, color: '#6b7280', name: 'Mid grey' })
   await audio('muted-audio', tracks.muted.id, { duration: 5, fades: fadeEverywhere, name: 'Muted audio' })
   await midi('muted-midi', tracks.mutedMidi.id, 1, 5, sparseNotes, 'Muted MIDI')
+  await midi('midi-one-note', tracks.single.id, 1, 6, oneNote, 'One note', '#f6e05e')
+  await midi('midi-two-pitches', tracks.single.id, 8, 5, twoPitches, 'Two pitches', '#9b51e0')
+  await audio('group-audio', groupChildren.audio.id, { duration: 4, color: '#f6e05e', name: 'Group audio' })
+  await midi('group-midi', groupChildren.midi.id, 6, 4, sparseNotes, 'Group MIDI', '#9b51e0')
   await midi('narrow-1', tracks.narrow.id, 1, 0.04, sparseNotes, 'Tiny')
   await midi('narrow-2', tracks.narrow.id, 2, 0.25, sparseNotes, 'A very long clip name that cannot fit')
   await midi('narrow-3', tracks.narrow.id, 4, 0.7, sparseNotes, 'Short')
@@ -148,7 +169,7 @@ const main = async () => {
   })
 
   render(() => <RouterProvider router={createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) })} />, document.body)
-  const ids = ['fades-green', 'fades-yellow', 'pad-both', 'pad-dark', 'midi-dense', 'midi-dense-orange', 'midi-sparse-yellow', 'midi-sparse-purple', 'color-red', 'color-pink', 'color-grey', 'muted-audio', 'muted-midi', 'narrow-1', 'narrow-2', 'narrow-3']
+  const ids = ['fades-green', 'fades-yellow', 'pad-both', 'pad-dark', 'midi-dense', 'midi-dense-orange', 'midi-sparse-yellow', 'midi-sparse-purple', 'color-red', 'color-pink', 'color-grey', 'muted-audio', 'muted-midi', 'narrow-1', 'narrow-2', 'narrow-3', 'midi-one-note', 'midi-two-pitches']
   await eventually(() => ids.every((id) => clipEl(id) !== null))
   await sleep(1200)
 
@@ -163,6 +184,8 @@ const main = async () => {
   results['header-strip-differs-from-the-body'] = header('fades-green') !== bodyColor('fades-green') && !header('fades-green').includes('/')
   const shade = clipEl('fades-green')?.querySelector('[data-clip-fade-shade]')
   results['fade-shading-shows-without-hover'] = shade !== null && shade !== undefined && getComputedStyle(shade).opacity === '1'
+  const overviewSegments = [...(groupLane(tracks.group.id)?.querySelectorAll<HTMLElement>('div.rounded-sm.border') ?? [])]
+  results['group-overview-segments-are-opaque'] = overviewSegments.length === 2 && overviewSegments.every((segment) => getComputedStyle(segment).backgroundColor.startsWith('rgb('))
   results['muted-track-clip-is-washed-out'] = bodyColor('muted-audio') !== bodyColor('fades-green')
 
   const selectTarget = clipEl('midi-dense')?.getBoundingClientRect()
@@ -182,7 +205,8 @@ const main = async () => {
   Object.assign(window, {
     __showFixtureSection: (id: string) => {
       document.querySelector('[data-gallery-shot]')?.removeAttribute('data-gallery-shot')
-      clipEl(id)?.setAttribute('data-gallery-shot', '')
+      // A collapsed group has no clip elements of its own: its overview lane is the section.
+      ;(clipEl(id) ?? (id === 'group-overview' ? groupLane(tracks.group.id) : null))?.setAttribute('data-gallery-shot', '')
       requestAnimationFrame(() => Object.assign(window, { __browserFixtureShown: id }))
     },
   })

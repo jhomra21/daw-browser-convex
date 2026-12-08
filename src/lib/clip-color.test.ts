@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { createClipVisualColors, resolveClipColor, trackColorForClip } from './clip-color'
+import { resolveClipColor, trackColorForClip } from './clip-color'
 
 const tokens = {
   'clip-audio': '#22c55e',
@@ -21,16 +21,5 @@ describe('clip color helpers', () => {
     expect(trackColorForClip('timeline-surface')).toBeUndefined()
     expect(trackColorForClip('clip-audio')).toBeUndefined()
     expect(trackColorForClip(undefined)).toBeUndefined()
-  })
-
-  test('builds clip body colors from the resolved clip color', () => {
-    expect(createClipVisualColors('#f2994a', false, false)).toEqual({
-      'background-color': 'color-mix(in srgb, #f2994a 20%, transparent)',
-      'border-color': 'color-mix(in srgb, #f2994a 60%, transparent)',
-    })
-    expect(createClipVisualColors('#9b51e0', true, false)).toEqual({
-      'background-color': 'color-mix(in srgb, #9b51e0 30%, transparent)',
-      'border-color': 'color-mix(in srgb, #9b51e0 85%, transparent)',
-    })
   })
 })

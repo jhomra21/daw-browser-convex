@@ -35,6 +35,8 @@ type UseTimelineProjectionStateReturn = {
   reconcileLocalSnapshot: (snapshot: TimelineSnapshot) => void
   /** Like `reconcileLocalSnapshot`, for a snapshot that replaced stored rows beside the timeline: its clips win over pending creates and committed edits of the same id. */
   adoptLocalSnapshot: (snapshot: TimelineSnapshot) => void
+  /** For a snapshot that replaced the whole stored project (a restored backup): nothing the open timeline held before it applies. */
+  replaceLocalSnapshot: (snapshot: TimelineSnapshot) => void
   hasReflectableOverlays: () => boolean
   pendingTrackEntriesById: Accessor<Map<Track['id'], PendingTrackEntry>>
   pendingClipCreatesById: Accessor<Map<string, PendingClipCreate>>
@@ -232,19 +234,18 @@ export function useTimelineProjectionState(
   const [draftClipEditsById, setDraftClipEditsById] = createSignal<Map<string, ClipTimelinePatch>>(new Map())
   const [previewClipsByTrackId, setPreviewClipsByTrackId] = createSignal<Map<Track['id'], Track['clips']>>(new Map())
 
-  createEffect(
-    options.projectId,
-    () => {
-      setPendingTrackEntriesById(new Map())
-      setPendingClipCreatesById(new Map())
-      setRemovedTrackIds(new Set<Track['id']>())
-      setRemovedClipIds(new Set<string>())
-      setPendingTrackLocksById(new Map())
-      setCommittedClipEditsById(new Map<string, ClipTimelinePatch>())
-      setDraftClipEditsById(new Map<string, ClipTimelinePatch>())
-      setPreviewClipsByTrackId(new Map())
-    },
-  )
+  const clearOverlays = () => {
+    setPendingTrackEntriesById(new Map())
+    setPendingClipCreatesById(new Map())
+    setRemovedTrackIds(new Set<Track['id']>())
+    setRemovedClipIds(new Set<string>())
+    setPendingTrackLocksById(new Map())
+    setCommittedClipEditsById(new Map<string, ClipTimelinePatch>())
+    setDraftClipEditsById(new Map<string, ClipTimelinePatch>())
+    setPreviewClipsByTrackId(new Map())
+  }
+
+  createEffect(options.projectId, clearOverlays)
 
   const reconcileWith = (data: TimelineViewLike) => reconcileTimelineProjectionSnapshot({
     committedClipEditsById: committedClipEditsById(),
@@ -377,6 +378,10 @@ export function useTimelineProjectionState(
 
   return {
     reconcileLocalSnapshot,
+    replaceLocalSnapshot: (snapshot) => {
+      reconcileLocalSnapshot(snapshot)
+      clearOverlays()
+    },
     adoptLocalSnapshot: (snapshot) => {
       reconcileLocalSnapshot(snapshot)
       const stored = new Set(snapshot.clips.map((clip) => clip.id))

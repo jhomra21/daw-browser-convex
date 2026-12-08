@@ -12,6 +12,8 @@ import {
   resolveDefaultSampleMediaUrlForRuntime,
   resolveRendererApiUrlForRuntime,
 } from '~/lib/renderer-api-url'
+import { subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
+import { reuseIfSame } from '~/lib/reuse-equal'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 
 type SampleRow = FunctionReturnType<typeof convexApi.samples.listByRoom>[number]
@@ -467,6 +469,14 @@ export function useProjectSamples(options: UseProjectSamplesArgs): UseProjectSam
       : []
   })
 
+  // Imports, bounces and restores store assets beside this list, so a local project reads them again on every stored change.
+  createEffect(
+    () => ({ rid: projectId(), active: isLocalProject() && (enabled ? enabled() : true) }),
+    ({ rid, active }) => active ? subscribeToLocalProjectChanges(rid, () => setRefreshKey((value) => value + 1)) : undefined,
+  )
+
+  let latestLocalRead = 0
+
   createEffect(
     () => [projectId(), enabled ? enabled() : true, includeFilePath ? includeFilePath() : false, includeUsage ? includeUsage() : true, sampleLimit ? sampleLimit() : undefined, refreshKey()] as const,
     ([rid, isEnabled, shouldIncludeFilePath, shouldIncludeUsage, maxSamples]) => untrack(() => {
@@ -481,7 +491,8 @@ export function useProjectSamples(options: UseProjectSamplesArgs): UseProjectSam
         return
       }
 
-      const isCurrentProject = () => projectId() === rid && (!enabled || enabled())
+      const read = ++latestLocalRead
+      const isCurrentProject = () => projectId() === rid && (!enabled || enabled()) && read === latestLocalRead
       void (async () => {
         const [assets, snapshot, directoryHandle] = await Promise.all([
           listLocalAssets(rid),
@@ -550,7 +561,7 @@ export function useProjectSamples(options: UseProjectSamplesArgs): UseProjectSam
         }
 
         if (!isCurrentProject()) return
-        setLocalSamples(items)
+        setLocalSamples((previous) => reuseIfSame(previous, items))
         setLocalSamplesProjectId(rid)
       })().catch(() => {
         if (isCurrentProject()) setLocalSamples([])

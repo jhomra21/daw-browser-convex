@@ -11,6 +11,7 @@ The product name is a placeholder (`Browser DAW`). It lives in one place, [`apps
 - `VST3_SDK_PATH` pointing at the Steinberg VST3 SDK checkout. The release script rebuilds the native scanner, worker, and audio host from it.
 - `GITHUB_TOKEN` with write access to the repository, only for publishing: `GITHUB_TOKEN=$(gh auth token)`.
 - A Node.js that Electron Forge's ZIP extractor supports (<24.16 or <26.1). Set `DAW_FORGE_NODE` if the default `node` is newer.
+- The DMG maker's native `macos-alias` module built for that same Node. `bun install` can compile it for a different Node ABI, and the DMG step then fails with `NODE_MODULE_VERSION`. Rebuild it with the Forge Node: `cd node_modules/macos-alias && PATH=$(dirname <forge node>):$PATH npx node-gyp rebuild`.
 
 ## Make
 

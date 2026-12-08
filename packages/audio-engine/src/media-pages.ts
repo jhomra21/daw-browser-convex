@@ -494,14 +494,15 @@ const readInputGaplessWindow = async (
 
   if (!memo) return readWindow()
 
-  // A failed read (abort, timeout) is not remembered, so the next read tries again.
-  if (!memo.window) {
-    const window = readWindow()
-    memo.window = window
-    window.catch(() => { memo.window = undefined })
-  }
+  // A read that joined another's pending window reads its own when that one fails: the other read's abort or timeout is not this one's.
+  if (memo.window) return memo.window.catch(readWindow)
 
-  return memo.window
+  const window = readWindow()
+  memo.window = window
+  // A failed read (abort, timeout) is not remembered, so the next read tries again.
+  window.catch(() => { memo.window = undefined })
+
+  return window
 }
 
 export const inspectAudioSourceMetadata = async (

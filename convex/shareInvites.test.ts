@@ -6,6 +6,7 @@ import schema from "./schema";
 
 const modules = {
   "./_generated/api.ts": () => import("./_generated/api"),
+  "./projectAccess.ts": () => import("./projectAccess"),
   "./projects.ts": () => import("./projects"),
   "./shareInvites.ts": () => import("./shareInvites"),
 };
@@ -70,4 +71,47 @@ test("only the owner can finish an import", async () => {
   await t.withIdentity({ subject: "owner-finish" }).mutation(api.projects.createOwnedRoom, { projectId: "guarded-project", importPending: true });
 
   await expect(t.withIdentity({ subject: "someone-else" }).mutation(api.projects.finishImport, { projectId: "guarded-project" })).rejects.toThrow();
+});
+
+const roleOf = (t: ReturnType<typeof convexTest>, projectId: string, userId: string) => (
+  t.withIdentity({ subject: userId }).query(api.projectAccess.roleForUser, { projectId })
+);
+
+test("an editor invite makes the guest an editor, and only the owner can create it", async () => {
+  const t = convexTest(schema, modules);
+  const owner = t.withIdentity({ subject: "owner-editor-invite" });
+  const guest = t.withIdentity({ subject: "guest-editor-invite" });
+
+  await owner.mutation(api.projects.createOwnedRoom, { projectId: "editor-project" });
+  await expect(guest.mutation(api.shareInvites.create, { projectId: "editor-project", role: "editor" })).rejects.toThrow();
+
+  const { token } = await owner.mutation(api.shareInvites.create, { projectId: "editor-project", role: "editor" });
+
+  expect(await guest.mutation(api.shareInvites.accept, { token })).toEqual({ projectId: "editor-project", role: "editor" });
+  expect(await roleOf(t, "editor-project", "guest-editor-invite")).toBe("editor");
+  expect(await owner.query(api.shareInvites.listAcceptedAccess, { projectId: "editor-project" })).toEqual([{ userId: "guest-editor-invite", role: "editor" }]);
+});
+
+test("accepting an invite again never lowers a role, and a higher invite raises a viewer", async () => {
+  const t = convexTest(schema, modules);
+  const owner = t.withIdentity({ subject: "owner-rank" });
+  const guest = t.withIdentity({ subject: "guest-rank" });
+
+  await owner.mutation(api.projects.createOwnedRoom, { projectId: "rank-project" });
+
+  const viewerInvite = await owner.mutation(api.shareInvites.create, { projectId: "rank-project", role: "viewer" });
+  const editorInvite = await owner.mutation(api.shareInvites.create, { projectId: "rank-project", role: "editor" });
+
+  await guest.mutation(api.shareInvites.accept, { token: viewerInvite.token });
+  expect(await roleOf(t, "rank-project", "guest-rank")).toBe("viewer");
+
+  await guest.mutation(api.shareInvites.accept, { token: editorInvite.token });
+  expect(await roleOf(t, "rank-project", "guest-rank")).toBe("editor");
+
+  await guest.mutation(api.shareInvites.accept, { token: viewerInvite.token });
+  expect(await roleOf(t, "rank-project", "guest-rank")).toBe("editor");
+
+  await owner.mutation(api.shareInvites.accept, { token: viewerInvite.token });
+  await owner.mutation(api.shareInvites.accept, { token: editorInvite.token });
+  expect(await roleOf(t, "rank-project", "owner-rank")).toBe("owner");
 });

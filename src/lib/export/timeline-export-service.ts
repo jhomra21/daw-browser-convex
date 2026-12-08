@@ -41,6 +41,7 @@ type TimelineExportDependencies = {
   getTimeSignature?: () => { numerator: number; denominator: number }
   getMasterVolume: () => number
   getProjectId: () => string | undefined
+  getProjectName?: () => string | undefined
   getUserId: () => string | undefined
   getCloudRenderRows: () => ExportCloudRenderRowsSnapshot | undefined
   getAutomationPatches: () => readonly ExportAutomationPatch[]
@@ -161,6 +162,7 @@ export type ExportRequestSnapshot = {
   timeSignature?: { numerator: number; denominator: number }
   masterVolume: number
   projectId: string | undefined
+  projectName?: string
   userId: string | undefined
   sidechainRoutes: ExternalSidechainRoute[]
   renderStateSnapshot: ExportRenderStateSnapshot
@@ -412,6 +414,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
         timeSignature,
         masterVolume,
         projectId,
+        projectName: dependencies.getProjectName?.(),
         userId,
         sidechainRoutes: [...frozen.sidechainRoutes],
         renderStateSnapshot: nativeExternalAttachments
@@ -448,6 +451,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
     timeSignature,
     masterVolume: snapshot.masterVolume,
     projectId: snapshot.projectId,
+    projectName: snapshot.projectName,
     userId: snapshot.userId,
     sidechainRoutes: snapshot.sidechainRoutes,
     renderStateSnapshot: snapshot.renderStateSnapshot,

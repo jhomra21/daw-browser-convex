@@ -333,6 +333,7 @@ ipcRenderer.on(hostRequestChannel, (_event, message) => {
 })
 
 const desktopBridge = {
+  appVersion: process.argv.find((argument) => argument.startsWith("--daw-app-version="))?.split("=")[1],
   benchmarkSabRecording: desktopEnv.benchmarkSabRecording(),
   acceptance: desktopEnv.ae08ExternalNativeSession() || desktopEnv.ae08EvidenceDirectory()
     ? {
@@ -365,10 +366,10 @@ const desktopBridge = {
   async prepareToClose() {
     return closeHandler ? await closeHandler() : { flushed: false }
   },
-  pickOutputFile(requestId: string, format: ExportAudioFormat) {
+  pickOutputFile(requestId: string, format: ExportAudioFormat, suggestedName: string) {
     if (!validExportRequestId(requestId) || !isExportAudioFormat(format)) return invalidExportRequest()
 
-    return ipcRenderer.invoke(exportPickOutputFileChannel, { requestId, format })
+    return ipcRenderer.invoke(exportPickOutputFileChannel, { requestId, format, suggestedName })
   },
   pickOutputDirectory(requestId: string) {
     if (!validExportRequestId(requestId)) return invalidExportRequest()

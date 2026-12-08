@@ -10,3 +10,12 @@ test('sanitizes stem names and adds suffixes without collisions', () => {
   expect(createUniqueStemFileName('Drums / Kick', '.wav', usedNames)).toBe('Drums - Kick 2.wav')
   expect(createUniqueStemFileName('   ', '.wav', usedNames)).toBe('stem.wav')
 })
+
+test('a stem is named after the project and its track', () => {
+  const usedNames = new Set<string>()
+
+  expect(createUniqueStemFileName('Kick', '.wav', usedNames, 'My Song')).toBe('My Song - Kick.wav')
+  expect(createUniqueStemFileName('Kick', '.wav', usedNames, 'My Song')).toBe('My Song - Kick 2.wav')
+  expect(createUniqueStemFileName('Kick/Snare', '.flac', usedNames, 'A:B')).toBe('A-B - Kick-Snare.flac')
+  expect(createUniqueStemFileName('Kick', '.wav', usedNames, '  ')).toBe('Kick.wav')
+})

@@ -1,14 +1,17 @@
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import type { JSX } from '@solidjs/web'
+import { Show } from 'solid-js'
 import Icon from '~/components/ui/Icon'
 import { normalizeAppRedirect, readAuthRedirectSearch } from '~/lib/auth-redirect'
 import { useSessionQuery } from '~/lib/session'
+import { desktopBridge } from '~/lib/runtime'
+import { productName } from '../../apps/desktop/product'
 
 export const Route = createFileRoute('/about')({
   validateSearch: readAuthRedirectSearch,
   head: () => ({
     meta: [
-      { title: 'Browser DAW | Make music in your browser or on your Mac' },
+      { title: `${productName} | Make music in your browser or on your Mac` },
       { name: 'description', content: 'A DAW with an arrangement view, clips, devices and a mixer. Share a project and edit it together in real time. Runs in the browser or on your Mac, where it also hosts VST3 plug-ins.' },
     ],
   }),
@@ -267,6 +270,9 @@ function About() {
 
       <footer class="container mx-auto px-4 pb-20 text-center text-sm text-neutral-500">
         Open it in your browser or use the Mac app.
+        <Show when={desktopBridge()?.appVersion}>
+          {(version) => <p class="mt-2 text-xs">Version {version()}</p>}
+        </Show>
       </footer>
     </main>
   )

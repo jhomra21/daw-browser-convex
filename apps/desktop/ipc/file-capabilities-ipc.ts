@@ -25,6 +25,7 @@ export const registerFileCapabilitiesIpc = (dependencies: {
   const outputFilePickerSchema = z.object({
     requestId: dependencies.requestIdSchema,
     format: z.enum(["wav", "mp3", "ogg-opus", "flac"]),
+    suggestedName: z.string(),
   }).strict()
 
   const exactIpcScopeSchema = z.object({ requestId: dependencies.requestIdSchema }).strict()
@@ -60,7 +61,7 @@ export const registerFileCapabilitiesIpc = (dependencies: {
     const scope = request.success ? dependencies.scopeFor(event, request.data.requestId) : undefined
 
     if (!scope || !request.success) throw new Error("Invalid export output picker request.")
-    const selected = await dependencies.fileCapabilities.pickOutputFile(scope, request.data.format)
+    const selected = await dependencies.fileCapabilities.pickOutputFile(scope, request.data.format, request.data.suggestedName)
 
     if (selected.canceled) return selected
 

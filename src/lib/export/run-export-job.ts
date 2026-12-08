@@ -104,9 +104,8 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
     input.onProgress?.({ phase: 'snapshot' })
     const formats = requireExportFormats(input.formats)
     const multiFormat = formats.length > 1
-    const exportDate = new Date()
     const firstFormat = formats[0]
-    const firstFileName = createMixdownFileName(exportDate, firstFormat)
+    const firstFileName = createMixdownFileName(input.projectName, firstFormat)
     const preloadTracks = input.getTracks()
     preflightExportResources({
       tracks: preloadTracks,
@@ -344,7 +343,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
       let completedFormats = 0
 
       for (const format of formats) {
-        const fileName = createMixdownFileName(exportDate, format)
+        const fileName = createMixdownFileName(input.projectName, format)
         const fileSink = await outputTarget.openFile(fileName)
 
         try {
@@ -665,7 +664,7 @@ export async function runStemExport(input: StemExportRequest): Promise<ExportOut
 
       for (const format of formats) {
         const metadata = getExportAudioFormatMetadata(format)
-        const fileName = createUniqueStemFileName(track.name, metadata.fileExtension, usedStemFileNames)
+        const fileName = createUniqueStemFileName(track.name, metadata.fileExtension, usedStemFileNames, input.projectName)
         const fileSink = await outputTarget.openFile(fileName)
         let committed: ExportFileCommit = {}
         let encodedSizeBytes = 0

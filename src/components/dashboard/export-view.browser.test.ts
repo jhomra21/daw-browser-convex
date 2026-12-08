@@ -38,7 +38,12 @@ window.exportFixture = {
     getQueryState = queryState
     const host = document.createElement('div')
     document.body.append(host)
-    const model = { get projectMenu() { return { currentProjectId: projectId(), currentUserId: 'user' } } }
+    const projects = [
+      { projectId: 'shared-a', name: 'Night Drive' },
+      { projectId: 'shared-b', name: 'Second Mix' },
+      { projectId: 'project:export-history', name: 'History Mix' },
+    ]
+    const model = { get projectMenu() { return { currentProjectId: projectId(), currentUserId: 'user', projects } } }
     dispose = render(() => DashboardExportView({ model }), host)
   },
   setQuery: (state) => setQueryState(state),
@@ -60,6 +65,9 @@ window.exportFixture = {
     })
     setProjectId('project:export-history')
   },
+  exportAgain: () => saveLocalExportMetadataBatch('project:export-history', [{
+    name: 'Second take', format: 'wav', durationSec: 1, sampleRate: 48000, sizeBytes: 100,
+  }]),
   rejectLocal: () => pendingRead.reject(new Error('Injected local export read failure')),
   restoreLocal: () => Object.defineProperty(localDb, 'getAll', { configurable: true, value: originalGet }),
 }
@@ -122,6 +130,8 @@ const stateSchema = z.object({
   empty: z.boolean(),
   exportVisible: z.boolean(),
   project: z.string(),
+  showsProjectId: z.boolean(),
+  secondTakeVisible: z.boolean(),
 })
 
 test('export history separates loading, error, empty, populated, and project switching', async () => {
@@ -136,14 +146,16 @@ test('export history separates loading, error, empty, populated, and project swi
     error: document.body.innerText.includes('Export history could not be loaded.'),
     empty: document.body.innerText.includes('No exports yet.'),
     exportVisible: document.body.innerText.includes('Final mix'),
-    project: document.body.innerText.includes('shared-b') ? 'shared-b' : 'shared-a',
+    project: ['Night Drive', 'Second Mix', 'History Mix'].find((name) => document.body.innerText.includes(name)) ?? '',
+    secondTakeVisible: document.body.innerText.includes('Second take'),
+    showsProjectId: /shared-[ab]|project:export-history/.test(document.body.innerText),
   }))()`))))
 
   await run('open', `file://${directory}/index.html`)
 
   try {
     await run('eval', 'exportFixture.mount()')
-    expect(await read()).toMatchObject({ loading: true, error: false, empty: false, exportVisible: false })
+    expect(await read()).toMatchObject({ loading: true, error: false, empty: false, exportVisible: false, project: 'Night Drive', showsProjectId: false })
     await run('eval', `exportFixture.setQuery({ loading: false, error: new Error('Query failed'), exports: [] })`)
     expect(await read()).toMatchObject({ loading: false, error: true, empty: false })
     await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Retry')?.click()`)
@@ -152,14 +164,16 @@ test('export history separates loading, error, empty, populated, and project swi
     await run('eval', `exportFixture.setQuery({ loading: false, error: null, exports: [{ _id: 'export-1', projectId: 'shared-a', name: 'Final mix', url: '', r2Key: '', format: 'wav', createdAt: 1, createdBy: 'user' }] })`)
     expect(await read()).toMatchObject({ empty: false, exportVisible: true })
     await run('eval', `exportFixture.switchProject('shared-b'); exportFixture.setQuery({ loading: true, error: null, exports: [] })`)
-    expect(await read()).toMatchObject({ project: 'shared-b', loading: true, exportVisible: false })
+    expect(await read()).toMatchObject({ project: 'Second Mix', showsProjectId: false, loading: true, exportVisible: false })
     await run('eval', 'exportFixture.prepareLocal()')
     expect(await read()).toMatchObject({ loading: true, error: false, empty: false, exportVisible: false })
     await run('eval', 'exportFixture.rejectLocal()')
     expect(await read()).toMatchObject({ loading: false, error: true, empty: false, exportVisible: false })
     await run('eval', 'exportFixture.restoreLocal()')
     await run('eval', `Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Retry')?.click()`)
-    expect(await read()).toMatchObject({ loading: false, error: false, empty: false, exportVisible: true })
+    expect(await read()).toMatchObject({ loading: false, error: false, empty: false, exportVisible: true, secondTakeVisible: false })
+    await run('eval', 'exportFixture.exportAgain()')
+    expect(await read()).toMatchObject({ exportVisible: true, secondTakeVisible: true })
     await Bun.write(`${directory}/result.json`, JSON.stringify({ cloudStates: 'passed', localIndexedDbReadFailure: 'error', localRetry: 'populated' }))
     console.log(`Export history Chromium evidence: ${directory}`)
   } finally {

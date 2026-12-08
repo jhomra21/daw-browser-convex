@@ -1,3 +1,4 @@
+import { productName } from "./product"
 import type {
   DesktopApplicationMenuCommand,
   DesktopApplicationMenuMessage,
@@ -195,7 +196,7 @@ const menuCommands: Readonly<Record<DesktopApplicationMenuCommand, MenuCommandSp
   "open-general-settings": { id: menuIds.generalSettings, label: "Dashboard settings" },
   "open-timeline-settings": { id: menuIds.timelineSettings, label: "Timeline / DAW dashboard" },
   "open-audio-settings": { id: menuIds.audioSettings, label: "Audio settings" },
-  about: { id: menuIds.about, label: "About daw-browser" },
+  about: { id: menuIds.about, label: `About ${productName}` },
   "toggle-sync-mix": { id: menuIds.syncMix, label: "Sync Mix", checked: (state) => state.syncMix },
   "add-audio-track": { id: menuIds.addAudioTrack, label: "Add Audio Track" },
   "add-return-track": { id: menuIds.addReturnTrack, label: "Add Return Track" },
@@ -357,7 +358,7 @@ export const createApplicationMenuTemplate = (
   }
 
   const macApplicationMenu: ApplicationMenuTemplate = {
-    label: "daw-browser",
+    label: productName,
     submenu: [
       commandItem("about", sendCommand),
       {
@@ -370,11 +371,12 @@ export const createApplicationMenuTemplate = (
       separator(),
       { role: "services" },
       separator(),
-      { role: "hide" },
+      // The app name stays "daw-browser" so data stays put; role items would label themselves with it.
+      { role: "hide", label: `Hide ${productName}` },
       { role: "hideOthers" },
       { role: "unhide" },
       separator(),
-      { role: "quit" },
+      { role: "quit", label: `Quit ${productName}` },
     ],
   }
 

@@ -73,7 +73,8 @@ const prepareRuntime = async (
         const preparation = await prepareStretch(compilation.snapshot, projectGeneration, preparationAbortController.signal)
 
         if (!preparation.supported) {
-          input.reportFault?.(preparation.message)
+          // Stretch preparation reports an abort as a message; a superseded start is a cancellation, not a fault.
+          if (!cancelled()) input.reportFault?.(preparation.message)
 
           return undefined
         }

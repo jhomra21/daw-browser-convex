@@ -241,7 +241,7 @@ void WriteFloat(std::vector<std::uint8_t>& payload, float value);
 bool WriteMeterBatch(const daw::audio_host_macos::MeterBatch& batch) {
   if (batch.entry_count > daw::audio_host_macos::kMaximumMeterEntries) return false;
   std::vector<std::uint8_t> payload;
-  payload.reserve(20 + static_cast<std::size_t>(batch.entry_count) * 16);
+  payload.reserve(20 + static_cast<std::size_t>(batch.entry_count) * 24);
   WriteU32(payload, batch.graph_revision);
   WriteU32(payload, batch.transport_epoch);
   WriteU64(payload, batch.sequence);
@@ -251,6 +251,8 @@ bool WriteMeterBatch(const daw::audio_host_macos::MeterBatch& batch) {
     WriteU64(payload, entry.node_id);
     WriteFloat(payload, entry.left_rms);
     WriteFloat(payload, entry.right_rms);
+    WriteFloat(payload, entry.left_peak);
+    WriteFloat(payload, entry.right_peak);
   }
   return WriteFrame(daw::audio_host_macos::ControlType::kMeterBatch, payload);
 }

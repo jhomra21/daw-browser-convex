@@ -4,6 +4,7 @@
 #include "worker-control-service.h"
 #include "daw/audio_core_native.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -19,6 +20,8 @@ struct NativeMeterObserver {
     std::uint64_t node_id = 0;
     float left_rms = 0.0F;
     float right_rms = 0.0F;
+    float left_peak = 0.0F;
+    float right_peak = 0.0F;
   };
   daw::plugin_host::SpscQueue<Event, kMaximumMeterQueueEntries> queue;
   std::atomic<std::uint32_t>* bridge_pending = nullptr;
@@ -27,6 +30,8 @@ struct NativeMeterObserver {
     if (!queue.HasSpace() || render.frame_count == 0 || render.channel_count == 0 || render.planes[0] == nullptr) return;
     double left_sum = 0.0;
     double right_sum = 0.0;
+    float left_peak = 0.0F;
+    float right_peak = 0.0F;
     const float* const left = render.planes[0];
     const float* const right = render.channel_count > 1 && render.planes[1] != nullptr ? render.planes[1] : left;
     for (std::uint32_t frame = 0; frame < render.frame_count; ++frame) {
@@ -34,6 +39,8 @@ struct NativeMeterObserver {
       const float right_sample = std::isfinite(right[frame]) ? right[frame] : 0.0F;
       left_sum += static_cast<double>(left_sample) * left_sample;
       right_sum += static_cast<double>(right_sample) * right_sample;
+      left_peak = std::max(left_peak, std::abs(left_sample));
+      right_peak = std::max(right_peak, std::abs(right_sample));
     }
     if (!queue.TryPush({
       .graph_revision = render.graph_revision,
@@ -41,6 +48,8 @@ struct NativeMeterObserver {
       .node_id = render.node_id,
       .left_rms = static_cast<float>(std::sqrt(left_sum / render.frame_count)),
       .right_rms = static_cast<float>(std::sqrt(right_sum / render.frame_count)),
+      .left_peak = left_peak,
+      .right_peak = right_peak,
     })) return;
     if (bridge_pending != nullptr) bridge_pending->fetch_or(kMeterReadyBit, std::memory_order_release);
   }

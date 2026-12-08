@@ -104,8 +104,8 @@ const workerNotification = () => frame(14, Buffer.concat([
 ]))
 const meterBatch = () => frame(44, Buffer.concat([
   u32(9), u32(1), u64(5), u32(2),
-  u64(17), f32(0.25), f32(0.5),
-  u64(23), f32(0.75), f32(1),
+  u64(17), f32(0.25), f32(0.5), f32(0.5), f32(0.75),
+  u64(23), f32(0.75), f32(1), f32(1.2), f32(0.25),
 ]))
 const scheduleProgress = () => frame(46, Buffer.concat([
   u32(9), u32(1), u64(1), u64(180), u64(240), u64(7), u64(3), u64(0), u64(0),
@@ -2248,8 +2248,8 @@ test("decodes bounded native meter batches", async () => {
       transportEpoch: 1,
       sequence: 5n,
       entries: [
-        { nodeId: 17n, leftRms: 0.25, rightRms: 0.5 },
-        { nodeId: 23n, leftRms: 0.75, rightRms: 1 },
+        { nodeId: 17n, leftRms: 0.25, rightRms: 0.5, leftPeak: 0.5, rightPeak: 0.75 },
+        { nodeId: 23n, leftRms: 0.75, rightRms: 1, leftPeak: 1.2000000476837158, rightPeak: 0.25 },
       ],
     })
   } finally {

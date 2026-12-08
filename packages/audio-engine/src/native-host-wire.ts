@@ -119,6 +119,8 @@ export type NativeHostMeterEntry = {
   nodeId: bigint
   leftRms: number
   rightRms: number
+  leftPeak: number
+  rightPeak: number
 }
 
 export type NativeHostMeterBatch = {

@@ -12385,7 +12385,7 @@ test("publishes latency-changing spectral state through live revisions, never a 
   const unsubscribeMeters = controller.subscribeTrackMeters((levels) => meterBatches.push(levels))
   await expect(controller.ensureLivePreview(0)).resolves.toBe("started")
   fixture.emitMeterBatch({ graphRevision: 1, transportEpoch: 1, sequence: 50n,
-    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 0.2, rightRms: 0.3 }] })
+    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 0.2, rightRms: 0.3, leftPeak: 0.2, rightPeak: 0.3 }] })
   const before = fixture.calls.length
   await expect(controller.deliverProcessor(fixturePatchEdit({ bpm: 120, payload: {
     effect: "spectral", instanceId: "spectral:1", targetId: "track",
@@ -12395,11 +12395,11 @@ test("publishes latency-changing spectral state through live revisions, never a 
   expect(fixture.statePatchPayloads).toHaveLength(0)
   const meterCount = meterBatches.length
   fixture.emitMeterBatch({ graphRevision: 2, transportEpoch: 1, sequence: 49n,
-    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 1, rightRms: 1 }] })
+    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 1, rightRms: 1, leftPeak: 1, rightPeak: 1 }] })
   expect(meterBatches).toHaveLength(meterCount)
   fixture.emitMeterBatch({ graphRevision: 2, transportEpoch: 1, sequence: 51n,
-    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 0.4, rightRms: 0.5 }] })
-  expect(meterBatches.at(-1)).toEqual(new Map([["track", { left: 0.4, right: 0.5 }]]))
+    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 0.4, rightRms: 0.5, leftPeak: 0.4, rightPeak: 0.5 }] })
+  expect(meterBatches.at(-1)).toEqual(new Map([["track", { left: 0.4, right: 0.5, clipped: false }]]))
   const payload = fixture.graphPayloads.at(-1)
 
   if (!payload) throw new Error("Missing live graph")
@@ -13781,8 +13781,8 @@ test("maps native graph meters and ignores stale revision or sequence batches", 
     compileSnapshot: async () => compileLivePlaybackSnapshot(input()),
   })
 
-  const trackBatches: Array<ReadonlyMap<string, { left: number; right: number }>> = []
-  const masterBatches: Array<{ left: number; right: number }> = []
+  const trackBatches: Array<ReadonlyMap<string, { left: number; right: number; clipped?: boolean }>> = []
+  const masterBatches: Array<{ left: number; right: number; clipped?: boolean }> = []
   const unsubscribeTrack = controller.subscribeTrackMeters((levels) => trackBatches.push(levels))
   const unsubscribeMaster = controller.subscribeMasterMeter((levels) => masterBatches.push(levels))
   await expect(controller.start(input().transport)).resolves.toBe("started")
@@ -13791,27 +13791,59 @@ test("maps native graph meters and ignores stale revision or sequence batches", 
     transportEpoch: 1,
     sequence: 1n,
     entries: [
-      { nodeId: nativeGraphNodeId("track"), leftRms: 0.25, rightRms: 0.5 },
-      { nodeId: nativeMasterNodeId, leftRms: 0.75, rightRms: 1 },
+      { nodeId: nativeGraphNodeId("track"), leftRms: 0.25, rightRms: 0.5, leftPeak: 0.25, rightPeak: 0.5 },
+      { nodeId: nativeMasterNodeId, leftRms: 0.75, rightRms: 1, leftPeak: 0.8, rightPeak: 1.2 },
     ],
   })
   fixture.emitMeterBatch({
     graphRevision: 1,
     transportEpoch: 1,
     sequence: 1n,
-    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 1, rightRms: 1 }],
+    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 1, rightRms: 1, leftPeak: 1, rightPeak: 1 }],
   })
   fixture.emitMeterBatch({
     graphRevision: 2,
     transportEpoch: 1,
     sequence: 2n,
-    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 1, rightRms: 1 }],
+    entries: [{ nodeId: nativeGraphNodeId("track"), leftRms: 1, rightRms: 1, leftPeak: 1, rightPeak: 1 }],
   })
-  expect(trackBatches.at(-1)).toEqual(new Map([["track", { left: 0.25, right: 0.5 }]]))
-  expect(masterBatches.at(-1)).toEqual({ left: 0.75, right: 1 })
+  expect(trackBatches.at(-1)).toEqual(new Map([["track", { left: 0.25, right: 0.5, clipped: false }]]))
+  expect(masterBatches.at(-1)).toEqual({ left: 0.75, right: 1, clipped: true })
   await controller.dispose()
   expect(trackBatches.at(-1)).toEqual(new Map([["track", { left: 0, right: 0 }]]))
   expect(masterBatches.at(-1)).toEqual({ left: 0, right: 0 })
+  unsubscribeTrack()
+  unsubscribeMaster()
+})
+
+test("native meter entries clip on the block's absolute sample peak, not on RMS", async () => {
+  const fixture = createBridge()
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    compileSnapshot: async () => compileLivePlaybackSnapshot(input()),
+  })
+
+  const trackBatches: Array<ReadonlyMap<string, { left: number; right: number; clipped?: boolean }>> = []
+  const masterBatches: Array<{ left: number; right: number; clipped?: boolean }> = []
+  const unsubscribeTrack = controller.subscribeTrackMeters((levels) => trackBatches.push(levels))
+  const unsubscribeMaster = controller.subscribeMasterMeter((levels) => masterBatches.push(levels))
+  await expect(controller.start(input().transport)).resolves.toBe("started")
+
+  const emit = (sequence: bigint, track: [number, number], master: [number, number]) => fixture.emitMeterBatch({
+    graphRevision: 1, transportEpoch: 1, sequence, entries: [
+      { nodeId: nativeGraphNodeId("track"), leftRms: 0.5, rightRms: 0.5, leftPeak: track[0], rightPeak: track[1] },
+      { nodeId: nativeMasterNodeId, leftRms: 0.5, rightRms: 0.5, leftPeak: master[0], rightPeak: master[1] },
+    ],
+  })
+
+  emit(1n, [0.99, 1.2], [1, 0.2])
+  expect(trackBatches.at(-1)).toEqual(new Map([["track", { left: 0.5, right: 0.5, clipped: true }]]))
+  expect(masterBatches.at(-1)).toEqual({ left: 0.5, right: 0.5, clipped: true })
+  emit(2n, [0.99, 0.3], [0.99, 0.2])
+  expect(trackBatches.at(-1)).toEqual(new Map([["track", { left: 0.5, right: 0.5, clipped: false }]]))
+  expect(masterBatches.at(-1)).toEqual({ left: 0.5, right: 0.5, clipped: false })
+  await controller.dispose()
   unsubscribeTrack()
   unsubscribeMaster()
 })
@@ -13840,8 +13872,8 @@ test("staged observation maps promote only on Published proof without resetting 
   const unsubscribeSpectrum = controller.subscribeSpectrum("second", (frame) => spectrumFrames.push(frame))
   await expect(controller.start(input().transport)).resolves.toBe("started")
   fixture.emitMeterBatch({ graphRevision: 1, transportEpoch: 1, sequence: 5n, entries: [
-    { nodeId: nativeGraphNodeId("track"), leftRms: 0.25, rightRms: 0.5 },
-    { nodeId: nativeGraphNodeId("second"), leftRms: 0.3, rightRms: 0.4 },
+    { nodeId: nativeGraphNodeId("track"), leftRms: 0.25, rightRms: 0.5, leftPeak: 0.25, rightPeak: 0.5 },
+    { nodeId: nativeGraphNodeId("second"), leftRms: 0.3, rightRms: 0.4, leftPeak: 0.3, rightPeak: 0.4 },
   ] })
   const selectionCount = fixture.spectrumSelections.length
   const epoch = new DataView(fixture.schedulePayloads.at(-1)!.buffer).getUint32(4, true)
@@ -13878,12 +13910,12 @@ test("staged observation maps promote only on Published proof without resetting 
 
   for (let turn = 0; turn < 200; turn++) await Promise.resolve()
   fixture.emitMeterBatch({ graphRevision: 1, transportEpoch: 1, sequence: 6n, entries: [
-    { nodeId: nativeGraphNodeId("track"), leftRms: 0.2, rightRms: 0.2 },
-    { nodeId: nativeGraphNodeId("second"), leftRms: 0.35, rightRms: 0.45 },
+    { nodeId: nativeGraphNodeId("track"), leftRms: 0.2, rightRms: 0.2, leftPeak: 0.2, rightPeak: 0.2 },
+    { nodeId: nativeGraphNodeId("second"), leftRms: 0.35, rightRms: 0.45, leftPeak: 0.35, rightPeak: 0.45 },
   ] })
   expect(meterUpdates.at(-1)).toEqual(new Map([
-    ["track", { left: 0.2, right: 0.2 }],
-    ["second", { left: 0.35, right: 0.45 }],
+    ["track", { left: 0.2, right: 0.2, clipped: false }],
+    ["second", { left: 0.35, right: 0.45, clipped: false }],
   ]))
   const revision = fixture.revisionReply("published")
 
@@ -13906,22 +13938,22 @@ test("staged observation maps promote only on Published proof without resetting 
     binCount: 1_024, data: new Float32Array(1_024) })
   expect(spectrumFrames.at(-1)).toMatchObject({ nodeId: nativeGraphNodeId("second"), sequence: 8n })
   fixture.emitMeterBatch({ graphRevision: 2, transportEpoch: 1, sequence: 7n, entries: [
-    { nodeId: nativeGraphNodeId("second"), leftRms: 0.4, rightRms: 0.5 },
-    { nodeId: nativeGraphNodeId("added"), leftRms: 0.6, rightRms: 0.7 },
+    { nodeId: nativeGraphNodeId("second"), leftRms: 0.4, rightRms: 0.5, leftPeak: 0.4, rightPeak: 0.5 },
+    { nodeId: nativeGraphNodeId("added"), leftRms: 0.6, rightRms: 0.7, leftPeak: 0.6, rightPeak: 0.7 },
   ] })
   expect(meterUpdates.at(-1)).toEqual(new Map([
-    ["second", { left: 0.4, right: 0.5 }],
-    ["added", { left: 0.6, right: 0.7 }],
+    ["second", { left: 0.4, right: 0.5, clipped: false }],
+    ["added", { left: 0.6, right: 0.7, clipped: false }],
   ]))
   fixture.emitMeterBatch({ graphRevision: 1, transportEpoch: 1, sequence: 7n, entries: [
-    { nodeId: nativeGraphNodeId("added"), leftRms: 1, rightRms: 1 },
+    { nodeId: nativeGraphNodeId("added"), leftRms: 1, rightRms: 1, leftPeak: 1, rightPeak: 1 },
   ] })
   fixture.emitMeterBatch({ graphRevision: 2, transportEpoch: 99, sequence: 8n, entries: [
-    { nodeId: nativeGraphNodeId("added"), leftRms: 1, rightRms: 1 },
+    { nodeId: nativeGraphNodeId("added"), leftRms: 1, rightRms: 1, leftPeak: 1, rightPeak: 1 },
   ] })
   expect(meterUpdates.at(-1)).toEqual(new Map([
-    ["second", { left: 0.4, right: 0.5 }],
-    ["added", { left: 0.6, right: 0.7 }],
+    ["second", { left: 0.4, right: 0.5, clipped: false }],
+    ["added", { left: 0.6, right: 0.7, clipped: false }],
   ]))
   await controller.dispose()
   unsubscribeMeters()

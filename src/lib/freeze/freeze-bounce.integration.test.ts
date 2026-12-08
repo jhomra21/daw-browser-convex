@@ -127,8 +127,8 @@ test('local: export, bounce, export, undo, export, redo, export', async () => {
 
       return entry
     },
-    undo: async (entry) => execUndo(entry, depsFor(world.projectId, await world.refresh())),
-    redo: async (entry) => execRedo(entry, depsFor(world.projectId, await world.refresh())),
+    undo: async (entry) => { await execUndo(entry, depsFor(world.projectId, await world.refresh())) },
+    redo: async (entry) => { await execRedo(entry, depsFor(world.projectId, await world.refresh())) },
     freezeRecords: async () => (await listLocalTrackFreezes(world.projectId)).length,
     trackKind: async () => (await world.refresh()).find((track) => track.id === world.keys.id)?.kind ?? 'missing',
   }))
@@ -268,8 +268,8 @@ test('cloud: the same project on Convex rows: export, bounce through the control
 
       return entry
     },
-    undo: async (entry) => execUndo(entry, { ...depsFor(projectId, await refresh()), convexClient: client }),
-    redo: async (entry) => execRedo(entry, { ...depsFor(projectId, await refresh()), convexClient: client }),
+    undo: async (entry) => { await execUndo(entry, { ...depsFor(projectId, await refresh()), convexClient: client }) },
+    redo: async (entry) => { await execRedo(entry, { ...depsFor(projectId, await refresh()), convexClient: client }) },
     freezeRecords: async () => (await readRows()).rows.freezes.length,
     trackKind: async () => (await readRows()).rows.tracks.find((track) => track._id === keys)?.kind ?? 'missing',
   }))

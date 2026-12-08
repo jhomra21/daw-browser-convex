@@ -63,6 +63,10 @@ type UseTimelineHistoryOptions = {
   getActions: () => TimelineHistoryActions
   recordingTargetLock?: RecordingTargetLock
   notify?: (title: string, message: string) => void
+  // A short, non-blocking message for a replay that finished but left something as is.
+  notice?: (message: string) => void
+  // The replay of each direction; the product uses exec.ts.
+  replay?: { undo: typeof execUndo; redo: typeof execRedo }
   // Undo and redo of a mapping edit change the project's mappings; the Mapping Browser reads them again.
   onMidiMappingsChanged?: () => void
 }
@@ -472,7 +476,7 @@ export function useTimelineHistory(
           ),
         }
 
-        await executor(entry, {
+        const outcome = await executor(entry, {
           convexClient: options.convexClient,
           convexApi: options.convexApi,
           getTracks: () => workingTracks,
@@ -502,12 +506,24 @@ export function useTimelineHistory(
           }),
           actions,
         })
+
         context.tracks = workingTracks
 
         if (entry.type === 'midi-mapping-change') options.onMidiMappingsChanged?.()
 
+        if (!outcome.applied) {
+          manager.dropReserved(entry)
+          options.notice?.(`Nothing of yours left to ${mode}: someone else changed everything in this step.`)
+
+          return
+        }
+
         if (mode === 'undo') manager.completeUndo(entry)
         else manager.completeRedo(entry)
+
+        if (outcome.skipped.length > 0) {
+          options.notice?.(`${mode === 'undo' ? 'Undone' : 'Redone'}. Left as is because someone else changed it: ${outcome.skipped.join(', ')}.`)
+        }
       } catch (error) {
         if (mode === 'undo') manager.restoreUndo(entry)
         else manager.restoreRedo(entry)
@@ -525,9 +541,9 @@ export function useTimelineHistory(
     return nextRun
   }
 
-  const handleUndo = () => runHistoryAction('undo', execUndo)
+  const handleUndo = () => runHistoryAction('undo', options.replay?.undo ?? execUndo)
 
-  const handleRedo = () => runHistoryAction('redo', execRedo)
+  const handleRedo = () => runHistoryAction('redo', options.replay?.redo ?? execRedo)
 
   createEffect(
     () => {

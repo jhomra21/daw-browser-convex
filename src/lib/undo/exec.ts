@@ -41,7 +41,7 @@ import { applyTrackBounceCloudEntry, applyTrackFlattenCloudEntry, applyTrackFlat
 import { applyTrackFreezeEntry } from './track-freeze-entry'
 import { applyDeviceDeleteEntry } from './device-delete-entry'
 import { buildHistoryRefIndex, resolveClipId, resolveRemovedTrackId, resolveStoredTrackId, resolveTrackId, resolveTrackRoutingSnapshot } from './refs'
-import type { EffectParamsByEffect, EffectType, HistoryEntry, MidiNoteHistoryChange } from './types'
+import type { EffectParamsByEffect, EffectType, HistoryEntry, MidiNoteHistoryChange, ReplayOutcome } from './types'
 import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
 import {
   isLocalHistoryProject,
@@ -135,7 +135,8 @@ type HistoryDirection = 'undo' | 'redo'
 type HistoryEntryOf<Type extends HistoryEntry['type']> = Extract<HistoryEntry, { type: Type }>
 
 type HistoryEntryDefinition<Type extends HistoryEntry['type']> = {
-  apply: (entry: HistoryEntryOf<Type>, deps: Deps, direction: HistoryDirection) => Promise<void>
+  // Returning nothing means everything the entry holds was written.
+  apply: (entry: HistoryEntryOf<Type>, deps: Deps, direction: HistoryDirection) => Promise<ReplayOutcome | void>
 }
 
 type HistoryEntryDefinitions = { [Type in HistoryEntry['type']]: HistoryEntryDefinition<Type> }
@@ -982,11 +983,11 @@ const HISTORY_ENTRIES: HistoryEntryDefinitions = {
 
 const entryOf = <Type extends HistoryEntry['type']>(type: Type): HistoryEntryDefinition<Type> => HISTORY_ENTRIES[type]
 
-async function execHistoryEntry(entry: HistoryEntry, deps: Deps, direction: HistoryDirection) {
+async function execHistoryEntry(entry: HistoryEntry, deps: Deps, direction: HistoryDirection): Promise<ReplayOutcome> {
   assert(entry.projectId === deps.projectId, `History entry room mismatch: expected ${deps.projectId}, received ${entry.projectId}`)
   const bpm = retempoForReplay(entry, deps)
 
-  await entryOf(entry.type).apply(entry, bpm === undefined ? deps : { ...deps, basisTempoBpm: bpm }, direction)
+  return (await entryOf(entry.type).apply(entry, bpm === undefined ? deps : { ...deps, basisTempoBpm: bpm }, direction)) ?? { applied: true, skipped: [] }
 }
 
 export function execUndo(entry: HistoryEntry, deps: Deps) {

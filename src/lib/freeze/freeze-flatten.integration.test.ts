@@ -128,8 +128,8 @@ test('local: freeze, edit clips, flatten, export, undo, export, redo, export', a
 
       return entry
     },
-    undo: async (entry) => execUndo(entry, depsFor(world.projectId, await tracksOf())),
-    redo: async (entry) => execRedo(entry, depsFor(world.projectId, await tracksOf())),
+    undo: async (entry) => { await execUndo(entry, depsFor(world.projectId, await tracksOf())) },
+    redo: async (entry) => { await execRedo(entry, depsFor(world.projectId, await tracksOf())) },
     freezeRecords: async () => (await listLocalTrackFreezes(world.projectId)).length,
   }))
 }, 600_000)
@@ -183,8 +183,8 @@ test('cloud: the same project on Convex rows: flatten, export, undo, export, red
 
       return entry
     },
-    undo: async (entry) => execUndo(entry, { ...depsFor(projectId, await readTracks()), convexClient: client }),
-    redo: async (entry) => execRedo(entry, { ...depsFor(projectId, await readTracks()), convexClient: client }),
+    undo: async (entry) => { await execUndo(entry, { ...depsFor(projectId, await readTracks()), convexClient: client }) },
+    redo: async (entry) => { await execRedo(entry, { ...depsFor(projectId, await readTracks()), convexClient: client }) },
     freezeRecords: () => t.run(async (ctx) => (await ctx.db.query('trackFreezes').collect()).length),
   }))
 }, 600_000)

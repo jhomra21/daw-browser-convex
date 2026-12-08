@@ -16,7 +16,8 @@ import {
   markPerformanceBenchmark,
   measurePerformanceBenchmark,
 } from "~/lib/performance-benchmark-telemetry";
-import { createClipVisualColors, resolveClipColor } from "~/lib/clip-color";
+import { clipAppearance } from "~/lib/clip-appearance";
+import { resolveClipColor } from "~/lib/clip-color";
 import { barIndexAtTime, barSeconds } from "~/lib/musical-time-format";
 import { isEventFromDomDescendant } from "~/lib/pointer-event-target";
 import { LANE_HEIGHT } from "~/lib/timeline-utils";
@@ -65,6 +66,7 @@ type ClipComponentProps = {
   trackId: Track["id"];
   trackName: string;
   isSelected: boolean;
+  trackMuted: boolean;
   // Roving tab stop: exactly one clip in the arrangement is reachable with Tab.
   isTabStop: boolean;
   onPointerDown: (
@@ -178,11 +180,10 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
     appPreferences.appearance.themeTokens(),
   ));
 
-  const clipVisualColors = createMemo(() => createClipVisualColors(
-    clipContentColor(),
-    props.isSelected,
-    isGhost(),
-  ));
+  const appearance = createMemo(() => clipAppearance(clipContentColor(), {
+    selected: props.isSelected,
+    muted: props.trackMuted,
+  }));
 
   const createCurrentFadeOverlayInput = () => createFadeOverlayInput({
     ...props.clip,
@@ -392,13 +393,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, cssW, cssH);
 
-    const canvasColors = appPreferences.appearance.themeTokens();
-    const clipSelected = canvasColors["clip-selected"];
-    const timelineGridMajor = canvasColors["timeline-grid-major"];
-    const timelineGridMinor = canvasColors["timeline-grid-minor"];
-    const timelineSurface = canvasColors["timeline-surface"];
-    const timelineSurfaceMuted = canvasColors["timeline-surface-muted"];
-    const contentColor = clipContentColor();
+    const { content: contentColor, grid: gridColor, pad: silentFill } = appearance();
 
     const padTop = WAVEFORM_PAD_Y;
     const padBottom = WAVEFORM_PAD_Y;
@@ -413,10 +408,6 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         0,
         props.clip.midiOffsetBeats ?? 0,
       );
-
-      const color = props.isSelected
-        ? clipSelected
-        : contentColor;
 
       const midiWindowStart = renderStartSec() - props.clip.startSec;
       const midiWindowDuration = Math.max(1e-6, renderEndSec() - renderStartSec());
@@ -438,7 +429,32 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       const range = Math.max(1, maxP - minP);
       const barH = Math.max(2, Math.floor(innerH / Math.min(12, range)));
 
-      ctx.fillStyle = color;
+      // Bar lines go down first so they sit under the notes instead of cutting through them.
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
+      const barDurationSec = barSeconds(props.bpm, props.timeSignature);
+
+      const visibleBars = getVisibleMidiBarIndices({
+        clipDurationSec: props.clip.duration,
+        windowStartSec: midiWindowStart,
+        windowEndSec: midiWindowEnd,
+        barDurationSec,
+      });
+
+      for (let b = visibleBars?.firstBar ?? 1; b <= (visibleBars?.lastBar ?? 0); b++) {
+        const x =
+          Math.floor(
+            ((b * barDurationSec - midiWindowStart) / midiWindowDuration) * cssW,
+          ) + 0.5;
+
+        if (x < 0 || x > cssW) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, cssH);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = contentColor;
 
       for (const note of midi.notes) {
         const noteBeat = note.beat || 0;
@@ -477,32 +493,6 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         ctx.fillRect(left, yTop, Math.max(1, right - left), barH);
       }
 
-      ctx.strokeStyle = timelineGridMajor;
-      ctx.lineWidth = 1;
-      const windowStart = renderStartSec() - props.clip.startSec;
-      const windowDuration = Math.max(1e-6, renderEndSec() - renderStartSec());
-      const barDurationSec = barSeconds(props.bpm, props.timeSignature);
-
-      const visibleBars = getVisibleMidiBarIndices({
-        clipDurationSec: props.clip.duration,
-        windowStartSec: windowStart,
-        windowEndSec: windowStart + windowDuration,
-        barDurationSec,
-      });
-
-      for (let b = visibleBars?.firstBar ?? 1; b <= (visibleBars?.lastBar ?? 0); b++) {
-        const x =
-          Math.floor(
-            ((b * barDurationSec - windowStart) / windowDuration) * cssW,
-          ) + 0.5;
-
-        if (x < 0 || x > cssW) continue;
-        ctx.beginPath();
-        ctx.moveTo(x, padTop);
-        ctx.lineTo(x, padTop + innerH);
-        ctx.stroke();
-      }
-
       return;
     }
 
@@ -513,9 +503,8 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
     const renderSegments = waveform.segments();
 
     if (drawCols <= 0) {
-      ctx.fillStyle = timelineSurface;
-      ctx.fillRect(0, 0, cssW, cssH);
-      ctx.strokeStyle = timelineGridMinor;
+      // Waveform not ready: keep the clip colour and draw only the centre line.
+      ctx.strokeStyle = gridColor;
       ctx.beginPath();
       ctx.moveTo(0, Math.floor(cssH / 2) + 0.5);
       ctx.lineTo(cssW, Math.floor(cssH / 2) + 0.5);
@@ -523,10 +512,6 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
 
       return;
     }
-
-    const silentFill = props.isSelected
-      ? timelineSurfaceMuted
-      : timelineSurface;
 
     if (audioStartPx > 0) {
       ctx.fillStyle = silentFill;
@@ -582,7 +567,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       return;
     }
 
-    ctx.strokeStyle = timelineGridMinor;
+    ctx.strokeStyle = gridColor;
 
     for (let x = audioStartPx; x < audioEndPx; x += 6) {
       ctx.beginPath();
@@ -608,7 +593,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
     () => {
       void props.viewportRedrawVersion;
       void props.clip;
-      void props.isSelected;
+      void appearance();
       void props.bpm;
       void props.waveformVisible;
       void appPreferences.appearance.themeTokens();
@@ -641,7 +626,10 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         left: `${props.timeToX(renderStartSec())}px`,
         width: `${clipWidthPx()}px`,
         height: `${LANE_HEIGHT - 1}px`,
-        ...clipVisualColors(),
+        "background-color": appearance().body,
+        "border-color": appearance().border,
+        "--clip-content": appearance().content,
+        "--clip-fade-shade": appearance().fadeShade,
       }}
       role="button"
       aria-label={`${props.clip.name}, ${props.trackName}, bar ${barIndexAtTime(props.clip.startSec, props.bpm, props.timeSignature) + 1}`}
@@ -851,16 +839,18 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       )}
       <div
         ref={(element) => (titleBarRef = element)}
-        class={cn(
-          "absolute left-0 right-0 top-0 z-10 cursor-grab touch-none",
-          isGhost() ? "bg-background/20" : "bg-background/35",
-        )}
+        class="absolute left-0 right-0 top-0 z-10 cursor-grab touch-none border-b"
         data-clip-title-bar="true"
-        style={{ height: `${CLIP_TITLE_HEADER_H}px` }}
+        style={{
+          height: `${CLIP_TITLE_HEADER_H}px`,
+          "background-color": appearance().header,
+          "border-color": appearance().separator,
+          color: appearance().text,
+        }}
       >
         <Show
           when={renaming()}
-          fallback={<div class="truncate p-1 text-xs leading-none text-foreground">{props.clip.name}</div>}
+          fallback={<div class="truncate p-1 text-xs leading-none">{props.clip.name}</div>}
         >
           <RenameInput
             name={props.clip.name}

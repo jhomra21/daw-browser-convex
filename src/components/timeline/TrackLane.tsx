@@ -221,6 +221,7 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
               trackId={props.track.id}
               trackName={props.track.name}
               isSelected={props.selectedClipIds.has(clip.id)}
+              trackMuted={props.track.muted === true}
               isTabStop={props.clipTabStopId === clip.id}
               rangeOverlap={clipRangeOverlap(clip, rangeForLane())}
               onPointerDown={props.onClipPointerDown}

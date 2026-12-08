@@ -89,6 +89,7 @@ const createFadeOverlayPaths = (input: {
     ((time - input.sliceStartSec) / input.sliceDurationSec) * 100
   )
 
+  // The curve's points, plus the shade polygon that closes them over the attenuated side: above the curve and out to the clip edge.
   const path = (side: 'fadeIn' | 'fadeOut') => {
     const logicalStart = side === 'fadeIn'
       ? input.fades.fadeInStartSec
@@ -105,26 +106,38 @@ const createFadeOverlayPaths = (input: {
       logicalEnd,
     )
 
-    if (end <= start) return ''
+    if (end <= start) return { curve: '', shade: '' }
 
     const isolated = side === 'fadeIn'
       ? { ...input.fades, fadeOutSec: 0, fadeOutEndSec: 0 }
       : { ...input.fades, fadeInStartSec: 0, fadeInSec: 0 }
 
-    const parts: string[] = []
+    const points: string[] = []
 
     for (let index = 0; index <= 16; index += 1) {
       const time = start + ((end - start) * index) / 16
       const gain = normalizedFadeGainAtClipTime(isolated, input.duration, time)
-      parts.push(`${index === 0 ? 'M' : 'L'} ${pointInSlice(time)} ${100 - gain * 100}`)
+      points.push(`${pointInSlice(time)} ${100 - gain * 100}`)
     }
 
-    return parts.join(' ')
+    const edges = side === 'fadeIn'
+      ? { before: ['M 0 0', 'L 0 100'], after: [`L ${pointInSlice(end)} 0`, 'Z'] }
+      : { before: [`M ${pointInSlice(start)} 0`], after: ['L 100 100', 'L 100 0', 'Z'] }
+
+    return {
+      curve: points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point}`).join(' '),
+      shade: [...edges.before, ...points.map((point) => `L ${point}`), ...edges.after].join(' '),
+    }
   }
 
+  const fadeIn = path('fadeIn')
+  const fadeOut = path('fadeOut')
+
   return {
-    fadeIn: path('fadeIn'),
-    fadeOut: path('fadeOut'),
+    fadeIn: fadeIn.curve,
+    fadeOut: fadeOut.curve,
+    fadeInShade: fadeIn.shade,
+    fadeOutShade: fadeOut.shade,
   }
 }
 
@@ -360,13 +373,18 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
 
   return (
     <Show when={!props.clip.isMidi}>
+      {/* The shaded fade areas and curves are part of the clip and always show; only the handles wait for hover. */}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" data-clip-fade-shade class="pointer-events-none absolute inset-x-0 bottom-0 top-5 z-30 h-[calc(100%-1.25rem)] w-full overflow-visible">
+        <path d={fadePaths().fadeInShade} stroke="none" style={{ fill: 'var(--clip-fade-shade)' }} />
+        <path d={fadePaths().fadeOutShade} stroke="none" style={{ fill: 'var(--clip-fade-shade)' }} />
+        <path d={fadePaths().fadeIn} fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke" style={{ stroke: 'var(--clip-content)' }} />
+        <path d={fadePaths().fadeOut} fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke" style={{ stroke: 'var(--clip-content)' }} />
+      </svg>
       <div
         ref={(element) => { overlay = element }}
-        class={["pointer-events-none absolute inset-0 z-30 opacity-0 group-hover:opacity-100", { 'opacity-100': dragging() }]}
+        class={["pointer-events-none absolute inset-x-0 bottom-0 top-5 z-30 opacity-0 group-hover:opacity-100", { 'opacity-100': dragging() }]}
       >
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full overflow-visible">
-          <path d={fadePaths().fadeIn} fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" class="text-foreground/80 pointer-events-none" />
-          <path d={fadePaths().fadeOut} fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" class="text-foreground/80 pointer-events-none" />
           <Show when={props.canEdit()}>
             <path d={fadePaths().fadeIn} fill="none" stroke="transparent" stroke-width="12" vector-effect="non-scaling-stroke" class="pointer-events-auto cursor-pointer touch-none" data-fade-hover-side="fadeIn" ref={[nativeListener('pointerenter', () => setHoveredSide('fadeIn')), nativeListener('pointerleave', (event) => clearHoverOnExit('fadeIn', event))]} />
             <path d={fadePaths().fadeOut} fill="none" stroke="transparent" stroke-width="12" vector-effect="non-scaling-stroke" class="pointer-events-auto cursor-pointer touch-none" data-fade-hover-side="fadeOut" ref={[nativeListener('pointerenter', () => setHoveredSide('fadeOut')), nativeListener('pointerleave', (event) => clearHoverOnExit('fadeOut', event))]} />
@@ -388,7 +406,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             onKeyDown={(event) => commitKeyboard('fadeIn', 'fadeInStart', event)}
             onBlur={() => finishKeyboard('fadeIn', 'fadeInStart')}
           >
-            <span class="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground pointer-events-none" />
+            <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border border-black bg-white pointer-events-none" />
           </button>
           <button
             type="button"
@@ -405,7 +423,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             onKeyDown={(event) => commitKeyboard('fadeIn', 'fadeInEnd', event)}
             onBlur={() => finishKeyboard('fadeIn', 'fadeInEnd')}
           >
-            <span class="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground pointer-events-none" />
+            <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border border-black bg-white pointer-events-none" />
           </button>
           <button
             type="button"
@@ -422,7 +440,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             onKeyDown={(event) => commitKeyboard('fadeOut', 'fadeOutStart', event)}
             onBlur={() => finishKeyboard('fadeOut', 'fadeOutStart')}
           >
-            <span class="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground pointer-events-none" />
+            <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border border-black bg-white pointer-events-none" />
           </button>
           <button
             type="button"
@@ -439,7 +457,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             onKeyDown={(event) => commitKeyboard('fadeOut', 'fadeOutEnd', event)}
             onBlur={() => finishKeyboard('fadeOut', 'fadeOutEnd')}
           >
-            <span class="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground pointer-events-none" />
+            <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border border-black bg-white pointer-events-none" />
           </button>
           <Show when={showCurveHandle('fadeIn')}>
             <button
@@ -458,7 +476,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
                 finishKeyboard('fadeIn', 'curve')
               }}
             >
-              <span class="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground bg-timeline-background pointer-events-none" />
+              <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-black bg-sky-200 pointer-events-none" />
             </button>
           </Show>
           <Show when={showCurveHandle('fadeOut')}>
@@ -478,7 +496,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
                 finishKeyboard('fadeOut', 'curve')
               }}
             >
-              <span class="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground bg-timeline-background pointer-events-none" />
+              <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-black bg-sky-200 pointer-events-none" />
             </button>
           </Show>
         </Show>

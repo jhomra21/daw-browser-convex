@@ -227,6 +227,17 @@ test('stops retrying a remote source after the configured finite retry count', a
   expect(fetchCalls).toBe(1)
 })
 
+// Bun has no MP3 decoder, so reading pages ends in a decoder error; the gapless window is read before the first sample.
+const drainPages = async (...args: Parameters<typeof collectPages>) => {
+  try {
+    await collectPages(...args)
+
+    return ''
+  } catch (error) {
+    return String(error)
+  }
+}
+
 const rangedFetch = (bytes: Uint8Array<ArrayBuffer>, honorRange: boolean, ranges: string[] = []) => Object.assign(async (_input: URL | RequestInfo, init?: RequestInit) => {
   const range = new Headers(init?.headers).get('Range')
   const match = range?.match(/^bytes=(\d+)-(\d*)$/)
@@ -256,14 +267,47 @@ test('inspects a URL-backed MP3 at the length the decoder returns, through range
   expect(ranges.length).toBeGreaterThan(0)
 })
 
-test('refuses a URL-backed MP3 whose server ignores range requests', async () => {
+// Mediabunny streams a 200 response sequentially, so such a server played before gapless windows existed and must keep doing so.
+test('reads a URL-backed MP3 from a server that ignores range requests, without a gapless window', async () => {
   const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
   const bytes = new Uint8Array(await file.arrayBuffer())
+  const fetchFn = rangedFetch(bytes, false)
 
-  await expect(inspectAudioSourceMetadata('https://whole.example/audio.mp3', {
-    fetchFn: rangedFetch(bytes, false),
-    remoteMaxRetries: 0,
-  })).rejects.toThrow()
+  const metadata = await inspectAudioSourceMetadata('https://whole.example/audio.mp3', { fetchFn, remoteMaxRetries: 0 })
+  expect(metadata.durationSec).toBeGreaterThan(1)
+
+  expect(await drainPages('https://whole.example/audio.mp3', { fetchFn, remoteMaxRetries: 0 })).not.toContain('range reads')
+})
+
+test('reads the gapless window once per descriptor, however many times its pages are read', async () => {
+  const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const ranges: string[] = []
+  const fetchFn = rangedFetch(bytes, true, ranges)
+
+  const descriptor = createAudioPcmSourceDescriptor({
+    identity: 'mp3',
+    durationSec: 1,
+    frameCount: 44_100,
+    sampleRate: 44_100,
+    channelCount: 2,
+    source: 'https://ranged.example/audio.mp3',
+    fetchFn,
+  })
+
+  const gaplessReads = () => ranges.filter((range) => /^bytes=\d+-\d+$/.test(range)).length
+  const drain = async (options?: Parameters<typeof descriptor.readPages>[0]) => {
+    try {
+      for await (const page of descriptor.readPages(options)) void page
+    } catch {}
+  }
+
+  await drain()
+  const afterFirst = gaplessReads()
+  await drain({ startSec: 0.25, endSec: 0.5 })
+
+  expect(afterFirst).toBeGreaterThan(0)
+  expect(gaplessReads()).toBe(afterFirst)
 })
 
 test('anchors decoded samples to the first media timestamp', () => {

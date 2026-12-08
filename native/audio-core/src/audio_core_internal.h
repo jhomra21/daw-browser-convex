@@ -1305,6 +1305,16 @@ float asset_sample(
   const PagedPreparation *preparation,
   double position,
   uint32_t channel);
+void prepare_resampler();
+void resample_source_frame(
+  const Core &core,
+  const AssetSlot &asset,
+  const PagedPreparation *preparation,
+  double position,
+  double step,
+  uint32_t right_channel,
+  float *left,
+  float *right);
 SampleSource make_sample_source(const daw_audio_sample_source_event &event);
 bool plan_sample_source_reconciliation(Core &core, std::span<const SampleSource> next, int64_t frame,
   SourceReconciliationPlan &plan);

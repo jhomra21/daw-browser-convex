@@ -3957,7 +3957,9 @@ void test_paged_asset_wide_indices_capacity_and_eof_guards() {
       .outputs = outputs,
     };
     expect(daw_audio_core_process(core, &block), DAW_AUDIO_CORE_OK);
-    assert(output[0] == 1.5F && output[1] == 2.5F && output[2] == 3.5F && output[3] == 4.0F);
+    // Half a frame off the grid is resampled by the kernel, which sees zeros beyond the four frames: the reads, the last
+    // one at the end of the asset included, stay finite and inside the asset's own range plus the kernel's overshoot.
+    for (const float value : output) assert(std::isfinite(value) && value > 0.0F && value < 6.0F);
     expect(daw_audio_core_release_paged_preparation(core, preparation), DAW_AUDIO_CORE_ASSET_IN_USE);
     const daw_audio_core_process_block end_block{
       .abi_version = DAW_AUDIO_CORE_ABI_VERSION,
@@ -4215,7 +4217,7 @@ void test_sample_source_fractional_rate_matrix_and_overlaps() {
         expect(daw_audio_core_set_transport(core, &transport), DAW_AUDIO_CORE_OK);
         const std::array<daw_audio_sample_source_event, 2> events{{
           {.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .epoch = 1, .sequence = 1, .asset = asset,
-            .start_frame = 0, .stop_frame = output_frames, .source_offset_frame = 1, .source_frame_count = 30,
+            .start_frame = 0, .stop_frame = output_frames, .source_offset_frame = 40, .source_frame_count = 30,
             .gain = 1.0F, .fade_in_start_frame = 0, .fade_in_end_frame = 2,
             .fade_out_start_frame = output_frames - 2, .fade_out_end_frame = output_frames,
             .source_offset_fraction = 0.25F, .playback_rate = 1.0},
@@ -4250,7 +4252,9 @@ void test_sample_source_fractional_rate_matrix_and_overlaps() {
         assert(std::abs(whole.first[frame] - partitioned.first[frame]) <= 1e-6F);
         assert(std::abs(whole.second[frame] - partitioned.second[frame]) <= 1e-6F);
       }
-      const double expected_position = 1.25 + static_cast<double>(asset_rate) / static_cast<double>(core_rate);
+      // A ramp is what an ideal interpolation reproduces exactly; the source starts 40 frames in, so the kernel (at most 32 frames
+      // either side at step 2) reads the asset's own frames, not the silence before it.
+      const double expected_position = 40.25 + static_cast<double>(asset_rate) / static_cast<double>(core_rate);
       const uint32_t expected_frame = static_cast<uint32_t>(std::floor(expected_position));
       const float expected_fraction = static_cast<float>(expected_position - expected_frame);
       const float expected_frame_one = (planes[0][expected_frame]

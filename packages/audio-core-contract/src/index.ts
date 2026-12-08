@@ -1497,6 +1497,13 @@ export type AudioCoreEventDto = {
 export const audioCoreMinimumPlaybackRate = 1 / 16
 export const audioCoreMaximumPlaybackRate = 16
 
+/**
+ * Asset frames a sample source's resampling kernel reads beyond its region on each side (native/audio-core kResamplerHalfTaps
+ * at the widest scale 4, plus the frame of the position's fraction). A host that pages or maps an asset hydrates this margin
+ * around every source; a frame outside what it hydrated reads as silence.
+ */
+export const audioCoreResamplerMarginFrames = 16 * 4 + 1
+
 export type AudioCoreSampleSourceEventDto = {
   version: typeof audioCoreContractVersion
   epoch: number

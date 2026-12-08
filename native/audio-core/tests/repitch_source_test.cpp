@@ -92,7 +92,10 @@ void click() {
     const auto out = rig.render(2200);
     const auto peak = static_cast<uint32_t>(std::max_element(out.begin(), out.end()) - out.begin());
     check(peak == static_cast<uint32_t>(120.0 / rate), "the click lands at frame / rate", peak, 120.0 / rate);
-    check(out[peak] == 1.0F, "the click keeps its level at a whole source position", out[peak], 1.0);
+    // The kernel passes a click at a whole source position whole when it reads slower than real time and at 1 / step of its
+    // level when faster (the cutoff drops to the new Nyquist, so the click spreads over the wider kernel).
+    const double expected = std::min(1.0, 1.0 / rate);
+    check(std::abs(out[peak] - expected) < 1.0e-5, "the click keeps its level, over the step when faster than real time", out[peak], expected);
   }
 }
 
@@ -122,7 +125,8 @@ void mixed_rate() {
     expect_result(daw_audio_core_schedule_sample_source(rig.core, &event), DAW_AUDIO_CORE_OK, "schedule");
     const auto out = rig.render(frames);
     double worst = 0.0;
-    for (uint32_t frame = 0; frame < frames; ++frame) {
+    // Beyond the ramp's last frame the kernel reads silence: only positions a kernel (at most 16 * step frames) from it count.
+    for (uint32_t frame = 0; 10.0 + frame * step + 17.0 * std::max(1.0, step) < 4000.0; ++frame) {
       worst = std::max(worst, std::abs(static_cast<double>(out[frame]) - (10.0 + frame * step) * 0.001));
     }
     check(worst < 2.0e-5, "the read position advances by rate * asset rate / session rate", worst, 0.0);
@@ -135,7 +139,7 @@ void seam() {
   std::vector<float> ramp(2000);
   for (uint32_t frame = 0; frame < ramp.size(); ++frame) ramp[frame] = static_cast<float>(frame) * 0.001F;
   Rig rig(ramp, kSessionRate);
-  const auto event = rig.source(1000, 0, 400, 2.0);
+  const auto event = rig.source(1000, 100, 400, 2.0);
   expect_result(daw_audio_core_schedule_sample_source(rig.core, &event), DAW_AUDIO_CORE_OK, "schedule");
   auto out = rig.render(150);
   expect_result(daw_audio_core_replace_sample_sources(rig.core, 1, 1, nullptr, 0), DAW_AUDIO_CORE_OK, "replace with no sources");
@@ -143,7 +147,7 @@ void seam() {
   out.insert(out.end(), tail.begin(), tail.end());
   double worst = 0.0;
   for (uint32_t frame = 0; frame < out.size(); ++frame) {
-    const double held = 0.002 * std::min<uint32_t>(frame, 199);
+    const double held = 0.1 + 0.002 * std::min<uint32_t>(frame, 199);
     const double fade = frame < 150 ? 1.0 : std::max(0.0, 1.0 - (frame - 150.0) / 288.0);
     worst = std::max(worst, std::abs(static_cast<double>(out[frame]) - held * fade));
   }
@@ -173,7 +177,8 @@ void validation() {
   });
 }
 
-// A sine tone read at a ratio: its error against the sine at the ratio's pitch, in dB relative to the tone (the interpolation is linear).
+// A sine tone read at a ratio: its error against the sine at the ratio's pitch, in dB relative to the tone, away from the two
+// ends of the asset where the kernel reads past it (the resampler's own gates are in resampler_test.cpp).
 void quality() {
   for (const double hertz : {1000.0, 5000.0}) {
     std::vector<float> tone(48000);
@@ -185,15 +190,14 @@ void quality() {
       expect_result(daw_audio_core_schedule_sample_source(rig.core, &event), DAW_AUDIO_CORE_OK, "schedule");
       const auto out = rig.render(frames);
       double error = 0.0, signal = 0.0;
-      for (uint32_t frame = 0; frame < frames; ++frame) {
+      for (uint32_t frame = 64; frame + 64 < frames; ++frame) {
         const double ideal = std::sin(2.0 * kPi * hertz * rate * frame / kSessionRate);
         error += (out[frame] - ideal) * (out[frame] - ideal);
         signal += ideal * ideal;
       }
       const double snr = 10.0 * std::log10(signal / error);
       std::printf("quality tone=%.0f Hz rate=%.2f -> pitch %.0f Hz snr=%.1f dB\n", hertz, rate, hertz * rate, snr);
-      if (hertz == 1000.0) check(snr > 50.0, "a 1 kHz tone read at a ratio stays within -50 dB of the ideal", snr, 50.0);
-      if (hertz == 5000.0) check(snr > 25.0, "a 5 kHz tone read at a ratio stays within -25 dB of the ideal", snr, 25.0);
+      check(snr > 90.0, "a tone read at a ratio stays within -90 dB of the ideal", snr, 90.0);
     }
   }
 }

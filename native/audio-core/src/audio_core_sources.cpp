@@ -104,9 +104,189 @@ float paged_asset_frame_sample(
   if (page_frame >= page.valid_frames) return 0.0F;
   return paged_storage_plane(core, slot_index, channel)[page_frame];
 }
+
+// Band-limited resampling of a sample source: a Kaiser-windowed sinc, tabulated once per core creation as polyphase rows
+// (kResamplerHalfTaps taps either side of the read position, the position's fraction picks and blends two rows). A source that
+// reads faster than real time uses a wider kernel with its cutoff at 1/scale of the asset's Nyquist, so what would fold back
+// is removed before the read; the scales are a fixed ladder and the read takes the first at or above its step, which keeps the
+// cutoff at or below the ideal. Above kResamplerScales.back() the cutoff stops following the step.
+constexpr uint32_t kResamplerHalfTaps = 16;
+constexpr double kResamplerKaiserBeta = 10.0;
+constexpr uint32_t kResamplerScaleCount = 7;
+constexpr std::array<double, kResamplerScaleCount> kResamplerScales{1.0, 1.125, 1.25, 1.5, 2.0, 3.0, 4.0};
+constexpr uint32_t kResamplerPhases = 256;
+constexpr uint32_t kResamplerUnitPhases = 512;
+constexpr uint32_t kResamplerMaximumTaps = 2 * kResamplerHalfTaps * 4;
+
+// Rows are a multiple of kResamplerLanes taps long; the support of the kernel (2 * half taps * scale) may end inside the last
+// group, whose spare weights are zero.
+constexpr uint32_t kResamplerLanes = 8;
+constexpr uint32_t resampler_taps(uint32_t scale_index) {
+  const auto support = static_cast<uint32_t>(2.0 * kResamplerHalfTaps * kResamplerScales[scale_index]);
+  return (support + kResamplerLanes - 1) / kResamplerLanes * kResamplerLanes;
+}
+constexpr uint32_t resampler_phases(uint32_t scale_index) { return scale_index == 0 ? kResamplerUnitPhases : kResamplerPhases; }
+constexpr uint32_t resampler_table_floats() {
+  uint32_t total = 0;
+  for (uint32_t index = 0; index < kResamplerScaleCount; ++index) total += (resampler_phases(index) + 1) * resampler_taps(index);
+  return total;
+}
+
+struct ResamplerTables {
+  std::array<float, resampler_table_floats()> rows;
+  std::array<uint32_t, kResamplerScaleCount> offsets;
+};
+
+double bessel_i0(double x) {
+  double term = 1.0, sum = 1.0;
+  for (uint32_t k = 1; term > 1.0e-14 * sum; ++k) {
+    const double half = x / (2.0 * k);
+    term *= half * half;
+    sum += term;
+  }
+  return sum;
+}
+
+// The prototype at the asset's Nyquist, stretched by scale: sinc(t / scale) / scale under a Kaiser window over +-kResamplerHalfTaps.
+double resampler_weight(double offset, double scale) {
+  const double t = offset / scale;
+  if (std::fabs(t) >= kResamplerHalfTaps) return 0.0;
+  const double x = t / kResamplerHalfTaps;
+  const double window = bessel_i0(kResamplerKaiserBeta * std::sqrt(1.0 - x * x)) / bessel_i0(kResamplerKaiserBeta);
+  const double pit = 3.14159265358979323846 * t;
+  return (t == 0.0 ? 1.0 : std::sin(pit) / pit) * window / scale;
+}
+
+const ResamplerTables &resampler_tables() {
+  static const ResamplerTables tables = [] {
+    ResamplerTables built{};
+    uint32_t offset = 0;
+    for (uint32_t index = 0; index < kResamplerScaleCount; ++index) {
+      built.offsets[index] = offset;
+      const uint32_t taps = resampler_taps(index);
+      for (uint32_t phase = 0; phase <= resampler_phases(index); ++phase) {
+        const double fraction = static_cast<double>(phase) / resampler_phases(index);
+        float *row = built.rows.data() + offset;
+        double sum = 0.0;
+        for (uint32_t tap = 0; tap < taps; ++tap) {
+          const double weight = resampler_weight(static_cast<double>(tap) - static_cast<double>(taps / 2) + 1 - fraction, kResamplerScales[index]);
+          row[tap] = static_cast<float>(weight);
+          sum += weight;
+        }
+        // Every row passes DC unchanged, whatever the truncation of its tails.
+        for (uint32_t tap = 0; tap < taps; ++tap) row[tap] = static_cast<float>(row[tap] / sum);
+        offset += taps;
+      }
+    }
+    return built;
+  }();
+  return tables;
+}
+
+// The run of resident frames of a paged asset at `frame`, up to the end of its page; null when the page is not the
+// preparation's, not owned or past its valid frames.
+const float *paged_asset_run(const Core &core, const PagedPreparation &preparation, uint64_t frame, uint32_t channel, uint32_t *length) {
+  const uint64_t page_index = frame / core.paged_config.page_frames;
+  const uint32_t page_frame = static_cast<uint32_t>(frame % core.paged_config.page_frames);
+  *length = core.paged_config.page_frames - page_frame;
+  if (page_index < preparation.first_page || page_index - preparation.first_page >= preparation.page_count) return nullptr;
+  const uint32_t slot_index = preparation.page_slots[static_cast<uint32_t>(page_index - preparation.first_page)];
+  const PagedPageSlot &page = core.paged_slots[slot_index];
+  if (page.owner.load(std::memory_order_acquire) != preparation.asset || page_frame >= page.valid_frames) return nullptr;
+  *length = page.valid_frames - page_frame;
+  return paged_storage_plane(core, slot_index, channel) + page_frame;
+}
+
+// `taps` frames from `first` (which may be before the asset): the asset's own frames, zeros outside it or outside the
+// prepared pages. An in-bounds eager read is the plane itself; anything else lands in `scratch`.
+const float *resampler_window(const Core &core, const AssetSlot &asset, const PagedPreparation *preparation, int64_t first,
+  uint32_t taps, uint32_t channel, float *scratch) {
+  const int64_t frame_count = static_cast<int64_t>(asset.frame_count);
+  if (preparation == nullptr && first >= 0 && first + taps <= frame_count) return asset.planes[channel] + first;
+  for (uint32_t tap = 0; tap < taps;) {
+    const int64_t frame = first + tap;
+    if (frame < 0 || frame >= frame_count) { scratch[tap++] = 0.0F; continue; }
+    if (preparation == nullptr) {
+      const uint32_t run = static_cast<uint32_t>(std::min<int64_t>(taps - tap, frame_count - frame));
+      std::copy_n(asset.planes[channel] + frame, run, scratch + tap);
+      tap += run;
+      continue;
+    }
+    uint32_t length = 0;
+    const float *run = paged_asset_run(core, *preparation, static_cast<uint64_t>(frame), channel, &length);
+    length = static_cast<uint32_t>(std::min<int64_t>({length, taps - tap, frame_count - frame}));
+    if (run == nullptr) std::fill_n(scratch + tap, length, 0.0F);
+    else std::copy_n(run, length, scratch + tap);
+    tap += length;
+  }
+  return scratch;
+}
+
+// The window against the two rows around the fraction, blended by what is left of the fraction. Independent lanes per row
+// keep the sums in vector registers without a chain of dependent adds.
+using Lanes4 = float __attribute__((vector_size(16)));
+
+Lanes4 load_lanes(const float *source) {
+  Lanes4 lanes;
+  std::memcpy(&lanes, source, sizeof lanes);
+  return lanes;
+}
+
+float resampler_dot(const float *window, const float *row, uint32_t taps, float blend) {
+  static_assert(kResamplerLanes == 2 * sizeof(Lanes4) / sizeof(float));
+  Lanes4 low_a{}, low_b{}, high_a{}, high_b{};
+  for (uint32_t tap = 0; tap < taps; tap += kResamplerLanes) {
+    const Lanes4 window_a = load_lanes(window + tap), window_b = load_lanes(window + tap + 4);
+    low_a += window_a * load_lanes(row + tap);
+    low_b += window_b * load_lanes(row + tap + 4);
+    high_a += window_a * load_lanes(row + taps + tap);
+    high_b += window_b * load_lanes(row + taps + tap + 4);
+  }
+  const Lanes4 low = low_a + low_b, high = high_a + high_b;
+  const float first = (low[0] + low[1]) + (low[2] + low[3]);
+  const float second = (high[0] + high[1]) + (high[2] + high[3]);
+  return first + (second - first) * blend;
+}
 }  // namespace
 
 namespace daw::audio_core_internal {
+
+void prepare_resampler() { (void)resampler_tables(); }
+
+// A source read at exactly one asset frame per output frame, on a whole frame, is the asset's own sample: nothing to
+// interpolate, so it stays bit for bit. Every other read is resampled.
+void resample_source_frame(
+  const Core &core,
+  const AssetSlot &asset,
+  const PagedPreparation *preparation,
+  double position,
+  double step,
+  uint32_t right_channel,
+  float *left,
+  float *right) {
+  if (step == 1.0 && position == std::floor(position)) {
+    *left = asset_sample(core, asset, preparation, position, 0);
+    *right = right_channel == 0 ? *left : asset_sample(core, asset, preparation, position, right_channel);
+    return;
+  }
+  uint32_t scale_index = 0;
+  while (scale_index + 1 < kResamplerScaleCount && kResamplerScales[scale_index] < step) ++scale_index;
+  const ResamplerTables &tables = resampler_tables();
+  const uint32_t taps = resampler_taps(scale_index);
+  const uint32_t phases = resampler_phases(scale_index);
+  const double whole = std::floor(position);
+  const double scaled = (position - whole) * phases;
+  const uint32_t phase = static_cast<uint32_t>(scaled);
+  const float *row = tables.rows.data() + tables.offsets[scale_index] + static_cast<size_t>(phase) * taps;
+  const float blend = static_cast<float>(scaled - phase);
+  const int64_t first = static_cast<int64_t>(whole) - static_cast<int64_t>(taps / 2) + 1;
+  float scratch[kResamplerMaximumTaps];
+  const float value = resampler_dot(resampler_window(core, asset, preparation, first, taps, 0, scratch), row, taps, blend);
+  *left = std::isfinite(value) ? value : 0.0F;
+  if (right_channel == 0) { *right = *left; return; }
+  const float other = resampler_dot(resampler_window(core, asset, preparation, first, taps, right_channel, scratch), row, taps, blend);
+  *right = std::isfinite(other) ? other : 0.0F;
+}
 
 float asset_sample(
   const Core &core,
@@ -387,8 +567,10 @@ void render_sample_source_range(
     }
     const float gain = source_envelope_gain(source, transport_frame, read_frame);
     const uint32_t right_channel = asset->channel_count > 1 ? 1 : 0;
-    const float left = asset_sample(core, *asset, source.paged ? source.paged_preparation : nullptr, source_position, 0);
-    const float right = asset_sample(core, *asset, source.paged ? source.paged_preparation : nullptr, source_position, right_channel);
+    const double step = static_cast<double>(asset->sample_rate_hz) * source.playback_rate
+      / static_cast<double>(core.config.sample_rate_hz);
+    float left, right;
+    resample_source_frame(core, *asset, source.paged ? source.paged_preparation : nullptr, source_position, step, right_channel, &left, &right);
     *left_output += left * gain;
     if (right_output != left_output) *right_output += right * gain;
   }

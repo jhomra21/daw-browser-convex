@@ -29,13 +29,13 @@ test('a file imported into a local project appears in its sample list without a 
   await importFile(project.id, 'first.wav')
 
   const names = createFlushedRoot(() => {
-    let samples = () => [] as string[]
+    let samples: () => string[] = () => []
 
     mountElement(() => createComponent(QueryClientProvider, {
       client: new QueryClient(),
       get children() {
         const hook = useProjectSamples({ projectId: () => project.id, userId: () => 'user', enabled: () => true, includeUsage: () => false })
-        samples = () => hook.samples().map((sample) => sample.name)
+        samples = () => hook.samples().map((sample) => sample.name).sort()
 
         return undefined
       },

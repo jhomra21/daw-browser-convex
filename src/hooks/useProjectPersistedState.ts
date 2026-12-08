@@ -116,7 +116,8 @@ export function useProjectPersistedState<TValue>(
         void load(projectId).then((loaded) => {
           if (options.projectId() !== projectId || valueRevision !== loadRevision) return
 
-          if (loaded !== undefined) publishValue(loaded)
+          // No stored row is the default: a restore that drops the row must not leave the value it replaced.
+          publishValue(loaded ?? options.load(projectId))
           publishHydrated(true)
         }).catch(() => {
           if (options.projectId() === projectId && valueRevision === loadRevision) publishHydrated(true)

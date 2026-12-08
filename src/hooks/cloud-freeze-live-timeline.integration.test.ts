@@ -47,14 +47,14 @@ test('a cloud freeze that commits reaches the open timeline through the query la
   client.setQueryData(queryKey, rendering)
 
   const frozenTrackIds = createFlushedRoot(() => {
-    let ids = () => new Set<string>()
+    const read = { frozenTrackIds: () => new Set<string>() }
 
     mountElement(() => createComponent(QueryClientProvider, {
       client,
       get children() {
         const fullView = useConvexQuery(convexApi.timeline.fullViewAuthed, () => ({ projectId }), () => ['timeline-full-view-authed', projectId])
 
-        ids = createMemo(() => new Set(resolveTimelineTracks({
+        read.frozenTrackIds = createMemo(() => new Set(resolveTimelineTracks({
           projectId,
           server: { data: fullView.data, localSnapshot: null },
           client: {
@@ -69,7 +69,7 @@ test('a cloud freeze that commits reaches the open timeline through the query la
       },
     }))
 
-    return () => ids()
+    return () => read.frozenTrackIds()
   })
 
   flush()

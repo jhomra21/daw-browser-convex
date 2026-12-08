@@ -15,6 +15,7 @@ import { subscribeToLocalProjectChanges } from "~/lib/local-project-changes";
 type ProjectionActions = {
   reconcileLocalSnapshot?: (snapshot: TimelineSnapshot) => void;
   adoptLocalSnapshot?: (snapshot: TimelineSnapshot) => void;
+  replaceLocalSnapshot?: (snapshot: TimelineSnapshot) => void;
   insertLocalClip: (trackId: Track["id"], clip: Clip) => void;
   removeLocalClips: (clipIds: Iterable<string>) => void;
 };
@@ -152,6 +153,8 @@ export const useMissingMediaRecovery = (input: Input) => {
     signal?: AbortSignal;
     // Rows were rewritten beside the timeline (Flatten, its undo): the stored clips replace the ones still pending in this session.
     authoritative?: boolean;
+    // The whole stored project was replaced (a restored backup): every pending change of this session is void.
+    replaced?: boolean;
   }) => {
     const rid = guard?.projectId ?? input.projectId();
     const generation = guard?.mountedProjectGeneration ?? input.mountedProjectGeneration();
@@ -183,7 +186,8 @@ export const useMissingMediaRecovery = (input: Input) => {
       if (isCurrent()) {
         setMountedLocalMediaReady(false);
 
-        if (guard?.authoritative) input.projection.adoptLocalSnapshot?.(snapshot);
+        if (guard?.replaced) input.projection.replaceLocalSnapshot?.(snapshot);
+        else if (guard?.authoritative) input.projection.adoptLocalSnapshot?.(snapshot);
         else input.projection.reconcileLocalSnapshot?.(snapshot);
         setLocalTimelineSnapshot(snapshot.tracks.length > 0 || isLocalProject ? snapshot : null);
         await Promise.resolve();
@@ -209,17 +213,18 @@ export const useMissingMediaRecovery = (input: Input) => {
     }
   };
 
+  // A bump of the reload version means the stored project was replaced beside the timeline.
+  let appliedReloadVersion = 0;
+
   createEffect(
     () => {
       const rid = input.projectId();
       const generation = input.mountedProjectGeneration();
       const remoteReady = !isLocalId("project", rid) && input.remoteTimelineAvailable();
 
-      if (!remoteReady) input.localTimelineReloadVersion();
-
-      return { rid, generation, remoteReady };
+      return { rid, generation, remoteReady, reloadVersion: remoteReady ? 0 : input.localTimelineReloadVersion() };
     },
-    ({ rid, generation, remoteReady }) => {
+    ({ rid, generation, remoteReady, reloadVersion }) => {
       if (remoteReady) {
         setMountedLocalMediaReady(true);
         setLocalTimelineSnapshot(null);
@@ -228,11 +233,14 @@ export const useMissingMediaRecovery = (input: Input) => {
       }
 
       setMountedLocalMediaReady(false);
+      const replaced = reloadVersion !== appliedReloadVersion;
+      appliedReloadVersion = reloadVersion;
       const operationController = new AbortController();
       void reloadLocalTimeline({
         projectId: rid,
         mountedProjectGeneration: generation,
         signal: operationController.signal,
+        replaced,
       }).catch(() => {
         if (
           !operationController.signal.aborted

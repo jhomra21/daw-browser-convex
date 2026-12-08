@@ -2,7 +2,7 @@
 // and the timeline kept showing the state from before it (a clip made in this session stayed on its track) until the page reloaded.
 import 'fake-indexeddb/auto'
 import { afterEach, expect, test } from 'bun:test'
-import { createSignal, flush } from 'solid-js'
+import { createSignal } from 'solid-js'
 import { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
 import { createLocalProject } from '~/lib/local-project-db'
 import { buildProjectManifest } from '~/lib/project-manifest'
@@ -19,7 +19,7 @@ import { useTimelineProjectionState } from './useTimelineProjectionState'
 
 afterEach(resetHermeticBrowserEnvironment)
 
-const until = async (read: () => unknown, expected: unknown) => {
+const until = async <Value>(read: () => Value, expected: Value) => {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     flushChain()
 
@@ -91,6 +91,7 @@ const openProjectWithBackup = async () => {
     // A clip made after the backup: written to the stored project and held by the open timeline as a pending create.
     createSessionClip: async () => {
       await repository.createClip({ id: 'session-clip', trackId: track.id, startSec: 0, duration: 1, midi: { wave: 'sine', notes: [{ beat: 0, length: 1, pitch: 60 }] } })
+
       for (const clip of (await readFlattenTrack(projectId, track.id))?.clips ?? []) projection.insertLocalClip(track.id, clip)
     },
     close: () => { dispose(); restoreFetch() },

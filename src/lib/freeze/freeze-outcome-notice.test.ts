@@ -8,7 +8,9 @@ test('a freeze the user edited out from under is superseded: nothing is shown an
 })
 
 test('a freeze that finished or was cancelled shows nothing', () => {
-  expect([{ type: 'frozen' }, { type: 'bounced' }, { type: 'canceled' }].map(freezeOutcomeNotice)).toEqual([undefined, undefined, undefined])
+  const finished: FreezeOutcome[] = [{ type: 'frozen' }, { type: 'bounced' }, { type: 'canceled' }]
+
+  expect(finished.map(freezeOutcomeNotice)).toEqual([undefined, undefined, undefined])
 })
 
 test('a refusal and a real failure keep their sentence', () => {

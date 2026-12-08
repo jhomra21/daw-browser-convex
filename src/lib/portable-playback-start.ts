@@ -24,11 +24,12 @@ import type { PortableSession, PortablePagedPreparation } from "~/lib/portable-p
 import { type PortableStartResult, type PortableSessionFault, initialPositionSegments, portablePagedPreparationCapacity, type PreparedRuntime, type PortableControllerContext, safeProjectGeneration } from "~/lib/portable-playback-state"
 import type { SessionLifecycle } from "~/lib/portable-playback-session"
 import type { PlaybackSeek } from "~/lib/portable-playback-seek"
+import { isPlaybackCancellation, plainEngineFaultText } from "~/lib/engine-fault-text"
 
 const audioOutputNotReady = "Playback is unavailable: the browser audio output is not ready."
 
 export const createPlaybackStart = ({ input, stretchRepository, playback }: PortableControllerContext, lifecycle: SessionLifecycle, seeking: PlaybackSeek) => {
-  const { compileSnapshot, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releaseExpiredPreparations, releasePreparedStretchAssets, teardownSession, releaseRuntime } = lifecycle
+  const { compileSnapshot, reportFault, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releaseExpiredPreparations, releasePreparedStretchAssets, teardownSession, releaseRuntime } = lifecycle
   const { seek } = seeking
 
 const backend = input.backend ?? new WasmAudioWorkletBackend()
@@ -298,8 +299,9 @@ const prepareRuntime = async (
       if (session) await releasePreparations(session, runtimePreparations, nextEpoch)
       session?.dispose()
 
-      if (!cancelled()) {
-        input.reportFault?.(error instanceof Error ? error.message : "Portable browser playback could not start.")
+      if (!cancelled() && !isPlaybackCancellation(error)) {
+        console.error("[portable-playback] start failed", error)
+        reportFault(plainEngineFaultText(error), runTransport)
       }
 
       return undefined

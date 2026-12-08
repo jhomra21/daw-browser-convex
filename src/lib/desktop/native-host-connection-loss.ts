@@ -1,4 +1,5 @@
 import { indicatesNativeHostLoss } from "@daw-browser/desktop-protocol/native-audio-host"
+import { engineDisconnectedText } from "~/lib/engine-fault-text"
 
 type NativePlaybackDiagnosticFailure = Error | string | null | undefined
 
@@ -57,12 +58,11 @@ export const createNativeHostConnectionLoss = (host: {
     message,
     reported: () => lossReported,
     reportBlockedStart: () => {
-      const text = `Native playback start was skipped: ${message()}`
       console.error("[native-vst3] native start unavailable", {
         result: "unavailable",
-        error: text,
+        error: `Native playback start was skipped: ${message()}`,
       })
-      host.reportStopped(text)
+      host.reportStopped(engineDisconnectedText)
     },
     markLost: (reason?: string) => {
       if (lost) return false
@@ -88,10 +88,13 @@ export const createNativeHostConnectionLoss = (host: {
     completeRecovery: () => {
       recoveryUsed = false
     },
-    reportFault: (text: string) => {
+    // The one automatic recovery has not been spent yet.
+    canRecover: () => isLost() && recoveryAvailable,
+    reportFault: () => {
       if (lossReported) return
       lossReported = true
-      host.reportStopped(text)
+      console.error("[native-vst3] host connection lost", message())
+      host.reportStopped(engineDisconnectedText)
     },
     reset: forget,
     // A host transition this controller makes itself ends the connection without being a loss.

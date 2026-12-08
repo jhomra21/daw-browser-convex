@@ -727,17 +727,16 @@ const Timeline: Component<TimelineProps> = (props) => {
       reportFault: (fault) => {
         switch (fault.kind) {
           case "delivery-refused":
-            notify("Effect change not applied to playback",
-              `Native audio refused updates to ${fault.targets} device${fault.targets === 1 ? "" : "s"}. Your project keeps the change.`);
+            historyNotice.show(`Effect change not applied to playback: native audio refused updates to ${fault.targets} device${fault.targets === 1 ? "" : "s"}. Your project keeps the change.`);
 
             return;
           case "delivery-unconfirmed":
-            notify("Playback may not match your latest change",
-              `Native audio did not confirm updates to ${fault.targets} device${fault.targets === 1 ? "" : "s"}.`);
+            historyNotice.show(`Playback may not match your latest change: native audio did not confirm updates to ${fault.targets} device${fault.targets === 1 ? "" : "s"}.`);
 
             return;
           case "latency-unsupported":
-            notify("Keep Latency unavailable", fault.message);
+            console.error("Keep Latency unavailable", fault.message);
+            historyNotice.show("Keep Latency is not available for this playback setup.");
 
             return;
           case "session-stopped":
@@ -781,13 +780,13 @@ const Timeline: Component<TimelineProps> = (props) => {
           return;
         }
 
-        notify("Native playback stopped", message);
+        historyNotice.show(message);
       },
     },
     portableBrowserPlayback: requiresNativeAudio ? undefined : {
       projectGeneration: mountedProjectGeneration,
       compileSnapshot: (transport, context) => compilePlaybackSnapshot(transport, context, getAutomationPatches),
-      reportFault: (message) => notify("Playback unavailable", message),
+      reportFault: historyNotice.show,
       reportUnplayable: unplayableClips.report,
       pauseTransport: () => pauseTransport(),
       createPreparedStretchRepository: frozenStretch.createRepository,
@@ -891,7 +890,10 @@ const Timeline: Component<TimelineProps> = (props) => {
       ? { enqueue: nativeVstParameterQueue.enqueue }
       : undefined,
     isNativePlaybackPrepared,
-    reportFault: (message) => notify("Native VST feedback failed", message),
+    reportFault: (message) => {
+      console.error("Native VST feedback failed", message);
+      historyNotice.show("A plug-in value could not be kept in sync. Your project keeps it.");
+    },
   });
 
   onCleanup(() => vstParameterFeedback?.dispose());
@@ -1817,7 +1819,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   const freezeCommands = createTimelineFreezeCommands({
-    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, trackEdit, notify, showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
+    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, trackEdit, notify: (_title, message) => historyNotice.show(message), showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     runtime: requiresNativeAudio ? "desktop" : "browser",
     manualVstOverrideActive: (trackId) => automation.heldExternalLaneTrackIds().has(trackId),
     timeSignature,
@@ -2313,7 +2315,10 @@ const Timeline: Component<TimelineProps> = (props) => {
     capture: async (instanceId) => {
       if (isNativePlaybackPrepared()) await captureActiveNativeVstStates({ projectId: projectId(), instanceIds: [instanceId] })
     },
-    report: (_instanceId, error) => notify("Plug-in state not saved", error.message),
+    report: (_instanceId, error) => {
+      console.error("Plug-in state not saved", error);
+      historyNotice.show("A plug-in's state could not be saved just now. Change it again to retry.");
+    },
   })
 
   const nativeBridge = desktopBridge();
@@ -2359,7 +2364,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       enqueueNativeVstParameter: nativeVstParameterQueue?.enqueue,
       // Without a prepared session nothing sounds, and the saved value replays when one is prepared.
       reportUndeliveredNativeVstParameters: () => {
-        if (isNativePlaybackPrepared()) notify("Plug-in parameter not applied", "The host refused a plug-in parameter change. It is saved and applies the next time playback is prepared.");
+        if (isNativePlaybackPrepared()) historyNotice.show("A plug-in parameter change is saved and applies the next time playback starts.");
       },
       hasReflectableOverlays: projection.hasReflectableOverlays,
       reconcileMountedLocalTimeline,

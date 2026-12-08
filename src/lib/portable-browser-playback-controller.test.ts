@@ -1630,7 +1630,7 @@ test('reports unavailable before graph publication when the minimum paged window
   })
 
   await expect(controller.start(overfull.snapshot.transport)).resolves.toBe('unavailable')
-  expect(calls).toContain('fault:Portable paged playback requires 130 resident pages, but only 128 are available.')
+  expect(calls).toContain(`fault:${playbackStoppedText}`)
   expect(calls).not.toContain('prepare-graph')
   expect(readCalls).toHaveLength(0)
   controller.dispose()
@@ -3998,7 +3998,7 @@ test('W-E3-D6 a seek that keeps failing is a logged defect and the transport-fau
 
     expect({ attempts, prepared: f.controller.isPrepared(), faults: f.faults, disposed: f.calls.includes('dispose'),
       warned: warn.mock.calls.length, defects: error.mock.calls.length })
-      .toEqual({ attempts: 9, prepared: false, faults: ['Portable playback install-schedule was rejected.'], disposed: true, warned: 9, defects: 1 })
+      .toEqual({ attempts: 9, prepared: false, faults: [playbackStoppedText], disposed: true, warned: 9, defects: 1 })
   } finally { warn.mockRestore(); error.mockRestore(); f.controller.dispose() }
 })
 
@@ -5878,17 +5878,18 @@ const abortError = () => Object.assign(new Error('The operation was aborted.'), 
 
 test('a refresh that finishes after its window ended refreshes again from the playhead and reports nothing', async () => {
   let armed = false
-  const late: { position?: (frame: number, epoch?: number, sequence?: number) => void } = {}
+  const lateReports = new Set<(frame: number, epoch?: number, sequence?: number) => void>()
 
   const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, {
     onScheduleSources: () => {
       if (!armed) return
       armed = false
-      late.position?.(1_441_000, 1, 3)
+
+      for (const report of lateReports) report(1_441_000, 1, 3)
     },
   })
 
-  late.position = f.position
+  lateReports.add(f.position)
 
   try {
     expect(await f.controller.start(f.transport)).toBe('started')
@@ -5897,7 +5898,8 @@ test('a refresh that finishes after its window ended refreshes again from the pl
     armed = true
     const result = await f.controller.refreshSchedule()
 
-    expect({ result, faults: f.faults, attempts: f.scheduledSources.length - before }).toEqual({ result: 'started', faults: [], attempts: 2 })
+    // The late attempt, its rollback and the second attempt each hand their sources to the core.
+    expect({ result, faults: f.faults, attempts: f.scheduledSources.length - before }).toEqual({ result: 'started', faults: [], attempts: 3 })
     expect(f.scheduledSources.at(-1)?.some((source) => source.startFrame >= 1_440_000)).toBe(true)
   } finally { f.controller.dispose() }
 })
@@ -5905,15 +5907,15 @@ test('a refresh that finishes after its window ended refreshes again from the pl
 // The second refresh starts past the old window's end, so it cannot be late again: a worklet that runs on during every
 // refresh costs one more attempt, never a loop and never a message.
 test('a refresh that is late every time runs once more and stops', async () => {
-  const late: { position?: (frame: number, epoch?: number, sequence?: number) => void } = {}
+  const lateReports = new Set<(frame: number, epoch?: number, sequence?: number) => void>()
   let armed = false
   let frame = 1_441_000
 
   const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, {
-    onScheduleSources: () => { if (armed) late.position?.(frame += 1_000, 1, frame) },
+    onScheduleSources: () => { if (armed) for (const report of lateReports) report(frame += 1_000, 1, frame) },
   })
 
-  late.position = f.position
+  lateReports.add(f.position)
 
   try {
     expect(await f.controller.start(f.transport)).toBe('started')
@@ -5922,7 +5924,7 @@ test('a refresh that is late every time runs once more and stops', async () => {
     armed = true
     const result = await f.controller.refreshSchedule()
 
-    expect({ result, faults: f.faults, attempts: f.scheduledSources.length - before }).toEqual({ result: 'started', faults: [], attempts: 2 })
+    expect({ result, faults: f.faults, attempts: f.scheduledSources.length - before }).toEqual({ result: 'started', faults: [], attempts: 3 })
   } finally { f.controller.dispose() }
 })
 

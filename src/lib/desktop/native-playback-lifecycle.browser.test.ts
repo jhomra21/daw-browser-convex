@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { z } from 'zod'
 import { agentBrowser } from '~/test-support/agent-browser'
 import { createDefaultSpectralParams } from '@daw-browser/shared'
+import { playbackStoppedText } from '~/lib/engine-fault-text'
 
 const root = new URL('../../../', import.meta.url).pathname.replace(/\/$/u, '')
 const evidence = process.env.DAW_INSTRUMENT_EVIDENCE ?? `/tmp/daw-native-lifecycle-evidence-${crypto.randomUUID()}`
@@ -574,7 +575,7 @@ test('real Chromium owns late Commit cancellation, Stop settlement, and the next
     idle(failed)
     expect(failed.rollbacks).toBe(1)
     expect(failed.faults).toHaveLength(1)
-    expect(failed.faults[0]).toContain('Genuine current Commit rejection')
+    expect(failed.faults[0]).toBe(playbackStoppedText)
     await browser('click', '#play')
     await browser('eval', 'nativeLifecycle.settlePlaying()')
     const beforeFailedLoop = await read()
@@ -596,7 +597,7 @@ test('real Chromium owns late Commit cancellation, Stop settlement, and the next
     expect(failedLoop.stops).toBe(beforeFailedLoop.stops)
     expect(failedLoop.teardowns).toBe(beforeFailedLoop.teardowns)
     expect(failedLoop.scheduleRejections).toBeGreaterThan(0)
-    expect(failedLoop.faults.some((fault) => fault.includes('Genuine schedule submission rejection'))).toBe(true)
+    expect(failedLoop.faults).toContain(playbackStoppedText)
     await browser('click', '#play')
     const retried = await save('14-failed-loop-retry', 'nativeLifecycle.settlePlaying()')
     expect(retried.isPlaying).toBe(true)
@@ -810,9 +811,13 @@ test('real Chromium owns late Commit cancellation, Stop settlement, and the next
       { kind: 5, target: 3, value: 913, epoch: 1 },
       { kind: 5, target: 3, value: 740, epoch: 1 },
     ])
+    // The first host loss while playing restarts playback silently: a new native start, no dialog, still playing.
+    const startsBeforeLoss = Number(JSON.parse(await browser('eval', 'JSON.stringify(timelineJourney.snapshot().starts)')))
     await browser('eval', 'timelineJourney.loseHost()')
-    await browser('wait', '--fn', '!timelineJourney.snapshot().playing && !timelineJourney.snapshot().prepared')
-    await browser('eval', 'Array.from(document.querySelectorAll("button")).find(button => button.textContent.trim() === "OK")?.click()')
+    await browser('wait', '--fn', `timelineJourney.snapshot().starts > ${startsBeforeLoss} && timelineJourney.snapshot().playing && timelineJourney.snapshot().prepared`)
+    expect(await browser('eval', 'document.querySelectorAll(\'[role="dialog"], [role="alertdialog"]\').length')).toBe('0')
+    await browser('click', '[aria-label="Pause"]')
+    await browser('wait', '--fn', '!timelineJourney.snapshot().playing')
 
     for (const seconds of [10, 15]) {
       await browser('eval', `(() => {

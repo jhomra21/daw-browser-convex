@@ -7266,7 +7266,7 @@ test('keeps native lock failures unready and preserves the actionable reason', a
   expect(controller.isPrepared()).toBe(false)
   expect(fixture.calls).toContain('rollback')
   expect(fixture.calls).not.toContain('commit')
-  expect(faults.join(' ')).toContain('memory locking unavailable')
+  expect(faults).toEqual([playbackStoppedText])
   expect(paneErrors).toContain('Sample memory locking unavailable. Free memory and retry.')
   await controller.destroy()
 })
@@ -7392,7 +7392,7 @@ test('rejects combined native memory before creating mappings and keeps all rese
   expect(await controller.ensureLivePreview(0)).not.toBe('started')
   expect(fixture.mappedAssetCreateCount).toBe(0)
   expect(controller.isPrepared()).toBe(false)
-  expect(faults.join(' ')).toContain('aggregate')
+  expect(faults).toEqual([sampleMemoryText])
   await controller.destroy()
 })
 
@@ -7435,7 +7435,7 @@ test('rejects regions above the native per-device ceiling without reading or ins
   expect(await controller.ensureLivePreview(0)).not.toBe('started')
   expect(fixture.mappedAssetCreateCount).toBe(0)
   expect(fixture.legacyInstallCount).toBe(0)
-  expect(faults.join(' ')).toContain('1 GiB per device')
+  expect(faults).toEqual([playbackStoppedText])
   await controller.destroy()
 })
 
@@ -8155,7 +8155,7 @@ test("reports a genuine sampled-instrument replacement failure during playback c
     replacementSync.reject(new Error("Replacement buffer decode failed."))
     await expect(play).resolves.toBe("unavailable")
 
-    expect(faults.some((message) => message.includes("Replacement buffer decode failed."))).toBe(true)
+    expect(faults).toEqual([playbackStoppedText])
     // The superseded release follows the replacement to its failure, and the replacement release fails on its own.
     expect(applyErrors).toHaveLength(2)
     await controller.destroy()
@@ -8637,7 +8637,7 @@ test("fails closed before opening a native transaction when bounded storage is u
 
     expect(await controller.start(input().transport)).toBe("unavailable")
     expect(fixture.calls).not.toContain("begin")
-    expect(faults[0]).toContain("requires IndexedDB and cross-realm Web Locks")
+    expect(faults).toEqual([playbackStoppedText])
     await controller.destroy()
   } finally {
     if (previousIndexedDb) Object.defineProperty(globalThis, "indexedDB", previousIndexedDb)
@@ -12815,7 +12815,7 @@ for (const phase of ["prepare", "publish", "retire"]) for (const cancellation of
     expect(fixture.listenerCounts()).toEqual({ progress: 0, loss: 0 })
 
     if (cancellation === "device-loss") {
-      expect(faults).toEqual(["Audio output device was disconnected. Select an available device in Audio Settings."])
+      expect(faults).toEqual([engineDisconnectedText])
       expect(controller.isPrepared()).toBeFalse()
       expect(fixture.calls.filter((call) => call === "begin")).toHaveLength(1)
       // Project edits continue while the device is unavailable. Recovery must
@@ -16320,10 +16320,10 @@ test("preserves the native host loss reason in the playback fault", async () => 
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
   })
 
-  await controller.start(input().transport)
+  await controller.ensureLivePreview(0)
   fixture.emitLoss("The native audio host control request timed out.")
 
-  expect(faults).toEqual(["The native audio host control request timed out."])
+  expect(faults).toEqual([engineDisconnectedText])
   expect(controller.isAvailable()).toBeFalse()
 })
 
@@ -16355,12 +16355,12 @@ test("disables native after a start failure caused by host loss", async () => {
   })
 
   await expect(controller.start(input().transport)).resolves.toBe("unavailable")
-  expect(faults).toEqual(["The native audio host is unavailable."])
+  expect(faults).toEqual([engineDisconnectedText])
   expect(controller.isAvailable()).toBeFalse()
   const callsAfterFailure = fixture.calls.length
   await expect(controller.ensureLivePreview(0)).resolves.toBe("unavailable")
   await expect(controller.start(input().transport)).resolves.toBe("unavailable")
-  expect(faults.at(-1)).toContain("The native audio host is unavailable")
+  expect(faults.at(-1)).toBe(engineDisconnectedText)
   expect(fixture.calls).toHaveLength(callsAfterFailure)
 })
 
@@ -19348,7 +19348,8 @@ test("seek loss during the publication wait ends without a resend", async () => 
     fixture.bridge.session.revisions.inspect = async () => fixture.revisionReply("publish-pending")
     fixture.bridge.session.revisions.rollback = async () => fixture.revisionReply("publish-pending")
     fixture.bridge.session.setTransport = async (transport) => {
-      transportAttempts += 1
+      // The silent restart after the loss sends later epochs; only a resent seek (epoch 2) counts.
+      if (transport.epoch === 2) transportAttempts += 1
 
       if (!transport.running && transport.epoch > 1 && !transportRefused) {
         transportRefused = true
@@ -19421,7 +19422,8 @@ for (const end of ["loss", "dispose"]) {
 
         fixture.bridge.session.revisions.rollback = async () => fixture.revisionReply("publish-pending")
         fixture.bridge.session.setTransport = async (transport) => {
-          transportAttempts += 1
+          // The silent restart after the loss sends later epochs; only a resent seek (epoch 2) counts.
+          if (transport.epoch === 2) transportAttempts += 1
 
           if (!transport.running && transport.epoch > 1 && !transportRefused) {
             transportRefused = true

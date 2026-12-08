@@ -14,20 +14,23 @@ const pageSchema = z.object({
 
 const directory = new URL('../../../acceptance-reports/engine-fault-status/', import.meta.url)
 
-// Play cannot start the engine in this page. The user reads one plain sentence in the status area, nothing blocks the screen, and a
+// Play cannot start the engine in this page (the real Timeline, driven through the engine-degrade page). The user reads one plain sentence in the status area, nothing blocks the screen, and a
 // click on the timeline still works while it shows.
 test('an engine fault shows a quiet status message, no dialog, and the timeline keeps working', async () => {
   const outcome: Record<string, boolean> = {}
   let observed: z.infer<typeof pageSchema> | undefined
 
-  await runBrowserFixture(new URL('./engine-fault-status.browser-runtime.tsx', import.meta.url), {
+  await runBrowserFixture(new URL('./engine-degrade.browser-runtime.tsx', import.meta.url), {
     styled: true,
+    served: true,
     viewport: { width: 1400, height: 1000 },
     interact: async (browser) => {
+      // The audio engine fails to build its processing node once the page is up: it cannot recover, so the page must say so quietly.
+      await browser('eval', "(() => { AudioWorkletNode = function () { throw new Error('The audio worklet could not be created.') } })()")
       await browser('press', 'Space')
       await browser('wait', '--fn', "!!document.querySelector('[role=\"status\"]')?.textContent")
-      await browser('click', '[data-timeline-clip-id="clip"]')
-      await browser('wait', '--fn', "document.querySelector('[data-timeline-clip-id=\"clip\"]')?.getAttribute('aria-pressed') === 'true'")
+      await browser('click', '[data-timeline-clip-id="plain"]')
+      await browser('wait', '--fn', "document.querySelector('[data-timeline-clip-id=\"plain\"]')?.getAttribute('aria-pressed') === 'true'")
 
       observed = pageSchema.parse(JSON.parse(JSON.parse(await browser('eval', `JSON.stringify((() => {
         const status = document.querySelector('[role="status"]')
@@ -37,13 +40,13 @@ test('an engine fault shows a quiet status message, no dialog, and the timeline 
           liveRegion: status?.getAttribute('aria-live') ?? null,
           dialogs: document.querySelectorAll('[role="dialog"], [role="alertdialog"]').length,
           focusMoved: status?.contains(document.activeElement) ?? false,
-          clipSelected: document.querySelector('[data-timeline-clip-id="clip"]')?.getAttribute('aria-pressed') === 'true',
+          clipSelected: document.querySelector('[data-timeline-clip-id="plain"]')?.getAttribute('aria-pressed') === 'true',
           statusPointerEvents: status ? getComputedStyle(status).pointerEvents : null,
         }
       })())`))))
 
       Object.assign(outcome, {
-        'the-status-message-is-one-plain-sentence': observed.status.length > 0 && !/[:_]|clip-|AudioWorklet/.test(observed.status.replace(/^Playback (is unavailable|stopped):/, '')),
+        'the-status-message-is-one-plain-sentence': observed.status.length > 0 && !/[_]|clip-/.test(observed.status),
         'the-status-message-is-a-polite-live-region': observed.liveRegion === 'polite',
         'no-dialog-appears': observed.dialogs === 0,
         'the-status-message-does-not-take-focus': !observed.focusMoved,

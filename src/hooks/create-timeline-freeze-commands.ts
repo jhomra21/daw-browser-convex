@@ -4,7 +4,7 @@ import type { ExternalSidechainRoute } from '@daw-browser/timeline-core/types'
 import type { TimelineExportService } from '~/lib/export/timeline-export-service'
 import { listLocalExternalProcessors } from '~/lib/external-plugins'
 import { flattenRefusalMessage, flattenTrack } from '~/lib/freeze/flatten-track'
-import { createFreezeController, freezeRefusalMessage } from '~/lib/freeze/freeze-controller'
+import { createFreezeController, freezeOutcomeNotice, freezeRefusalMessage } from '~/lib/freeze/freeze-controller'
 import type { CloudFreezePort, FreezeProject } from '~/lib/freeze/freeze-project'
 import { createOpfsFreezeSpool } from '~/lib/freeze/freeze-output-targets'
 import { readLocalFrozenTrack } from '~/lib/freeze/read-local-frozen-tracks'
@@ -119,7 +119,9 @@ export const createTimelineFreezeCommands = (input: {
     try {
       const outcome = command === 'Unfreeze Track' ? await controller.unfreeze(trackId) : command === 'Bounce Track in Place' ? await controller.bounce(trackId) : await controller.freeze(trackId)
 
-      if (outcome.type === 'refused' || outcome.type === 'error') input.notify(command, outcome.message)
+      const message = freezeOutcomeNotice(outcome)
+
+      if (message) input.notify(command, message)
     } finally {
       setTrackRunning(trackId, false)
     }
@@ -153,7 +155,9 @@ export const createTimelineFreezeCommands = (input: {
 
       const outcome = await controller.freeze(trackId)
 
-      if (outcome.type === 'refused' || outcome.type === 'error') input.notify(title, `${outcome.message} The track is unfrozen.`)
+      const message = freezeOutcomeNotice(outcome)
+
+      if (message) input.notify(title, `${message} The track is unfrozen.`)
     } finally {
       refreezing.delete(trackId)
       setTrackRunning(trackId, false)

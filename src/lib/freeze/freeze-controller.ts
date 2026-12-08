@@ -32,6 +32,9 @@ export type FreezeOutcome =
   | { type: 'refused'; reason: FreezeRefusalReason; message: string }
   | { type: 'error'; reason: FreezeFailureReason; message: string }
 
+// An edit during the render supersedes the freeze: it is simply not applied, so there is nothing to tell the user.
+export const freezeOutcomeNotice = (outcome: FreezeOutcome | UnfreezeOutcome) => outcome.type === 'refused' || (outcome.type === 'error' && outcome.reason !== 'edited-during-render') ? outcome.message : undefined
+
 export type FreezeStatus = { state: 'queued' | 'rendering' | 'frozen' | 'unfrozen' }
 
 const REFUSAL_MESSAGES: Record<FreezeRefusalReason, string> = {

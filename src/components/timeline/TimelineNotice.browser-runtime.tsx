@@ -4,10 +4,14 @@ import { createTimelineNotice, TimelineNotice } from '~/components/timeline/Time
 
 const notice = createTimelineNotice({ durationMs: 400 })
 const host = document.createElement('div')
+
 document.body.append(host)
+
 render(() => <TimelineNotice message={notice.message} />, host)
 
+
 const region = () => document.querySelector('[role="status"]')
+
 const until = async (condition: () => boolean) => {
   for (let attempt = 0; attempt < 100 && !condition(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 20))
 

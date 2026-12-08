@@ -508,3 +508,6 @@ export type PersistedHistory = {
   undo: HistoryEntry[]
   redo: HistoryEntry[]
 }
+
+// What a replay did. `skipped` holds user-facing labels of the properties left as is because someone else changed them.
+export type ReplayOutcome = { applied: boolean; skipped: string[] }

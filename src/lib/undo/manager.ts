@@ -195,6 +195,18 @@ export function createUndoManager(options: { max?: number; onChange?: (state: Pe
     return true
   }
 
+  // Gives up a reserved entry from both stacks: a replay found nothing of it left to apply, so neither direction can.
+  const dropReserved = (entry: HistoryEntry) => {
+    if (reservedUndo?.entry === entry) reservedUndo = undefined
+    else if (reservedRedo?.entry === entry) reservedRedo = undefined
+    else return false
+
+    lastMerged = null
+    notify()
+
+    return true
+  }
+
   const mutate = (mutator: (state: PersistedHistory) => boolean) => {
     if (!mutator(snapshot())) return false
     notify()
@@ -252,6 +264,7 @@ export function createUndoManager(options: { max?: number; onChange?: (state: Pe
     completeRedo,
     restoreUndo,
     restoreRedo,
+    dropReserved,
     mutate,
     clear,
     snapshot,

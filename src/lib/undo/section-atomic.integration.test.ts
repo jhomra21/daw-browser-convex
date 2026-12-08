@@ -579,7 +579,7 @@ test('a redo still succeeds when a half\'s audio fails to load', async () => {
 
   try {
     await execUndo(entry, base)
-    await expect(execRedo(entry, deps)).resolves.toBeUndefined()
+    await expect(execRedo(entry, deps)).resolves.toEqual({ applied: true, skipped: [] })
 
     expect(world.localDurations()).toEqual([3, 5])
   } finally {

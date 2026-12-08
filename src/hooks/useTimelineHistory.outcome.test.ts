@@ -1,11 +1,11 @@
 // A replay reports what it applied. Nothing applied drops the step from both stacks, some skipped finishes it with a notice,
 // and a full replay says nothing.
 import 'fake-indexeddb/auto'
-import { afterAll, afterEach, expect, mock, test } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { createRoot, flush } from 'solid-js'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { convexApi, convexClient } from '~/lib/convex'
-import * as realExec from '~/lib/undo/exec'
+import { useTimelineHistory } from '~/hooks/useTimelineHistory'
 import type { HistoryEntry } from '~/lib/undo/types'
 import { unusedHistoryActions } from '~/test-support/unused-history-actions'
 
@@ -24,15 +24,11 @@ const deletion = (projectId: string): HistoryEntry => ({
 let outcome: Outcome = { applied: true, skipped: [] }
 let replays = 0
 
-mock.module('~/lib/undo/exec', () => ({
-  ...realExec,
-  execUndo: async () => { replays += 1; return outcome },
-  execRedo: async () => { replays += 1; return outcome },
-}))
+const replay = async () => {
+  replays += 1
 
-const { useTimelineHistory } = await import('~/hooks/useTimelineHistory')
-
-afterAll(() => { mock.module('~/lib/undo/exec', () => realExec) })
+  return outcome
+}
 
 let teardown: Array<() => void> = []
 
@@ -61,6 +57,7 @@ const setup = () => {
       grantTrackWrite: noop,
       grantClipWrite: noop,
       persistLocalMix: noop,
+      replay: { undo: replay, redo: replay },
       notify: (title, message) => { dialogs.push([title, message]) },
       notice: (message) => { notices.push(message) },
       getActions: () => unusedHistoryActions,

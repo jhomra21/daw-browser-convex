@@ -314,6 +314,15 @@
     50% { opacity: 0; }
   }
 
+  @keyframes timeline-notice-fade {
+    0%, 80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  .timeline-notice {
+    animation: timeline-notice-fade linear forwards;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .insert-marker {
       animation: insert-marker-blink 1.2s step-end infinite;

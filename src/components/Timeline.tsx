@@ -136,6 +136,7 @@ import { createProjectControlClient } from "~/lib/project-control-client";
 import AppMessageDialog, {
   type AppMessageDialogState,
 } from "./timeline/app-message-dialog";
+import { createTimelineNotice, TimelineNotice } from "./timeline/TimelineNotice";
 import CloudBackupDialog from "./timeline/cloud-backup-dialog";
 import CloudMoveBanner from "./dashboard/cloud-move-banner";
 import DeleteTrackDialog from "./timeline/delete-track-dialog";
@@ -238,6 +239,8 @@ const Timeline: Component<TimelineProps> = (props) => {
   const notify = (title: string, message: string) => {
     setAppMessage({ title, message });
   };
+
+  const historyNotice = createTimelineNotice();
 
   let timelineViewportStartSec = () => 0;
   let setTimelineVisibleStart = (_startSec: number) => {};
@@ -575,6 +578,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     grantTrackWrite,
     grantClipWrite,
     notify,
+    notice: historyNotice.show,
     onMidiMappingsChanged: midiMapping.replayed,
     recordingTargetLock,
     persistLocalMix: (_projectId, trackId, patch) =>
@@ -2803,6 +2807,8 @@ const Timeline: Component<TimelineProps> = (props) => {
         onRestoreCloud={localProject.confirmRestoreCloudBackup}
         onDuplicateCloud={localProject.duplicateCloudBackup}
       />
+
+      <TimelineNotice message={historyNotice.message} />
 
       <AppMessageDialog
         state={appMessage()}

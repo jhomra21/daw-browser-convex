@@ -23,7 +23,7 @@ import { createPrivateRunDirectory, electronRendererTarget, writePrivateArtifact
 import { ownedV3CdpEndpoint } from "./v3-import-acceptance"
 import { command } from "./v3-import-workload"
 import { recordedAudioContentSchema, recordedAudioContentScript } from "./recorded-audio-content"
-import { assessSpoolCapture, assessSpoolCompletion, assessNativeSpoolAsset, assessSpoolNativeIntegrity, assessSpoolProductDialog, observeSavedSpoolClip, spoolObservationLimit, type SpoolProof, type SpoolReleaseEvidence } from "./native-spool-evidence"
+import { assessSpoolCapture, assessSpoolCompletion, assessNativeSpoolAsset, assessSpoolNativeIntegrity, assessSpoolProductDialog, spoolProductNoticeScript, observeSavedSpoolClip, spoolObservationLimit, type SpoolProof, type SpoolReleaseEvidence } from "./native-spool-evidence"
 import { assessSpoolDurability, createSpoolOrderCollector } from "./native-spool-ordering"
 import { createSpoolStatusObservation } from "./native-spool-status"
 import { installSpoolReleaseObserver } from "./native-spool-observer"
@@ -623,7 +623,7 @@ const main = async () => {
       if (!pluginProfileSource) throw new Error("Preflight mode requires the approved disposable plugin profile.")
 
       const productDialog = z.string().parse(nested(await browserCommand(session, ["eval",
-        "JSON.stringify(document.querySelector('[role=\"dialog\"]')?.textContent?.slice(0,256)??'')"])))
+        spoolProductNoticeScript])))
 
       if (assessSpoolProductDialog(productDialog).length) throw new Error("Product dialog appeared during plugin preflight.")
       result.dialog = productDialog
@@ -864,7 +864,7 @@ const main = async () => {
     if (!statusSummary.count || statusSummary.failed) throw new Error("Cumulative native status bounds/drop/spool gate failed.")
     result.import = nested(await browserCommand(session, ["eval", "JSON.stringify(window.__nativeSpoolImportEvidence)"]))
     result.releaseEvents = nested(await browserCommand(session, ["eval", "JSON.stringify(window.__nativeSpoolReleaseEvents)"]))
-    const productDialog = z.string().parse(nested(await browserCommand(session, ["eval", "JSON.stringify(document.querySelector('[role=\"dialog\"]')?.textContent?.slice(0,256)??'')"])))
+    const productDialog = z.string().parse(nested(await browserCommand(session, ["eval", spoolProductNoticeScript])))
     result.dialog = productDialog
     release.succeeded = true
 
@@ -990,7 +990,7 @@ const main = async () => {
         ...(incidentMalformed > 0 ? ["incident-collector-malformed"] : [])].join(",")}`)
 
     const finalDialog = z.string().parse(nested(await browserCommand(session, ["eval",
-      "JSON.stringify(document.querySelector('[role=\"dialog\"]')?.textContent?.slice(0,256)??'')"])))
+      spoolProductNoticeScript])))
 
     if (assessSpoolProductDialog(finalDialog).length) throw new Error("Product dialog appeared after reload.")
     result.dialog = finalDialog
@@ -1051,7 +1051,7 @@ const main = async () => {
       const statusSummary = await browserCommand(session, ["eval", "JSON.stringify(window.__nativeSpoolStatusSummary??null)"]).then(nested).catch(() => null)
 
       if (statusSummary !== null) result.nativeStatusSummary = statusSummary
-      const dialog = await browserCommand(session, ["eval", "JSON.stringify(document.querySelector('[role=\"dialog\"]')?.textContent?.slice(0,256)??'')"]).then(nested).catch(() => null)
+      const dialog = await browserCommand(session, ["eval", spoolProductNoticeScript]).then(nested).catch(() => null)
 
       if (dialog !== null && dialog !== "") result.dialog = dialog
     }

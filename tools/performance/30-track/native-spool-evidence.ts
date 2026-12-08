@@ -41,6 +41,9 @@ const nativeStatusFailures = (status: Omit<NativeHostRecordingStatus, "generatio
   !status.spool || status.spool.error !== 0 || status.spool.systemError !== 0 ? "native-spool-error" : null,
 ].filter((issue) => issue !== null)
 
+// Engine faults show in the non-blocking status line; the remaining modals (plug-in authorization, recording) are still dialogs.
+export const spoolProductNoticeScript = "JSON.stringify([...document.querySelectorAll('[role=\"dialog\"], [role=\"status\"]')].map((element) => element.textContent ?? '').join('').slice(0,256))"
+
 export const assessSpoolProductDialog = (text: string) => text.trim() ? ["product-failure-dialog"] : []
 
 export const assessSpoolNativeIntegrity = (samples: readonly {

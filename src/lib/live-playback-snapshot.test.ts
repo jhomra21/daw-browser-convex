@@ -83,20 +83,81 @@ test("compiles hydrated timeline tracks through existing mixer routing authority
   expect(result.snapshot.mixer.graph.master.volume).toBe(0.7)
 })
 
-test("rejects an invalid revision and unhydrated audio without creating a graph", () => {
+test("rejects an invalid revision, which no clip can repair", () => {
+  const result = compileLivePlaybackSnapshot({ ...input, revision: 0 })
+
+  expect(result).toEqual({ supported: false, reasons: ["Playback revision must be a positive safe integer."] })
+})
+
+const otherClip = { ...track.clips[0]!, id: "clip-b", sourceAssetKey: "asset-b" }
+
+test("an unhydrated audio clip is left out and reported while the other clips still compile", () => {
   const result = compileLivePlaybackSnapshot({
     ...input,
-    revision: 0,
-    tracks: [{ ...track, clips: [{ ...track.clips[0], buffer: null }] }],
+    tracks: [{ ...track, clips: [{ ...track.clips[0]!, buffer: null }, otherClip] }, returnTrack],
   })
 
-  expect(result).toEqual({
-    supported: false,
-    reasons: [
-      "Playback revision must be a positive safe integer.",
-      'Audio clip "clip-a" is not hydrated.',
-    ],
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.tracks[0]?.clips.map((clip) => clip.id)).toEqual(["clip-b"])
+  expect(result.snapshot.assets.map((asset) => asset.assetId)).toEqual(["asset-b"])
+  expect(result.snapshot.unplayable).toEqual([{ id: "clip-a", reason: "Its audio is not loaded." }])
+})
+
+test("an audio clip without a source asset is left out and reported", () => {
+  const result = compileLivePlaybackSnapshot({
+    ...input,
+    tracks: [{ ...track, clips: [{ ...track.clips[0]!, sourceAssetKey: undefined }, otherClip] }, returnTrack],
   })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.tracks[0]?.clips.map((clip) => clip.id)).toEqual(["clip-b"])
+  expect(result.snapshot.unplayable).toEqual([{ id: "clip-a", reason: "It has no audio file." }])
+})
+
+test("a clip id that appears twice plays once and the second row is dropped", () => {
+  const result = compileLivePlaybackSnapshot({
+    ...input,
+    tracks: [{ ...track, clips: [track.clips[0]!, track.clips[0]!] }, returnTrack],
+  })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.tracks[0]?.clips.map((clip) => clip.id)).toEqual(["clip-a"])
+})
+
+test("a track id that appears twice keeps its first row", () => {
+  const result = compileLivePlaybackSnapshot({ ...input, tracks: [track, track, returnTrack] })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.tracks.map((entry) => entry.id)).toEqual(["track-a", "return-a"])
+})
+
+test("an enabled loop with an empty range plays without the loop", () => {
+  const result = compileLivePlaybackSnapshot({
+    ...input,
+    transport: { ...input.transport, loopEnabled: true, loopStartSec: 2, loopEndSec: 2 },
+  })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.transport.loopEnabled).toBeFalse()
+})
+
+test("a playhead before zero plays from zero", () => {
+  const result = compileLivePlaybackSnapshot({ ...input, transport: { ...input.transport, playheadSec: -0.5 } })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.transport.playheadSec).toBe(0)
 })
 
 test("accepts an ordinary audio clip from persisted metadata without a buffer", () => {
@@ -125,23 +186,52 @@ test("accepts an ordinary audio clip from persisted metadata without a buffer", 
   }])
 })
 
-test("rejects persisted ordinary metadata that conflicts with an eager buffer", () => {
+test("the decoded buffer decides the length when the stored length disagrees", () => {
+  const result = compileLivePlaybackSnapshot({
+    ...input,
+    tracks: [{ ...track, clips: [{ ...track.clips[0]!, sourceDurationSec: 2, buffer }] }],
+  })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.assets).toEqual([{ assetId: "asset-a", buffer }])
+  expect(result.snapshot.unplayable).toBeUndefined()
+})
+
+test("two clips of one asset disagreeing on its stored length both play from the decoded buffer", () => {
   const result = compileLivePlaybackSnapshot({
     ...input,
     tracks: [{
       ...track,
-      clips: [{
-        ...track.clips[0]!,
-        sourceDurationSec: 2,
-        buffer,
-      }],
+      clips: [
+        { ...track.clips[0]!, buffer: null, sourceDurationSec: 2, sourceSampleRate: 48_000, sourceChannelCount: 2 },
+        { ...track.clips[0]!, id: "clip-c", sourceDurationSec: 1.5, buffer },
+      ],
     }],
   })
 
-  expect(result).toEqual({
-    supported: false,
-    reasons: ['Audio asset "asset-a" resolves inconsistently.'],
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.tracks[0]?.clips.map((clip) => clip.id)).toEqual(["clip-a", "clip-c"])
+  expect(result.snapshot.assets).toEqual([{ assetId: "asset-a", buffer }])
+})
+
+test("a clip whose stored sample rate belongs to another file is left out and reported", () => {
+  const result = compileLivePlaybackSnapshot({
+    ...input,
+    tracks: [{ ...track, clips: [{ ...track.clips[0]!, sourceSampleRate: 44_100, buffer }, otherClip] }, returnTrack],
   })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.tracks[0]?.clips.map((clip) => clip.id)).toEqual(["clip-b"])
+  expect(result.snapshot.unplayable).toEqual([{
+    id: "clip-a",
+    reason: "Its file is not the audio stored for it: the file is 48000 Hz and 2 channels, the project stored 44100 Hz and 2 channels.",
+  }])
 })
 
 test("registers hydrated sampler assets with live portable playback", () => {
@@ -559,7 +649,7 @@ test("clones hydrated instrument buffers without cloning AudioBuffer objects", (
   expect(drumSnapshotBuffers?.size).toBe(1)
 })
 
-test("rejects a configured sampler zone without its authoritative buffer", () => {
+test("a sampler zone without its buffer silences that instrument and the project still compiles", () => {
   const sample = {
     assetKey: "asset-missing-sampler",
     url: "/sampler.wav",
@@ -603,13 +693,14 @@ test("rejects a configured sampler zone without its authoritative buffer", () =>
     },
   })
 
-  expect(result).toEqual({
-    supported: false,
-    reasons: ['Sampler zone "sampler-zone" is missing its authoritative audio buffer.'],
-  })
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.mixer.fx.trackFx?.["track-a"]?.instrument).toBeUndefined()
+  expect(result.snapshot.unplayable).toEqual([{ id: "track-a", reason: 'Sampler zone "sampler-zone" is missing its audio.' }])
 })
 
-test("rejects a configured Drum Rack pad when its buffer cache is absent", () => {
+test("a Drum Rack pad without its buffer silences that instrument and the project still compiles", () => {
   const params = createDefaultDrumRackParams()
   const pad = params.pads[0]
 
@@ -643,13 +734,14 @@ test("rejects a configured Drum Rack pad when its buffer cache is absent", () =>
     },
   })
 
-  expect(result).toEqual({
-    supported: false,
-    reasons: [`Drum Rack pad "${pad.id}" is missing its authoritative audio buffer.`],
-  })
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.mixer.fx.trackFx?.["track-a"]?.instrument).toBeUndefined()
+  expect(result.snapshot.unplayable).toEqual([{ id: "track-a", reason: `Drum Rack pad "${pad.id}" is missing its audio.` }])
 })
 
-test("rejects a configured Granular zone without its authoritative buffer", () => {
+test("a Granular zone without its buffer silences that instrument and the project still compiles", () => {
   const sample = {
     assetKey: "asset-missing-granular",
     url: "/granular.wav",
@@ -693,10 +785,11 @@ test("rejects a configured Granular zone without its authoritative buffer", () =
     },
   })
 
-  expect(result).toEqual({
-    supported: false,
-    reasons: ['Granular zone "granular-zone" is missing its authoritative audio buffer.'],
-  })
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.snapshot.mixer.fx.trackFx?.["track-a"]?.instrument).toBeUndefined()
+  expect(result.snapshot.unplayable).toEqual([{ id: "track-a", reason: 'Granular zone "granular-zone" is missing its audio.' }])
 })
 
 test("the desired native graph keeps a sidechain route as an edge to the compressor it keys", () => {

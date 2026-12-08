@@ -1647,7 +1647,7 @@ test('waits for audio clip hydration before native paused preview and retries af
   }
 })
 
-test('reports unhydrated native audio when playback is explicitly requested', async () => {
+test('plays on when an explicit Play meets a native audio clip that is not loaded, and says nothing', async () => {
   const previousWindow = globalThis.window
   const unhydratedTracks = [audioTrack(null)]
   const fixture = createNativeHookBridge()
@@ -1682,9 +1682,9 @@ test('reports unhydrated native audio when playback is explicitly requested', as
       expect(faults).toEqual([])
 
       await playback.handlePlay(unhydratedTracks)
-      expect(fixture.calls).not.toContain("begin")
-      expect(faults).toEqual(['Audio clip "clip-audio" is not hydrated.'])
-      expect(playback.isPlaying()).toBeFalse()
+      expect(fixture.calls).toContain("begin")
+      expect(faults).toEqual([])
+      expect(playback.isPlaying()).toBeTrue()
       dispose()
     })
   } finally {

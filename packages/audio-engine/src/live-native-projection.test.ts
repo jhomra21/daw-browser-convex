@@ -1158,3 +1158,21 @@ test('a sidechain route reaches the native graph as an edge to the compressor it
     { fromNodeId: 'drums', toNodeId: 'pad', targetProcessorId: 'compressor-1' },
   ])
 })
+
+test('two clips of one file whose stored length disagrees with the decoded buffer both project with the buffer length', () => {
+  const stored = { ...clip, id: 'stored', buffer: undefined, sourceDurationSec: 2, sourceSampleRate: 48_000, sourceChannelCount: 1 }
+  const result = compile([track({ clips: [stored, clip] })])
+
+  if (!result.supported) throw new Error(result.reasons.join('\n'))
+  expect(result.assets.map((entry) => entry.asset.frameCount)).toEqual([buffer.length])
+  expect(result.unplayable).toBeUndefined()
+})
+
+test('a clip with neither a buffer nor stored metadata is reported and the other clips still project', () => {
+  const unloaded = { ...clip, id: 'unloaded', sourceAssetKey: 'unloaded', buffer: undefined }
+  const result = compile([track({ clips: [unloaded, clip] })])
+
+  if (!result.supported) throw new Error(result.reasons.join('\n'))
+  expect(result.events.map((event) => event.sourceNodeId)).toEqual(['track'])
+  expect(result.unplayable).toEqual([{ id: 'unloaded', reason: 'Its audio is not loaded.' }])
+})

@@ -852,9 +852,10 @@ test('rebuilds a paused portable session from its authoritative transport positi
   controller.dispose()
 })
 
-test('rejects unsupported prepared sources before creating or activating a worklet session', async () => {
+test('a clip whose audio file the engine was not given is reported and the session still starts', async () => {
   const calls: string[] = []
-  let createdSessions = 0
+  const faults: string[] = []
+  const unplayable: (readonly { id: string; reason: string }[])[] = []
 
   const unsupportedSource: RuntimeTrack = {
     id: 'audio',
@@ -882,20 +883,17 @@ test('rejects unsupported prepared sources before creating or activating a workl
       },
     }),
     getAudioContext: () => context,
-    backend: {
-      createPlaybackSession: async () => {
-        createdSessions += 1
-
-        return createSession(calls, async () => undefined)
-      },
-    },
+    backend: { createPlaybackSession: async () => createSession(calls, async () => undefined) },
     select: async () => selected,
+    reportFault: (message) => faults.push(message),
+    reportUnplayable: (items) => unplayable.push(items),
   })
 
-  expect(await controller.start(sourceCompilation.snapshot.transport)).toBe('unavailable')
-  expect(createdSessions).toBe(0)
-  expect(calls).toEqual([])
-  expect(controller.isActive()).toBeFalse()
+  expect(await controller.start(sourceCompilation.snapshot.transport)).toBe('started')
+  expect(faults).toEqual([])
+  expect(unplayable.at(-1)).toEqual([{ id: 'missing-source', reason: 'source asset is not registered.' }])
+  expect(controller.isActive()).toBeTrue()
+  controller.dispose()
 })
 
 test('a Play with no audio context says why once instead of doing nothing', async () => {
@@ -918,22 +916,10 @@ test('reports an explicit Play that joins a failing preview, even when the previ
   const sourceCompilation = compilation()
 
   const controller = createPortableBrowserPlaybackController({
-    compileSnapshot: async () => ({
-      ...sourceCompilation,
-      snapshot: {
-        ...sourceCompilation.snapshot,
-        tracks: [{
-          id: 'audio',
-          kind: 'audio',
-          name: 'Audio',
-          volume: 1,
-          clips: [{ id: 'missing-source', name: 'Missing source', color: '#fff', startSec: 0, duration: 1, sourceAssetKey: 'missing' }],
-        }],
-      },
-    }),
+    compileSnapshot: async () => sourceCompilation,
     getAudioContext: () => context,
     backend: { createPlaybackSession: async () => createSession([], async () => undefined) },
-    select: async () => selected,
+    select: async () => ({ selected: false, reason: 'The audio engine is not available.' }),
     reportFault: (message) => faults.push(message),
   })
 

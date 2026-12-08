@@ -31,3 +31,19 @@ test('a preparation aborted by its caller says it was cancelled, not that a clip
 
   expect(result).toMatchObject({ supported: false, cancelled: true })
 })
+
+test('a Stretch clip whose source cannot be read is reported by id and does not fail the clips beside it', async () => {
+  const result = await preparePortablePagedStretchAssets({
+    tracks: [{ clips: [stretchClip('clip-1'), stretchClip('clip-2')] }],
+    projectBpm: 120,
+    projectGeneration: 1,
+    repository: createPreparedStretchArtifactRepository({ sessionId: 'per-clip-test' }),
+    resolveSource: async (clip) => { throw new Error(`${clip.id} file is gone`) },
+  })
+
+  expect(result).toEqual({
+    supported: true,
+    assets: [],
+    unplayable: [{ id: 'clip-1', reason: 'clip-1 file is gone' }, { id: 'clip-2', reason: 'clip-2 file is gone' }],
+  })
+})

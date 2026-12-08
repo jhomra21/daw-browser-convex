@@ -31,6 +31,9 @@ std::optional<MeterBatch> AudioHost::DrainMeterBatch() {
     if (entry_index < batch.entry_count) {
       batch.entries[entry_index].left_rms = std::isfinite(event.left_rms) ? std::max(0.0F, event.left_rms) : 0.0F;
       batch.entries[entry_index].right_rms = std::isfinite(event.right_rms) ? std::max(0.0F, event.right_rms) : 0.0F;
+      // RMS shows the latest block; the peak is the batch maximum so a clipped block is not hidden by a quieter one drained with it.
+      batch.entries[entry_index].left_peak = std::max(batch.entries[entry_index].left_peak, event.left_peak);
+      batch.entries[entry_index].right_peak = std::max(batch.entries[entry_index].right_peak, event.right_peak);
     }
   }
   if (!has_context) return std::nullopt;

@@ -13768,8 +13768,8 @@ test("maps native graph meters and ignores stale revision or sequence batches", 
     compileSnapshot: async () => compileLivePlaybackSnapshot(input()),
   })
 
-  const trackBatches: Array<ReadonlyMap<string, { left: number; right: number }>> = []
-  const masterBatches: Array<{ left: number; right: number }> = []
+  const trackBatches: Array<ReadonlyMap<string, { left: number; right: number; clipped?: boolean }>> = []
+  const masterBatches: Array<{ left: number; right: number; clipped?: boolean }> = []
   const unsubscribeTrack = controller.subscribeTrackMeters((levels) => trackBatches.push(levels))
   const unsubscribeMaster = controller.subscribeMasterMeter((levels) => masterBatches.push(levels))
   await expect(controller.start(input().transport)).resolves.toBe("started")
@@ -13816,12 +13816,14 @@ test("native meter entries clip on the block's absolute sample peak, not on RMS"
   const unsubscribeTrack = controller.subscribeTrackMeters((levels) => trackBatches.push(levels))
   const unsubscribeMaster = controller.subscribeMasterMeter((levels) => masterBatches.push(levels))
   await expect(controller.start(input().transport)).resolves.toBe("started")
+
   const emit = (sequence: bigint, track: [number, number], master: [number, number]) => fixture.emitMeterBatch({
     graphRevision: 1, transportEpoch: 1, sequence, entries: [
       { nodeId: nativeGraphNodeId("track"), leftRms: 0.5, rightRms: 0.5, leftPeak: track[0], rightPeak: track[1] },
       { nodeId: nativeMasterNodeId, leftRms: 0.5, rightRms: 0.5, leftPeak: master[0], rightPeak: master[1] },
     ],
   })
+
   emit(1n, [0.99, 1.2], [1, 0.2])
   expect(trackBatches.at(-1)).toEqual(new Map([["track", { left: 0.5, right: 0.5, clipped: true }]]))
   expect(masterBatches.at(-1)).toEqual({ left: 0.5, right: 0.5, clipped: true })

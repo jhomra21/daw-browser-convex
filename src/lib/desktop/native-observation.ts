@@ -165,6 +165,7 @@ export const createNativeObservation = (host: NativeObservationHost) => {
       const next = {
         left: Math.min(1, Math.max(0, entry.leftRms)),
         right: Math.min(1, Math.max(0, entry.rightRms)),
+        clipped: Math.max(entry.leftPeak, entry.rightPeak) >= 1,
       }
 
       if (nodeId === "master") master = next

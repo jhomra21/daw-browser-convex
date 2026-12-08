@@ -176,19 +176,23 @@ export const decodeMeterBatch = (frame: Buffer): NativeHostMeterBatch | undefine
   if (payload.byteLength < 20) return undefined
   const entryCount = payload.readUInt32BE(16)
 
-  if (entryCount > maximumMeterEntries || payload.byteLength !== 20 + entryCount * 16) return undefined
+  if (entryCount > maximumMeterEntries || payload.byteLength !== 20 + entryCount * 24) return undefined
   const entries: NativeHostMeterBatch["entries"][number][] = []
 
   for (let index = 0; index < entryCount; index += 1) {
-    const offset = 20 + index * 16
+    const offset = 20 + index * 24
     const leftRms = payload.readFloatBE(offset + 8)
     const rightRms = payload.readFloatBE(offset + 12)
+    const leftPeak = payload.readFloatBE(offset + 16)
+    const rightPeak = payload.readFloatBE(offset + 20)
 
-    if (!Number.isFinite(leftRms) || !Number.isFinite(rightRms) || leftRms < 0 || rightRms < 0) return undefined
+    if (![leftRms, rightRms, leftPeak, rightPeak].every((value) => Number.isFinite(value) && value >= 0)) return undefined
     entries.push({
       nodeId: payload.readBigUInt64BE(offset),
       leftRms,
       rightRms,
+      leftPeak,
+      rightPeak,
     })
   }
 

@@ -1,5 +1,6 @@
 import { createRootRoute, Outlet, HeadContent } from '@tanstack/solid-router'
 import { Errored, Loading, lazy } from 'solid-js'
+import { productName } from '../../apps/desktop/product'
 
 const TanStackRouterDevtools = import.meta.env.DEV
   ? lazy(() => import('@tanstack/solid-router-devtools').then((mod) => ({ default: mod.TanStackRouterDevtools })))
@@ -32,7 +33,7 @@ export const Route = createRootRoute({
   errorComponent: (props) => <AppErrorFallback error={props.error} />,
   head: () => ({
     meta: [
-      { title: 'Browser DAW - Convex, Better-Auth, Solid, TanStack, MediaBunny' },
+      { title: productName },
     ],
     links: [
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml', sizes: 'any' },

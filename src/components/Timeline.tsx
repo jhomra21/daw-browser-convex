@@ -85,6 +85,7 @@ import { useTimelineProjectMix } from "~/hooks/useTimelineProjectMix";
 import { authClient } from "~/lib/auth-client";
 import { queryClient } from "~/lib/query-client";
 import { useDesktopApplicationMenu } from "~/hooks/useDesktopApplicationMenu";
+import { useDocumentTitle } from "~/hooks/useDocumentTitle";
 import { useTimelineProjectionState } from "~/hooks/useTimelineProjectionState";
 import { useTimelineSelectionState } from "~/hooks/useTimelineSelectionState";
 import { useTimelinePersistenceController } from "~/hooks/useTimelinePersistenceController";
@@ -355,6 +356,9 @@ const Timeline: Component<TimelineProps> = (props) => {
     () => projects().find((project) => project.projectId === projectId())?.mode,
   );
 
+  const currentProjectName = () => projects().find((project) => project.projectId === projectId())?.name;
+  useDocumentTitle(currentProjectName);
+
   const canCreateTrack = createMemo(() => {
     if (localProject.cloudMoveActive()) return false;
 
@@ -526,6 +530,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     getTimeSignature: timeSignature,
     getMasterVolume: () => masterVolume.volume(),
     getProjectId: projectId,
+    getProjectName: currentProjectName,
     getUserId: userId,
     getCloudRenderRows: () => {
       const data = fullView.data;

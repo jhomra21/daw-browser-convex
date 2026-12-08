@@ -99,6 +99,7 @@ type OpenDialogOptions = {
 }
 
 type SaveDialogOptions = {
+  defaultPath?: string
   filters: { name: string; extensions: string[] }[]
 }
 
@@ -860,12 +861,17 @@ export const createFileCapabilityManager = ({
       }
     },
 
-    async pickOutputFile(scope: FileCapabilityScope, format?: MixdownFormat): Promise<OutputPickerResult> {
+    async pickOutputFile(scope: FileCapabilityScope, format?: MixdownFormat, suggestedName?: string): Promise<OutputPickerResult> {
       const reservation = reserveCapacity(scope, 1)
 
       try {
         await pruneExpired()
-        const selection = await dialog.showSaveDialog({ filters: [format ? outputFilterForFormat(format) : audioDialogFilter] })
+
+        const selection = await dialog.showSaveDialog({
+          // A bare file name: the panel keeps its own folder, and the renderer cannot steer it to another path.
+          defaultPath: suggestedName === undefined ? undefined : path.basename(suggestedName),
+          filters: [format ? outputFilterForFormat(format) : audioDialogFilter],
+        })
 
         if (selection.canceled || selection.filePath === undefined) return { canceled: true }
 

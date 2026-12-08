@@ -300,6 +300,7 @@ export type DesktopAudioLifecycle = {
 }
 
 type DesktopBridge = {
+  appVersion?: string
   benchmarkSabRecording?: boolean
   /**
    * Present only when the app was launched with DAW_AE08_EXTERNAL_NATIVE_SESSION=1 (the acceptance runner owns the native
@@ -314,6 +315,7 @@ type DesktopBridge = {
   pickOutputFile(
     requestId: string,
     format: ExportAudioFormat,
+    suggestedName: string,
   ): Promise<{ canceled: true } | { canceled: false; file: { token: string; basename: string } }>
   pickOutputDirectory(
     requestId: string,

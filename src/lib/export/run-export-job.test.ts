@@ -767,6 +767,7 @@ test("a local mixdown proposes the project name and is listed in the project's e
     await deleteLocalProject(project.id)
   }
 })
+
 test("stem encoder failure and cancellation each remove their lazy spool once", async () => {
   const modes: readonly ("failure" | "cancel")[] = ["failure", "cancel"]
 

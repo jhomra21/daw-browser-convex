@@ -136,6 +136,7 @@ type DesktopRendererExportBridge = DesktopCapabilityBridge & {
   pickOutputFile: (
     requestId: string,
     format: ExportAudioFormat,
+    suggestedName: string,
   ) => Promise<{ canceled: true } | { canceled: false; file: { token: string; basename: string } }>
   pickOutputDirectory: (
     requestId: string,
@@ -203,7 +204,7 @@ export const createDesktopRendererExportOutputTargetFactory = (
       }
     }
 
-    const selected = await pickExportOutput(() => bridge.pickOutputFile(requestId, input.firstFormat))
+    const selected = await pickExportOutput(() => bridge.pickOutputFile(requestId, input.firstFormat, input.firstFileName))
 
     if (selected.canceled) {
       await bridge.releaseExportOutput(requestId)

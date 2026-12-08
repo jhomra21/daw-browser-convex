@@ -2,12 +2,13 @@ import { createFileRoute } from '@tanstack/solid-router'
 
 import EffectsSection from '~/components/devices/effects-section'
 import InstrumentsSection from '~/components/devices/instruments-section'
+import { productName } from '../../apps/desktop/product'
 
 export const Route = createFileRoute('/devices')({
   head: () => ({
     meta: [
-      { title: 'Devices | Browser DAW' },
-      { name: 'description', content: 'Every built-in effect and instrument in Browser DAW, with a short guide for each.' },
+      { title: `Devices | ${productName}` },
+      { name: 'description', content: `Every built-in effect and instrument in ${productName}, with a short guide for each.` },
     ],
   }),
   component: Devices,

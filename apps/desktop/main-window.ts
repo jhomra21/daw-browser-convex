@@ -51,7 +51,7 @@ export const createMainWindow = (options: {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: [`--daw-total-memory-bytes=${totalmem()}`],
+      additionalArguments: [`--daw-total-memory-bytes=${totalmem()}`, `--daw-app-version=${app.getVersion()}`],
       webSecurity: true,
     },
   })

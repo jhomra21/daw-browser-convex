@@ -353,7 +353,7 @@ test('the v2 host passes curved fade values and defaults to Wasm', async () => {
     epoch: 1,
     events: [event],
   })
-  expect(calls[0]?.slice(-5)).toEqual([0, 0.75, 0.25, -0.5, 0.8])
+  expect(calls[0]?.slice(-6)).toEqual([0, 0.75, 0.25, -0.5, 0.8, 1])
   expect(messages).toContainEqual(expect.objectContaining({ type: 'sources-scheduled', result: 'scheduled' }))
   calls.length = 0
   host.scheduleSources({
@@ -362,9 +362,9 @@ test('the v2 host passes curved fade values and defaults to Wasm', async () => {
     requestId: 2,
     revision: 1,
     epoch: 1,
-    events: [{ ...event, sequence: 2, fadeInCurve: undefined, fadeInCurvePosition: undefined, fadeOutCurve: undefined, fadeOutCurvePosition: undefined }],
+    events: [{ ...event, sequence: 2, playbackRate: 1.25, fadeInCurve: undefined, fadeInCurvePosition: undefined, fadeOutCurve: undefined, fadeOutCurvePosition: undefined }],
   })
-  expect(calls[0]?.slice(-5)).toEqual([0, 0, 0.5, 0, 0.5])
+  expect(calls[0]?.slice(-6)).toEqual([0, 0, 0.5, 0, 0.5, 1.25])
 })
 
 test('the v2 host enforces the 24-parameter contract in every parameter validation path', async () => {
@@ -2147,10 +2147,10 @@ test('W-E3-3 a note held across a transport epoch change decays through its rele
 const rampFrames = 4_096
 const rampAsset = new Float32Array(rampFrames).map((_, frame) => Math.fround(frame * 1e-4))
 
-const rampSource = (sequence: number, startFrame: number, stopFrame: number, gain = 1, sourceNodeId = 'track') => ({
+const rampSource = (sequence: number, startFrame: number, stopFrame: number, gain = 1, sourceNodeId = 'track', playbackRate?: number) => ({
   version: 1, epoch: 1, sequence, sourceNodeId, assetId: 'ramp', startFrame, stopFrame, sourceOffsetFrame: startFrame,
-  sourceFrameCount: stopFrame - startFrame, gain, fadeInStartFrame: startFrame, fadeInEndFrame: startFrame,
-  fadeOutStartFrame: stopFrame, fadeOutEndFrame: stopFrame,
+  sourceFrameCount: (stopFrame - startFrame) * (playbackRate ?? 1), gain, fadeInStartFrame: startFrame, fadeInEndFrame: startFrame,
+  fadeOutStartFrame: stopFrame, fadeOutEndFrame: stopFrame, ...(playbackRate === undefined ? {} : { playbackRate }),
 })
 
 const playRamp = async (trackIds: readonly string[] = ['track'], running = true, oldTable: readonly ReturnType<typeof rampSource>[] = [rampSource(1, 0, 512)]) => {
@@ -2179,10 +2179,10 @@ const publishWithSources = (
 }
 
 // A prepared (paged) source plays a range of a paged asset, as the controller ships a Stretch artifact.
-const pagedRampSource = (sequence: number, preparationId: number, startFrame: number, stopFrame: number) => ({
+const pagedRampSource = (sequence: number, preparationId: number, startFrame: number, stopFrame: number, playbackRate?: number) => ({
   version: 1, epoch: 1, sequence, preparationId, sourceNodeId: 'track', startFrame, stopFrame, sourceOffsetFrame: startFrame,
-  sourceFrameCount: stopFrame - startFrame, gain: 1, fadeInStartFrame: startFrame, fadeInEndFrame: startFrame,
-  fadeOutStartFrame: stopFrame, fadeOutEndFrame: stopFrame,
+  sourceFrameCount: (stopFrame - startFrame) * (playbackRate ?? 1), gain: 1, fadeInStartFrame: startFrame, fadeInEndFrame: startFrame,
+  fadeOutStartFrame: stopFrame, fadeOutEndFrame: stopFrame, ...(playbackRate === undefined ? {} : { playbackRate }),
 })
 
 // A framed publish is answered by the block that applies it.
@@ -2425,6 +2425,49 @@ test('W-C9-warp-7 a warped clip swapped to the new-tempo artifact at the seam cr
       return rampLevel(frame, 1 - entered + 2 * entered)
     }), duringTail, afterTail })
     .toEqual({ registered: ['registered', 'registered'], published: ['published'], crossfaded: true, duringTail: 'asset-in-use', afterTail: 'released' })
+})
+
+// A Re-Pitch source reads the asset at its playback rate on every path the portable core takes a source by: here twice the
+// speed over the ramp, so output frame n holds the asset's frame 2n and the source ends at its stop frame, not the asset's.
+const doubleSpeed = (frame: number) => rampLevel(2 * frame)
+
+test('Re-Pitch an ordinary source scheduled at twice the playback rate reads the asset at twice the speed', async () => {
+  const { host } = await playRamp(['track'], true, [rampSource(1, 0, 512, 1, 'track', 2)])
+  const rendered = renderBlocks(host, 5)
+  expect(matchesRamp(rendered, (frame) => frame < 512 ? doubleSpeed(frame) : 0)).toBe(true)
+  expect(rendered[511]).toBeGreaterThan(0.1)
+})
+
+test('Re-Pitch a source replaced at a framed publish at twice the playback rate reads the asset at twice the speed', async () => {
+  const { host, messages } = await playRamp(['track'], true, [])
+  const rendered = renderBlocks(host, 1)
+  publishWithSources(host, ['track'], [{ ...rampSource(1, 800, 1_700, 1, 'track', 2), sourceOffsetFrame: 0 }], 384)
+  rendered.push(...renderBlocks(host, 7))
+  expect({ published: sourcePublication(messages), played: matchesRamp(rendered, (frame) => frame < 800 ? 0 : doubleSpeed(frame - 800)), arrived: rendered[1_000] > 0.03 })
+    .toEqual({ published: ['published'], played: true, arrived: true })
+})
+
+test('Re-Pitch a paged source scheduled at twice the playback rate reads the pages at twice the speed', async () => {
+  const { host, messages } = await playRamp(['track'], true, [])
+  const pageFrames = 16_384
+  const plane = new Float32Array(pageFrames).map((_, frame) => Math.fround(frame * 1e-4))
+  host.handleMessage({ version: 2, type: 'register-paged-asset', requestId: 100, generation: 0, asset: { version: 1, assetId: 'paged-ramp', frameCount: pageFrames, sampleRateHz: 48_000, channelCount: 2 } })
+  host.handleMessage({ version: 2, type: 'write-asset-page', requestId: 101, generation: 0, assetId: 'paged-ramp', pageIndex: 0, validFrames: pageFrames, planes: [plane, plane] })
+  host.handleMessage({ version: 2, type: 'prepare-asset-range', requestId: 102, generation: 0, assetId: 'paged-ramp', sourceOffsetFrame: 0, sourceFrameCount: pageFrames, interpolationGuardFrames: 0 })
+  const prepared = messages.flatMap((message) => message.type === 'asset-range-prepared' && message.requestId === 102 && message.result === 'prepared' ? [message.preparationId] : [])[0]
+
+  if (prepared === undefined) throw new Error('the paged ramp was not prepared')
+  host.handleMessage({ version: 2, type: 'schedule-prepared-sources', requestId: 120, revision: 1, epoch: 1, events: [{ ...pagedRampSource(1, prepared, 0, 512, 2), sourceOffsetFrame: 0 }] })
+  expect(messages).toContainEqual(expect.objectContaining({ type: 'prepared-sources-scheduled', requestId: 120, result: 'scheduled' }))
+  expect(matchesRamp(renderBlocks(host, 5), (frame) => frame < 512 ? doubleSpeed(frame) : 0)).toBe(true)
+})
+
+test('Re-Pitch a source with a playback rate outside the core range is rejected', async () => {
+  for (const playbackRate of [0, -1, 0.05, 17, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const { host, messages } = await playRamp(['track'], true, [])
+    host.handleMessage({ version: 2, type: 'schedule-sources', requestId: 50, revision: 1, epoch: 1, events: [{ ...rampSource(1, 0, 512), playbackRate }] })
+    expect({ playbackRate, result: messages.flatMap((message) => message.type === 'sources-scheduled' && message.requestId === 50 ? [message.result] : []) }).toEqual({ playbackRate, result: ['rejected'] })
+  }
 })
 
 // AE-08 phase 8 step 9e: tracks added and deleted at a seam. A deleted track's node becomes a ghost the core fades over

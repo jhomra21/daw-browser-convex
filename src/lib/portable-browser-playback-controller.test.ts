@@ -2959,7 +2959,7 @@ type W8Loop = typeof noLoop
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
 const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; shortClipStartSec?: number; shortClipIntervalSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
-  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
+  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, repitch: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
   const publishes: B6f5Publish[] = []
@@ -2978,7 +2978,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
     const audio: RuntimeTrack[] = state.audioStartSec === undefined ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: [{
       id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: initial.audioSec ?? 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec),
-      ...(state.warped && { audioWarp: c9Stretch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
+      ...(state.warped && { audioWarp: c9Stretch }), ...(state.repitch && { audioWarp: c9Repitch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
       id: `short-${index}`, name: 'Short', color: '#fff', startSec: (initial.shortClipStartSec ?? 30.01) + index * (initial.shortClipIntervalSec ?? 0.05), duration: 0.04, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
     }))] }]
 
@@ -3477,6 +3477,22 @@ test('W-E5 a tempo edit that warps audio is adopted with the new sources and no 
     expect({ result, calls: f.calls.slice(before).filter((call) => call !== 'mark-active').map((call) => call.split(':')[0]), disposed: f.calls.includes('dispose'),
       shipped: f.publishes.at(-1)?.options?.sources !== undefined, noteOffs: f.noteEvents(f.installs.at(-1), 'note-off').map((event) => event.frame) })
       .toEqual({ result: 'adopted', calls: ['prepare-graph', 'install-schedule', 'publish-graph'], disposed: false, shipped: true, noteOffs: [32_000] })
+  } finally { f.controller.dispose() }
+})
+
+// Re-Pitch audio follows the tempo as Stretch does: the edit is adopted on the same session and the source plays at the new
+// tempo's ratio (90 / 120) over the same four beats, which are 4 s at 120 and 5.33 s at 90.
+test('W-E5 a tempo edit re-pitches audio: adopted on the same session with the source read at the new tempo ratio', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 4 })
+
+  try {
+    f.state.repitch = true
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.state.bpm = 90
+    const result: string = await f.adopt(f.noLoop)
+    const audio = (f.publishes.at(-1)?.options?.sources?.ordinary ?? []).filter((source) => source.assetId === 'asset-w8')
+    expect({ result, disposed: f.calls.includes('dispose'), audio: audio.map(({ startFrame, stopFrame, sourceOffsetFrame, sourceFrameCount, playbackRate }) => ({ startFrame, stopFrame, sourceOffsetFrame, sourceFrameCount, playbackRate })) })
+      .toEqual({ result: 'adopted', disposed: false, audio: [{ startFrame: 0, stopFrame: 192_000, sourceOffsetFrame: 0, sourceFrameCount: 144_000, playbackRate: 0.75 }] })
   } finally { f.controller.dispose() }
 })
 
@@ -4199,6 +4215,7 @@ type C9Warp = NonNullable<RuntimeTrack['clips'][number]['audioWarp']>
 type C9State = { volume: number; refusals: number; clip0Offset: number; clip1Start: number; clip1Present: boolean; clip1Asset: string; inUse: Set<string>; bpm: number; clip1Warp: C9Warp | undefined; clip1Duration: number }
 
 const c9Stretch: C9Warp = { enabled: true, mode: 'stretch', sourceBpm: 120 }
+const c9Repitch: C9Warp = { enabled: true, mode: 'repitch', sourceBpm: 120 }
 
 const c9Tracks = (state: C9State): RuntimeTrack[] => [
   { id: 'audio-0', kind: 'audio', name: 'Audio 0', volume: state.volume, clips: [{ id: 'clip-0', name: 'Clip 0', color: '#fff', startSec: 0, duration: 30, bufferOffsetSec: state.clip0Offset, sourceAssetKey: 'asset-a' }] },

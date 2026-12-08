@@ -47,7 +47,7 @@ test('one clip the engine cannot play is marked on the clip while the other clip
       Object.assign(outcome, {
         'the-plain-clip-plays': page.plain > 0.1,
         'the-clip-with-a-longer-stored-length-plays-from-the-decoded-file': page.longer > 0.1,
-        'the-clip-with-a-foreign-sample-rate-stays-silent': page.other < 0.02,
+        'the-three-channel-clip-stays-silent': page.other < 0.02,
         'the-silent-clip-is-marked-with-its-reason': page.badgeOnOther !== null && page.badgeOnOther.length > 0,
         'the-playing-clips-are-not-marked': !page.badgeOnPlain && !page.badgeOnLonger,
         'no-error-dialog-appears': page.dialogText === null,

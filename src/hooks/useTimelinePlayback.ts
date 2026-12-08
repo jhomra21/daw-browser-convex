@@ -240,6 +240,7 @@ export function useTimelinePlayback(
     resolveSource: nativeOptions?.resolveAudioSource,
     createPreparedStretchRepository: nativeOptions?.createPreparedStretchRepository,
     reportUnavailable: requiresNativeAudio,
+    reportUnplayable: nativeOptions?.reportUnplayable,
     observer: nativeObserver,
     instrumentBudget: nativeOptions?.instrumentBudget,
     onInstrumentPreparation: nativeOptions?.onInstrumentPreparation,
@@ -388,6 +389,7 @@ export function useTimelinePlayback(
     getAudioContext: () => audioEngine.getAudioContext?.() ?? null,
     getProjectGeneration: portableBrowserOptions?.projectGeneration,
     resolveSource: portableBrowserOptions?.resolveAudioSource,
+    reportUnplayable: portableBrowserOptions?.reportUnplayable,
     createPreparedStretchRepository: portableBrowserOptions?.createPreparedStretchRepository,
     onRefreshFault: async (message) => {
       portableBrowserOptions?.reportFault?.(message)

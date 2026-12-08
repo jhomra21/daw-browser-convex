@@ -87,6 +87,8 @@ type ClipComponentProps = {
   onRetryMedia: (clipId: string) => void;
   onReplaceMedia: (trackId: Track["id"], clipId: string) => void;
   onRemoveMissingMedia: (trackId: Track["id"], clipId: string) => void;
+  // Why the last playback left this clip out, when it did; shown quietly on the clip.
+  unplayableReason?: string;
   resolveAudioSource: AudioPcmSourceResolver;
   bpm: number;
   timeSignature: TimeSignature;
@@ -856,6 +858,16 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
             class="m-0.5 h-4 w-[calc(100%-4px)] min-w-32 border border-primary bg-timeline-surface px-1 text-xs leading-none text-foreground outline-none"
             onDone={(name) => void props.contextMenu.rename.finish({ kind: "clip", id: props.clip.id }, name)}
           />
+        </Show>
+        <Show when={props.unplayableReason !== undefined}>
+          <span
+            data-clip-unplayable="true"
+            title={props.unplayableReason}
+            class="absolute right-0 top-0 flex h-full select-none items-center px-1 text-[10px] leading-none opacity-70"
+            style={{ "background-color": appearance().header }}
+          >
+            Silent
+          </span>
         </Show>
       </div>
     </div>

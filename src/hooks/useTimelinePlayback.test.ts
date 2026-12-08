@@ -1658,7 +1658,7 @@ test('plays on when an explicit Play meets a native audio clip that is not loade
   })
 
   try {
-    await createRoot(async (dispose) => {
+    await withFakeRaf(() => createRoot(async (dispose) => {
       const playback = useTimelinePlayback(
         createFakeEngine().engine,
         { getTracks: () => unhydratedTracks },
@@ -1686,7 +1686,7 @@ test('plays on when an explicit Play meets a native audio clip that is not loade
       expect(faults).toEqual([])
       expect(playback.isPlaying()).toBeTrue()
       dispose()
-    })
+    }))
   } finally {
     Object.defineProperty(globalThis, "window", { configurable: true, value: previousWindow })
   }

@@ -5715,11 +5715,13 @@ describe("DV01 instrument truth", () => {
     const sentBoundary = compileLivePlaybackSnapshot({ ...base, renderState: { ...base.renderState,
       fx: { ...base.renderState.fx, trackFx: { instrument: { ...entry, instrument } } } } })
 
-    expect(sentBoundary.supported).toBe(false)
-
-    if (sentBoundary.supported) throw new Error("Expected stale buffer rejection")
+    if (!sentBoundary.supported) throw new Error(sentBoundary.reasons.join("; "))
+    // The instrument with the stale buffer is silenced and named; the session and the other instruments play on.
+    const unplayable = sentBoundary.snapshot.unplayable ?? []
+    expect(unplayable.map(item => item.id)).toEqual(["instrument"])
+    expect(sentBoundary.snapshot.mixer.fx.trackFx?.instrument?.instrument).toBeUndefined()
     expect(desired.instruments.has("instrument")).toBe(false)
-    expect(desired.instrumentReasons).toEqual(sentBoundary.reasons.map(reason => `instrument: ${reason}`))
+    expect(desired.instrumentReasons).toEqual(unplayable.map(item => `${item.id}: ${item.reason}`))
     expect(desired.instruments.get("other")).toEqual(compileDesiredNativeProcessorState(snapshot, 48000, 20).instruments.get("other"))
     expect(desired.instruments.get("other")?.kind).toBe("sampled")
   })
@@ -8632,9 +8634,10 @@ test("fails closed before opening a native transaction when bounded storage is u
   }
 })
 
-test("does not begin a native transaction when Stretch preparation fails", async () => {
+test("a clip whose Stretch audio cannot be projected is left out and named while the native session starts", async () => {
   const fixture = createBridge()
   const faults: string[] = []
+  const unplayable: string[] = []
 
   const stretchTrack: RuntimeTrack = {
     ...sourceTrack(),
@@ -8660,19 +8663,15 @@ test("does not begin a native transaction when Stretch preparation fails", async
       throw new Error("buffer creation unavailable")
     },
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
-    compileSnapshot: async () => ({
-      supported: true as const,
-      snapshot: {
-        ...compiled.snapshot,
-        nativeExternalAttachmentPlan: nativeAttachmentPlan,
-        requiresNativePlayback: true,
-      },
-    }),
+    reportUnavailable: true,
+    reportUnplayable: (items) => unplayable.push(...items.map((item) => `${item.id}: ${item.reason}`)),
+    compileSnapshot: async () => ({ supported: true as const, snapshot: compiled.snapshot }),
   })
 
-  expect(await controller.start(compiled.snapshot.transport)).toBe("blocked")
-  expect(fixture.calls).toEqual([])
-  expect(faults[0]).toContain("only mono and stereo assets are supported")
+  const started = await controller.start(compiled.snapshot.transport)
+  expect(faults).toEqual([])
+  expect(started).toBe("started")
+  expect(unplayable.join(" ")).toContain("only mono and stereo assets are supported")
 })
 
 test("rejects the native asset past the installed capacity after final projection", async () => {

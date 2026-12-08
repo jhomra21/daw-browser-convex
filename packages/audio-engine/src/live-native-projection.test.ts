@@ -311,12 +311,13 @@ test('keeps disabled Stretch warp on the raw source path', () => {
   expect(result.events[0]?.assetId).toBe('portable-export:source')
 })
 
-test('rejects unsupported MIDI source events without producing a partial session', () => {
+test('leaves an unsupported MIDI source event out and names it while the session projects', () => {
   const midiClip = { ...clip, id: 'midi', midi: { wave: 'sine' as const, notes: [] } }
   const result = compile([track({ clips: [midiClip] })])
   expect(result).toMatchObject({
-    supported: false,
-    reasons: ['midi: MIDI clips are not supported.'],
+    supported: true,
+    events: [],
+    unplayable: [{ id: 'midi', reason: 'MIDI clips are not supported.' }],
   })
 })
 

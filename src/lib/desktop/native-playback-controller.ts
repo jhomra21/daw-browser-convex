@@ -1,4 +1,5 @@
 import { compileLiveNativeProjection, resolveMixerTiming } from "@daw-browser/audio-engine/live-native-projection"
+import { unplayableOf, type UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
 import { arrangementFrameForLoop, effectiveLoopForStart, loopFramesForTransport } from "@daw-browser/audio-engine/loop-frame-schedule"
 import { NativePlaybackAbortError } from "./native-playback-abort"
 import type { PlaybackAcceptanceObserver } from "./acceptance-observer"
@@ -259,6 +260,8 @@ export const createNativePlaybackController = (input: {
   instrumentBudget?: SampledInstrumentRegionBudget
   onInstrumentPreparation?: (trackIds: readonly string[], status: NativeInstrumentPreparation) => void
   reportUnavailable?: boolean
+  // The clips left out of the playback that just prepared (empty when none), with the reason for each.
+  reportUnplayable?: (items: readonly UnplayableItem[]) => void
   importRecordingSpool?: typeof importNativeRecordingSpool
   createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
   createStretchCache?: (options: AudioStretchCacheOptions) => ReturnType<typeof createAudioStretchCache>
@@ -1688,6 +1691,7 @@ export const createNativePlaybackController = (input: {
       })
 
       if (!projection.supported) return unavailable(projection.reasons.join(" "))
+      input.reportUnplayable?.(unplayableOf(snapshot.unplayable, projection.unplayable))
       const instrumentRegionSources = projection.instrumentRegionSources ?? []
 
       const preparedStretchAssetsById = new Map(
@@ -3074,6 +3078,7 @@ export const createNativePlaybackController = (input: {
       })
 
       if (!projection.supported) throw new Error(projection.reasons.join(" "))
+      input.reportUnplayable?.(unplayableOf(snapshot.unplayable, projection.unplayable))
 
       // A cold session has the same fixed asset table, so rebuilding cannot help.
       if (projection.assets.length > nativeAudioHostMaximumInstalledAssets)

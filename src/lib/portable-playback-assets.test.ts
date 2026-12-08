@@ -30,6 +30,7 @@ const compiled = compileLivePlaybackSnapshot({
 })
 
 if (!compiled.supported) throw new Error('Expected the fixture snapshot to compile.')
+
 const snapshot = compiled.snapshot
 
 const descriptorOf = (frameCount: number, sampleRate = 48_000) => createAudioPcmSourceDescriptor({

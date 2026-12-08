@@ -43,15 +43,11 @@ const prepareStretch = (snapshot: LivePlaybackSnapshot, projectGeneration: numbe
   })
 
 const prepareCandidateStretch = async (snapshot: LivePlaybackSnapshot, projectGeneration: number) => {
-    if (!hasStretchClips(snapshot)) return []
+    if (!hasStretchClips(snapshot)) return { assets: [], unplayable: [] }
     const preparation = await prepareStretch(snapshot, projectGeneration)
 
     // A preparation a newer edit invalidated has no assets and is no failure: the adoption that carries that edit follows.
-    if (!preparation.supported && preparation.cancelled) return undefined
-
-    if (!preparation.supported) throw new Error(preparation.message)
-
-    return preparation.assets
+    return preparation.supported ? preparation : undefined
   }
 
 const disposeAdoptionCache = async (session: PortableSession | undefined) => {

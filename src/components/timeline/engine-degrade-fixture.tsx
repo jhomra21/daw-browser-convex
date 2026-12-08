@@ -1,7 +1,7 @@
 // Page side of the engine-degrade E2E (driver: engine-degrade.browser.test.ts). The real Timeline plays a local project of
 // three audio clips through the portable worklet and WASM core: one plain, one whose stored length is longer than the file
-// that decodes, and one whose stored sample rate belongs to another file. The first two play; the third stays silent and is
-// marked on the clip. A pass-through tap on the context's output measures what is rendered, per 128-frame block.
+// that decodes, and one three-channel file, which the engine does not play. The first two play; the third stays silent and
+// is marked on the clip. A pass-through tap on the context's output measures what is rendered, per 128-frame block.
 import '~/index.css'
 import { render } from '@solidjs/web'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/solid-router'
@@ -31,17 +31,19 @@ const eventually = async (check: () => boolean) => {
 const sampleRate = 48_000
 const clipSec = 1
 
-const sineWav = (frequency: number) => {
+const sineWav = (frequency: number, channels = 1) => {
   const frames = sampleRate * clipSec
-  const bytes = new DataView(new ArrayBuffer(44 + frames * 2))
+  const bytes = new DataView(new ArrayBuffer(44 + frames * channels * 2))
   const text = (offset: number, value: string) => [...value].forEach((character, index) => bytes.setUint8(offset + index, character.charCodeAt(0)))
 
-  text(0, 'RIFF'); bytes.setUint32(4, 36 + frames * 2, true); text(8, 'WAVEfmt ')
-  bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true)
-  bytes.setUint32(24, sampleRate, true); bytes.setUint32(28, sampleRate * 2, true); bytes.setUint16(32, 2, true); bytes.setUint16(34, 16, true)
-  text(36, 'data'); bytes.setUint32(40, frames * 2, true)
+  text(0, 'RIFF'); bytes.setUint32(4, 36 + frames * channels * 2, true); text(8, 'WAVEfmt ')
+  bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, channels, true)
+  bytes.setUint32(24, sampleRate, true); bytes.setUint32(28, sampleRate * channels * 2, true); bytes.setUint16(32, channels * 2, true); bytes.setUint16(34, 16, true)
+  text(36, 'data'); bytes.setUint32(40, frames * channels * 2, true)
 
-  for (let index = 0; index < frames; index += 1) bytes.setInt16(44 + index * 2, Math.round(0.3 * 32767 * Math.sin(2 * Math.PI * frequency * index / sampleRate)), true)
+  for (let index = 0; index < frames * channels; index += 1) {
+    bytes.setInt16(44 + index * 2, Math.round(0.3 * 32767 * Math.sin(2 * Math.PI * frequency * Math.floor(index / channels) / sampleRate)), true)
+  }
 
   return new File([bytes.buffer], `sine-${frequency}.wav`, { type: 'audio/wav' })
 }
@@ -88,7 +90,7 @@ const installTap = async (context: AudioContext) => {
 
     if (!first) return 0
 
-    return Math.max(0, ...blocks.filter((block) => block.time - first.time >= fromSec && block.time - first.time < toSec).map((block) => block.peak))
+    return Math.max(0, ...blocks.flatMap((block) => block.time - first.time >= fromSec && block.time - first.time < toSec ? [block.peak] : []))
   }
 }
 
@@ -108,8 +110,8 @@ export const runEngineDegradeFixture = async () => {
   const plain = await createLocalAsset({ projectId, file: sineWav(220), metadata: stored })
   // The file decodes to one second; the asset row says three.
   const longer = await createLocalAsset({ projectId, file: sineWav(440), metadata: { ...stored, durationSec: 3 } })
-  // The file is 48 kHz; the asset row says 44.1 kHz, so it is not the file the project stored.
-  const other = await createLocalAsset({ projectId, file: sineWav(660), metadata: { ...stored, sampleRate: 44_100 } })
+  // A three-channel file decodes and is stored as it is, and the engine plays only mono and stereo.
+  const other = await createLocalAsset({ projectId, file: sineWav(660, 3), metadata: { ...stored, channelCount: 3 } })
 
   for (const [id, asset, startSec] of [['plain', plain, 0], ['longer', longer, 1.5], ['other', other, 3]] as const) {
     await repository.createClip({ id, trackId: audio.id, startSec, duration: clipSec, sourceKind: 'upload', sourceAssetKey: asset.id })

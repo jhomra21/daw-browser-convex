@@ -6,6 +6,7 @@ import {
   portableWasmPagedSlotCount,
 } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { effectiveLoopForStart } from "@daw-browser/audio-engine/loop-frame-schedule"
+import { unplayableOf, type UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
 import type { LivePlaybackCompileContext, LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import { fitScheduleWindow, isPagedStretchAsset, resolveOrdinaryDescriptors, preparedSession } from "~/lib/portable-playback-assets"
 import type { PortablePreparedStretch } from "~/lib/portable-playback-assets"
@@ -55,6 +56,7 @@ const prepareRuntime = async (
     let session: PortableSession | undefined
     let unsubscribeSessionFault: (() => void) | undefined
     let preparedStretchAssets: readonly PortablePreparedStretch[] = []
+    let stretchUnplayable: readonly UnplayableItem[] = []
     let runtimePreparations: readonly PortablePagedPreparation[] = []
     const sessionFault: PortableSessionFault = {}
     let transferredStretchOwnership = false
@@ -74,19 +76,16 @@ const prepareRuntime = async (
       if (hasStretchClips(compilation.snapshot)) {
         const preparation = await prepareStretch(compilation.snapshot, projectGeneration, preparationAbortController.signal)
 
-        if (!preparation.supported) {
-          // Stretch preparation reports an abort as a message; a superseded start is a cancellation, not a fault.
-          if (!cancelled()) input.reportFault?.(preparation.message)
-
-          return undefined
-        }
+        // Only a superseded start is unsupported: a Stretch clip that cannot be prepared is left out and reported.
+        if (!preparation.supported) return undefined
 
         preparedStretchAssets = preparation.assets
+        stretchUnplayable = preparation.unplayable
       }
 
       if (cancelled()) return undefined
 
-      const ordinaryDescriptors = await resolveOrdinaryDescriptors(
+      const { descriptors: ordinaryDescriptors, unplayable: descriptorUnplayable } = await resolveOrdinaryDescriptors(
         compilation.snapshot,
         input.resolveSource,
         preparationAbortController.signal,
@@ -111,6 +110,8 @@ const prepareRuntime = async (
 
         return undefined
       }
+
+      input.reportUnplayable?.(unplayableOf(compilation.snapshot.unplayable, stretchUnplayable, descriptorUnplayable, prepared.unplayable))
 
       const selection = await select(prepared.qualification)
 

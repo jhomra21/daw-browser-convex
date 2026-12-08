@@ -350,3 +350,19 @@ test('rejects restoring a group with a Return child without writing any tracks',
 
   expect(await repository.loadSnapshot()).toEqual(before)
 })
+
+test('track creations that ask for the same index never share a default name', async () => {
+  const repository = createLocalTimelineRepository(`project:default-names-${crypto.randomUUID()}`)
+  const rows = await Promise.all(Array.from({ length: 5 }, () => repository.createTrack({ index: 0 })))
+
+  expect(rows.map((row) => row.name).sort()).toEqual(['Track 1', 'Track 2', 'Track 3', 'Track 4', 'Track 5'])
+})
+
+test('a new group gets a group name, not the name of a track', async () => {
+  const repository = createLocalTimelineRepository(`project:group-names-${crypto.randomUUID()}`)
+  await Promise.all([repository.createTrack({}), repository.createTrack({}), repository.createTrack({})])
+  const [first, second] = [await repository.createTrack({ channelRole: 'group' }), await repository.createTrack({ channelRole: 'group' })]
+
+  expect([first.name, second.name]).toEqual(['Group', 'Group 2'])
+  expect((await repository.createTrack({ name: 'Keys' })).name).toBe('Keys')
+})

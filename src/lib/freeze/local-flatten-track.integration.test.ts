@@ -164,6 +164,8 @@ test('replaces clips with the frozen playback clips and removes every device, ke
   // The freeze file is an ordinary clip source now.
   const db = await openLocalProjectDb(seeded.projectId)
   expect((await db.get('assets', seeded.asset.id))?.sourceKind).toBe('recording')
+  // It is listed with the project's samples now, so it carries a readable name instead of the render's file name.
+  expect((await db.get('assets', seeded.asset.id))?.name).toBe('Keys (Flattened).wav')
   expect(flattened?.clips.every((clip) => clip.sourceKind === 'recording')).toBe(true)
   // The processor's state file stays: undo needs it.
   expect((await db.getAll('externalPluginArtifacts')).length).toBe(1)

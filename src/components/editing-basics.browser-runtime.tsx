@@ -1,6 +1,7 @@
 import { render } from '@solidjs/web'
 import { createSignal, flush } from 'solid-js'
 import Knob from '~/components/ui/knob'
+import MidiClipEditor from '~/components/midi/MidiClipEditor'
 import { Menubar, MenubarMenu } from '~/components/ui/menubar'
 import TempoField from '~/components/timeline/TempoField'
 import { NativeMenuTrigger } from '~/components/timeline/toolbar-context'
@@ -38,12 +39,20 @@ const Fixture = () => {
       </Menubar>
       <TempoField tempo={{ ...tempo, bpm: bpm() }} />
       <Knob ariaLabel="Cutoff" value={cutoff()} min={20} max={20000} step={1} logarithmic valueLabel={formatDeviceFrequency(cutoff(), 1)} onValueChange={setCutoff} />
+      <div id="midi-editor" style={{ height: '400px', width: '600px' }}>
+        <MidiClipEditor
+          clipId="clip-1" clipName="Clip" bpm={120} gridDenominator={4} clipDurationSec={4} canWrite={false}
+          midi={{ wave: 'sine', gain: 0.8, notes: [72, 76].map((pitch, index) => ({ id: String(index), beat: index, length: 1, pitch, velocity: 0.9, channel: 1 })) }}
+          midiKeyboard={{ isActive: () => false }}
+        />
+      </div>
       <Knob ariaLabel="Gain" value={gain()} min={-60} max={6} step={0.1} valueLabel={formatDeviceDb(gain(), 1)} onValueChange={setGain} />
     </>
   )
 }
 
 render(Fixture, host)
+
 flush()
 
 Object.defineProperty(window, '__browserFixtureReady', { value: true })

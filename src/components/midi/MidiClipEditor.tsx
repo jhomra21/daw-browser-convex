@@ -85,6 +85,7 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
   let dragNote: DragState | null = null
   let projectedNotes: MidiEditorNote[] = []
   let root: HTMLDivElement | undefined
+  let scroller: HTMLDivElement | undefined
 
   const stopEditorEvent = (event: Event) => {
     event.stopPropagation()
@@ -134,6 +135,10 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
   )
   createEffect(clipId, () => {
     setSelectedNoteIds([])
+  })
+  // A clip opens on its notes, not the empty top of the 97-key range.
+  createEffect(clipId, () => {
+    if (scroller) scroller.scrollTop = untrack(grid).initialScrollTop(untrack(projectedMidi)?.notes ?? [], scroller.clientHeight)
   })
   createEffect(notes, (currentNotes) => {
     const currentIds = new Set(currentNotes.map((note) => note.id))
@@ -693,7 +698,7 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
 
   const renderBody = () => (
     <div class="relative w-full flex-1 min-h-0">
-      <div class="absolute inset-0 grid overflow-y-auto" style={{ 'grid-template-columns': '44px 1fr' }}>
+      <div ref={(el) => (scroller = el)} class="absolute inset-0 grid overflow-y-auto" style={{ 'grid-template-columns': '44px 1fr' }}>
         {renderPianoGutter()}
         <div class="relative bg-app-surface" ref={(el) => (gridRef = el)} onPointerDown={onGridPointerDown}>
           {renderGridCells()}

@@ -74,6 +74,21 @@ test('a knob shows what is typed and reads k, decimals, minus and units', async 
   })
 }, 120_000)
 
+test('the MIDI editor opens scrolled to the clip notes', async () => {
+  const results = await runBrowserFixture(runtime, {
+    styled: true,
+    interact: async (browser) => {
+      // Notes at pitch 72 and 76 centre on pitch 74: row 34 of 20 px, in a 400 px viewport.
+      await browser('eval', `window.__browserFixtureResults = (() => {
+        const scroller = [...document.querySelectorAll('#midi-editor div')].find((element) => element.scrollHeight > element.clientHeight && getComputedStyle(element).overflowY === 'auto')
+        return { 'notes-are-centred': Math.abs(scroller.scrollTop - (34 * 20 + 10 - scroller.clientHeight / 2)) < 1 }
+      })()`)
+    },
+  })
+
+  expect(results).toEqual({ 'notes-are-centred': true })
+}, 120_000)
+
 test('menu bar triggers show a focus ring for keyboard focus', async () => {
   const results = await runBrowserFixture(runtime, {
     styled: true,

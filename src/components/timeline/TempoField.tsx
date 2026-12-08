@@ -22,7 +22,12 @@ export default function TempoField(props: { tempo: TempoFieldController }) {
         class="w-auto appearance-none border border-border bg-timeline-surface px-2 py-1 text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
         inputmode="numeric"
         pattern="[0-9]*"
-        onFocus={() => props.tempo.setTempoEditing(true)}
+        onFocus={(event) => {
+          props.tempo.setTempoEditing(true);
+          event.currentTarget.select();
+        }}
+        // The click's default action places the caret after focus selected the text.
+        onClick={(event) => event.currentTarget.select()}
         onBlur={() => {
           if (props.tempo.tempoEditing()) {
             props.tempo.commitTempo();
@@ -39,6 +44,9 @@ export default function TempoField(props: { tempo: TempoFieldController }) {
             props.tempo.commitTempo();
             props.tempo.setTempoEditing(false);
             event.currentTarget.blur();
+          } else if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "a") {
+            event.preventDefault();
+            event.currentTarget.select();
           } else if (event.key === "Escape") {
             event.preventDefault();
             props.tempo.setTempoDraft(String(props.tempo.bpm));

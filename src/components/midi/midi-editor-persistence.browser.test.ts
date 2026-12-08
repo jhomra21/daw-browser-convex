@@ -162,6 +162,8 @@ window.midiFixture = {
   gridPoint: (column, row) => {
     const grid = document.querySelector('.absolute.inset-0.grid > .relative')
     if (!(grid instanceof HTMLElement)) throw new Error('MIDI note grid was not mounted.')
+    // The editor opens centred on the clip's notes; these rows are counted from the top of the grid.
+    grid.parentElement.scrollTop = 0
     const rect = grid.getBoundingClientRect()
     return {
       x: rect.left + rect.width * (column + 0.5) / 8,

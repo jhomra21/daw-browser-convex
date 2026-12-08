@@ -770,6 +770,9 @@ export function useTimelinePlayback(
           return
         }
 
+        // A start a newer intent took over is no failure and falls back to nothing.
+        if (nativeStart === 'cancelled') return
+
         if (requiresNativeAudio) {
           if (lastNativeFault) return
           reportNativeStopped(
@@ -891,7 +894,7 @@ export function useTimelinePlayback(
 
         playAttemptPhase = undefined
 
-        if (nativeStart === 'blocked') return
+        if (nativeStart === 'blocked' || nativeStart === 'cancelled') return
       }
 
       if (!isCurrentPlayAttempt(token)) return

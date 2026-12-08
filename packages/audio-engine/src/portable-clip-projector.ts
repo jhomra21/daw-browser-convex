@@ -214,7 +214,8 @@ const projectClip = (
   const startFrame = frameAt(map.timelineStartSec, input.sampleRateHz)
   const stopFrame = frameAt(map.timelineEndSec, input.sampleRateHz)
 
-  if (sourceFrameCount < 1 || stopFrame <= startFrame) return { reason: `${clip.id}: resolves to an empty sample range.` }
+  // A clip that reaches the window by less than a frame has nothing to play there.
+  if (sourceFrameCount < 1 || stopFrame <= startFrame) return { skipped: true }
 
   return {
     event: {

@@ -46,6 +46,9 @@ const prepareCandidateStretch = async (snapshot: LivePlaybackSnapshot, projectGe
     if (!hasStretchClips(snapshot)) return []
     const preparation = await prepareStretch(snapshot, projectGeneration)
 
+    // A preparation a newer edit invalidated has no assets and is no failure: the adoption that carries that edit follows.
+    if (!preparation.supported && preparation.cancelled) return undefined
+
     if (!preparation.supported) throw new Error(preparation.message)
 
     return preparation.assets

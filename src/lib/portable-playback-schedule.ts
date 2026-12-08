@@ -368,7 +368,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       // seam is chosen after this, so a slow preparation spends none of its lead.
       owned.stretch ??= await prepareCandidateStretch(next, projectGeneration)
 
-      if (!current()) return "unavailable"
+      if (!owned.stretch || !current()) return "unavailable"
 
       // The candidate's assets: the Stretch artifacts it prepared, and the session's own with what the edit added.
       const resources = {

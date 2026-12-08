@@ -198,7 +198,8 @@ type NativePlaybackBridge = Pick<
   }
 }
 
-type NativeStartResult = "started" | "unavailable" | "blocked"
+// "cancelled": a newer intent took the start over. It is no failure, so nothing is reported for it.
+type NativeStartResult = "started" | "unavailable" | "blocked" | "cancelled"
 
 type NativePublicationResult =
   | { handled: true }
@@ -1560,9 +1561,7 @@ export const createNativePlaybackController = (input: {
     try {
       const snapshotResult = await input.compileSnapshot(transport, compileContext)
 
-      // A cancelled start of a project that requires native playback stays blocked, as one cancelled later in the
-      // transaction is, so the caller never falls back to a backend that cannot play the project.
-      if (cancelled()) return snapshotResult.supported && snapshotResult.snapshot.requiresNativePlayback === true ? "blocked" : "unavailable"
+      if (cancelled()) return "cancelled"
 
       if (!snapshotResult.supported) {
         const message = snapshotResult.reasons.join(" ") || "The project cannot be compiled for native playback."
@@ -1595,19 +1594,20 @@ export const createNativePlaybackController = (input: {
 
       if (supportError) return unavailable(supportError)
       const outputDeviceId = input.getOutputDeviceId?.() || undefined
-      const deviceReply = await bridge.resolveOutputDevice(outputDeviceId)
+      const savedReply = await bridge.resolveOutputDevice(outputDeviceId)
 
-      if (cancelled()) return "unavailable"
+      // A saved device that is unplugged plays on the default one for this start; the saved choice stays as it is.
+      const deviceReply = outputDeviceId && savedReply.ok && !savedReply.device?.available
+        ? await bridge.resolveOutputDevice(undefined)
+        : savedReply
+
+      if (cancelled()) return "cancelled"
 
       if (!deviceReply.ok && indicatesNativeHostConnectionLoss(deviceReply.error)) {
         hostLoss.markLost(deviceReply.error)
       }
 
-      if (!deviceReply.ok || !deviceReply.device?.available) return unavailable(
-        outputDeviceId && deviceReply.ok
-          ? "Saved output (unavailable)"
-          : "No native audio output device is available for the active VST3 effect.",
-      )
+      if (!deviceReply.ok || !deviceReply.device?.available) return unavailable("No native audio output device is available.")
       const runtimeMaximumFrames = Math.min(deviceReply.device.maximumFramesPerBlock, maxVst3WorkerFrames)
       sampleRate = deviceReply.device.nominalSampleRateHz
       maximumFramesPerBlock = runtimeMaximumFrames
@@ -1652,13 +1652,15 @@ export const createNativePlaybackController = (input: {
           })
 
           if (!preparation.supported) {
+            if (preparationAbortController.signal.aborted || cancelled()) return "cancelled"
+
             return unavailable(preparation.diagnostics.map((diagnostic) => diagnostic.message).join(" "))
           }
 
           if (cancelled()) {
             await preparation.dispose()
 
-            return "unavailable"
+            return "cancelled"
           }
 
           preparedStretchAssets = preparation.assets
@@ -2097,7 +2099,7 @@ export const createNativePlaybackController = (input: {
       }
       else if (!wasCancelled && !hostLost) await disposeNativeSession(undefined, "native-start-failure")
       else if (!wasCancelled && hostLost) invalidateNativeOwnership(true, true)
-      const result = requiresNative ? "blocked" : "unavailable"
+      const result = wasCancelled ? "cancelled" : requiresNative ? "blocked" : "unavailable"
       console.error("[native-vst3] native start failed", {
         result,
         stage: startStage,

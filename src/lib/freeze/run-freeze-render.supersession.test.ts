@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto"
 import { expect, test } from "bun:test"
 import { createExportQueue } from "~/lib/export/export-queue"
-import { createTimelineExportService, ExportSupersededError } from "~/lib/export/timeline-export-service"
+import { ExportSupersededError } from "~/lib/export/export-superseded-error"
+import { createTimelineExportService } from "~/lib/export/timeline-export-service"
 import type { FreezeSpool } from "./freeze-output-targets"
 import { FreezeRenderError, renderFreezeGroups } from "./run-freeze-render"
 

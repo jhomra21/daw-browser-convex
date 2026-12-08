@@ -64,7 +64,7 @@ export const preparePortablePagedStretchAssets = async (input: {
   signal?: AbortSignal
 }): Promise<
   | { supported: true; assets: readonly PortablePagedStretchAsset[] }
-  | { supported: false; message: string }
+  | { supported: false; message: string; cancelled: boolean }
 > => {
   const assets: PortablePagedStretchAsset[] = []
   const byArtifact = new Map<string, PortablePagedStretchAsset>()
@@ -154,6 +154,7 @@ export const preparePortablePagedStretchAssets = async (input: {
     return {
       supported: false,
       message: error instanceof Error ? error.message : String(error),
+      cancelled: input.signal?.aborted === true || error instanceof DOMException && error.name === 'AbortError',
     }
   }
 }

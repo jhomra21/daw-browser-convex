@@ -24,6 +24,8 @@ import { type PortableStartResult, type PortableSessionFault, initialPositionSeg
 import type { SessionLifecycle } from "~/lib/portable-playback-session"
 import type { PlaybackSeek } from "~/lib/portable-playback-seek"
 
+const audioOutputNotReady = "Playback is unavailable: the browser audio output is not ready."
+
 export const createPlaybackStart = ({ input, stretchRepository, playback }: PortableControllerContext, lifecycle: SessionLifecycle, seeking: PlaybackSeek) => {
   const { compileSnapshot, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releaseExpiredPreparations, releasePreparedStretchAssets, teardownSession, releaseRuntime } = lifecycle
   const { seek } = seeking
@@ -344,7 +346,12 @@ const startAttempt = async (
   ): Promise<PortableStartResult> => {
     const context = input.getAudioContext()
 
-    if (!context) return "unavailable"
+    if (!context) {
+      // A Play always answers: a context the browser has not made yet would otherwise leave the button doing nothing.
+      if (runTransport) input.reportFault?.(audioOutputNotReady)
+
+      return "unavailable"
+    }
 
     const transport = effectiveLoopForStart(
       configuredTransport,

@@ -8325,7 +8325,7 @@ test("supersedes an in-flight contextless preview for an inserted native process
   const insertedPreview = controller.ensureLivePreview(0, compileContext)
   previewGate.resolve()
 
-  await expect(stalePreview).resolves.toBe("unavailable")
+  await expect(stalePreview).resolves.toBe("cancelled")
   await expect(insertedPreview).resolves.toBe("started")
   expect(contexts).toEqual([undefined, compileContext])
   expect(fixture.calls.filter((call) => call === "coordinate")).toHaveLength(1)

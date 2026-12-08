@@ -20,6 +20,7 @@ import type { NativeOfflinePcmRenderer } from "~/lib/export/desktop-native-offli
 import { applyTrackFreezes } from "~/lib/freeze/apply-track-freezes"
 import { snapshotAutomationPatches, snapshotExportSettings, snapshotSidechainRoutes, snapshotTimelineTracks } from "~/lib/export/timeline-export-snapshot"
 import { preflightExportResources } from "~/lib/export/export-resource-preflight"
+import { ExportSupersededError } from "~/lib/export/export-superseded-error"
 import { getLocalProject } from "~/lib/local-project-db"
 import type { SampledInstrumentRegionBudget, SampledInstrumentRegionBudgetScope } from "~/lib/sampled-instrument-region-budget"
 import type { SampledInstrumentSession } from "~/lib/sampled-instrument-session"
@@ -295,7 +296,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
       || dependencies.getProjectId() !== projectId
       || dependencies.getProjectGeneration() !== projectGeneration
     ) {
-      throw new Error("Project changed while preparing export.")
+      throw new ExportSupersededError()
     }
 
     const liveTracks = snapshotTimelineTracks(tracks)
@@ -309,7 +310,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
       dependencies.getProjectId() !== projectId
       || dependencies.getProjectGeneration() !== projectGeneration
     ) {
-      throw new Error("Project changed while preparing export.")
+      throw new ExportSupersededError()
     }
 
     const userId = dependencies.getUserId()
@@ -397,7 +398,7 @@ export const createTimelineExportService = (dependencies: TimelineExportDependen
       dependencies.getProjectId() !== projectId
       || dependencies.getProjectGeneration() !== projectGeneration
     ) {
-      throw new Error("Project changed while preparing export.")
+      throw new ExportSupersededError()
     }
 
     console.info("[export-preparation] complete", { traceId })

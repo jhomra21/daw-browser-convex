@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { createAudioPcmSourceDescriptor, decodeAudioPages, decodedSampleStartFrame } from './media-pages'
+import { createAudioPcmSourceDescriptor, decodeAudioPages, decodedSampleStartFrame, inspectAudioSourceMetadata } from './media-pages'
 import type { DecodedAudioPage } from '@daw-browser/shared'
 
 const writeAscii = (bytes: Uint8Array, offset: number, value: string) => {
@@ -225,6 +225,45 @@ test('stops retrying a remote source after the configured finite retry count', a
 
   await expect(pages.next()).rejects.toThrow('retryable failure')
   expect(fetchCalls).toBe(1)
+})
+
+const rangedFetch = (bytes: Uint8Array<ArrayBuffer>, honorRange: boolean, ranges: string[] = []) => Object.assign(async (_input: URL | RequestInfo, init?: RequestInit) => {
+  const range = new Headers(init?.headers).get('Range')
+  const match = range?.match(/^bytes=(\d+)-(\d*)$/)
+
+  if (range) ranges.push(range)
+
+  if (!honorRange || !match) return new Response(bytes, { status: 200, headers: { 'content-length': String(bytes.length) } })
+  const start = Number(match[1])
+  const end = match[2] ? Math.min(Number(match[2]) + 1, bytes.length) : bytes.length
+
+  return new Response(bytes.slice(start, end), {
+    status: 206,
+    headers: { 'content-range': `bytes ${start}-${end - 1}/${bytes.length}`, 'content-length': String(end - start) },
+  })
+}, { preconnect: globalThis.fetch.preconnect })
+
+test('inspects a URL-backed MP3 at the length the decoder returns, through range reads', async () => {
+  const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const ranges: string[] = []
+
+  const metadata = await inspectAudioSourceMetadata('https://ranged.example/audio.mp3', {
+    fetchFn: rangedFetch(bytes, true, ranges),
+  })
+
+  expect(Math.round((metadata.durationSec ?? 0) * metadata.sampleRate)).toBe(44_100)
+  expect(ranges.length).toBeGreaterThan(0)
+})
+
+test('refuses a URL-backed MP3 whose server ignores range requests', async () => {
+  const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+
+  await expect(inspectAudioSourceMetadata('https://whole.example/audio.mp3', {
+    fetchFn: rangedFetch(bytes, false),
+    remoteMaxRetries: 0,
+  })).rejects.toThrow()
 })
 
 test('anchors decoded samples to the first media timestamp', () => {

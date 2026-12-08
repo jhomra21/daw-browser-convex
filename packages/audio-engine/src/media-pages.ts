@@ -9,8 +9,9 @@ import {
   type DecodedAudioPage,
   type RemoteMediaOperation,
 } from '@daw-browser/shared'
-import { ALL_FORMATS, AudioSampleSink, BlobSource, Input, UrlSource } from 'mediabunny'
+import { ALL_FORMATS, AudioSampleSink, BlobSource, Input, MP3, OGG, UrlSource, type InputFormat } from 'mediabunny'
 import { yieldToEventLoop } from './event-loop-yield'
+import { readGaplessWindow } from './gapless-window'
 
 const sourceCacheBytes = 8 * 1024 * 1024
 
@@ -429,6 +430,45 @@ const createInputSource = (source: DecodeAudioPageSource, options: DecodeAudioPa
   })
 }
 
+const createRangeReader = (
+  source: DecodeAudioPageSource,
+  options: DecodeAudioPagesOptions,
+  operation: RemoteMediaOperation | undefined,
+) => async (start: number, end: number) => {
+  if (source instanceof Blob) return new Uint8Array(await source.slice(start, end).arrayBuffer())
+
+  if (!operation) throw new Error('Remote media reads need an operation.')
+
+  const fetchFn = createDeadlineFetch(
+    options.fetchFn ?? globalThis.fetch,
+    options.remoteRequestTimeoutMs ?? defaultRemoteMediaRequestTimeoutMs,
+    operation,
+  )
+
+  const headers = new Headers(source instanceof Request ? source.headers : undefined)
+  headers.set('Range', `bytes=${start}-${end - 1}`)
+
+  const response = await (source instanceof Request
+    ? fetchFn(new Request(source, { headers, signal: options.signal }))
+    : fetchFn(source, { headers, signal: options.signal }))
+
+  if (response.status !== 206) throw new Error('Remote audio source does not support range reads.')
+
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+/** Container frames the platform decoder keeps; only the listed formats carry encoder delay or padding data. */
+const readInputGaplessWindow = async (
+  input: Input,
+  formats: readonly InputFormat[],
+  sampleRate: number,
+  read: (start: number, end: number) => Promise<Uint8Array>,
+) => {
+  if (!formats.includes(await input.getFormat())) return undefined
+
+  return readGaplessWindow({ size: await input.source.getSize(), sampleRate, read })
+}
+
 export const inspectAudioSourceMetadata = async (
   source: DecodeAudioPageSource,
   options: Omit<DecodeAudioPagesOptions, 'startSec' | 'endSec' | 'startFrame' | 'endFrame' | 'pageFrames'> = {},
@@ -460,9 +500,17 @@ export const inspectAudioSourceMetadata = async (
     const track = await input.getPrimaryAudioTrack()
 
     if (!track) throw new Error('Audio source does not contain an audio track.')
-    const durationSec = await track.getDurationFromMetadata()
     const sampleRate = await track.getSampleRate()
     const channelCount = await track.getNumberOfChannels()
+
+    const gapless = await readInputGaplessWindow(
+      input,
+      [MP3, OGG],
+      sampleRate,
+      createRangeReader(source, options, remoteOperation),
+    )
+
+    const durationSec = gapless ? gapless.frameCount / sampleRate : await track.getDurationFromMetadata()
 
     if (!Number.isFinite(sampleRate) || sampleRate <= 0
       || !Number.isSafeInteger(channelCount) || channelCount <= 0) {
@@ -550,10 +598,21 @@ export async function* decodeAudioPages(
     const startSec = options.startSec
     const endSec = options.endSec
     const sink = new AudioSampleSink(track)
+    const trackSampleRate = await track.getSampleRate()
+
+    // The source starts after the MP3 encoder delay, as decodeAudioData does.
+    const leadingFrames = (await readInputGaplessWindow(
+      input,
+      [MP3],
+      trackSampleRate,
+      createRangeReader(source, options, ownedRemoteOperation),
+    ))?.leadingFrames ?? 0
+
+    const leadingSec = leadingFrames / trackSampleRate
 
     for await (const sample of sink.samples(
-      startSec === undefined ? undefined : firstTimestamp + startSec,
-      endSec === undefined ? undefined : firstTimestamp + endSec,
+      startSec === undefined ? undefined : firstTimestamp + leadingSec + startSec,
+      endSec === undefined ? undefined : firstTimestamp + leadingSec + endSec,
     )) {
       try {
         options.signal?.throwIfAborted()
@@ -562,10 +621,10 @@ export async function* decodeAudioPages(
           sample.timestamp,
           firstTimestamp,
           sample.sampleRate,
-        )
+        ) - leadingFrames
 
         const rangeStartFrame = options.startFrame
-          ?? (startSec === undefined ? Number.MIN_SAFE_INTEGER : Math.ceil(startSec * sample.sampleRate))
+          ?? (startSec === undefined ? 0 : Math.ceil(startSec * sample.sampleRate))
 
         const rangeEndFrame = options.endFrame
           ?? (endSec === undefined ? Number.MAX_SAFE_INTEGER : Math.ceil(endSec * sample.sampleRate))

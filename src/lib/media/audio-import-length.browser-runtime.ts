@@ -1,5 +1,5 @@
 import { decodeAudioData } from '../../../packages/audio-engine/src/audio-runtime'
-import { decodeAudioPages, inspectAudioSourceMetadata } from '@daw-browser/audio-engine/media-pages'
+import { createAudioPcmSourceDescriptor, inspectAudioSourceMetadata } from '@daw-browser/audio-engine/media-pages'
 import { compileLivePlaybackSnapshot } from '~/lib/live-playback-snapshot'
 import { readAudioFileMetadata } from '~/lib/media/audio-file-metadata'
 import mp3Cbr from './fixtures/mp3-cbr-44k.mp3?inline'
@@ -27,12 +27,23 @@ const peakFrame = (plane: Float32Array, startFrame = 0) => {
   return { best, frame }
 }
 
-const decodeByPages = async (file: File) => {
+// Reads the whole source the way the engine does: through a descriptor that holds the stored frame count.
+const decodeByPages = async (file: File, source: { durationSec: number; sampleRate: number; channelCount: number }) => {
   let frames = 0
   let click = { best: 0, frame: -1 }
 
-  for await (const page of decodeAudioPages(file)) {
+  const descriptor = createAudioPcmSourceDescriptor({
+    identity: file.name,
+    durationSec: source.durationSec,
+    frameCount: Math.round(source.durationSec * source.sampleRate),
+    sampleRate: source.sampleRate,
+    channelCount: source.channelCount,
+    source: file,
+  })
+
+  for await (const page of descriptor.readPages()) {
     const peak = peakFrame(page.planes[0], page.startFrame)
+
     if (peak.best > click.best) click = peak
     frames += page.frameCount
   }
@@ -42,7 +53,7 @@ const decodeByPages = async (file: File) => {
 
 const run = async () => {
   const results: Record<string, boolean> = {}
-  const data: Record<string, unknown> = {}
+  const data: Record<string, { metadataFrames: number; encodedFrames: number | null; bufferFrames: number; pagesFrames: number; bufferClick: number; pagesClick: number; reasons: readonly string[] }> = {}
 
   for (const [name, url] of Object.entries(fixtures)) {
     const bytes = await (await fetch(url)).arrayBuffer()
@@ -50,7 +61,7 @@ const run = async () => {
     const source = await readAudioFileMetadata(file)
     const encoded = await inspectAudioSourceMetadata(file)
     const buffer = await decodeAudioData(null, bytes.slice(0), source.sampleRate)
-    const pages = await decodeByPages(file)
+    const pages = await decodeByPages(file, source)
     const bufferClick = peakFrame(buffer.getChannelData(0)).frame
 
     const compiled = compileLivePlaybackSnapshot({

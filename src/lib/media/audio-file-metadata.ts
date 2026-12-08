@@ -1,3 +1,4 @@
+import { readGaplessWindow } from '@daw-browser/audio-engine/gapless-window'
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny'
 
 import type { AudioSourceMetadata } from '~/lib/audio-source'
@@ -43,15 +44,23 @@ export const readAudioFileMetadata = async (
 
     const metadataDuration = await track.getDurationFromMetadata({ skipLiveWait: true })
 
-    const durationSec = metadataDuration ?? await track.computeDuration({
-      metadataOnly: true,
-      skipLiveWait: true,
-    })
-
     const [sampleRate, channelCount] = await Promise.all([
       track.getSampleRate(),
       track.getNumberOfChannels(),
     ])
+
+    // Chromium's decodeAudioData drops MP3 encoder delay/padding and Ogg trailing frames that the container duration
+    // counts; the stored length must be the one the decoder returns.
+    const gapless = await readGaplessWindow({
+      size: file.size,
+      sampleRate,
+      read: async (start, end) => new Uint8Array(await file.slice(start, end).arrayBuffer()),
+    })
+
+    const durationSec = gapless ? gapless.frameCount / sampleRate : metadataDuration ?? await track.computeDuration({
+      metadataOnly: true,
+      skipLiveWait: true,
+    })
 
     if (!Number.isFinite(durationSec) || durationSec <= 0) fail('Audio file has invalid duration metadata.')
 

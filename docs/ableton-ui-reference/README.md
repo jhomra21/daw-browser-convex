@@ -6,6 +6,8 @@ Reference only, from the Ableton Live manual; do not ship these images in the ap
 
 Use these images for layout and interaction patterns only. Do not copy Ableton's colors, fonts or visual styling; keep the app's existing theme and styling.
 
+The clip-appearance images (`demo-arrangement.png` through `clip-activator.png`, last rows) were checked by eye; see `clip-appearance.md` for what they show.
+
 Only `midi-note-editor-layout.png`, `midi-velocity-marker.png`, and `control-bar.png` were checked by eye. The other descriptions come from the manual's section titles and filenames, so confirm each one against its image before relying on it.
 
 | Image file | Source manual page | Matching app surface | What it shows |
@@ -81,3 +83,17 @@ Only `midi-note-editor-layout.png`, `midi-velocity-marker.png`, and `control-bar
 | `context-menu-device-title-bar.png` | https://www.ableton.com/en/live-manual/12/working-with-instruments-and-effects/ | `src/components/effects/EffectShell.tsx` | Device title bar context menu options (AutoFilter example). |
 | `context-menu-rack-navigation.png` | https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/ | `src/components/ui/context-menu.tsx` | Rack navigation context menu. |
 | `granulator-iii-classic.png` | https://roberthenke.com/technology/granulator3.html | `src/components/effects/Granular.tsx` | Granulator III in Classic mode: sample area on top, then Position/Scan/Grain Size/Shape, Variation, Transpose/Spread and Volume sections, with Distance and Loop in the strip above. Layout reference only. |
+| `demo-arrangement.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Arrangement with many opaque pastel clips (yellow, green, blue, purple, pink, saturated orange), names in a header strip, dark text on all. |
+| `arrangement-clip-fade.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Yellow audio clip with fade-in and fade-out: darker shaded fade regions, black curve, hollow square handles, diamond curve handles. |
+| `crossfaded-clips.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Two yellow clips crossfaded: overlap darker, two crossing curves, diamond at the crossing. |
+| `create-fades-on-clip-edges.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Settings row: Create Fades on Clip Edges, On. |
+| `fade-controls.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Selected audio clip (pale blue, black outline, square handles) beside unselected pale clips with grey names and grey waveform. |
+| `linked-track-editing-fades.png` | https://www.ableton.com/en/live-manual/12/live-concepts/ | `src/components/timeline/ClipComponent.tsx` | Linked track editing: fades on two yellow clips with handles and faint vertical grid lines inside the body. |
+| `arrangement-track.png` | https://www.ableton.com/en/live-manual/12/live-concepts/ | `src/components/timeline/ClipComponent.tsx` | Selected lane with a purple MIDI clip with thick dark note bars and faint beat lines; lighter pale clips below. |
+| `dragging-clip-edge.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Pale MIDI clips with thin dark notes while resizing a clip edge. |
+| `dragging-clip-in-the-arranger.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Olive MIDI clips with header strip, thin dark notes and a lighter ghost clip while dragging. |
+| `split.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Split clip: selected body pale cyan-white next to olive green clip, thin dark navy notes. |
+| `adjusting-track-height.png` | https://www.ableton.com/en/live-manual/12/arrangement-view/ | `src/components/timeline/ClipComponent.tsx` | Short and tall tracks: olive MIDI clip with header strip and black note bars; pale-blue selected track header. |
+| `clip-run-into-loop.png` | https://www.ableton.com/en/live-manual/12/clip-view/ | `src/components/timeline/ClipComponent.tsx` | Clip View sample: loop region highlighted in pale blue, grey outside, charcoal waveform with black centre line. |
+| `inactive-loop.png` | https://www.ableton.com/en/live-manual/12/editing-midi/ | `src/components/timeline/ClipComponent.tsx` | MIDI Clip View with the loop switched off: notes drawn as pale blue-lilac bars on a light grid. |
+| `clip-activator.png` | https://www.ableton.com/en/live-manual/12/clip-view/ | `src/components/timeline/ClipComponent.tsx` | Clip View with the clip activator and pastel clip title bar. |

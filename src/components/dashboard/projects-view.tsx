@@ -201,7 +201,7 @@ function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
                         onClick={() => props.onOpenProject(project.id)}
                         disabled={busy()}
                       >
-                        <div class="truncate font-medium text-foreground">{project.name}</div>
+                        <div class="truncate font-medium text-foreground" title={project.name}>{project.name}</div>
                         <div class="mt-1 text-xs text-muted-foreground">
                           Last opened {formatUpdatedAt(project.lastOpenedAt)}
                         </div>
@@ -233,7 +233,7 @@ function LocalProjectsDashboardView(props: LocalProjectsDashboardViewProps) {
             <For each={cloudProjects.data}>
               {(project) => (
                 <DashboardRow
-                  label={project.name || project.projectId}
+                  label={<span class="block truncate" title={project.name || project.projectId}>{project.name || project.projectId}</span>}
                   action={
                     <Button size="sm" variant="ghost" onClick={() => props.onOpenProject(project.projectId)}>
                       Open
@@ -654,7 +654,7 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
           <>
             <DashboardSection title="Current project">
               <DashboardRow
-                label={current()?.name ?? model.projectMenu.currentProjectId}
+                label={<span class="block truncate" title={current()?.name ?? model.projectMenu.currentProjectId}>{current()?.name ?? model.projectMenu.currentProjectId}</span>}
                 value={projectKind(model.projectMenu, model.projectMenu.currentProjectId)}
               />
             </DashboardSection>
@@ -697,7 +697,7 @@ export function DashboardProjectsView(props: DashboardProjectsViewProps) {
                 {(project) => (
                   <DashboardRow
                     label={
-                      <span class="truncate">{project.name ?? project.projectId}</span>
+                      <span class="block truncate" title={project.name ?? project.projectId}>{project.name ?? project.projectId}</span>
                     }
                     value={projectKind(model.projectMenu, project.projectId)}
                     action={

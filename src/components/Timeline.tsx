@@ -2597,7 +2597,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     exportQueue,
     exportService,
     chat: {
-      bottomOffsetPx: bottomPanel.chatBottomOffsetPx(),
+      bottomOffsetPx: bottomPanel.bottomPanelOffsetPx(),
       sharedChatOpen: bottomPanel.sharedChatOpen(),
       projectId: projectId(),
       userId: userId(),

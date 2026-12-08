@@ -4206,7 +4206,7 @@ const c9Tracks = (state: C9State): RuntimeTrack[] => [
     ? [{ id: 'clip-1', name: 'Clip 1', color: '#fff', startSec: state.clip1Start, duration: state.clip1Duration, sourceAssetKey: state.clip1Asset, audioWarp: state.clip1Warp }] : [] },
 ]
 
-const c9Fixture = async (options: { refusals?: number; releaseFailures?: number; clip1Warp?: C9Warp; clip1Duration?: number } = {}) => {
+const c9Fixture = async (options: { refusals?: number; releaseFailures?: number; clip1Warp?: C9Warp; clip1Duration?: number; resolveSource?: (clip: { sourceAssetKey?: string }, signal?: AbortSignal) => Promise<ReturnType<typeof pagedDescriptor>> } = {}) => {
   const state: C9State = { volume: 1, refusals: options.refusals ?? 0, clip0Offset: 0, clip1Start: 5, clip1Present: true, clip1Asset: 'asset-b', inUse: new Set(), bpm: 120, clip1Warp: options.clip1Warp, clip1Duration: options.clip1Duration ?? 10 }
   // Stretch artifacts the controller leased and released; a lease is made once per artifact a preparation produces.
   const stretch = { leased: 0, released: 0 }
@@ -4256,7 +4256,7 @@ const c9Fixture = async (options: { refusals?: number; releaseFailures?: number;
     },
     fingerprintSnapshot: b6f5Fingerprint, getAudioContext: () => context, scheduleHorizonSec: 8, select: async () => selected,
     reportFault: (message) => faults.push(message),
-    resolveSource: async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', []),
+    resolveSource: options.resolveSource ?? (async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', [])),
     createPreparedStretchRepository: () => ({ ...stretchRepository, acquireLease: async (manifest) => {
       const lease = await stretchRepository.acquireLease(manifest)
       stretch.leased += 1
@@ -5826,5 +5826,37 @@ test('mapped-instrument-lane-holds-and-reenables: an adoption that drops an over
     f.state.held = new Map()
     expect(await f.adopt(f.noLoop)).toBe('adopted')
     expect(restores().map((event) => event.value)).toEqual([0.1])
+  } finally { f.controller.dispose() }
+})
+
+// A Stretch preparation superseded by a newer edit ends quietly: its AbortError is a cancellation, not a playback fault.
+test('a Stretch preparation aborted by a pause reports no fault and the next Play starts', async () => {
+  let resolving: Promise<void> | undefined
+  let entered: () => void = () => undefined
+  const resolverEntered = new Promise<void>((resolve) => { entered = resolve })
+  let superseded = false
+
+  const f = await c9Fixture({
+    clip1Warp: c9Stretch,
+    resolveSource: async (clip, signal) => {
+      if (!superseded && clip.sourceAssetKey === 'asset-b') {
+        entered()
+        resolving = new Promise<void>((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true }))
+        await resolving
+      }
+
+      return pagedDescriptor(clip.sourceAssetKey ?? 'missing', [])
+    },
+  })
+
+  try {
+    const first = f.controller.start(f.transport)
+    await resolverEntered
+    superseded = true
+    await f.controller.pause(0)
+    expect(await first).toBe('unavailable')
+    expect(f.faults).toEqual([])
+    expect(await f.controller.start(f.transport)).toBe('started')
+    expect(f.faults).toEqual([])
   } finally { f.controller.dispose() }
 })

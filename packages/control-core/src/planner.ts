@@ -25,6 +25,7 @@ import {
   sidechainEligibilityError,
   sidechainTargetEligibilityError,
   isAudioEffectKind,
+  defaultSampleKeyFromAssetKey,
 } from '@daw-browser/shared'
 import type { ProjectLocator, ProjectMidiMapping } from '@daw-browser/shared'
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
@@ -443,7 +444,10 @@ const recoveredClip = (
   audioWarp: clip.audioWarp,
   color: clip.color,
   midi: clip.midi === undefined ? undefined : normalizeLegacyMidiClip(clip.midi),
-  source: clip.sourceAssetKey === undefined ? undefined : requireAudioAssetSource(clip.sourceAssetKey, assets, actionIndex),
+  // A built-in sample has no project asset row; the snapshot projects its clip without a source.
+  source: clip.sourceAssetKey === undefined || defaultSampleKeyFromAssetKey(clip.sourceAssetKey) !== undefined
+    ? undefined
+    : requireAudioAssetSource(clip.sourceAssetKey, assets, actionIndex),
 })
 
 const targetMatches = (

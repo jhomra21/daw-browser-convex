@@ -20,6 +20,8 @@ export type SpectrumFrame = {
 export type TrackStereoLevels = {
   left: number
   right: number
+  // Absent from sources that only report RMS (the native host).
+  clipped?: boolean
 }
 
 export type TrackStereoLevelsBatch = ReadonlyMap<string, TrackStereoLevels>
@@ -235,16 +237,18 @@ export function createMeteringRuntime(options: {
         if (frameListeners.size > 0) pendingFrames.set(trackId, frame)
         const left = Math.min(1, Math.max(0, frame.channels[0].rms))
         const right = Math.min(1, Math.max(0, frame.channels[1].rms))
+        const clipped = frame.channels[0].clipping || frame.channels[1].clipping
         const previous = workletLevels.get(trackId)
 
         // Published level records are shared with listeners, so a changed level gets a new record instead of a mutated one.
-        if (previous?.left === left && previous.right === right) {
+        // A clipped frame is always published: it is an event the clip indicator latches, even when the level is unchanged.
+        if (!clipped && previous?.left === left && previous.right === right && previous.clipped === clipped) {
           if (frameListeners.size > 0) scheduleFlush()
 
           return
         }
 
-        const next = { left, right }
+        const next = { left, right, clipped }
         workletLevels.set(trackId, next)
         queueLevels(trackId, next)
       }
@@ -339,6 +343,7 @@ export function createMeteringRuntime(options: {
         const next = {
           left: Math.min(1, Math.max(0, frame.channels[0].rms)),
           right: Math.min(1, Math.max(0, frame.channels[1].rms)),
+          clipped: frame.channels[0].clipping || frame.channels[1].clipping,
         }
 
         masterLevels = next

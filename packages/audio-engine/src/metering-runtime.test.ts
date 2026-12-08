@@ -115,7 +115,7 @@ describe('meter worklet lifecycle', () => {
     })
 
     const gain = Object.assign(Object.create(null), { connect: () => {} })
-    const batches: Array<ReadonlyMap<string, { left: number; right: number }>> = []
+    const batches: Array<ReadonlyMap<string, { left: number; right: number; clipped?: boolean }>> = []
     const runtime = createMeteringRuntime()
     runtime.subscribeTrackStereoLevels((levels) => batches.push(levels))
     runtime.reconnectTrackMeters(context, 'track-1', gain, () => true)
@@ -131,7 +131,7 @@ describe('meter worklet lifecycle', () => {
       correlation: 0,
     } })
     flush()
-    expect(batches.at(-1)?.get('track-1')).toEqual({ left: 0.64, right: 0.36 })
+    expect(batches.at(-1)?.get('track-1')).toEqual({ left: 0.64, right: 0.36, clipped: false })
     nodes[0].onprocessorerror?.()
     await Bun.sleep(0)
     flush()
@@ -178,7 +178,7 @@ describe('meter worklet lifecycle', () => {
     })
 
     const input = Object.assign(Object.create(null), { connect: () => {} })
-    const levels: Array<{ left: number; right: number }> = []
+    const levels: Array<{ left: number; right: number; clipped?: boolean }> = []
     const runtime = createMeteringRuntime()
     runtime.subscribeMasterStereoLevels((next) => levels.push(next))
     runtime.reconnectMasterMeter(context, input, () => true)
@@ -193,7 +193,7 @@ describe('meter worklet lifecycle', () => {
       correlation: 0,
     } })
     flush()
-    expect(levels.at(-1)).toEqual({ left: 0.64, right: 0.36 })
+    expect(levels.at(-1)).toEqual({ left: 0.64, right: 0.36, clipped: false })
     runtime.close()
     expect(levels.at(-1)).toEqual({ left: 0, right: 0 })
   })

@@ -11,6 +11,7 @@ test.each([
 
   const results = await runBrowserFixture(new URL('./meter-clip-indicator.browser-runtime.tsx', import.meta.url), {
     styled: true,
+    viewport: { width: 800, height: 900 },
     interact: async (browser) => {
       await browser('eval', `window.__browserFixtureResults = { 'starts-unlit': ${clipped(indicator)} === 'false' }`)
       await browser('eval', `${emit}({ left: 0.4, right: 0.4, clipped: false })`)

@@ -164,6 +164,12 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     right: 0,
   });
 
+  const [clippedTracks, setClippedTracks] = createStore<Record<string, boolean>>(
+    {},
+  );
+
+  const [masterClipped, setMasterClipped] = createSignal(false);
+
   const [selectedOutputTargets, setSelectedOutputTargets] = createSignal<
     Map<Track["id"], string>
   >(new Map());
@@ -189,6 +195,7 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
       const unsubscribe = model.subscribeTrackLevels((levelsByTrackId) => {
         setMeters((current) => {
           for (const [trackId, levels] of levelsByTrackId) {
+            if (levels.clipped) setClippedTracks((clipped) => { clipped[trackId] = true; });
             const left = clampUnit(levels.left);
             const right = clampUnit(levels.right);
             const previous = current[trackId];
@@ -207,6 +214,7 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     () => sidebar(),
     (model) => {
       const unsubscribe = model.subscribeMasterLevels((levels) => {
+        if (levels.clipped) setMasterClipped(true);
         setMasterLevels({
           left: clampUnit(levels.left),
           right: clampUnit(levels.right),
@@ -223,6 +231,11 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     ),
     (trackIds) => {
       setMeters((current) => {
+        for (const trackId of Object.keys(current)) {
+          if (!trackIds.has(trackId)) delete current[trackId];
+        }
+      });
+      setClippedTracks((current) => {
         for (const trackId of Object.keys(current)) {
           if (!trackIds.has(trackId)) delete current[trackId];
         }
@@ -873,6 +886,8 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 suppressTrackClickId,
                 setSuppressTrackClickId,
                 meters,
+                clippedTracks,
+                resetTrackClip: (trackId) => setClippedTracks((clipped) => { clipped[trackId] = false; }),
                 displayVolume,
                 displayPan,
                 displaySendAmount,
@@ -946,6 +961,8 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 <MasterSidebarRow
                   master={sidebar().master}
                   levels={masterLevels()}
+                  clipped={masterClipped()}
+                  onResetClip={() => setMasterClipped(false)}
                   automation={{
                     visible: props.automation.lanes.masterVisible,
                     heightPx: props.automation.lanes.masterHeight,

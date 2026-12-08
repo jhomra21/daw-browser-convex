@@ -76,7 +76,7 @@ const model = {
   groupTracks: () => [], canWriteTrackRouting: () => true, selectedOutputTargetId: () => '',
   returnTracks: () => [], handleTrackCollapseClick: noop, isTrackDragBlockedTarget: () => false,
   startTrackDrag: noop, updateTrackDrag: noop, finishTrackDrag: noop, cancelTrackDrag: noop,
-  suppressTrackClickId: () => undefined, setSuppressTrackClickId: () => undefined, meters: {},
+  suppressTrackClickId: () => undefined, setSuppressTrackClickId: () => undefined, meters: {}, clippedTracks: {}, resetTrackClip: () => undefined,
   displayVolume: () => 1, displayPan: (track: { pan?: number }) => track.pan ?? 0, displaySendAmount: () => 0, displayMeterLevel: () => 0, quantizeVolume: (volume: number) => volume,
   trackVolumeAutomationTargetKey: (id: string) => `track:${id}`, previewTrackVolume: noop, commitTrackVolume: noop,
   startAutomationResize: noop, handleOutputTargetChange: noop,

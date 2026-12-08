@@ -21,6 +21,7 @@ const [tracks] = createSignal<Track[]>([
 
 const lock = createRecordingTargetLock(tracks)
 const freezeCommand = { label: 'Freeze Track' as const, reason: undefined, run: noop, flatten: { label: 'Flatten Track' as const, reason: undefined, run: noop }, bounce: { label: 'Bounce Track in Place' as const, reason: undefined, run: noop } }
+
 type Levels = { left: number; right: number; clipped?: boolean }
 
 let emitMaster: (levels: Levels) => void = noop
@@ -31,7 +32,7 @@ const sidebar: TrackSidebarModel = {
   get allTracks() { return tracks() },
   get trackById() { return new Map(tracks().map((track) => [track.id, track])) },
   trackLayout: { scrollingRows: [], returnRows: [], displayTrackIds: [], scrollingHeightPx: 0, returnHeightPx: 0 },
-  scrollElement: () => undefined, contentHeightPx: 0, selectedTrackId: '', selectedTrackIds: [], sidebarWidth: 260, bottomOffsetPx: 0, stickyFooterHeightPx: 0,
+  scrollElement: () => undefined, contentHeightPx: 0, selectedTrackId: '', selectedTrackIds: [], sidebarWidth: 260, bottomOffsetPx: 0, stickyFooterHeightPx: 120,
   master: { selected: false, ready: true, canEditVolume: true, volume: 1, collapsed: false, onClick: noop, onToggleCollapsed: noop, onVolumePreview: noop, onVolumeChange: noop },
   onTrackClick: noop, browserVst3Tracks: () => ({ disabled: new Set<string>(), silenced: new Set<string>() }), frozenTracks: () => new Map(),
   freeze: { forTrack: () => freezeCommand },
@@ -59,7 +60,7 @@ const sidebar: TrackSidebarModel = {
 
 const host = document.createElement('div')
 
-host.style.cssText = 'width:260px;height:400px'
+host.style.cssText = 'width:260px;height:600px'
 
 document.body.append(host)
 

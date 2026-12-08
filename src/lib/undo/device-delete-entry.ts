@@ -76,6 +76,16 @@ export const buildDeviceDeleteHistoryEntry = (input: {
   },
 })
 
+// The track a device entry names now: undefined for the master chain, and a throw when the entry names a track that is gone.
+export const resolveDeviceTrackId = (deps: Deps, trackRef: DeviceDeleteHistoryEntry['data']['trackRef']) => {
+  if (trackRef === undefined) return undefined
+  const trackId = resolveTrackId(buildHistoryRefIndex(deps.getHistoryEntries(), deps.getTracks()), trackRef)
+
+  if (trackId === undefined) throw new Error('Track not found for device history entry')
+
+  return trackId
+}
+
 export const applyDeviceDeleteEntry = async (entry: DeviceDeleteHistoryEntry, deps: Deps, direction: 'undo' | 'redo') => {
   const control = deps.controlClient
 
@@ -87,11 +97,7 @@ export const applyDeviceDeleteEntry = async (entry: DeviceDeleteHistoryEntry, de
     return
   }
 
-  const { trackRef, device } = entry.data
-  const trackId = trackRef === undefined ? undefined : resolveTrackId(buildHistoryRefIndex(deps.getHistoryEntries(), deps.getTracks()), trackRef)
-
-  if (trackRef !== undefined && trackId === undefined) throw new Error('Track not found for device-delete history entry')
-  const recoveryId = await removeDevice(control, deps.projectId, { trackId, device })
+  const recoveryId = await removeDevice(control, deps.projectId, { trackId: resolveDeviceTrackId(deps, entry.data.trackRef), device: entry.data.device })
 
   if (!recoveryId) throw new Error('Device not found for device-delete history entry')
   // The restore this redo's delete captured is the one the next undo needs.

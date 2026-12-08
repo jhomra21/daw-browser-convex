@@ -8,6 +8,7 @@ import type { LiveProcessorEditIdentity } from '~/lib/live-processor-control'
 import type { FlattenSnapshot } from '../../../convex/trackFlatten'
 import type { FlattenWireClip } from '~/lib/freeze/flatten-track'
 import type { LocalProjectEntityRow } from '~/lib/local-project-db'
+import type { ExternalProcessor } from '@daw-browser/external-plugins'
 
 export type TrackRef = string
 
@@ -244,6 +245,24 @@ export type DeviceDeleteHistoryEntry = {
   type: 'device-delete'
   projectId: string
   data: { trackRef?: TrackRef; device: DeviceRef; recoveryId: string }
+}
+
+// One insert of an effect: undo deletes the device through project control, which captures the recovery that redo restores.
+export type DeviceInsertHistoryEntry = {
+  type: 'device-insert'
+  projectId: string
+  data: { trackRef?: TrackRef; device: DeviceRef; recoveryId?: string }
+}
+
+// A VST3 as the project stores it, with its saved plug-in state (base64) when there is one.
+export type ExternalDeviceSnapshot = { processor: ExternalProcessor; state?: string }
+
+// One insert or delete of a VST3 on this machine: the snapshot is null on the side where the plug-in is absent. Undo writes `before`, redo writes `after`.
+// Removing a plug-in again re-captures it first, so a replay restores the params and state it had at that moment.
+export type ExternalDeviceHistoryEntry = {
+  type: 'external-device-change'
+  projectId: string
+  data: { trackRef?: TrackRef; instanceId: string; before: ExternalDeviceSnapshot | null; after: ExternalDeviceSnapshot | null }
 }
 
 type HistoryEntryBody =
@@ -497,6 +516,8 @@ type HistoryEntryBody =
   | TrackBounceHistoryEntry
   | TrackBounceCloudHistoryEntry
   | DeviceDeleteHistoryEntry
+  | DeviceInsertHistoryEntry
+  | ExternalDeviceHistoryEntry
 
 // The project tempo a cloud entry's seconds were made at, stamped when it is pushed. Replay sends it as basisTempoBpm so the
 // server keeps the edit's beat after a tempo change. A section's children replay at the tempo of the section.

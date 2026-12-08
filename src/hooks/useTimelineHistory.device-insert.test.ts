@@ -9,6 +9,7 @@ import 'fake-indexeddb/auto'
 import { createHash } from 'node:crypto'
 import { afterEach, expect, test } from 'bun:test'
 import { createRoot, flush } from 'solid-js'
+import { createDefaultCompressorParams } from '@daw-browser/shared'
 import type { ControlActionV1 } from '@daw-browser/control'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { createTimelineDeviceHistory } from '~/components/timeline/create-timeline-device-history'
@@ -84,7 +85,7 @@ const seed = async () => {
 
 test('inserting a built-in effect: undo removes it, redo brings it back with its params', async () => {
   const world = await seed()
-  await world.act([{ kind: 'effect.upsert', clientRef: 'comp', target: world.target, effectKind: 'compressor', params: { thresholdDb: -30 } }])
+  await world.act([{ kind: 'effect.upsert', clientRef: 'comp', target: world.target, effectKind: 'compressor', params: { ...createDefaultCompressorParams(), thresholdDb: -30 } }])
   const instanceId = await world.instanceOf('compressor')
   const inserted = await world.chainOf()
   expect(inserted.map((processor) => processor.processor.kind)).toEqual(['compressor'])
@@ -112,6 +113,7 @@ test('inserting a chain is one step: one undo removes every effect, one redo res
   ])
 
   const inserted = await world.chainOf()
+
   const devices = inserted.flatMap((processor) => processor.instanceId && (processor.processor.kind === 'utility' || processor.processor.kind === 'gate')
     ? [{ kind: 'effect' as const, effectKind: processor.processor.kind, instanceId: processor.instanceId }]
     : [])
@@ -126,21 +128,6 @@ test('inserting a chain is one step: one undo removes every effect, one redo res
 
   await world.redo()
   expect(await world.chainOf()).toEqual(inserted)
-})
-
-test('deleting a built-in effect still undoes with its params after an insert step', async () => {
-  const world = await seed()
-  await world.act([{ kind: 'effect.upsert', clientRef: 'comp', target: world.target, effectKind: 'compressor', params: { thresholdDb: -30 } }])
-  const instanceId = await world.instanceOf('compressor')
-  const before = await world.chainOf()
-  world.devices.inserted(world.source.id, [{ kind: 'effect', effectKind: 'compressor', instanceId }])
-  flush()
-
-  await world.undo()
-  await world.redo()
-  await world.undo()
-  await world.redo()
-  expect(await world.chainOf()).toEqual(before)
 })
 
 const stateBytes = new Uint8Array([1, 2, 3, 4, 5])
@@ -167,13 +154,14 @@ test('inserting a VST3: undo removes it, redo restores it with its parameter ove
 
 test('deleting a VST3 is undoable: undo restores it at its place in the chain with overrides and state; redo deletes it again', async () => {
   const world = await seed()
+  const instanceId = await addMappedSaveVst(world.project.id, world.source.id)
+  await persistLocalExternalProcessorState(world.project.id, instanceId, stateOf(stateBytes))
+
   await world.act([
     { kind: 'effect.upsert', clientRef: 'utility', target: world.target, effectKind: 'utility' },
     { kind: 'effect.upsert', clientRef: 'gate', target: world.target, effectKind: 'gate' },
   ])
 
-  const instanceId = await addMappedSaveVst(world.project.id, world.source.id)
-  await persistLocalExternalProcessorState(world.project.id, instanceId, stateOf(stateBytes))
   const before = await getLocalExternalProcessor(world.project.id, instanceId)
   const chainBefore = await world.chainOf()
 

@@ -110,6 +110,8 @@ type EffectsPanelAudioEffectsContext = {
   onEffectError?: (title: string, message: string) => void;
   // Deletes a device through project control, so the delete is one undo step; a device built alone deletes its own rows.
   deleteDevice?: (targetId: Track["id"] | "master", device: DeviceRef) => Promise<boolean>;
+  // Told once an insert has saved, so the insert is one undo step.
+  onDevicesInserted?: (targetId: Track["id"] | "master", devices: DeviceRef[]) => void;
 };
 
 // Shared by the kinds whose panel binding is exactly add/change/reset/toggle over one params type.
@@ -1034,6 +1036,7 @@ export function createEffectsPanelAudioDevice(
       await persistReorder(targetId, nextOrder, lifetime);
 
       if (projectLifetime() !== lifetime) return false;
+      context.onDevicesInserted?.(targetId, instances.map((instance) => ({ kind: "effect", effectKind: instance.kind, instanceId: persistedInstanceIdForTarget(targetId, instance) })));
 
       return true;
     } catch {

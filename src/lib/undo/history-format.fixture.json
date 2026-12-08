@@ -640,6 +640,92 @@
       }
     },
     {
+      "type": "device-insert",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "device": {
+          "kind": "effect",
+          "effectKind": "compressor",
+          "instanceId": "compressor-1"
+        },
+        "recoveryId": "recovery-1"
+      }
+    },
+    {
+      "type": "external-device-change",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "instanceId": "00000000-0000-4000-8000-000000000001",
+        "before": null,
+        "after": {
+          "processor": {
+            "instanceId": "00000000-0000-4000-8000-000000000001",
+            "targetId": "track-1",
+            "index": 0,
+            "manifest": {
+              "identity": {
+                "format": "vst3",
+                "classId": "fixture-class",
+                "vendor": "Fixture Vendor",
+                "name": "Fixture VST3",
+                "version": "1",
+                "architecture": "arm64",
+                "binaryFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              },
+              "role": "effect",
+              "audioInputs": [
+                {
+                  "name": "Input",
+                  "channels": 2,
+                  "enabled": true
+                }
+              ],
+              "audioOutputs": [
+                {
+                  "name": "Output",
+                  "channels": 2,
+                  "enabled": true
+                }
+              ],
+              "sidechainInputs": [],
+              "parameters": [
+                {
+                  "id": 1,
+                  "title": "Gain",
+                  "unit": "",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "defaultValue": 0.5,
+                  "stepCount": 100,
+                  "readOnly": false,
+                  "hidden": false
+                }
+              ],
+              "latencyFrames": 0,
+              "tailFrames": 0,
+              "supportsBypass": true,
+              "supportsEditor": false,
+              "supportsState": true
+            },
+            "parameterOverrides": {
+              "1": 0.25
+            },
+            "latencyFrames": 0,
+            "tailFrames": 0,
+            "bypassed": false,
+            "health": {
+              "state": "ready",
+              "updatedAt": 1
+            },
+            "updatedAt": 1
+          },
+          "state": "AQIDBAU="
+        }
+      }
+    },
+    {
       "type": "track-flatten-cloud",
       "projectId": "project:history-format",
       "data": {
@@ -1027,6 +1113,92 @@
             }
           ]
         }
+      }
+    },
+    {
+      "type": "external-device-change",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "instanceId": "00000000-0000-4000-8000-000000000001",
+        "before": null,
+        "after": {
+          "processor": {
+            "instanceId": "00000000-0000-4000-8000-000000000001",
+            "targetId": "track-1",
+            "index": 0,
+            "manifest": {
+              "identity": {
+                "format": "vst3",
+                "classId": "fixture-class",
+                "vendor": "Fixture Vendor",
+                "name": "Fixture VST3",
+                "version": "1",
+                "architecture": "arm64",
+                "binaryFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              },
+              "role": "effect",
+              "audioInputs": [
+                {
+                  "name": "Input",
+                  "channels": 2,
+                  "enabled": true
+                }
+              ],
+              "audioOutputs": [
+                {
+                  "name": "Output",
+                  "channels": 2,
+                  "enabled": true
+                }
+              ],
+              "sidechainInputs": [],
+              "parameters": [
+                {
+                  "id": 1,
+                  "title": "Gain",
+                  "unit": "",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "defaultValue": 0.5,
+                  "stepCount": 100,
+                  "readOnly": false,
+                  "hidden": false
+                }
+              ],
+              "latencyFrames": 0,
+              "tailFrames": 0,
+              "supportsBypass": true,
+              "supportsEditor": false,
+              "supportsState": true
+            },
+            "parameterOverrides": {
+              "1": 0.25
+            },
+            "latencyFrames": 0,
+            "tailFrames": 0,
+            "bypassed": false,
+            "health": {
+              "state": "ready",
+              "updatedAt": 1
+            },
+            "updatedAt": 1
+          },
+          "state": "AQIDBAU="
+        }
+      }
+    },
+    {
+      "type": "device-insert",
+      "projectId": "project:history-format",
+      "data": {
+        "trackRef": "track-1",
+        "device": {
+          "kind": "effect",
+          "effectKind": "compressor",
+          "instanceId": "compressor-1"
+        },
+        "recoveryId": "recovery-1"
       }
     },
     {

@@ -103,6 +103,7 @@ type EffectsPanelControllerOptions = {
   onLocalSaveFailed?: (projectId: string, message: string) => void;
   onEffectError?: (title: string, message: string) => void;
   deleteDevice?: (targetId: Track["id"] | "master", device: DeviceRef) => Promise<boolean>;
+  onDevicesInserted?: (targetId: Track["id"] | "master", devices: DeviceRef[]) => void;
   onDeviceInsertActionsChange?: (actions: TimelineDeviceInsertActions) => void;
   onExportSnapshotChange?: (snapshot: EffectsPanelExportSnapshot | undefined) => void;
   spectrumProvider?: Accessor<((targetId: string, listener: (frame: SpectrumFrame | null) => void, settings: SpectrumSettings) => () => void) | undefined>;
@@ -240,6 +241,7 @@ export function createEffectsPanelController(options: EffectsPanelControllerOpti
       onLocalSaveFailed: options.onLocalSaveFailed,
       onEffectError: options.onEffectError,
       deleteDevice: options.deleteDevice,
+      onDevicesInserted: options.onDevicesInserted,
     },
     currentTargetId,
     resolveTrackByTargetId,

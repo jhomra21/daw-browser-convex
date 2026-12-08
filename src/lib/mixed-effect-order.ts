@@ -158,6 +158,32 @@ export const normalizeMixedEffectEntityRows = <Row extends EntityRow>(rows: read
   return normalized
 }
 
+// Puts a processor row at `index` in the target's chain and moves the effects from there on down by one.
+export const insertExternalProcessorRow = <Row extends EntityRow>(rows: readonly Row[], inserted: Row, index: number): Row[] => {
+  const processor = externalValue(inserted)
+
+  if (!processor) throw new Error('Only an external plugin row can be inserted into the chain.')
+
+  if (processor.manifest.role === 'instrument') return [...rows, inserted]
+  const ordered = orderedRowsForTarget(rows, processor.targetId)
+  const slot = Math.min(index, ordered.length)
+  const positions = new Map(ordered.map((entry, position) => [entry.row, position < slot ? position : position + 1]))
+
+  return normalizeMixedEffectEntityRows([
+    ...rows.map((row) => {
+      const position = positions.get(row)
+
+      if (position === undefined) return row
+      const external = externalValue(row)
+
+      return external
+        ? { ...row, value: { ...external, index: position } }
+        : isBuiltinEffect(row) ? { ...row, value: withOrder(row.value, row.value.instanceId ?? `legacy:${row.id}`, position) } : row
+    }),
+    { ...inserted, value: { ...processor, index: slot } },
+  ])
+}
+
 export const mixedOrderFromRows = (
   rows: readonly EntityRow[],
   targetId: string,

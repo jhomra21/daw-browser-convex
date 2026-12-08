@@ -55,6 +55,7 @@ import { buildClipFadesHistoryEntry, buildClipMidiNotesHistoryEntry } from "~/li
 import type { MidiEditorNote } from "~/lib/midi-editor-grid";
 import createTimelineEffectCommit from "~/components/timeline/create-timeline-effect-commit";
 import createTimelineDeviceDelete from "~/components/timeline/create-timeline-device-delete";
+import { createTimelineDeviceHistory } from "~/components/timeline/create-timeline-device-history";
 import { createProcessorEditRegistry } from "~/components/timeline/create-processor-edit-registry";
 import { createBrowserVst3DisabledTracks } from "~/components/timeline/create-browser-vst3-disabled-tracks";
 import { createPlaybackSnapshotCompiler } from "~/components/timeline/create-playback-snapshot-compiler";
@@ -549,6 +550,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     createSignal<EffectsPanelAudioEffects["replayInstanceParams"]>();
 
   let historyActions: TimelineHistoryActions | undefined = undefined;
+  // Set where the playback wiring exists, below the history hook that calls it.
+  let syncExternalDevices: (() => void) | undefined = undefined;
 
   const { pushHistory, trackEdit, handleUndo, handleRedo, canUndo, canRedo } = useTimelineHistory({
     acceptance,
@@ -580,6 +583,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     notify,
     notice: historyNotice.show,
     onMidiMappingsChanged: midiMapping.replayed,
+    onExternalDevicesChanged: () => syncExternalDevices?.(),
     recordingTargetLock,
     persistLocalMix: (_projectId, trackId, patch) =>
       localMix.persist(trackId, patch),
@@ -1094,6 +1098,19 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   const effectCommit = createTimelineEffectCommit({ projectId, tracks: renderTracks, pushHistory });
   const deleteDevice = createTimelineDeviceDelete({ projectId, userId, tracks: renderTracks, convexClient, convexApi, pushHistory, trackEdit, notify });
+
+  const deviceHistory = createTimelineDeviceHistory({
+    projectId,
+    tracks: renderTracks,
+    pushHistory,
+    trackEdit,
+    notify,
+    captureState: async (instanceId) => {
+      const id = projectId();
+
+      if (id) await captureNativeVstStates(id, (processors) => processors.filter((processor) => processor.instanceId === instanceId));
+    },
+  });
 
   let scrollRef: HTMLDivElement | undefined;
   let fileInputRef: HTMLInputElement | undefined;
@@ -2265,7 +2282,11 @@ const Timeline: Component<TimelineProps> = (props) => {
     onDeviceDrop: handleBrowserDeviceDrop,
     captureStructuralPlaybackIntent,
     onExternalPluginInsertionResult: (title, message) => notify(title, message),
-    onExternalPluginInserted: externalEditorRequests.inserted,
+    onExternalPluginInserted: (processor, intent) => {
+      deviceHistory.externalInserted(processor);
+
+      return externalEditorRequests.inserted(processor, intent);
+    },
   });
 
   const browserDropTargetLane = createMemo(() => {
@@ -2577,6 +2598,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     captureStructuralPlaybackIntent,
   });
 
+  syncExternalDevices = () => onMixedReorderCommitted(undefined);
+
   const panelsProps = () => ({
     exportQueue,
     exportService,
@@ -2637,6 +2660,8 @@ const Timeline: Component<TimelineProps> = (props) => {
       },
       onEffectParamsCommitted: effectCommit.committed,
       onDeleteDevice: deleteDevice,
+      onDevicesInserted: deviceHistory.inserted,
+      onDeleteExternalDevice: deviceHistory.removeExternal,
       onStructuralPlaybackChange,
       usesLegacyAudioEngine,
       projectGeneration: mountedProjectGeneration,

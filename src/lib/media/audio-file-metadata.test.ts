@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test'
-import { ALL_FORMATS } from 'mediabunny'
 
 import { readAudioFileMetadata } from './audio-file-metadata'
 import { CapabilityFile } from '~/lib/capability-file'
@@ -46,7 +45,8 @@ test('reads audio metadata without calling File.arrayBuffer()', async () => {
   })
 })
 
-test('an unrecognizable file lists the formats mediabunny can read', async () => {
+// The list matches the import picker's file types; mediabunny's own list names video containers and HLS, which an audio import never offers.
+test('an unrecognizable file lists the audio formats the import picker offers', async () => {
   const file = new File([new Uint8Array(2048).fill(7)], 'corrupt.wav', { type: 'audio/wav' })
   const error = await readAudioFileMetadata(file).catch((failure: Error) => failure)
 
@@ -55,7 +55,7 @@ test('an unrecognizable file lists the formats mediabunny can read', async () =>
   if (!(error instanceof Error)) return
 
   expect(error.message).toStartWith('Audio file has an unsupported or unrecognizable format.')
-  expect(error.message).toContain(`Supported formats: ${ALL_FORMATS.map((format) => format.name).join(', ')}`)
+  expect(error.message).toBe('Audio file has an unsupported or unrecognizable format. Supported formats: WAV, MP3, OGG, FLAC, M4A, WEBM.')
 })
 
 test('reads capability-backed metadata through bounded ranges', async () => {

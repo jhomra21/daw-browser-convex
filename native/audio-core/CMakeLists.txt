@@ -97,6 +97,10 @@ if(MSVC)
 else()
   target_compile_options(daw-audio-core PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
 endif()
+# Without WebAssembly SIMD the resampler's 4-lane vectors are scalarised in the browser (Chrome 91, Firefox 89, Safari 16.4).
+if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+  target_compile_options(daw-audio-core PRIVATE -msimd128)
+endif()
 
 if(BUILD_TESTING)
   add_executable(daw-audio-core-test tests/audio_core_test.cpp tests/utility_fixture.cpp tests/graph_fixture.cpp)
@@ -422,11 +426,12 @@ if(DAW_AUDIO_CORE_BUILD_WASM OR DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
   function(configure_audio_core_wasm_target target exports)
     list(JOIN exports "," exports_csv)
     target_compile_features(${target} PRIVATE cxx_std_20)
-    target_compile_options(${target} PRIVATE -O3 -flto -fno-exceptions -fno-rtti)
+    target_compile_options(${target} PRIVATE -O3 -flto -msimd128 -fno-exceptions -fno-rtti)
     target_link_libraries(${target} PRIVATE daw-audio-core)
     target_link_options(${target} PRIVATE
       -O3
       -flto
+      -msimd128
       -sSTANDALONE_WASM
       --no-entry
       -sINITIAL_MEMORY=268435456

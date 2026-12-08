@@ -16,6 +16,7 @@ import { LANE_HEIGHT, clampAutomationLaneHeight } from "~/lib/timeline-utils";
 import { useDrag } from "~/hooks/useDrag";
 import { cn } from "~/lib/utils";
 import AutomationParameterPicker from "./automation-parameter-picker";
+import ClipIndicator from "./ClipIndicator";
 import MixerVolumeSlider from "./MixerVolumeSlider";
 import TimelineContextMenu, {
   type TimelineContextMenuItem,
@@ -49,6 +50,8 @@ export const masterAreaHeight = (
 type MasterSidebarRowProps = {
   master: MasterSidebarModel;
   levels: TrackStereoLevels;
+  clipped: boolean;
+  onResetClip: () => void;
   automation: {
     visible: boolean;
     heightPx: number;
@@ -327,7 +330,12 @@ const MasterSidebarRow: Component<MasterSidebarRowProps> = (props) => {
               master().collapsed ? "h-6" : "h-16",
             )}
           >
-            <div class="absolute inset-0 flex items-end justify-center gap-1">
+            <ClipIndicator
+              label="Master clip indicator"
+              lit={props.clipped}
+              onReset={props.onResetClip}
+            />
+            <div class="absolute inset-x-0 bottom-0 top-1.5 flex items-end justify-center gap-1">
               {(() => {
                 const left = Math.max(0, Math.min(1, props.levels.left));
                 const right = Math.max(0, Math.min(1, props.levels.right));

@@ -2,9 +2,13 @@ import { isJsonObject, isJsonString, parseJsonValue, type JsonValueInput } from 
 
 // The worker's cloud project, share invite and member endpoints. Each function throws when the request fails.
 
+export type ShareRole = 'editor' | 'viewer'
+
 type ProjectMember = {
   userId: string
-  role: 'editor' | 'viewer'
+  role: ShareRole
+  // The account's display name, when it has one.
+  name?: string
 }
 
 type CloudProjectCreateRequest = {
@@ -30,7 +34,9 @@ const readMembers = (value: JsonValueInput): ProjectMember[] | null => {
 
     if (member.role !== 'editor' && member.role !== 'viewer') return []
 
-    return [{ userId: member.userId, role: member.role }]
+    const name = isJsonString(member.name) && member.name ? { name: member.name } : {}
+
+    return [{ userId: member.userId, role: member.role, ...name }]
   })
 }
 
@@ -63,8 +69,8 @@ export const acceptShareInvite = async (token: string): Promise<string | undefin
 }
 
 // Resolves to the invite token, when the response carries one.
-export const createViewerShareInvite = async (projectId: string): Promise<string | undefined> => {
-  const response = await postJson('/api/share-invites', { projectId, role: 'viewer' })
+export const createShareInvite = async (projectId: string, role: ShareRole): Promise<string | undefined> => {
+  const response = await postJson('/api/share-invites', { projectId, role })
 
   if (!response.ok) throw new Error('Failed to create share invite.')
   const result = parseJsonValue(await response.json())

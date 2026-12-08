@@ -32,6 +32,7 @@ let db
 let originalTransaction
 let setProjectId
 let setPlayheadSec
+let setViewOnly
 let projectId
 window.saveFixture = {
   mount: async () => {
@@ -44,6 +45,8 @@ window.saveFixture = {
     setProjectId = updateProjectId
     const [playhead, updatePlayhead] = createSignal(0)
     setPlayheadSec = updatePlayhead
+    const [viewOnly, updateViewOnly] = createSignal(false)
+    setViewOnly = updateViewOnly
     db = await openLocalProjectDb(projectId())
     originalTransaction = db.transaction.bind(db)
     queue = getLocalEntityWriteQueue(projectId())
@@ -55,6 +58,7 @@ window.saveFixture = {
       const projectMenu = {
         get currentProjectId() { return projectId() },
         currentUserId: 'user', canManageSharing: false,
+        get viewOnly() { return viewOnly() },
         projects: [
           { projectId: 'project:save-status-e2e', name: 'First project' },
           { projectId: 'project:save-status-other', name: 'Second project' },
@@ -73,6 +77,7 @@ window.saveFixture = {
             bpm: 120, onChangeBpm: noop, tempoCommitsOnRelease: false, timeSignature: { numerator: 4, denominator: 4 }, timeSignatureEditable: true, onChangeTimeSignature: noop, metronomeEnabled: false, onToggleMetronome: noop, gridEnabled: true,
             onToggleGrid: noop, gridDenominator: 4, onChangeGridDenominator: noop, loopEnabled: false, onToggleLoop: noop,
           },
+          locators: { atPlayhead: undefined, canEdit: true, onSet: noop, onDelete: noop, onPrevious: noop, onNext: noop },
           automation: { overrideCount: 0 },
           browser: { open: false, onToggle: noop },
           midiKeyboard: { enabled: () => false, canPlay: () => false, targetLabel: () => null, octave: () => 0, toggle: noop },
@@ -101,6 +106,8 @@ window.saveFixture = {
   flush: async () => { try { await queue.flush() } catch {} },
   switchProject: (id) => setProjectId(id),
   setPlayhead: (sec) => setPlayheadSec(sec),
+  setViewOnly: (value) => setViewOnly(value),
+  viewOnlyBadges: () => [...document.querySelectorAll('[data-view-only]')].map((node) => node.textContent?.trim()),
   playheadLabel: () => [...document.querySelectorAll('[role="spinbutton"][aria-label^="Arrangement position"]')]
     .map((node) => node.textContent?.trim()).join('.') || null,
   labels: () => Array.from(document.querySelectorAll('[aria-label], [title]'))
@@ -213,6 +220,27 @@ test('project save status surfaces share queued IndexedDB write state', async ()
     expect(await readLabels()).toEqual(['Saved locally on this device', 'Saved locally on this device'])
     await Bun.write(`${directory}/result.json`, JSON.stringify({ surfaces: ['TransportControls', 'DashboardProjectsView'], projectSwitch: 'passed', sharedOutboxFailure: 'passed', states: ['saved', 'saving', 'failed', 'saved'] }))
     console.log(`Save status Chromium evidence: ${directory}`)
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('the transport bar marks a project the user can only view', async () => {
+  const directory = `${evidenceDirectory}/view-only`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-view-only-${crypto.randomUUID()}`)
+  const badges = async () => z.array(z.string()).parse(JSON.parse(JSON.parse(await run('eval', `(async () => JSON.stringify(saveFixture.viewOnlyBadges()))()`))))
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', 'saveFixture.mount()')
+    expect(await badges()).toEqual([])
+    await run('eval', 'saveFixture.setViewOnly(true)')
+    expect(await badges()).toEqual(['View only'])
+    await run('eval', 'saveFixture.setViewOnly(false)')
+    expect(await badges()).toEqual([])
   } finally {
     await run('close').catch(() => '')
   }

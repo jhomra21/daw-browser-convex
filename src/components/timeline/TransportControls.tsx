@@ -505,6 +505,15 @@ const TransportControls: Component<TransportControlsProps> = (props) => {
         </Show>
         <MidiMapToggle />
         <MidiKeyboardToggle midiKeyboard={props.midiKeyboard} />
+        <Show when={props.projectMenu.viewOnly}>
+          <span
+            data-view-only
+            title="You can play this project but not edit it."
+            class="border border-border px-1.5 py-0.5 text-[11px] uppercase tracking-wide text-muted-foreground"
+          >
+            View only
+          </span>
+        </Show>
         <SaveStatus projectMenu={props.projectMenu} />
         <Show when={cpuLoadSourceKind()}>
           <CpuMeter />

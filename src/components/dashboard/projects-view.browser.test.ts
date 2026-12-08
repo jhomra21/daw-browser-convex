@@ -19,7 +19,8 @@ import { DashboardProjectsView } from '~/components/dashboard/projects-view'
 let rootDispose
 const pending = new Map()
 const localPending = []
-const calls = { create: 0, createOptions: null, rename: 0, delete: 0, move: 0, opened: [] }
+const calls = { create: 0, createOptions: null, rename: 0, delete: 0, move: 0, opened: [], shareRoles: [] }
+let members = []
 const [sessionState, setSessionState] = createSignal('signed-out')
 const [cloudProjects, setCloudProjects] = createSignal([])
 const deferred = (key) => new Promise((resolve, reject) => pending.set(key, { resolve, reject }))
@@ -33,6 +34,8 @@ window.projectFixture = {
     calls.delete = 0
     calls.move = 0
     calls.opened = []
+    calls.shareRoles = []
+    members = []
     setSessionState('signed-in')
     pending.clear()
     localPending.length = 0
@@ -85,12 +88,14 @@ window.projectFixture = {
   mountCurrent: (config) => {
     rootDispose?.()
     document.body.replaceChildren()
+    calls.shareRoles = []
+    members = config.members ?? []
     const idle = { status: 'idle', dialogOpen: false, phase: 0, canStart: { enabled: true }, onStart: () => {}, onCancel: () => {}, onClose: () => {}, onOpenCloudProject: () => calls.opened.push(config.cloudMove?.cloudProjectId) }
     const model = {
       projectMenu: {
-        currentProjectId: 'project:current',
+        currentProjectId: config.currentProjectId ?? 'project:current',
         currentUserId: config.signedIn ? 'user' : undefined,
-        canManageSharing: false,
+        canManageSharing: config.canManageSharing ?? false,
         projects: config.projects,
         onOpenProject: (projectId) => calls.opened.push(projectId),
         onRestoreCloudBackup: () => calls.opened.push('restore'),
@@ -124,7 +129,8 @@ window.projectFixture = {
   resolveLocal: (index, result) => localPending[index]?.resolve(result),
   rejectLocal: (index) => localPending[index]?.reject(new Error('IndexedDB unavailable')),
   localListCount: () => localPending.length,
-  counts: () => ({ ...calls }),
+  counts: () => calls,
+  members: () => members,
   state: () => ({
     renameDialog: Boolean(document.querySelector('[role=dialog]')?.textContent?.includes('Rename project')),
     deleteDialog: Boolean(document.querySelector('[role=dialog]')?.textContent?.includes('Delete project?')),
@@ -172,9 +178,9 @@ window.projectFixture = {
           if (id === `\0${fixtureId}.ts`) return source
 
           if (id === '\0stub:share.ts') return `export const useShareMenuController = () => ({
-            members: () => [], membersLoading: () => false, membersError: () => null,
+            members: () => window.projectFixture.members(), membersLoading: () => false, membersError: () => null,
             shareError: () => null, revokingMemberId: () => null, reset: () => {},
-            loadMembers: async () => {}, createShareUrl: async () => {}, copy: async () => false,
+            loadMembers: async () => {}, createShareUrl: async (role) => { window.projectFixture.counts().shareRoles.push(role) }, copy: async () => true,
             revokeMember: async () => false,
           })`
 
@@ -517,6 +523,43 @@ test('a backup shell with no local entry is listed as a Cloud backup that can be
     expect(await run('eval', `${buttonNamed('Restore cloud backup')}?.disabled`)).toContain('false')
     await run('eval', `${buttonNamed('Restore cloud backup')}?.click()`)
     expect(await read(z.object({ opened: z.array(z.string()) }), 'projectFixture.counts()')).toEqual({ opened: ['restore'] })
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+// The button reads Copied after a copy.
+const copyShareButton = `Array.from(document.querySelectorAll('button')).find((button) => ['Copy share link', 'Copied'].includes(button.textContent?.trim() ?? ''))`
+
+test('an owner picks whether the copied share link can edit or only view, and members show their names', async () => {
+  const directory = `${evidenceDirectory}/share-role`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-share-role-${crypto.randomUUID()}`)
+
+  const read = async <Schema extends z.ZodType>(schema: Schema, script: string) => (
+    schema.parse(JSON.parse(await run('eval', `(async () => JSON.stringify(await ${script}))()`).then((text) => JSON.parse(text))))
+  )
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.mountCurrent({ signedIn: true, canManageSharing: true, currentProjectId: 'cloud-current', projects: [{ projectId: 'cloud-current', name: 'Current' }], members: [
+      { userId: 'account-id-of-ada-0123456789', role: 'editor', name: 'Ada Guest' },
+      { userId: 'account-id-of-unknown-0123456789', role: 'viewer' },
+    ] })`)
+    await run('eval', `${copyShareButton}?.click()`)
+    await run('eval', `Array.from(document.querySelectorAll('label')).find((label) => label.textContent?.trim() === 'Can edit')?.click()`)
+    await run('eval', `${copyShareButton}?.click()`)
+    await run('eval', `Array.from(document.querySelectorAll('label')).find((label) => label.textContent?.trim() === 'Can view')?.click()`)
+    await run('eval', `${copyShareButton}?.click()`)
+    expect(await read(z.object({ shareRoles: z.array(z.string()) }), 'projectFixture.counts()')).toEqual({ shareRoles: ['viewer', 'editor', 'viewer'] })
+
+    const text = await read(z.string(), 'document.body.innerText')
+
+    expect(text).toContain('Ada Guest')
+    expect(text).toContain('Unknown member')
+    expect(text).not.toContain('account-id-of')
   } finally {
     await run('close').catch(() => '')
   }

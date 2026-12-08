@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, Errored, For, Loading, Show, type Accessor } from "solid-js";
 import { isLocalId } from "@daw-browser/shared";
+import { RadioGroup } from "@kobalte/core/radio-group";
 import { Button } from "~/components/ui/button";
 import ProjectDeleteDialog from "~/components/project-delete-dialog";
 import ProjectRenameDialog, { type ProjectDialogProject } from "~/components/project-rename-dialog";
@@ -14,7 +15,7 @@ import { projectKindLabel } from "~/lib/project-kind-label";
 import CloudMoveBanner from "./cloud-move-banner";
 import CloudMoveDialog from "./cloud-move-dialog";
 import { useSessionQuery } from "~/lib/session";
-import { createCloudProject } from "~/lib/cloud-projects-api";
+import { createCloudProject, type ShareRole } from "~/lib/cloud-projects-api";
 import { convexApi, useConvexQuery } from "~/lib/convex";
 import {
   createLocalProject,
@@ -278,8 +279,22 @@ type DashboardProjectsViewProps = {
   onOpenProject?: (projectId: string) => void;
 };
 
+function ShareRoleOption(props: { value: ShareRole; label: string }) {
+  return (
+    <RadioGroup.Item as="label" value={props.value} class="flex cursor-pointer items-center gap-2 text-xs text-foreground">
+      <RadioGroup.ItemInput />
+      <RadioGroup.ItemControl class="size-3.5 rounded-full border border-border data-[checked]:border-primary">
+        <RadioGroup.ItemIndicator class="m-0.5 block size-2 rounded-full bg-primary" />
+      </RadioGroup.ItemControl>
+      <RadioGroup.ItemLabel as="span">{props.label}</RadioGroup.ItemLabel>
+    </RadioGroup.Item>
+  );
+}
+
 function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
   const [shareCopied, setShareCopied] = createSignal(false);
+  // Viewing is the narrower grant, so a link copied without a choice cannot change the project.
+  const [shareRole, setShareRole] = createSignal<ShareRole>("viewer");
   let loadedMembersProjectId = "";
   const projectMenu = () => props.model.projectMenu;
 
@@ -317,12 +332,12 @@ function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
 
   const shareMenu = useShareMenuController({
     projectId: () => projectMenu().currentProjectId,
-    onShare: () => projectMenu().onShare?.(),
+    onShare: (role) => projectMenu().onShare?.(role),
   });
 
   const onShare = async () => {
     setShareCopied(false);
-    await shareMenu.createShareUrl();
+    await shareMenu.createShareUrl(shareRole());
     setShareCopied(await shareMenu.copy());
   };
 
@@ -403,6 +418,20 @@ function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
               </Show>
             )}
           </Show>
+          <Show when={canShareCurrentProject()}>
+            <RadioGroup
+              class="col-span-2 flex items-center gap-4"
+              aria-label="Share link permission"
+              value={shareRole()}
+              onChange={(role) => {
+                setShareCopied(false);
+                setShareRole(role === "editor" ? "editor" : "viewer");
+              }}
+            >
+              <ShareRoleOption value="viewer" label="Can view" />
+              <ShareRoleOption value="editor" label="Can edit" />
+            </RadioGroup>
+          </Show>
           <Button
             variant="secondary"
             size="sm"
@@ -458,7 +487,7 @@ function DashboardProjectSettings(props: { model: DashboardTimelineModel }) {
                     {(member) => (
                       <div class="flex items-center justify-between gap-3 border border-border bg-background/60 px-3 py-2">
                         <div class="min-w-0">
-                          <div class="truncate text-xs text-foreground">{member.userId}</div>
+                          <div class="truncate text-xs text-foreground">{member.name ?? "Unknown member"}</div>
                           <div class="text-xs capitalize text-muted-foreground">{member.role}</div>
                         </div>
                         <Button

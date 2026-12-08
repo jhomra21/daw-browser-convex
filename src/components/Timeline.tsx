@@ -2431,6 +2431,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       currentProjectId: projectId(),
       currentUserId: userId(),
       canManageSharing: currentProjectRole() === "owner",
+      viewOnly: currentProjectRole() === "viewer",
       projects: projects(),
       onOpenProject: openProjectFromDashboard,
       onCreateProject: createProjectFromDashboard,

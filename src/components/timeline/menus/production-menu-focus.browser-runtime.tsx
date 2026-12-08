@@ -93,6 +93,7 @@ const toolbar: TransportControlsProps = {
   projectMenu: {
     currentProjectId: "fixture-project",
     canManageSharing: false,
+    viewOnly: false,
     projects: [],
     onOpenProject: record("project:open"),
     onCreateProject: record("project:create"),

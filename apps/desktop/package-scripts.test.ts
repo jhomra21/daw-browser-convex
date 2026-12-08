@@ -56,6 +56,15 @@ test("prepares the dry-run release environment with native artifact paths", () =
   })
 })
 
+test("keeps the desktop version a real semver and the mac release scripts arm64-only", async () => {
+  const manifest = await Bun.file(path.join(import.meta.dirname, "package.json")).json()
+
+  expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/)
+  expect(manifest.version).not.toBe("0.0.0")
+  expect(manifest.scripts["release:mac:make"]).toBe("bun scripts/run-release.ts make --arch=arm64")
+  expect(manifest.scripts["release:mac:publish"]).toBe("bun scripts/run-release.ts publish --arch=arm64")
+})
+
 test("prepares local desktop start with native artifact paths", () => {
   const command: LocalPackageCommand = "start"
 

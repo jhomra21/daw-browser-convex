@@ -165,6 +165,15 @@ export const discoverSigningIdentity = (
   return identity
 }
 
+export const assertPublishCredentials = (
+  command: string,
+  environment: NodeJS.ProcessEnv = process.env,
+): void => {
+  if (command === "publish" && !environment.GITHUB_TOKEN) {
+    throw new Error("Publishing requires GITHUB_TOKEN; run with GITHUB_TOKEN=$(gh auth token).")
+  }
+}
+
 export const resolveNotaryProfile = (
   environment: NodeJS.ProcessEnv = process.env,
 ): string => environment.APPLE_NOTARY_KEYCHAIN_PROFILE

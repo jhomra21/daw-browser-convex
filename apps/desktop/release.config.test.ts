@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import {
+  assertPublishCredentials,
   assembleReleaseEnvironment,
   defaultNotaryProfile,
   discoverSigningIdentity,
@@ -247,4 +248,11 @@ test("diagnostics omit environment secrets", () => {
   expect(diagnostic).not.toContain("APPLE_API_KEY")
   expect(diagnostic).not.toContain("APPLE_APP_SPECIFIC_PASSWORD")
   expect(diagnostic).not.toContain("secret")
+})
+
+test("fails publish before any build work when GITHUB_TOKEN is missing", () => {
+  expect(() => assertPublishCredentials("publish", {})).toThrow("GITHUB_TOKEN")
+  expect(() => assertPublishCredentials("publish", { GITHUB_TOKEN: "" })).toThrow("GITHUB_TOKEN")
+  expect(() => assertPublishCredentials("publish", { GITHUB_TOKEN: "token" })).not.toThrow()
+  expect(() => assertPublishCredentials("make", {})).not.toThrow()
 })

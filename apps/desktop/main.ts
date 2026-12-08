@@ -47,6 +47,7 @@ import {
 } from "./benchmark-runtime"
 import { createRecordingStartDiagnostic } from "./recording-start-diagnostic"
 import { desktopEnv } from "./env"
+import { startAutoUpdate } from "./auto-update"
 
 protocol.registerSchemesAsPrivileged([{ scheme: "daw", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
 
@@ -376,6 +377,7 @@ else {
       finishQuit,
     })
     stage("window-created")
+    startAutoUpdate({ isPackaged: app.isPackaged, platform: process.platform, signedRelease: DAW_SIGNED_RELEASE })
   }).catch((error) => {
     console.error("[desktop] startup failed", error)
     app.quit()

@@ -1,0 +1,66 @@
+# Desktop release (macOS)
+
+The Mac app ships as a signed, notarized DMG on GitHub Releases of the public repository `jhomra21/daw-browser-convex`. Installed apps update themselves through the free [update.electronjs.org](https://update.electronjs.org) service.
+
+The product name is a placeholder (`Browser DAW`). It lives in one place, [`apps/desktop/product.ts`](../apps/desktop/product.ts), together with the bundle id (`dev.jhomra21.browserdaw`) and the release repository. The DMG file name, app name, and executable name all derive from it.
+
+## Prerequisites
+
+- A **Developer ID Application** certificate in the login keychain. `security find-identity -v -p codesigning` must list it.
+- A notarytool keychain profile named `DAW_NOTARY_PROFILE` (or set `APPLE_NOTARY_KEYCHAIN_PROFILE`). Create it once with `xcrun notarytool store-credentials DAW_NOTARY_PROFILE`.
+- `VST3_SDK_PATH` pointing at the Steinberg VST3 SDK checkout. The release script rebuilds the native scanner, worker, and audio host from it.
+- `GITHUB_TOKEN` with write access to the repository, only for publishing: `GITHUB_TOKEN=$(gh auth token)`.
+- A Node.js that Electron Forge's ZIP extractor supports (<24.16 or <26.1). Set `DAW_FORGE_NODE` if the default `node` is newer.
+
+## Make
+
+```sh
+cd apps/desktop
+VST3_SDK_PATH=/path/to/vst3sdk bun run release:mac:make
+```
+
+Output is in `apps/desktop/out/make/`:
+
+- `Browser-DAW-arm64.dmg` (ULFO, app plus an Applications link)
+- `zip/darwin/arm64/Browser DAW-darwin-arm64-<version>.zip` (required by Squirrel.Mac for auto-update)
+
+The release script rebuilds the native artifacts, signs with the Developer ID identity (hardened runtime, per-binary entitlements), notarizes and staples the app, and verifies the packaged native artifact manifest (see [native-vst3.md](native-vst3.md)). After the DMG is made, a `postMake` hook renames it to the versionless name, signs it with `--timestamp`, submits it to `notarytool --wait`, staples it, and runs `xcrun stapler validate` and `spctl` on it. Packaging for local testing without signing is `DAW_LOCAL_UNSIGNED_PACKAGE=1` (via `bun run package`); that path only renames the DMG.
+
+## Verify
+
+```sh
+dmg=apps/desktop/out/make/Browser-DAW-arm64.dmg
+spctl -a -t open --context context:primary-signature -v "$dmg"   # accepted, source=Notarized Developer ID
+xcrun stapler validate "$dmg"                                    # The validate action worked!
+hdiutil attach -nobrowse -readonly "$dmg"
+spctl -a -vv "/Volumes/Browser DAW/Browser DAW.app"              # accepted, source=Notarized Developer ID
+hdiutil detach "/Volumes/Browser DAW"
+```
+
+## Publish
+
+```sh
+cd apps/desktop
+GITHUB_TOKEN=$(gh auth token) VST3_SDK_PATH=/path/to/vst3sdk bun run release:mac:publish
+```
+
+The command fails immediately when `GITHUB_TOKEN` is unset, before any build work. It makes the release, then uploads the DMG and zip to a **draft** release tagged `v<version>`, where `<version>` is `apps/desktop/package.json`'s `version` (the single version source). Bump it before every release; tags are never reused.
+
+Review the draft at <https://github.com/jhomra21/daw-browser-convex/releases>: check both assets are attached, write the notes, and press **Publish release**. Nothing is visible to the update service or the download link until then.
+
+## Download and updates
+
+Stable download link, always the newest published release:
+
+`https://github.com/jhomra21/daw-browser-convex/releases/latest/download/Browser-DAW-arm64.dmg`
+
+The packaged, signed Mac app calls `update-electron-app` once the main window exists. It asks `https://update.electronjs.org/jhomra21/daw-browser-convex/darwin-arm64/<current version>`, which looks at published, non-draft, non-prerelease GitHub releases with valid semver tags and a darwin zip. The check runs at startup and then every 10 minutes (the library default). An update downloads in the background, then a dialog titled "Application Update" shows the release name and "A new version has been downloaded. Restart the application to apply the updates." with **Restart** and **Later**.
+
+Restart calls `autoUpdater.quitAndInstall()`, which closes the window first, so the normal close flow (project flush, unsaved-changes and recording prompts) still runs. Choosing **Later** applies the update at the next launch. Auto-update is off in development, in `DAW_LOCAL_UNSIGNED_PACKAGE=1` builds, and on every platform except macOS.
+
+## Current limits
+
+- Apple Silicon (arm64) only. There is no Intel or universal build.
+- Electron 43 requires macOS 12 or newer, and Electron 43 leaves Electron's supported window around mid-December 2026. An Electron upgrade is planned separately.
+- Windows (Squirrel maker) is configured but not part of this pipeline.
+- The first release cannot be update-tested end to end; updating from `0.1.0` needs a published `0.1.1` or later.

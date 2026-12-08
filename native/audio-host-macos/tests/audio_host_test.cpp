@@ -2761,9 +2761,11 @@ void TestNativeSessionWireRejectsMalformedFramesAndEvents() {
   assert(host.QueueParameterEvents(empty_events));
   assert(host.QueueInstrumentEvents(empty_events));
   assert(host.QueueSourceEvents(empty_events));
-  std::array<std::uint8_t, 112> source_before_install{};
+  std::array<std::uint8_t, 124> source_before_install{};
   source_before_install[0] = 1;
   source_before_install[24] = 1;
+  source_before_install[122] = 0xF0; // playback rate 1.0 (f64 little endian at 116)
+  source_before_install[123] = 0x3F;
   assert(!host.QueueSourceEvents(source_before_install));
   const std::array<float, 8> samples{};
   assert(host.InstallAsset(1, 4, 48000, 2, 0, samples));
@@ -4292,6 +4294,7 @@ void TestPausedPublicationReconcilesScheduledTargets() {
       AppendLeFloat(window, 1.F);
       for (auto value : {0ULL, 0ULL, 128ULL, 128ULL}) AppendLeU64(window, value);
       for (unsigned field = 0; field < 5; ++field) AppendLeFloat(window, 0.F);
+      AppendLeDouble(window, 1.0);
     }
     assert(host.QueueScheduleWindow(window));
     auto replacement = removed

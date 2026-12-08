@@ -22,8 +22,12 @@ test("the packaged main bundle evaluates without requiring Node builtins through
   const directory = await mkdtemp(path.join(tmpdir(), "daw-main-bundle-"))
 
   try {
+    // Vite resolves a relative config path against the working directory, so the test would only pass when run from apps/desktop.
     const generator = new ViteConfigGenerator(
-      { build: [{ entry: "main.ts", config: "vite.main.config.ts" }], renderer: [{ name: "main_window", config: "vite.renderer.config.ts" }] },
+      {
+        build: [{ entry: "main.ts", config: path.join(import.meta.dirname, "vite.main.config.ts") }],
+        renderer: [{ name: "main_window", config: path.join(import.meta.dirname, "vite.renderer.config.ts") }],
+      },
       import.meta.dirname,
       true,
     )

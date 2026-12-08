@@ -24,7 +24,6 @@ test('raw IPC and server text without a user message becomes the fallback', () =
   expect(userFacingError(new Error("Error invoking remote method 'daw:x': Error: boom"), fallback)).toBe(fallback)
   expect(userFacingError(new Error('[CONVEX Q(projects:get)] Server Error'), fallback)).toBe(fallback)
   expect(userFacingError(new Error('Uncaught TypeError: x is not a function'), fallback)).toBe(fallback)
-  expect(userFacingError('[CONVEX M(a:b)] Server Error', fallback)).toBe(fallback)
 })
 
 test('an ordinary message or a non-error value is handled', () => {

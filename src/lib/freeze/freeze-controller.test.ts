@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
+import { createFreezeRenderHarness } from '~/test-support/freeze-render-harness'
+import { createOpfsFreezeSpool } from './freeze-output-targets'
 import { createFreezeController } from './freeze-controller'
 import type { CloudFreezePort } from './freeze-project'
 import { makeMidiClip, makeTrack } from './freeze-test-fixtures'
@@ -20,16 +22,18 @@ test('a freeze the server refuses to start shows the server message, not the raw
     upload: async () => { throw new Error('unused') },
   }
 
+  const harness = createFreezeRenderHarness({ projectId: 'project-1', userId: 'user-1', getTracks: () => [track], getCloudRenderRows: () => undefined, readAssetFile: async () => undefined })
+
   const controller = createFreezeController({
     projectId: 'project-1',
     project: { kind: 'cloud', port },
     runtime: 'browser',
-    exportService: undefined as never,
+    exportService: harness.service,
     readTrack: async () => track,
     getSidechainRoutes: () => [],
     getBpm: () => 120,
     listExternalProcessorTargetIds: async () => new Set<string>(),
-    spool: undefined as never,
+    spool: createOpfsFreezeSpool(),
     pushHistory: () => {},
   })
 

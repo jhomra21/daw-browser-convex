@@ -1,4 +1,4 @@
-import { type Accessor, type Component, For, Show } from "solid-js";
+import { type Component, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Icon from "~/components/ui/Icon";
 import { Button } from "~/components/ui/button";
@@ -21,6 +21,7 @@ import type { TransportControlsProps } from "~/hooks/transport-types";
 import { useProjectSaveStatus } from "~/hooks/useProjectSaveStatus";
 import { useSharedOutboxFailure } from "~/hooks/useSharedOutboxFailure";
 import ArrangementPosition from "./ArrangementPosition";
+import TempoField, { type TempoFieldController } from "./TempoField";
 import { LocatorTransportButtons } from "./LocatorTransportButtons";
 import { MidiMapToggle } from "./MidiMapToggle";
 import CpuMeter from "./CpuMeter";
@@ -33,7 +34,7 @@ import { ViewMenu } from "./menus/view-menu";
 import { gridDenominators } from "./grid-options";
 import { isDesktopRenderer } from "~/lib/runtime";
 
-type TransportBarController = {
+type TransportBarController = TempoFieldController & {
   isRecording: boolean;
   isRecordingPending?: boolean;
   onToggleRecord: () => void;
@@ -43,14 +44,6 @@ type TransportBarController = {
   onPause: () => void;
   onStop: () => void;
   onStopDoubleClick: () => void;
-  tempoDraft: Accessor<string>;
-  setTempoDraft: (value: string) => void;
-  tempoEditing: Accessor<boolean>;
-  setTempoEditing: (value: boolean) => void;
-  commitTempo: () => void;
-  beginTempoDrag: (event: PointerEvent) => void;
-  updateTempoDrag: (event: PointerEvent) => void;
-  endTempoDrag: (event: PointerEvent) => void;
   metronomeEnabled: boolean;
   onToggleMetronome: () => void;
   loopEnabled: boolean;
@@ -170,48 +163,7 @@ export const TransportBar: Component<{ transport: TransportBarController }> = (
         <Icon name="stop" class="h-4 w-4 fill-current" />
       </Button>
       <div class="flex items-center">
-        <label class="flex items-center gap-1 text-xs text-muted-foreground pr-1">
-          <input
-            type="text"
-            value={transport().tempoDraft()}
-            size={Math.max(transport().tempoDraft().length + 1, 2)}
-            class="w-auto appearance-none border border-border bg-timeline-surface px-2 py-1 text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-            inputmode="numeric"
-            pattern="[0-9]*"
-            onFocus={() => transport().setTempoEditing(true)}
-            onBlur={() => {
-              if (transport().tempoEditing()) {
-                transport().commitTempo();
-              }
-
-              transport().setTempoEditing(false);
-            }}
-            onInput={(event) =>
-              transport().setTempoDraft(event.currentTarget.value)
-            }
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                transport().commitTempo();
-                transport().setTempoEditing(false);
-                event.currentTarget.blur();
-              } else if (event.key === "Escape") {
-                event.preventDefault();
-                transport().setTempoDraft(String(transport().bpm));
-                transport().setTempoEditing(false);
-                event.currentTarget.blur();
-              }
-            }}
-            onPointerDown={(event) => {
-              if (event.button !== 0) return;
-              transport().beginTempoDrag(event);
-            }}
-            onPointerMove={(event) => transport().updateTempoDrag(event)}
-            onPointerUp={(event) => transport().endTempoDrag(event)}
-            onPointerCancel={(event) => transport().endTempoDrag(event)}
-          />
-          <span class="text-xs text-muted-foreground">BPM</span>
-        </label>
+        <TempoField tempo={transport()} />
         <div role="group" aria-label="Time signature" class="flex items-center gap-0.5 pr-1 text-xs text-muted-foreground">
           <TimeSignatureInput field={transport().timeSignatureField} part="numerator" />
           <span aria-hidden="true">/</span>

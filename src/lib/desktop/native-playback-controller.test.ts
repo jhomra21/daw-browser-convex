@@ -7908,7 +7908,7 @@ const decodeNativeSourceEvents = (payloads: readonly Uint8Array[]) => payloads.f
   const sourceOffset = 72 + instrumentCount * 48
 
   return Array.from({ length: sourceCount }, (_, index) => {
-    const offset = sourceOffset + index * 112
+    const offset = sourceOffset + index * 120
 
     return {
       epoch: view.getUint32(4, true),
@@ -7926,7 +7926,7 @@ const decodeNativeProcessorEvents = (payloads: readonly Uint8Array[]) => payload
   const instrumentCount = view.getUint32(44, true)
   const sourceCount = view.getUint32(48, true)
   const processorCount = view.getUint32(56, true)
-  const processorOffset = 72 + instrumentCount * 48 + sourceCount * 112
+  const processorOffset = 72 + instrumentCount * 48 + sourceCount * 120
 
   return Array.from({ length: processorCount }, (_, index) => {
     const offset = processorOffset + index * 40
@@ -11708,7 +11708,7 @@ for (const scenario of ["audio-delete", "audio-move", "audio-trim", "audio-tempo
             const preparedRevision = view.getUint32(60, true)
 
             return Array.from({ length: sourceCount }, (_, index) => {
-              const offset = sourceOffset + index * 112
+              const offset = sourceOffset + index * 120
 
               return {
                 payloadIndex,

@@ -1,9 +1,11 @@
 import type { AudioAssetRef, AudioCoreGraphSnapshot, AudioCoreInstrumentState, AudioCoreProcessorStateEnvelope, AudioCoreSampleSourceEventDto, UtilityProcessorState } from '../../audio-core-contract/src/index'
 import {
   audioCoreContractVersion,
+  audioCoreMaximumPlaybackRate,
   audioCoreMaxGraphProcessors,
   audioCoreMaxProcessorParameterTargets,
   audioCoreMaxProcessorsPerNode,
+  audioCoreMinimumPlaybackRate,
   decodeAudioCoreProcessorStateEnvelope,
   isAudioCoreGraphProcessor,
   isAudioCoreInstrumentState,
@@ -176,6 +178,9 @@ const isPositiveInteger = <Value>(value: Value): value is Value & number =>
 const isBoundedFinite = <Value>(value: Value, minimum: number, maximum: number): value is Value & number =>
   isProtocolNumber(value) && Number.isFinite(value) && value >= minimum && value <= maximum
 
+export const isOptionalPlaybackRate = <Value>(value: Value): boolean =>
+  value === undefined || isBoundedFinite(value, audioCoreMinimumPlaybackRate, audioCoreMaximumPlaybackRate)
+
 const isAudioAssetRef = <Value>(value: Value): value is Value & AudioAssetRef => {
   if (!isRecord(value)) return false
 
@@ -252,6 +257,7 @@ const isSampleSourceEvent = <Value>(value: Value): value is Value & AudioCoreSam
     || isProtocolNumber(value.sourceOffsetFraction) && Number.isFinite(value.sourceOffsetFraction)
       && value.sourceOffsetFraction >= 0 && value.sourceOffsetFraction < 1)
   && isPositiveInteger(value.sourceFrameCount)
+  && isOptionalPlaybackRate(value.playbackRate)
   && isProtocolNumber(value.gain) && Number.isFinite(value.gain)
   && isProtocolNumber(value.fadeInStartFrame) && Number.isSafeInteger(value.fadeInStartFrame)
   && isProtocolNumber(value.fadeInEndFrame) && Number.isSafeInteger(value.fadeInEndFrame) && value.fadeInEndFrame >= value.fadeInStartFrame
@@ -276,6 +282,7 @@ const isPreparedSourceEvent = <Value>(value: Value): value is Value & PortableWa
     || isProtocolNumber(value.sourceOffsetFraction) && Number.isFinite(value.sourceOffsetFraction)
       && value.sourceOffsetFraction >= 0 && value.sourceOffsetFraction < 1)
   && isPositiveInteger(value.sourceFrameCount)
+  && isOptionalPlaybackRate(value.playbackRate)
   && isProtocolNumber(value.gain) && Number.isFinite(value.gain)
   && isProtocolNumber(value.fadeInStartFrame) && Number.isSafeInteger(value.fadeInStartFrame)
   && isProtocolNumber(value.fadeInEndFrame) && Number.isSafeInteger(value.fadeInEndFrame) && value.fadeInEndFrame >= value.fadeInStartFrame

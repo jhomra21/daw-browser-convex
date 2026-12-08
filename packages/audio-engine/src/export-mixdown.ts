@@ -341,13 +341,6 @@ const selectPortableMixdown = async (
     await Promise.all([...leases].map((lease) => lease.release()))
   }
 
-  // Export renders every clip: one that cannot be prepared stops it, where live playback leaves the clip out.
-  if (preparedStretchAssets.unplayable.length > 0) {
-    await releasePreparedLeases()
-
-    return { selected: false }
-  }
-
   try {
     throwIfAborted(req.signal)
     const descriptors = new Map<string, AudioPcmSourceDescriptor>()

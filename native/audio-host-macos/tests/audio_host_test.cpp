@@ -1596,6 +1596,7 @@ void TestInstalledAssetSurvivesCallerLifetimeAndMapGrowth() {
   AppendLeFloat(source_event, 0.5F);
   AppendLeFloat(source_event, 0.0F);
   AppendLeFloat(source_event, 0.5F);
+  AppendLeDouble(source_event, 1.0);
   assert(host.QueueSourceEvents(source_event));
 
   std::array<float, 4> input_left{};
@@ -1652,6 +1653,7 @@ void TestMappedAssetSurvivesGraphPublication() {
   AppendLeFloat(source_event, 0.5F);
   AppendLeFloat(source_event, 0.0F);
   AppendLeFloat(source_event, 0.5F);
+  AppendLeDouble(source_event, 1.0);
   assert(host.QueueSourceEvents(source_event));
 
   std::array<float, 4> input_left{};
@@ -2759,9 +2761,11 @@ void TestNativeSessionWireRejectsMalformedFramesAndEvents() {
   assert(host.QueueParameterEvents(empty_events));
   assert(host.QueueInstrumentEvents(empty_events));
   assert(host.QueueSourceEvents(empty_events));
-  std::array<std::uint8_t, 112> source_before_install{};
+  std::array<std::uint8_t, 124> source_before_install{};
   source_before_install[0] = 1;
   source_before_install[24] = 1;
+  source_before_install[122] = 0xF0; // playback rate 1.0 (f64 little endian at 116)
+  source_before_install[123] = 0x3F;
   assert(!host.QueueSourceEvents(source_before_install));
   const std::array<float, 8> samples{};
   assert(host.InstallAsset(1, 4, 48000, 2, 0, samples));
@@ -2785,11 +2789,17 @@ void TestNativeSessionWireRejectsMalformedFramesAndEvents() {
   AppendLeFloat(invalid_curve_source, 0.5F);
   AppendLeFloat(invalid_curve_source, 0.0F);
   AppendLeFloat(invalid_curve_source, 0.5F);
+  AppendLeDouble(invalid_curve_source, 1.0);
   assert(!host.QueueSourceEvents(invalid_curve_source));
-  std::array<std::uint8_t, 228> mixed_source_events{};
+  // The same record with a valid curve and a playback rate of 0 is rejected for the rate alone.
+  auto invalid_rate = invalid_curve_source;
+  WriteLeU32(invalid_rate, 100, 0);
+  std::fill_n(invalid_rate.begin() + 116, 8, 0);
+  assert(!host.QueueSourceEvents(invalid_rate));
+  std::array<std::uint8_t, 244> mixed_source_events{};
   mixed_source_events[0] = 2;
   mixed_source_events[24] = 1;
-  mixed_source_events[116] = 2;
+  mixed_source_events[124] = 2;
   assert(!host.QueueSourceEvents(mixed_source_events));
   assert(host.ReleaseAsset(1));
   const std::array<std::uint8_t, 12> empty_graph{};
@@ -4284,6 +4294,7 @@ void TestPausedPublicationReconcilesScheduledTargets() {
       AppendLeFloat(window, 1.F);
       for (auto value : {0ULL, 0ULL, 128ULL, 128ULL}) AppendLeU64(window, value);
       for (unsigned field = 0; field < 5; ++field) AppendLeFloat(window, 0.F);
+      AppendLeDouble(window, 1.0);
     }
     assert(host.QueueScheduleWindow(window));
     auto replacement = removed
@@ -5109,6 +5120,7 @@ std::vector<std::uint8_t> Checkpoint3Source(const unsigned asset, const unsigned
   AppendLeU64(bytes, stop); AppendLeU64(bytes, stop);
   AppendLeFloat(bytes, 0.F); AppendLeFloat(bytes, 0.F); AppendLeFloat(bytes, 0.5F);
   AppendLeFloat(bytes, 0.F); AppendLeFloat(bytes, 0.5F);
+  AppendLeDouble(bytes, 1.0);
   return bytes;
 }
 
@@ -5444,7 +5456,7 @@ void TestCheckpoint3SourceSeamCapacity() {
     staged.insert(staged.end(), source.begin() + 4, source.end());
   }
   assert(!host.QueueScheduleWindow(staged)); // No partial bank mutation.
-  WriteLeU32(staged, 48, 256); staged.resize(staged.size() - 112);
+  WriteLeU32(staged, 48, 256); staged.resize(staged.size() - 120);
   assert(host.QueueScheduleWindow(staged));
   const std::array<std::uint8_t, 4> empty{};
   assert(host.ConfigureInstrumentStates(empty));

@@ -2961,7 +2961,7 @@ type W8Loop = typeof noLoop
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
 const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; shortClipStartSec?: number; shortClipIntervalSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; failWith?: Error; onScheduleSources?: () => void; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
-  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
+  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, repitch: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
   const publishes: B6f5Publish[] = []
@@ -2980,7 +2980,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
     const audio: RuntimeTrack[] = state.audioStartSec === undefined ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: [{
       id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: initial.audioSec ?? 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec),
-      ...(state.warped && { audioWarp: c9Stretch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
+      ...(state.warped && { audioWarp: c9Stretch }), ...(state.repitch && { audioWarp: c9Repitch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
       id: `short-${index}`, name: 'Short', color: '#fff', startSec: (initial.shortClipStartSec ?? 30.01) + index * (initial.shortClipIntervalSec ?? 0.05), duration: 0.04, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
     }))] }]
 
@@ -3480,6 +3480,28 @@ test('W-E5 a tempo edit that warps audio is adopted with the new sources and no 
     expect({ result, calls: f.calls.slice(before).filter((call) => call !== 'mark-active').map((call) => call.split(':')[0]), disposed: f.calls.includes('dispose'),
       shipped: f.publishes.at(-1)?.options?.sources !== undefined, noteOffs: f.noteEvents(f.installs.at(-1), 'note-off').map((event) => event.frame) })
       .toEqual({ result: 'adopted', calls: ['prepare-graph', 'install-schedule', 'publish-graph'], disposed: false, shipped: true, noteOffs: [32_000] })
+  } finally { f.controller.dispose() }
+})
+
+// Re-Pitch audio follows the tempo as Stretch does: the edit is adopted on the same session and the source plays at the new
+// tempo's ratio (90 / 120) over the same four beats, which are 4 s at 120 and 5.33 s at 90. The adopted event continues from
+// the seam: its cursor is the source frame the playhead has reached at that ratio, and it ends where the source does.
+test('W-E5 a tempo edit re-pitches audio: adopted on the same session with the source read at the new tempo ratio', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 4 })
+
+  try {
+    f.state.repitch = true
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.state.bpm = 90
+    const result: string = await f.adopt(f.noLoop)
+    const audio = (f.publishes.at(-1)?.options?.sources?.ordinary ?? []).filter((source) => source.assetId === 'asset-w8')
+    expect({ result, disposed: f.calls.includes('dispose'), audio: audio.map(({ stopFrame, playbackRate }) => ({ stopFrame, playbackRate })) })
+      .toEqual({ result: 'adopted', disposed: false, audio: [{ stopFrame: 192_000, playbackRate: 0.75 }] })
+
+    const [event] = audio
+
+    expect(Math.abs((event?.sourceOffsetFrame ?? Number.NaN) - (event?.startFrame ?? Number.NaN) * 0.75)).toBeLessThan(1)
+    expect((event?.sourceOffsetFrame ?? 0) + (event?.sourceFrameCount ?? 0)).toBe(144_000)
   } finally { f.controller.dispose() }
 })
 
@@ -4202,6 +4224,7 @@ type C9Warp = NonNullable<RuntimeTrack['clips'][number]['audioWarp']>
 type C9State = { volume: number; refusals: number; clip0Offset: number; clip1Start: number; clip1Present: boolean; clip1Asset: string; inUse: Set<string>; bpm: number; clip1Warp: C9Warp | undefined; clip1Duration: number }
 
 const c9Stretch: C9Warp = { enabled: true, mode: 'stretch', sourceBpm: 120 }
+const c9Repitch: C9Warp = { enabled: true, mode: 'repitch', sourceBpm: 120 }
 
 const c9Tracks = (state: C9State): RuntimeTrack[] => [
   { id: 'audio-0', kind: 'audio', name: 'Audio 0', volume: state.volume, clips: [{ id: 'clip-0', name: 'Clip 0', color: '#fff', startSec: 0, duration: 30, bufferOffsetSec: state.clip0Offset, sourceAssetKey: 'asset-a' }] },
@@ -4209,7 +4232,7 @@ const c9Tracks = (state: C9State): RuntimeTrack[] => [
     ? [{ id: 'clip-1', name: 'Clip 1', color: '#fff', startSec: state.clip1Start, duration: state.clip1Duration, sourceAssetKey: state.clip1Asset, audioWarp: state.clip1Warp }] : [] },
 ]
 
-const c9Fixture = async (options: { refusals?: number; releaseFailures?: number; clip1Warp?: C9Warp; clip1Duration?: number; resolveSource?: (clip: { sourceAssetKey?: string }, signal?: AbortSignal) => Promise<ReturnType<typeof pagedDescriptor>> } = {}) => {
+const c9Fixture = async (options: { refusals?: number; releaseFailures?: number; clip1Warp?: C9Warp; clip1Duration?: number; resolveSource?: (clip: { sourceAssetKey?: string }, signal?: AbortSignal) => Promise<ReturnType<typeof pagedDescriptor>>; reportUnplayable?: (items: readonly { id: string; reason: string }[]) => void } = {}) => {
   const state: C9State = { volume: 1, refusals: options.refusals ?? 0, clip0Offset: 0, clip1Start: 5, clip1Present: true, clip1Asset: 'asset-b', inUse: new Set(), bpm: 120, clip1Warp: options.clip1Warp, clip1Duration: options.clip1Duration ?? 10 }
   // Stretch artifacts the controller leased and released; a lease is made once per artifact a preparation produces.
   const stretch = { leased: 0, released: 0 }
@@ -4259,6 +4282,7 @@ const c9Fixture = async (options: { refusals?: number; releaseFailures?: number;
     },
     fingerprintSnapshot: b6f5Fingerprint, getAudioContext: () => context, scheduleHorizonSec: 8, select: async () => selected,
     reportFault: (message) => faults.push(message),
+    reportUnplayable: options.reportUnplayable,
     resolveSource: options.resolveSource ?? (async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', [])),
     createPreparedStretchRepository: () => ({ ...stretchRepository, acquireLease: async (manifest) => {
       const lease = await stretchRepository.acquireLease(manifest)
@@ -4715,7 +4739,7 @@ test('W-C9-keeps-2 a held note of an instrument that did not change keeps its vo
 const c9Artifacts = (calls: readonly string[]) => c9Registered(calls).filter((call) => call !== 'register:asset-a' && call !== 'register:asset-b')
 
 // Stretch renders the clip for real, so the clip is short.
-const c9WarpFixture = (options: { refusals?: number; clip1Warp?: C9Warp } = {}) => c9Fixture({ clip1Duration: 1, ...options })
+const c9WarpFixture = (options: Pick<NonNullable<Parameters<typeof c9Fixture>[0]>, 'refusals' | 'clip1Warp' | 'resolveSource' | 'reportUnplayable'> = {}) => c9Fixture({ clip1Duration: 1, ...options })
 const c9Settled = async (done: () => boolean) => { for (let turn = 0; turn < 500 && !done(); turn += 1) await Bun.sleep(0) }
 const c9Phases = (calls: readonly string[]) => calls.flatMap((call) => call === 'publish' || call.startsWith('register:') ? [call.split(':')[0]] : [])
 
@@ -4769,6 +4793,34 @@ test('W-C9-warp-2 a publish that answers late is retried on the Stretch artifact
     expect({ afterRefusal, leased: f.stretch.leased, released: f.stretch.released, registered: c9Artifacts(f.calls.slice(mark)).length, publishes: f.publishes.length, faults: f.faults })
       .toEqual({ afterRefusal: { leased: 2, registered: 1, released: 0 }, leased: 2, released: 1, registered: 1, publishes: 3, faults: [] })
   } finally { warn.mockRestore(); f.controller.dispose() }
+})
+
+// The render's source is the first one resolved; the clip then plays its ordinary source asset at the tempo ratio.
+test('a Stretch clip whose render fails plays as Re-Pitch from its source asset and is not reported unplayable', async () => {
+  let resolved = 0
+  const unplayable: (readonly { id: string; reason: string }[])[] = []
+  const info = spyOn(console, 'info').mockImplementation(() => undefined)
+
+  const f = await c9WarpFixture({
+    clip1Warp: c9Stretch,
+    reportUnplayable: (items) => unplayable.push(items),
+    resolveSource: async (clip) => {
+      resolved += 1
+
+      if (resolved === 1) throw new Error('the render could not read its source')
+
+      return pagedDescriptor(clip.sourceAssetKey ?? 'missing', [])
+    },
+  })
+
+  try {
+    f.state.bpm = 100
+    expect(await f.controller.start(f.transport)).toBe('started')
+    const asset = f.scheduled.flat().find((source) => source.sourceNodeId === 'audio-1')
+
+    expect({ artifacts: c9Artifacts(f.calls), unplayable: unplayable.at(-1) ?? [], faults: f.faults, playbackRate: asset?.playbackRate })
+      .toEqual({ artifacts: [], unplayable: [], faults: [], playbackRate: 100 / 120 })
+  } finally { info.mockRestore(); f.controller.dispose() }
 })
 
 test('W-C9-warp-3 a warp marker edit is adopted on a new artifact registered before the publish', async () => {

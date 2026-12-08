@@ -3,7 +3,7 @@ import { loopFramesForTransport } from './loop-frame-schedule'
 import { projectPortableClipEvents, type UnplayableItem } from './portable-clip-projector'
 import type { PortableFrameSchedule } from './portable-frame-scheduling'
 import type { PreparedPortableSessionInput, PreparedPortableSource } from './portable-session-compiler'
-import { portableSourceCapacityReason, portableWasmMaxAssets, portableWasmMaxPendingEvents } from './portable-wasm-protocol'
+import { isOptionalPlaybackRate, portableSourceCapacityReason, portableWasmMaxAssets, portableWasmMaxPendingEvents } from './portable-wasm-protocol'
 
 export const sourceFrameRange = (schedule: PortableFrameSchedule, rangeEndSec: number) => ({
   startFrame: schedule.timeOrigin.frame,
@@ -149,6 +149,7 @@ export const prepareSources = (
         || event.sourceOffsetFraction >= 1
       )
       || event.sourceFrameCount <= 0
+      || !isOptionalPlaybackRate(event.playbackRate)
       || event.sourceOffsetFrame + event.sourceFrameCount > asset.frameCount
       || event.fadeInStartFrame > event.fadeInEndFrame
       || event.fadeOutStartFrame > event.fadeOutEndFrame

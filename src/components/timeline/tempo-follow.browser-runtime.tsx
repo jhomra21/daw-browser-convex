@@ -74,6 +74,12 @@ const main = async () => {
   })
 
   await repository.createClip({
+    id: 'repitched', trackId: audio.id, startSec: 14, duration: 2, leftPadSec: 1, bufferOffsetSec: 1,
+    sourceKind: 'upload', sourceAssetKey: asset.id, sourceDurationSec: source.durationSec, sourceSampleRate: source.sampleRate, sourceChannelCount: 1,
+    audioWarp: { enabled: true, mode: 'repitch', sourceBpm: 100 },
+  })
+
+  await repository.createClip({
     id: 'unwarped', trackId: audio.id, startSec: 8, duration: 5, leftPadSec: 1, bufferOffsetSec: 2,
     sourceKind: 'upload', sourceAssetKey: asset.id, sourceDurationSec: source.durationSec, sourceSampleRate: source.sampleRate, sourceChannelCount: 1,
   })

@@ -321,10 +321,13 @@ export const compileLiveNativeProjection = (input: LiveNativeProjectionInput): L
 
   const notLoaded: UnplayableItem[] = []
 
+  // A Stretch clip plays its prepared render; without one it plays its source asset as Re-Pitch.
+  const renderedClipIds = new Set((input.preparedStretchAssets ?? []).map(({ clipId }) => clipId))
+
   for (const track of tracks) {
     for (const clip of track.clips) {
       if (clip.midi || !clip.sourceAssetKey
-        || (clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch')) continue
+        || (clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch' && renderedClipIds.has(clip.id))) continue
 
       const buffer = clip.buffer ?? bufferOf.get(clip.sourceAssetKey)
 
@@ -437,7 +440,6 @@ export const compileLiveNativeProjection = (input: LiveNativeProjectionInput): L
     includeStableIdentity: true,
     preparedStretchAssets,
     projectGeneration: input.projectGeneration,
-    warpContext: 'offline',
     assetRatePolicy: 'asset-rate',
     degradeBadClips: true,
   })

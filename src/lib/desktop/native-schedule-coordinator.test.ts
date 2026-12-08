@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import "fake-indexeddb/auto"
-import { audioCoreContractVersion } from "@daw-browser/audio-core-contract"
+import { audioCoreContractVersion, audioCoreResamplerMarginFrames } from "@daw-browser/audio-core-contract"
 import { compileLivePlaybackSnapshot, type LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 import type { RuntimeTrack } from "~/lib/timeline-runtime-types"
 import { createDefaultGranularParams, createDefaultReverbParams, createDefaultSynthParams, externalAutomationParameterId, type AutomationEnvelope } from "@daw-browser/shared"
@@ -483,7 +483,7 @@ test("staged source hydration continues the retained cursor without a seam resta
     startFrame, stopFrame, sourceOffsetFrame,
   }))).toEqual([{ startFrame: 0, stopFrame: 144_128, sourceOffsetFrame: 0 }])
   expect(prepared.map((bytes) => Number(new DataView(bytes.buffer).getBigUint64(16, true)))).toEqual([48_128])
-  expect(hydrated).toContain(48_128)
+  expect(hydrated).toContain(48_128 - audioCoreResamplerMarginFrames)
   staged.dispose()
   coordinator.dispose()
 })
@@ -618,6 +618,29 @@ for (const edit of ["unchanged", "move", "trim", "delete", "tempo", "combined", 
   })
 }
 
+// A Re-Pitch clip reads the asset at the tempo ratio: the declaration carries it and spans the asset frames it covers, and a
+// tempo edit that changes the ratio is a new origin cut at the seam, not the accepted one.
+test("a Re-Pitch clip is declared with its tempo ratio and a tempo edit re-declares it at the new ratio", async () => {
+  const audioWarp: NonNullable<RuntimeTrack["clips"][number]["audioWarp"]> = { enabled: true, mode: "repitch", sourceBpm: 60 }
+
+  const track = { ...sourceTrack, clips: sourceTrack.clips.map((clip) => ({
+    ...clip, duration: 2, buffer: new LongStereoAudioBuffer(240_000), audioWarp,
+  })) }
+
+  const snapshot = snapshotFor(track)
+  const { fixture, coordinator } = coordinatorFor(snapshot)
+  await coordinator.prime(0)
+  expect(sourceEventsFrom(fixture.payloads)[0]).toMatchObject({ startFrame: 0, stopFrame: 96_000, sourceOffsetFrame: 0, sourceFrameCount: 192_000, playbackRate: 2 })
+  const next = { ...snapshot, revision: 2, bpm: 90 }
+  const staged = coordinator.stageRevision(next, nativeGraphFor(next), 48_128)
+  await staged.prime(48_128)
+
+  expect(sourceEventsFrom(fixture.payloads.filter((bytes) => new DataView(bytes.buffer).getUint32(60, true) === 2))[0])
+    .toMatchObject({ startFrame: 48_128, stopFrame: 96_000, sourceOffsetFrame: 72_192, sourceFrameCount: 71_808, playbackRate: 1.5 })
+  staged.dispose()
+  coordinator.dispose()
+})
+
 test("complete seam declarations sort by effective start, not accepted origin", async () => {
   const track = { ...sourceTrack, clips: sourceTrack.clips.map((clip) => ({
     ...clip, duration: 4, buffer: new LongStereoAudioBuffer(240_000),
@@ -703,7 +726,11 @@ test("preserved origins hydrate only the audible candidate horizon, not the enti
   ranges.length = 0
   const staged = coordinator.stageRevision({ ...snapshot, revision: 2 }, nativeGraphFor(snapshot), 48_128)
   await staged.prime(48_128)
-  expect(ranges).toEqual([{ sourceAssetKey: "source", startFrame: 48_128, endFrame: 144_129 }])
+  expect(ranges).toEqual([{
+    sourceAssetKey: "source",
+    startFrame: 48_128 - audioCoreResamplerMarginFrames,
+    endFrame: 144_129 + audioCoreResamplerMarginFrames,
+  }])
   staged.dispose()
   coordinator.dispose()
 })
@@ -741,7 +768,7 @@ const sourceEventsFrom = (payloads: readonly Uint8Array[]) => payloads.flatMap((
   const count = view.getUint32(48, true)
 
   return Array.from({ length: count }, (_, index) => {
-    const offset = 72 + view.getUint32(44, true) * 48 + index * 112
+    const offset = 72 + view.getUint32(44, true) * 48 + index * 120
 
     return {
       assetId: view.getUint32(offset + 20, true),
@@ -751,6 +778,7 @@ const sourceEventsFrom = (payloads: readonly Uint8Array[]) => payloads.flatMap((
       sourceOffsetFrame: Number(view.getBigUint64(offset + 40, true)),
       sourceFrameCount: Number(view.getBigUint64(offset + 48, true)),
       sourceOffsetFraction: view.getFloat32(offset + 92, true),
+      playbackRate: view.getFloat64(offset + 112, true),
     }
   })
 })
@@ -760,7 +788,7 @@ const processorEventsFrom = (payloads: readonly Uint8Array[]) => payloads.flatMa
   const instrumentCount = view.getUint32(44, true)
   const sourceCount = view.getUint32(48, true)
   const processorCount = view.getUint32(56, true)
-  const offset = 72 + instrumentCount * 48 + sourceCount * 112
+  const offset = 72 + instrumentCount * 48 + sourceCount * 120
 
   return Array.from({ length: processorCount }, (_, index) => {
     const eventOffset = offset + index * 40

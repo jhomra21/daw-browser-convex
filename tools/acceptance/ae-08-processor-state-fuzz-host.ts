@@ -646,7 +646,7 @@ export default function createFuzzHost(record: <Value>(event: Value) => void, pl
         const sourceOffset = 72 + view.getUint32(44, true) * 48
 
         for (let index = 0; index < view.getUint32(48, true); index++) {
-          const offset = sourceOffset + index * 112
+          const offset = sourceOffset + index * 120
           const id = view.getUint32(offset + 20, true)
 
           if (!assets.has(id)) { finish({ ok: false, error: "uninstalled-source" });

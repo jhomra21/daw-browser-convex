@@ -1,7 +1,6 @@
 import type { AudioAssetRef } from '../../audio-core-contract/src/index'
 import { audioCoreContractVersion } from '../../audio-core-contract/src/index'
 import type { Clip } from '@daw-browser/timeline-core/types'
-import type { UnplayableItem } from './portable-clip-projector'
 import { createAudioPcmSourceDescriptor } from './media-pages'
 import type { AudioPcmSourceDescriptor } from '@daw-browser/shared'
 import {
@@ -64,12 +63,11 @@ export const preparePortablePagedStretchAssets = async (input: {
   ) => Promise<AudioPcmSourceDescriptor>
   signal?: AbortSignal
 }): Promise<
-  // A clip that fails is named in `unplayable` and the others still prepare; only an abort fails the whole call.
-  | { supported: true; assets: readonly PortablePagedStretchAsset[]; unplayable: readonly UnplayableItem[] }
+  // A clip whose render fails is left without one and plays as Re-Pitch from its source; only an abort fails the whole call.
+  | { supported: true; assets: readonly PortablePagedStretchAsset[] }
   | { supported: false; cancelled: true }
 > => {
   const assets: PortablePagedStretchAsset[] = []
-  const unplayable: UnplayableItem[] = []
   const byArtifact = new Map<string, PortablePagedStretchAsset>()
 
   const prepareClip = async (clip: AudioStretchRuntimeClip) => {
@@ -159,10 +157,10 @@ export const preparePortablePagedStretchAssets = async (input: {
           return { supported: false, cancelled: true }
         }
 
-        unplayable.push({ id: clip.id, reason: error instanceof Error ? error.message : String(error) })
+        console.info('[portable-stretch] Stretch render skipped; the clip plays as Re-Pitch', { clipId: clip.id, error })
       }
     }
   }
 
-  return { supported: true, assets, unplayable }
+  return { supported: true, assets }
 }

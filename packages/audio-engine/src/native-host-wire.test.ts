@@ -116,6 +116,7 @@ test("serializes source events using the session asset identifier", () => {
     sourceOffsetFrame: 5,
     sourceOffsetFraction: 0.25,
     sourceFrameCount: 6,
+    playbackRate: 1.5,
     gain: 0.5,
     fadeInStartFrame: 7,
     fadeInEndFrame: 8,
@@ -129,7 +130,7 @@ test("serializes source events using the session asset identifier", () => {
 
   const view = new DataView(bytes.buffer)
 
-  expect(bytes.byteLength).toBe(116)
+  expect(bytes.byteLength).toBe(124)
   expect(view.getUint32(0, true)).toBe(1)
   expect(view.getUint32(24, true)).toBe(1)
   expect(view.getBigInt64(28, true)).toBe(3n)
@@ -137,6 +138,7 @@ test("serializes source events using the session asset identifier", () => {
   expect(view.getFloat32(104, true)).toBeCloseTo(0.25)
   expect(view.getFloat32(108, true)).toBeCloseTo(-0.5)
   expect(view.getFloat32(112, true)).toBeCloseTo(0.8)
+  expect(view.getFloat64(116, true)).toBe(1.5)
   expect(view.getBigInt64(64, true)).toBe(7n)
 })
 
@@ -189,6 +191,7 @@ test("serializes absent native fade curves with defaults and keeps signed anchor
   expect(view.getBigInt64(72, true)).toBe(120n)
   expect(view.getFloat32(100, true)).toBe(0)
   expect(view.getFloat32(104, true)).toBe(0.5)
+  expect(view.getFloat64(116, true)).toBe(1)
 })
 
 test("serializes bounded native VST parameter events with normalized values", () => {

@@ -1,0 +1,67 @@
+{
+ "name": "undo-scope-phase0",
+ "sequence": 215,
+ "createdAt": "2026-12-08T17:15:56.034Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "ac6694c7115dd7b3ed0f641d6d5b0ee0935e9647a3d2b771d0ebe562f7659679",
+   "to": "044032ab7fb6c3c20bd2974ed7b950c39a6edbb636daa1787ac1ecb68a87ed12"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-i6-desktop",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 453,
+   "new": 465
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 550,
+   "new": 556
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "8c556275a1ffa0ef1ea678b5cca8f5e85ecbc188",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "9483e39724438f97ae32cc3f652a34dc3e41ef4e362c9adf35e5960c857bec9c",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "9483e39724438f97ae32cc3f652a34dc3e41ef4e362c9adf35e5960c857bec9c",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/b42-bless/live",
+   "resultSha256": "116bf3614aab794d1118ddea3405ffcf627175e545bbed0759e36c1313483eef",
+   "seconds": 1942.003421875,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

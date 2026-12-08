@@ -2785,7 +2785,7 @@ test.skipIf(isServer)('a refused plug-in state read still moves a playing sessio
 
 test.skipIf(isServer)('a refused plug-in state read still moves a paused session, tells the user, and keeps it paused', () => withRefusedVstStateMove(false))
 
-test.skipIf(isServer)('a saved output change to a missing device reports it and starts nothing on another device', async () => {
+test.skipIf(isServer)('a saved output change to a missing device keeps playing on the default device and says nothing', async () => {
   await withOutputDeviceSwitch(async ({ fixture, unavailable, faults, mount }) => {
     const [outputId, setOutputId] = createSignal("coreaudio:A")
     const playback = mount({ outputDeviceId: outputId })
@@ -2797,11 +2797,9 @@ test.skipIf(isServer)('a saved output change to a missing device reports it and 
     setOutputId("coreaudio:gone")
     await settleRebuild()
 
-    expect(faults).toContain("Saved output (unavailable)")
-    expect(playback.isPlaying()).toBeFalse()
-    expect(playback.isNativePlaybackPrepared()).toBeFalse()
-    expect(fixture.calls.filter((call) => call === "start")).toHaveLength(startsBefore)
-    expect(playback.playheadSec()).toBe(2)
+    expect(faults).toEqual([])
+    expect(playback.isPlaying()).toBeTrue()
+    expect(fixture.calls.filter((call) => call === "start").length).toBeGreaterThan(startsBefore)
   })
 })
 

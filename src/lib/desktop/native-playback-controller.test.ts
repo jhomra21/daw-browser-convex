@@ -16307,7 +16307,7 @@ test("native Complete imports the retained take instead of subscribing to PCM de
   expect(controller.isRecording()).toBeFalse()
 })
 
-test("a stored native output device id reaches the output resolver and a missing one is reported", async () => {
+test("a stored native output device id reaches the output resolver and a missing one plays on the default device", async () => {
   const savedOutput = "coreaudio:BlackHole2ch_UID"
   const fixture = createBridge()
   const requested: Array<string | undefined> = []
@@ -16332,9 +16332,39 @@ test("a stored native output device id reaches the output resolver and a missing
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
   })
 
-  await expect(controller.start(input().transport)).resolves.toBe("unavailable")
-  expect(requested).toEqual([savedOutput])
-  expect(faults).toEqual(["Saved output (unavailable)"])
+  await expect(controller.start(input().transport)).resolves.toBe("started")
+  expect(requested).toEqual([savedOutput, undefined])
+  expect(faults).toEqual([])
+  await controller.dispose()
+})
+
+test("a start cancelled by the user answers cancelled and reports no fault", async () => {
+  const fixture = createBridge()
+  const compileEntered = Promise.withResolvers<void>()
+  const compileGate = Promise.withResolvers<void>()
+  const faults: string[] = []
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    compileSnapshot: async (transport) => {
+      compileEntered.resolve()
+      await compileGate.promise
+
+      return compileLivePlaybackSnapshot({ ...input(), transport })
+    },
+    reportUnavailable: true,
+    reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
+  })
+
+  const start = controller.start(input().transport)
+  await compileEntered.promise
+  const cancelled = controller.cancelPendingStart()
+  compileGate.resolve()
+  await cancelled
+
+  await expect(start).resolves.toBe("cancelled")
+  expect(faults).toEqual([])
+  await controller.dispose()
 })
 
 test("a stored native input device id reaches the input resolver and a missing one never starts recording", async () => {

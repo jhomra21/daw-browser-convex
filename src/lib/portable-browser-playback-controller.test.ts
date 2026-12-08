@@ -898,6 +898,21 @@ test('rejects unsupported prepared sources before creating or activating a workl
   expect(controller.isActive()).toBeFalse()
 })
 
+test('a Play with no audio context says why once instead of doing nothing', async () => {
+  const faults: string[] = []
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async () => compilation(),
+    getAudioContext: () => null,
+    backend: { createPlaybackSession: async () => createSession([], async () => undefined) },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  expect(await controller.start(compilation().snapshot.transport)).toBe('unavailable')
+  expect(faults).toEqual(['Playback is unavailable: the browser audio output is not ready.'])
+})
+
 test('reports an explicit Play that joins a failing preview, even when the preview repeats an earlier fault', async () => {
   const faults: string[] = []
   const sourceCompilation = compilation()

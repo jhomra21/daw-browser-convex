@@ -474,3 +474,16 @@ test('continues an event from the cut at the renderer\'s asset rate', () => {
     events: [{ startFrame: 80_000, stopFrame: 159_998, sourceOffsetFrame: 73_500, sourceOffsetFraction: 0, sourceFrameCount: 73_499 }],
   })
 })
+
+test('a clip that overlaps the window by less than a frame has nothing to play and is not an error', () => {
+  expect(projectPortableClipEvents({
+    tracks: [{ id: 'track-1', name: 'track-1', volume: 1, clips: [clip({ startSec: 2, duration: 4 })] }],
+    assets: new Map([['source-1', asset]]),
+    bpm: 120,
+    sampleRateHz: 48_000,
+    rangeStartSec: 5.999_99,
+    rangeEndSec: 10,
+    epoch: 1,
+    firstSequence: 9,
+  })).toEqual({ supported: true, events: [] })
+})

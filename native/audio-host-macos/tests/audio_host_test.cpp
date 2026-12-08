@@ -1489,7 +1489,29 @@ void TestNativeMeterQueueAggregatesPostGraphOutput() {
   assert(batch && batch->graph_revision == 2 && batch->transport_epoch == 1 && batch->entry_count == 2);
   assert(batch->entries[0].node_id == 1 && batch->entries[0].left_rms == 1.0F && batch->entries[0].right_rms == 0.5F);
   assert(batch->entries[1].node_id == 2 && batch->entries[1].left_rms == 1.0F && batch->entries[1].right_rms == 0.5F);
+  assert(batch->entries[0].left_peak == 1.0F && batch->entries[0].right_peak == 0.5F);
+  assert(batch->entries[1].left_peak == 1.0F && batch->entries[1].right_peak == 0.5F);
   assert(!host.DrainMeterBatch());
+
+  // The peak is the block's absolute sample peak, so one negative overshoot in a quiet block still reports >= 1.
+  right = {0.1F, -1.2F, 0.1F, 0.1F};
+  left = {0.25F, 0.25F, 0.25F, 0.25F};
+  assert(host.ProcessPlanar(input, output, 4));
+  const auto clipped = host.DrainMeterBatch();
+  assert(clipped && clipped->entry_count == 2);
+  for (std::uint32_t index = 0; index < clipped->entry_count; ++index) {
+    assert(clipped->entries[index].left_peak == 0.25F);
+    assert(std::abs(clipped->entries[index].right_peak - 1.2F) < 1e-6F);
+    assert(clipped->entries[index].right_rms < 1.0F);
+  }
+
+  right = {0.1F, -0.5F, 0.1F, 0.1F};
+  assert(host.ProcessPlanar(input, output, 4));
+  const auto quiet = host.DrainMeterBatch();
+  assert(quiet && quiet->entry_count == 2);
+  for (std::uint32_t index = 0; index < quiet->entry_count; ++index) {
+    assert(quiet->entries[index].left_peak == 0.25F && quiet->entries[index].right_peak == 0.5F);
+  }
 }
 
 void TestNativeVstAttachmentBoundsAndLatencyContract() {

@@ -134,4 +134,5 @@ Object.defineProperty(window, '__mountLayout', { value: async (label: string, mi
 } })
 
 Object.defineProperty(window, '__browserFixtureResults', { value: results })
+
 Object.assign(window, { __browserFixtureReady: true })

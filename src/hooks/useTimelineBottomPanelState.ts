@@ -1,10 +1,8 @@
 import { createEffect, createSignal, type Accessor } from "solid-js";
 import { getBottomPanelMountedFootprintPx, type BottomPanelMode } from "~/lib/bottom-panel-layout";
-import { BOTTOM_PANEL_DEFAULT_HEIGHT_PX, clampBottomPanelHeight, loadBottomPanelHeight, saveBottomPanelHeight } from "~/lib/bottom-panel-preferences";
+import { clampBottomPanelHeight, defaultBottomPanelHeight, loadBottomPanelHeight, saveBottomPanelHeight } from "~/lib/bottom-panel-preferences";
 
 export type TimelineBottomPanelMode = BottomPanelMode;
-
-const BOTTOM_PANEL_GAP_PX = 8;
 
 type TimelineBottomPanelStateOptions = {
   projectId: Accessor<string | null>;
@@ -13,11 +11,10 @@ type TimelineBottomPanelStateOptions = {
 export const useTimelineBottomPanelState = (options: TimelineBottomPanelStateOptions) => {
   const [open, setOpen] = createSignal(true);
   const [mode, setMode] = createSignal<TimelineBottomPanelMode>("effects");
-  const [heightPx, setHeightPx] = createSignal(BOTTOM_PANEL_DEFAULT_HEIGHT_PX);
+  const [heightPx, setHeightPx] = createSignal(defaultBottomPanelHeight(globalThis.window?.innerHeight ?? Number.POSITIVE_INFINITY));
   const [sharedChatOpen, setSharedChatOpen] = createSignal(false);
 
   const bottomPanelOffsetPx = () => getBottomPanelMountedFootprintPx({ open: open(), heightPx: heightPx() });
-  const chatBottomOffsetPx = () => bottomPanelOffsetPx() > 0 ? bottomPanelOffsetPx() + BOTTOM_PANEL_GAP_PX : 0;
   const preferenceScopeId = () => options.projectId() ?? "default";
   const viewportHeightPx = () => globalThis.window?.innerHeight ?? heightPx();
 
@@ -46,7 +43,6 @@ export const useTimelineBottomPanelState = (options: TimelineBottomPanelStateOpt
     bottomPanelOffsetPx,
     previewHeightPx,
     commitHeightPx,
-    chatBottomOffsetPx,
     sharedChatOpen,
     toggleSharedChat: () => setSharedChatOpen((value) => !value),
     closeSharedChat: () => setSharedChatOpen(false),

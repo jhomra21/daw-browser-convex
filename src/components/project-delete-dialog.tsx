@@ -57,7 +57,7 @@ export default function ProjectDeleteDialog(props: ProjectDeleteDialogProps) {
               <Show when={props.project}>
                 {(project) => (
                   <>
-                    Type <span class="font-medium text-foreground">{project().name}</span> to permanently delete this project.
+                    Type <span class="break-all font-medium text-foreground">{project().name}</span> to permanently delete this project.
                   </>
                 )}
               </Show>

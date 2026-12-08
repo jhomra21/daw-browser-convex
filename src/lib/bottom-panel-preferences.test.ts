@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test'
 
-import { BOTTOM_PANEL_DEFAULT_HEIGHT_PX, clampBottomPanelHeight, defaultBottomPanelHeight } from '~/lib/bottom-panel-preferences'
+import { clampBottomPanelHeight, defaultBottomPanelHeight } from '~/lib/bottom-panel-preferences'
 
 test('the default bottom panel height is a third of the window, between the minimum and the full-size default', () => {
   expect(defaultBottomPanelHeight(600)).toBe(200)
   expect(defaultBottomPanelHeight(700)).toBe(233)
   expect(defaultBottomPanelHeight(800)).toBe(267)
-  expect(defaultBottomPanelHeight(1080)).toBe(BOTTOM_PANEL_DEFAULT_HEIGHT_PX)
+  expect(defaultBottomPanelHeight(1080)).toBe(360)
   expect(defaultBottomPanelHeight(300)).toBe(200)
 })
 

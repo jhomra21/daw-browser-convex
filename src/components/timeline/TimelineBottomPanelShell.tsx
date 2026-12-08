@@ -1,6 +1,7 @@
 import type { Component } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { BOTTOM_PANEL_DEFAULT_HEIGHT_PX } from "~/lib/bottom-panel-preferences";
+import { defaultBottomPanelHeight } from "~/lib/bottom-panel-preferences";
+import { FX_PANEL_HEIGHT_PX } from "~/lib/timeline-utils";
 import { BOTTOM_PANEL_EDGE_PADDING_PX, BOTTOM_PANEL_RESIZE_HANDLE_OVERHANG_PX } from "~/lib/bottom-panel-layout";
 import { useDrag } from "~/hooks/useDrag";
 
@@ -41,13 +42,16 @@ const TimelineBottomPanelShell: Component<TimelineBottomPanelShellProps> = (prop
         aria-label={props.resizeLabel}
         class="group absolute left-0 right-0 top-0 z-40 -translate-y-1/2 cursor-ns-resize"
         style={{ height: `${BOTTOM_PANEL_RESIZE_HANDLE_OVERHANG_PX * 2}px` }}
-        onDblClick={() => props.controls.onHeightCommit(BOTTOM_PANEL_DEFAULT_HEIGHT_PX)}
+        onDblClick={() => props.controls.onHeightCommit(defaultBottomPanelHeight(window.innerHeight))}
         onPointerDown={resizeDrag.onPointerDown}
       >
         <div class="pointer-events-none absolute left-0 right-0 top-1/2 h-1 -translate-y-1/2 bg-transparent group-hover:bg-sky-500/20 group-active:bg-sky-500/20" />
       </button>
-      <div style={{ height: `${props.controls.heightPx}px` }}>
-        {props.children}
+      {/* The panels are laid out for FX_PANEL_HEIGHT_PX; a shorter panel scrolls them instead of squeezing them. */}
+      <div class="overflow-y-auto" style={{ height: `${props.controls.heightPx}px` }}>
+        <div class="h-full" style={{ "min-height": `${FX_PANEL_HEIGHT_PX}px` }}>
+          {props.children}
+        </div>
       </div>
       {props.footer}
     </div>

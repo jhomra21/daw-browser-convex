@@ -158,7 +158,6 @@ type TimelinePanelsContainerProps = {
 
 const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
   const panels = () => props.panels
-  const floatingButtonOffset = () => panels().chat.bottomOffsetPx > 0 ? `${panels().chat.bottomOffsetPx}px` : '16px'
 
   const canUseSharedChat = () => {
     const projectId = panels().chat.projectId
@@ -183,8 +182,8 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
         <Button
           variant="outline"
           size="sm"
-          class="fixed left-4 z-40 bg-muted text-foreground hover:bg-secondary"
-          style={{ bottom: floatingButtonOffset() }}
+          class="fixed left-4 z-40 h-8 bg-muted text-foreground hover:bg-secondary"
+          style={{ bottom: `${panels().chat.bottomOffsetPx}px` }}
           aria-label="Toggle Room Chat"
           onClick={panels().chat.toggleSharedChat}
         >

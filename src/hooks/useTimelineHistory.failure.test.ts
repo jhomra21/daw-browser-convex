@@ -154,7 +154,7 @@ test('an undo that fails before the replay starts tells the user once and keeps 
 
 const controlError = (code: string, message: string) => new ConvexError({ version: 'v1', code, message })
 
-const reasons: Array<[string, unknown, string, string]> = [
+const reasons: Array<[string, Error, string, string]> = [
   ['revision conflict', controlError('revision-conflict', 'Project revision does not match the expected revision.'), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
   ['validation (drifted recovery)', controlError('validation', 'Recovery state has drifted.'), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
   ['approval required', controlError('approval-required', 'Approval is required.'), "The project changed after this step, so it can't be undone.", "The project changed after this step, so it can't be redone."],
@@ -170,24 +170,26 @@ const reasons: Array<[string, unknown, string, string]> = [
 
 for (const [label, error, undoText, redoText] of reasons) {
   test(`a ${label} gives a plain reason for undo and redo`, async () => {
-    const failing: { error?: unknown } = {}
+    let failing: Error | undefined
+
     const actions = () => {
-      if (failing.error !== undefined) throw failing.error
+      if (failing) throw failing
 
       return { ...unusedHistoryActions, insertLocalClip: noop, removeLocalClips: noop, rescheduleChangedClips: noop }
     }
+
     const { server, notices, history } = cloud({ getActions: actions })
     server.reject = false
 
-    failing.error = error
+    failing = error
     await history.handleUndo()
     flush()
     expect(notices).toEqual([['Undo failed', undoText]])
 
-    failing.error = undefined
+    failing = undefined
     await history.handleUndo()
     flush()
-    failing.error = error
+    failing = error
     await history.handleRedo()
     flush()
     expect(notices[1]).toEqual(['Redo failed', redoText])

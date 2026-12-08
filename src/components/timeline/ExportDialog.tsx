@@ -14,6 +14,7 @@ import type { ExternalSidechainRoute } from '@daw-browser/timeline-core/types'
 import type { WavEncodingSettings } from '@daw-browser/audio-engine/export-fidelity'
 import type { StemMode } from '@daw-browser/audio-engine/export-stem-plan'
 import { isDesktopRenderer } from '~/lib/runtime'
+import { userFacingError } from '~/lib/user-facing-error'
 
 type ExportSource = 'mixdown' | 'all-stems' | 'selected-stems'
 
@@ -367,7 +368,7 @@ const ExportDialog: Component<Props> = (props) => {
       if (outcome.type === 'error') setError(outcome.message)
       else if (outcome.type === 'canceled') setError(outcome.outputs.length > 0 ? 'Export canceled after saving completed outputs.' : 'Export canceled.')
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Export failed.')
+      setError(userFacingError(error, 'Export failed.'))
     } finally {
       setBusy(false)
     }

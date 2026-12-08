@@ -1,5 +1,6 @@
 import type { DeliveryRegistration, LiveProcessorEditIdentity, ProcessorDelivery, PublicationJoin } from "~/lib/live-processor-control";
 import { FrozenDeviceLock } from "./FrozenDeviceLock";
+import { emptyDevicesMessage } from "./empty-devices-message";
 import { type Component, Show, Match, Switch, For, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import type { ExternalProcessor } from "@daw-browser/external-plugins";
 import { automationEnvelopeValueRange, granularAutomationKey, instrumentAutomationKey, isLocalId, type AudioEffectInstance, type AutomationEnvelope, type SpectrumSettings, type SynthParams, type TrackInstrumentParams } from "@daw-browser/shared";
@@ -831,8 +832,7 @@ type EffectsPanelEmptyStateProps = {
 const EffectsPanelEmptyState: Component<EffectsPanelEmptyStateProps> = (props) => (
   <Show when={props.empty.visible}>
     <div class="flex items-center px-4 text-sm text-muted-foreground">
-      No devices on this {props.empty.currentTargetId === "master" ? "master bus" : "track"}.
-      Add instruments or effects from the Browser.
+      {emptyDevicesMessage(props.empty.currentTargetId)}
     </div>
   </Show>
 );

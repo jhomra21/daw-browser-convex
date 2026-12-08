@@ -2265,6 +2265,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     onDeviceDrop: handleBrowserDeviceDrop,
     captureStructuralPlaybackIntent,
     onExternalPluginInsertionResult: (title, message) => notify(title, message),
+    notify,
     onExternalPluginInserted: externalEditorRequests.inserted,
   });
 

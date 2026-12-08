@@ -36,7 +36,7 @@ export const readAudioFileMetadata = async (
   try {
     signal?.throwIfAborted()
 
-    if (!(await input.canRead())) fail('Audio file has an unsupported or unrecognizable format.')
+    if (!(await input.canRead())) fail(`Audio file has an unsupported or unrecognizable format. Supported formats: ${ALL_FORMATS.map((format) => format.name).join(', ')}`)
     const track = await input.getPrimaryAudioTrack()
 
     if (!track) throw new AudioFileMetadataError('File does not contain an audio track.')

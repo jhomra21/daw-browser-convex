@@ -10,6 +10,7 @@ import {
   type CloudMoveSummary,
 } from '~/lib/cloud-move/view'
 import type { LocalProjectSyncStateRow } from '~/lib/local-project-db'
+import { userFacingError } from '~/lib/user-facing-error'
 
 type Input = {
   projectId: Accessor<string>
@@ -87,7 +88,7 @@ export const useCloudMoveActions = (input: Input) => {
       await ports.run(projectId, setPhase)
     } catch (error) {
       setFailure({
-        message: error instanceof Error ? error.message : 'The move failed.',
+        message: userFacingError(error, 'The move failed.'),
         sections: error instanceof CloudMoveRunError ? error.sections : [],
       })
     }

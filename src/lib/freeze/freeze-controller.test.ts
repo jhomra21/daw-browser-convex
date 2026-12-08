@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
-import { createFreezeController, type CloudFreezePort } from './freeze-controller'
+import { createFreezeController } from './freeze-controller'
+import type { CloudFreezePort } from './freeze-project'
 import { makeMidiClip, makeTrack } from './freeze-test-fixtures'
 
 // The Convex client throws a raw message string and puts the typed control error on `data`.

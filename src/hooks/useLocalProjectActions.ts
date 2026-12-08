@@ -16,6 +16,7 @@ import { flushSharedOutbox, readSharedOutboxSummary } from "~/lib/shared-outbox"
 import type { CloudBackupStatus } from "~/lib/project-save-status";
 import { cloudMovePorts } from "~/lib/cloud-move/app-ports";
 import { useCloudMoveActions } from "./useCloudMoveActions";
+import { userFacingError } from "~/lib/user-facing-error";
 
 type Input = {
   projectId: Accessor<string>;
@@ -209,7 +210,7 @@ export const useLocalProjectActions = (input: Input) => {
       setCloudBackupDialog({
         type: "message",
         title: "Cloud backup restore failed",
-        message: error instanceof Error ? error.message : "Cloud backup restore failed.",
+        message: userFacingError(error, "Cloud backup restore failed."),
       });
     } finally {
       setCloudBackupBusy(false);
@@ -231,7 +232,7 @@ export const useLocalProjectActions = (input: Input) => {
       setCloudBackupDialog({
         type: "message",
         title: "Cloud backup duplicate failed",
-        message: error instanceof Error ? error.message : "Cloud backup duplicate failed.",
+        message: userFacingError(error, "Cloud backup duplicate failed."),
       });
     } finally {
       setCloudBackupBusy(false);
@@ -254,7 +255,7 @@ export const useLocalProjectActions = (input: Input) => {
       setCloudBackupDialog({
         type: "message",
         title: "Download for offline failed",
-        message: error instanceof Error ? error.message : "Download for offline failed.",
+        message: userFacingError(error, "Download for offline failed."),
       });
     }
   };

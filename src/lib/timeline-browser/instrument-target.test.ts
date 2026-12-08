@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import type { Track } from '@daw-browser/timeline-core/types'
 
 import type { BrowserDragPayload } from './browser-drag-types'
+import { BUILTIN_INSTRUMENT_PRESETS } from '~/lib/instrument-presets'
 import { INSTRUMENT_NEEDS_MIDI_TRACK_MESSAGE, instrumentDropRejection, instrumentInsertTarget } from './instrument-target'
 
 const track = (id: string, kind: Track['kind']): Track => ({ id, name: id, volume: 1, clips: [], kind })
@@ -29,7 +30,7 @@ test('a selected track that no longer exists adds nothing', () => {
 
 test('dropping an instrument on an audio track says it needs a MIDI track', () => {
   expect(instrumentDropRejection(instrument, { kind: 'track', trackId: 'audio-1', laneIndex: 0 }, tracks)).toBe(INSTRUMENT_NEEDS_MIDI_TRACK_MESSAGE)
-  expect(instrumentDropRejection({ kind: 'instrument-preset', preset: { id: 'p', name: 'P', instrument: { kind: 'synth' } }, label: 'P' }, { kind: 'track', trackId: 'audio-1', laneIndex: 0 }, tracks)).toBe(INSTRUMENT_NEEDS_MIDI_TRACK_MESSAGE)
+  expect(instrumentDropRejection({ kind: 'instrument-preset', preset: BUILTIN_INSTRUMENT_PRESETS[0], label: 'P' }, { kind: 'track', trackId: 'audio-1', laneIndex: 0 }, tracks)).toBe(INSTRUMENT_NEEDS_MIDI_TRACK_MESSAGE)
 })
 
 test('other rejected drops stay quiet', () => {

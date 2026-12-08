@@ -311,6 +311,58 @@ test('reads the gapless window once per descriptor, however many times its pages
   expect(gaplessReads()).toBe(afterFirst)
 })
 
+test('a page read that joins another read\'s gapless window is not failed by that read\'s abort', async () => {
+  const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const served = rangedFetch(bytes, true)
+  const { promise: firstWindowRequested, resolve: windowRequested } = Promise.withResolvers<void>()
+
+  let windowRequests = 0
+
+  // The first gapless request, the one the aborted read makes, hangs until its signal aborts.
+  const fetchFn = Object.assign(async (input: URL | RequestInfo, init?: RequestInit) => {
+    const signal = init?.signal
+
+    if (signal && new Headers(init?.headers).get('Range') === 'bytes=0-9' && (windowRequests += 1) === 1) {
+      windowRequested()
+      await new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
+    }
+
+    return served(input, init)
+  }, { preconnect: globalThis.fetch.preconnect })
+
+  const descriptor = createAudioPcmSourceDescriptor({
+    identity: 'mp3',
+    durationSec: 1,
+    frameCount: 44_100,
+    sampleRate: 44_100,
+    channelCount: 2,
+    source: 'https://ranged.example/audio.mp3',
+    fetchFn,
+  })
+
+  const drain = async (options?: Parameters<typeof descriptor.readPages>[0]) => {
+    try {
+      for await (const page of descriptor.readPages(options)) void page
+
+      return ''
+    } catch (error) {
+      return String(error)
+    }
+  }
+
+  const controller = new AbortController()
+  const first = drain({ signal: controller.signal })
+  await firstWindowRequested
+  const second = drain()
+  // Lets the second read open its input and wait on the shared window before the first aborts.
+  await Bun.sleep(50)
+  controller.abort()
+  await first
+
+  expect((await second).toLowerCase()).not.toContain('abort')
+})
+
 test('anchors decoded samples to the first media timestamp', () => {
   expect(decodedSampleStartFrame(10.25, 10.25, 48_000)).toBe(0)
   expect(decodedSampleStartFrame(10.25 + 1 / 48_000, 10.25, 48_000)).toBe(1)

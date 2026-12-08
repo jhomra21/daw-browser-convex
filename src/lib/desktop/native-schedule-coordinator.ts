@@ -211,6 +211,11 @@ const sourceKey = (event: NativeSourceEvent) => (
   `${event.sourceNodeId}:${event.assetId}:${event.stopFrame}:${event.fadeOutEndFrame}`
 )
 
+// Source frames the core consumes per output frame: the asset-to-session rate ratio times the event's Re-Pitch rate.
+const sourceFramesPerOutputFrame = (event: NativeSourceEvent, sourceRates: ReadonlyMap<string, number>, sampleRateHz: number) => (
+  (sourceRates.get(event.assetId) ?? sampleRateHz) * (event.playbackRate ?? 1) / sampleRateHz
+)
+
 type ScheduleLedgers = {
   activeNoteIds: Map<string, { pitch: number; velocity: number }>
   emittedSources: Map<string, number>
@@ -725,7 +730,6 @@ const buildNativeScheduleCoordinator = (input: {
           includeStableIdentity: true,
           preparedStretchAssets,
           projectGeneration: input.projectGeneration,
-          warpContext: "offline",
           assetRatePolicy: "asset-rate",
         })
 
@@ -742,13 +746,13 @@ const buildNativeScheduleCoordinator = (input: {
         const eventEnd = Math.min(event.stopFrame, slice.arrangementEndFrame)
 
         if (eventEnd <= eventStart) continue
-        const sourceRate = sourceRates.get(event.assetId) ?? input.sampleRateHz
+        const sourceFramesPerFrame = sourceFramesPerOutputFrame(event, sourceRates, input.sampleRateHz)
 
         const sourceStart = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0)
-          + (eventStart - event.startFrame) * sourceRate / input.sampleRateHz
+          + (eventStart - event.startFrame) * sourceFramesPerFrame
 
         const sourceEnd = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0)
-          + (eventEnd - event.startFrame) * sourceRate / input.sampleRateHz
+          + (eventEnd - event.startFrame) * sourceFramesPerFrame
 
         const sourceOffsetFrame = Math.floor(sourceStart)
         const wireFraction = Math.fround(sourceStart - sourceOffsetFrame)
@@ -763,6 +767,7 @@ const buildNativeScheduleCoordinator = (input: {
           event.gain, shiftFrame(event.fadeInStartFrame), shiftFrame(event.fadeInEndFrame),
           shiftFrame(event.fadeOutStartFrame), shiftFrame(event.fadeOutEndFrame),
           event.fadeInCurve, event.fadeInCurvePosition, event.fadeOutCurve, event.fadeOutCurvePosition,
+          event.playbackRate,
         ])
 
         const seamDeclaration = preparedPublicationFrame !== undefined && startFrame === input.startFrame
@@ -882,7 +887,7 @@ const buildNativeScheduleCoordinator = (input: {
       tracks: audioTracks, assets, bpm: input.snapshot.bpm, sampleRateHz: input.sampleRateHz,
       rangeStartSec: 0, rangeEndSec: endFrame / input.sampleRateHz,
       epoch: input.epoch, firstSequence: nextSequence, allowInstruments: false,
-      warpContext: "offline", assetRatePolicy: "asset-rate",
+      assetRatePolicy: "asset-rate",
     })
 
     if (!projection.supported) throw new Error(projection.reasons.join(" "))
@@ -1055,7 +1060,7 @@ const buildNativeScheduleCoordinator = (input: {
       if (!sourceAssetKey || totalFrames === undefined) return []
 
       const elapsedFrames = Math.max(0, startFrame - event.startFrame)
-        * (sourceRates.get(event.assetId) ?? input.sampleRateHz) / input.sampleRateHz
+        * sourceFramesPerOutputFrame(event, sourceRates, input.sampleRateHz)
 
       const sourceStart = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + elapsedFrames
       const coverage = nativeMappedSourceCoverage(sourceStart, Math.max(0, Math.ceil(event.sourceFrameCount - elapsedFrames)), totalFrames)

@@ -30,6 +30,7 @@ const eventually = async (check: () => boolean) => {
 
 const sampleRate = 48_000
 const assetSec = 4
+
 // Source frames of the clicks; at twice the speed they are heard at half these output frames after the clip starts.
 const clickSourceFrames = [24_000, 100_000, 191_000]
 
@@ -42,6 +43,7 @@ const wavFile = () => {
   bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true)
   bytes.setUint32(24, sampleRate, true); bytes.setUint32(28, sampleRate * 2, true); bytes.setUint16(32, 2, true); bytes.setUint16(34, 16, true)
   text(36, 'data'); bytes.setUint32(40, frames * 2, true)
+
   for (const frame of clickSourceFrames) bytes.setInt16(44 + frame * 2, 29_490, true)
 
   return new File([bytes.buffer], 'repitch-clicks.wav', { type: 'audio/wav' })
@@ -80,7 +82,9 @@ const installTap = async (context: AudioContext) => {
   const clicks: number[] = []
 
   node.port.onmessage = (event: MessageEvent<number[]>) => { clicks.push(...event.data) }
+
   node.connect(context.destination)
+
   // Everything the product connects to the output goes through the tap.
   Object.defineProperty(context, 'destination', { configurable: true, value: node })
 

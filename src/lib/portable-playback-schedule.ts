@@ -373,7 +373,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       // The candidate's assets: the Stretch artifacts it prepared, and the session's own with what the edit added.
       const resources = {
         preparedStretchAssets: owned.stretch,
-        ordinaryDescriptors: await resolveOrdinaryDescriptors(next, input.resolveSource, undefined, playback.activeOrdinaryDescriptors),
+        ordinaryDescriptors: await resolveOrdinaryDescriptors(next, input.resolveSource, undefined, playback.activeOrdinaryDescriptors, owned.stretch),
       }
 
       if (!current()) return "unavailable"

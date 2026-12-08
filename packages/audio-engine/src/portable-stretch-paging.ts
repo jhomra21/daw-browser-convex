@@ -69,28 +69,45 @@ export const preparePortablePagedStretchAssets = async (input: {
   const assets: PortablePagedStretchAsset[] = []
   const byArtifact = new Map<string, PortablePagedStretchAsset>()
 
+  const renderClip = async (clip: AudioStretchRuntimeClip) => {
+    try {
+      const source = clip.buffer
+        ? sourceForClip(clip)
+        : input.resolveSource
+          ? await input.resolveSource(clip, input.signal)
+          : undefined
+
+      if (!source) throw new Error(`${clip.id}: Stretch source is unavailable.`)
+
+      const artifact = await renderStretchedAudioToArtifact({
+        clip,
+        source,
+        projectBpm: input.projectBpm,
+        repository: input.repository,
+        signal: input.signal,
+      })
+
+      return { source, artifact }
+    } catch (error) {
+      // An abort cancels the preparation; any other failure only leaves this clip without its render.
+      input.signal?.throwIfAborted()
+      console.warn('[portable-stretch] Stretch render failed; the clip plays as Re-Pitch', { clipId: clip.id, error })
+
+      return undefined
+    }
+  }
+
   try {
     for (const track of input.tracks) {
       for (const candidate of track.clips) {
         if (!isPortableStretchClip(candidate)) continue
         const clip: AudioStretchRuntimeClip = candidate
         input.signal?.throwIfAborted()
+        const rendered = await renderClip(clip)
 
-        const source = clip.buffer
-          ? sourceForClip(clip)
-          : input.resolveSource
-            ? await input.resolveSource(clip, input.signal)
-            : undefined
-
-        if (!source) throw new Error(`${clip.id}: Stretch source is unavailable.`)
-
-        const artifact = await renderStretchedAudioToArtifact({
-          clip,
-          source,
-          projectBpm: input.projectBpm,
-          repository: input.repository,
-          signal: input.signal,
-        })
+        // A clip without a render plays as Re-Pitch from its source asset.
+        if (!rendered) continue
+        const { source, artifact } = rendered
 
         const existing = byArtifact.get(artifact.manifest.artifactId)
 

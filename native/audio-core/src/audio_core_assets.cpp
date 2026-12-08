@@ -282,7 +282,7 @@ extern "C" daw_audio_core_result daw_audio_core_schedule_prepared_sample_source(
     || event->abi_version != DAW_AUDIO_CORE_PAGED_ASSET_ABI_VERSION
     || event->preparation == 0 || event->epoch == 0 || event->sequence == 0
     || event->stop_frame <= event->start_frame || event->source_frame_count == 0
-    || !std::isfinite(event->gain) || !std::isfinite(event->source_offset_fraction)
+    || !valid_playback_rate(event->playback_rate) || !std::isfinite(event->gain) || !std::isfinite(event->source_offset_fraction)
     || event->source_offset_fraction < 0.0F || event->source_offset_fraction >= 1.0F
     || event->epoch != core->transport.epoch || event->sequence <= core->last_event_sequence) {
     return DAW_AUDIO_CORE_INVALID_ARGUMENT;
@@ -312,7 +312,7 @@ extern "C" daw_audio_core_result daw_audio_core_schedule_prepared_sample_source(
     .start_frame = event->start_frame, .stop_frame = event->stop_frame,
     .source_offset_frame = event->source_offset_frame,
     .source_offset_fraction = event->source_offset_fraction,
-    .source_frame_count = event->source_frame_count, .gain = event->gain,
+    .source_frame_count = event->source_frame_count, .playback_rate = event->playback_rate, .gain = event->gain,
     .fade_in_start_frame = event->fade_in_start_frame, .fade_in_end_frame = event->fade_in_end_frame,
     .fade_out_start_frame = event->fade_out_start_frame, .fade_out_end_frame = event->fade_out_end_frame,
     .fade_in_curve = event->fade_in_curve, .fade_in_curve_position = event->fade_in_curve_position,

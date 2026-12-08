@@ -320,21 +320,22 @@ const collectAssets = (
     preparedAssetsByClipId.set(clipId, prepared.asset)
   }
 
+  // A Stretch clip plays its prepared render; without one it plays its source asset like any other clip.
+  const preparedStretchOf = (clip: Track<AudioBuffer | null>['clips'][number]) => (
+    clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch'
+      ? preparedStretchAssets.get(clip.id)
+      : undefined
+  )
+
   const stretchSourceAssetKeys = new Set(
     tracks.flatMap((track) => track.clips.flatMap((clip) => (
-      clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch' && clip.sourceAssetKey
-        ? [clip.sourceAssetKey]
-        : []
+      preparedStretchOf(clip) && clip.sourceAssetKey ? [clip.sourceAssetKey] : []
     ))),
   )
 
   const installedSourceAssetKeys = new Set(
     tracks.flatMap((track) => track.clips.flatMap((clip) => (
-      !clip.midi
-        && clip.sourceAssetKey
-        && !(clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch')
-        ? [clip.sourceAssetKey]
-        : []
+      !clip.midi && clip.sourceAssetKey && !preparedStretchOf(clip) ? [clip.sourceAssetKey] : []
     ))),
   )
 
@@ -355,42 +356,38 @@ const collectAssets = (
 
   for (const track of tracks) {
     for (const clip of track.clips) {
-      if (clip.audioWarp?.enabled === true) {
-        if (clip.audioWarp.mode === 'stretch') {
-          const preparedStretch = preparedStretchAssets.get(clip.id)
+      const preparedStretch = preparedStretchOf(clip)
 
-          if (preparedStretch && nativePreparedAssets) {
-            if ('manifest' in preparedStretch) {
-              addPreparedAsset(clip.id, {
-                asset: preparedStretch.asset,
-                sourceAssetKey: preparedStretch.sourceAssetKey,
-                preparedStretchArtifactId: preparedStretch.preparedStretchArtifactId,
-                pcm: undefined,
-                transferables: [],
-              })
-            } else {
-              addPreparedAsset(clip.id, {
-                asset: preparedStretch.asset,
-                sourceAssetKey: preparedStretch.sourceAssetKey,
-                pcm: preparedStretch.pcm,
-                transferables: preparedStretch.transferables,
-              })
-            }
-          } else if (preparedStretch) {
-            if ('portableAssetId' in preparedStretch && 'manifest' in preparedStretch) {
-              addPreparedAsset(clip.id, {
-                asset: preparedStretch.asset,
-                sourceAssetKey: preparedStretch.sourceAssetKey,
-                preparedStretchArtifactId: preparedStretch.preparedStretchArtifactId,
-                pageFrames: preparedStretch.manifest.pageFrames,
-                transferables: [],
-              })
-            } else if ('portableAssetId' in preparedStretch) {
-              addPreparedAsset(clip.id, preparedStretch)
-            } else {
-              reasons.push(`Prepared Stretch artifact "${preparedStretch.preparedStretchArtifactId}" is native-only.`)
-            }
+      if (preparedStretch) {
+        if (nativePreparedAssets) {
+          if ('manifest' in preparedStretch) {
+            addPreparedAsset(clip.id, {
+              asset: preparedStretch.asset,
+              sourceAssetKey: preparedStretch.sourceAssetKey,
+              preparedStretchArtifactId: preparedStretch.preparedStretchArtifactId,
+              pcm: undefined,
+              transferables: [],
+            })
+          } else {
+            addPreparedAsset(clip.id, {
+              asset: preparedStretch.asset,
+              sourceAssetKey: preparedStretch.sourceAssetKey,
+              pcm: preparedStretch.pcm,
+              transferables: preparedStretch.transferables,
+            })
           }
+        } else if ('portableAssetId' in preparedStretch && 'manifest' in preparedStretch) {
+          addPreparedAsset(clip.id, {
+            asset: preparedStretch.asset,
+            sourceAssetKey: preparedStretch.sourceAssetKey,
+            preparedStretchArtifactId: preparedStretch.preparedStretchArtifactId,
+            pageFrames: preparedStretch.manifest.pageFrames,
+            transferables: [],
+          })
+        } else if ('portableAssetId' in preparedStretch) {
+          addPreparedAsset(clip.id, preparedStretch)
+        } else {
+          reasons.push(`Prepared Stretch artifact "${preparedStretch.preparedStretchArtifactId}" is native-only.`)
         }
 
         continue
@@ -625,7 +622,6 @@ export const compilePortableExportSnapshot = (
       ]),
     ),
     projectGeneration: input.projectGeneration,
-    warpContext: 'offline',
     assetRatePolicy: capabilityTarget === 'native' ? 'asset-rate' : 'match-session',
     bpm: input.bpm,
     sampleRateHz: input.sampleRateHz,

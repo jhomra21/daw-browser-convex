@@ -2,7 +2,7 @@ const PROTOCOL_VERSION = 2
 
 import { graphEnvelope, stableId, writeId } from './daw-portable-graph-envelope-v3.js'
 
-const ABI_VERSION = 5
+const ABI_VERSION = 6
 const GRAPH_ENVELOPE_VERSION = 3
 const GRAPH_ENVELOPE_VERSION_EXTERNAL_LATENCY = 4
 
@@ -33,6 +33,9 @@ const isRecord = (value) => value !== null && Object(value) === value && !isCall
 const isString = (value) => Object(value) !== value && String(value) === value
 const isBoolean = (value) => value === true || value === false
 const isSafeInteger = (value) => Number.isSafeInteger(value)
+
+// The core's playback-rate range; an absent rate plays at 1.
+const isPlaybackRate = (value) => value === undefined || Number.isFinite(value) && value >= 1 / 16 && value <= 16
 const unsignedI64 = (value) => isSafeInteger(value) && value >= 0 ? BigInt(value) : null
 const signedI64 = (value) => isSafeInteger(value) ? BigInt(value) : null
 const safeNumberFromUint64 = (value) => value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : null
@@ -954,7 +957,7 @@ export class DawPortableAudioCoreHost {
       this.pagedPageFrames = exports.daw_audio_core_wasm_graph_paged_page_frames()
       this.pagedSlotCount = exports.daw_audio_core_wasm_graph_paged_slot_count()
 
-      if (this.pagedSubAbiVersion !== 1 || this.pagedPageFrames < 1
+      if (this.pagedSubAbiVersion !== 2 || this.pagedPageFrames < 1
         || this.pagedSlotCount < 1) {
         this.fault('initialization-failed')
 
@@ -2198,6 +2201,7 @@ export class DawPortableAudioCoreHost {
         event.fadeInCurvePosition ?? 0.5,
         event.fadeOutCurve || 0,
         event.fadeOutCurvePosition ?? 0.5,
+        event.playbackRate ?? 1,
       )
 
       if (result !== CORE_OK) return this.preparedSourcesResult(message, 'rejected')
@@ -2248,7 +2252,7 @@ export class DawPortableAudioCoreHost {
         || entry.kind === 1 && !preparation
         || !Number.isSafeInteger(event.startFrame) || !Number.isSafeInteger(event.stopFrame) || event.stopFrame <= event.startFrame
         || !Number.isSafeInteger(event.sourceOffsetFrame) || event.sourceOffsetFrame < 0
-        || !Number.isSafeInteger(event.sourceFrameCount) || event.sourceFrameCount < 1 || !Number.isFinite(event.gain)
+        || !Number.isSafeInteger(event.sourceFrameCount) || event.sourceFrameCount < 1 || !isPlaybackRate(event.playbackRate) || !Number.isFinite(event.gain)
         || !Number.isSafeInteger(event.fadeInStartFrame) || !Number.isSafeInteger(event.fadeInEndFrame) || event.fadeInEndFrame < event.fadeInStartFrame
         || !Number.isSafeInteger(event.fadeOutStartFrame) || !Number.isSafeInteger(event.fadeOutEndFrame) || event.fadeOutEndFrame < event.fadeOutStartFrame
         || event.sourceOffsetFraction !== undefined && (!Number.isFinite(event.sourceOffsetFraction) || event.sourceOffsetFraction < 0 || event.sourceOffsetFraction >= 1)
@@ -2264,7 +2268,7 @@ export class DawPortableAudioCoreHost {
       previousSequence = event.sequence
     }
 
-    const bytes = new ArrayBuffer(4 + all.length * 120)
+    const bytes = new ArrayBuffer(4 + all.length * 128)
     const view = new DataView(bytes)
     view.setUint32(0, all.length, true)
     let offset = 4
@@ -2290,7 +2294,8 @@ export class DawPortableAudioCoreHost {
       view.setFloat32(offset + 108, event.fadeInCurvePosition ?? 0.5, true)
       view.setFloat32(offset + 112, event.fadeOutCurve || 0, true)
       view.setFloat32(offset + 116, event.fadeOutCurvePosition ?? 0.5, true)
-      offset += 120
+      view.setFloat64(offset + 120, event.playbackRate ?? 1, true)
+      offset += 128
     }
 
     return new Uint8Array(bytes)
@@ -2513,7 +2518,7 @@ export class DawPortableAudioCoreHost {
         || event.sourceOffsetFraction !== undefined && (!Number.isFinite(event.sourceOffsetFraction)
           || event.sourceOffsetFraction < 0 || event.sourceOffsetFraction >= 1)
         || !Number.isSafeInteger(event.sourceFrameCount)
-        || event.sourceFrameCount < 1 || !Number.isFinite(event.gain)
+        || event.sourceFrameCount < 1 || !isPlaybackRate(event.playbackRate) || !Number.isFinite(event.gain)
         || !Number.isSafeInteger(event.fadeInStartFrame) || !Number.isSafeInteger(event.fadeInEndFrame)
         || event.fadeInEndFrame < event.fadeInStartFrame || !Number.isSafeInteger(event.fadeOutStartFrame)
         || !Number.isSafeInteger(event.fadeOutEndFrame) || event.fadeOutEndFrame < event.fadeOutStartFrame
@@ -2543,7 +2548,7 @@ export class DawPortableAudioCoreHost {
         startFrame, stopFrame, sourceOffsetFrame, sourceFrameCount, event.gain,
         fadeInStartFrame, fadeInEndFrame, fadeOutStartFrame, fadeOutEndFrame,
         event.sourceOffsetFraction || 0, event.fadeInCurve || 0, event.fadeInCurvePosition ?? 0.5,
-        event.fadeOutCurve || 0, event.fadeOutCurvePosition ?? 0.5)
+        event.fadeOutCurve || 0, event.fadeOutCurvePosition ?? 0.5, event.playbackRate ?? 1)
 
       if (result !== 0) return this.sourceScheduleResult(message, 'rejected')
       previousSequence = event.sequence

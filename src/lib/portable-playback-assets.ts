@@ -49,20 +49,24 @@ const unavailableInstrumentAssetKeys = (snapshot: LivePlaybackSnapshot) => [
   )),
 ]
 
+// A Stretch clip plays its prepared render; one without a render plays its source asset as Re-Pitch.
+type SnapshotClip = LivePlaybackSnapshot["tracks"][number]["clips"][number]
+
+const playsRender = (clip: SnapshotClip, renderedClipIds: ReadonlySet<string>) =>
+  clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch' && renderedClipIds.has(clip.id)
+
 const isInstalledSnapshotAsset = (
   snapshot: LivePlaybackSnapshot,
   assetId: string,
   instrumentKeys: ReadonlySet<string>,
+  renderedClipIds: ReadonlySet<string>,
 ) => {
   const usedByStretch = snapshot.tracks.some((track) => track.clips.some((clip) => (
-    clip.sourceAssetKey === assetId
-    && clip.audioWarp?.enabled === true
-    && clip.audioWarp.mode === 'stretch'
+    clip.sourceAssetKey === assetId && playsRender(clip, renderedClipIds)
   )))
 
   const usedByInstalledSource = snapshot.tracks.some((track) => track.clips.some((clip) => (
-    clip.sourceAssetKey === assetId
-    && !(clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch')
+    clip.sourceAssetKey === assetId && !playsRender(clip, renderedClipIds)
   )))
 
   return !usedByStretch || usedByInstalledSource || instrumentKeys.has(assetId)
@@ -79,12 +83,13 @@ const assetRegistry = (
   assets: [
     ...(() => {
       const instrumentKeys = instrumentAssetKeys(snapshot)
+      const renderedClipIds = new Set(preparedStretchAssets.map(({ clipId }) => clipId))
 
       return snapshot.assets.flatMap((asset) => {
         const buffer = asset.buffer
         const descriptor = ordinaryDescriptors.get(asset.assetId)
 
-        if ((!buffer && !descriptor) || !isInstalledSnapshotAsset(snapshot, asset.assetId, instrumentKeys)) return []
+        if ((!buffer && !descriptor) || !isInstalledSnapshotAsset(snapshot, asset.assetId, instrumentKeys, renderedClipIds)) return []
 
         if (!buffer && instrumentKeys.has(asset.assetId)) return []
 
@@ -106,7 +111,7 @@ const assetRegistry = (
         projectAssetId: prepared.projectAssetId,
         portableAssetId: prepared.portableAssetId,
         projectGeneration: generation,
-        handle: { slot: installedSnapshotAssetCount(snapshot, ordinaryDescriptors) + slot, generation },
+        handle: { slot: installedSnapshotAssetCount(snapshot, ordinaryDescriptors, preparedStretchAssets) + slot, generation },
         decoded: {
           sampleRateHz: prepared.asset.sampleRateHz,
           channelCount: prepared.asset.channelCount,
@@ -118,14 +123,16 @@ const assetRegistry = (
 
 const installedSnapshotAssetCount = (
   snapshot: LivePlaybackSnapshot,
-  ordinaryDescriptors: ReadonlyMap<string, PortableOrdinaryDescriptor> = new Map(),
+  ordinaryDescriptors: ReadonlyMap<string, PortableOrdinaryDescriptor>,
+  preparedStretchAssets: readonly PortablePreparedStretch[],
 ) => {
   const instrumentKeys = instrumentAssetKeys(snapshot)
+  const renderedClipIds = new Set(preparedStretchAssets.map(({ clipId }) => clipId))
 
   return snapshot.assets.reduce((count, asset) => {
     if (!asset.buffer && !ordinaryDescriptors.has(asset.assetId)) return count
 
-    return count + (isInstalledSnapshotAsset(snapshot, asset.assetId, instrumentKeys) ? 1 : 0)
+    return count + (isInstalledSnapshotAsset(snapshot, asset.assetId, instrumentKeys, renderedClipIds) ? 1 : 0)
   }, 0)
 }
 
@@ -135,14 +142,14 @@ export const resolveOrdinaryDescriptors = async (
   signal?: AbortSignal,
   // The descriptors of the session already playing: its assets are not resolved again.
   known: ReadonlyMap<string, PortableOrdinaryDescriptor> = new Map(),
+  preparedStretchAssets: readonly PortablePreparedStretch[] = [],
 ) => {
-  const clipsByAsset = new Map<string, LivePlaybackSnapshot["tracks"][number]["clips"][number]>()
+  const clipsByAsset = new Map<string, SnapshotClip>()
+  const renderedClipIds = new Set(preparedStretchAssets.map(({ clipId }) => clipId))
 
   for (const track of snapshot.tracks) {
     for (const clip of track.clips) {
-      if (clip.sourceAssetKey
-        && !clip.midi
-        && !(clip.audioWarp?.enabled === true && clip.audioWarp.mode === "stretch")) {
+      if (clip.sourceAssetKey && !clip.midi && !playsRender(clip, renderedClipIds)) {
         clipsByAsset.set(clip.sourceAssetKey, clip)
       }
     }

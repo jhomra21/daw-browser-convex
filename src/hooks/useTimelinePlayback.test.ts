@@ -3806,7 +3806,7 @@ for (const edit of ["audio-add", "audio-move", "audio-resize", "audio-delete", "
               const offset = 72 + view.getUint32(44, true) * 48
 
               return Array.from({ length: view.getUint32(48, true) }, (_, index) =>
-                view.getBigInt64(offset + index * 112 + 24, true))
+                view.getBigInt64(offset + index * 120 + 24, true))
             })).toContain(48_000n)
           }
 

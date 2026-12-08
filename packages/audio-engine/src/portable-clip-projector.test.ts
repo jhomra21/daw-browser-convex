@@ -302,7 +302,6 @@ test('projects only exact pre-rendered Stretch metadata through the existing tim
     assets: new Map([['source-1', asset]]),
     preparedStretchAssets: new Map([['clip-1', preparedStretch]]),
     projectGeneration: 7,
-    warpContext: 'offline',
     bpm: 120,
     sampleRateHz: 48_000,
     rangeStartSec: 3,
@@ -345,7 +344,6 @@ test('rejects pre-rendered Stretch PCM that would require portable resampling', 
     assets: new Map(),
     preparedStretchAssets: new Map([['clip-1', mismatched]]),
     projectGeneration: 7,
-    warpContext: 'offline',
     bpm: 120,
     sampleRateHz: 48_000,
     rangeStartSec: 0,
@@ -376,7 +374,6 @@ test('rejects a pre-rendered session asset from a stale generation', () => {
     assets: new Map(),
     preparedStretchAssets: new Map([['clip-1', preparedStretch]]),
     projectGeneration: 8,
-    warpContext: 'realtime',
     bpm: 120,
     sampleRateHz: 48_000,
     rangeStartSec: 0,
@@ -397,11 +394,10 @@ test('rejects a pre-rendered session asset from a stale generation', () => {
 })
 
 // A Stretch clip without a prepared render plays as Re-Pitch (the Warp panel promises it); one with a ready render plays as Stretch.
-test.each(['realtime', 'offline'] as const)('a %s Stretch clip without a prepared render plays as Re-Pitch', (warpContext) => {
+test('a Stretch clip without a prepared render plays as Re-Pitch', () => {
   expect(projectPortableClipEvents({
     tracks: [{ id: 'track-1', name: 'track-1', volume: 1, clips: [clip({ audioWarp: { enabled: true, mode: 'stretch', sourceBpm: 100 } })] }],
     assets: new Map([['source-1', asset]]),
-    warpContext,
     bpm: 120,
     sampleRateHz: 48_000,
     rangeStartSec: 0,
@@ -432,7 +428,6 @@ test('a ready Stretch render plays as Stretch, not Re-Pitch', () => {
     assets: new Map(),
     preparedStretchAssets: new Map([['clip-1', preparedStretch]]),
     projectGeneration: 7,
-    warpContext: 'realtime',
     bpm: 120,
     sampleRateHz: 48_000,
     rangeStartSec: 0,
@@ -536,6 +531,7 @@ test('every slice of a looped Re-Pitch clip keeps its playback rate and reads on
 
   expect(projection.supported && projection.events.map(({ startFrame, sourceOffsetFrame, playbackRate }) => ({ startFrame, sourceOffsetFrame, playbackRate }))).toEqual([
     { startFrame: 0, sourceOffsetFrame: 0, playbackRate: 1.2 },
+    { startFrame: 48_000, sourceOffsetFrame: 57_600, playbackRate: 1.2 },
     { startFrame: 96_000, sourceOffsetFrame: 57_600, playbackRate: 1.2 },
   ])
 })

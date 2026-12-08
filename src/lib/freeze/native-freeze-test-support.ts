@@ -146,7 +146,7 @@ export const vstAutomationSegmentsOf = (plan: NativeOfflineRenderPlan): NativeVs
   const sourceCount = view.getUint32(48, true)
   const automationCount = view.getUint32(52, true)
   const decoder = new TextDecoder()
-  let offset = 72 + instrumentCount * 48 + sourceCount * 112
+  let offset = 72 + instrumentCount * 48 + sourceCount * 120
 
   return Array.from({ length: automationCount }, (): NativeVstAutomationSegment => {
     const instanceLength = view.getUint32(offset, true)

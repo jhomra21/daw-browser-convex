@@ -88,6 +88,8 @@ const prepareRuntime = async (
         compilation.snapshot,
         input.resolveSource,
         preparationAbortController.signal,
+        undefined,
+        preparedStretchAssets,
       )
 
       if (cancelled()) return undefined

@@ -3481,7 +3481,8 @@ test('W-E5 a tempo edit that warps audio is adopted with the new sources and no 
 })
 
 // Re-Pitch audio follows the tempo as Stretch does: the edit is adopted on the same session and the source plays at the new
-// tempo's ratio (90 / 120) over the same four beats, which are 4 s at 120 and 5.33 s at 90.
+// tempo's ratio (90 / 120) over the same four beats, which are 4 s at 120 and 5.33 s at 90. The adopted event continues from
+// the seam: its cursor is the source frame the playhead has reached at that ratio, and it ends where the source does.
 test('W-E5 a tempo edit re-pitches audio: adopted on the same session with the source read at the new tempo ratio', async () => {
   const f = await w8Fixture({ audioStartSec: 0, audioSec: 4 })
 
@@ -3491,8 +3492,13 @@ test('W-E5 a tempo edit re-pitches audio: adopted on the same session with the s
     f.state.bpm = 90
     const result: string = await f.adopt(f.noLoop)
     const audio = (f.publishes.at(-1)?.options?.sources?.ordinary ?? []).filter((source) => source.assetId === 'asset-w8')
-    expect({ result, disposed: f.calls.includes('dispose'), audio: audio.map(({ startFrame, stopFrame, sourceOffsetFrame, sourceFrameCount, playbackRate }) => ({ startFrame, stopFrame, sourceOffsetFrame, sourceFrameCount, playbackRate })) })
-      .toEqual({ result: 'adopted', disposed: false, audio: [{ startFrame: 0, stopFrame: 192_000, sourceOffsetFrame: 0, sourceFrameCount: 144_000, playbackRate: 0.75 }] })
+    expect({ result, disposed: f.calls.includes('dispose'), audio: audio.map(({ stopFrame, playbackRate }) => ({ stopFrame, playbackRate })) })
+      .toEqual({ result: 'adopted', disposed: false, audio: [{ stopFrame: 192_000, playbackRate: 0.75 }] })
+
+    const [event] = audio
+
+    expect(Math.abs((event?.sourceOffsetFrame ?? Number.NaN) - (event?.startFrame ?? Number.NaN) * 0.75)).toBeLessThan(1)
+    expect((event?.sourceOffsetFrame ?? 0) + (event?.sourceFrameCount ?? 0)).toBe(144_000)
   } finally { f.controller.dispose() }
 })
 

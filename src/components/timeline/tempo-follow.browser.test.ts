@@ -92,17 +92,17 @@ const verify = (before: Truth, after: Truth, undone: Truth, secondUndo: Truth) =
   const check = (name: string, ok: boolean) => { results[name] = ok }
   const beatsOf = (truth: Truth, id: string, key: 'startSec' | 'duration' | 'leftPadSec') => beats(truth.clips[id]?.[key] ?? Number.NaN, truth.bpm)
 
-  for (const id of ['midi', 'warped']) {
+  for (const id of ['midi', 'warped', 'repitched']) {
     check(`${id}-start-keeps-its-beat`, near(beatsOf(after, id, 'startSec'), beatsOf(before, id, 'startSec')))
     check(`${id}-duration-keeps-its-beats`, near(beatsOf(after, id, 'duration'), beatsOf(before, id, 'duration')))
   }
 
-  check('warped-left-pad-keeps-its-beats', near(beatsOf(after, 'warped', 'leftPadSec'), beatsOf(before, 'warped', 'leftPadSec')))
+  for (const id of ['warped', 'repitched']) check(`${id}-left-pad-keeps-its-beats`, near(beatsOf(after, id, 'leftPadSec'), beatsOf(before, id, 'leftPadSec')))
   check('midi-left-pad-stays-in-seconds', after.clips.midi?.leftPadSec === before.clips.midi?.leftPadSec)
   check('unwarped-start-keeps-its-beat', near(beatsOf(after, 'unwarped', 'startSec'), beatsOf(before, 'unwarped', 'startSec')))
   check('unwarped-length-stays-in-seconds', after.clips.unwarped?.duration === before.clips.unwarped?.duration)
   check('unwarped-left-pad-stays-in-seconds', after.clips.unwarped?.leftPadSec === before.clips.unwarped?.leftPadSec)
-  check('source-offsets-stay', ['warped', 'unwarped'].every((id) => after.clips[id]?.bufferOffsetSec === before.clips[id]?.bufferOffsetSec))
+  check('source-offsets-stay', ['warped', 'repitched', 'unwarped'].every((id) => after.clips[id]?.bufferOffsetSec === before.clips[id]?.bufferOffsetSec))
   check('automation-keeps-its-beats', after.automation.every((sec, index) => near(beats(sec, after.bpm), beats(before.automation[index] ?? Number.NaN, before.bpm))))
   check('locator-keeps-its-beat', after.locators.every((locator, index) => near(beats(locator.timeSec, after.bpm), beats(before.locators[index]?.timeSec ?? Number.NaN, before.bpm))))
   check('loop-brace-keeps-its-beats', near(beats(after.loop.startSec, after.bpm), beats(before.loop.startSec, before.bpm)) && near(beats(after.loop.endSec, after.bpm), beats(before.loop.endSec, before.bpm)))

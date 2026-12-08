@@ -25,7 +25,6 @@ export type PortableClipProject = {
   assets: ReadonlyMap<string, AudioAssetRef>
   preparedStretchAssets?: ReadonlyMap<string, PortablePreparedStretchAsset | PortablePagedStretchAsset | PreparedStretchProjectionMetadata>
   projectGeneration?: number
-  warpContext?: 'realtime' | 'offline'
   assetRatePolicy?: 'match-session' | 'asset-rate'
   bpm: number
   sampleRateHz: number
@@ -93,37 +92,16 @@ const projectClip = (
 } => {
   if (clip.midi) return { reason: `${clip.id}: MIDI clips are not supported.` }
 
-  const preparedStretch = clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch'
+  const warp = clip.audioWarp?.enabled === true ? clip.audioWarp : undefined
+
+  const preparedStretch = warp?.mode === 'stretch'
     ? input.preparedStretchAssets?.get(clip.id)
     : undefined
 
-  if (clip.audioWarp?.enabled === true && clip.audioWarp.mode !== 'stretch') {
-    const message = input.warpContext === 'offline'
-      ? `${clip.id}: ${clip.audioWarp.mode} warp is not supported by portable export.`
-      : `${clip.id}: realtime ${clip.audioWarp.mode} warp is not supported by the portable core.`
-
-    return {
-      reason: message,
-      diagnostic: stretchDiagnostic(clip.id, 'warp-mode-unsupported', message),
-    }
-  }
-
-  if (clip.audioWarp?.enabled === true && !preparedStretch) {
-    const realtime = input.warpContext !== 'offline'
-
-    const message = realtime
-      ? `${clip.id}: realtime Stretch warp is not supported by the portable core.`
-      : `${clip.id}: portable export requires a pre-rendered Stretch asset.`
-
-    return {
-      reason: message,
-      diagnostic: stretchDiagnostic(
-        clip.id,
-        realtime ? 'stretch-realtime-unsupported' : 'stretch-prepared-asset-required',
-        message,
-      ),
-    }
-  }
+  // A Stretch clip without a ready render plays as a straight Re-Pitch: the markers need the render.
+  const timeMapClip: Clip = warp?.mode === 'stretch' && !preparedStretch
+    ? { ...clip, audioWarp: { ...warp, mode: 'repitch' } }
+    : clip
 
   if (!clip.sourceAssetKey && !preparedStretch) {
     return { reason: `${clip.id}: no decoded source asset is available.` }
@@ -173,7 +151,7 @@ const projectClip = (
   const fades = normalizeClipFades(clip.fades, clip.duration)
 
   const map = getAudioClipTimeMap({
-    clip,
+    clip: timeMapClip,
     bufferDurationSec: preparedStretch?.sourceDurationSec ?? asset.frameCount / asset.sampleRateHz,
     projectBpm: input.bpm,
     rangeStartSec: input.rangeStartSec,
@@ -181,8 +159,6 @@ const projectClip = (
   })
 
   if (!map) return { skipped: true }
-
-  if (map.mode !== 'raw' && !preparedStretch) return { reason: `${clip.id}: non-raw playback is not supported.` }
 
   const sourceOffsetSec = preparedStretch === undefined
     ? map.sourceStartSec
@@ -229,6 +205,7 @@ const projectClip = (
       sourceOffsetFrame,
       sourceOffsetFraction: sourceOffsetFraction === 0 ? undefined : sourceOffsetFraction,
       sourceFrameCount,
+      playbackRate: map.mode === 'repitch' ? map.playbackRate : undefined,
       gain: normalizeClipGain(clip.gain ?? 1),
       fadeInStartFrame: frameAt(clip.startSec + fades.fadeInStartSec, input.sampleRateHz),
       fadeInEndFrame: frameAt(clip.startSec + fades.fadeInSec, input.sampleRateHz),
@@ -246,7 +223,7 @@ const stableSourceIdentity = (trackId: string, clipId: string) =>
   `source:${trackId.length}:${trackId}:${clipId.length}:${clipId}`
 
 // An event that began before the range stays in it from the range start, reading on from where its source cursor then is:
-// the renderer advances it by the asset's rate over the session's per output frame.
+// the renderer advances it by the asset's rate over the session's, times the event's playback rate, per output frame.
 const emitterFor = (input: PortableClipProject) => {
   const range = input.emitStartFrame
 
@@ -259,7 +236,7 @@ const emitterFor = (input: PortableClipProject) => {
 
     if (event.startFrame >= range.start || event.stopFrame <= range.start) return undefined
     const asset = assetById.get(event.assetId)
-    const rate = (asset?.sampleRateHz ?? input.sampleRateHz) / input.sampleRateHz
+    const rate = (asset?.sampleRateHz ?? input.sampleRateHz) / input.sampleRateHz * (event.playbackRate ?? 1)
     const elapsedFrames = range.start - event.startFrame
     const sourceOffsetDelta = Math.min(event.sourceFrameCount, Math.max(0, elapsedFrames * rate))
     const sourcePosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + sourceOffsetDelta

@@ -24,6 +24,7 @@ import {
   type TrackInstrumentParams,
 } from '@daw-browser/shared'
 import {
+  isOptionalPlaybackRate,
   portableWasmMaxAssets,
   portableWasmMaxGraphEdges,
   portableWasmMaxGraphNodes,
@@ -870,6 +871,7 @@ const prepareSources = (
         || event.sourceOffsetFraction >= 1
       )
       || event.sourceFrameCount <= 0
+      || !isOptionalPlaybackRate(event.playbackRate)
       || event.sourceOffsetFrame + event.sourceFrameCount > asset.frameCount
       || event.fadeInStartFrame > event.fadeInEndFrame
       || event.fadeOutStartFrame > event.fadeOutEndFrame

@@ -9,6 +9,7 @@ bool valid_sample_source_event(const daw_audio_sample_source_event &event) {
     && event.asset != 0
     && event.stop_frame > event.start_frame
     && event.source_frame_count > 0
+    && valid_playback_rate(event.playback_rate)
     && std::isfinite(event.gain)
     && std::isfinite(event.source_offset_fraction)
     && event.source_offset_fraction >= 0.0F
@@ -151,6 +152,7 @@ SampleSource make_sample_source(const daw_audio_sample_source_event &event) {
     .source_offset_frame = event.source_offset_frame,
     .source_offset_fraction = event.source_offset_fraction,
     .source_frame_count = event.source_frame_count,
+    .playback_rate = event.playback_rate,
     .gain = event.gain,
     .fade_in_start_frame = event.fade_in_start_frame,
     .fade_in_end_frame = event.fade_in_end_frame,
@@ -178,7 +180,7 @@ bool plan_sample_source_reconciliation(Core &core, std::span<const SampleSource>
     // positions can collide for distinct origins, so never use them as identity.
     return std::make_tuple(source.source_node_id, source.node_runtime_slot, source.node_runtime_generation,
       source.asset, source.paged, source.start_frame, source.source_offset_frame,
-      std::bit_cast<uint32_t>(source.source_offset_fraction), source.gain,
+      std::bit_cast<uint32_t>(source.source_offset_fraction), source.playback_rate, source.gain,
       source.fade_in_start_frame, source.fade_in_end_frame,
       source.fade_out_start_frame, source.fade_out_end_frame,
       source.fade_in_curve, source.fade_in_curve_position,
@@ -258,7 +260,7 @@ void apply_sample_source_reconciliation(Core &core, std::span<const SampleSource
       if (asset != nullptr) {
         // Hold the last readable sample if the old region ends during the
         // declick. Compute once at the seam, never ceil/divide per tail sample.
-        const double rate = static_cast<double>(asset->sample_rate_hz) / core.config.sample_rate_hz;
+        const double rate = static_cast<double>(asset->sample_rate_hz) * source.playback_rate / core.config.sample_rate_hz;
         const double read_count = source.reconciled_read_end == 0.0
           ? static_cast<double>(source.source_frame_count)
           : source.reconciled_read_end - (static_cast<double>(source.source_offset_frame)
@@ -370,7 +372,7 @@ void render_sample_source_range(
     const uint64_t elapsed_output_frames = static_cast<uint64_t>(read_frame - source.start_frame);
     const double source_position = static_cast<double>(source.source_offset_frame)
       + static_cast<double>(source.source_offset_fraction)
-      + static_cast<double>(elapsed_output_frames) * static_cast<double>(asset->sample_rate_hz)
+      + static_cast<double>(elapsed_output_frames) * static_cast<double>(asset->sample_rate_hz) * source.playback_rate
         / static_cast<double>(core.config.sample_rate_hz);
     const double source_end = source.reconciled_read_end != 0.0 ? source.reconciled_read_end
       : static_cast<double>(source.source_offset_frame)
@@ -470,6 +472,7 @@ extern "C" daw_audio_core_result daw_audio_core_replace_sample_sources(
         .fade_in_curve_position = event.fade_in_curve_position,
         .fade_out_curve = event.fade_out_curve,
         .fade_out_curve_position = event.fade_out_curve_position,
+        .playback_rate = event.playback_rate,
       };
       if (!valid_sample_source_event(ordinary)) return DAW_AUDIO_CORE_INVALID_ARGUMENT;
       AssetSlot *asset = find_asset(core, ordinary.asset);
@@ -483,6 +486,7 @@ extern "C" daw_audio_core_result daw_audio_core_replace_sample_sources(
       if (preparation == nullptr
         || event.stop_frame <= event.start_frame
         || event.source_frame_count == 0
+        || !valid_playback_rate(event.playback_rate)
         || !std::isfinite(event.gain)
         || !std::isfinite(event.source_offset_fraction)
         || event.source_offset_fraction < 0.0F || event.source_offset_fraction >= 1.0F
@@ -520,6 +524,7 @@ extern "C" daw_audio_core_result daw_audio_core_replace_sample_sources(
       .source_offset_frame = event.source_offset_frame,
       .source_offset_fraction = event.source_offset_fraction,
       .source_frame_count = event.source_frame_count,
+      .playback_rate = event.playback_rate,
       .gain = event.gain,
       .fade_in_start_frame = event.fade_in_start_frame,
       .fade_in_end_frame = event.fade_in_end_frame,

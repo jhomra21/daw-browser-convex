@@ -5,7 +5,7 @@ import type {
   AudioCoreSampleSourceEventDto,
   AudioCoreInstrumentState,
 } from "../../audio-core-contract/src/index"
-import type { PortableWasmInstrumentEvent, PortableWasmProcessorEvent } from "./portable-wasm-protocol"
+import { isOptionalPlaybackRate, type PortableWasmInstrumentEvent, type PortableWasmProcessorEvent } from "./portable-wasm-protocol"
 import { isPortableExpressionKind, portableExpressionValueValid } from "./portable-frame-scheduling"
 import {
   nativeAudioHostMaximumScheduleAutomationSegments,
@@ -1043,7 +1043,10 @@ export const mapNativeSessionAssets = (assets: readonly AudioAssetRef[]): readon
 }
 
 export type NativeSourceEvent = Pick<AudioCoreSampleSourceEventDto,
-  "epoch" | "sequence" | "sourceNodeId" | "assetId" | "startFrame" | "stopFrame" | "sourceOffsetFrame" | "sourceOffsetFraction" | "sourceFrameCount" | "gain" | "fadeInStartFrame" | "fadeInEndFrame" | "fadeOutStartFrame" | "fadeOutEndFrame" | "fadeInCurve" | "fadeInCurvePosition" | "fadeOutCurve" | "fadeOutCurvePosition">
+  "epoch" | "sequence" | "sourceNodeId" | "assetId" | "startFrame" | "stopFrame" | "sourceOffsetFrame" | "sourceOffsetFraction" | "sourceFrameCount" | "playbackRate" | "gain" | "fadeInStartFrame" | "fadeInEndFrame" | "fadeOutStartFrame" | "fadeOutEndFrame" | "fadeInCurve" | "fadeInCurvePosition" | "fadeOutCurve" | "fadeOutCurvePosition">
+
+// The record ends with the playback rate, an f64 at offset 112.
+const nativeSourceEventBytes = 120
 
 export const serializeNativeSourceEvents = (
   events: readonly NativeSourceEvent[],
@@ -1055,7 +1058,7 @@ export const serializeNativeSourceEvents = (
   }
 
   const assetIds = new Map(assets.map(({ asset, sessionAssetId }) => [asset.assetId, sessionAssetId]))
-  const output = new Uint8Array(4 + events.length * 112)
+  const output = new Uint8Array(4 + events.length * nativeSourceEventBytes)
   const view = new DataView(output.buffer)
   view.setUint32(0, events.length, true)
   let offset = 4
@@ -1086,6 +1089,7 @@ export const serializeNativeSourceEvents = (
       || event.stopFrame <= event.startFrame
       || !Number.isSafeInteger(event.sourceOffsetFrame) || event.sourceOffsetFrame < 0
       || !Number.isSafeInteger(event.sourceFrameCount) || event.sourceFrameCount <= 0
+      || !isOptionalPlaybackRate(event.playbackRate)
       || !Number.isFinite(event.gain)
       || !Number.isFinite(event.sourceOffsetFraction ?? 0)
       || (event.sourceOffsetFraction ?? 0) < 0 || (event.sourceOffsetFraction ?? 0) >= 1
@@ -1124,7 +1128,8 @@ export const serializeNativeSourceEvents = (
     view.setFloat32(offset + 100, event.fadeInCurvePosition ?? 0.5, true)
     view.setFloat32(offset + 104, event.fadeOutCurve ?? 0, true)
     view.setFloat32(offset + 108, event.fadeOutCurvePosition ?? 0.5, true)
-    offset += 112
+    view.setFloat64(offset + 112, event.playbackRate ?? 1, true)
+    offset += nativeSourceEventBytes
   }
 
   return output

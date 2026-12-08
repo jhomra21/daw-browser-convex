@@ -2150,7 +2150,7 @@ const rampAsset = new Float32Array(rampFrames).map((_, frame) => Math.fround(fra
 const rampSource = (sequence: number, startFrame: number, stopFrame: number, gain = 1, sourceNodeId = 'track', playbackRate?: number) => ({
   version: 1, epoch: 1, sequence, sourceNodeId, assetId: 'ramp', startFrame, stopFrame, sourceOffsetFrame: startFrame,
   sourceFrameCount: (stopFrame - startFrame) * (playbackRate ?? 1), gain, fadeInStartFrame: startFrame, fadeInEndFrame: startFrame,
-  fadeOutStartFrame: stopFrame, fadeOutEndFrame: stopFrame, ...(playbackRate === undefined ? {} : { playbackRate }),
+  fadeOutStartFrame: stopFrame, fadeOutEndFrame: stopFrame, playbackRate,
 })
 
 const playRamp = async (trackIds: readonly string[] = ['track'], running = true, oldTable: readonly ReturnType<typeof rampSource>[] = [rampSource(1, 0, 512)]) => {
@@ -2182,7 +2182,7 @@ const publishWithSources = (
 const pagedRampSource = (sequence: number, preparationId: number, startFrame: number, stopFrame: number, playbackRate?: number) => ({
   version: 1, epoch: 1, sequence, preparationId, sourceNodeId: 'track', startFrame, stopFrame, sourceOffsetFrame: startFrame,
   sourceFrameCount: (stopFrame - startFrame) * (playbackRate ?? 1), gain: 1, fadeInStartFrame: startFrame, fadeInEndFrame: startFrame,
-  fadeOutStartFrame: stopFrame, fadeOutEndFrame: stopFrame, ...(playbackRate === undefined ? {} : { playbackRate }),
+  fadeOutStartFrame: stopFrame, fadeOutEndFrame: stopFrame, playbackRate,
 })
 
 // A framed publish is answered by the block that applies it.

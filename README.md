@@ -106,6 +106,8 @@ Public control does not currently expose arbitrary plugin insertion, removal, sc
 
 Read [docs/native-vst3.md](docs/native-vst3.md) before changing the native plugin path.
 
+Building, notarizing, and publishing the Mac app (DMG on GitHub Releases, automatic updates) is covered in [docs/desktop-release.md](docs/desktop-release.md).
+
 ## Architecture
 
 ```text

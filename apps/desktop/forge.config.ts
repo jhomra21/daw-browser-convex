@@ -19,6 +19,8 @@ import {
   type NativeReleaseArtifact,
 } from "./native-release-artifacts"
 import { desktopEnv } from "./env"
+import { finalizeDmgArtifact, type NotaryCredentials } from "./dmg-release"
+import { appBundleId, productName, productSlug, releaseRepository } from "./product"
 
 const run = promisify(execFile)
 
@@ -131,11 +133,6 @@ export const validatePluginHostReleaseArtifactPlan = async (
 
 const pluginHostReleaseArtifacts = getPluginHostReleaseArtifactPlan()
 const isFile = async (filePath: string) => stat(filePath).then((entry) => entry.isFile()).catch(() => false)
-
-type NotaryCredentials =
-  | { keychainProfile: string; keychain?: string }
-  | { appleId: string; appleIdPassword: string; teamId: string }
-  | { appleApiKey: string; appleApiKeyId: string; appleApiIssuer: string }
 
 const notaryCredentials = (environment: NodeJS.ProcessEnv): NotaryCredentials | undefined => {
   if (environment.APPLE_NOTARY_KEYCHAIN_PROFILE) {
@@ -359,6 +356,9 @@ const nativeArtifactManifestPath = desktopEnv.nativeArtifactManifestPath()
 
 const config: ForgeConfig = {
   packagerConfig: {
+    name: productName,
+    executableName: productSlug,
+    appBundleId,
     asar: true,
     prune: true,
     extraResource: process.platform === "darwin" || process.platform === "linux"
@@ -407,10 +407,28 @@ const config: ForgeConfig = {
 
       await Promise.all(packageApps.map(verifySignedPackage))
     },
+    postMake: async (_config, makeResults) => {
+      const signing = macReleaseConfiguration
+        ? { identity: macReleaseConfiguration.sign.identity, notarize: macReleaseConfiguration.notarize }
+        : undefined
+
+      return Promise.all(makeResults.map(async (result) => ({
+        ...result,
+        artifacts: await Promise.all(result.artifacts.map((artifact) =>
+          result.platform === "darwin" && artifact.endsWith(".dmg") ? finalizeDmgArtifact(artifact, signing) : artifact,
+        )),
+      })))
+    },
   },
+  publishers: [
+    {
+      name: "@electron-forge/publisher-github",
+      config: { repository: releaseRepository, draft: true, prerelease: false, tagPrefix: "v" },
+    },
+  ],
   makers: [
     { name: "@electron-forge/maker-zip", platforms: ["darwin", "linux"], config: {} },
-    { name: "@electron-forge/maker-dmg", platforms: ["darwin"], config: {} },
+    { name: "@electron-forge/maker-dmg", platforms: ["darwin"], config: { format: "ULFO" } },
     { name: "@electron-forge/maker-squirrel", platforms: ["win32"], config: {} },
   ],
   plugins: [

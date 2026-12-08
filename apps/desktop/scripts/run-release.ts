@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises"
 import { spawnSync } from "node:child_process"
 import path from "node:path"
 import {
+  assertPublishCredentials,
   assembleReleaseEnvironment,
   discoverSigningIdentity,
   formatReleaseDiagnostic,
@@ -12,7 +13,7 @@ import {
   resolveNotaryProfile,
 } from "../release.config"
 
-export type ReleaseCommand = "package" | "make"
+export type ReleaseCommand = "package" | "make" | "publish"
 
 export type ReleasePreparation = {
   command: ReleaseCommand
@@ -51,7 +52,7 @@ const diagnostic = arguments_.includes("--dry-run") || arguments_.includes("--di
 const forgeArguments = arguments_.filter((argument) => argument !== "--dry-run" && argument !== "--diagnostic")
 
 const isReleaseCommand = (value: string | undefined): value is ReleaseCommand =>
-  value === "package" || value === "make"
+  value === "package" || value === "make" || value === "publish"
 
 const fail = (message: string): never => {
   throw new Error(message)
@@ -64,10 +65,12 @@ const main = async (): Promise<void> => {
 
   const command = isReleaseCommand(commandArgument)
     ? commandArgument
-    : fail("Usage: bun scripts/run-release.ts <package|make> [--dry-run|--diagnostic] [Forge arguments...]")
+    : fail("Usage: bun scripts/run-release.ts <package|make|publish> [--dry-run|--diagnostic] [Forge arguments...]")
 
   const desktopRoot = path.resolve(import.meta.dirname, "..")
   const projectRoot = path.resolve(desktopRoot, "../..")
+
+  assertPublishCredentials(command)
 
   if (!diagnostic) rebuildNativePackageArtifacts(projectRoot)
   const artifactPaths = resolveNativeArtifactPaths(projectRoot)

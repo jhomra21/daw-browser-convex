@@ -16,6 +16,7 @@ import forgeConfig, {
   validatePluginHostReleaseArtifactPlan,
   validatePortableWasmReleaseAssets,
 } from './forge.config'
+import { appBundleId, macDmgFileName, productName, releaseRepository } from "./product"
 import {
   nativeAudioHostArtifactName,
   nativeReleaseArtifactManifestName,
@@ -32,6 +33,31 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 test('does not plan VST3 host artifacts without the explicit release gate', () => {
   expect(forgeConfig.packagerConfig?.asar).toBeTrue()
   expect(getPluginHostReleaseArtifactPlan({})).toEqual([])
+})
+
+test("derives packaged app identity from the single product constant", () => {
+  expect(forgeConfig.packagerConfig?.name).toBe(productName)
+  expect(forgeConfig.packagerConfig?.appBundleId).toBe(appBundleId)
+  expect(forgeConfig.packagerConfig?.executableName).toBe(productName.replaceAll(" ", "-"))
+  expect(appBundleId).toMatch(/^[a-z0-9]+(\.[a-z0-9-]+)+$/)
+})
+
+test("makes a lossless ULFO DMG plus the zip that update.electronjs.org needs", () => {
+  expect(forgeConfig.makers).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: "@electron-forge/maker-dmg", platforms: ["darwin"], config: { format: "ULFO" } }),
+    expect.objectContaining({ name: "@electron-forge/maker-zip", platforms: expect.arrayContaining(["darwin"]) }),
+  ]))
+  expect(macDmgFileName).toBe("Browser-DAW-arm64.dmg")
+})
+
+test("publishes a draft, non-prerelease v<version> release to the public repository", () => {
+  expect(forgeConfig.publishers).toEqual([
+    {
+      name: "@electron-forge/publisher-github",
+      config: { repository: releaseRepository, draft: true, prerelease: false, tagPrefix: "v" },
+    },
+  ])
+  expect(releaseRepository).toEqual({ owner: "jhomra21", name: "daw-browser-convex" })
 })
 
 test("loads the Forge config through Jiti in Node", () => {

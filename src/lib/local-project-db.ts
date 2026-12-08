@@ -19,6 +19,7 @@ import {
 } from '~/lib/local-project-deletion'
 import { buildTimelineTrackRow } from '~/lib/timeline-repository/track-row-builder'
 import { normalizeMixedEffectEntityRows } from '~/lib/mixed-effect-order'
+import { getNextUntitledProjectName } from '~/lib/project-naming'
 import type { GlobalProjectsDB, ProjectDB } from '~/lib/local-project-db-schema'
 import { z } from 'zod'
 
@@ -542,14 +543,16 @@ export const getLocalProject = async (projectId: string): Promise<LocalProjectEn
   return project ? reconcileProjectCache(project) : undefined
 }
 
-export const createLocalProject = async (name: string): Promise<LocalProjectEntry> => {
+/** Without a name the project is called "Untitled", "Untitled 2", ... against the names stored at that moment, so quick creations never share one. */
+export const createLocalProject = async (name?: string): Promise<LocalProjectEntry> => {
   const db = await openGlobalProjectsDb()
   const timestamp = now()
   const trackId = createLocalTrackId()
+  const registry = db.transaction('projects', 'readwrite')
 
   const project: LocalProjectEntry = {
     id: createProjectId(),
-    name: name.trim() || 'Untitled',
+    name: name === undefined ? getNextUntitledProjectName(await registry.store.getAll()) : name.trim() || 'Untitled',
     schemaVersion: LOCAL_PROJECT_SCHEMA_VERSION,
     mode: 'local-only',
     storageKind: 'opfs',
@@ -558,7 +561,8 @@ export const createLocalProject = async (name: string): Promise<LocalProjectEntr
     lastOpenedAt: timestamp,
   }
 
-  await db.put('projects', project)
+  await registry.store.put(project)
+  await registry.done
   const projectDb = await openLocalProjectDb(project.id)
   const tx = projectDb.transaction(['entities', 'projectState'], 'readwrite')
   await Promise.all([

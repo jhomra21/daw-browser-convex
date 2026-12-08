@@ -13,6 +13,18 @@ const shareInviteAcceptBodySchema = z.object({
   token: z.string(),
 })
 
+// Convex knows members only by account id; their names live in the Better Auth user table.
+const readMemberNames = async (database: D1Database, userIds: string[]) => {
+  if (userIds.length === 0) return new Map<string, string>()
+
+  const { results } = await database
+    .prepare('SELECT id, name FROM user WHERE id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(userIds))
+    .all<{ id: string; name: string }>()
+
+  return new Map(results.map((row) => [row.id, row.name.trim()]))
+}
+
 export function registerShareInviteRoutes(app: App) {
   app.get('/api/projects/:projectId/members', async (c) => {
     try {
@@ -25,7 +37,15 @@ export function registerShareInviteRoutes(app: App) {
         projectId,
       })
 
-      return c.json({ members })
+      const names = await readMemberNames(c.env.daw_convex_auth, members.map((member) => member.userId))
+
+      return c.json({
+        members: members.map((member) => {
+          const name = names.get(member.userId)
+
+          return name ? { ...member, name } : member
+        }),
+      })
     } catch (error) {
       console.error('Project member list error:', error)
 

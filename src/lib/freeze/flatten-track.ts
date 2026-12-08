@@ -35,10 +35,10 @@ export const flattenRefusalMessage = (reason: FlattenRefusal) => {
  * Their stretch is always on and names the freeze tempo as the source tempo, so the clips follow later tempo changes the way a
  * warped clip does in Live.
  */
-export const flattenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bpm: number): Clip[] =>
+export const flattenTrackClips = (track: Track<unknown>, freeze: TrackFreeze, bpm: number, name = `${track.name} (Flattened)`): Clip[] =>
   deriveFrozenTrackClips(track, freeze, bpm).map((clip) => ({
     ...clip,
-    name: `${track.name} (Flattened)`,
+    name,
     audioWarp: { enabled: true, mode: 'stretch', sourceBpm: freeze.renderedBpm },
   }))
 
@@ -76,7 +76,7 @@ export const flattenTrack = async (input: {
 
   try {
     if (input.project.kind === 'cloud') {
-      const clips = flattenTrackClips(frozenTrack, freeze, input.bpm).map(toFlattenWireClip)
+      const clips = flattenTrackClips(frozenTrack, freeze, input.bpm, input.name).map(toFlattenWireClip)
       const { before } = await input.project.port.flatten({ trackId: track.id, freezeId: freeze.id, clips, name: input.name })
 
       input.pushHistory(buildTrackFlattenCloudHistoryEntry({ projectId: input.projectId, trackRef: getTrackHistoryRef(track), freezeId: freeze.id, clips, name: input.name, before }))
@@ -93,7 +93,7 @@ export const flattenTrack = async (input: {
 
     if (reason) return refused(reason)
 
-    const change = await flattenLocalTrack(input.projectId, track.id, flattenTrackClips(frozenTrack, freeze, input.bpm), input.refreshTimeline, { name: input.name })
+    const change = await flattenLocalTrack(input.projectId, track.id, flattenTrackClips(frozenTrack, freeze, input.bpm, input.name), input.refreshTimeline, { name: input.name })
 
     input.pushHistory(buildTrackFlattenHistoryEntry({ projectId: input.projectId, trackRef: getTrackHistoryRef(track), ...change }))
 

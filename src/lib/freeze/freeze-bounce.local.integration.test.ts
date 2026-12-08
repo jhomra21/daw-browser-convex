@@ -88,6 +88,7 @@ test('a bounce never shows a frozen state: no record while it renders, none afte
   expect(mixerOf(after)).toEqual(mixerOf(before.find((track) => track.id === world.keys.id)))
   expect(after?.clips.length).toBeGreaterThan(2)
   expect(after?.clips.every((clip) => clip.sourceAssetKey !== undefined && clip.midi === undefined)).toBe(true)
+  expect(after?.clips.every((clip) => clip.name === 'Keys (Bounce)')).toBe(true)
 
   const rows = await snapshotProjectRows(world.projectId)
   const ofKeys = (kind: string, field: string) => rows.entities.filter((row) => row.kind === kind && JSON.stringify(row.value).includes(`"${field}":"${world.keys.id}"`))
@@ -96,6 +97,7 @@ test('a bounce never shows a frozen state: no record while it renders, none afte
   expect(rows.assets.filter((asset) => asset.sourceKind === 'freeze')).toEqual([])
   // One asset per group: the two chords are further apart than the longest tail.
   expect(rows.assets.filter((asset) => asset.sourceKind === 'recording')).toHaveLength(2)
+  expect(rows.assets.filter((asset) => asset.sourceKind === 'recording').every((asset) => asset.name === 'Keys (Bounce).wav')).toBe(true)
   report.record('bounce/rows', 'no frozen state, one entry, same id, mixer and volume automation kept, devices gone')
 }, 120_000)
 

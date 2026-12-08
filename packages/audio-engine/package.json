@@ -27,6 +27,7 @@
     "./streaming-true-peak-limiter": "./src/streaming-true-peak-limiter.ts",
     "./streaming-true-peak-scanner": "./src/streaming-true-peak-scanner.ts",
     "./media-pages": "./src/media-pages.ts",
+    "./gapless-window": "./src/gapless-window.ts",
     "./sampled-instrument-region": "./src/sampled-instrument-region.ts",
     "./sampled-instrument-buffer-cache": "./src/sampled-instrument-buffer-cache.ts",
     "./processor-release-contract": "./src/effects/processor-release-contract.ts",

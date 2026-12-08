@@ -394,3 +394,13 @@ test('normalizes invalid imported and replacement time signatures to 4/4', async
     }))
   }
 })
+
+test('projects created at the same moment never share an automatic name', async () => {
+  const created = await Promise.all([createLocalProject(), createLocalProject(), createLocalProject()])
+  const names = created.map((project) => project.name)
+
+  expect(new Set(names).size).toBe(3)
+  expect(names.every((name) => /^Untitled( \d+)?$/.test(name))).toBe(true)
+  expect((await createLocalProject()).name).not.toBeOneOf(names)
+  expect((await createLocalProject('Mix')).name).toBe('Mix')
+})

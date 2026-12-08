@@ -2,6 +2,7 @@ import {
   canonicalTrackCreation,
   audioWarpEqual,
   createDefaultSynthParams,
+  defaultTrackName,
   hasValidReturnTrackPartition,
   normalizeAutomationPoints,
   normalizeArpeggiatorParams,
@@ -689,7 +690,7 @@ export function planControlRequestV1(
 
         const track = {
           id,
-          name: action.name ?? `Track ${index + 1}`,
+          name: action.name ?? defaultTrackName(Array.from(tracks.values(), (existing) => existing.name), action.channelRole, index),
           index,
           kind: action.trackKind ?? 'audio',
           channelRole: action.channelRole ?? 'track',

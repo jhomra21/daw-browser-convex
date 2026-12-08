@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { createAudioPcmSourceDescriptor, decodeAudioPages, decodedSampleStartFrame } from './media-pages'
+import { createAudioPcmSourceDescriptor, decodeAudioPages, decodedSampleStartFrame, inspectAudioSourceMetadata } from './media-pages'
 import type { DecodedAudioPage } from '@daw-browser/shared'
 
 const writeAscii = (bytes: Uint8Array, offset: number, value: string) => {
@@ -225,6 +225,142 @@ test('stops retrying a remote source after the configured finite retry count', a
 
   await expect(pages.next()).rejects.toThrow('retryable failure')
   expect(fetchCalls).toBe(1)
+})
+
+// Bun has no MP3 decoder, so reading pages ends in a decoder error; the gapless window is read before the first sample.
+const drainPages = async (...args: Parameters<typeof collectPages>) => {
+  try {
+    await collectPages(...args)
+
+    return ''
+  } catch (error) {
+    return String(error)
+  }
+}
+
+const rangedFetch = (bytes: Uint8Array<ArrayBuffer>, honorRange: boolean, ranges: string[] = []) => Object.assign(async (_input: URL | RequestInfo, init?: RequestInit) => {
+  const range = new Headers(init?.headers).get('Range')
+  const match = range?.match(/^bytes=(\d+)-(\d*)$/)
+
+  if (range) ranges.push(range)
+
+  if (!honorRange || !match) return new Response(bytes, { status: 200, headers: { 'content-length': String(bytes.length) } })
+  const start = Number(match[1])
+  const end = match[2] ? Math.min(Number(match[2]) + 1, bytes.length) : bytes.length
+
+  return new Response(bytes.slice(start, end), {
+    status: 206,
+    headers: { 'content-range': `bytes ${start}-${end - 1}/${bytes.length}`, 'content-length': String(end - start) },
+  })
+}, { preconnect: globalThis.fetch.preconnect })
+
+test('inspects a URL-backed MP3 at the length the decoder returns, through range reads', async () => {
+  const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const ranges: string[] = []
+
+  const metadata = await inspectAudioSourceMetadata('https://ranged.example/audio.mp3', {
+    fetchFn: rangedFetch(bytes, true, ranges),
+  })
+
+  expect(Math.round((metadata.durationSec ?? 0) * metadata.sampleRate)).toBe(44_100)
+  expect(ranges.length).toBeGreaterThan(0)
+})
+
+// Mediabunny streams a 200 response sequentially, so such a server played before gapless windows existed and must keep doing so.
+test('reads a URL-backed MP3 from a server that ignores range requests, without a gapless window', async () => {
+  const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const fetchFn = rangedFetch(bytes, false)
+
+  const metadata = await inspectAudioSourceMetadata('https://whole.example/audio.mp3', { fetchFn, remoteMaxRetries: 0 })
+  expect(metadata.durationSec).toBeGreaterThan(1)
+
+  expect(await drainPages('https://whole.example/audio.mp3', { fetchFn, remoteMaxRetries: 0 })).not.toContain('range reads')
+})
+
+test('reads the gapless window once per descriptor, however many times its pages are read', async () => {
+  const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const ranges: string[] = []
+  const fetchFn = rangedFetch(bytes, true, ranges)
+
+  const descriptor = createAudioPcmSourceDescriptor({
+    identity: 'mp3',
+    durationSec: 1,
+    frameCount: 44_100,
+    sampleRate: 44_100,
+    channelCount: 2,
+    source: 'https://ranged.example/audio.mp3',
+    fetchFn,
+  })
+
+  const gaplessReads = () => ranges.filter((range) => /^bytes=\d+-\d+$/.test(range)).length
+
+  const drain = async (options?: Parameters<typeof descriptor.readPages>[0]) => {
+    try {
+      for await (const page of descriptor.readPages(options)) void page
+    } catch {}
+  }
+
+  await drain()
+  const afterFirst = gaplessReads()
+  await drain({ startSec: 0.25, endSec: 0.5 })
+
+  expect(afterFirst).toBeGreaterThan(0)
+  expect(gaplessReads()).toBe(afterFirst)
+})
+
+test('a page read that joins another read\'s gapless window is not failed by that read\'s abort', async () => {
+  const file = Bun.file(new URL('../../../src/lib/media/fixtures/mp3-cbr-44k.mp3', import.meta.url).pathname)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const served = rangedFetch(bytes, true)
+  const { promise: firstWindowRequested, resolve: windowRequested } = Promise.withResolvers<void>()
+
+  let windowRequests = 0
+
+  // The first gapless request, the one the aborted read makes, hangs until its signal aborts.
+  const fetchFn = Object.assign(async (input: URL | RequestInfo, init?: RequestInit) => {
+    const signal = init?.signal
+
+    if (signal && new Headers(init?.headers).get('Range') === 'bytes=0-9' && (windowRequests += 1) === 1) {
+      windowRequested()
+      await new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
+    }
+
+    return served(input, init)
+  }, { preconnect: globalThis.fetch.preconnect })
+
+  const descriptor = createAudioPcmSourceDescriptor({
+    identity: 'mp3',
+    durationSec: 1,
+    frameCount: 44_100,
+    sampleRate: 44_100,
+    channelCount: 2,
+    source: 'https://ranged.example/audio.mp3',
+    fetchFn,
+  })
+
+  const drain = async (options?: Parameters<typeof descriptor.readPages>[0]) => {
+    try {
+      for await (const page of descriptor.readPages(options)) void page
+
+      return ''
+    } catch (error) {
+      return String(error)
+    }
+  }
+
+  const controller = new AbortController()
+  const first = drain({ signal: controller.signal })
+  await firstWindowRequested
+  const second = drain()
+  // Lets the second read open its input and wait on the shared window before the first aborts.
+  await Bun.sleep(50)
+  controller.abort()
+  await first
+
+  expect((await second).toLowerCase()).not.toContain('abort')
 })
 
 test('anchors decoded samples to the first media timestamp', () => {

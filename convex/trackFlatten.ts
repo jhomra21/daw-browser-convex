@@ -37,7 +37,7 @@ export const flattenSnapshotValidator = v.object({
   effects: v.array(v.any()),
   envelopes: v.array(v.any()),
   sidechains: v.array(v.object({ sourceTrackId: v.string(), effectInstanceId: v.string() })),
-  assetKinds: v.array(v.object({ assetKey: v.string(), sourceKind: v.string() })),
+  assetKinds: v.array(v.object({ assetKey: v.string(), sourceKind: v.string(), name: v.optional(v.string()) })),
 });
 
 type FlattenClip = typeof flattenClipValidator.type;
@@ -55,11 +55,11 @@ const deleteClipsOf = async (ctx: MutationCtx, clips: readonly Doc<"clips">[]) =
   }
 };
 
-const setAssetKinds = async (ctx: MutationCtx, projectId: string, assetKinds: readonly { assetKey: string; sourceKind: string }[]) => {
-  for (const { assetKey, sourceKind } of assetKinds) {
+const setAssetKinds = async (ctx: MutationCtx, projectId: string, assetKinds: readonly { assetKey: string; sourceKind: string; name?: string }[]) => {
+  for (const { assetKey, sourceKind, name } of assetKinds) {
     const sample = await ctx.db.query("samples").withIndex("by_room_assetKey", (query) => query.eq("projectId", projectId).eq("assetKey", assetKey)).first();
 
-    if (sample) await ctx.db.patch(sample._id, { sourceKind });
+    if (sample) await ctx.db.patch(sample._id, { sourceKind, name: name ?? sample.name });
   }
 };
 
@@ -110,7 +110,7 @@ export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string
     effects: effects.map(withoutSystemFields),
     envelopes: deviceEnvelopes.map(withoutSystemFields),
     sidechains: sidechains.map((route) => ({ sourceTrackId: String(route.sourceTrackId), effectInstanceId: route.effectInstanceId })),
-    assetKinds: [...samples.values()].map((sample) => ({ assetKey: sample.assetKey, sourceKind: sample.sourceKind })),
+    assetKinds: [...samples.values()].map((sample) => ({ assetKey: sample.assetKey, sourceKind: sample.sourceKind, name: sample.name })),
   };
 
   if (freeze) await ctx.db.delete(freeze._id);
@@ -118,7 +118,12 @@ export const flattenTrackRows = async (ctx: MutationCtx, input: { userId: string
 
   for (const row of [...effects, ...deviceEnvelopes, ...sidechains]) await ctx.db.delete(row._id);
   await ctx.db.patch(track._id, { kind: "audio", name: input.name ?? track.name });
-  await setAssetKinds(ctx, track.projectId, [...samples.values()].map((sample) => ({ assetKey: sample.assetKey, sourceKind: "recording" })));
+  // A kept render is listed with the project's samples, so it takes the name of the clips that play it instead of the render's file name.
+  await setAssetKinds(ctx, track.projectId, [...samples.values()].map((sample) => {
+    const clipName = input.clips.find((clip) => clip.sourceAssetKey === sample.assetKey)?.name;
+
+    return { assetKey: sample.assetKey, sourceKind: "recording", name: clipName ? `${clipName}.wav` : undefined };
+  }));
 
   for (const clip of input.clips) {
     const sample = samples.get(clip.sourceAssetKey);

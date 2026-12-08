@@ -1,9 +1,9 @@
 import { type Accessor, createSignal } from "solid-js";
 import { copyText } from "~/lib/clipboard";
-import { listProjectMembers, revokeProjectMember } from "~/lib/cloud-projects-api";
+import { listProjectMembers, revokeProjectMember, type ShareRole } from "~/lib/cloud-projects-api";
 
 type UseShareMenuControllerOptions = {
-  onShare?: () => string | void | Promise<string | void>;
+  onShare?: (role: ShareRole) => string | void | Promise<string | void>;
   projectId: Accessor<string>;
 };
 
@@ -24,11 +24,11 @@ export function useShareMenuController(options: UseShareMenuControllerOptions) {
     setRevokingMemberId("");
   };
 
-  const createShareUrl = async () => {
+  const createShareUrl = async (role: ShareRole) => {
     setShareError("");
 
     try {
-      setShareUrl(await Promise.resolve(options.onShare?.()) ?? "");
+      setShareUrl(await Promise.resolve(options.onShare?.(role)) ?? "");
     } catch {
       setShareUrl("");
       setShareError("Share invite could not be created.");

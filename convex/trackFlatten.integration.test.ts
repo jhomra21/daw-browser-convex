@@ -218,6 +218,7 @@ test("replaces the clips, removes every device and keeps the mixer, volume autom
   expect(clips).toHaveLength(4);
   expect(rows.ownerships.filter((row) => row.clipId !== undefined && clips.some((clip) => clip._id === row.clipId))).toHaveLength(4);
   expect(rows.samples.find((row) => row.assetKey === "freeze-asset-1")?.sourceKind).toBe("recording");
+  expect(rows.samples.find((row) => row.assetKey === "freeze-asset-1")?.name).toBe("Keys (Flattened).wav");
 
   // The track is an ordinary audio track now: no device is left, and devices can be added again.
   await world.editorUser.mutation(api.effects.serverSetProcessorParams, { projectId, trackId: world.keys, effect: "gate", instanceId: "gate-2", params: gate });

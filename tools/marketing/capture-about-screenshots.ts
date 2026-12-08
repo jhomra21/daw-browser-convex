@@ -237,8 +237,8 @@ try {
 
   if (guestStatePath) await browser('wait', '--text', 'Remove')
 
-  // A member row names the guest by its account id; blur it so the image does not publish it.
-  await browser('eval', '(() => { const id = [...document.querySelectorAll("div")].find((element) => element.children.length === 0 && /^[A-Za-z0-9]{24,}$/.test(element.textContent.trim())); if (id) id.style.filter = "blur(6px)"; return true })()')
+  // A member row names the guest by its display name, above its role; blur it so the image does not publish it.
+  await browser('eval', '(() => { const name = [...document.querySelectorAll("div")].find((element) => element.children.length === 0 && /^(editor|viewer)$/.test(element.nextElementSibling?.textContent.trim() ?? "")); if (name) name.style.filter = "blur(6px)"; return true })()')
   await settle()
   const dashboard = await shot('projects')
   const settings = await boxOf('Project settings')

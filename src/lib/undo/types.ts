@@ -199,11 +199,11 @@ export type TrackFreezeHistoryEntry = {
   data: { trackRef: TrackRef; before: TrackFreeze | null; after: TrackFreeze | null }
 }
 
-// One side of a Flatten: the stored rows it holds and the kind each freeze file is stored as. Both sides are kept whole so a replay needs no render,
+// One side of a Flatten: the stored rows it holds and the kind and name each freeze file is stored under. Both sides are kept whole so a replay needs no render,
 // and the entry stays valid JSON.
 export type TrackFlattenState = {
   rows: LocalProjectEntityRow[]
-  assetKinds: { id: string; sourceKind: AudioSourceKind | 'freeze' }[]
+  assetKinds: { id: string; sourceKind: AudioSourceKind | 'freeze'; name?: string }[]
 }
 
 export type TrackFlattenHistoryEntry = {

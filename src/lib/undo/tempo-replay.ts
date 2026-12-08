@@ -96,6 +96,15 @@ const retempoHistoryEntry = (entry: HistoryEntry, toBpm: number, kindOf: ClipKin
       entry.data.items = entry.data.items.map((item) => ({ ...item, clip: snapshotAt(item.clip, fromBpm, toBpm) }))
       break
 
+    // The range is a beat range. The approval and operation key were issued for the old seconds, so redo asks for new ones.
+    case 'control-range-delete':
+      entry.data.startSec = retempoSeconds(entry.data.startSec, fromBpm, toBpm)
+      entry.data.endSec = retempoSeconds(entry.data.endSec, fromBpm, toBpm)
+      entry.data.deleteOperationId = undefined
+      entry.data.deleteExpectedRevision = undefined
+      entry.data.deleteApprovalToken = undefined
+      break
+
     case 'locator-change': {
       const at = (locator: ProjectLocator | null) => locator && { ...locator, timeSec: retempoSeconds(locator.timeSec, fromBpm, toBpm) }
       entry.data.before = at(entry.data.before)

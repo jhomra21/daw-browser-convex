@@ -4230,7 +4230,7 @@ const c9Tracks = (state: C9State): RuntimeTrack[] => [
     ? [{ id: 'clip-1', name: 'Clip 1', color: '#fff', startSec: state.clip1Start, duration: state.clip1Duration, sourceAssetKey: state.clip1Asset, audioWarp: state.clip1Warp }] : [] },
 ]
 
-const c9Fixture = async (options: { refusals?: number; releaseFailures?: number; clip1Warp?: C9Warp; clip1Duration?: number; resolveSource?: (clip: { sourceAssetKey?: string }, signal?: AbortSignal) => Promise<ReturnType<typeof pagedDescriptor>> } = {}) => {
+const c9Fixture = async (options: { refusals?: number; releaseFailures?: number; clip1Warp?: C9Warp; clip1Duration?: number; resolveSource?: (clip: { sourceAssetKey?: string }, signal?: AbortSignal) => Promise<ReturnType<typeof pagedDescriptor>>; reportUnplayable?: (items: readonly { id: string; reason: string }[]) => void } = {}) => {
   const state: C9State = { volume: 1, refusals: options.refusals ?? 0, clip0Offset: 0, clip1Start: 5, clip1Present: true, clip1Asset: 'asset-b', inUse: new Set(), bpm: 120, clip1Warp: options.clip1Warp, clip1Duration: options.clip1Duration ?? 10 }
   // Stretch artifacts the controller leased and released; a lease is made once per artifact a preparation produces.
   const stretch = { leased: 0, released: 0 }
@@ -4280,6 +4280,7 @@ const c9Fixture = async (options: { refusals?: number; releaseFailures?: number;
     },
     fingerprintSnapshot: b6f5Fingerprint, getAudioContext: () => context, scheduleHorizonSec: 8, select: async () => selected,
     reportFault: (message) => faults.push(message),
+    reportUnplayable: options.reportUnplayable,
     resolveSource: options.resolveSource ?? (async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', [])),
     createPreparedStretchRepository: () => ({ ...stretchRepository, acquireLease: async (manifest) => {
       const lease = await stretchRepository.acquireLease(manifest)
@@ -4736,7 +4737,7 @@ test('W-C9-keeps-2 a held note of an instrument that did not change keeps its vo
 const c9Artifacts = (calls: readonly string[]) => c9Registered(calls).filter((call) => call !== 'register:asset-a' && call !== 'register:asset-b')
 
 // Stretch renders the clip for real, so the clip is short.
-const c9WarpFixture = (options: { refusals?: number; clip1Warp?: C9Warp } = {}) => c9Fixture({ clip1Duration: 1, ...options })
+const c9WarpFixture = (options: Pick<NonNullable<Parameters<typeof c9Fixture>[0]>, 'refusals' | 'clip1Warp' | 'resolveSource' | 'reportUnplayable'> = {}) => c9Fixture({ clip1Duration: 1, ...options })
 const c9Settled = async (done: () => boolean) => { for (let turn = 0; turn < 500 && !done(); turn += 1) await Bun.sleep(0) }
 const c9Phases = (calls: readonly string[]) => calls.flatMap((call) => call === 'publish' || call.startsWith('register:') ? [call.split(':')[0]] : [])
 
@@ -4790,6 +4791,34 @@ test('W-C9-warp-2 a publish that answers late is retried on the Stretch artifact
     expect({ afterRefusal, leased: f.stretch.leased, released: f.stretch.released, registered: c9Artifacts(f.calls.slice(mark)).length, publishes: f.publishes.length, faults: f.faults })
       .toEqual({ afterRefusal: { leased: 2, registered: 1, released: 0 }, leased: 2, released: 1, registered: 1, publishes: 3, faults: [] })
   } finally { warn.mockRestore(); f.controller.dispose() }
+})
+
+// The render's source is the first one resolved; the clip then plays its ordinary source asset at the tempo ratio.
+test('a Stretch clip whose render fails plays as Re-Pitch from its source asset and is not reported unplayable', async () => {
+  let resolved = 0
+  const unplayable: (readonly { id: string; reason: string }[])[] = []
+  const info = spyOn(console, 'info').mockImplementation(() => undefined)
+
+  const f = await c9WarpFixture({
+    clip1Warp: c9Stretch,
+    reportUnplayable: (items) => unplayable.push(items),
+    resolveSource: async (clip) => {
+      resolved += 1
+
+      if (resolved === 1) throw new Error('the render could not read its source')
+
+      return pagedDescriptor(clip.sourceAssetKey ?? 'missing', [])
+    },
+  })
+
+  try {
+    f.state.bpm = 100
+    expect(await f.controller.start(f.transport)).toBe('started')
+    const asset = f.scheduled.flat().find((source) => source.sourceNodeId === 'audio-1')
+
+    expect({ artifacts: c9Artifacts(f.calls), unplayable: unplayable.at(-1) ?? [], faults: f.faults, playbackRate: asset?.playbackRate })
+      .toEqual({ artifacts: [], unplayable: [], faults: [], playbackRate: 100 / 120 })
+  } finally { info.mockRestore(); f.controller.dispose() }
 })
 
 test('W-C9-warp-3 a warp marker edit is adopted on a new artifact registered before the publish', async () => {

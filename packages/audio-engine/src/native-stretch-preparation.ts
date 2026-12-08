@@ -164,7 +164,7 @@ export const prepareNativeStretchArtifacts = async (input: {
         } catch (error) {
           if (input.signal?.aborted) throw error
           // The clip is left without a render and plays as Re-Pitch from its source asset.
-          console.warn('[native-stretch] Stretch render failed; the clip plays as Re-Pitch', { clipId: clip.id, error })
+          console.info('[native-stretch] Stretch render skipped; the clip plays as Re-Pitch', { clipId: clip.id, error })
         }
       }
     }

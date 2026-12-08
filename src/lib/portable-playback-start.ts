@@ -6,6 +6,7 @@ import {
   portableWasmPagedSlotCount,
 } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { effectiveLoopForStart } from "@daw-browser/audio-engine/loop-frame-schedule"
+import { unplayableOf, type UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
 import type { LivePlaybackCompileContext, LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import { fitScheduleWindow, isPagedStretchAsset, resolveOrdinaryDescriptors, preparedSession } from "~/lib/portable-playback-assets"
 import type { PortablePreparedStretch } from "~/lib/portable-playback-assets"
@@ -23,6 +24,8 @@ import type { PortableSession, PortablePagedPreparation } from "~/lib/portable-p
 import { type PortableStartResult, type PortableSessionFault, initialPositionSegments, portablePagedPreparationCapacity, type PreparedRuntime, type PortableControllerContext, safeProjectGeneration } from "~/lib/portable-playback-state"
 import type { SessionLifecycle } from "~/lib/portable-playback-session"
 import type { PlaybackSeek } from "~/lib/portable-playback-seek"
+
+const audioOutputNotReady = "Playback is unavailable: the browser audio output is not ready."
 
 export const createPlaybackStart = ({ input, stretchRepository, playback }: PortableControllerContext, lifecycle: SessionLifecycle, seeking: PlaybackSeek) => {
   const { compileSnapshot, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releaseExpiredPreparations, releasePreparedStretchAssets, teardownSession, releaseRuntime } = lifecycle
@@ -53,6 +56,7 @@ const prepareRuntime = async (
     let session: PortableSession | undefined
     let unsubscribeSessionFault: (() => void) | undefined
     let preparedStretchAssets: readonly PortablePreparedStretch[] = []
+    let stretchUnplayable: readonly UnplayableItem[] = []
     let runtimePreparations: readonly PortablePagedPreparation[] = []
     const sessionFault: PortableSessionFault = {}
     let transferredStretchOwnership = false
@@ -72,19 +76,16 @@ const prepareRuntime = async (
       if (hasStretchClips(compilation.snapshot)) {
         const preparation = await prepareStretch(compilation.snapshot, projectGeneration, preparationAbortController.signal)
 
-        if (!preparation.supported) {
-          // Stretch preparation reports an abort as a message; a superseded start is a cancellation, not a fault.
-          if (!cancelled()) input.reportFault?.(preparation.message)
-
-          return undefined
-        }
+        // Only a superseded start is unsupported: a Stretch clip that cannot be prepared is left out and reported.
+        if (!preparation.supported) return undefined
 
         preparedStretchAssets = preparation.assets
+        stretchUnplayable = preparation.unplayable
       }
 
       if (cancelled()) return undefined
 
-      const ordinaryDescriptors = await resolveOrdinaryDescriptors(
+      const { descriptors: ordinaryDescriptors, unplayable: descriptorUnplayable } = await resolveOrdinaryDescriptors(
         compilation.snapshot,
         input.resolveSource,
         preparationAbortController.signal,
@@ -109,6 +110,8 @@ const prepareRuntime = async (
 
         return undefined
       }
+
+      input.reportUnplayable?.(unplayableOf(compilation.snapshot.unplayable, stretchUnplayable, descriptorUnplayable, prepared.unplayable))
 
       const selection = await select(prepared.qualification)
 
@@ -344,7 +347,12 @@ const startAttempt = async (
   ): Promise<PortableStartResult> => {
     const context = input.getAudioContext()
 
-    if (!context) return "unavailable"
+    if (!context) {
+      // A Play always answers: a context the browser has not made yet would otherwise leave the button doing nothing.
+      if (runTransport) input.reportFault?.(audioOutputNotReady)
+
+      return "unavailable"
+    }
 
     const transport = effectiveLoopForStart(
       configuredTransport,

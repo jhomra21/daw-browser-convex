@@ -727,6 +727,7 @@ const buildNativeScheduleCoordinator = (input: {
           projectGeneration: input.projectGeneration,
           warpContext: "offline",
           assetRatePolicy: "asset-rate",
+          degradeBadClips: true,
         })
 
       if (!projection.supported) throw new Error(projection.reasons.join(" "))
@@ -882,7 +883,7 @@ const buildNativeScheduleCoordinator = (input: {
       tracks: audioTracks, assets, bpm: input.snapshot.bpm, sampleRateHz: input.sampleRateHz,
       rangeStartSec: 0, rangeEndSec: endFrame / input.sampleRateHz,
       epoch: input.epoch, firstSequence: nextSequence, allowInstruments: false,
-      warpContext: "offline", assetRatePolicy: "asset-rate",
+      warpContext: "offline", assetRatePolicy: "asset-rate", degradeBadClips: true,
     })
 
     if (!projection.supported) throw new Error(projection.reasons.join(" "))

@@ -24,6 +24,7 @@ import { createAudioStretchCache } from '@daw-browser/audio-engine/audio-stretch
 import { createPreparedStretchArtifactRepository, type PreparedStretchArtifactRepository } from '@daw-browser/audio-engine/prepared-stretch-store'
 import { nativeInstrumentExportMemory, portableInstrumentExportMemory } from '~/lib/export/instrument-export-memory'
 import type { NativeTimelinePageManager } from '~/lib/desktop/native-timeline-page-manager'
+import { ExportSupersededError } from '~/lib/export/export-superseded-error'
 import { prepareNativeMappedSources } from '~/lib/export/export-native-sources'
 import { type ExportFileCommit, type TimelineExportRequest, type StemExportSelection, type StemExportRequest, type ExportOutput, type ExportOutcome, NATIVE_EXPORT_UNAVAILABLE_MESSAGE } from '~/lib/export/export-job-types'
 import { userFacingError } from '~/lib/user-facing-error'
@@ -204,7 +205,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
     }
 
     if (input.getProjectGeneration && input.getProjectGeneration() !== input.projectGeneration) {
-      throw new Error('Project changed while preparing export.')
+      throw new ExportSupersededError()
     }
 
     const nativeRender = input.nativeRendererRequired

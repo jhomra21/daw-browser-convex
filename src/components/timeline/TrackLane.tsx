@@ -33,6 +33,7 @@ type TrackLaneProps = {
   onRetryMedia: (clipId: string) => void
   onReplaceMedia: (trackId: Track['id'], clipId: string) => void
   onRemoveMissingMedia: (trackId: Track['id'], clipId: string) => void
+  unplayableReason: (clipId: string) => string | undefined
   resolveAudioSource: AudioPcmSourceResolver
   onAddMidiClip?: (trackId: Track['id'], startSec: number) => void
   onDeleteTrack?: (trackId: Track['id']) => void
@@ -236,6 +237,7 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
               onRetryMedia={props.onRetryMedia}
               onReplaceMedia={props.onReplaceMedia}
               onRemoveMissingMedia={props.onRemoveMissingMedia}
+              unplayableReason={props.unplayableReason(clip.id)}
               resolveAudioSource={props.resolveAudioSource}
               bpm={props.bpm}
               timeSignature={props.timeSignature}

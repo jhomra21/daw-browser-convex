@@ -16,6 +16,7 @@ import { getAudioEngine } from "~/lib/audio-engine-singleton";
 import { TIMELINE_HEADER_HEIGHT, timelineContentEndSec, timelineDurationSec } from "~/lib/timeline-utils";
 import { useTimelineViewport } from "~/hooks/useTimelineViewport";
 import { useTimelineKeyboard } from "~/hooks/useTimelineKeyboard";
+import { createUnplayableClips } from "~/hooks/create-unplayable-clips";
 import { createTimelineLoopSelectionCommand } from "~/hooks/create-timeline-loop-selection";
 import { createTimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
 import { createFrozenStretchPrewarm } from "~/lib/freeze/frozen-stretch-prewarm";
@@ -265,6 +266,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   const resolveAudioSource = createAudioPcmSourceResolver({ projectId });
+  const unplayableClips = createUnplayableClips();
 
   const sampledInstrumentSession = createSampledInstrumentSession({
     projectId,
@@ -726,6 +728,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       instrumentBudget: sampledInstrumentSession.aggregateBudget,
       onInstrumentPreparation: sampledInstrumentSession.setNativePreparation,
       createPreparedStretchRepository: frozenStretch.createRepository,
+      reportUnplayable: unplayableClips.report,
       reportFault: (fault) => {
         switch (fault.kind) {
           case "delivery-refused":
@@ -790,6 +793,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       projectGeneration: mountedProjectGeneration,
       compileSnapshot: (transport, context) => compilePlaybackSnapshot(transport, context, getAutomationPatches),
       reportFault: (message) => notify("Playback unavailable", message),
+      reportUnplayable: unplayableClips.report,
       pauseTransport: () => pauseTransport(),
       createPreparedStretchRepository: frozenStretch.createRepository,
     },
@@ -2900,6 +2904,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         resolveAudioSource={resolveAudioSource}
         replaceMissingMediaClip={mediaRecovery.replaceMissingMediaClip}
         removeMissingMediaClip={mediaRecovery.removeMissingMediaClip}
+        unplayableReason={unplayableClips.reasonOf}
         trackLookup={trackLookup()}
         openClipDetailFor={sampleDetail.openClipDetail}
         marqueeRect={marqueeRect()}

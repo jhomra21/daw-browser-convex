@@ -27,8 +27,6 @@ import {
   portableWasmMaxAssets,
   portableWasmMaxGraphEdges,
   portableWasmMaxGraphNodes,
-  portableWasmMaxPendingEvents,
-  portableSourceCapacityReason,
   portableWasmProtocolVersion,
   parsePortableWasmControlMessage,
 } from './portable-wasm-protocol'
@@ -41,14 +39,12 @@ import {
   type PortableFrameSchedule,
   type PortableFrameScheduleEvent,
 } from './portable-frame-scheduling'
-import {
-  projectPortableClipEvents,
-  type PortableProjectedSourceEvent,
-} from './portable-clip-projector'
+import type { PortableProjectedSourceEvent, UnplayableItem } from './portable-clip-projector'
+import { prepareSources, sourceFrameRange } from './portable-session-sources'
 import type { PortablePreparedStretchAsset } from './portable-stretch-preparation'
 import type { PortablePagedStretchAsset } from './portable-stretch-paging'
 import { resolveGraphProcessor } from './mixer/resolve-graph-processor'
-import { loopFramesForTransport, type LoopTransport } from './loop-frame-schedule'
+import type { LoopTransport } from './loop-frame-schedule'
 import type {
   PortableAssetRegistryEntry,
   PortableAssetRegistryInput,
@@ -470,10 +466,8 @@ export const compilePortableSessionInput = (input: PortableSessionCompilerInput)
 
   const sampledConfigurations = sampled.flatMap((entry) => 'configuration' in entry ? [entry.configuration] : [])
 
-  const unsupportedInstruments = [
-    ...sampled.flatMap((entry) => 'reason' in entry ? [`${entry.trackId}: ${entry.reason}`] : []),
-    ...assets.errors.filter((error) => !sampled.some((entry) => 'reason' in entry && entry.reason === error)),
-  ]
+  const failedInstruments = sampled.flatMap((entry) => 'reason' in entry ? [{ id: entry.trackId, reason: entry.reason }] : [])
+  const registryErrors = assets.errors.filter((error) => !failedInstruments.some(({ reason }) => reason === error))
 
   return {
     portableAssets: [...assets.assets.values()],
@@ -488,7 +482,10 @@ export const compilePortableSessionInput = (input: PortableSessionCompilerInput)
     samplers: sampledConfigurations.flatMap((configuration) => configuration.state.kind === 'sampler' ? [configuration] : []),
     drumRacks: sampledConfigurations.flatMap((configuration) => configuration.state.kind === 'drum-rack' ? [configuration] : []),
     granulars: sampledConfigurations.flatMap((configuration) => configuration.state.kind === 'granular' ? [configuration] : []),
-    unsupportedInstruments,
+    // A sampled instrument the engine could not build, by track; a live session silences it and plays on.
+    failedInstruments,
+    registryErrors,
+    unsupportedInstruments: [...failedInstruments.map(({ id, reason }) => `${id}: ${reason}`), ...registryErrors],
   }
 }
 
@@ -503,6 +500,8 @@ export type PreparedPortableSession =
     }
     assets: readonly AudioAssetRef[]
     sources: readonly PreparedPortableSource[]
+    // Clips and instruments left out of this session, so the rest of it plays.
+    unplayable?: readonly UnplayableItem[]
     instruments: readonly (
       | PortableSynthConfiguration
       | PortableSamplerConfiguration
@@ -682,8 +681,6 @@ const capabilityReasons = (
 
   if (graph.edges.length > portableWasmMaxGraphEdges) reasons.push('The portable graph exceeds the edge capacity.')
 
-  if (graph.assets.length > portableWasmMaxAssets) reasons.push('The portable graph exceeds the asset capacity.')
-
   const reverbCount = graph.nodes.reduce((count, node) => count + [
     ...node.processorOrder,
   ].filter((processor) => processor.kind === 'reverb').length, 0)
@@ -733,168 +730,6 @@ const capabilityReasons = (
   return reasons
 }
 
-const sourceFrameRange = (schedule: PortableFrameSchedule, rangeEndSec: number) => ({
-  startFrame: schedule.timeOrigin.frame,
-  endFrame: schedule.timeOrigin.frame + Math.round((rangeEndSec - schedule.timeOrigin.timelineSec) * schedule.sampleRateHz),
-})
-
-type PreparedPortableSources = {
-  sources?: readonly PreparedPortableSource[]
-  reasons: readonly string[]
-}
-
-const prepareSources = (
-  input: PreparedPortableSessionInput,
-  assets: readonly AudioAssetRef[],
-  graph: AudioCoreGraphSnapshot,
-): PreparedPortableSources => {
-  if (!positiveSafeInteger(input.sourceFirstSequence)) {
-    return { reasons: ['Portable source event sequence namespace is invalid.'] }
-  }
-
-  if (!Number.isFinite(input.sourceRangeEndSec) || input.sourceRangeEndSec <= input.schedule.timeOrigin.timelineSec) {
-    return { reasons: ['Portable source scheduling range is invalid.'] }
-  }
-
-  // The schedule counts raw frames, which run on through a loop, so its origin can sit at a raw frame other than its own
-  // timeline frame. Its loop is in raw frames; clips are projected in arrangement frames, against the loop read there. The
-  // raw bounds round to frames first, as the note schedule rounds them, so both schedules share one loop period.
-  const originOffsetFrames = input.schedule.timeOrigin.frame - Math.round(input.schedule.timeOrigin.timelineSec * input.sampleRateHz)
-  const rawLoop = input.loop && loopFramesForTransport(input.loop, input.sampleRateHz)
-
-  const arrangementLoop = input.loop && rawLoop ? {
-    ...input.loop,
-    loopStartSec: (rawLoop.startFrame - originOffsetFrames) / input.sampleRateHz,
-    loopEndSec: (rawLoop.endFrame - originOffsetFrames) / input.sampleRateHz,
-  } : input.loop
-
-  const projection = projectPortableClipEvents({
-    tracks: input.tracks,
-    assets: new Map<string, AudioAssetRef>(
-      input.assetRegistry.assets.map((asset) => [asset.projectAssetId, {
-        version: audioCoreContractVersion,
-        assetId: asset.portableAssetId,
-        frameCount: asset.decoded.frameCount,
-        sampleRateHz: asset.decoded.sampleRateHz,
-        channelCount: asset.decoded.channelCount,
-      }]),
-    ),
-    preparedStretchAssets: input.preparedStretchAssets,
-    projectGeneration: input.assetRegistry.projectGeneration,
-    bpm: input.bpm,
-    sampleRateHz: input.sampleRateHz,
-    rangeStartSec: input.sourceRangeStartSec ?? input.schedule.timeOrigin.timelineSec,
-    rangeEndSec: input.sourceRangeEndSec,
-    epoch: input.schedule.transportEpoch,
-    firstSequence: input.sourceFirstSequence,
-    includeStableIdentity: true,
-    allowInstruments: true,
-    loop: arrangementLoop,
-    emitStartFrame: input.sourceEmitFromFrame === undefined ? undefined : { start: input.sourceEmitFromFrame - originOffsetFrames, end: Infinity },
-  })
-
-  if (!projection.supported) return { reasons: [...projection.reasons] }
-  const frameRange = sourceFrameRange(input.schedule, input.sourceRangeEndSec)
-
-  if (!Number.isSafeInteger(frameRange.endFrame) || frameRange.endFrame <= frameRange.startFrame) {
-    return { reasons: ['Portable source scheduling range resolves to invalid frames.'] }
-  }
-
-  const assetById = new Map(assets.map((asset) => [asset.assetId, asset]))
-  const identities = new Set<string>()
-
-  // Only positions on the transport move to raw frames; the PCM cursor (sourceOffsetFrame and its fraction) is the asset's.
-  const ordered = projection.events.map((event) => ({
-    ...event,
-    startFrame: event.startFrame + originOffsetFrames,
-    stopFrame: event.stopFrame + originOffsetFrames,
-    fadeInStartFrame: event.fadeInStartFrame + originOffsetFrames,
-    fadeInEndFrame: event.fadeInEndFrame + originOffsetFrames,
-    fadeOutStartFrame: event.fadeOutStartFrame + originOffsetFrames,
-    fadeOutEndFrame: event.fadeOutEndFrame + originOffsetFrames,
-  })).sort((left, right) => (
-    // Source ordering is canonical: timeline start frame, then the
-    // project-domain track/clip identity. Source sequences are assigned only
-    // after this ordering and never share the frame-schedule namespace.
-    left.startFrame - right.startFrame
-    || (left.sourceIdentity ?? '').localeCompare(right.sourceIdentity ?? '')
-  ))
-
-  if (ordered.length > 0
-    && !Number.isSafeInteger(input.sourceFirstSequence + ordered.length - 1)) {
-    return { reasons: ['Portable source event sequence namespace exceeds its safe integer range.'] }
-  }
-
-  const reasons: string[] = []
-  const sources: PreparedPortableSource[] = []
-
-  for (let index = 0; index < ordered.length; index += 1) {
-    const event = ordered[index]
-
-    if (!event) continue
-    const identity = event.sourceIdentity
-
-    if (!identity) {
-      reasons.push('Portable source event is missing its stable identity.')
-      continue
-    }
-
-    if (identities.has(identity)) {
-      reasons.push(`${identity}: duplicate portable source identity.`)
-      continue
-    }
-
-    identities.add(identity)
-    const asset = assetById.get(event.assetId)
-
-    if (!asset) {
-      reasons.push(`${identity}: portable source asset "${event.assetId}" is absent from the asset manifest.`)
-      continue
-    }
-
-    const sourceNode = graph.nodes.find((node) => node.id === event.sourceNodeId)
-
-    if (!sourceNode || sourceNode.kind !== 'source') {
-      reasons.push(`${identity}: portable source target "${event.sourceNodeId}" is absent from the graph snapshot.`)
-      continue
-    }
-
-    if (event.epoch !== input.schedule.transportEpoch
-      || event.startFrame < frameRange.startFrame
-      || event.stopFrame <= event.startFrame
-      || event.stopFrame > frameRange.endFrame
-      || event.sourceOffsetFrame < 0
-      || event.sourceOffsetFraction !== undefined && (
-        !Number.isFinite(event.sourceOffsetFraction)
-        || event.sourceOffsetFraction < 0
-        || event.sourceOffsetFraction >= 1
-      )
-      || event.sourceFrameCount <= 0
-      || event.sourceOffsetFrame + event.sourceFrameCount > asset.frameCount
-      || event.fadeInStartFrame > event.fadeInEndFrame
-      || event.fadeOutStartFrame > event.fadeOutEndFrame
-      || !Number.isSafeInteger(event.fadeInStartFrame)
-      || !Number.isSafeInteger(event.fadeInEndFrame)
-      || !Number.isSafeInteger(event.fadeOutStartFrame)
-      || !Number.isSafeInteger(event.fadeOutEndFrame)) {
-      reasons.push(`${identity}: portable source event bounds or epoch are invalid.`)
-      continue
-    }
-
-    sources.push({
-      ...event,
-      sourceIdentity: identity,
-      sequence: input.sourceFirstSequence + index,
-    })
-  }
-
-  if (sources.length > portableWasmMaxPendingEvents) {
-    reasons.push(portableSourceCapacityReason)
-  }
-
-  return reasons.length > 0 ? { reasons } : { sources, reasons: [] }
-}
-
 /**
  * Produces the single immutable session payload that a future portable
  * runtime can prepare atomically. Routing stays wholly inside the canonical
@@ -917,7 +752,7 @@ export const compilePreparedPortableSession = (
 
   const compilation = compilePortableSessionInput(input)
 
-  if (compilation.unsupportedInstruments.length > 0) return unsupported(compilation.unsupportedInstruments)
+  if (compilation.registryErrors.length > 0) return unsupported(compilation.registryErrors)
 
   const preparedAssetIds = new Set(
     input.preparedStretchAssets
@@ -932,7 +767,10 @@ export const compilePreparedPortableSession = (
       : []),
   ]
 
-  const assets = [...new Map(assetCandidates.map((asset) => [asset.assetId, asset])).values()]
+  const everyAsset = [...new Map(assetCandidates.map((asset) => [asset.assetId, asset])).values()]
+  // The core holds a fixed number of audio files: the first ones play and the clips of the rest are left out.
+  const assets = everyAsset.slice(0, portableWasmMaxAssets)
+  const droppedAssetIds = new Set(everyAsset.slice(portableWasmMaxAssets).map((asset) => asset.assetId))
   let graph: AudioCoreGraphSnapshot
 
   try {
@@ -953,11 +791,20 @@ export const compilePreparedPortableSession = (
 
   if (!withInstruments.graph) return unsupported(withInstruments.reasons)
   graph = withInstruments.graph
-  const sourceCompilation = input.graphOnly ? { sources: [], reasons: [] } : prepareSources(input, assets, graph)
+  const sourceCompilation = input.graphOnly ? { sources: [], reasons: [], unplayable: [] } : prepareSources(input, assets, graph, droppedAssetIds)
 
   if (!sourceCompilation.sources) return unsupported(sourceCompilation.reasons)
   const scheduleRange = sourceFrameRange(input.schedule, input.sourceRangeEndSec)
-  const reasons = capabilityReasons(graph, input.schedule)
+  const silencedTrackIds = new Set(compilation.failedInstruments.map(({ id }) => id))
+
+  // A silenced instrument has no node to play its notes or automation.
+  const schedule = silencedTrackIds.size === 0 ? input.schedule : {
+    ...input.schedule,
+    events: input.schedule.events.filter((event) => event.target.kind !== 'instrument' || !silencedTrackIds.has(event.target.trackId)),
+  }
+
+  const unplayable = [...compilation.failedInstruments, ...sourceCompilation.unplayable ?? []]
+  const reasons = capabilityReasons(graph, schedule)
 
   if (reasons.length > 0) return unsupported(reasons)
 
@@ -977,22 +824,23 @@ export const compilePreparedPortableSession = (
     trackCount: graph.nodes.length,
     hasClips: graph.assets.length > 0,
     hasRouting: graph.edges.length > 0,
-    hasAutomation: input.schedule.events.length > 0,
+    hasAutomation: schedule.events.length > 0,
     hasExternalPlugins: false,
     sampleRateHz: input.schedule.sampleRateHz,
     inputBusCount: 1,
     channelCount: 2,
-    hasSynthMidi: input.schedule.events.some((event) => event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression'),
+    hasSynthMidi: schedule.events.some((event) => event.type === 'note-on' || event.type === 'note-off' || event.type === 'instrument-expression'),
   }
 
   return {
     supported: true,
     graph,
-    schedule: input.schedule,
+    schedule,
     scheduleRange,
     assets,
     sources: sourceCompilation.sources,
     instruments,
     qualification,
+    ...(unplayable.length > 0 && { unplayable }),
   }
 }

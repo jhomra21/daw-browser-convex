@@ -5715,11 +5715,13 @@ describe("DV01 instrument truth", () => {
     const sentBoundary = compileLivePlaybackSnapshot({ ...base, renderState: { ...base.renderState,
       fx: { ...base.renderState.fx, trackFx: { instrument: { ...entry, instrument } } } } })
 
-    expect(sentBoundary.supported).toBe(false)
-
-    if (sentBoundary.supported) throw new Error("Expected stale buffer rejection")
+    if (!sentBoundary.supported) throw new Error(sentBoundary.reasons.join("; "))
+    // The instrument with the stale buffer is silenced and named; the session and the other instruments play on.
+    const unplayable = sentBoundary.snapshot.unplayable ?? []
+    expect(unplayable.map(item => item.id)).toEqual(["instrument"])
+    expect(sentBoundary.snapshot.mixer.fx.trackFx?.instrument?.instrument).toBeUndefined()
     expect(desired.instruments.has("instrument")).toBe(false)
-    expect(desired.instrumentReasons).toEqual(sentBoundary.reasons.map(reason => `instrument: ${reason}`))
+    expect(desired.instrumentReasons).toEqual(unplayable.map(item => `${item.id}: ${item.reason}`))
     expect(desired.instruments.get("other")).toEqual(compileDesiredNativeProcessorState(snapshot, 48000, 20).instruments.get("other"))
     expect(desired.instruments.get("other")?.kind).toBe("sampled")
   })
@@ -8325,7 +8327,7 @@ test("supersedes an in-flight contextless preview for an inserted native process
   const insertedPreview = controller.ensureLivePreview(0, compileContext)
   previewGate.resolve()
 
-  await expect(stalePreview).resolves.toBe("unavailable")
+  await expect(stalePreview).resolves.toBe("cancelled")
   await expect(insertedPreview).resolves.toBe("started")
   expect(contexts).toEqual([undefined, compileContext])
   expect(fixture.calls.filter((call) => call === "coordinate")).toHaveLength(1)
@@ -8632,9 +8634,10 @@ test("fails closed before opening a native transaction when bounded storage is u
   }
 })
 
-test("does not begin a native transaction when Stretch preparation fails", async () => {
+test("a clip whose Stretch audio cannot be projected is left out and named while the native session starts", async () => {
   const fixture = createBridge()
   const faults: string[] = []
+  const unplayable: string[] = []
 
   const stretchTrack: RuntimeTrack = {
     ...sourceTrack(),
@@ -8660,19 +8663,15 @@ test("does not begin a native transaction when Stretch preparation fails", async
       throw new Error("buffer creation unavailable")
     },
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
-    compileSnapshot: async () => ({
-      supported: true as const,
-      snapshot: {
-        ...compiled.snapshot,
-        nativeExternalAttachmentPlan: nativeAttachmentPlan,
-        requiresNativePlayback: true,
-      },
-    }),
+    reportUnavailable: true,
+    reportUnplayable: (items) => unplayable.push(...items.map((item) => `${item.id}: ${item.reason}`)),
+    compileSnapshot: async () => ({ supported: true as const, snapshot: compiled.snapshot }),
   })
 
-  expect(await controller.start(compiled.snapshot.transport)).toBe("blocked")
-  expect(fixture.calls).toEqual([])
-  expect(faults[0]).toContain("only mono and stereo assets are supported")
+  const started = await controller.start(compiled.snapshot.transport)
+  expect(faults).toEqual([])
+  expect(started).toBe("started")
+  expect(unplayable.join(" ")).toContain("only mono and stereo assets are supported")
 })
 
 test("rejects the native asset past the installed capacity after final projection", async () => {
@@ -16307,7 +16306,7 @@ test("native Complete imports the retained take instead of subscribing to PCM de
   expect(controller.isRecording()).toBeFalse()
 })
 
-test("a stored native output device id reaches the output resolver and a missing one is reported", async () => {
+test("a stored native output device id reaches the output resolver and a missing one plays on the default device", async () => {
   const savedOutput = "coreaudio:BlackHole2ch_UID"
   const fixture = createBridge()
   const requested: Array<string | undefined> = []
@@ -16332,9 +16331,39 @@ test("a stored native output device id reaches the output resolver and a missing
     reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
   })
 
-  await expect(controller.start(input().transport)).resolves.toBe("unavailable")
-  expect(requested).toEqual([savedOutput])
-  expect(faults).toEqual(["Saved output (unavailable)"])
+  await expect(controller.start(input().transport)).resolves.toBe("started")
+  expect(requested).toEqual([savedOutput, undefined])
+  expect(faults).toEqual([])
+  await controller.dispose()
+})
+
+test("a start cancelled by the user answers cancelled and reports no fault", async () => {
+  const fixture = createBridge()
+  const compileEntered = Promise.withResolvers<void>()
+  const compileGate = Promise.withResolvers<void>()
+  const faults: string[] = []
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    compileSnapshot: async (transport) => {
+      compileEntered.resolve()
+      await compileGate.promise
+
+      return compileLivePlaybackSnapshot({ ...input(), transport })
+    },
+    reportUnavailable: true,
+    reportFault: (fault) => faults.push(nativePlaybackFaultText(fault)),
+  })
+
+  const start = controller.start(input().transport)
+  await compileEntered.promise
+  const cancelled = controller.cancelPendingStart()
+  compileGate.resolve()
+  await cancelled
+
+  await expect(start).resolves.toBe("cancelled")
+  expect(faults).toEqual([])
+  await controller.dispose()
 })
 
 test("a stored native input device id reaches the input resolver and a missing one never starts recording", async () => {

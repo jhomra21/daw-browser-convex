@@ -37,14 +37,31 @@ export type PortableClipProject = {
   allowInstruments?: boolean
   includeStableIdentity?: boolean
   loop?: LoopTransport
+  // Live playback leaves a clip it cannot play out and names it; export needs every clip and keeps failing instead.
+  degradeBadClips?: true
+  // Each source event carries the id of its clip, so a later stage can name the clip a source belongs to.
+  labelSources?: true
+}
+
+/** Something the engine leaves out while the rest of the project plays: a clip or a device, by id, with why. */
+export type UnplayableItem = { id: string; reason: string }
+
+// The first reason given for an id stands: the stage that found it knows more than a later "not registered".
+export const unplayableOf = (...lists: readonly (readonly UnplayableItem[] | undefined)[]) => {
+  const byId = new Map<string, UnplayableItem>()
+
+  for (const item of lists.flatMap((list) => list ?? [])) if (!byId.has(item.id)) byId.set(item.id, item)
+
+  return [...byId.values()]
 }
 
 export type PortableProjectedSourceEvent = AudioCoreSampleSourceEventDto & {
   sourceIdentity?: string
+  clipId?: string
 }
 
 export type PortableClipProjection =
-  | { supported: true; events: readonly PortableProjectedSourceEvent[] }
+  | { supported: true; events: readonly PortableProjectedSourceEvent[]; unplayable?: readonly UnplayableItem[] }
   | {
     supported: false
     reasons: readonly string[]
@@ -214,7 +231,8 @@ const projectClip = (
   const startFrame = frameAt(map.timelineStartSec, input.sampleRateHz)
   const stopFrame = frameAt(map.timelineEndSec, input.sampleRateHz)
 
-  if (sourceFrameCount < 1 || stopFrame <= startFrame) return { reason: `${clip.id}: resolves to an empty sample range.` }
+  // A clip that reaches the window by less than a frame has nothing to play there.
+  if (sourceFrameCount < 1 || stopFrame <= startFrame) return { skipped: true }
 
   return {
     event: {
@@ -223,6 +241,7 @@ const projectClip = (
       sequence,
       sourceNodeId,
       sourceIdentity: input.includeStableIdentity ? stableSourceIdentity(sourceNodeId, clip.id) : undefined,
+      clipId: input.labelSources ? clip.id : undefined,
       assetId: asset.assetId,
       startFrame,
       stopFrame,
@@ -297,6 +316,8 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
     const events: PortableProjectedSourceEvent[] = []
     const diagnostics: PortableStretchDiagnostic[] = []
     const reasons: string[] = []
+    // A clip that cannot play fails in every slice with one reason.
+    const unplayable = new Map<string, UnplayableItem>()
 
     for (const slice of splitLoopScheduleRange(startFrame, endFrame, loop)) {
       const arrangementStartSec = slice.arrangementStartFrame / input.sampleRateHz
@@ -315,6 +336,8 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
         diagnostics.push(...projection.diagnostics)
         continue
       }
+
+      for (const item of projection.unplayable ?? []) unplayable.set(item.id, item)
 
       for (const event of projection.events) {
         const shift = slice.nativeStartFrame - slice.arrangementStartFrame
@@ -341,6 +364,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
           ...event,
           sequence: input.firstSequence + index,
         })),
+        ...(unplayable.size > 0 && { unplayable: [...unplayable.values()] }),
       }
       : unsupported(reasons, diagnostics)
   }
@@ -348,6 +372,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
   const reasons: string[] = []
   const diagnostics: PortableStretchDiagnostic[] = []
   const events: AudioCoreSampleSourceEventDto[] = []
+  const unplayable: UnplayableItem[] = []
   let sequence = input.firstSequence
 
   for (const track of input.tracks) {
@@ -359,7 +384,10 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
     for (const clip of track.clips) {
       const result = projectClip(clip, input, sequence, track.id)
 
-      if ('reason' in result) {
+      if ('reason' in result && input.degradeBadClips) {
+        // Every reason starts with the clip's id; the item carries the id beside the rest.
+        unplayable.push({ id: clip.id, reason: result.reason.replace(`${clip.id}: `, '') })
+      } else if ('reason' in result) {
         reasons.push(result.reason)
 
         if (result.diagnostic) diagnostics.push(result.diagnostic)
@@ -376,5 +404,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
     }
   }
 
-  return reasons.length === 0 ? { supported: true, events } : unsupported(reasons, diagnostics)
+  return reasons.length === 0
+    ? { supported: true, events, ...(unplayable.length > 0 && { unplayable }) }
+    : unsupported(reasons, diagnostics)
 }

@@ -3,6 +3,7 @@ import type { RuntimeClip, RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { buildFreezeRenderTracks, FREEZE_RENDER_SETTINGS } from './build-freeze-render-tracks'
 import { buildFreezeWindows } from './build-freeze-windows'
 import { createFreezeFileTarget, readFreezeWavFacts, type FreezeSpool, type FreezeWavFacts, type SpooledFreezeFile } from './freeze-output-targets'
+import { ExportSupersededError } from '~/lib/export/export-superseded-error'
 import { NativeExternalAttachmentError } from '~/lib/export/native-external-attachment-error'
 import { freezeVst3Records, sameVst3Records } from './freeze-vst3-records'
 import { groupFreezeClips, type FreezeClipGroup } from './group-freeze-clips'
@@ -112,6 +113,9 @@ export const renderFreezeGroups = async (input: {
         prepared = await exportService.prepareTimelineExport(exportInput(group, `${input.mode === 'bounce' ? 'Bounce' : 'Freeze'} ${track.name}`), { trackId: track.id, narrow: narrowToGroup(track.id, group) })
       } catch (error) {
         if (error instanceof FreezeRenderError) throw error
+
+        // The user moved to another project while the render was prepared: nothing failed.
+        if (error instanceof ExportSupersededError) throw new FreezeRenderError('canceled', 'The freeze was canceled.')
 
         throw error instanceof NativeExternalAttachmentError
           ? new FreezeRenderError('vst3-unavailable', error.message, { cause: error })

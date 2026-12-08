@@ -31,6 +31,7 @@ import { resolveMixerGraph } from './mixer/resolve-routing'
 import type { AudioEffectRuntimeInstance } from './effects/runtime-instance'
 import type { Track } from '@daw-browser/timeline-core/types'
 import { portableWasmCapabilityMatrix } from './backends/portable-wasm-capabilities'
+import { portableWasmMaxAssets } from './portable-wasm-protocol'
 import { isAudioCoreDrumRackState, isAudioCoreSamplerInstrumentState } from '../../audio-core-contract/src/index'
 
 const assets: PortableAssetRegistryInput = {
@@ -724,36 +725,92 @@ test('canonicalizes source identity and ordering independently of mixer state', 
   expect(mixed.sources.map((source) => source.sequence)).toEqual([1, 2])
 })
 
-test('rejects duplicate source identities, missing source targets, and missing assets', () => {
+test('a duplicated source identity plays once', () => {
   const duplicate = compilePreparedPortableSession(sourceSessionInput([
     sourceTrack('clip-a'),
     sourceTrack('clip-a'),
   ]))
 
-  expect(duplicate).toMatchObject({ supported: false })
+  expect(duplicate.supported).toBeTrue()
 
-  if (duplicate.supported) throw new Error('Expected duplicate source identity rejection.')
-  expect(duplicate.reasons).toContain('source:5:audio:6:clip-a: duplicate portable source identity.')
+  if (!duplicate.supported) return
+  expect(duplicate.sources.map((source) => source.sourceIdentity)).toEqual(['source:5:audio:6:clip-a'])
+})
 
+test('a clip on a track the mixer does not hold is left out and named while the session starts', () => {
   const missingTarget = compilePreparedPortableSession({
     ...sourceSessionInput(),
     tracks: [{ ...sourceTrack(), id: 'missing' }],
   })
 
-  expect(missingTarget).toMatchObject({ supported: false })
+  expect(missingTarget.supported).toBeTrue()
 
-  if (missingTarget.supported) throw new Error('Expected missing graph target rejection.')
-  expect(missingTarget.reasons).toContain('source:7:missing:6:clip-a: portable source target "missing" is absent from the graph snapshot.')
+  if (!missingTarget.supported) return
+  expect(missingTarget.sources).toEqual([])
+  expect(missingTarget.unplayable).toEqual([{ id: 'clip-a', reason: 'its track "missing" is not in the mixer.' }])
+})
+
+test('a clip whose audio file the engine was not given is left out and named while the other clips play', () => {
+  const base = sourceSessionInput()
+  const good = sourceTrack().clips[0]!
 
   const missingAsset = compilePreparedPortableSession({
-    ...sourceSessionInput(),
-    tracks: [{ ...sourceTrack(), clips: [{ ...sourceTrack().clips[0]!, sourceAssetKey: 'missing' }] }],
+    ...base,
+    tracks: [{ ...sourceTrack(), clips: [{ ...good, id: 'clip-b', sourceAssetKey: 'missing' }, good] }],
   })
 
-  expect(missingAsset).toMatchObject({ supported: false })
+  expect(missingAsset.supported).toBeTrue()
 
-  if (missingAsset.supported) throw new Error('Expected missing source asset rejection.')
-  expect(missingAsset.reasons).toContain('clip-a: source asset is not registered.')
+  if (!missingAsset.supported) return
+  expect(missingAsset.sources.map((source) => source.sourceIdentity)).toEqual(['source:5:audio:6:clip-a'])
+  expect(missingAsset.unplayable).toEqual([{ id: 'clip-b', reason: 'source asset is not registered.' }])
+})
+
+test('a sampled instrument whose audio the engine was not given is silenced and named while the rest of the session starts', () => {
+  const base = sourceSessionInput()
+
+  const result = compilePreparedPortableSession({
+    ...base,
+    assetRegistry: { ...base.assetRegistry, assets: [] },
+    tracks: [],
+    schedule: {
+      ...base.schedule,
+      events: [
+        { frame: 0, sequence: 1, type: 'note-on', target: { kind: 'instrument', trackId: 'synth' }, noteId: 1, pitch: 60, velocity: 0.8 },
+        { frame: 0, sequence: 2, type: 'note-on', target: { kind: 'instrument', trackId: 'sampler' }, noteId: 2, pitch: 48, velocity: 0.8 },
+      ],
+    },
+  })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.unplayable?.map((item) => item.id).sort()).toEqual(['drums', 'granular', 'sampler'])
+  expect(result.schedule.events.map((event) => event.target.kind === 'instrument' ? event.target.trackId : '')).toEqual(['synth'])
+  expect(result.instruments.map((instrument) => instrument.nodeId)).toEqual(['synth'])
+})
+
+test('more audio files than the core holds drop the clips of the files that do not fit and keep the rest playing', () => {
+  const base = sourceSessionInput()
+  const good = sourceTrack().clips[0]!
+  const kick = base.assetRegistry.assets.find((entry) => entry.projectAssetId === 'kick')
+
+  if (!kick) throw new Error('Expected the kick asset in the registry.')
+
+  const crowded = Array.from({ length: portableWasmMaxAssets }, (_, index) => ({ ...kick, projectAssetId: `filler-${index}`, portableAssetId: `filler-${index}`, handle: { ...kick.handle, slot: index + 1 } }))
+
+  const result = compilePreparedPortableSession({
+    ...base,
+    assetRegistry: { ...base.assetRegistry, assets: [...base.assetRegistry.assets, ...crowded] },
+    tracks: [{ ...sourceTrack(), clips: [good, { ...good, id: 'clip-last', sourceAssetKey: `filler-${portableWasmMaxAssets - 1}` }] }],
+  })
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.assets).toHaveLength(portableWasmMaxAssets)
+  expect(result.sources.map((source) => source.sourceIdentity)).toEqual(['source:5:audio:6:clip-a'])
+  expect(result.unplayable).toEqual([{ id: 'clip-last', reason: `the audio engine holds ${portableWasmMaxAssets} audio files at once and this one did not fit.` }])
 })
 
 test('projects nonzero playhead windows and adjacent windows without losing source coverage', () => {

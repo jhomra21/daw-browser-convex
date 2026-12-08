@@ -1647,7 +1647,7 @@ test('waits for audio clip hydration before native paused preview and retries af
   }
 })
 
-test('reports unhydrated native audio when playback is explicitly requested', async () => {
+test('plays on when an explicit Play meets a native audio clip that is not loaded, and says nothing', async () => {
   const previousWindow = globalThis.window
   const unhydratedTracks = [audioTrack(null)]
   const fixture = createNativeHookBridge()
@@ -1658,7 +1658,7 @@ test('reports unhydrated native audio when playback is explicitly requested', as
   })
 
   try {
-    await createRoot(async (dispose) => {
+    await withFakeRaf(() => createRoot(async (dispose) => {
       const playback = useTimelinePlayback(
         createFakeEngine().engine,
         { getTracks: () => unhydratedTracks },
@@ -1682,11 +1682,11 @@ test('reports unhydrated native audio when playback is explicitly requested', as
       expect(faults).toEqual([])
 
       await playback.handlePlay(unhydratedTracks)
-      expect(fixture.calls).not.toContain("begin")
-      expect(faults).toEqual(['Audio clip "clip-audio" is not hydrated.'])
-      expect(playback.isPlaying()).toBeFalse()
+      expect(fixture.calls).toContain("begin")
+      expect(faults).toEqual([])
+      expect(playback.isPlaying()).toBeTrue()
       dispose()
-    })
+    }))
   } finally {
     Object.defineProperty(globalThis, "window", { configurable: true, value: previousWindow })
   }
@@ -2785,7 +2785,7 @@ test.skipIf(isServer)('a refused plug-in state read still moves a playing sessio
 
 test.skipIf(isServer)('a refused plug-in state read still moves a paused session, tells the user, and keeps it paused', () => withRefusedVstStateMove(false))
 
-test.skipIf(isServer)('a saved output change to a missing device reports it and starts nothing on another device', async () => {
+test.skipIf(isServer)('a saved output change to a missing device keeps playing on the default device and says nothing', async () => {
   await withOutputDeviceSwitch(async ({ fixture, unavailable, faults, mount }) => {
     const [outputId, setOutputId] = createSignal("coreaudio:A")
     const playback = mount({ outputDeviceId: outputId })
@@ -2797,11 +2797,9 @@ test.skipIf(isServer)('a saved output change to a missing device reports it and 
     setOutputId("coreaudio:gone")
     await settleRebuild()
 
-    expect(faults).toContain("Saved output (unavailable)")
-    expect(playback.isPlaying()).toBeFalse()
-    expect(playback.isNativePlaybackPrepared()).toBeFalse()
-    expect(fixture.calls.filter((call) => call === "start")).toHaveLength(startsBefore)
-    expect(playback.playheadSec()).toBe(2)
+    expect(faults).toEqual([])
+    expect(playback.isPlaying()).toBeTrue()
+    expect(fixture.calls.filter((call) => call === "start").length).toBeGreaterThan(startsBefore)
   })
 })
 

@@ -474,3 +474,68 @@ test('continues an event from the cut at the renderer\'s asset rate', () => {
     events: [{ startFrame: 80_000, stopFrame: 159_998, sourceOffsetFrame: 73_500, sourceOffsetFraction: 0, sourceFrameCount: 73_499 }],
   })
 })
+
+test('a clip that overlaps the window by less than a frame has nothing to play and is not an error', () => {
+  expect(projectPortableClipEvents({
+    tracks: [{ id: 'track-1', name: 'track-1', volume: 1, clips: [clip({ startSec: 2, duration: 4 })] }],
+    assets: new Map([['source-1', asset]]),
+    bpm: 120,
+    sampleRateHz: 48_000,
+    rangeStartSec: 5.999_99,
+    rangeEndSec: 10,
+    epoch: 1,
+    firstSequence: 9,
+  })).toEqual({ supported: true, events: [] })
+})
+
+const wideAsset: AudioAssetRef = { ...asset, assetId: 'asset:wide', channelCount: 3 }
+
+const degrading = (clips: readonly Clip[]) => projectPortableClipEvents({
+  tracks: [{ id: 'track-1', name: 'track-1', volume: 1, clips: [...clips] }],
+  assets: new Map([['source-1', asset], ['wide', wideAsset]]),
+  bpm: 120,
+  sampleRateHz: 48_000,
+  rangeStartSec: 0,
+  rangeEndSec: 10,
+  epoch: 3,
+  firstSequence: 9,
+  degradeBadClips: true,
+})
+
+test('a live playback projection leaves out a clip it cannot play, names it, and still projects the others', () => {
+  const result = degrading([
+    clip(),
+    clip({ id: 'clip-lost', sourceAssetKey: 'never-registered' }),
+    clip({ id: 'clip-wide', sourceAssetKey: 'wide' }),
+  ])
+
+  expect(result.supported).toBeTrue()
+
+  if (!result.supported) return
+  expect(result.events.map((event) => event.sequence)).toEqual([9])
+  expect(result.unplayable).toEqual([
+    { id: 'clip-lost', reason: 'source asset is not registered.' },
+    { id: 'clip-wide', reason: 'only mono and stereo assets are supported.' },
+  ])
+})
+
+test('a looped live projection names a bad clip once, however many loop slices it appears in', () => {
+  const result = projectPortableClipEvents({
+    tracks: [{ id: 'track-1', name: 'track-1', volume: 1, clips: [clip({ id: 'clip-lost', sourceAssetKey: 'never-registered' })] }],
+    assets: new Map(),
+    bpm: 120,
+    sampleRateHz: 48_000,
+    rangeStartSec: 0,
+    rangeEndSec: 10,
+    epoch: 3,
+    firstSequence: 9,
+    loop: { loopEnabled: true, loopStartSec: 2, loopEndSec: 4 },
+    degradeBadClips: true,
+  })
+
+  expect(result).toEqual({ supported: true, events: [], unplayable: [{ id: 'clip-lost', reason: 'source asset is not registered.' }] })
+})
+
+test('a projection that did not ask to degrade still fails on a clip it cannot play, as export needs', () => {
+  expect(project([clip({ sourceAssetKey: 'never-registered' })])).toMatchObject({ supported: false })
+})

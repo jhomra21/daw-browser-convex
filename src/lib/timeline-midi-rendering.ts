@@ -40,3 +40,19 @@ export const getVisibleMidiNoteProjection = (input: {
 
   return { startSec, endSec }
 }
+
+const PREVIEW_REFERENCE_SEMITONES = 12
+
+// Notes keep the height one note has in a 12-semitone clip, so a sparse clip gets thin notes instead of one tall block. Pitch rows
+// spread over the full height once the range passes 11 semitones; a smaller range keeps the same row pitch and is centred.
+export const getMidiPreviewNoteLayout = (input: { minPitch: number; maxPitch: number; innerHeightPx: number }) => {
+  const noteHeightPx = Math.max(2, Math.floor(input.innerHeightPx / PREVIEW_REFERENCE_SEMITONES))
+  const rangeSemitones = Math.max(0, input.maxPitch - input.minPitch)
+  const rowPitchPx = Math.max(0, input.innerHeightPx - noteHeightPx) / Math.max(PREVIEW_REFERENCE_SEMITONES - 1, rangeSemitones)
+  const offsetPx = (Math.max(0, input.innerHeightPx - noteHeightPx) - rangeSemitones * rowPitchPx) / 2
+
+  return {
+    noteHeightPx,
+    noteTopPx: (pitch: number) => offsetPx + (input.maxPitch - pitch) * rowPitchPx,
+  }
+}

@@ -9,6 +9,7 @@ test('clips paint an opaque body with a header strip, shaded fades and washed-ou
   const sections = [
     'fades-green', 'fades-yellow', 'pad-both', 'pad-dark', 'midi-dense', 'midi-dense-orange', 'midi-sparse-yellow', 'midi-sparse-purple',
     'color-red', 'color-pink', 'color-grey', 'muted-audio', 'muted-midi', 'narrow-1', 'narrow-2', 'narrow-3',
+    'midi-one-note', 'midi-two-pitches', 'group-overview',
   ]
 
   const { results } = await runServedBrowserFixture(new URL('./clip-appearance.browser-runtime.tsx', import.meta.url), {
@@ -23,6 +24,7 @@ test('clips paint an opaque body with a header strip, shaded fades and washed-ou
   expect(Object.keys(results).sort()).toEqual([
     'every-clip-body-is-opaque',
     'fade-shading-shows-without-hover',
+    'group-overview-segments-are-opaque',
     'header-strip-differs-from-the-body',
     'muted-track-clip-is-washed-out',
     'selected-clip-body-differs',

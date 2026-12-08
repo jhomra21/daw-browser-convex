@@ -22,13 +22,3 @@ export const resolveClipColor = (color: string | undefined, tokens: ClipThemeTok
 
   return parseHexColor(color, tokens['clip-audio'])
 }
-
-export const createClipVisualColors = (color: string, selected: boolean, ghost: boolean) => {
-  const backgroundPercent = ghost ? 20 : selected ? 30 : 20
-  const borderPercent = ghost ? 60 : selected ? 85 : 60
-
-  return {
-    'background-color': `color-mix(in srgb, ${color} ${backgroundPercent}%, transparent)`,
-    'border-color': `color-mix(in srgb, ${color} ${borderPercent}%, transparent)`,
-  }
-}

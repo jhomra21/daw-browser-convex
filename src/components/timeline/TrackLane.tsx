@@ -1,7 +1,8 @@
 import { createMemo, createSignal, type Accessor, type Component, For, Show } from 'solid-js'
 import type { TimeSignature, Track } from '@daw-browser/timeline-core/types'
 import { useAppPreferences } from '~/context/app-preferences'
-import { createClipVisualColors, resolveClipColor } from '~/lib/clip-color'
+import { clipAppearance } from '~/lib/clip-appearance'
+import { resolveClipColor } from '~/lib/clip-color'
 import { clipRangeOverlap, type TimelineRangeSelection } from '~/lib/timeline-range-selection'
 import ClipComponent, { type ClipContextMenuActions } from './ClipComponent'
 import AutomationLane from './automation-lane'
@@ -116,11 +117,14 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
     }))
   })
 
-  const segmentVisualColors = (color: string) => createClipVisualColors(
-    resolveClipColor(color, appPreferences.appearance.themeTokens()),
-    false,
-    false,
-  )
+  const segmentVisualColors = (color: string) => {
+    const look = clipAppearance(resolveClipColor(color, appPreferences.appearance.themeTokens()), {
+      selected: false,
+      muted: props.track.muted === true,
+    })
+
+    return { 'background-color': look.body, 'border-color': look.border }
+  }
 
   const laneContainer = () => (
     <div

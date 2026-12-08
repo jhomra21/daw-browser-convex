@@ -40,6 +40,7 @@ import ClipFadeOverlay, {
 } from "./ClipFadeOverlay";
 import type { ClipRangeOverlap } from "~/lib/timeline-range-selection";
 import {
+  getMidiPreviewNoteLayout,
   getVisibleMidiBarIndices,
   getVisibleMidiNoteProjection,
 } from "~/lib/timeline-midi-rendering";
@@ -426,8 +427,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         maxP = 72;
       }
 
-      const range = Math.max(1, maxP - minP);
-      const barH = Math.max(2, Math.floor(innerH / Math.min(12, range)));
+      const { noteHeightPx, noteTopPx } = getMidiPreviewNoteLayout({ minPitch: minP, maxPitch: maxP, innerHeightPx: innerH });
 
       // Bar lines go down first so they sit under the notes instead of cutting through them.
       ctx.strokeStyle = gridColor;
@@ -487,10 +487,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
           ),
         );
 
-        const frac = 1 - (note.pitch - minP) / range;
-        const centerY = padTop + Math.max(0, Math.min(1, frac)) * innerH;
-        const yTop = Math.max(padTop, Math.floor(centerY - barH / 2));
-        ctx.fillRect(left, yTop, Math.max(1, right - left), barH);
+        ctx.fillRect(left, padTop + Math.floor(noteTopPx(note.pitch)), Math.max(1, right - left), noteHeightPx);
       }
 
       return;

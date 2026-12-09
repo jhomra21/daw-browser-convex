@@ -29,6 +29,7 @@ test("allows the desktop renderer API to be overridden by the build environment"
 // under node_modules where the optimizer parses them as JavaScript.
 test("the dev renderer's dependency optimizer accepts workspace TypeScript packages", async () => {
   const cacheDir = await mkdtemp(path.join(tmpdir(), "daw-renderer-optimizer-"))
+
   const generator = new ViteConfigGenerator(
     {
       build: [],
@@ -37,7 +38,9 @@ test("the dev renderer's dependency optimizer accepts workspace TypeScript packa
     import.meta.dirname,
     false,
   )
+
   const [rendererConfig] = await generator.getRendererConfig()
+
   const server = await createServer({
     ...rendererConfig,
     configFile: false,

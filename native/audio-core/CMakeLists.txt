@@ -171,6 +171,13 @@ if(BUILD_TESTING)
     # (the harness runs the "levels" group itself and reads its output)
     add_test(NAME daw-drum-rack-pads-${group} COMMAND daw-drum-rack-pads-test ${group})
   endforeach()
+  # The device tap (per-stage levels, gain reduction and instrument activity of one selected node): one ctest per group.
+  add_executable(daw-device-tap-test tests/device_tap_test.cpp)
+  target_compile_features(daw-device-tap-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-device-tap-test PRIVATE daw-audio-core)
+  foreach(group stage-levels gain-reduction selection sampler-activity synth-activity)
+    add_test(NAME daw-device-tap-${group} COMMAND daw-device-tap-test ${group})
+  endforeach()
   # Synth modulation and velocity (S7, S9): one ctest per group, through the public C API.
   add_executable(daw-synth-modulation-test tests/synth_modulation_test.cpp)
   target_compile_features(daw-synth-modulation-test PRIVATE cxx_std_20)

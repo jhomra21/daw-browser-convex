@@ -21,9 +21,13 @@ const specs: readonly EffectSpec[] = [
 // Declared latency at 48 kHz for what the defaults select (audio_core_validation.cpp); the limiter's depends on the rate and the test computes it.
 const latency = (spec: EffectSpec): number => {
   if (spec.kind === 'saturator') return spec.state.hiQuality ? 3 : 0
+
   if (spec.kind === 'eq') return spec.state.highQuality ? 3 : 0
+
   if (spec.kind === 'autofilter') return spec.state.hiQuality ? AUTO_FILTER_HI_QUALITY_LATENCY_FRAMES : 0
+
   if (spec.kind === 'spectral') return spec.state.fftSize
+
   return 0
 }
 

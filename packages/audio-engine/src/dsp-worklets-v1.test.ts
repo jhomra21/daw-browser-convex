@@ -22,7 +22,9 @@ const create = async (modulePath: string, processorName: string, processorKind?:
   return { processor, Processor }
 }
 
-const configure = (processor: EvaluatedProcessor, revision: number, state: Record<string, unknown>) => {
+type State = Record<string, boolean | number | string>
+
+const configure = (processor: EvaluatedProcessor, revision: number, state: State) => {
   processor.port.onmessage?.({ data: { type: 'configure', version: 1, revision, state } })
 }
 
@@ -41,8 +43,9 @@ const render = (
     const length = Math.min(BLOCK, input.length - start)
     const left = input.slice(start, start + length)
     const out = [new Float32Array(length), new Float32Array(length)]
+
     const blockParameters = Object.fromEntries(Object.entries({ ...defaults, ...parameters }).map(([name, value]) =>
-      [name, typeof value === 'number' ? Float32Array.of(value) : value.subarray(start, start + length)]))
+      [name, value instanceof Float32Array ? value.subarray(start, start + length) : Float32Array.of(value)]))
 
     processor.process([[left, left]], [out], blockParameters)
     output.set(out[0], start)
@@ -171,9 +174,11 @@ describe('v1 delay worklet', () => {
         const rig = await create(delayWorklet.modulePath, delayWorklet.processorName)
         configure(rig.processor, 1, { enabled: true, syncLeft: false, syncRight: false, filterEnabled: true })
         const input = sine(hz, 0.25, 9600)
+
         const output = render(rig, input, {
           'delay.timeMs': 1, 'delay.timeRightMs': 1, 'delay.feedback': 0, 'delay.dryWet': 1, 'delay.filterHz': centre, 'delay.filterWidth': octaves,
         })
+
         let sine0 = 0
         let cosine0 = 0
 
@@ -195,9 +200,11 @@ describe('v1 delay worklet', () => {
     const rig = await create(delayWorklet.modulePath, delayWorklet.processorName)
     configure(rig.processor, 1, { enabled: true, syncLeft: false, syncRight: false, filterEnabled: true })
     const filterHz = Float32Array.from({ length: frames }, (_, n) => 200 * 40 ** (0.5 + 0.5 * Math.sin(2 * Math.PI * 7 * n / RATE)))
+
     const output = render(rig, sine(800, 0.06, frames), {
       'delay.timeMs': 5, 'delay.timeRightMs': 5, 'delay.feedback': 0.8, 'delay.dryWet': 1, 'delay.filterHz': filterHz, 'delay.filterWidth': 2,
     })
+
     // Four cascaded RBJ high-passes at 4 kHz: what the sweep makes of the loop above the tone's own leak.
     const w = 2 * Math.PI * 4000 / RATE
     const alpha = Math.sin(w) / (2 * Math.SQRT1_2)
@@ -244,9 +251,11 @@ describe('v1 limiter worklet', () => {
     // Off a zero crossing of the tone, where an abrupt end of the audio steps by most of its level.
     const change = 9728
     const input = sine(1000, 0.5, frames)
+
     const output = render(rig, input, {}, (start) => {
       if (start === change) configure(rig.processor, 2, { enabled: true, lookaheadMs: 6 })
     })
+
     const tone = largestStep(output, 4000, change - 100)
 
     // The tone's own step is 0.0654; the crossfade of 1.5 ms and 6 ms (4.5 cycles apart) may add the fade's own slope, not a gap.

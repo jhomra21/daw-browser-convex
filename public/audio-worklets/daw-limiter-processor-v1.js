@@ -32,6 +32,7 @@ const MAXIMUM_BOX = 1024
 // A steady tone's peaks are read with a sub-sample-position ripple; holding the minimum for longer than its cycle keeps
 // the tone's gain constant. The ring must fit the lookahead window and the hold; where it cannot, the hold is cut short.
 const HOLD_MS = 10
+
 // A lookahead change reads the audio at both delays for this long and moves from the old to the new.
 const CROSSFADE_MS = 10
 

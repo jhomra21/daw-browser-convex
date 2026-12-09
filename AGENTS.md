@@ -24,6 +24,7 @@ Reference these local codebases when designing apis, code, solutions or other pr
 /Documents/opencode (OpenCode app reference for Solid persistence, app preferences, and product architecture)[Programming Code]
 /Documents/solid-primitives (Solid Primitives source and docs, especially storage/persistence primitives)[Library Reference]
 /Documents/daw-effect-research (DAW/audio effect implementation reference)[Audio DSP Reference]
+/Documents/dsp-for-vibecoders (Real-time DSP engineering guide: audio-thread rules, anti-aliasing, filters, dynamics, verification harness; https://github.com/georgi/dsp-for-vibecoders)[Audio DSP Reference]
 
 If you need to reference external libraries or APIs, use the most up-to-date and reliable sources available with web search or other tools.
 If you want to add a new local codebase, ask user and provide repo url.

@@ -3685,5 +3685,7 @@ export const createNativePlaybackController = (input: {
     subscribeTrackMeters: observation.subscribeTrackMeters,
     subscribeMasterMeter: observation.subscribeMasterMeter,
     subscribeSpectrum: observation.subscribeSpectrum,
+    subscribeDeviceChainLevels: observation.subscribeDeviceChainLevels,
+    subscribeInstrumentActivity: observation.subscribeInstrumentActivity,
   }
 }

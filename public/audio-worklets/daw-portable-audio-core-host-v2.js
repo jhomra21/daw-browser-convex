@@ -61,6 +61,110 @@ const rampEventCount = (ramp, startFrame, endFrame, stride) => {
   return Math.ceil(span / stride) + (ramp.endFrame < endFrame ? 1 : 0)
 }
 
+// The core's device tap block (daw_audio_device_tap_block): where each field lives, and how often the folded block is posted.
+const TAP_BYTES = 968
+const TAP_STAGES = 16
+const TAP_STAGE_BYTES = 56
+const TAP_STAGES_OFFSET = 16
+const TAP_VOICES_OFFSET = 912
+const TAP_NOTES_OFFSET = 916
+const TAP_PLAYHEAD_COUNT_OFFSET = 932
+const TAP_PLAYHEADS_OFFSET = 936
+const TAP_POST_HZ = 30
+
+// The core measures every block; the main thread gets one message per ~33 ms. This folds the blocks between two messages:
+// mean squares weighted by frame count, peaks and gain reduction at their maximum, every note struck, and the latest voices
+// and playheads. Allocation-free until the message itself.
+class DeviceTapFold {
+  constructor() {
+    this.out = new Uint8Array(TAP_BYTES)
+    this.view = new DataView(this.out.buffer)
+    this.squares = new Float64Array(TAP_STAGES * 4)
+    this.frames = 0
+    this.nodeLow = 0
+    this.nodeHigh = 0
+    this.stageCount = 0
+  }
+
+  clear() {
+    this.frames = 0
+    this.squares.fill(0)
+    const out = this.view
+
+    for (let stage = 0; stage < TAP_STAGES; stage += 1) {
+      const base = TAP_STAGES_OFFSET + stage * TAP_STAGE_BYTES
+
+      for (let offset = 16; offset < TAP_STAGE_BYTES; offset += 4) out.setUint32(base + offset, 0, true)
+    }
+
+    for (let word = 0; word < 4; word += 1) out.setUint32(TAP_NOTES_OFFSET + word * 4, 0, true)
+  }
+
+  add(block) {
+    const nodeLow = block.getUint32(0, true)
+    const nodeHigh = block.getUint32(4, true)
+    const stageCount = block.getUint32(12, true)
+    const out = this.view
+
+    if (nodeLow !== this.nodeLow || nodeHigh !== this.nodeHigh || stageCount !== this.stageCount) {
+      this.nodeLow = nodeLow
+      this.nodeHigh = nodeHigh
+      this.stageCount = stageCount
+      this.clear()
+    }
+
+    this.frames += block.getUint32(8, true)
+    out.setUint32(0, nodeLow, true)
+    out.setUint32(4, nodeHigh, true)
+    out.setUint32(12, stageCount, true)
+
+    for (let stage = 0; stage < stageCount; stage += 1) {
+      const base = TAP_STAGES_OFFSET + stage * TAP_STAGE_BYTES
+
+      for (let offset = 0; offset < 16; offset += 4) out.setUint32(base + offset, block.getUint32(base + offset, true), true)
+
+      for (let channel = 0; channel < 4; channel += 1) {
+        this.squares[stage * 4 + channel] += block.getFloat32(base + 16 + channel * 4, true) * block.getUint32(8, true)
+        const peak = base + 32 + channel * 4
+        out.setFloat32(peak, Math.max(out.getFloat32(peak, true), block.getFloat32(peak, true)), true)
+      }
+
+      out.setFloat32(base + 48, Math.max(out.getFloat32(base + 48, true), block.getFloat32(base + 48, true)), true)
+    }
+
+    out.setUint32(TAP_VOICES_OFFSET, block.getUint32(TAP_VOICES_OFFSET, true), true)
+
+    for (let word = 0; word < 4; word += 1) {
+      const offset = TAP_NOTES_OFFSET + word * 4
+      out.setUint32(offset, out.getUint32(offset, true) | block.getUint32(offset, true), true)
+    }
+
+    out.setUint32(TAP_PLAYHEAD_COUNT_OFFSET, block.getUint32(TAP_PLAYHEAD_COUNT_OFFSET, true), true)
+
+    for (let index = 0; index < 8; index += 1) {
+      const offset = TAP_PLAYHEADS_OFFSET + index * 4
+      out.setFloat32(offset, block.getFloat32(offset, true), true)
+    }
+  }
+
+  // The folded block as bytes, and a fresh start for the next message.
+  take() {
+    const out = this.view
+    out.setUint32(8, this.frames, true)
+
+    for (let stage = 0; stage < this.stageCount; stage += 1) {
+      for (let channel = 0; channel < 4; channel += 1) {
+        out.setFloat32(TAP_STAGES_OFFSET + stage * TAP_STAGE_BYTES + 16 + channel * 4, this.squares[stage * 4 + channel] / this.frames, true)
+      }
+    }
+
+    const bytes = this.out.slice()
+    this.clear()
+
+    return bytes
+  }
+}
+
 const byteHash = (bytes) => {
   let hash = 0x811c9dc5
 
@@ -157,6 +261,11 @@ export class DawPortableAudioCoreHost {
     this.framesProcessed = 0
     this.droppedProcessorEvents = 0
     this.transportPositionSequence = 0
+    this.deviceTapSelect = null
+    this.deviceTapBlock = null
+    this.deviceTapView = null
+    this.deviceTapFold = new DeviceTapFold()
+    this.deviceTapSelected = false
     this.lastTransportPositionFrame = 0
     this.transportSessionId = 1
     this.maxFramesPerBlock = 0
@@ -684,6 +793,21 @@ export class DawPortableAudioCoreHost {
       return
     }
 
+    // The node whose chain the core measures, as a decimal string; "0" stops the measuring.
+    if (message.type === 'device-tap-node') {
+      if (!this.deviceTapSelect || !isString(message.nodeId) || !/^[0-9]{1,20}$/.test(message.nodeId)) return this.fault('malformed-message')
+      const nodeId = BigInt(message.nodeId)
+      this.deviceTapSelected = nodeId !== 0n
+      this.deviceTapFold.nodeLow = 0
+      this.deviceTapFold.nodeHigh = 0
+      this.deviceTapFold.stageCount = 0
+      this.deviceTapFold.frames = 0
+
+      if (this.deviceTapSelect(nodeId) !== CORE_OK) this.fault('malformed-message')
+
+      return
+    }
+
     if (message.type === 'instrument-events') {
       if (!this.queueInstrumentEvents(message)) this.fault('event-overflow')
 
@@ -940,6 +1064,8 @@ export class DawPortableAudioCoreHost {
       this.graphCancel = isCallable(exports.daw_audio_core_wasm_graph_cancel)
         ? exports.daw_audio_core_wasm_graph_cancel : null
       this.graphSetTransport = exports.daw_audio_core_wasm_graph_set_transport
+      this.deviceTapSelect = exports.daw_audio_core_wasm_graph_set_device_tap_node
+      this.deviceTapBlock = exports.daw_audio_core_wasm_graph_device_tap
       this.sourceSchedule = exports.daw_audio_core_wasm_graph_schedule_sample_source
       this.sourceReplace = exports.daw_audio_core_wasm_graph_replace_sample_sources
       this.sourceReset = isCallable(exports.daw_audio_core_wasm_graph_reset_sample_sources)
@@ -2936,6 +3062,23 @@ export class DawPortableAudioCoreHost {
     this.pendingTransportRendered = false
   }
 
+  // Folds the block the core just measured and posts the fold at TAP_POST_HZ. The core's block stays at one address for its life.
+  postDeviceTap() {
+    if (!this.deviceTapView) {
+      const address = this.deviceTapBlock()
+
+      if (!address) return
+      this.deviceTapView = new DataView(this.memory.buffer, address, TAP_BYTES)
+    }
+
+    // A node the graph does not render reports node 0.
+    if (this.deviceTapView.getUint32(0, true) === 0 && this.deviceTapView.getUint32(4, true) === 0) return
+    const fold = this.deviceTapFold
+    fold.add(this.deviceTapView)
+
+    if (fold.frames >= this.sampleRate / TAP_POST_HZ) this.postMessage({ version: PROTOCOL_VERSION, type: 'device-tap', bytes: fold.take() })
+  }
+
   // `contextFrame` is the audio context's frame at the start of the block (the worklet's `currentFrame`), the clock live
   // instrument events name their frame on. Without a context, as when rendering offline, it is the host's own frame count.
   process(inputs, outputs, contextFrame = this.framesProcessed) {
@@ -3067,6 +3210,7 @@ export class DawPortableAudioCoreHost {
 
     this.flushProcessorEventAcks('applied')
     this.flushProcessorAutomationAcks('applied')
+    if (this.deviceTapSelected) this.postDeviceTap()
 
     for (let frame = 0; frame < frames; frame += 1) {
       output[0][frame] = this.leftOutput[frame] + (

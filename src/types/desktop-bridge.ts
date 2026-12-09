@@ -3,6 +3,7 @@ import type {
   NativeInputDevice,
   NativeHostMeterBatch,
   NativeHostSpectrumFrame,
+  NativeHostDeviceTapFrame,
   NativeHostPcmAsset,
   NativeHostMappedAsset,
   NativeHostMappedAssetPage,
@@ -280,6 +281,8 @@ type NativeSessionBridge = {
   onMeterBatch(listener: (batch: NativeHostMeterBatch) => void): () => void
   setSpectrumNode(nodeId: bigint | null, settings: SpectrumSettings): Promise<NativeSessionReply>
   onSpectrumFrame(listener: (frame: NativeHostSpectrumFrame) => void): () => void
+  setDeviceTapNode(nodeId: bigint | null): Promise<NativeSessionReply>
+  onDeviceTapFrame(listener: (frame: NativeHostDeviceTapFrame) => void): () => void
   onScheduleProgress(listener: (progress: NativeScheduleProgress) => void): () => void
   onVstParameterEdit(listener: (payload: DesktopVstParameterEditPayload) => void): () => void
   onVstInstanceEvent(listener: (event: DesktopVstInstanceEvent) => void): () => void

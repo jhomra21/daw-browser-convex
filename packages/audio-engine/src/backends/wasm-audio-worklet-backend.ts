@@ -24,6 +24,7 @@ import {
   readPortableWasmGraphContinuityMessage,
   readPortableWasmRecordingStatusMessage,
   readPortableWasmTransportPositionMessage,
+  readPortableWasmDeviceTapMessage,
   type PortableWasmControlMessage,
   type PortableWasmPreparedSourceEvent,
   type PortableWasmProcessorEvent,
@@ -40,6 +41,7 @@ import {
 import { portableWasmCapabilityMatrix } from './portable-wasm-capabilities'
 import { encodePortableGraphEnvelope } from '../native-host-wire'
 import { safeDisconnect } from '../safe-disconnect'
+import { decodeDeviceTapBlock, type DeviceTapBlock } from '../device-tap'
 
 export type PortableWasmPagedCapabilities = {
   pagedAbi: number
@@ -404,6 +406,7 @@ export class PortableWasmPlaybackSession {
   private recordingListeners = new Set<(message: PortableWasmStatusMessage) => void>()
   private graphContinuityListeners = new Set<(message: Extract<PortableWasmStatusMessage, { type: 'graph-continuity' }>) => void>()
   private transportPositionListeners = new Set<(message: Extract<PortableWasmStatusMessage, { type: 'transport-position' }>) => void>()
+  private deviceTapListeners = new Set<(block: DeviceTapBlock) => void>()
   private active = false
   private disposed = false
 
@@ -467,6 +470,16 @@ export class PortableWasmPlaybackSession {
 
     if (transportPosition) {
       for (const listener of this.transportPositionListeners) listener(transportPosition)
+
+      return
+    }
+
+    const deviceTap = readPortableWasmDeviceTapMessage(value)
+
+    if (deviceTap) {
+      const block = decodeDeviceTapBlock(new DataView(deviceTap.bytes.buffer, deviceTap.bytes.byteOffset, deviceTap.bytes.byteLength), 0, true)
+
+      if (block) for (const listener of this.deviceTapListeners) listener(block)
 
       return
     }
@@ -800,6 +813,18 @@ export class PortableWasmPlaybackSession {
     return () => this.transportPositionListeners.delete(listener)
   }
 
+  // Measure the chain and instrument of one graph node (null: none). Its blocks reach onDeviceTap about thirty times a second.
+  selectDeviceTapNode(nodeId: bigint | null) {
+    if (this.disposed) throw new Error('Portable playback session was disposed.')
+    this.node.port.postMessage({ version: portableWasmProtocolVersion, type: 'device-tap-node', nodeId: String(nodeId ?? 0n) })
+  }
+
+  onDeviceTap(listener: (block: DeviceTapBlock) => void) {
+    this.deviceTapListeners.add(listener)
+
+    return () => this.deviceTapListeners.delete(listener)
+  }
+
   postRecordingControl(message: Extract<PortableWasmControlMessage, { type: `recording-capture-${string}` }>) {
     if (this.disposed) throw new Error('Portable playback session was disposed.')
     this.node.port.postMessage(message)
@@ -826,6 +851,7 @@ export class PortableWasmPlaybackSession {
     this.faultListeners.clear()
     this.recordingListeners.clear()
     this.transportPositionListeners.clear()
+    this.deviceTapListeners.clear()
     disposePortableWorkletNode(this.node, this.output)
   }
 

@@ -10,6 +10,8 @@ import type { LivePlaybackCompileContext, LivePlaybackTransport } from '~/lib/li
 import { createAudioLifecycle } from './playback-audio-lifecycle'
 import { createScheduleReconciliation } from './playback-session-reconciliation'
 import { createSpectrumFrameDelivery } from './spectrum-frame-delivery'
+import { createDeviceTapDelivery } from './device-tap-delivery'
+import type { DeviceChainLevels, InstrumentActivity } from '@daw-browser/audio-engine/device-tap'
 import { rejectedLiveProcessorControl } from '~/lib/live-processor-control'
 import type { DesktopBridge } from '~/types/desktop-bridge'
 import type {
@@ -467,6 +469,22 @@ export function useTimelinePlayback(
       deliver: listener,
     })
   }
+
+  // The levels in and out of each device of one track's chain, and what its instrument is doing, from whichever engine plays.
+  // The engine measures the track subscribed last, so only the chain on show is metered.
+  const subscribeDeviceChainLevels = (trackId: string, listener: (levels: DeviceChainLevels | null) => void) =>
+    createDeviceTapDelivery<DeviceChainLevels>({
+      isNativePrepared: () => nativePlayback.isPrepared(),
+      subscribeNative: (onValue) => nativePlayback.subscribeDeviceChainLevels(trackId, onValue),
+      subscribeBrowser: (onValue) => portableBrowserPlayback.subscribeDeviceChainLevels(trackId, onValue),
+    })(listener)
+
+  const subscribeInstrumentActivity = (trackId: string, listener: (activity: InstrumentActivity | null) => void) =>
+    createDeviceTapDelivery<InstrumentActivity>({
+      isNativePrepared: () => nativePlayback.isPrepared(),
+      subscribeNative: (onValue) => nativePlayback.subscribeInstrumentActivity(trackId, onValue),
+      subscribeBrowser: (onValue) => portableBrowserPlayback.subscribeInstrumentActivity(trackId, onValue),
+    })(listener)
 
   const publishPlayhead = (sec: number) => {
     lastPublishedPlayheadSec = sec
@@ -2194,6 +2212,8 @@ export function useTimelinePlayback(
     subscribeTrackLevels,
     subscribeMasterLevels,
     subscribeSpectrum,
+    subscribeDeviceChainLevels,
+    subscribeInstrumentActivity,
     playheadSec,
     isStopped,
     handlePlay,

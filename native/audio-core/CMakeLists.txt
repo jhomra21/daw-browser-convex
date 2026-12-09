@@ -404,6 +404,8 @@ if(DAW_AUDIO_CORE_BUILD_WASM OR DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
     _daw_audio_core_wasm_graph_process
     _daw_audio_core_wasm_graph_process_planar
     _daw_audio_core_wasm_graph_set_transport
+    _daw_audio_core_wasm_graph_set_device_tap_node
+    _daw_audio_core_wasm_graph_device_tap
     _daw_audio_core_wasm_graph_schedule_sample_source
     _daw_audio_core_wasm_graph_replace_sample_sources
     _daw_audio_core_wasm_graph_reset_sample_sources

@@ -98,7 +98,7 @@ function SaturatorDemo() {
 function LimiterDemo() {
   const demo = createDemo(createDefaultLimiterParams)
 
-  return <Limiter {...demo} params={demo.params()} targetId="" effectInstanceId="" />
+  return <Limiter {...demo} params={demo.params()} effectInstanceId="" />
 }
 
 function LoFiDemo() {

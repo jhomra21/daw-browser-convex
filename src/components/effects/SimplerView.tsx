@@ -13,6 +13,7 @@ import {
 import type { SampledInstrumentBuffer } from "@daw-browser/audio-engine/sampled-instrument-region";
 import { useParameterGesture } from "~/components/effects/effect-parameter-interaction";
 import SampleWaveform from "~/components/effects/SampleWaveform";
+import { PlayheadLines } from "~/components/effects/device-meters";
 import {
   clampMarker,
   detuneOf,
@@ -228,6 +229,7 @@ const SimplerView: Component<SimplerViewProps> = (props) => {
             devicePixelRatio={devicePixelRatio()}
             class="absolute inset-0 h-full w-full opacity-80"
           />
+          <PlayheadLines />
           <div class="absolute inset-y-0 left-0 bg-background/70" style={{ width: percent(props.zone.startSec) }} />
           <div class="absolute inset-y-0 right-0 bg-background/70" style={{ left: percent(props.zone.endSec ?? duration()) }} />
           <Show when={!oneShot() && looping()}>

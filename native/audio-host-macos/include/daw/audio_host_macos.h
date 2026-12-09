@@ -421,6 +421,15 @@ struct SpectrumFrame {
   std::array<float, kMaximumSpectrumBins> data{};
 };
 
+// The core's device tap block for the selected node, folded over the render blocks since the last frame: mean squares
+// weighted by frame count, peaks and gain reduction at their maximum, every note struck, and the latest voices and playheads.
+struct DeviceTapFrame {
+  std::uint32_t graph_revision = 0;
+  std::uint32_t transport_epoch = 0;
+  std::uint64_t sequence = 0;
+  daw_audio_device_tap_block block{};
+};
+
 struct ScheduleProgress {
   std::uint64_t admission_capacity_generation = 0;
   std::uint64_t latency_completion_generation = 0;
@@ -581,11 +590,16 @@ class AudioHost {
   bool SetSpectrumNode(std::uint64_t node_id, SpectrumSettings settings = {});
   bool WaitForSpectrumFrame(const std::atomic<bool>* running);
   std::optional<SpectrumFrame> DrainSpectrumFrame();
+  // Selects the node whose chain and instrument the core measures; 0 stops. False when the node is not in the graph.
+  bool SetDeviceTapNode(std::uint64_t node_id);
+  bool WaitForDeviceTapFrame(const std::atomic<bool>* running);
+  std::optional<DeviceTapFrame> DrainDeviceTapFrame();
   bool WaitForScheduleProgress(const std::atomic<bool>* running);
   std::optional<ScheduleProgress> DrainScheduleProgress();
   void WakeWorkerNotificationWait();
   void WakeMeterWait();
   void WakeSpectrumWait();
+  void WakeDeviceTapWait();
   void WakeScheduleProgressWait();
   std::uint64_t recordingStatusRevision() const;
   std::uint64_t appliedUrgentSequence() const;

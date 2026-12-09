@@ -171,6 +171,15 @@ if(BUILD_TESTING)
     # (the harness runs the "levels" group itself and reads its output)
     add_test(NAME daw-drum-rack-pads-${group} COMMAND daw-drum-rack-pads-test ${group})
   endforeach()
+  # The device tap (per-stage levels, gain reduction and instrument activity of one selected node): one ctest per group.
+  add_executable(daw-device-tap-test tests/device_tap_test.cpp)
+  target_compile_features(daw-device-tap-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-device-tap-test PRIVATE daw-audio-core)
+  foreach(group stage-levels gain-reduction selection sampler-activity synth-activity velocity-zero)
+    add_test(NAME daw-device-tap-${group} COMMAND daw-device-tap-test ${group})
+  endforeach()
+  # The cost of the tap only means something optimised.
+  add_test(NAME daw-device-tap-bench COMMAND daw-device-tap-test bench CONFIGURATIONS Release RelWithDebInfo)
   # Synth modulation and velocity (S7, S9): one ctest per group, through the public C API.
   add_executable(daw-synth-modulation-test tests/synth_modulation_test.cpp)
   target_compile_features(daw-synth-modulation-test PRIVATE cxx_std_20)
@@ -410,6 +419,8 @@ if(DAW_AUDIO_CORE_BUILD_WASM OR DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
     _daw_audio_core_wasm_graph_process
     _daw_audio_core_wasm_graph_process_planar
     _daw_audio_core_wasm_graph_set_transport
+    _daw_audio_core_wasm_graph_set_device_tap_node
+    _daw_audio_core_wasm_graph_device_tap
     _daw_audio_core_wasm_graph_schedule_sample_source
     _daw_audio_core_wasm_graph_replace_sample_sources
     _daw_audio_core_wasm_graph_reset_sample_sources

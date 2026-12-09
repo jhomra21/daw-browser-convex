@@ -77,6 +77,8 @@ import {
   sessionRollbackGraphRevisionChannel, sessionRetireGraphRevisionChannel,
   sessionRollbackTransactionChannel,
   sessionSetSpectrumNodeChannel,
+  sessionSetDeviceTapNodeChannel,
+  deviceTapFrameChannel,
   sessionSetTransportChannel,
   sessionStartChannel,
   sessionStartRecordingChannel,
@@ -105,6 +107,7 @@ import type {
   NativeHostRecordingStatus,
   NativeHostMeterBatch,
   NativeHostSpectrumFrame,
+  NativeHostDeviceTapFrame,
   NativeHostTransport,
   NativeScheduleProgress,
   NativeInputDevice,
@@ -519,6 +522,13 @@ const desktopBridge = {
           ipcRenderer.on(spectrumFrameChannel, notify)
 
           return () => ipcRenderer.removeListener(spectrumFrameChannel, notify)
+        },
+        setDeviceTapNode: (nodeId: bigint | null) => invokeNativeSession(sessionSetDeviceTapNodeChannel, { nodeId }),
+        onDeviceTapFrame: (listener: (frame: NativeHostDeviceTapFrame) => void) => {
+          const notify = (_event: Electron.IpcRendererEvent, frame: NativeHostDeviceTapFrame) => listener(frame)
+          ipcRenderer.on(deviceTapFrameChannel, notify)
+
+          return () => ipcRenderer.removeListener(deviceTapFrameChannel, notify)
         },
         onScheduleProgress: (listener: (progress: NativeScheduleProgress) => void) => {
           const notify = (_event: Electron.IpcRendererEvent, progress: NativeScheduleProgress) => listener(progress)

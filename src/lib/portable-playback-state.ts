@@ -19,6 +19,7 @@ import type { PreparedStretchArtifactRepository } from "@daw-browser/audio-engin
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver"
 import type { PortablePreparedStretch, PortableOrdinaryDescriptor } from "~/lib/portable-playback-assets"
 import type { PortableSession, PortablePagedPreparation, PortablePreparedSource } from "~/lib/portable-paged-sources"
+import type { PlaybackDeviceTap } from "~/lib/portable-playback-device-tap"
 
 export type PortableStartResult = "started" | "unavailable"
 
@@ -307,4 +308,5 @@ export type PortableControllerContext = {
   input: PortableBrowserPlaybackControllerInput
   playback: PortablePlaybackState
   stretchRepository: PreparedStretchArtifactRepository
+  deviceTap: PlaybackDeviceTap
 }

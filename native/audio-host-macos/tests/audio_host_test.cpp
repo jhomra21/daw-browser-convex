@@ -2276,6 +2276,198 @@ void TestPagedInstrumentOutput(const std::uint32_t kind, const float position = 
   assert(paged.instrumentLockedBytes() == 0);
 }
 
+// The host's device tap: the node a client selects reports the levels in and out of each stage of its chain, and its
+// instrument's activity, in frames of the core's tap block.
+struct TapRig {
+  static constexpr std::uint32_t kBlock = 128;
+  daw::audio_host_macos::AudioHost host;
+  std::vector<float> input = std::vector<float>(kBlock, 0.25F);
+  std::vector<float> silence = std::vector<float>(kBlock, 0.0F);
+  std::vector<float> left = std::vector<float>(kBlock);
+  std::vector<float> right = std::vector<float>(kBlock);
+
+  void Configure() {
+    assert(host.Configure({.device_uid = "diagnostic", .sample_rate_hz = 48000,
+      .max_frames_per_block = kBlock, .channel_count = 2, .revision = 1}));
+  }
+  void Run() {
+    assert(host.SetTransport(1, false, 0));
+    assert(host.StartDiagnosticMode());
+  }
+  // One block of the constant input (or silence); the last frame the tap folded of what it measured.
+  void Render(const unsigned blocks, const bool signal, std::optional<daw::audio_host_macos::DeviceTapFrame>* last = nullptr) {
+    const float* const plane = signal ? input.data() : silence.data();
+    const std::array<const float*, 2> in{plane, plane};
+    const std::array<float*, 2> out{left.data(), right.data()};
+    for (unsigned block = 0; block < blocks; ++block) {
+      assert(host.ProcessPlanar(in, out, kBlock));
+      if (last == nullptr) continue;
+      if (auto frame = host.DrainDeviceTapFrame()) *last = frame;
+    }
+  }
+};
+
+void TestDeviceTapReportsEachStageOfTheSelectedNode() {
+  TapRig rig;
+  rig.Configure();
+  assert(rig.host.PrepareAndPublishGraph(2, GraphSnapshot(2, 1.0F, 0, true)));
+  rig.Run();
+  assert(!rig.host.SetDeviceTapNode(99));  // Not in the graph.
+  assert(rig.host.SetDeviceTapNode(2));
+  const auto patch = ProcessorStatePatch(2, 6.0F);
+  auto applied = std::async(std::launch::async, [&rig, &patch] { return rig.host.QueueProcessorStatePatch(patch); });
+  AwaitPatchPosted(rig.host);
+  rig.Render(1, true);
+  assert(applied.get().outcome == daw::audio_host_macos::ProcessorPatchOutcome::kApplied);
+  std::optional<daw::audio_host_macos::DeviceTapFrame> frame;
+  rig.Render(80, true, &frame);
+  assert(frame && frame->block.node_id == 2 && frame->block.stage_count == 1);
+  const auto& stage = frame->block.stages[0];
+  assert(stage.instance_id == 77 && stage.stage_index == 0);
+  const double input_rms = std::sqrt(stage.input_mean_square[0]);
+  const double output_rms = std::sqrt(stage.output_mean_square[0]);
+  assert(std::abs(input_rms - 0.25) < 0.01);
+  // +6 dB is a factor of 1.995 in amplitude, once the gain has settled.
+  assert(std::abs(output_rms / input_rms - 1.995) < 0.03);
+  assert(stage.gain_reduction_db == 0.0F);
+  assert(frame->sequence > 0 && frame->graph_revision == 2);
+  rig.host.Stop();
+}
+
+void TestDeviceTapStopsWhenNothingIsSelected() {
+  TapRig rig;
+  rig.Configure();
+  assert(rig.host.PrepareAndPublishGraph(2, GraphSnapshot(2, 1.0F, 0, true)));
+  rig.Run();
+  std::optional<daw::audio_host_macos::DeviceTapFrame> frame;
+  rig.Render(40, true, &frame);
+  assert(!frame);
+  assert(rig.host.SetDeviceTapNode(2));
+  rig.Render(40, true, &frame);
+  assert(frame);
+  assert(rig.host.SetDeviceTapNode(0));
+  frame.reset();
+  rig.Render(40, true, &frame);
+  assert(!frame);
+  rig.host.Stop();
+}
+
+// The audio thread never waits for the reader: a full queue drops frames of the visual only.
+void TestDeviceTapDropsWhenTheQueueIsFull() {
+  TapRig rig;
+  rig.Configure();
+  assert(rig.host.PrepareAndPublishGraph(2, GraphSnapshot(2, 1.0F, 0, true)));
+  rig.Run();
+  assert(rig.host.SetDeviceTapNode(2));
+  rig.Render(2000, true);
+  assert(rig.host.diagnostics().rejected_blocks == 0);
+  std::optional<daw::audio_host_macos::DeviceTapFrame> frame;
+  rig.Render(40, true, &frame);
+  assert(frame && frame->block.stage_count == 1);
+  rig.host.Stop();
+}
+
+// The drain thread is the device tap queue's only consumer. A selection change must not pop the queue from the control
+// thread: a second popper can rewind the read index or pop one event twice, which underflows queued_frames, leaves
+// Ready() true on an empty queue, and stops the drain thread for the rest of the session.
+// Ways this can fail: the drain thread leaves its loop while still running (exited_early), no node 2 frame arrives
+// after the last selection (node_two_frames), or a frame for an unselected node is sent.
+void TestDeviceTapSelectionChurnDoesNotStopTheDrainThread() {
+  TapRig rig;
+  rig.Configure();
+  assert(rig.host.PrepareAndPublishGraph(2, GraphSnapshot(2, 1.0F, 0, true)));
+  rig.Run();
+  std::atomic<bool> running = true;
+  std::atomic<bool> exited_early = false;
+  std::atomic<unsigned> node_two_frames = 0;
+  std::thread drain([&] {
+    while (rig.host.WaitForDeviceTapFrame(&running)) {
+      const auto frame = rig.host.DrainDeviceTapFrame();
+      if (frame && frame->block.node_id == 2) node_two_frames.fetch_add(1, std::memory_order_relaxed);
+    }
+    exited_early.store(running.load(std::memory_order_acquire), std::memory_order_release);
+  });
+  for (unsigned churn = 0; churn < 3000; ++churn) {
+    assert(rig.host.SetDeviceTapNode(2));
+    rig.Render(16, true);
+    assert(rig.host.SetDeviceTapNode(0));
+  }
+  assert(rig.host.SetDeviceTapNode(2));
+  node_two_frames.store(0, std::memory_order_relaxed);
+  rig.Render(40, true);
+  running.store(false, std::memory_order_release);
+  rig.host.WakeDeviceTapWait();
+  drain.join();
+  assert(!exited_early.load(std::memory_order_acquire));
+  assert(node_two_frames.load(std::memory_order_relaxed) > 0);
+  rig.host.Stop();
+}
+
+// Blocks queued for the previous selection are not sent once the selection moves off that node.
+void TestDeviceTapDropsQueuedBlocksOfAPreviousSelection() {
+  TapRig rig;
+  rig.Configure();
+  assert(rig.host.PrepareAndPublishGraph(2, GraphSnapshot(2, 1.0F, 0, true)));
+  rig.Run();
+  assert(rig.host.SetDeviceTapNode(2));
+  rig.Render(4, true);
+  assert(rig.host.SetDeviceTapNode(0));
+  assert(!rig.host.DrainDeviceTapFrame());
+  rig.host.Stop();
+}
+
+void TestDeviceTapReportsNoteOnsAndVoicesOfTheSelectedInstrument() {
+  using namespace daw::audio_host_macos;
+  using EventType = daw::audio_core::NativeInstrumentEventType;
+  TapRig rig;
+  rig.Configure();
+  UploadInstrument(rig.host, 1, SampleInstrumentPcm());
+  UploadInstrument(rig.host, 2, SampleInstrumentPcm(-1.0F));
+  assert(rig.host.PrepareGraphRevision(1, SampleInstrumentGraph(1, DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK)).code
+    == GraphRevisionStatusCode::kPrepared);
+  auto state = SampleInstrumentPayload(DAW_AUDIO_INSTRUMENT_KIND_DRUM_RACK, 1, true);
+  constexpr std::size_t zones_offset = 28 + daw::audio_core_wire::kSamplerStateBytes;
+  WriteLeU32(state, zones_offset + daw::audio_core_wire::kSampleZoneBytes + 8, 61);
+  WriteLeU32(state, zones_offset + daw::audio_core_wire::kSampleZoneBytes + 12, 61);
+  WriteLeU32(state, zones_offset + daw::audio_core_wire::kSampleZoneBytes + 16, 61);
+  assert(rig.host.ConfigureInstrumentStates(state));
+  assert(rig.host.PublishGraphRevision(1).code == GraphRevisionStatusCode::kPublished);
+  rig.Run();
+  assert(rig.host.SetDeviceTapNode(1));
+  const auto queue = [&](const EventType type, const std::uint32_t sequence) {
+    auto event = UrgentTransportRelease(1);
+    WriteLeU32(event, 20, sequence);
+    WriteLeU32(event, 36, static_cast<std::uint32_t>(type));
+    WriteLeU32(event, 44, 61);
+    const float velocity = 0.8F;
+    std::memcpy(event.data() + 48, &velocity, sizeof(velocity));
+    assert(rig.host.QueueInstrumentEvents(event));
+  };
+  assert(rig.host.SetTransport(1, true, 0));
+  queue(EventType::kLiveNoteOn, 1);
+  std::optional<DeviceTapFrame> frame;
+  bool struck = false;
+  bool sounding = false;
+  bool sampled = false;
+  for (unsigned block = 0; block < 40; ++block) {
+    rig.Render(1, false, &frame);
+    if (!frame) continue;
+    struck = struck || (frame->block.note_on_bits[61 / 32] >> (61 % 32) & 1U) != 0;
+    sounding = sounding || frame->block.active_voices > 0;
+    sampled = sampled || (frame->block.playhead_count > 0 && frame->block.playheads[0] >= 0.0F && frame->block.playheads[0] <= 1.0F);
+    frame.reset();
+  }
+  assert(struck && sounding && sampled);
+  queue(EventType::kLiveNoteOff, 2);
+  std::uint32_t voices = 1;
+  for (unsigned block = 0; block < 600 && voices != 0; ++block) {
+    rig.Render(1, false, &frame);
+    if (frame) voices = frame->block.active_voices;
+  }
+  assert(voices == 0);
+  rig.host.Stop();
+}
+
 // A live note scheduled for a later block must not hold up a note queued after it for the current one.
 void TestImmediateLiveNoteIsNotDelayedBehindAFutureOne() {
   using namespace daw::audio_host_macos;
@@ -7608,6 +7800,12 @@ int main(const int argc, const char* const argv[]) {
   TestSpectrumBlockSizeResolvesClosePartials();
   TestSpectrumBlockAndChannelChoices();
   TestSpectrumRejectsInvalidSettings();
+  TestDeviceTapReportsEachStageOfTheSelectedNode();
+  TestDeviceTapStopsWhenNothingIsSelected();
+  TestDeviceTapDropsWhenTheQueueIsFull();
+  TestDeviceTapDropsQueuedBlocksOfAPreviousSelection();
+  TestDeviceTapSelectionChurnDoesNotStopTheDrainThread();
+  TestDeviceTapReportsNoteOnsAndVoicesOfTheSelectedInstrument();
   for (const char mode : {'a', 'b', 'c', 'd', 'e', 'f'}) TestCheckpoint4ObservationHandoff(mode);
   for (const unsigned mode : {0U, 1U, 2U, 3U, 4U}) TestCheckpoint3WireOrigin(mode);
   TestCheckpoint3RapidNodeReaddition();

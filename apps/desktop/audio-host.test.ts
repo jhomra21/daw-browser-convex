@@ -107,6 +107,17 @@ const meterBatch = () => frame(44, Buffer.concat([
   u64(17), f32(0.25), f32(0.5), f32(0.5), f32(0.75),
   u64(23), f32(0.75), f32(1), f32(1.2), f32(0.25),
 ]))
+// The core's tap block as the host writes it: node 17 with one stage, three voices, note 61 struck and one playhead.
+const deviceTapFrame = () => {
+  const empty = () => Buffer.alloc(56)
+  const stage = Buffer.concat([
+    u64(77), u32(0), u32(9), f32(0.0625), f32(0.25), f32(0.25), f32(1), f32(0.5), f32(0.75), f32(1), f32(1.25), f32(6), u32(0),
+  ])
+  return frame(67, Buffer.concat([
+    u32(9), u32(1), u64(5), u64(17), u32(1600), u32(1), stage, ...Array.from({ length: 15 }, empty),
+    u32(3), u32(0), u32(1 << 29), u32(0), u32(0), u32(1), f32(0.5), ...Array.from({ length: 7 }, () => f32(0)),
+  ]))
+}
 const scheduleProgress = () => frame(46, Buffer.concat([
   u32(9), u32(1), u64(1), u64(180), u64(240), u64(7), u64(3), u64(0), u64(0),
   u32(1), u32(128), u32(64), u32(32),
@@ -229,6 +240,7 @@ process.stdin.on("data", (chunk) => {
       if (process.env.MODE !== "silent") process.stdout.write(hello())
       if (process.env.MODE === "notification") process.stdout.write(workerNotification())
       if (process.env.MODE === "meter") process.stdout.write(meterBatch())
+      if (process.env.MODE === "device-tap") process.stdout.write(deviceTapFrame())
       if (process.env.MODE?.startsWith("schedule")) process.stdout.write(scheduleProgress())
       if (process.env.MODE === "editor-interaction") process.stdout.write(editorInteractionNotification())
       if (process.env.MODE === "parameter-edit") process.stdout.write(parameterEditNotification())
@@ -374,6 +386,8 @@ process.stdin.on("data", (chunk) => {
       setTimeout(() => process.stdout.write(ack(type)), 30)
     } else if (type === 22 && process.env.MODE === "rollback-rejected") {
       process.stdout.write(ack(type, 0))
+    } else if (type === 66 && process.env.MODE === "device-tap" && !payload.equals(u64(17))) {
+      process.exit(2)
     } else if (type === 3 && process.env.MODE === "close-on-configure") {
       process.exit(0)
     } else if (type === 16 && process.env.MODE === "stop-reason"
@@ -407,7 +421,7 @@ describe("native audio host protocol", () => {
     expect(encodeNativeAudioHostControlFrame(nativeAudioHostControlTypes.graphRollback)).toEqual(
       Buffer.from([
         0x44, 0x41, 0x57, 0x48,
-        0x00, 0x00, 0x00, 0x22,
+        0x00, 0x00, 0x00, 0x23,
         0x00, 0x00, 0x00, 0x27,
         0x00, 0x00, 0x00, 0x00,
       ]),
@@ -1239,7 +1253,7 @@ type PatchStatusMode =
   | "patch-bad-refusal" | "patch-bad-core" | "patch-bad-length"
 
 const fixtureSupervisor = async (
-  mode?: ScheduleProgressMode | PatchStatusMode | "device-loss" | "transition-pending" | "offline-instrument-rejected" | "spool-failed-finish" | "spool-slow-stop" | "spool-bad-pool" | "spool-bad-meter" | "spool-bad-active" | "spool-bad-identity" | "spool-bad-totals" | "spool-reserved" | "spool" | "incompatible" | "loss" | "wrong-ack" | "rejected-ack" | "unavailable-ack" | "bad-ack-status" | "state-rejected" | "state-malformed" | "state-mismatch" | "notification" | "meter" | "schedule" | "editor-interaction" | "parameter-edit" | "silent" | "editor-anchor" | "editor-queued" | "ignore-teardown" | "rollback-rejected" | "begin-delayed" | "commit-delayed" | "close-on-configure" | "stop-reason" | "mapped-page-frame",
+  mode?: ScheduleProgressMode | PatchStatusMode | "device-loss" | "transition-pending" | "offline-instrument-rejected" | "spool-failed-finish" | "spool-slow-stop" | "spool-bad-pool" | "spool-bad-meter" | "spool-bad-active" | "spool-bad-identity" | "spool-bad-totals" | "spool-reserved" | "spool" | "incompatible" | "loss" | "wrong-ack" | "rejected-ack" | "unavailable-ack" | "bad-ack-status" | "state-rejected" | "state-malformed" | "state-mismatch" | "notification" | "meter" | "device-tap" | "schedule" | "editor-interaction" | "parameter-edit" | "silent" | "editor-anchor" | "editor-queued" | "ignore-teardown" | "rollback-rejected" | "begin-delayed" | "commit-delayed" | "close-on-configure" | "stop-reason" | "mapped-page-frame",
   onSpawn?: () => void,
   supervisorOptions?: NativeAudioHostSupervisorOptions,
   onChild?: (child: ChildProcessWithoutNullStreams) => void,
@@ -2252,6 +2266,37 @@ test("decodes bounded native meter batches", async () => {
         { nodeId: 23n, leftRms: 0.75, rightRms: 1, leftPeak: 1.2000000476837158, rightPeak: 0.25 },
       ],
     })
+  } finally {
+    await fixture.supervisor.teardown()
+    await fixture.dispose()
+  }
+})
+
+test("decodes the device tap frame and selects its node", async () => {
+  const fixture = await fixtureSupervisor("device-tap")
+
+  try {
+    const frame = new Promise((resolve) => fixture.supervisor.onDeviceTapFrame(resolve))
+    await fixture.supervisor.start()
+    await expect(frame).resolves.toEqual({
+      graphRevision: 9,
+      transportEpoch: 1,
+      sequence: 5n,
+      block: {
+        nodeId: 17n,
+        chain: {
+          stages: [{
+            instanceId: 77,
+            stageIndex: 0,
+            input: { rms: { left: 0.25, right: 0.5 }, peak: { left: 0.5, right: 0.75 } },
+            output: { rms: { left: 0.5, right: 1 }, peak: { left: 1, right: 1.25 } },
+            gainReductionDb: 6,
+          }],
+        },
+        activity: { activeVoices: 3, noteOns: [61], playheads: [0.5] },
+      },
+    })
+    await fixture.supervisor.setDeviceTapNode(17n)
   } finally {
     await fixture.supervisor.teardown()
     await fixture.dispose()

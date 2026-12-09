@@ -40,7 +40,7 @@ export type NativeHostRequestType = ControlTypes[
   | "recordingDeviceQuery" | "deviceInventoryQuery" | "cpuLoadQuery" | "graphPrepare" | "graphPublish" | "graphRetire"
   | "graphRollback" | "graphRevisionStatus" | "vstAttach" | "vstDetach" | "vstEditor"
   | "diagnosticStart" | "diagnostics" | "scheduleWindow" | "vstScheduleAutomationEnable"
-  | "instrumentStates" | "spectrumSelection"
+  | "instrumentStates" | "spectrumSelection" | "deviceTapSelection"
 ]
 
 export type NativeVstEditorStatus = {

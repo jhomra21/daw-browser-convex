@@ -668,6 +668,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     subscribeTrackLevels,
     subscribeMasterLevels,
     subscribeSpectrum,
+    subscribeDeviceChainLevels,
+    subscribeInstrumentActivity,
   } = usePlayheadControls({
     audioEngine,
     requiresNativeAudio,
@@ -2665,6 +2667,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         });
       },
       spectrumProvider: subscribeSpectrum,
+      deviceTap: { subscribeChain: subscribeDeviceChainLevels, subscribeActivity: subscribeInstrumentActivity },
       canWriteTrackRouting: canWriteTrack,
       grantClipWrite,
       onSelectClip: jumpToClip,

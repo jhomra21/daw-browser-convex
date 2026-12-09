@@ -1,5 +1,7 @@
 import { unsigned32Max } from "@daw-browser/desktop-protocol/wire-patterns"
 import { audioCoreWasmAbiVersion } from "@daw-browser/audio-core-wasm"
+import { decodeDeviceTapBlock } from "@daw-browser/audio-engine/device-tap"
+import { deviceTapBlockBytes } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { maxVst3WorkerEventsPerBlock } from "@daw-browser/plugin-host-protocol"
 import {
   portableGraphContractHash,
@@ -36,6 +38,7 @@ import type {
   NativeHostMeterBatch,
   NativeHostRecordingStatus,
   NativeHostSpectrumFrame,
+  NativeHostDeviceTapFrame,
   NativeInputDevice,
   NativeOutputDevice,
   NativeProcessorPatchStatus,
@@ -233,6 +236,20 @@ export const decodeSpectrumFrame = (frame: Buffer): NativeHostSpectrumFrame | un
   }
 
   return { graphRevision, transportEpoch, sequence, nodeId, sampleRateHz, fftSize, binCount, data }
+}
+
+export const decodeDeviceTapFrame = (frame: Buffer): NativeHostDeviceTapFrame | undefined => {
+  const payload = frame.subarray(headerBytes)
+
+  if (payload.byteLength !== 16 + deviceTapBlockBytes) return undefined
+  const graphRevision = payload.readUInt32BE(0)
+  const transportEpoch = payload.readUInt32BE(4)
+  const sequence = payload.readBigUInt64BE(8)
+  const block = decodeDeviceTapBlock(new DataView(payload.buffer, payload.byteOffset + 16, deviceTapBlockBytes), 0, false)
+
+  if (graphRevision === 0 || transportEpoch === 0 || sequence === 0n || !block) return undefined
+
+  return { graphRevision, transportEpoch, sequence, block }
 }
 
 export const decodeScheduleProgress = (frame: Buffer): NativeScheduleProgress | undefined => {

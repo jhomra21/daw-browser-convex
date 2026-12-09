@@ -6,6 +6,7 @@ import { createPlaybackStart } from "~/lib/portable-playback-start"
 import { createPlaybackSchedule } from "~/lib/portable-playback-schedule"
 import { createPlaybackRecording } from "~/lib/portable-playback-recording"
 import { createPlaybackLive } from "~/lib/portable-playback-live"
+import { createPlaybackDeviceTap } from "~/lib/portable-playback-device-tap"
 
 export type { PortableAdoptionResult, PortableLiveNoteHandle, PortableRecordingDiagnostics } from "~/lib/portable-playback-state"
 
@@ -17,7 +18,8 @@ export type { PortableAdoptionResult, PortableLiveNoteHandle, PortableRecordingD
 export const createPortableBrowserPlaybackController = (input: PortableBrowserPlaybackControllerInput) => {
   const playback = createPlaybackState()
   const stretchRepository = input.createPreparedStretchRepository?.() ?? createPreparedStretchArtifactRepository()
-  const shared = { input, playback, stretchRepository }
+  const deviceTap = createPlaybackDeviceTap(playback)
+  const shared = { input, playback, stretchRepository, deviceTap }
   const lifecycle = createSessionLifecycle(shared)
   const seeking = createPlaybackSeek(shared, lifecycle)
   const starting = createPlaybackStart(shared, lifecycle, seeking)
@@ -45,6 +47,8 @@ export const createPortableBrowserPlaybackController = (input: PortableBrowserPl
     startRecording,
     stopRecording,
     cancelRecording,
+    subscribeDeviceChainLevels: deviceTap.subscribeChain,
+    subscribeInstrumentActivity: deviceTap.subscribeActivity,
     isActive: () => playback.playing,
     isPrepared: () => playback.active !== undefined,
     preparedInstrumentIdentity: (targetId: string) => {

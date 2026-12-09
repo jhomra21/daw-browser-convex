@@ -105,7 +105,7 @@ const toPortableNodeKind = (
   return 'source' as const
 }
 
-const processorInstanceId = (id: string) => {
+export const processorInstanceId = (id: string) => {
   let value = 2166136261
 
   for (const character of id) value = Math.imul(value ^ character.charCodeAt(0), 16777619)

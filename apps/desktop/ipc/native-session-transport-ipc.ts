@@ -1,5 +1,6 @@
 import {
   sessionSetSpectrumNodeChannel,
+  sessionSetDeviceTapNodeChannel,
   sessionSetTransportChannel,
 } from "@daw-browser/desktop-protocol/ipc-channels"
 import type { NativeHostTransport } from "@daw-browser/audio-engine/native-host-wire"
@@ -17,6 +18,8 @@ const spectrumEnvelope = nativeSessionEnvelopeSchema(z.object({
     channel: z.enum(["both", "left", "right"]),
   }).strict(),
 }).strict())
+
+const deviceTapEnvelope = nativeSessionEnvelopeSchema(z.object({ nodeId: z.bigint().positive().nullable() }).strict())
 
 const transportSchema = z.object({
   epoch: unsigned32Schema,
@@ -52,6 +55,7 @@ export const registerNativeSessionTransportIpc = (dependencies: {
   allowed: (event: NativeSessionEvent) => boolean
   supervisor: () => {
     setSpectrumNode: (nodeId: bigint | null, settings: SpectrumSettings) => Promise<void>
+    setDeviceTapNode: (nodeId: bigint | null) => Promise<void>
     setTransport: (transport: NativeHostTransport, transactionToken?: string) => Promise<void>
   } | undefined
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- nativeSessionFailure classifies thrown values at this boundary.
@@ -65,6 +69,20 @@ export const registerNativeSessionTransportIpc = (dependencies: {
 
     try {
       await supervisor.setSpectrumNode(envelope.data.value.nodeId, envelope.data.value.settings)
+
+      return { ok: true as const }
+    } catch (error) {
+      return dependencies.fail(error)
+    }
+  })
+  dependencies.ipcMain.handle(sessionSetDeviceTapNodeChannel, async (event, value) => {
+    const supervisor = dependencies.allowed(event) ? dependencies.supervisor() : undefined
+    const envelope = deviceTapEnvelope.safeParse(value)
+
+    if (!supervisor || !envelope.success || envelope.data.transactionToken !== undefined) return dependencies.fail()
+
+    try {
+      await supervisor.setDeviceTapNode(envelope.data.value.nodeId)
 
       return { ok: true as const }
     } catch (error) {

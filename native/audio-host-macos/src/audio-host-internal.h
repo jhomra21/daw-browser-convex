@@ -301,6 +301,10 @@ struct AudioHost::Impl {
   NativeMeterObserver meter_observer{};
   std::uint64_t meter_sequence = 0;
   NativeSpectrumObserver spectrum_observer{};
+  NativeDeviceTapObserver device_tap_observer{};
+  // The drain thread is the device tap queue's only consumer; the control thread only records the selection here.
+  std::atomic<std::uint64_t> device_tap_selected_node{0};
+  std::uint64_t device_tap_sequence = 0;
   NativeTelemetryObserver telemetry_observer{};
   std::atomic<std::uint64_t> spectrum_selected_node{0};
   std::uint64_t spectrum_sequence = 0;
@@ -704,6 +708,8 @@ struct AudioHost::Impl {
   std::condition_variable meter_wait;
   mutable std::mutex spectrum_wait_mutex;
   std::condition_variable spectrum_wait;
+  mutable std::mutex device_tap_wait_mutex;
+  std::condition_variable device_tap_wait;
   void NotifyRecordingStatus() {
     {
       std::lock_guard lock(recording_wait_mutex);
@@ -819,6 +825,7 @@ struct AudioHost::Impl {
     if ((pending & kRealtimeRecordingStatus) != 0) NotifyRecordingStatus();
     if ((pending & NativeMeterObserver::kMeterReadyBit) != 0) meter_wait.notify_all();
     if ((pending & (1U << 4U)) != 0) spectrum_wait.notify_all();
+    if ((pending & NativeDeviceTapObserver::kReadyBit) != 0) device_tap_wait.notify_all();
     if ((pending & (kRealtimeScheduleProgress | kRealtimeLatencyCompleted)) != 0) {
       if (observer
         && (observer->observedEpoch != schedule_progress_epoch.load()

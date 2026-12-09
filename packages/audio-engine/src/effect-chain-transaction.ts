@@ -100,8 +100,6 @@ type EffectChainHost = {
   beginPublication: () => void
   finishPublication: () => void
   bypassStaticWorklet: (instanceId: string, chain: StaticWorkletNodeChain) => void
-  bindStaticWorkletMeter: (instanceId: string, chain: StaticWorkletNodeChain) => void
-  bindCompressorMeter: (instanceId: string, state: CompressorChainState) => void
   // Wires the committed chain. Settled false means the routing could not be published yet.
   route: (commit: ChainCommit) => { settled: boolean; inPlace: boolean }
 }
@@ -483,15 +481,6 @@ export const createEffectChainTransaction = (host: EffectChainHost) => {
     if (displaced.size > 0) host.retire(oldResources, displaced)
     host.publishResources(candidate.resources)
     recordCommittedParams(normalized, candidate.ownedIds, candidate)
-
-    for (const instance of normalized) {
-      const staticWorklet = candidate.resources.staticWorklets.get(instance.id)
-
-      if (staticWorklet) host.bindStaticWorkletMeter(instance.id, staticWorklet)
-      const compressor = candidate.resources.compressors.get(instance.id)
-
-      if (compressor) host.bindCompressorMeter(instance.id, compressor)
-    }
 
     const routed = host.route({
       previous, instances: normalized, changed, ownedIds: candidate.ownedIds,

@@ -44,6 +44,40 @@ float *graph_stage_sample(
   return core.graph_stage_buffers.get() + offset;
 }
 
+// How much a gate, compressor or limiter is taking off at this frame, in dB (0 or above).
+float dynamics_gain_reduction_db(const Core &core, const GraphRevision::Processor &processor) {
+  switch (processor.kind) {
+    case DAW_AUDIO_PROCESSOR_KIND_GATE: return std::max(0.0F, -core.gate_histories[processor.gate_slot].kernel.gain_reduction_db());
+    case DAW_AUDIO_PROCESSOR_KIND_COMPRESSOR:
+      return std::max(0.0F, -core.compressor_histories[processor.compressor_slot].kernel.gain_reduction_db());
+    case DAW_AUDIO_PROCESSOR_KIND_LIMITER: return std::max(0.0F, core.limiter_histories[processor.limiter_slot].kernel.gain_reduction_db());
+    default: return 0.0F;
+  }
+}
+
+bool is_dynamics_kind(uint32_t kind) {
+  return kind == DAW_AUDIO_PROCESSOR_KIND_GATE || kind == DAW_AUDIO_PROCESSOR_KIND_COMPRESSOR || kind == DAW_AUDIO_PROCESSOR_KIND_LIMITER;
+}
+
+// The selected instrument node's voices after the block: how many sound and, for a sampler, where each one stands in its sample.
+void tap_instrument_activity(Core &core, const daw_audio_graph_node_descriptor &node, const InstrumentNodeState &state) {
+  daw_audio_device_tap_block &block = core.device_tap.block;
+  if (node.instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
+    for (const InstrumentVoice &voice : state.voices) block.active_voices += voice.active ? 1u : 0u;
+  } else if (node.instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
+    for (const GranularVoice &voice : state.granular_voices) block.active_voices += voice.active ? 1u : 0u;
+  } else {
+    for (const SampleVoice &voice : state.sample_voices) {
+      if (!voice.active) continue;
+      ++block.active_voices;
+      const AssetSlot *asset = find_asset(&core, state.applied.zones[voice.zone].asset);
+      if (asset == nullptr || asset->frame_count == 0 || block.playhead_count >= DAW_AUDIO_CORE_DEVICE_TAP_MAX_PLAYHEADS) continue;
+      block.playheads[block.playhead_count++] = static_cast<float>(
+        std::clamp(voice.position / static_cast<double>(asset->frame_count), 0.0, 1.0));
+    }
+  }
+}
+
 float deletion_fade_gain(uint32_t elapsed, uint32_t fade_frames) {
   return elapsed >= fade_frames ? 0.0F : 1.0F - static_cast<float>(elapsed) / static_cast<float>(fade_frames);
 }
@@ -277,15 +311,29 @@ bool render_chain_segment(
       run[run_count++] = items[++position];
     }
     live = live || !first.ghost;
+    std::array<DeviceTapAccumulator *, kMaximumChainItems> taps{};
     for (uint32_t index = 0; index < run_count; ++index) {
       prepare_processor_parameter_cache(core, graph.processors[run[index].processor_index]);
+      if (core.device_tap.node_index == node_index) taps[index] = device_tap_find(core.device_tap, run[index].processor_index);
     }
     for (uint32_t frame = frame_begin; frame < frame_end; ++frame) {
       float &left = *graph_stage_sample(core, kGraphPreFaderStage, node_index, 0, frame);
       float &right = *graph_stage_sample(core, kGraphPreFaderStage, node_index, 1, frame);
       const float dry_left = left;
       const float dry_right = right;
-      for (uint32_t index = 0; index < run_count; ++index) render_chain_frame(core, graph, run[index], frame, left, right);
+      for (uint32_t index = 0; index < run_count; ++index) {
+        DeviceTapAccumulator *tap = taps[index];
+        if (tap == nullptr) {
+          render_chain_frame(core, graph, run[index], frame, left, right);
+          continue;
+        }
+        device_tap_accumulate(tap->input_square, tap->input_peak, left, right);
+        render_chain_frame(core, graph, run[index], frame, left, right);
+        device_tap_accumulate(tap->output_square, tap->output_peak, left, right);
+        if (tap->dynamics) {
+          tap->gain_reduction_db = std::max(tap->gain_reduction_db, dynamics_gain_reduction_db(core, graph.processors[run[index].processor_index]));
+        }
+      }
       if (!first.detached) continue;
       const float wet = deletion_fade_gain(fade_start + frame, graph.fade_frames);
       left = dry_left + (left - dry_left) * wet;
@@ -458,6 +506,11 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
     core.node_fade_start[node_index] = runtime_slot_renderable(core, node_slot, graph.node_generations[node_index])
       ? node_slot.fade_elapsed.load(std::memory_order_relaxed) : graph.fade_frames;
   }
+  const uint64_t tap_selection = core.device_tap.selected_node.load(std::memory_order_acquire);
+  if (core.device_tap.applied_node != tap_selection) {
+    core.device_tap.applied_node = tap_selection;
+    core.device_tap.block = {};
+  }
   const bool solo = resolve_mixer_solo(core, graph, block.frame_count);
   for (uint32_t ordered = 0; ordered < graph.total_node_count(); ++ordered) {
     const uint32_t node_index = graph.process_order[ordered];
@@ -465,6 +518,8 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
     const bool ghost_node = node_index >= graph.node_count;
     if (ghost_node && core.node_fade_start[node_index] >= graph.fade_frames) continue;
     const uint32_t node_slot = graph.node_slots[node_index];
+    const bool tapped = !ghost_node && tap_selection != 0 && node.id == tap_selection;
+    if (tapped) device_tap_begin(core.device_tap, node.id, node_index, block.frame_count);
     InstrumentNodeState &instrument_state = core.instrument_runtime[node_slot];
     // The instrument and, while it fades out, the one it replaced and the ones
     // that one replaced in turn. `elapsed` is the clock of the fade-in that link
@@ -509,6 +564,9 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
           const daw_audio_instrument_event &event = core.active_instrument_events[event_index];
           if (event.frame_offset != frame) break;
           ++instrument_event_cursor;
+          if (tapped && portable_instrument_event_type(event) == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON) {
+            device_tap_note_on(core.device_tap, event.note);
+          }
           if (is_native_transport_release(event.type)) {
             for (uint32_t link = 0; link < instrument_link_count; ++link) release_instrument_state(*instrument_links[link].state);
           } else if (is_native_all_sound_off(event.type)) {
@@ -570,6 +628,7 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
       *graph_stage_sample(core, kGraphPreFaderStage, node_index, 1, frame) =
         *graph_stage_sample(core, kGraphPreFxStage, node_index, 1, frame);
     }
+    if (tapped && node.kind == DAW_AUDIO_GRAPH_NODE_INSTRUMENT) tap_instrument_activity(core, node, instrument_state);
 #if defined(DAW_AUDIO_CORE_ENABLE_NATIVE_GRAPH_HOOKS)
     const NativeGraphHooks &native_stages = *core.published_native_hooks;
 #endif
@@ -638,6 +697,19 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
       if (stage.kind != NativeGraphStageKind::kExternal) plan_order[built_in_count++] = {stage.processor_index, stage.renderer};
     }
     if (old_frames > 0) order_chain_for_dip(graph, node_dip, plan_order.data(), built_in_count, old_order.data());
+    std::array<DeviceTapAccumulator *, kMaximumChainItems> external_taps{};
+    if (tapped) {
+      for (std::uint32_t stage_index = 0; stage_index < native_stages.stage_counts[node_index]; ++stage_index) {
+        const NativeGraphStage &stage = native_stages.stages[node_index][stage_index];
+        if (stage.kind == NativeGraphStageKind::kExternal) {
+          external_taps[stage_index] = device_tap_add_stage(core.device_tap, 0, stage_index, 0, kDeviceTapExternalStage, false);
+        } else {
+          const GraphRevision::Processor &processor = graph.processors[stage.processor_index];
+          device_tap_add_stage(core.device_tap, processor.instance_id, stage_index, processor.kind, stage.processor_index,
+            is_dynamics_kind(processor.kind));
+        }
+      }
+    }
     // Built-in stages are gathered until an external stage interrupts the chain.
     std::array<ChainItem, kMaximumChainItems> pending;
     std::array<ChainItem, kMaximumChainItems> old_pending;
@@ -682,6 +754,14 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
           .instrument_events = {},
           .attachment = stage.attachment,
         };
+        DeviceTapAccumulator *external_tap = external_taps[stage_index];
+        if (external_tap != nullptr) {
+          for (std::uint32_t frame = 0; frame < block.frame_count; ++frame) {
+            device_tap_accumulate(external_tap->input_square, external_tap->input_peak,
+              *graph_stage_sample(core, kGraphPreFaderStage, node_index, 0, frame),
+              *graph_stage_sample(core, kGraphPreFaderStage, node_index, 1, frame));
+          }
+        }
         native_stages.hook(render);
         processed_chain = true;
         for (std::uint32_t frame = 0; frame < block.frame_count; ++frame) {
@@ -689,6 +769,7 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
           float &right = *graph_stage_sample(core, kGraphPreFaderStage, node_index, 1, frame);
           if (!std::isfinite(left)) left = 0.0F;
           if (!std::isfinite(right)) right = 0.0F;
+          if (external_tap != nullptr) device_tap_accumulate(external_tap->output_square, external_tap->output_peak, left, right);
         }
         continue;
       }
@@ -704,7 +785,13 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
     for (uint32_t position = processor_range.start; position < processor_end; ++position) {
       const uint32_t processor_index = graph.processor_indices[position];
       const ProcessorRenderer render = find_processor_renderer(graph.processors[processor_index].kind);
-      if (render != nullptr) chain[chain_count++] = {static_cast<uint16_t>(processor_index), render};
+      if (render == nullptr) continue;
+      if (tapped) {
+        const GraphRevision::Processor &processor = graph.processors[processor_index];
+        device_tap_add_stage(core.device_tap, processor.instance_id, chain_count, processor.kind,
+          static_cast<uint16_t>(processor_index), is_dynamics_kind(processor.kind));
+      }
+      chain[chain_count++] = {static_cast<uint16_t>(processor_index), render};
     }
     std::array<ChainItem, kMaximumChainItems> old_chain;
     if (old_frames > 0) order_chain_for_dip(graph, node_dip, chain.data(), chain_count, old_chain.data());
@@ -725,6 +812,7 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
         *graph_stage_sample(core, kGraphPreFaderStage, node_index, 1, frame) = utility_right;
       }
     }
+    if (tapped) device_tap_finish(core.device_tap);
     apply_node_dip(core, graph, node_index, block.frame_count, old_frames, hold_frames);
     MixerBlock mixer = begin_mixer_block(core, node.mixer, node_slot);
     for (uint32_t frame = 0; frame < block.frame_count; ++frame) {
@@ -764,6 +852,7 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
           graph_stage_sample(core, kGraphOutputStage, node_index, 1, 0),
         },
         .instrument_events = {},
+        .device_tap = tapped ? &core.device_tap.block : nullptr,
         .attachment = core.published_native_hooks->observer_attachment,
       });
     }

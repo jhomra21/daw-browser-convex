@@ -8,6 +8,7 @@
 #include <string_view>
 #endif
 
+#include "audio_core_device_tap.h"
 #include "dsp/biquad.h"
 #include "dsp/eq_band.h"
 #include "dsp/lfo.h"
@@ -863,6 +864,7 @@ struct Core {
   std::size_t prepare_step_count = 0;
 #endif
   std::unique_ptr<float[]> graph_stage_buffers{};
+  DeviceTap device_tap{};
   // A history is shared by every edge reading the same pre-gain source tap.
   // Zero-delay ghosts consume current-block stages. Delayed ghosts reserve
   // only their actual readers, until the deletion fade and reader epoch finish.

@@ -1,8 +1,6 @@
-import { isGainReductionMeterKind, isOwnedProcessorKind } from '@daw-browser/shared'
+import { isOwnedProcessorKind } from '@daw-browser/shared'
 import type { FxChainStageConfig } from './effects/chain'
-import type { CompressorChainState } from './effects/compressor-chain-state'
-import type { CompressorMeterListener } from './effects/compressor-worklet'
-import { disconnectStaticWorkletNodeChain, resolveStaticWorkletAutomationBinding, subscribeStaticGateMeter, type GateMeterListener, type StaticWorkletNodeChain } from './effects/static-worklet-chain'
+import { disconnectStaticWorkletNodeChain, resolveStaticWorkletAutomationBinding } from './effects/static-worklet-chain'
 import type { AutomationAudioBinding } from './automation'
 import { resolveDelayAutomationBindings, resolveEqAutomationBindings, resolveReverbAutomationBindings, resolveSaturatorAutomationBindings } from './automation-bindings'
 import type { AudioEffectRuntimeInstance } from './effects/runtime-instance'
@@ -14,38 +12,7 @@ const replaceMap = <Value,>(target: Map<string, Value>, source: Map<string, Valu
   for (const [id, value] of source) target.set(id, value)
 }
 
-const subscribeMeter = <Listener,>(
-  listenersById: Map<string, Set<Listener>>,
-  subscriptions: Map<string, () => void>,
-  instanceId: string,
-  listener: Listener,
-  bind: () => void,
-  onRelease?: (listener: Listener) => void,
-) => {
-  let listeners = listenersById.get(instanceId)
-
-  if (!listeners) {
-    listeners = new Set()
-    listenersById.set(instanceId, listeners)
-  }
-
-  listeners.add(listener)
-
-  if (!subscriptions.has(instanceId)) bind()
-
-  return () => {
-    onRelease?.(listener)
-    listeners.delete(listener)
-
-    if (listeners.size > 0) return
-    subscriptions.get(instanceId)?.()
-    subscriptions.delete(instanceId)
-    listenersById.delete(instanceId)
-  }
-}
-
-// Everything one effect chain (a track's, or the master's) holds per instance: the nodes and chain states, the meter
-// listeners bound to them, the parameters the nodes are known to hold, and the resources a routing swap has yet to close.
+// Everything one effect chain (a track's, or the master's) holds per instance: the nodes and chain states, the parameters the nodes are known to hold, and the resources a routing swap has yet to close.
 export const createChainInstanceState = () => {
   const resources: InstanceResources = {
     eqs: new Map(),
@@ -59,39 +26,9 @@ export const createChainInstanceState = () => {
   // Recorded when a request commits. A request superseded after it changed a node leaves the node on its value, so the
   // installed chain alone cannot say whether a request is already in place.
   const liveParams = new Map<string, AudioEffectRuntimeInstance['params']>()
-  const compressorMeterListeners = new Map<string, Set<CompressorMeterListener>>()
-  const compressorMeterSubscriptions = new Map<string, () => void>()
-  const gateMeterListeners = new Map<string, Set<GateMeterListener>>()
-  const gateMeterSubscriptions = new Map<string, () => void>()
   let retired: Array<{ resources: InstanceResources; ids: Set<string> }> = []
 
-  const bindGateMeter = (instanceId: string, chain: StaticWorkletNodeChain) => {
-    gateMeterSubscriptions.get(instanceId)?.()
-    gateMeterSubscriptions.delete(instanceId)
-    const listeners = gateMeterListeners.get(instanceId)
-
-    if (!isGainReductionMeterKind(chain.kind) || !listeners || listeners.size === 0) return
-    gateMeterSubscriptions.set(instanceId, subscribeStaticGateMeter(chain, (frame) => {
-      for (const listener of listeners) listener(frame)
-    }))
-  }
-
-  const bindCompressorMeter = (instanceId: string, state: CompressorChainState) => {
-    compressorMeterSubscriptions.get(instanceId)?.()
-    compressorMeterSubscriptions.delete(instanceId)
-    const listeners = compressorMeterListeners.get(instanceId)
-
-    if (!listeners || listeners.size === 0) return
-    compressorMeterSubscriptions.set(instanceId, state.subscribeMeter((frame) => {
-      for (const listener of listeners) listener(frame)
-    }))
-  }
-
   const close = (instanceId: string) => {
-    compressorMeterSubscriptions.get(instanceId)?.()
-    compressorMeterSubscriptions.delete(instanceId)
-    gateMeterSubscriptions.get(instanceId)?.()
-    gateMeterSubscriptions.delete(instanceId)
     resources.eqs.get(instanceId)?.close()
     resources.eqs.delete(instanceId)
     resources.compressors.get(instanceId)?.close()
@@ -125,8 +62,6 @@ export const createChainInstanceState = () => {
       for (const { resources: displaced, ids } of retired) closeResources(displaced, ids)
       retired = []
     },
-    bindGateMeter,
-    bindCompressorMeter,
     close,
     closeAll: () => {
       const ids = new Set<string>()
@@ -139,41 +74,6 @@ export const createChainInstanceState = () => {
       }
 
       for (const id of ids) close(id)
-    },
-    // Compressor and gate meter listeners outlive their instance and rebind when a chain installs one.
-    subscribeCompressorMeter: (instanceId: string, listener: CompressorMeterListener) => subscribeMeter(
-      compressorMeterListeners,
-      compressorMeterSubscriptions,
-      instanceId,
-      listener,
-      () => {
-        const state = resources.compressors.get(instanceId)
-
-        if (state) bindCompressorMeter(instanceId, state)
-      },
-    ),
-    subscribeGateMeter: (instanceId: string, listener: GateMeterListener) => subscribeMeter(
-      gateMeterListeners,
-      gateMeterSubscriptions,
-      instanceId,
-      listener,
-      () => {
-        const chain = resources.staticWorklets.get(instanceId)
-
-        if (chain) bindGateMeter(instanceId, chain)
-      },
-      (released) => released({ gainReductionDb: 0 }),
-    ),
-    hasMeterListeners: () => compressorMeterListeners.size > 0 || gateMeterListeners.size > 0,
-    forgetCompressorMeterListeners: () => {
-      compressorMeterSubscriptions.clear()
-      compressorMeterListeners.clear()
-    },
-    forgetMeterListeners: () => {
-      gateMeterSubscriptions.clear()
-      gateMeterListeners.clear()
-      compressorMeterSubscriptions.clear()
-      compressorMeterListeners.clear()
     },
     // One named instance, or (without one) the single instance of each kind the chain holds.
     automationBindings: (parameterId: string, effectInstanceId?: string): AutomationAudioBinding[] => {

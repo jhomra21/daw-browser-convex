@@ -8592,9 +8592,13 @@ test('a ruler locate while a take saves after a refresh fault does not hang the 
       releaseB6fLive(live.take.save)
       await live.until(() => session?.transports.at(-1) === false)
       await live.until(() => !live.playback.isPortableBrowserPlayback())
+      await live.settle()
+      // The Pause that ends the run keeps the paused session live, at the locate the player made while it waited.
       expect({ faults: live.faults.length, playing: live.playback.isPlaying(), portableActive: live.playback.isPortableBrowserPlayback(),
-        workletRunning: session?.transports.at(-1), finalizedFrames: recording.finalizedFrames, take: live.take.live })
-        .toEqual({ faults: 1, playing: false, portableActive: false, workletRunning: false, finalizedFrames: [512], take: false })
+        workletRunning: session?.transports.at(-1), finalizedFrames: recording.finalizedFrames, take: live.take.live,
+        pausedSessionKept: live.playback.isPortableBrowserPlaybackPrepared(), position: session?.positions.at(-1) })
+        .toEqual({ faults: 1, playing: false, portableActive: false, workletRunning: false, finalizedFrames: [512], take: false,
+          pausedSessionKept: true, position: { seq: expect.any(Number), sec: 10, running: false } })
     } finally { recording.restore() }
   }, false)
 })

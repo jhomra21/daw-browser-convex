@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { createDeviceTapHub, decodeDeviceTapBlock, deviceTapBlockBytes, type DeviceTapBlock } from './device-tap'
+import { createDeviceTapHub, decodeDeviceTapBlock, type DeviceTapBlock } from './device-tap'
+import { deviceTapBlockBytes } from './portable-wasm-protocol'
 import { nativeGraphNodeId } from './native-host-wire'
 
 // The core's block written field by field in either byte order: node 5 with two stages, 3 voices, notes 0 and 61, one playhead.

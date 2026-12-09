@@ -16,11 +16,12 @@ import {
   isPortableExpressionKind, isPortableFrameSchedule, portableExpressionValueValid, type PortableExpressionKind, type PortableFrameSchedule,
 } from './portable-frame-scheduling'
 
-import { deviceTapBlockBytes } from './device-tap'
-
 export const portableWasmProtocolVersion = 2
 export const portableWasmMaxPendingEvents = 256
 export const portableSourceCapacityReason = `Portable source schedule exceeds the ${portableWasmMaxPendingEvents}-event capacity.`
+
+// The size of the core's device tap block: stages, voices, note bits and playheads as the core lays them out.
+export const deviceTapBlockBytes = 968
 export const portableWasmMaxInstrumentEvents = 256
 export const portableWasmMaxGraphNodes = 64
 export const portableWasmMaxGraphEdges = 256

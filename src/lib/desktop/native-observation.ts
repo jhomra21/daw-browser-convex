@@ -46,10 +46,12 @@ export const createNativeObservation = (host: NativeObservationHost) => {
   let unsubscribeSpectrum: (() => void) | undefined
   let unsubscribeDeviceTap: (() => void) | undefined
   let latestDeviceTapSequence = 0n
+
   // The host measures the chain of one track; a refused selection (the graph is not published yet) is asked again at the next publication.
   const deviceTap = createDeviceTapHub((nodeId) => {
     if (host.state().sessionStarted) void host.session?.setDeviceTapNode?.(nodeId).catch(() => undefined)
   })
+
   let meterNodeIds = new Map<bigint, string>()
   let meterRevision = 0
   let latestMeterSequence = 0n

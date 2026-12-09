@@ -1,4 +1,5 @@
 import { nativeGraphNodeId } from './native-host-wire'
+import { deviceTapBlockBytes } from './portable-wasm-protocol'
 
 // What the audio core measures of the one track the UI is watching: the level into and out of every device of its chain,
 // the gain a Gate, Compressor or Limiter takes off, and what its instrument is doing. The core fills the same block
@@ -37,7 +38,6 @@ export type DeviceTapBlock = {
   activity: InstrumentActivity
 }
 
-export const deviceTapBlockBytes = 968
 const maximumStages = 16
 const stageBytes = 56
 const stagesOffset = 16

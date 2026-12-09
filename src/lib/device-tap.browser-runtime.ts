@@ -101,7 +101,7 @@ const run = async () => {
         seen.maxInputRms = Math.max(seen.maxInputRms, stage.input.rms.left)
       }
 
-      for (const check of [...waiters]) check()
+      for (const check of waiters) check()
     })
 
     const stopActivity = controller.subscribeInstrumentActivity(trackId, (activity) => {
@@ -111,7 +111,7 @@ const run = async () => {
       seen.maxVoices = Math.max(seen.maxVoices, activity?.activeVoices ?? 0)
       seen.maxPlayheads = Math.max(seen.maxPlayheads, activity?.playheads.length ?? 0)
 
-      for (const check of [...waiters]) check()
+      for (const check of waiters) check()
     })
 
     return { seen, stop: () => { stopChain(); stopActivity() } }

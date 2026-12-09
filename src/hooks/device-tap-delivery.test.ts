@@ -3,6 +3,7 @@ import { createDeviceTapDelivery } from './device-tap-delivery'
 
 const engines = () => {
   const state = { nativePrepared: false, nativeListeners: new Set<(value: string | null) => void>(), browserListeners: new Set<(value: string | null) => void>() }
+
   const delivery = createDeviceTapDelivery<string>({
     isNativePrepared: () => state.nativePrepared,
     subscribeNative: (listener) => {

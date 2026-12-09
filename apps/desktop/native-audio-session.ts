@@ -10,7 +10,7 @@ import type { DesktopAudioLifecycle } from "../../src/lib/desktop-audio-lifecycl
 /* oxlint-enable eslint/no-restricted-imports */
 import type { NativeHostMeterBatch, NativeScheduleProgress } from "@daw-browser/audio-engine/native-host-wire"
 import { nativeAudioHostScheduleProgressBytes } from "@daw-browser/desktop-protocol/native-audio-host"
-import { deviceTapBlockBytes } from "@daw-browser/audio-engine/device-tap"
+import { deviceTapBlockBytes } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { createNativeVstProjectBindings } from "./native-vst-project-bindings"
 import { nativeSessionRequestAllowed, type NativeSessionEvent } from "./ipc/native-session-access"
 import { createBenchmarkRecordingTelemetry } from "./benchmark-runtime"

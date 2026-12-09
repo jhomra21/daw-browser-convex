@@ -3210,6 +3210,7 @@ export class DawPortableAudioCoreHost {
 
     this.flushProcessorEventAcks('applied')
     this.flushProcessorAutomationAcks('applied')
+
     if (this.deviceTapSelected) this.postDeviceTap()
 
     for (let frame = 0; frame < frames; frame += 1) {

@@ -1,6 +1,7 @@
 import { unsigned32Max } from "@daw-browser/desktop-protocol/wire-patterns"
 import { audioCoreWasmAbiVersion } from "@daw-browser/audio-core-wasm"
-import { decodeDeviceTapBlock, deviceTapBlockBytes } from "@daw-browser/audio-engine/device-tap"
+import { decodeDeviceTapBlock } from "@daw-browser/audio-engine/device-tap"
+import { deviceTapBlockBytes } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { maxVst3WorkerEventsPerBlock } from "@daw-browser/plugin-host-protocol"
 import {
   portableGraphContractHash,

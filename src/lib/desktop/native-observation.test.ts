@@ -19,6 +19,7 @@ const setup = () => {
   const selected: (bigint | null)[] = []
   let emit: (frame: NativeHostDeviceTapFrame) => void = () => undefined
   const state = { sessionStarted: true, transportEpoch: 1 }
+
   const observation = createNativeObservation({
     session: {
       onDeviceTapFrame: (listener) => {
@@ -43,6 +44,7 @@ const setup = () => {
       projectGeneration: 1,
     }),
   })
+
   const tracks = [{ id: "track-a" }, { id: "track-b" }]
   observation.configure(5, tracks)
   observation.attach()

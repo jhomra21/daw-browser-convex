@@ -32,6 +32,8 @@ const MAXIMUM_BOX = 1024
 // A steady tone's peaks are read with a sub-sample-position ripple; holding the minimum for longer than its cycle keeps
 // the tone's gain constant. The ring must fit the lookahead window and the hold; where it cannot, the hold is cut short.
 const HOLD_MS = 10
+// A lookahead change reads the audio at both delays for this long and moves from the old to the new.
+const CROSSFADE_MS = 10
 
 const HOLD_CAPACITY = 4096
 const HOLD_MASK = HOLD_CAPACITY - 1
@@ -126,10 +128,16 @@ class Box {
     this.index = 0
   }
 
+  // Keeps the pushes so far and averages the last `length` of them from now on.
+  resize(length) {
+    this.sum = 0
+
+    for (let back = 1; back <= length; back++) this.sum += this.ring[(this.index - back) & (MAXIMUM_BOX - 1)]
+  }
+
   push(value, length) {
-    this.sum += value - this.ring[this.index]
-    this.ring[this.index] = value
-    this.index = this.index + 1 >= length ? 0 : this.index + 1
+    this.sum += value - this.ring[(this.index - length) & (MAXIMUM_BOX - 1)]
+    this.ring[this.index++ & (MAXIMUM_BOX - 1)] = value
 
     return Math.fround(this.sum / length)
   }
@@ -158,6 +166,9 @@ class LimiterKernel {
     this.bound = 1
     this.boxLengths = [1, 1]
     this.delay = 0
+    this.previousDelay = 0
+    this.fadeLeft = 0
+    this.fadeFrames = 1
     this.ahead = MINIMUM_AHEAD
     this.holdFrames = 0
     this.write = 0
@@ -183,6 +194,8 @@ class LimiterKernel {
     this.write = 0
     this.boxLengths = [1, 1]
     this.delay = 0
+    this.previousDelay = 0
+    this.fadeLeft = 0
   }
 
   latencyFrames(lookaheadMs) {
@@ -256,8 +269,9 @@ class LimiterKernel {
   configure(lookaheadMs) {
     const delay = this.latencyFrames(lookaheadMs)
 
-    if (delay === this.delay) return
-    this.reset()
+    // A change that arrives while the last one is still crossfading waits for it to finish.
+    if (delay === this.delay || this.fadeLeft > 0) return
+    this.previousDelay = this.delay
     this.delay = delay
     this.ahead = Math.min(Math.max(delay - BOX_FRAMES, MINIMUM_AHEAD), MAXIMUM_AHEAD) & ~1
     this.design(this.ahead)
@@ -266,10 +280,16 @@ class LimiterKernel {
     this.holdFrames = Math.min(Math.round(HOLD_MS * 0.001 * this.rate), HOLD_CAPACITY - 2 - span)
 
     for (const channel of this.channels) {
-      channel.first.start(this.boxLengths[0])
-      channel.second.start(this.boxLengths[1])
+      if (this.previousDelay === 0) {
+        channel.first.start(this.boxLengths[0])
+        channel.second.start(this.boxLengths[1])
+      } else {
+        channel.first.resize(this.boxLengths[0])
+        channel.second.resize(this.boxLengths[1])
+      }
     }
 
+    this.fadeLeft = this.fadeFrames = this.previousDelay === 0 ? 0 : Math.max(1, Math.round(CROSSFADE_MS * 0.001 * this.rate))
     this.autoBuild = this.onePole(AUTO_BUILD_MS)
     this.autoDecay = this.onePole(AUTO_SLOW_MS)
   }
@@ -337,6 +357,19 @@ class LimiterKernel {
     channel.sustain = flushDenormal(working ? f(channel.sustain + f(f(1 - channel.sustain) * f(1 - this.autoBuild))) : f(channel.sustain * this.autoDecay))
   }
 
+  // The gained audio at `read` under the current gain, held to the ceiling it was detected under.
+  limited(channel, read) {
+    let value = f(channel.gained[read] * channel.gain)
+    const ceiling = this.ceilings[read]
+
+    if (Math.abs(value) > ceiling) {
+      if (Math.abs(value) > f(ceiling * f(1.00001))) this.safetyClips++
+      value = Math.sign(value) * ceiling
+    }
+
+    return value
+  }
+
   // Writes the delayed, limited pair into out[0..1]; `enabled` false crossfades to the delayed dry signal over 10 ms.
   process(values, lookaheadMs, autoRelease, enabled, inputLeft, inputRight, out) {
     this.configure(lookaheadMs)
@@ -361,7 +394,20 @@ class LimiterKernel {
     for (let c = 0; c < 2; c++) target[c] = Math.min(1, f(f(this.ceiling * DETECTOR_MARGIN) / Math.max(this.truePeak(this.channels[c]), f(1e-12))))
     const linked = Math.min(target[0], target[1])
     const read = (this.write - this.delay) & MASK
+    // After a lookahead change the audio is read at both delays and moved from one to the other, so the change is a short
+    // crossfade instead of a gap or a jump in the signal.
+    const previousRead = (this.write - this.previousDelay) & MASK
+    const fading = this.fadeLeft > 0
+    let fade = 1
+
+    if (fading) {
+      const progress = f(1 - f(this.fadeLeft-- / this.fadeFrames))
+
+      fade = f(f(progress * progress) * f(3 - f(2 * progress)))
+    }
+
     const wet = [0, 0]
+    const dry = [0, 0]
 
     for (let c = 0; c < 2; c++) {
       const channel = this.channels[c]
@@ -370,21 +416,21 @@ class LimiterKernel {
       channel.gain = Math.min(smooth, f(1 + f(this.releaseCoefficient(channel, autoRelease, releaseCoefficient) * f(channel.gain - 1))))
 
       if (autoRelease) this.trackSustain(channel, smooth)
-      let value = f(channel.gained[read] * channel.gain)
-      const ceiling = this.ceilings[read]
+      wet[c] = this.limited(channel, read)
+      dry[c] = channel.dry[read]
 
-      if (Math.abs(value) > ceiling) {
-        if (Math.abs(value) > f(ceiling * f(1.00001))) this.safetyClips++
-        value = Math.sign(value) * ceiling
+      if (fading) {
+        const earlier = this.limited(channel, previousRead)
+
+        wet[c] = f(earlier + f(f(wet[c] - earlier) * fade))
+        dry[c] = f(channel.dry[previousRead] + f(f(dry[c] - channel.dry[previousRead]) * fade))
       }
-
-      wet[c] = value
     }
 
     this.write++
     const gainFault = !Number.isFinite(this.channels[0].gain) || !Number.isFinite(this.channels[1].gain)
-    const left = f(wet[0] + f(f(this.channels[0].dry[read] - wet[0]) * this.bypass))
-    const right = f(wet[1] + f(f(this.channels[1].dry[read] - wet[1]) * this.bypass))
+    const left = f(wet[0] + f(f(dry[0] - wet[0]) * this.bypass))
+    const right = f(wet[1] + f(f(dry[1] - wet[1]) * this.bypass))
     const finite = !gainFault && Number.isFinite(left) && Number.isFinite(right)
 
     if (!finite) this.reset()

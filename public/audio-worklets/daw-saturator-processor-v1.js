@@ -362,6 +362,7 @@ const createChannel = () => ({
   clipDroop: new Biquad(),
   curveStage: new Adaa(),
   clip: new Adaa(),
+  alignedDry: 0,
 })
 
 // The input from `frames` samples ago (frames < 8), after storing x.
@@ -418,6 +419,9 @@ class SaturatorKernel {
   }
 
   controlDue() { return (this.frame & (CONTROL_FRAMES - 1)) === 0 }
+
+  // The input of the last frame delayed by the latency: what a bypassed device passes, so that bypassing keeps the track in step.
+  alignedDry(channel) { return this.channels[channel].alignedDry }
 
   initialize(values, config) {
     this.drive.reset(values.driveDb)
@@ -491,7 +495,7 @@ class SaturatorKernel {
   clipSample(channel, config, x) {
     const curve = config.postClip === 1 ? ANALOG : CLIP
 
-    if (!config.hiQuality) return curveValue(curve, x)
+    if (!config.hiQuality) return channel.clip.process(curve, x, false)
     const pair = channel.clipOversampler.up(x)
     const first = channel.clip.process(curve, pair[0], false)
     const second = channel.clip.process(curve, pair[1], false)
@@ -518,7 +522,7 @@ class SaturatorKernel {
 
       wet = channel.droop.process(channel.oversampler.down(first, second), DROOP)
     } else {
-      wet = curveValue(config.curve, u)
+      wet = channel.curveStage.process(config.curve, u, knobsMoved)
     }
 
     if (this.shelvesActive) {
@@ -537,8 +541,11 @@ class SaturatorKernel {
     const current = this.channels[index]
     let dryPath = dry
 
+    current.alignedDry = dry
+
     if (config.hiQuality) {
       dryPath = delayed(current, dry, latencyFrames(true, config.postClip))
+      current.alignedDry = dryPath
       let twin = dry
 
       for (let stage = 0; stage < (config.postClip !== 0 ? 2 : 1); stage += 1) twin = current.twin[stage].process(twin)
@@ -692,8 +699,8 @@ class DawSaturatorProcessor extends AudioWorkletProcessor {
 
       kernel.process(values, this.config, left, right, this.out)
       this.bypass = bypassStep(this.bypass, this.enabled ? 0 : 1, step)
-      outputLeft[frame] = this.mix(this.out[0], left)
-      outputRight[frame] = this.mix(this.out[1], right)
+      outputLeft[frame] = this.mix(this.out[0], kernel.alignedDry(0))
+      outputRight[frame] = this.mix(this.out[1], kernel.alignedDry(1))
     }
 
     return true

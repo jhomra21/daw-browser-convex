@@ -150,6 +150,9 @@ ${constant("std::size_t", "kProcessorPatchStatusBytes", host.nativeAudioHostProc
 ${Object.entries(host.nativeAudioHostAssetRefusals).map(([name, value]) => `constexpr std::string_view kAssetRefusal${enumerator(name).slice(1)} = "${value}";`).join("\n")}
 
 ${enumClass("ControlType", host.nativeAudioHostControlTypes)}
+// The highest ControlType; a frame decoder that bounds types by hand would refuse every type added after it.
+${constant("std::uint32_t", "kMaximumControlType", Math.max(...Object.values(host.nativeAudioHostControlTypes)))}
+
 ${enumClass("ControlAckStatus", host.nativeAudioHostAckStatus, "The status word of a ControlType::kAck; the ACK text is for people and is never classified.")}
 ${enumClass("LifecycleState", host.nativeAudioHostLifecycleStates)}
 ${enumClass("DeviceReadinessReason", host.nativeAudioHostReadinessReasons)}

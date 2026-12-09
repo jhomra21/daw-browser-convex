@@ -115,6 +115,9 @@ enum class ControlType : std::uint32_t {
   kDeviceTapFrame = 67,
 };
 
+// The highest ControlType; a frame decoder that bounds types by hand would refuse every type added after it.
+constexpr std::uint32_t kMaximumControlType = 67;
+
 // The status word of a ControlType::kAck; the ACK text is for people and is never classified.
 enum class ControlAckStatus : std::uint32_t {
   kRefused = 0,

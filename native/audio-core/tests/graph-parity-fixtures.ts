@@ -992,7 +992,8 @@ const liveControlPair = (
 }
 
 // A Saturator or EQ that is bypassed when its graph is first built has nothing
-// sounding to ramp away from, so it passes its input dry from the first sample.
+// sounding to ramp away from, so it passes its input dry from the first sample,
+// held back by the latency it declares so that bypassing keeps the track in step.
 const rampedBypassFrames = 960
 
 const rampedBypassInput = stereo(
@@ -1000,8 +1001,10 @@ const rampedBypassInput = stereo(
   sine(rampedBypassFrames, 2_000, 48_000, 0.25),
 )
 
-const dryFromTheStart = (plane: Float32Array, channel: number) => plane.every((sample, frame) =>
-  closeTo(sample, rampedBypassInput[channel * rampedBypassFrames + frame] ?? 0))
+const dryDelayedBy = (latencyFrames: number) => (plane: Float32Array, channel: number) => plane.every((sample, frame) =>
+  closeTo(sample, frame < latencyFrames ? 0 : rampedBypassInput[channel * rampedBypassFrames + frame - latencyFrames] ?? 0))
+
+const dryFromTheStart = dryDelayedBy(0)
 
 const variableBlockFixture = (frames: number): PortableGraphParityFixture => ({
   name: `variable-block-${frames}`,
@@ -3126,7 +3129,7 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
     }),
     frames: rampedBypassFrames,
     input: rampedBypassInput,
-    assertOutput: (output) => finite(output) && output.every(dryFromTheStart),
+    assertOutput: (output) => finite(output) && output.every(dryDelayedBy(saturatorLatency())),
   },
   {
     name: 'saturator-nonfinite',
@@ -3597,11 +3600,11 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
     name: 'sampler-envelope-release',
     capability: 'sampledInstruments',
     sampleRateHz: 48_000,
-    maxFramesPerBlock: 160,
+    maxFramesPerBlock: 224,
     inputBusCount: 0,
     channelCount: 2,
     graph: instrumentGraph(2),
-    frames: 160,
+    frames: 224,
     input: new Float32Array(),
     assets: [sampleAsset(1, 'install', Array.from({ length: 128 }, () => 1))],
     instrumentStates: [{
@@ -3617,7 +3620,8 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
       { nodeId: 1n, noteId: 1n, sequence: 1n, frameOffset: 0, type: 1, note: 60, value: 1 },
       { nodeId: 1n, noteId: 1n, sequence: 2n, frameOffset: 100, type: 2, note: 60, value: 0 },
     ]),
-    assertOutput: (output) => finite(output) && sampleAt(output, 99) > 0.9 && closeTo(sampleAt(output, 150), 0),
+    // A release below the 2 ms floor still takes 2 ms (96 frames): half of it is gone 50 frames after the note-off, all of it by frame 210.
+    assertOutput: (output) => finite(output) && sampleAt(output, 99) > 0.9 && closeTo(sampleAt(output, 150), 0.48, 0.05) && closeTo(sampleAt(output, 210), 0),
   },
   ...(['lowpass', 'highpass', 'bandpass', 'notch'] as const).map((filterMode): PortableGraphParityFixture => ({
     name: `sampler-crossfade-${filterMode}-envelope-lfo`,
@@ -3755,11 +3759,11 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
     name: 'granular-voice-stealing-stolen-note-off',
     capability: 'sampledInstruments',
     sampleRateHz: 48_000,
-    maxFramesPerBlock: 8,
+    maxFramesPerBlock: 128,
     inputBusCount: 0,
     channelCount: 2,
     graph: instrumentGraph(4),
-    frames: 8,
+    frames: 128,
     input: new Float32Array(),
     assets: [sampleAsset(1, 'install', Array.from({ length: 512 }, () => 1))],
     instrumentStates: [{
@@ -3808,7 +3812,8 @@ export const portableGraphParityFixtures: readonly PortableGraphParityFixture[] 
       { nodeId: 1n, noteId: 33n, sequence: 66n, frameOffset: 2, type: 2, note: 68, value: 0 },
     ]),
     nativeWasmTolerance: 1e-5,
-    assertOutput: (output) => finite(output) && sampleAt(output, 1) > 0 && closeTo(sampleAt(output, 7), 0),
+    // A release of 0 ms is the 2 ms floor (96 frames), which the released voices have run out by frame 127.
+    assertOutput: (output) => finite(output) && sampleAt(output, 1) > 0 && closeTo(sampleAt(output, 127), 0),
   },
   {
     name: 'granular-stable-note-lifecycle',

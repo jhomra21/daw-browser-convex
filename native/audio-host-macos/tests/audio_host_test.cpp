@@ -912,6 +912,8 @@ void TestControlFrames() {
     daw::audio_host_macos::ControlType::kOfflinePcmChunk,
     daw::audio_host_macos::ControlType::kOfflineComplete,
     daw::audio_host_macos::ControlType::kOfflineError,
+    daw::audio_host_macos::ControlType::kDeviceTapSelection,
+    daw::audio_host_macos::ControlType::kDeviceTapFrame,
   }) {
     const auto frame = daw::audio_host_macos::EncodeControlFrame(type, {});
     const auto decodedFrame = daw::audio_host_macos::DecodeControlFrame(frame);

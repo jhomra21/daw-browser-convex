@@ -8540,8 +8540,9 @@ test('a refresh that fits after the old window has ended refreshes again instead
     session?.report(120 * 48_000)
     releaseB6fLive(live.holds.compile)
     await live.until(() => (session?.installedRevisions.length ?? 0) > installed)
-    expect({ faults: live.faults.length, playing: live.playback.isPlaying(), workletRunning: session?.transports.at(-1) })
-      .toEqual({ faults: 0, playing: true, workletRunning: true })
+    // `until` gives up quietly, so a refresh that never happens leaves faults at 0 and the Play running: the install is asserted.
+    expect({ installed: (session?.installedRevisions.length ?? 0) > installed, faults: live.faults.length, playing: live.playback.isPlaying(),
+      workletRunning: session?.transports.at(-1) }).toEqual({ installed: true, faults: 0, playing: true, workletRunning: true })
   }, false)
 })
 

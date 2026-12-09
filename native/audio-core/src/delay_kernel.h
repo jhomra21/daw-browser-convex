@@ -109,6 +109,7 @@ class DelayKernel {
     filter_hz_value_ = filter_hz_.next();
     filter_width_value_ = filter_width_.next();
     if (tick) design_filter();
+    advance_filter();
     if (filter_amount <= 0.0 && filter_active_) {
       for (auto &state : filter_state_) state = {};
       filter_active_ = false;
@@ -141,8 +142,14 @@ class DelayKernel {
     double t = 1.0;
   };
 
+  // The two integrator states of a zero-delay-feedback state variable filter.
+  // The band-pass's damping (1 / Q) and the three products of its zero-delay-feedback solution, as they stand this frame.
+  struct BandPass {
+    double damping = 0.0, first = 0.0, second = 0.0, third = 0.0;
+  };
+
   struct FilterState {
-    double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+    double first = 0.0, second = 0.0;
   };
 
   void apply(const DelayValues &values, const DelayConfig &config) {
@@ -236,28 +243,42 @@ class DelayKernel {
     return std::copysign(kLimiterKnee + (1.0 - kLimiterKnee) * std::tanh((magnitude - kLimiterKnee) / (1.0 - kLimiterKnee)), x);
   }
 
-  // RBJ band-pass with constant 0 dB peak gain; the width is the -3 dB bandwidth in octaves. Redesigned only when a value moved.
+  // Band-pass with constant 0 dB peak gain; the width is the -3 dB bandwidth in octaves. It is a topology-preserving state variable
+  // filter (Zavalishin; Cytomic) with the response of the RBJ band-pass of the same centre and bandwidth, but its states are the
+  // integrators' charges, so a centre that moves while the loop rings keeps the signal continuous. The coefficients are designed
+  // once per tick, when a value moved, and walked to the new design over the next tick's frames: a step every kControlFrames would
+  // put a line at fs / kControlFrames on everything the loop carries.
   void design_filter() {
     if (filter_hz_value_ == designed_hz_ && filter_width_value_ == designed_width_) return;
+    const bool first_design = designed_hz_ == 0.0F;
     designed_hz_ = filter_hz_value_;
     designed_width_ = filter_width_value_;
     const double omega = 2.0 * kPi * std::clamp(static_cast<double>(filter_hz_value_), 20.0, rate_ * 0.49) / rate_;
     const double sine = std::sin(omega);
-    const double alpha = sine * std::sinh(0.5 * std::log(2.0) * filter_width_value_ * omega / sine);
-    const double a0 = 1.0 + alpha;
-    gain_ = alpha / a0;
-    a1_ = -2.0 * std::cos(omega) / a0;
-    a2_ = (1.0 - alpha) / a0;
+    BandPass target;
+    target.damping = 2.0 * std::sinh(0.5 * std::log(2.0) * filter_width_value_ * omega / sine);
+    const double g = std::tan(0.5 * omega);
+    target.first = 1.0 / (1.0 + g * (g + target.damping));
+    target.second = g * target.first;
+    target.third = g * target.second;
+    if (first_design) band_pass_ = target;
+    slope_ = {(target.damping - band_pass_.damping) / kControlFrames, (target.first - band_pass_.first) / kControlFrames,
+      (target.second - band_pass_.second) / kControlFrames, (target.third - band_pass_.third) / kControlFrames};
+  }
+
+  void advance_filter() {
+    band_pass_ = {band_pass_.damping + slope_.damping, band_pass_.first + slope_.first, band_pass_.second + slope_.second,
+      band_pass_.third + slope_.third};
   }
 
   double band_pass(uint32_t channel, double input) {
     FilterState &state = filter_state_[channel];
-    const double output = gain_ * (input - state.x2) - a1_ * state.y1 - a2_ * state.y2;
-    state.x2 = state.x1;
-    state.x1 = input;
-    state.y2 = dsp::flushDenormal(state.y1);
-    state.y1 = dsp::flushDenormal(output);
-    return output;
+    const double residual = input - state.second;
+    const double band = band_pass_.first * state.first + band_pass_.second * residual;
+    const double low = state.second + band_pass_.second * state.first + band_pass_.third * residual;
+    state.first = dsp::flushDenormal(2.0 * band - state.first);
+    state.second = dsp::flushDenormal(2.0 * low - state.second);
+    return band_pass_.damping * band;
   }
 
   double rate_ = 48000.0;
@@ -277,7 +298,8 @@ class DelayKernel {
   float filter_width_value_ = 5.0F;
   float designed_hz_ = 0.0F;
   float designed_width_ = 0.0F;
-  double gain_ = 0.0, a1_ = 0.0, a2_ = 0.0;
+  BandPass band_pass_{};
+  BandPass slope_{};
   std::array<FilterState, 2> filter_state_{};
   bool filter_active_ = false;
   bool ping_pong_ = false;

@@ -271,6 +271,43 @@ void transfer() {
 
 // ---- the band-pass in the delay's feedback loop -----------------------------------------------------------------------------------
 
+// The band-pass at a static setting must keep the response the old design had: the audit allows ±0.5 dB. With feedback 0 and the wet
+// signal alone, the first repeat is the input through the band-pass, so a tone's level out against in is the response at its frequency,
+// compared to the RBJ band-pass (constant 0 dB peak, width in octaves) evaluated analytically.
+void delay_static_response() {
+  constexpr size_t kFrames = 24000;
+  double worst = 0.0;
+  for (const float width : {0.5F, 1.0F, 3.0F}) {
+    for (const double hz : {250.0, 700.0, 1000.0, 1400.0, 2000.0, 4000.0, 9000.0}) {
+      DelayKernel kernel;
+      if (!kernel.prepare(kRate)) std::abort();
+      DelayValues values;
+      values.time_ms = {1.0F, 1.0F};
+      values.feedback = 0.0F;
+      values.dry_wet = 1.0F;
+      values.filter_hz = 1000.0F;
+      values.filter_width = width;
+      DelayConfig config;
+      config.sync = {false, false};
+      config.filter = true;
+      const std::vector<float> input = sine(hz, kRate, 0.5, kFrames);
+      std::vector<float> output(kFrames);
+      for (size_t n = 0; n < kFrames; ++n) {
+        float right = 0.0F;
+        kernel.process(values, config, input[n], input[n], output[n], right);
+      }
+      const double omega0 = 2.0 * kPi * 1000.0 / kRate;
+      const double alpha = std::sin(omega0) * std::sinh(0.5 * std::log(2.0) * width * omega0 / std::sin(omega0));
+      const double omega = 2.0 * kPi * hz / kRate;
+      const std::complex<double> z1 = std::polar(1.0, -omega), z2 = std::polar(1.0, -2.0 * omega);
+      const double measured = to_db(rms(output, kFrames - 4800, kFrames) / rms(input, kFrames - 4800, kFrames));
+      const double expected = to_db(std::abs(alpha * (1.0 - z2) / ((1.0 + alpha) - 2.0 * std::cos(omega0) * z1 + (1.0 - alpha) * z2)));
+      worst = std::max(worst, std::fabs(measured - expected));
+    }
+  }
+  expect(worst <= 0.5, "delay band-pass at static settings against the RBJ response, 0.5/1/3 octaves, 250 Hz-9 kHz (worst dB error, <= 0.5)", worst);
+}
+
 // A fast sweep of Filter Hz (200 Hz to 8 kHz, 7 times a second) with a tone running round a loop at feedback 0.8. The tone sits at
 // 800 Hz, inside the band the sweep crosses, and the sweep only modulates its level, so what is left above 4 kHz after an eighth-order
 // high-pass (the tone's own leak is under -130 dBFS) is the filter's transients: the guide's click detector (test 3).
@@ -303,6 +340,7 @@ void delay_sweep() {
   }
   expect(all_finite(output) && loudest < 1.0, "delay filter sweep at feedback 0.8 stays finite and under full scale (peak)", loudest);
   expect(to_db(residual) <= -100.0, "delay filter sweep at feedback 0.8: output above 4 kHz (peak dBFS, <= -100)", to_db(residual));
+  delay_static_response();
 }
 
 }  // namespace

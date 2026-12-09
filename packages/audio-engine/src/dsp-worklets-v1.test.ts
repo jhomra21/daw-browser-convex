@@ -168,7 +168,7 @@ describe('v1 delay worklet', () => {
   test('the feedback band-pass keeps the RBJ response at static settings (within 0.5 dB)', async () => {
     let worst = 0
 
-    for (const [centre, octaves] of [[1000, 0.5], [3000, 1], [800, 3]] as const) {
+    for (const { centre, octaves } of [{ centre: 1000, octaves: 0.5 }, { centre: 3000, octaves: 1 }, { centre: 800, octaves: 3 }]) {
       for (const ratio of [0.5, 0.8, 1, 1.25, 2]) {
         const hz = Math.round(centre * ratio / 10) * 10
         const rig = await create(delayWorklet.modulePath, delayWorklet.processorName)

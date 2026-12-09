@@ -2367,6 +2367,55 @@ void TestDeviceTapDropsWhenTheQueueIsFull() {
   rig.host.Stop();
 }
 
+// The drain thread is the device tap queue's only consumer. A selection change must not pop the queue from the control
+// thread: a second popper can rewind the read index or pop one event twice, which underflows queued_frames, leaves
+// Ready() true on an empty queue, and stops the drain thread for the rest of the session.
+// Ways this can fail: the drain thread leaves its loop while still running (exited_early), no node 2 frame arrives
+// after the last selection (node_two_frames), or a frame for an unselected node is sent.
+void TestDeviceTapSelectionChurnDoesNotStopTheDrainThread() {
+  TapRig rig;
+  rig.Configure();
+  assert(rig.host.PrepareAndPublishGraph(2, GraphSnapshot(2, 1.0F, 0, true)));
+  rig.Run();
+  std::atomic<bool> running = true;
+  std::atomic<bool> exited_early = false;
+  std::atomic<unsigned> node_two_frames = 0;
+  std::thread drain([&] {
+    while (rig.host.WaitForDeviceTapFrame(&running)) {
+      const auto frame = rig.host.DrainDeviceTapFrame();
+      if (frame && frame->block.node_id == 2) node_two_frames.fetch_add(1, std::memory_order_relaxed);
+    }
+    exited_early.store(running.load(std::memory_order_acquire), std::memory_order_release);
+  });
+  for (unsigned churn = 0; churn < 3000; ++churn) {
+    assert(rig.host.SetDeviceTapNode(2));
+    rig.Render(16, true);
+    assert(rig.host.SetDeviceTapNode(0));
+  }
+  assert(rig.host.SetDeviceTapNode(2));
+  node_two_frames.store(0, std::memory_order_relaxed);
+  rig.Render(40, true);
+  running.store(false, std::memory_order_release);
+  rig.host.WakeDeviceTapWait();
+  drain.join();
+  assert(!exited_early.load(std::memory_order_acquire));
+  assert(node_two_frames.load(std::memory_order_relaxed) > 0);
+  rig.host.Stop();
+}
+
+// Blocks queued for the previous selection are not sent once the selection moves off that node.
+void TestDeviceTapDropsQueuedBlocksOfAPreviousSelection() {
+  TapRig rig;
+  rig.Configure();
+  assert(rig.host.PrepareAndPublishGraph(2, GraphSnapshot(2, 1.0F, 0, true)));
+  rig.Run();
+  assert(rig.host.SetDeviceTapNode(2));
+  rig.Render(4, true);
+  assert(rig.host.SetDeviceTapNode(0));
+  assert(!rig.host.DrainDeviceTapFrame());
+  rig.host.Stop();
+}
+
 void TestDeviceTapReportsNoteOnsAndVoicesOfTheSelectedInstrument() {
   using namespace daw::audio_host_macos;
   using EventType = daw::audio_core::NativeInstrumentEventType;
@@ -7754,6 +7803,8 @@ int main(const int argc, const char* const argv[]) {
   TestDeviceTapReportsEachStageOfTheSelectedNode();
   TestDeviceTapStopsWhenNothingIsSelected();
   TestDeviceTapDropsWhenTheQueueIsFull();
+  TestDeviceTapDropsQueuedBlocksOfAPreviousSelection();
+  TestDeviceTapSelectionChurnDoesNotStopTheDrainThread();
   TestDeviceTapReportsNoteOnsAndVoicesOfTheSelectedInstrument();
   for (const char mode : {'a', 'b', 'c', 'd', 'e', 'f'}) TestCheckpoint4ObservationHandoff(mode);
   for (const unsigned mode : {0U, 1U, 2U, 3U, 4U}) TestCheckpoint3WireOrigin(mode);

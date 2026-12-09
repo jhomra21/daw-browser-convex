@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import { createNativeLiveMidi, type NativeLiveMidiNoteHandle } from './native-live-midi'
 
 const decode = (bytes: Uint8Array) => {
@@ -16,13 +16,16 @@ const decode = (bytes: Uint8Array) => {
   })
 }
 
-const fixture = () => {
+const fixture = (options: { fail?: 'throws' | 'refuses' } = {}) => {
   const queued: Array<ReturnType<typeof decode>[number]> = []
 
   const live = createNativeLiveMidi({
     bridge: {
       session: {
         queueInstrumentEvents: async (bytes: Uint8Array) => {
+          if (options.fail === 'throws') throw new Error('queue rejected: internal detail')
+
+          if (options.fail === 'refuses') return { ok: false as const, kind: 'unavailable' as const, error: 'host refused the event: internal detail' }
           queued.push(...decode(bytes))
 
           return { ok: true as const }
@@ -33,7 +36,6 @@ const fixture = () => {
       hostLost: false, livePreviewActive: true, sampleRate: 48_000, transportEpoch: 1, preparedTracks: undefined, preparedNodes: undefined,
     }),
     observeControl: <T>(operation: Promise<T>) => operation,
-    reportStopped: () => undefined,
     ensureLivePreview: async () => 'started',
     transportFrameAt: () => undefined,
   })
@@ -75,3 +77,16 @@ test('live expression out of its range is dropped', async () => {
 
   expect(queued).toEqual([])
 })
+
+for (const fail of ['throws', 'refuses'] as const) {
+  test(`a live event the host ${fail === 'throws' ? 'fails on' : 'refuses'} is dropped without stopping playback`, async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => undefined)
+    const { live, queued } = fixture({ fail })
+    live.sendExpression({ trackId: 'synth', kind: 'pitch-bend', value: 0.5 })
+    await Bun.sleep(0)
+    await Bun.sleep(0)
+
+    expect({ logged: logged.mock.calls.length, queued }).toEqual({ logged: 1, queued: [] })
+    logged.mockRestore()
+  })
+}

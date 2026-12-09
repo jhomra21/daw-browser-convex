@@ -7,6 +7,11 @@ const metadataReadCacheBytes = 8 * 1024 * 1024
 const maximumSampleRate = 384_000
 const maximumChannelCount = 64
 
+/** The file types the audio import picker offers, and the formats an unreadable import names. */
+export const audioImportExtensions: `.${string}`[] = ['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.webm']
+
+const supportedFormats = audioImportExtensions.map((extension) => extension.slice(1).toUpperCase()).join(', ')
+
 class AudioFileMetadataError extends Error {
   constructor(message: string) {
     super(message)
@@ -37,7 +42,7 @@ export const readAudioFileMetadata = async (
   try {
     signal?.throwIfAborted()
 
-    if (!(await input.canRead())) fail('Audio file has an unsupported or unrecognizable format.')
+    if (!(await input.canRead())) fail(`Audio file has an unsupported or unrecognizable format. Supported formats: ${supportedFormats}.`)
     const track = await input.getPrimaryAudioTrack()
 
     if (!track) throw new AudioFileMetadataError('File does not contain an audio track.')

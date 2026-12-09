@@ -829,7 +829,7 @@ const captureTap = async (cdp: Cdp): Promise<{ pcm: Pcm; playAt: number; firstBl
   return { pcm: { sampleRate: summary.rate, channels: 2, samples }, playAt: summary.playAt, firstBlockAt: summary.firstBlockAt, onsetBlockAt: summary.onsetBlockAt, blockFrames: 128 }
 }
 
-// A "Playback unavailable" dialog is read three seconds in: a later Space key would press its OK button.
+// An engine fault shows in the status line, which fades after five seconds, so it is read three seconds in.
 const playAndCapture = async (cdp: Cdp, seconds: number, midPlayShot?: string) => {
   await pressKey(cdp, "Home", "Home", 36)
   await evaluate(cdp, `(()=>{document.activeElement?.blur();const s=window.__tap;s.blocks=[];s.rec=true;s.playAt=performance.now();return true})()`)
@@ -840,8 +840,7 @@ const playAndCapture = async (cdp: Cdp, seconds: number, midPlayShot?: string) =
   if (midPlayShot) await screenshot(cdp, midPlayShot)
   await Bun.sleep(Math.max(0, seconds * 1000 - 3_000))
 
-  if (dialog) await evaluate(cdp, `[...document.querySelectorAll('button')].find(b=>b.textContent?.trim()==='OK')?.click()`)
-  else await pressKey(cdp, " ", "Space", 32)
+  await pressKey(cdp, " ", "Space", 32)
   await Bun.sleep(500)
 
   return { ...(await captureTap(cdp)), dialog }
@@ -861,7 +860,7 @@ const tapReport = (capture: Awaited<ReturnType<typeof captureTap>>) => {
   }
 }
 
-const playbackDialogText = async (cdp: Cdp) => String(await evaluate(cdp, `(()=>{const text=document.body.innerText;const at=text.indexOf('Playback unavailable');return at<0?'':text.slice(at,at+120).replace(/\\s+/g,' ')})()`))
+const playbackDialogText = async (cdp: Cdp) => String(await evaluate(cdp, `(()=>{const text=document.querySelector('[role="status"]')?.textContent??'';return text.slice(0,120).replace(/\\s+/g,' ')})()`))
 
 // Least-squares gain of b onto a, and the residual left after it.
 const fitGain = (a: Pcm, b: Pcm) => {

@@ -391,6 +391,8 @@ struct MeterEntry {
   std::uint64_t node_id = 0;
   float left_rms = 0.0F;
   float right_rms = 0.0F;
+  float left_peak = 0.0F;
+  float right_peak = 0.0F;
 };
 
 struct MeterBatch {

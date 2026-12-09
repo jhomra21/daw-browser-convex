@@ -8,7 +8,7 @@ import {
 import { parseExternalPluginJsonValue } from '~/lib/external-plugin-json'
 import { createLocalProjectEntityRow, openLocalProjectDb, type LocalProjectEntityRow } from '~/lib/local-project-db'
 import { notifyLocalProjectChanged, subscribeToLocalProjectChanges } from '~/lib/local-project-changes'
-import { mixedOrderFromRows, normalizeMixedEffectEntityRows } from '~/lib/mixed-effect-order'
+import { insertExternalProcessorRow, mixedOrderFromRows, normalizeMixedEffectEntityRows } from '~/lib/mixed-effect-order'
 import {
   localVstStateArtifactLocation,
   localVstStateOwnerId,
@@ -527,6 +527,62 @@ export const appendLocalExternalProcessor = async (
     notifyLocalProjectChanged(projectId)
 
     return next
+  })
+}
+
+// Puts a deleted plug-in back at its place in the chain, with its saved state, and resolves undefined when its row already exists.
+export const restoreLocalExternalProcessor = async (
+  projectId: string,
+  processor: ExternalProcessor,
+  state?: CapturedLocalExternalProcessorState,
+): Promise<ExternalProcessor | undefined> => {
+  const parsed = pathFreeExternalProcessor(externalProcessorSchema.parse(processor))
+  await assertLocalTrackDevicesEditable(projectId, parsed.targetId)
+
+  return withExternalProcessorWriteLock(projectId, parsed.instanceId, async () => {
+    const db = await openLocalProjectDb(projectId)
+    const tx = db.transaction(['entities', 'externalPluginArtifacts'], 'readwrite')
+    const rowId = externalProcessorRowId(parsed.instanceId)
+
+    const [targetRow, allRows] = await Promise.all([
+      parsed.targetId === 'master' ? Promise.resolve(undefined) : tx.objectStore('entities').get(['track', parsed.targetId]),
+      tx.objectStore('entities').getAll(),
+    ])
+
+    if ((parsed.targetId !== 'master' && !targetRow) || allRows.some((row) => row.kind === externalPluginEntityKind && row.id === rowId)) {
+      await tx.done
+
+      return undefined
+    }
+
+    const metadata = parsed.state ?? parsed.launchReference?.state
+
+    if (state && metadata?.bucket === 'local') {
+      const { bytes } = validateLocalVstStateBytes(state.bytes, metadata.sha256)
+
+      await tx.objectStore('externalPluginArtifacts').put({
+        id: metadata.artifactId,
+        sha256: metadata.sha256,
+        byteLength: metadata.byteLength,
+        kind: metadata.artifactKind,
+        ownerId: metadata.ownerId,
+        acl: metadata.acl,
+        bucket: metadata.bucket,
+        location: metadata.location,
+        payload: bytes,
+        updatedAt: parsed.updatedAt,
+      })
+    }
+
+    const [inserted] = jsonEntityRows([createLocalProjectEntityRow(externalPluginEntityKind, rowId, parsed, parsed.updatedAt)])
+
+    if (!inserted) throw new Error('The plug-in row is not valid JSON.')
+
+    for (const row of insertExternalProcessorRow(jsonEntityRows(allRows), inserted, parsed.index)) await tx.objectStore('entities').put(row)
+    await tx.done
+    notifyLocalProjectChanged(projectId)
+
+    return parsed
   })
 }
 

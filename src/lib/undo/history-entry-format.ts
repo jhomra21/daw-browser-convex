@@ -13,6 +13,8 @@ import {
 } from '@daw-browser/shared'
 import type { EffectType, HistoryEntry } from '~/lib/undo/types'
 import { parseTrackFreeze } from '~/lib/freeze/track-freeze-schema'
+import { parseExternalProcessorValue } from '@daw-browser/external-plugins'
+import { parseExternalPluginJsonValue } from '~/lib/external-plugin-json'
 
 const EFFECT_TYPES: ReadonlySet<string> = new Set([
   ...AUDIO_EFFECT_KINDS,
@@ -168,6 +170,10 @@ const isTrackEffectSnapshot = (value: JsonValue) => {
 
 const isDeviceRef = (value: JsonValue) => isJsonObject(value)
   && (value.kind === 'instrument' || (value.kind === 'effect' && isAudioEffectKind(value.effectKind) && isString(value.instanceId)))
+
+const isExternalDeviceSnapshot = (value: JsonValue) => isJsonObject(value)
+  && parseExternalProcessorValue(parseExternalPluginJsonValue(value.processor)).success
+  && (value.state === undefined || isString(value.state))
 
 type HistoryEntryOf<Type extends HistoryEntry['type']> = Extract<HistoryEntry, { type: Type }>
 
@@ -392,6 +398,18 @@ const HISTORY_ENTRY_FORMATS: HistoryEntryFormats = {
     validate: (data) => isString(data.recoveryId)
       && isDeviceRef(data.device)
       && (data.trackRef === undefined ? isJsonObject(data.device) && data.device.kind === 'effect' : isString(data.trackRef)),
+  },
+  'device-insert': {
+    validate: (data) => (data.recoveryId === undefined || isString(data.recoveryId))
+      && isDeviceRef(data.device)
+      && (data.trackRef === undefined ? isJsonObject(data.device) && data.device.kind === 'effect' : isString(data.trackRef)),
+  },
+  'external-device-change': {
+    validate: (data) => (data.trackRef === undefined || isString(data.trackRef))
+      && isString(data.instanceId)
+      && (data.before === null || isExternalDeviceSnapshot(data.before))
+      && (data.after === null || isExternalDeviceSnapshot(data.after))
+      && (data.before !== null || data.after !== null),
   },
 }
 

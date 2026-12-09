@@ -39,12 +39,12 @@ test("commit indeterminate leaves a desktop sink terminal without aborting it", 
 
 test("desktop renderer output picks a basename and streams chunks without browser writable handles", async () => {
   const writes: Array<{ offset: number; bytes: number[] }> = []
-  const pickerRequests: Array<{ requestId: string; format: string }> = []
+  const pickerRequests: Array<{ requestId: string; format: string; suggestedName: string }> = []
   let releases = 0
 
   const factory = createDesktopRendererExportOutputTargetFactory({
-    pickOutputFile: async (requestId, format) => {
-      pickerRequests.push({ requestId, format })
+    pickOutputFile: async (requestId, format, suggestedName) => {
+      pickerRequests.push({ requestId, format, suggestedName })
 
       return { canceled: false, file: { token: "a".repeat(64), basename: "selected.wav" } }
     },
@@ -65,11 +65,11 @@ test("desktop renderer output picks a basename and streams chunks without browse
     localProject: true,
     multiFormat: false,
     firstFormat: "wav",
-    firstFileName: "mix.wav",
+    firstFileName: "My Song.wav",
     firstFileTypes: [],
   })
 
-  const sink = await target.openFile("mix.wav")
+  const sink = await target.openFile("My Song.wav")
 
   if (!sink) throw new Error("Expected desktop export sink.")
   const writer = sink.target.writable.getWriter()
@@ -78,6 +78,7 @@ test("desktop renderer output picks a basename and streams chunks without browse
 
   expect(pickerRequests).toHaveLength(1)
   expect(pickerRequests[0]?.format).toBe("wav")
+  expect(pickerRequests[0]?.suggestedName).toBe("My Song.wav")
   expect(pickerRequests[0]?.requestId).toMatch(/^[0-9a-f-]{36}$/)
   expect(writes).toEqual([{ offset: 0, bytes: [1, 2, 3] }])
   expect(sink.name).toBe("selected.wav")

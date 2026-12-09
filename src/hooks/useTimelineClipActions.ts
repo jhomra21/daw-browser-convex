@@ -41,6 +41,7 @@ import type { convexApi, convexClient } from '~/lib/convex'
 
 import type { TimelineSelectionController } from '~/lib/timeline-selection'
 import { createInsertMidiClipAction } from './create-insert-midi-clip'
+import { userFacingError } from '~/lib/user-facing-error'
 
 type ConvexClientType = typeof convexClient
 
@@ -801,7 +802,7 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
       await runDelete()
     } catch (error) {
       if (!isProjectControlRevisionConflict(error)) {
-        notify('Section delete failed', error instanceof Error ? error.message : 'This selected range could not be deleted.')
+        notify('Section delete failed', userFacingError(error, 'This selected range could not be deleted.'))
 
         return
       }
@@ -809,7 +810,7 @@ const pasteTimelineSectionAt = async (clipboard: TimelineSectionClipboard | null
       try {
         await runDelete()
       } catch (retryError) {
-        notify('Section delete failed', retryError instanceof Error ? retryError.message : 'This selected range could not be deleted.')
+        notify('Section delete failed', userFacingError(retryError, 'This selected range could not be deleted.'))
       }
     }
   }

@@ -17,7 +17,10 @@ export function DashboardExportView(props: { model?: DashboardTimelineModel }) {
       <Show when={props.model} fallback={<EmptyDashboardState title="No project context" message="Open a project to manage exports." />} keyed>
         {(model) => (
           <DashboardSection title="Export" description="Use File > Export Mixdown for the export action.">
-            <DashboardRow label="Current project" value={model.projectMenu.currentProjectId} />
+            <DashboardRow
+              label="Current project"
+              value={model.projectMenu.projects.find((project) => project.projectId === model.projectMenu.currentProjectId)?.name ?? "Untitled"}
+            />
             <div class="space-y-2">
               <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Export history

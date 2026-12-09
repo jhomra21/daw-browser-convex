@@ -6,6 +6,7 @@ import path from "node:path"
 import { z } from "zod"
 import { createCloseHandler, prepareForClose } from "./close-flow"
 import { installBenchmarkWindowTelemetry } from "./benchmark-runtime"
+import { mainWindowSize } from "./main-window-size"
 import type { NativeAudioSession } from "./native-audio-session"
 import type { RendererSession } from "./renderer-session"
 
@@ -37,27 +38,22 @@ export const createMainWindow = (options: {
   }
 
   const { workArea } = screen.getPrimaryDisplay()
-  const minWidth = Math.min(1200, workArea.width)
-  const minHeight = Math.min(800, workArea.height)
 
   const mainWindow = new BrowserWindow({
-    width: minWidth,
-    height: minHeight,
-    minWidth,
-    minHeight,
+    ...mainWindowSize(workArea),
     show: false,
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: [`--daw-total-memory-bytes=${totalmem()}`],
+      additionalArguments: [`--daw-total-memory-bytes=${totalmem()}`, `--daw-app-version=${app.getVersion()}`],
       webSecurity: true,
     },
   })
 
   rendererSession.setWindow(mainWindow)
-  // Maximize before the first paint; the minimum-size frame stays as the restore size.
+  // Maximize before the first paint; the opening frame stays as the restore size.
   mainWindow.maximize()
   mainWindow.show()
   installBenchmarkWindowTelemetry({

@@ -14,6 +14,7 @@ import {
 } from '@daw-browser/shared'
 import { z } from 'zod'
 import { abortableSleep } from '~/lib/abortable-sleep'
+import { userFacingError } from '~/lib/user-facing-error'
 
 type BackupResult = {
   ok: boolean
@@ -398,7 +399,7 @@ export const runProjectBackup = async (
         return data
       } catch (error) {
         if (attempt === 3) {
-          return { ok: false, error: error instanceof Error ? error.message : 'Backup failed.' }
+          return { ok: false, error: userFacingError(error, 'Backup failed.') }
         }
 
         await abortableSleep(Math.min(8000, 500 * 2 ** attempt))
@@ -407,6 +408,6 @@ export const runProjectBackup = async (
 
     return { ok: false, error: 'Backup failed.' }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'Backup failed.' }
+    return { ok: false, error: userFacingError(error, 'Backup failed.') }
   }
 }

@@ -97,6 +97,10 @@ if(MSVC)
 else()
   target_compile_options(daw-audio-core PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
 endif()
+# Without WebAssembly SIMD the resampler's 4-lane vectors are scalarised in the browser (Chrome 91, Firefox 89, Safari 16.4).
+if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+  target_compile_options(daw-audio-core PRIVATE -msimd128)
+endif()
 
 if(BUILD_TESTING)
   add_executable(daw-audio-core-test tests/audio_core_test.cpp tests/utility_fixture.cpp tests/graph_fixture.cpp)
@@ -143,6 +147,22 @@ if(BUILD_TESTING)
     # (the harness runs the "energy" group itself and reads its output)
     add_test(NAME daw-sampler-playback-${group} COMMAND daw-sampler-playback-test ${group})
   endforeach()
+  # Re-Pitch playback of a sample source (playback_rate): one ctest per group, through the public C API.
+  add_executable(daw-repitch-source-test tests/repitch_source_test.cpp)
+  target_compile_features(daw-repitch-source-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-repitch-source-test PRIVATE daw-audio-core)
+  foreach(group click end mixed-rate seam validation quality)
+    add_test(NAME daw-repitch-source-${group} COMMAND daw-repitch-source-test ${group})
+  endforeach()
+  # Band-limited resampling of a sample source (SNR, aliasing, bypass, seam, paged margin, CPU): one ctest per group.
+  add_executable(daw-resampler-test tests/resampler_test.cpp)
+  target_compile_features(daw-resampler-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-resampler-test PRIVATE daw-audio-core)
+  foreach(group snr alias bypass seam paged)
+    add_test(NAME daw-resampler-${group} COMMAND daw-resampler-test ${group})
+  endforeach()
+  # The CPU gate only means something optimised.
+  add_test(NAME daw-resampler-bench COMMAND daw-resampler-test bench CONFIGURATIONS Release RelWithDebInfo)
   # Drum Rack with 128 pads (zone and asset limits, every note, empty pads): one ctest per group, through the public C API.
   add_executable(daw-drum-rack-pads-test tests/drum_rack_pads_test.cpp)
   target_compile_features(daw-drum-rack-pads-test PRIVATE cxx_std_20)
@@ -406,11 +426,12 @@ if(DAW_AUDIO_CORE_BUILD_WASM OR DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
   function(configure_audio_core_wasm_target target exports)
     list(JOIN exports "," exports_csv)
     target_compile_features(${target} PRIVATE cxx_std_20)
-    target_compile_options(${target} PRIVATE -O3 -flto -fno-exceptions -fno-rtti)
+    target_compile_options(${target} PRIVATE -O3 -flto -msimd128 -fno-exceptions -fno-rtti)
     target_link_libraries(${target} PRIVATE daw-audio-core)
     target_link_options(${target} PRIVATE
       -O3
       -flto
+      -msimd128
       -sSTANDALONE_WASM
       --no-entry
       -sINITIAL_MEMORY=268435456

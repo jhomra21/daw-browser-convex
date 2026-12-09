@@ -16,6 +16,7 @@ import { getAudioEngine } from "~/lib/audio-engine-singleton";
 import { TIMELINE_HEADER_HEIGHT, timelineContentEndSec, timelineDurationSec } from "~/lib/timeline-utils";
 import { useTimelineViewport } from "~/hooks/useTimelineViewport";
 import { useTimelineKeyboard } from "~/hooks/useTimelineKeyboard";
+import { createUnplayableClips } from "~/hooks/create-unplayable-clips";
 import { createTimelineLoopSelectionCommand } from "~/hooks/create-timeline-loop-selection";
 import { createTimelineFreezeCommands } from "~/hooks/create-timeline-freeze-commands";
 import { createFrozenStretchPrewarm } from "~/lib/freeze/frozen-stretch-prewarm";
@@ -55,6 +56,7 @@ import { buildClipFadesHistoryEntry, buildClipMidiNotesHistoryEntry } from "~/li
 import type { MidiEditorNote } from "~/lib/midi-editor-grid";
 import createTimelineEffectCommit from "~/components/timeline/create-timeline-effect-commit";
 import createTimelineDeviceDelete from "~/components/timeline/create-timeline-device-delete";
+import { createTimelineDeviceHistory } from "~/components/timeline/create-timeline-device-history";
 import { createProcessorEditRegistry } from "~/components/timeline/create-processor-edit-registry";
 import { createBrowserVst3DisabledTracks } from "~/components/timeline/create-browser-vst3-disabled-tracks";
 import { createPlaybackSnapshotCompiler } from "~/components/timeline/create-playback-snapshot-compiler";
@@ -85,6 +87,7 @@ import { useTimelineProjectMix } from "~/hooks/useTimelineProjectMix";
 import { authClient } from "~/lib/auth-client";
 import { queryClient } from "~/lib/query-client";
 import { useDesktopApplicationMenu } from "~/hooks/useDesktopApplicationMenu";
+import { useDocumentTitle } from "~/hooks/useDocumentTitle";
 import { useTimelineProjectionState } from "~/hooks/useTimelineProjectionState";
 import { useTimelineSelectionState } from "~/hooks/useTimelineSelectionState";
 import { useTimelinePersistenceController } from "~/hooks/useTimelinePersistenceController";
@@ -264,6 +267,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   const resolveAudioSource = createAudioPcmSourceResolver({ projectId });
+  const unplayableClips = createUnplayableClips();
 
   const sampledInstrumentSession = createSampledInstrumentSession({
     projectId,
@@ -354,6 +358,9 @@ const Timeline: Component<TimelineProps> = (props) => {
   const currentLocalProjectMode = createMemo(
     () => projects().find((project) => project.projectId === projectId())?.mode,
   );
+
+  const currentProjectName = () => projects().find((project) => project.projectId === projectId())?.name;
+  useDocumentTitle(currentProjectName);
 
   const canCreateTrack = createMemo(() => {
     if (localProject.cloudMoveActive()) return false;
@@ -526,6 +533,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     getTimeSignature: timeSignature,
     getMasterVolume: () => masterVolume.volume(),
     getProjectId: projectId,
+    getProjectName: currentProjectName,
     getUserId: userId,
     getCloudRenderRows: () => {
       const data = fullView.data;
@@ -549,6 +557,8 @@ const Timeline: Component<TimelineProps> = (props) => {
     createSignal<EffectsPanelAudioEffects["replayInstanceParams"]>();
 
   let historyActions: TimelineHistoryActions | undefined = undefined;
+  // Set where the playback wiring exists, below the history hook that calls it.
+  let syncExternalDevices: (() => void) | undefined = undefined;
 
   const { pushHistory, trackEdit, handleUndo, handleRedo, canUndo, canRedo } = useTimelineHistory({
     acceptance,
@@ -580,6 +590,7 @@ const Timeline: Component<TimelineProps> = (props) => {
     notify,
     notice: historyNotice.show,
     onMidiMappingsChanged: midiMapping.replayed,
+    onExternalDevicesChanged: () => syncExternalDevices?.(),
     recordingTargetLock,
     persistLocalMix: (_projectId, trackId, patch) =>
       localMix.persist(trackId, patch),
@@ -721,20 +732,20 @@ const Timeline: Component<TimelineProps> = (props) => {
       instrumentBudget: sampledInstrumentSession.aggregateBudget,
       onInstrumentPreparation: sampledInstrumentSession.setNativePreparation,
       createPreparedStretchRepository: frozenStretch.createRepository,
+      reportUnplayable: unplayableClips.report,
       reportFault: (fault) => {
         switch (fault.kind) {
           case "delivery-refused":
-            notify("Effect change not applied to playback",
-              `Native audio refused updates to ${fault.targets} device${fault.targets === 1 ? "" : "s"}. Your project keeps the change.`);
+            historyNotice.show(`Effect change not applied to playback: native audio refused updates to ${fault.targets} device${fault.targets === 1 ? "" : "s"}. Your project keeps the change.`);
 
             return;
           case "delivery-unconfirmed":
-            notify("Playback may not match your latest change",
-              `Native audio did not confirm updates to ${fault.targets} device${fault.targets === 1 ? "" : "s"}.`);
+            historyNotice.show(`Playback may not match your latest change: native audio did not confirm updates to ${fault.targets} device${fault.targets === 1 ? "" : "s"}.`);
 
             return;
           case "latency-unsupported":
-            notify("Keep Latency unavailable", fault.message);
+            console.error("Keep Latency unavailable", fault.message);
+            historyNotice.show("Keep Latency is not available for this playback setup.");
 
             return;
           case "session-stopped":
@@ -778,13 +789,14 @@ const Timeline: Component<TimelineProps> = (props) => {
           return;
         }
 
-        notify("Native playback stopped", message);
+        historyNotice.show(message);
       },
     },
     portableBrowserPlayback: requiresNativeAudio ? undefined : {
       projectGeneration: mountedProjectGeneration,
       compileSnapshot: (transport, context) => compilePlaybackSnapshot(transport, context, getAutomationPatches),
-      reportFault: (message) => notify("Playback unavailable", message),
+      reportFault: historyNotice.show,
+      reportUnplayable: unplayableClips.report,
       pauseTransport: () => pauseTransport(),
       createPreparedStretchRepository: frozenStretch.createRepository,
     },
@@ -887,7 +899,10 @@ const Timeline: Component<TimelineProps> = (props) => {
       ? { enqueue: nativeVstParameterQueue.enqueue }
       : undefined,
     isNativePlaybackPrepared,
-    reportFault: (message) => notify("Native VST feedback failed", message),
+    reportFault: (message) => {
+      console.error("Native VST feedback failed", message);
+      historyNotice.show("A plug-in value could not be kept in sync. Your project keeps it.");
+    },
   });
 
   onCleanup(() => vstParameterFeedback?.dispose());
@@ -1094,6 +1109,19 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   const effectCommit = createTimelineEffectCommit({ projectId, tracks: renderTracks, pushHistory });
   const deleteDevice = createTimelineDeviceDelete({ projectId, userId, tracks: renderTracks, convexClient, convexApi, pushHistory, trackEdit, notify });
+
+  const deviceHistory = createTimelineDeviceHistory({
+    projectId,
+    tracks: renderTracks,
+    pushHistory,
+    trackEdit,
+    notify,
+    captureState: async (instanceId) => {
+      const id = projectId();
+
+      if (id) await captureNativeVstStates(id, (processors) => processors.filter((processor) => processor.instanceId === instanceId));
+    },
+  });
 
   let scrollRef: HTMLDivElement | undefined;
   let fileInputRef: HTMLInputElement | undefined;
@@ -1813,7 +1841,7 @@ const Timeline: Component<TimelineProps> = (props) => {
   });
 
   const freezeCommands = createTimelineFreezeCommands({
-    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, trackEdit, notify, showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
+    projectId, userId, exportService, tracks: renderTracks, browserVst3Tracks, canWriteTrack, sidechainRoutes, bpm, pushHistory, trackEdit, notify: (_title, message) => historyNotice.show(message), showDialog: setAppMessage, refreshLocalTimeline: () => mediaRecovery.reloadLocalTimeline({ authoritative: true }),
     runtime: requiresNativeAudio ? "desktop" : "browser",
     manualVstOverrideActive: (trackId) => automation.heldExternalLaneTrackIds().has(trackId),
     timeSignature,
@@ -2265,7 +2293,12 @@ const Timeline: Component<TimelineProps> = (props) => {
     onDeviceDrop: handleBrowserDeviceDrop,
     captureStructuralPlaybackIntent,
     onExternalPluginInsertionResult: (title, message) => notify(title, message),
-    onExternalPluginInserted: externalEditorRequests.inserted,
+    notify,
+    onExternalPluginInserted: (processor, intent) => {
+      deviceHistory.externalInserted(processor);
+
+      return externalEditorRequests.inserted(processor, intent);
+    },
   });
 
   const browserDropTargetLane = createMemo(() => {
@@ -2309,7 +2342,10 @@ const Timeline: Component<TimelineProps> = (props) => {
     capture: async (instanceId) => {
       if (isNativePlaybackPrepared()) await captureActiveNativeVstStates({ projectId: projectId(), instanceIds: [instanceId] })
     },
-    report: (_instanceId, error) => notify("Plug-in state not saved", error.message),
+    report: (_instanceId, error) => {
+      console.error("Plug-in state not saved", error);
+      historyNotice.show("A plug-in's state could not be saved just now. Change it again to retry.");
+    },
   })
 
   const nativeBridge = desktopBridge();
@@ -2355,7 +2391,7 @@ const Timeline: Component<TimelineProps> = (props) => {
       enqueueNativeVstParameter: nativeVstParameterQueue?.enqueue,
       // Without a prepared session nothing sounds, and the saved value replays when one is prepared.
       reportUndeliveredNativeVstParameters: () => {
-        if (isNativePlaybackPrepared()) notify("Plug-in parameter not applied", "The host refused a plug-in parameter change. It is saved and applies the next time playback is prepared.");
+        if (isNativePlaybackPrepared()) historyNotice.show("A plug-in parameter change is saved and applies the next time playback starts.");
       },
       hasReflectableOverlays: projection.hasReflectableOverlays,
       reconcileMountedLocalTimeline,
@@ -2578,11 +2614,13 @@ const Timeline: Component<TimelineProps> = (props) => {
     captureStructuralPlaybackIntent,
   });
 
+  syncExternalDevices = () => onMixedReorderCommitted(undefined);
+
   const panelsProps = () => ({
     exportQueue,
     exportService,
     chat: {
-      bottomOffsetPx: bottomPanel.chatBottomOffsetPx(),
+      bottomOffsetPx: bottomPanel.bottomPanelOffsetPx(),
       sharedChatOpen: bottomPanel.sharedChatOpen(),
       projectId: projectId(),
       userId: userId(),
@@ -2638,6 +2676,8 @@ const Timeline: Component<TimelineProps> = (props) => {
       },
       onEffectParamsCommitted: effectCommit.committed,
       onDeleteDevice: deleteDevice,
+      onDevicesInserted: deviceHistory.inserted,
+      onDeleteExternalDevice: deviceHistory.removeExternal,
       onStructuralPlaybackChange,
       usesLegacyAudioEngine,
       projectGeneration: mountedProjectGeneration,
@@ -2894,6 +2934,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         resolveAudioSource={resolveAudioSource}
         replaceMissingMediaClip={mediaRecovery.replaceMissingMediaClip}
         removeMissingMediaClip={mediaRecovery.removeMissingMediaClip}
+        unplayableReason={unplayableClips.reasonOf}
         trackLookup={trackLookup()}
         openClipDetailFor={sampleDetail.openClipDetail}
         marqueeRect={marqueeRect()}

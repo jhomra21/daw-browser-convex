@@ -3,6 +3,7 @@ import type { PreparedPortableSession } from "@daw-browser/audio-engine/portable
 import type { PortableAssetRegistryInput } from "@daw-browser/audio-engine/portable-session-types"
 import { portableSourceCapacityReason, portableWasmPagedMaxChannels } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { compilePreparedPortableLiveSession } from "~/lib/portable-live-session"
+import type { UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
 import type { PortablePreparedStretchAsset } from "@daw-browser/audio-engine/portable-stretch-preparation"
 import type { PortablePagedStretchAsset } from "@daw-browser/audio-engine/portable-stretch-paging"
@@ -49,20 +50,24 @@ const unavailableInstrumentAssetKeys = (snapshot: LivePlaybackSnapshot) => [
   )),
 ]
 
+// A Stretch clip plays its prepared render; one without a render plays its source asset as Re-Pitch.
+type SnapshotClip = LivePlaybackSnapshot["tracks"][number]["clips"][number]
+
+const playsRender = (clip: SnapshotClip, renderedClipIds: ReadonlySet<string>) =>
+  clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch' && renderedClipIds.has(clip.id)
+
 const isInstalledSnapshotAsset = (
   snapshot: LivePlaybackSnapshot,
   assetId: string,
   instrumentKeys: ReadonlySet<string>,
+  renderedClipIds: ReadonlySet<string>,
 ) => {
   const usedByStretch = snapshot.tracks.some((track) => track.clips.some((clip) => (
-    clip.sourceAssetKey === assetId
-    && clip.audioWarp?.enabled === true
-    && clip.audioWarp.mode === 'stretch'
+    clip.sourceAssetKey === assetId && playsRender(clip, renderedClipIds)
   )))
 
   const usedByInstalledSource = snapshot.tracks.some((track) => track.clips.some((clip) => (
-    clip.sourceAssetKey === assetId
-    && !(clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch')
+    clip.sourceAssetKey === assetId && !playsRender(clip, renderedClipIds)
   )))
 
   return !usedByStretch || usedByInstalledSource || instrumentKeys.has(assetId)
@@ -79,12 +84,13 @@ const assetRegistry = (
   assets: [
     ...(() => {
       const instrumentKeys = instrumentAssetKeys(snapshot)
+      const renderedClipIds = new Set(preparedStretchAssets.map(({ clipId }) => clipId))
 
       return snapshot.assets.flatMap((asset) => {
         const buffer = asset.buffer
         const descriptor = ordinaryDescriptors.get(asset.assetId)
 
-        if ((!buffer && !descriptor) || !isInstalledSnapshotAsset(snapshot, asset.assetId, instrumentKeys)) return []
+        if ((!buffer && !descriptor) || !isInstalledSnapshotAsset(snapshot, asset.assetId, instrumentKeys, renderedClipIds)) return []
 
         if (!buffer && instrumentKeys.has(asset.assetId)) return []
 
@@ -106,7 +112,7 @@ const assetRegistry = (
         projectAssetId: prepared.projectAssetId,
         portableAssetId: prepared.portableAssetId,
         projectGeneration: generation,
-        handle: { slot: installedSnapshotAssetCount(snapshot, ordinaryDescriptors) + slot, generation },
+        handle: { slot: installedSnapshotAssetCount(snapshot, ordinaryDescriptors, preparedStretchAssets) + slot, generation },
         decoded: {
           sampleRateHz: prepared.asset.sampleRateHz,
           channelCount: prepared.asset.channelCount,
@@ -118,14 +124,16 @@ const assetRegistry = (
 
 const installedSnapshotAssetCount = (
   snapshot: LivePlaybackSnapshot,
-  ordinaryDescriptors: ReadonlyMap<string, PortableOrdinaryDescriptor> = new Map(),
+  ordinaryDescriptors: ReadonlyMap<string, PortableOrdinaryDescriptor>,
+  preparedStretchAssets: readonly PortablePreparedStretch[],
 ) => {
   const instrumentKeys = instrumentAssetKeys(snapshot)
+  const renderedClipIds = new Set(preparedStretchAssets.map(({ clipId }) => clipId))
 
   return snapshot.assets.reduce((count, asset) => {
     if (!asset.buffer && !ordinaryDescriptors.has(asset.assetId)) return count
 
-    return count + (isInstalledSnapshotAsset(snapshot, asset.assetId, instrumentKeys) ? 1 : 0)
+    return count + (isInstalledSnapshotAsset(snapshot, asset.assetId, instrumentKeys, renderedClipIds) ? 1 : 0)
   }, 0)
 }
 
@@ -135,23 +143,27 @@ export const resolveOrdinaryDescriptors = async (
   signal?: AbortSignal,
   // The descriptors of the session already playing: its assets are not resolved again.
   known: ReadonlyMap<string, PortableOrdinaryDescriptor> = new Map(),
+  preparedStretchAssets: readonly PortablePreparedStretch[] = [],
 ) => {
-  const clipsByAsset = new Map<string, LivePlaybackSnapshot["tracks"][number]["clips"][number]>()
+  const clipsByAsset = new Map<string, SnapshotClip[]>()
+  const renderedClipIds = new Set(preparedStretchAssets.map(({ clipId }) => clipId))
 
   for (const track of snapshot.tracks) {
     for (const clip of track.clips) {
-      if (clip.sourceAssetKey
-        && !clip.midi
-        && !(clip.audioWarp?.enabled === true && clip.audioWarp.mode === "stretch")) {
-        clipsByAsset.set(clip.sourceAssetKey, clip)
+      if (clip.sourceAssetKey && !clip.midi && !playsRender(clip, renderedClipIds)) {
+        clipsByAsset.set(clip.sourceAssetKey, [...clipsByAsset.get(clip.sourceAssetKey) ?? [], clip])
       }
     }
   }
 
   const descriptors = new Map<string, PortableOrdinaryDescriptor>()
+  const unplayable: UnplayableItem[] = []
 
   for (const asset of snapshot.assets) {
-    if (asset.buffer || !clipsByAsset.has(asset.assetId)) continue
+    const clips = clipsByAsset.get(asset.assetId)
+    const clip = clips?.[0]
+
+    if (asset.buffer || !clips || !clip) continue
     const resolved = known.get(asset.assetId)
 
     if (resolved) {
@@ -159,35 +171,43 @@ export const resolveOrdinaryDescriptors = async (
       continue
     }
 
-    if (!resolveSource) throw new Error(`Audio asset "${asset.assetId}" has no source resolver.`)
-    const clip = clipsByAsset.get(asset.assetId)
+    // A file that cannot be read leaves out the clips that use it; the other files still play.
+    try {
+      if (!resolveSource) throw new Error("Its audio file cannot be read here.")
+      signal?.throwIfAborted()
+      const descriptor = await resolveSource(clip, signal)
 
-    if (!clip) continue
-    signal?.throwIfAborted()
-    const descriptor = await resolveSource(clip, signal)
+      if (descriptor.frameCount <= 0 || descriptor.channelCount > portableWasmPagedMaxChannels) {
+        throw new Error(`Its audio file has ${descriptor.channelCount} channels and ${descriptor.frameCount} frames, which the audio engine cannot page.`)
+      }
 
-    if (descriptor.frameCount <= 0 || descriptor.channelCount > portableWasmPagedMaxChannels) {
-      throw new Error(`Portable audio asset "${asset.assetId}" has incompatible paged metadata.`)
+      // The file decides the length; another sample rate or channel count is a different file than the stored one.
+      if (asset.source && (
+        descriptor.sampleRate !== asset.source.sampleRate
+        || descriptor.channelCount !== asset.source.channelCount
+      )) {
+        throw new Error(`Its file is not the audio stored for it: the file is ${descriptor.sampleRate} Hz and ${descriptor.channelCount} channels, the project stored ${asset.source.sampleRate} Hz and ${asset.source.channelCount} channels.`)
+      }
+
+      descriptors.set(asset.assetId, {
+        asset: {
+          version: 1,
+          assetId: asset.assetId,
+          frameCount: descriptor.frameCount,
+          sampleRateHz: descriptor.sampleRate,
+          channelCount: descriptor.channelCount,
+        },
+        descriptor,
+      })
+    } catch (error) {
+      if (signal?.aborted) throw error
+      const reason = error instanceof Error ? error.message : String(error)
+
+      for (const failed of clips) unplayable.push({ id: failed.id, reason })
     }
-
-    if (asset.source && (
-      descriptor.sampleRate !== asset.source.sampleRate
-      || descriptor.channelCount !== asset.source.channelCount
-      || descriptor.frameCount !== Math.round(asset.source.durationSec * asset.source.sampleRate)
-    )) throw new Error(`Portable audio asset "${asset.assetId}" descriptor metadata is inconsistent.`)
-    descriptors.set(asset.assetId, {
-      asset: {
-        version: 1,
-        assetId: asset.assetId,
-        frameCount: descriptor.frameCount,
-        sampleRateHz: descriptor.sampleRate,
-        channelCount: descriptor.channelCount,
-      },
-      descriptor,
-    })
   }
 
-  return descriptors
+  return { descriptors, unplayable }
 }
 
 // The worklet installs at most this many schedule events at once (installSchedule in daw-portable-audio-core-host-v2.js).

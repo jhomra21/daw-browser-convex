@@ -181,6 +181,7 @@ type Props = {
     trackId: Track["id"],
     clipId: string,
   ) => Promise<void>;
+  unplayableReason: (clipId: string) => string | undefined;
   trackLookup: TimelineTrackIndex<AudioBuffer>;
   openClipDetailFor: (clipId: string) => void;
   marqueeRect: { x: number; y: number; width: number; height: number } | null;
@@ -463,6 +464,7 @@ export default function TimelineWorkspace(props: Props) {
             onRemoveMissingMedia={(trackId, clipId) => {
               void props.removeMissingMediaClip(trackId, clipId);
             }}
+            unplayableReason={props.unplayableReason}
             resolveAudioSource={props.resolveAudioSource}
             bpm={props.bpm}
             pixelsPerSecond={props.pixelsPerSecond}

@@ -1,6 +1,7 @@
 import { type Accessor, onCleanup } from 'solid-js'
 
 import type { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
+import type { UnplayableItem } from '@daw-browser/audio-engine/portable-clip-projector'
 import type { PreparedStretchArtifactRepository } from '@daw-browser/audio-engine/prepared-stretch-store'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { useTimelinePlayback } from './useTimelinePlayback'
@@ -41,6 +42,7 @@ type Options = {
     compileSnapshot: (transport: LivePlaybackTransport, context?: LivePlaybackCompileContext) => Promise<LivePlaybackSnapshotCompilation>
     captureNativeVstStates?: (capture: { projectId: string; instanceIds: readonly string[] }) => Promise<void>
     reportFault?: (fault: NativePlaybackFault, options?: { retainPlayback: true }) => void
+    reportUnplayable?: (items: readonly UnplayableItem[]) => void
     instrumentBudget?: SampledInstrumentRegionBudget
     onInstrumentPreparation?: (trackIds: readonly string[], status: NativeInstrumentPreparation) => void
     createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
@@ -50,6 +52,7 @@ type Options = {
     projectGeneration?: Accessor<number>
     compileSnapshot: (transport: LivePlaybackTransport, context?: LivePlaybackCompileContext) => Promise<LivePlaybackSnapshotCompilation>
     reportFault?: (message: string) => void
+    reportUnplayable?: (items: readonly UnplayableItem[]) => void
     pauseTransport?: () => void | Promise<void>
     createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
   }

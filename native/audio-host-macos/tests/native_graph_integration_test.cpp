@@ -49,6 +49,12 @@ void AppendLeFloat(std::vector<std::uint8_t>& bytes, const float value) {
   AppendLeU32(bytes, encoded);
 }
 
+void AppendLeDouble(std::vector<std::uint8_t>& bytes, const double value) {
+  std::uint64_t encoded = 0;
+  std::memcpy(&encoded, &value, sizeof(encoded));
+  AppendLeU64(bytes, encoded);
+}
+
 void AppendBeU32(std::vector<std::uint8_t>& bytes, const std::uint32_t value) {
   bytes.push_back(static_cast<std::uint8_t>(value >> 24U));
   bytes.push_back(static_cast<std::uint8_t>(value >> 16U));
@@ -210,6 +216,7 @@ void AssertMultipleSourceGraphPublishes() {
   AppendLeFloat(source_event, 0.25F);
   AppendLeFloat(source_event, -1.0F);
   AppendLeFloat(source_event, 0.75F);
+  AppendLeDouble(source_event, 1.0);
   assert(host.QueueSourceEvents(source_event));
   assert(host.SetTransport(1, false, 0));
   assert(host.StartDiagnosticMode());

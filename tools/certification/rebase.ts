@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { z } from "zod"
-import { exercisedFalls, manifestProblems, measurement, nowPassingOf, parseNowPassing, parseUnexercised, provenanceProblems, removalManifest, removalOf, runResult, seedRecordProblems, unfinished, unpaired, weakened, type Provenance, type Removal } from "./bless-rules"
+import { exercisedFalls, manifestProblems, measurement, nowPassingOf, parseNowPassing, parseRenamedWitness, parseUnexercised, provenanceProblems, removalManifest, removalOf, renamedWitnessOf, runResult, seedRecordProblems, unfinished, unpaired, weakened, type Provenance, type Removal } from "./bless-rules"
 import { applyChanges, applyRebase, diffJson, expectationsFile, expectationsSchema, getAt, leafName, rebasesDir, repoRoot, sameJson, sha256, type JsonValue, type Rebase } from "./expectations"
 import { overlayIdentity, scopeOf } from "./measure"
 import { formatSeedRecords, seedRecords, seedRecordsFile, seedRecordsKey } from "./seed-judge"
@@ -35,7 +35,7 @@ const fail = (message: string, detail?: JsonValue): never => {
 }
 
 if (!/^[\w-]+$/.test(name) || (blessing ? reverts.length > 0 || args.includes("--rebase") : reverts.length === 0) || reverts.some((entry) => entry.file === "" || !existsSync(entry.entryCopy))) {
-  console.error("usage: fast-cert.ts --bless <name> [scope flags] [--allow-rise <native count field>…] [--allow-rejection <fixture>:<seed>:<class>…] [--allow-now-passing <file>::<test name>…] [--allow-unexercised <fixture>:<seed>:<invariant>…] [--reuse] [--out dir]\n       fast-cert.ts --rebase <name> --revert <repo-relative path>=<entry copy> [--revert …] [--allow-removal <manifest.json>] [--allow-now-passing <file>::<test name>…] [scope flags] [--reuse] [--out dir]")
+  console.error("usage: fast-cert.ts --bless <name> [scope flags] [--allow-rise <native count field>…] [--allow-rejection <fixture>:<seed>:<class>…] [--allow-now-passing <file>::<test name>…] [--allow-renamed-witness <file>::<old test name>=><new test name>…] [--allow-unexercised <fixture>:<seed>:<invariant>…] [--reuse] [--out dir]\n       fast-cert.ts --rebase <name> --revert <repo-relative path>=<entry copy> [--revert …] [--allow-removal <manifest.json>] [--allow-now-passing <file>::<test name>…] [--allow-renamed-witness <file>::<old test name>=><new test name>…] [scope flags] [--reuse] [--out dir]")
   process.exit(2)
 }
 
@@ -64,6 +64,17 @@ const nowPassing = args.flatMap((value, index) => args[index - 1] === "--allow-n
 const badNowPassing = nowPassing.find(({ named }) => !named)
 
 if (badNowPassing) fail(`--allow-now-passing ${badNowPassing.spec} is not <file>::<test name>`)
+
+// `--allow-renamed-witness <file>::<old test name>=><new test name>`: a recorded mutant witness renamed in place, ruled in test-debt.md
+// "Expectation changes" (see renamedWitnessOf in bless-rules.ts).
+const renamedWitness = args.flatMap((value, index) => args[index - 1] === "--allow-renamed-witness" ? [value] : []).map((spec) => ({ spec, named: parseRenamedWitness(spec) }))
+const badRenamedWitness = renamedWitness.find(({ named }) => !named)
+
+if (badRenamedWitness) fail(`--allow-renamed-witness ${badRenamedWitness.spec} is not <file>::<old test name>=><new test name>`)
+
+const renamedNames = renamedWitness.flatMap(({ named }) => named ?? [])
+const renamedUsed = new Set<string>()
+const renamedWitnessRuling = "tools/certification/test-debt.md#expectation-changes"
 
 // `--allow-unexercised <fixture>:<seed>:<invariant>`: a seed that stops exercising an invariant (see seedRecordProblems in bless-rules.ts).
 const unexercised = args.flatMap((value, index) => args[index - 1] === "--allow-unexercised" ? [value] : []).map((spec) => ({ spec, named: parseUnexercised(spec) }))
@@ -208,11 +219,20 @@ for (const entry of liveObserved) {
 
   for (const leaf of passing) nowPassingUsed.add(leaf)
 
+  const role = z.string().safeParse(getAt(arms, [entry.path[2] ?? "", "role"])).data
+  const pairedControl = z.string().safeParse(getAt(arms, [entry.path[2] ?? "", "control"])).data
+
+  // A renamed witness is read against its paired control's log: the new name must pass there, on the real code.
+  const renaming = renamedNames.some(({ from }) => recorded.includes(leafName(from)))
+    ? renamedWitnessOf(old, logOf(live, entry.job), role, pairedControl === undefined ? "" : logOf(live, `arm:${pairedControl}`), renamedNames) : []
+
+  for (const rename of renaming) renamedUsed.add(rename.from)
+
   const reasons = [
     ...(old === undefined ? ["the expectations hold no such field"] : []),
     ...(reverted && !entry.reaches ? ["the overlay cannot reach this job, so its change is not attributed by the revert"] : []),
-    ...(seedRecord ? seedRecordProblems(old, entry.value, allowRise, rejectionNamesFor(entry.path), { named: unexercisedFor(entry.path), fallen: exerciseFell }) : weakened(entry.path, old, entry.value, z.string().safeParse(getAt(arms, [entry.path[2] ?? "", "role"])).data,
-      removalByJob?.get(entry.job), passing)),
+    ...(seedRecord ? seedRecordProblems(old, entry.value, allowRise, rejectionNamesFor(entry.path), { named: unexercisedFor(entry.path), fallen: exerciseFell }) : weakened(entry.path, old, entry.value, role,
+      removalByJob?.get(entry.job), passing, renaming)),
   ]
 
   if (seedRecord) for (const invariant of unexercisedFor(entry.path)) if (z.object({ exercised: z.array(z.string()) }).safeParse(entry.value).data?.exercised.includes(invariant) === false) unexercisedLost.add(`${entry.path[1]}:${Number(entry.path[2]?.slice(1)) + 1}:${invariant}`)
@@ -237,6 +257,10 @@ for (const entry of liveObserved) {
 const unusedNowPassing = nowPassingNames.filter(({ test }) => !nowPassingUsed.has(leafName(test)))
 
 if (unusedNowPassing.length > 0) fail(`--allow-now-passing names a test no observation recorded failing and passing now: ${unusedNowPassing.map(({ file, test }) => `${file}::${test}`).join(", ")}`)
+
+const unusedRenamed = renamedNames.filter(({ from }) => !renamedUsed.has(leafName(from)))
+
+if (unusedRenamed.length > 0) fail(`--allow-renamed-witness names a witness no observation renamed: ${unusedRenamed.map((witness) => `${witness.file}::${witness.from}=>${witness.to}`).join(", ")}`)
 
 const unusedUnexercised = unexercised.filter(({ spec }) => !unexercisedLost.has(spec))
 
@@ -279,6 +303,8 @@ const rebase: Rebase = {
     unexercisedRuling: unexercised.length > 0 ? nowPassingRuling : null,
     allowedNowPassing: nowPassing.map(({ spec }) => spec),
     nowPassingRuling: nowPassing.length > 0 ? nowPassingRuling : null,
+    allowedRenamedWitness: renamedWitness.map(({ spec }) => spec),
+    renamedWitnessRuling: renamedWitness.length > 0 ? renamedWitnessRuling : null,
     allowedRemovals: removals?.success && removalPath !== undefined && rulingPath !== undefined
       ? { manifest: path.relative(repoRoot, path.resolve(removalPath)), manifestSha256: sha256(removalText ?? ""), ruling: removals.data.ruling, rulingSha256: sha256(readFileSync(rulingPath)), tests: removals.data.removed.length } : null,
     scope: scope.join(" ") || "default",

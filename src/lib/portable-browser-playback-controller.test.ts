@@ -57,6 +57,7 @@ import { instruments } from '../../tools/effects-harness/instruments'
 import { renderInstrument } from '../../tools/effects-harness/render-instrument'
 import type { LivePlaybackSnapshot, LivePlaybackTransport } from '~/lib/live-playback-snapshot'
 import { createPortableBrowserPlaybackController, type PortableAdoptionResult } from '~/lib/portable-browser-playback-controller'
+import { playbackStoppedText } from '~/lib/engine-fault-text'
 
 test.each(["synth", "master", "master-structural"])("3B1 r3 portable %s live gain stays live and Utility Swap is left to the schedule follow", async (schedule) => {
   const targetId = schedule === "synth" ? "synth" : "master"
@@ -852,9 +853,10 @@ test('rebuilds a paused portable session from its authoritative transport positi
   controller.dispose()
 })
 
-test('rejects unsupported prepared sources before creating or activating a worklet session', async () => {
+test('a clip whose audio file the engine was not given is reported and the session still starts', async () => {
   const calls: string[] = []
-  let createdSessions = 0
+  const faults: string[] = []
+  const unplayable: (readonly { id: string; reason: string }[])[] = []
 
   const unsupportedSource: RuntimeTrack = {
     id: 'audio',
@@ -882,20 +884,32 @@ test('rejects unsupported prepared sources before creating or activating a workl
       },
     }),
     getAudioContext: () => context,
-    backend: {
-      createPlaybackSession: async () => {
-        createdSessions += 1
-
-        return createSession(calls, async () => undefined)
-      },
-    },
+    backend: { createPlaybackSession: async () => createSession(calls, async () => undefined) },
     select: async () => selected,
+    reportFault: (message) => faults.push(message),
+    reportUnplayable: (items) => unplayable.push(items),
   })
 
-  expect(await controller.start(sourceCompilation.snapshot.transport)).toBe('unavailable')
-  expect(createdSessions).toBe(0)
-  expect(calls).toEqual([])
-  expect(controller.isActive()).toBeFalse()
+  expect(await controller.start(sourceCompilation.snapshot.transport)).toBe('started')
+  expect(faults).toEqual([])
+  expect(unplayable.at(-1)).toEqual([{ id: 'missing-source', reason: 'source asset is not registered.' }])
+  expect(controller.isActive()).toBeTrue()
+  controller.dispose()
+})
+
+test('a Play with no audio context says why once instead of doing nothing', async () => {
+  const faults: string[] = []
+
+  const controller = createPortableBrowserPlaybackController({
+    compileSnapshot: async () => compilation(),
+    getAudioContext: () => null,
+    backend: { createPlaybackSession: async () => createSession([], async () => undefined) },
+    select: async () => selected,
+    reportFault: (message) => faults.push(message),
+  })
+
+  expect(await controller.start(compilation().snapshot.transport)).toBe('unavailable')
+  expect(faults).toEqual(['Playback is unavailable: the browser audio output is not ready.'])
 })
 
 test('reports an explicit Play that joins a failing preview, even when the preview repeats an earlier fault', async () => {
@@ -903,22 +917,10 @@ test('reports an explicit Play that joins a failing preview, even when the previ
   const sourceCompilation = compilation()
 
   const controller = createPortableBrowserPlaybackController({
-    compileSnapshot: async () => ({
-      ...sourceCompilation,
-      snapshot: {
-        ...sourceCompilation.snapshot,
-        tracks: [{
-          id: 'audio',
-          kind: 'audio',
-          name: 'Audio',
-          volume: 1,
-          clips: [{ id: 'missing-source', name: 'Missing source', color: '#fff', startSec: 0, duration: 1, sourceAssetKey: 'missing' }],
-        }],
-      },
-    }),
+    compileSnapshot: async () => sourceCompilation,
     getAudioContext: () => context,
     backend: { createPlaybackSession: async () => createSession([], async () => undefined) },
-    select: async () => selected,
+    select: async () => ({ selected: false, reason: 'The audio engine is not available.' }),
     reportFault: (message) => faults.push(message),
   })
 
@@ -1628,7 +1630,7 @@ test('reports unavailable before graph publication when the minimum paged window
   })
 
   await expect(controller.start(overfull.snapshot.transport)).resolves.toBe('unavailable')
-  expect(calls).toContain('fault:Portable paged playback requires 130 resident pages, but only 128 are available.')
+  expect(calls).toContain(`fault:${playbackStoppedText}`)
   expect(calls).not.toContain('prepare-graph')
   expect(readCalls).toHaveLength(0)
   controller.dispose()
@@ -2958,8 +2960,8 @@ type W8Loop = typeof noLoop
 
 const w8Note = (id: string, beat: number, length = 1): W8Note => ({ id, beat, length, pitch: 60, velocity: 0.8 })
 
-const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; shortClipStartSec?: number; shortClipIntervalSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
-  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
+const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loop?: W8Loop; audioStartSec?: number; audioSec?: number; shortClips?: number; shortClipStartSec?: number; shortClipIntervalSec?: number; clipSec?: number; automation?: readonly AutomationEnvelope[]; horizonSec?: number } = {}, options: { refuse?: () => boolean; failInstall?: () => boolean; failTransport?: (epoch: number, running: boolean) => boolean; failWith?: Error; onScheduleSources?: () => void; unsupportedAdoption?: () => boolean; audioContext?: AudioContext } = {}) => {
+  const state = { bpm: initial.bpm ?? 120, notes: initial.notes ?? [w8Note('note', 0)], audioStartSec: initial.audioStartSec, warped: false, repitch: false, projectGeneration: 0, automation: initial.automation ?? [], held: new Map<string, number>() }
   const calls: string[] = []
   const graphs: AudioCoreGraphSnapshot[] = []
   const publishes: B6f5Publish[] = []
@@ -2978,7 +2980,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
 
     const audio: RuntimeTrack[] = state.audioStartSec === undefined ? [] : [{ id: 'audio-w8', kind: 'audio', name: 'Audio', volume: 1, clips: [{
       id: 'clip-audio-w8', name: 'Audio', color: '#fff', startSec: state.audioStartSec, duration: initial.audioSec ?? 1, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(initial.audioSec),
-      ...(state.warped && { audioWarp: c9Stretch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
+      ...(state.warped && { audioWarp: c9Stretch }), ...(state.repitch && { audioWarp: c9Repitch }) }, ...Array.from({ length: initial.shortClips ?? 0 }, (_, index) => ({
       id: `short-${index}`, name: 'Short', color: '#fff', startSec: (initial.shortClipStartSec ?? 30.01) + index * (initial.shortClipIntervalSec ?? 0.05), duration: 0.04, sourceAssetKey: 'asset-w8', buffer: new TestAudioBuffer(),
     }))] }]
 
@@ -3013,7 +3015,7 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
       })
 
       const withInstall = { ...base, ...createSession(calls, async (schedule) => {
-        if (options.failInstall?.()) throw new Error('Portable playback install-schedule was rejected.')
+        if (options.failInstall?.()) throw options.failWith ?? new Error('Portable playback install-schedule was rejected.')
         installs.push(schedule)
       }) }
 
@@ -3021,12 +3023,13 @@ const w8Fixture = async (initial: { bpm?: number; notes?: readonly W8Note[]; loo
         setTempo: (bpm: number) => { tempos.push(bpm) },
         scheduleSources: async (_revision: number, _epoch: number, events: readonly { sequence: number; startFrame: number; stopFrame: number; sourceOffsetFrame: number; sourceOffsetFraction?: number }[]) => {
           calls.push('schedule-sources')
+          options.onScheduleSources?.()
           scheduledSources.push(events.map((event) => ({ sequence: event.sequence, startFrame: event.startFrame, stopFrame: event.stopFrame, sourceOffsetFrame: event.sourceOffsetFrame, sourceOffsetFraction: event.sourceOffsetFraction ?? 0 })))
         },
         setTransport: async (epoch: number, running: boolean, frame: number) => {
           epochs.push(epoch)
 
-          if (options.failTransport?.(epoch, running)) throw new Error('Portable playback transport was rejected.')
+          if (options.failTransport?.(epoch, running)) throw options.failWith ?? new Error('Portable playback transport was rejected.')
           await withInstall.setTransport(epoch, running, frame)
         },
         onTransportPosition: (listener: (message: Extract<PortableWasmStatusMessage, { type: 'transport-position' }>) => void) => {
@@ -3477,6 +3480,28 @@ test('W-E5 a tempo edit that warps audio is adopted with the new sources and no 
     expect({ result, calls: f.calls.slice(before).filter((call) => call !== 'mark-active').map((call) => call.split(':')[0]), disposed: f.calls.includes('dispose'),
       shipped: f.publishes.at(-1)?.options?.sources !== undefined, noteOffs: f.noteEvents(f.installs.at(-1), 'note-off').map((event) => event.frame) })
       .toEqual({ result: 'adopted', calls: ['prepare-graph', 'install-schedule', 'publish-graph'], disposed: false, shipped: true, noteOffs: [32_000] })
+  } finally { f.controller.dispose() }
+})
+
+// Re-Pitch audio follows the tempo as Stretch does: the edit is adopted on the same session and the source plays at the new
+// tempo's ratio (90 / 120) over the same four beats, which are 4 s at 120 and 5.33 s at 90. The adopted event continues from
+// the seam: its cursor is the source frame the playhead has reached at that ratio, and it ends where the source does.
+test('W-E5 a tempo edit re-pitches audio: adopted on the same session with the source read at the new tempo ratio', async () => {
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 4 })
+
+  try {
+    f.state.repitch = true
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.state.bpm = 90
+    const result: string = await f.adopt(f.noLoop)
+    const audio = (f.publishes.at(-1)?.options?.sources?.ordinary ?? []).filter((source) => source.assetId === 'asset-w8')
+    expect({ result, disposed: f.calls.includes('dispose'), audio: audio.map(({ stopFrame, playbackRate }) => ({ stopFrame, playbackRate })) })
+      .toEqual({ result: 'adopted', disposed: false, audio: [{ stopFrame: 192_000, playbackRate: 0.75 }] })
+
+    const [event] = audio
+
+    expect(Math.abs((event?.sourceOffsetFrame ?? Number.NaN) - (event?.startFrame ?? Number.NaN) * 0.75)).toBeLessThan(1)
+    expect((event?.sourceOffsetFrame ?? 0) + (event?.sourceFrameCount ?? 0)).toBe(144_000)
   } finally { f.controller.dispose() }
 })
 
@@ -3995,7 +4020,7 @@ test('W-E3-D6 a seek that keeps failing is a logged defect and the transport-fau
 
     expect({ attempts, prepared: f.controller.isPrepared(), faults: f.faults, disposed: f.calls.includes('dispose'),
       warned: warn.mock.calls.length, defects: error.mock.calls.length })
-      .toEqual({ attempts: 9, prepared: false, faults: ['Portable playback install-schedule was rejected.'], disposed: true, warned: 9, defects: 1 })
+      .toEqual({ attempts: 9, prepared: false, faults: [playbackStoppedText], disposed: true, warned: 9, defects: 1 })
   } finally { warn.mockRestore(); error.mockRestore(); f.controller.dispose() }
 })
 
@@ -4199,6 +4224,7 @@ type C9Warp = NonNullable<RuntimeTrack['clips'][number]['audioWarp']>
 type C9State = { volume: number; refusals: number; clip0Offset: number; clip1Start: number; clip1Present: boolean; clip1Asset: string; inUse: Set<string>; bpm: number; clip1Warp: C9Warp | undefined; clip1Duration: number }
 
 const c9Stretch: C9Warp = { enabled: true, mode: 'stretch', sourceBpm: 120 }
+const c9Repitch: C9Warp = { enabled: true, mode: 'repitch', sourceBpm: 120 }
 
 const c9Tracks = (state: C9State): RuntimeTrack[] => [
   { id: 'audio-0', kind: 'audio', name: 'Audio 0', volume: state.volume, clips: [{ id: 'clip-0', name: 'Clip 0', color: '#fff', startSec: 0, duration: 30, bufferOffsetSec: state.clip0Offset, sourceAssetKey: 'asset-a' }] },
@@ -4206,7 +4232,7 @@ const c9Tracks = (state: C9State): RuntimeTrack[] => [
     ? [{ id: 'clip-1', name: 'Clip 1', color: '#fff', startSec: state.clip1Start, duration: state.clip1Duration, sourceAssetKey: state.clip1Asset, audioWarp: state.clip1Warp }] : [] },
 ]
 
-const c9Fixture = async (options: { refusals?: number; releaseFailures?: number; clip1Warp?: C9Warp; clip1Duration?: number; resolveSource?: (clip: { sourceAssetKey?: string }, signal?: AbortSignal) => Promise<ReturnType<typeof pagedDescriptor>> } = {}) => {
+const c9Fixture = async (options: { refusals?: number; releaseFailures?: number; clip1Warp?: C9Warp; clip1Duration?: number; resolveSource?: (clip: { sourceAssetKey?: string }, signal?: AbortSignal) => Promise<ReturnType<typeof pagedDescriptor>>; reportUnplayable?: (items: readonly { id: string; reason: string }[]) => void } = {}) => {
   const state: C9State = { volume: 1, refusals: options.refusals ?? 0, clip0Offset: 0, clip1Start: 5, clip1Present: true, clip1Asset: 'asset-b', inUse: new Set(), bpm: 120, clip1Warp: options.clip1Warp, clip1Duration: options.clip1Duration ?? 10 }
   // Stretch artifacts the controller leased and released; a lease is made once per artifact a preparation produces.
   const stretch = { leased: 0, released: 0 }
@@ -4256,6 +4282,7 @@ const c9Fixture = async (options: { refusals?: number; releaseFailures?: number;
     },
     fingerprintSnapshot: b6f5Fingerprint, getAudioContext: () => context, scheduleHorizonSec: 8, select: async () => selected,
     reportFault: (message) => faults.push(message),
+    reportUnplayable: options.reportUnplayable,
     resolveSource: options.resolveSource ?? (async (clip) => pagedDescriptor(clip.sourceAssetKey ?? 'missing', [])),
     createPreparedStretchRepository: () => ({ ...stretchRepository, acquireLease: async (manifest) => {
       const lease = await stretchRepository.acquireLease(manifest)
@@ -4712,7 +4739,7 @@ test('W-C9-keeps-2 a held note of an instrument that did not change keeps its vo
 const c9Artifacts = (calls: readonly string[]) => c9Registered(calls).filter((call) => call !== 'register:asset-a' && call !== 'register:asset-b')
 
 // Stretch renders the clip for real, so the clip is short.
-const c9WarpFixture = (options: { refusals?: number; clip1Warp?: C9Warp } = {}) => c9Fixture({ clip1Duration: 1, ...options })
+const c9WarpFixture = (options: Pick<NonNullable<Parameters<typeof c9Fixture>[0]>, 'refusals' | 'clip1Warp' | 'resolveSource' | 'reportUnplayable'> = {}) => c9Fixture({ clip1Duration: 1, ...options })
 const c9Settled = async (done: () => boolean) => { for (let turn = 0; turn < 500 && !done(); turn += 1) await Bun.sleep(0) }
 const c9Phases = (calls: readonly string[]) => calls.flatMap((call) => call === 'publish' || call.startsWith('register:') ? [call.split(':')[0]] : [])
 
@@ -4766,6 +4793,34 @@ test('W-C9-warp-2 a publish that answers late is retried on the Stretch artifact
     expect({ afterRefusal, leased: f.stretch.leased, released: f.stretch.released, registered: c9Artifacts(f.calls.slice(mark)).length, publishes: f.publishes.length, faults: f.faults })
       .toEqual({ afterRefusal: { leased: 2, registered: 1, released: 0 }, leased: 2, released: 1, registered: 1, publishes: 3, faults: [] })
   } finally { warn.mockRestore(); f.controller.dispose() }
+})
+
+// The render's source is the first one resolved; the clip then plays its ordinary source asset at the tempo ratio.
+test('a Stretch clip whose render fails plays as Re-Pitch from its source asset and is not reported unplayable', async () => {
+  let resolved = 0
+  const unplayable: (readonly { id: string; reason: string }[])[] = []
+  const info = spyOn(console, 'info').mockImplementation(() => undefined)
+
+  const f = await c9WarpFixture({
+    clip1Warp: c9Stretch,
+    reportUnplayable: (items) => unplayable.push(items),
+    resolveSource: async (clip) => {
+      resolved += 1
+
+      if (resolved === 1) throw new Error('the render could not read its source')
+
+      return pagedDescriptor(clip.sourceAssetKey ?? 'missing', [])
+    },
+  })
+
+  try {
+    f.state.bpm = 100
+    expect(await f.controller.start(f.transport)).toBe('started')
+    const asset = f.scheduled.flat().find((source) => source.sourceNodeId === 'audio-1')
+
+    expect({ artifacts: c9Artifacts(f.calls), unplayable: unplayable.at(-1) ?? [], faults: f.faults, playbackRate: asset?.playbackRate })
+      .toEqual({ artifacts: [], unplayable: [], faults: [], playbackRate: 100 / 120 })
+  } finally { info.mockRestore(); f.controller.dispose() }
 })
 
 test('W-C9-warp-3 a warp marker edit is adopted on a new artifact registered before the publish', async () => {
@@ -5329,14 +5384,16 @@ test('W-C9-track-R a track added and deleted during a take is adopted and the ta
 })
 
 // Live notes: the portable session plays notes sent as instrument events, whether or not the transport runs.
-const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: number } = {}) => {
+const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: number; failEvents?: () => boolean; failPrepare?: () => boolean } = {}) => {
   const clock = { time: options.currentTime }
+  const faults: string[] = []
   const sent: Array<{ epoch: number; events: readonly { nodeId: string; noteId: number; sequence: number; frame: number; type: string; note: number; value: number }[] }> = []
   const transportEpochs: number[] = []
   const calls: string[] = []
 
   const controller = createPortableBrowserPlaybackController({
     compileSnapshot: async () => compilation(),
+    reportFault: (message) => faults.push(message),
     getAudioContext: () => (clock.time === undefined ? context : Object.assign(Object.create(context), { currentTime: clock.time })),
     select: async () => selected,
     backend: { createPlaybackSession: async () => {
@@ -5344,12 +5401,18 @@ const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: n
 
       return {
         ...session,
-        prepareGraph: async () => { await options.holdPrepare },
+        prepareGraph: async () => {
+          if (options.failPrepare?.()) throw new Error('prepare-graph rejected: internal detail')
+          await options.holdPrepare
+        },
         setTransport: async (epoch: number, running: boolean, frame: number) => {
           transportEpochs.push(epoch)
           await session.setTransport(epoch, running, frame)
         },
-        queueInstrumentEvents: async (epoch: number, events: typeof sent[number]['events']) => { sent.push({ epoch, events }) },
+        queueInstrumentEvents: async (epoch: number, events: typeof sent[number]['events']) => {
+          if (options.failEvents?.()) throw new Error('queue-instrument-events rejected: internal detail')
+          sent.push({ epoch, events })
+        },
       }
     } },
   })
@@ -5359,7 +5422,7 @@ const liveNoteFixture = (options: { holdPrepare?: Promise<void>; currentTime?: n
 
   const epoch = () => transportEpochs.at(-1) ?? 0
 
-  return { controller, transport, sent, epoch, calls, flat, clock }
+  return { controller, transport, sent, epoch, calls, flat, clock, faults }
 }
 
 test('live note on and off reach the paused prepared session in order, in its epoch, for its node', async () => {
@@ -5858,5 +5921,161 @@ test('a Stretch preparation aborted by a pause reports no fault and the next Pla
     expect(f.faults).toEqual([])
     expect(await f.controller.start(f.transport)).toBe('started')
     expect(f.faults).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+// A busy or throttled tab finishes a refresh after the window it extends has already played out: the refresh runs again from
+// where the playhead is, and nothing is shown.
+const abortError = () => Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })
+
+test('a refresh that finishes after its window ended refreshes again from the playhead and reports nothing', async () => {
+  let armed = false
+  const lateReports = new Set<(frame: number, epoch?: number, sequence?: number) => void>()
+
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, {
+    onScheduleSources: () => {
+      if (!armed) return
+      armed = false
+
+      for (const report of lateReports) report(1_441_000, 1, 3)
+    },
+  })
+
+  lateReports.add(f.position)
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    const before = f.scheduledSources.length
+    armed = true
+    const result = await f.controller.refreshSchedule()
+
+    // The late attempt, its rollback and the second attempt each hand their sources to the core.
+    expect({ result, faults: f.faults, attempts: f.scheduledSources.length - before }).toEqual({ result: 'started', faults: [], attempts: 3 })
+    expect(f.scheduledSources.at(-1)?.some((source) => source.startFrame >= 1_440_000)).toBe(true)
+  } finally { f.controller.dispose() }
+})
+
+// The second refresh starts past the old window's end, so it cannot be late again: a worklet that runs on during every
+// refresh costs one more attempt, never a loop and never a message.
+test('a refresh that is late every time runs once more and stops', async () => {
+  const lateReports = new Set<(frame: number, epoch?: number, sequence?: number) => void>()
+  let armed = false
+  let frame = 1_441_000
+
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, {
+    onScheduleSources: () => { if (armed) for (const report of lateReports) report(frame += 1_000, 1, frame) },
+  })
+
+  lateReports.add(f.position)
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    const before = f.scheduledSources.length
+    armed = true
+    const result = await f.controller.refreshSchedule()
+
+    expect({ result, faults: f.faults, attempts: f.scheduledSources.length - before }).toEqual({ result: 'started', faults: [], attempts: 3 })
+  } finally { f.controller.dispose() }
+})
+
+test('a refresh that fails for another reason shows one plain sentence, not the engine message', async () => {
+  let fail = false
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, { failInstall: () => fail })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    fail = true
+    expect(await f.controller.refreshSchedule()).toBe('unavailable')
+    expect(f.faults).toEqual([playbackStoppedText])
+  } finally { f.controller.dispose() }
+})
+
+test('a refresh superseded by a newer attempt reports nothing', async () => {
+  let fail = false
+  const f = await w8Fixture({ audioStartSec: 0, audioSec: 100, clipSec: 40, notes: [] }, { failInstall: () => fail, failWith: abortError() })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(1_439_000, 1, 1)
+    fail = true
+    expect(await f.controller.refreshSchedule()).toBe('unavailable')
+    expect(f.faults).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+test('a seek superseded by a newer one reports nothing and keeps the session', async () => {
+  let fail = false
+  const f = await w8Fixture({ clipSec: 4 }, { failInstall: () => fail, failWith: abortError() })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    await f.controller.pause(0)
+    fail = true
+    expect(await f.controller.seek(2, f.noLoop)).toBe('unavailable')
+    expect({ faults: f.faults, prepared: f.controller.isPrepared() }).toEqual({ faults: [], prepared: true })
+  } finally { f.controller.dispose() }
+})
+
+test('a seek that fails for another reason shows one plain sentence', async () => {
+  let fail = false
+  const f = await w8Fixture({ clipSec: 4 }, { failInstall: () => fail })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    await f.controller.pause(0)
+    fail = true
+    expect(await f.controller.seek(2, f.noLoop)).toBe('unavailable')
+    expect(f.faults).toEqual([playbackStoppedText])
+  } finally { f.controller.dispose() }
+})
+
+test('an edit adoption superseded by a newer attempt is not a failure to retry', async () => {
+  let fail = false
+  const f = await w8Fixture({ clipSec: 40 }, { failInstall: () => fail, failWith: abortError() })
+
+  try {
+    expect(await f.controller.start(f.transport)).toBe('started')
+    f.position(60_000, 1, 1)
+    f.state.notes = [w8Note('note', 0), w8Note('added', 1)]
+    fail = true
+    expect(await f.adopt(f.noLoop)).toBe('unavailable')
+    expect(f.faults).toEqual([])
+  } finally { f.controller.dispose() }
+})
+
+test('a live note that cannot be sent is dropped without a message and the next note plays', async () => {
+  let fail = false
+  const f = liveNoteFixture({ failEvents: () => fail })
+
+  try {
+    expect(await f.controller.ensurePrepared(f.transport)).toBe('started')
+    fail = true
+    f.controller.startLiveNote({ trackId: 'synth', pitch: 60, velocity: 0.5 })
+    await Bun.sleep(0)
+    await Bun.sleep(0)
+    expect(f.faults).toEqual([])
+    fail = false
+    f.controller.startLiveNote({ trackId: 'synth', pitch: 62, velocity: 0.5 })
+    await Bun.sleep(0)
+    await Bun.sleep(0)
+    expect({ faults: f.faults, notes: f.flat().map((event) => [event.type, event.note]) }).toEqual({ faults: [], notes: [['note-on', 62]] })
+  } finally { f.controller.dispose() }
+})
+
+test('a failed preparation of the paused session is reported once, as a plain sentence', async () => {
+  const f = liveNoteFixture({ failPrepare: () => true })
+
+  try {
+    for (let press = 0; press < 3; press++) {
+      f.controller.prepareLiveNotes(f.transport)
+      await Bun.sleep(0)
+      await Bun.sleep(0)
+      await Bun.sleep(0)
+    }
+
+    expect(f.faults).toEqual([playbackStoppedText])
   } finally { f.controller.dispose() }
 })

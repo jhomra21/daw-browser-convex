@@ -2,7 +2,7 @@ import { usesZeroAwareLog, zeroAwareLogFraction, zeroAwareLogValue, ZERO_AWARE_L
 import { Show } from 'solid-js'
 import { useMidiMapMode } from '~/context/midi-map-mode'
 import { useSteppedValueControl } from '~/hooks/useSteppedValueControl'
-import { parsePercentValue, parseTypedValue, useTypedValueDraft } from '~/hooks/typed-value-draft'
+import { parsePercentValue, parseTypedValue, unitFromValueLabel, useTypedValueDraft } from '~/hooks/typed-value-draft'
 import { cn } from '~/lib/utils'
 
 type KnobProps = {
@@ -130,7 +130,7 @@ export default function Knob(props: KnobProps) {
       ? props.parseValue(text)
       : props.percent
         ? parsePercentValue(text, props)
-        : parseTypedValue(text, { min: props.min, max: props.max, unit: props.unit ?? '' }),
+        : parseTypedValue(text, { min: props.min, max: props.max, unit: props.unit ?? unitFromValueLabel(props.valueLabel) }),
     onCommit: control.commitTypedValue,
     onDraftChange: (draft) => props.onValueDraftChange?.(draft),
     disabled: () => (props.disabled ?? false) || mapMode.active(),
@@ -328,6 +328,8 @@ export default function Knob(props: KnobProps) {
           class={["max-w-full w-full whitespace-nowrap text-center font-mono leading-none text-foreground transition-colors duration-150", {
             'text-[11px]': displayValue().length > 6,
             'text-xs': displayValue().length <= 6,
+            // The typed text replaces the value until Enter, so mark it as an edit in progress.
+            'underline decoration-primary underline-offset-2': typedValue.draft() !== null,
           }]}
           style={{ 'word-spacing': '-0.18em' }}
         >

@@ -1,5 +1,6 @@
 import type { DeliveryRegistration, LiveProcessorEditIdentity, ProcessorDelivery, PublicationJoin } from "~/lib/live-processor-control";
 import { FrozenDeviceLock } from "./FrozenDeviceLock";
+import { emptyDevicesMessage } from "./empty-devices-message";
 import { type Component, Show, Match, Switch, For, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import type { ExternalProcessor } from "@daw-browser/external-plugins";
 import { automationEnvelopeValueRange, granularAutomationKey, instrumentAutomationKey, isLocalId, type AudioEffectInstance, type AutomationEnvelope, type SpectrumSettings, type SynthParams, type TrackInstrumentParams } from "@daw-browser/shared";
@@ -78,6 +79,9 @@ type EffectsPanelProps = {
   onLocalSaveFailed?: (projectId: string, message: string) => void;
   onEffectError?: (title: string, message: string) => void;
   onDeleteDevice?: (targetId: Track["id"] | "master", device: DeviceRef) => Promise<boolean>;
+  onDevicesInserted?: (targetId: Track["id"] | "master", devices: DeviceRef[]) => void;
+  // Deletes a VST3 and records the step that restores it with its saved state.
+  onDeleteExternalDevice?: (instanceId: string) => Promise<void>;
   onDeviceInsertActionsChange?: (actions: TimelineDeviceInsertActions) => void;
   onExportSnapshotChange?: Parameters<typeof createEffectsPanelController>[0]["onExportSnapshotChange"];
   onEffectChainElementChange?: (element: HTMLElement | undefined) => void;
@@ -831,8 +835,7 @@ type EffectsPanelEmptyStateProps = {
 const EffectsPanelEmptyState: Component<EffectsPanelEmptyStateProps> = (props) => (
   <Show when={props.empty.visible}>
     <div class="flex items-center px-4 text-sm text-muted-foreground">
-      No devices on this {props.empty.currentTargetId === "master" ? "master bus" : "track"}.
-      Add instruments or effects from the Browser.
+      {emptyDevicesMessage(props.empty.currentTargetId)}
     </div>
   </Show>
 );
@@ -873,6 +876,7 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
     onLocalSaveFailed: (projectId, message) => props.onLocalSaveFailed?.(projectId, message),
     onEffectError: (title, message) => props.onEffectError?.(title, message),
     deleteDevice: async (targetId, device) => await props.onDeleteDevice?.(targetId, device) ?? false,
+    onDevicesInserted: (targetId, devices) => props.onDevicesInserted?.(targetId, devices),
     onDeviceInsertActionsChange: (actions) => props.onDeviceInsertActionsChange?.(actions),
     onExportSnapshotChange: (snapshot) => props.onExportSnapshotChange?.(snapshot),
     spectrumProvider: () => props.spectrumProvider,
@@ -923,7 +927,7 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
     if (!processor || processor.targetId !== props.selectedFXTarget) return;
     const playbackIntent = props.captureStructuralPlaybackIntent?.();
     props.acceptance?.ui("ui-device-remove", () => instanceId);
-    void settleReportedAction(deleteLocalExternalProcessor(projectId, instanceId))
+    void settleReportedAction(props.onDeleteExternalDevice?.(instanceId) ?? deleteLocalExternalProcessor(projectId, instanceId))
       .then((outcome) => {
         if (outcome.ok) untrack(() => props.onMixedReorderCommitted?.(playbackIntent));
       });

@@ -28,6 +28,7 @@ const BLACK_KEY_INDICES = new Set([1, 3, 6, 8, 10])
 const MIDI_EDITOR_MIN_PITCH = 12
 const MIDI_EDITOR_MAX_PITCH = 108
 const MIDI_EDITOR_ROW_HEIGHT = 20
+const MIDI_EDITOR_MIDDLE_C_PITCH = 60
 export const DEFAULT_NOTE_VELOCITY = 0.9
 const MIDI_VELOCITY_VALUE_MAX = 127
 
@@ -36,6 +37,19 @@ const pitchIndex = (pitch: number) => ((pitch % 12) + 12) % 12
 const getMidiEditorRowCount = () => MIDI_EDITOR_MAX_PITCH - MIDI_EDITOR_MIN_PITCH + 1
 const getMidiEditorTopPitch = () => MIDI_EDITOR_MAX_PITCH
 const getMidiEditorContentHeight = () => getMidiEditorRowCount() * MIDI_EDITOR_ROW_HEIGHT
+
+// Centres the notes' pitch range in the viewport, or middle C when there are none, so a clip opens on what it holds.
+const getMidiEditorInitialScrollTop = (notes: readonly Pick<MidiEditorNote, 'pitch'>[], viewportHeight: number) => {
+  const range = notes.reduce(
+    (found, note) => ({ low: Math.min(found.low, note.pitch), high: Math.max(found.high, note.pitch) }),
+    { low: Infinity, high: -Infinity },
+  )
+
+  const centrePitch = notes.length > 0 ? (range.low + range.high) / 2 : MIDI_EDITOR_MIDDLE_C_PITCH
+  const centreY = (getMidiRowForPitch(centrePitch) + 0.5) * MIDI_EDITOR_ROW_HEIGHT
+
+  return clamp(centreY - viewportHeight / 2, 0, Math.max(0, getMidiEditorContentHeight() - viewportHeight))
+}
 
 const getMidiEditorStepsPerBeat = (gridDenominator: number) => (
   Math.max(1, Math.round((gridDenominator || 4) / 4))
@@ -88,6 +102,7 @@ export const createMidiEditorGrid = (
     cells: createMidiEditorGridCells(columns, stepsPerBeat),
     clipBeats,
     contentHeight: getMidiEditorContentHeight(),
+    initialScrollTop: getMidiEditorInitialScrollTop,
     rowTemplate: `repeat(${getMidiEditorRowCount()}, ${MIDI_EDITOR_ROW_HEIGHT}px)`,
     columnTemplate: `repeat(${columns}, minmax(0, 1fr))`,
     cellFromPointer: (container: HTMLElement, event: PointerEvent) => (

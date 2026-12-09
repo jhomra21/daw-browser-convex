@@ -29,6 +29,7 @@ import { trackColorForClip } from "~/lib/clip-color";
 import type { TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
 import TimelineContextMenu from "./context-menu/timeline-context-menu";
 import AutomationParameterPicker from "./automation-parameter-picker";
+import ClipIndicator from "./ClipIndicator";
 import MixerVolumeSlider from "./MixerVolumeSlider";
 import TrackSidebarRowMixer from "./TrackSidebarRowMixer";
 import TrackSidebarRowName from "./TrackSidebarRowName";
@@ -85,6 +86,8 @@ export type TrackSidebarRowModel = {
   suppressTrackClickId: Accessor<Track["id"] | undefined>;
   setSuppressTrackClickId: Setter<Track["id"] | undefined>;
   meters: Record<string, TrackStereoLevels>;
+  clippedTracks: Record<string, boolean>;
+  resetTrackClip: (trackId: Track["id"]) => void;
   displayVolume: (track: Track) => number;
   displayPan: (track: Track) => number;
   displaySendAmount: (track: Track, targetId: Track["id"]) => number;
@@ -128,6 +131,8 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
     handleTrackCollapseClick,
     isTrackDragBlockedTarget,
     meters,
+    clippedTracks,
+    resetTrackClip,
     previewTrackVolume,
     quantizeVolume,
     layoutByTrackId,
@@ -823,9 +828,16 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
               "track-meter-strip relative shrink-0",
               track.collapsed ? "h-6" : "self-stretch",
             )}
-            aria-hidden="true"
           >
-            <div class="absolute inset-0 flex items-end justify-center gap-1">
+            <ClipIndicator
+              label={`Track ${trackNumber()} clip indicator`}
+              lit={clippedTracks[track.id] === true}
+              onReset={() => resetTrackClip(track.id)}
+            />
+            <div
+              class="absolute inset-x-0 bottom-0 top-1.5 flex items-end justify-center gap-1"
+              aria-hidden="true"
+            >
               {(() => {
                 const meter = meters[track.id];
                 const left = displayMeterLevel(meter?.left);

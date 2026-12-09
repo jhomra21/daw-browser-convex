@@ -25,7 +25,6 @@ export type PortableClipProject = {
   assets: ReadonlyMap<string, AudioAssetRef>
   preparedStretchAssets?: ReadonlyMap<string, PortablePreparedStretchAsset | PortablePagedStretchAsset | PreparedStretchProjectionMetadata>
   projectGeneration?: number
-  warpContext?: 'realtime' | 'offline'
   assetRatePolicy?: 'match-session' | 'asset-rate'
   bpm: number
   sampleRateHz: number
@@ -37,14 +36,31 @@ export type PortableClipProject = {
   allowInstruments?: boolean
   includeStableIdentity?: boolean
   loop?: LoopTransport
+  // Live playback leaves a clip it cannot play out and names it; export needs every clip and keeps failing instead.
+  degradeBadClips?: true
+  // Each source event carries the id of its clip, so a later stage can name the clip a source belongs to.
+  labelSources?: true
+}
+
+/** Something the engine leaves out while the rest of the project plays: a clip or a device, by id, with why. */
+export type UnplayableItem = { id: string; reason: string }
+
+// The first reason given for an id stands: the stage that found it knows more than a later "not registered".
+export const unplayableOf = (...lists: readonly (readonly UnplayableItem[] | undefined)[]) => {
+  const byId = new Map<string, UnplayableItem>()
+
+  for (const item of lists.flatMap((list) => list ?? [])) if (!byId.has(item.id)) byId.set(item.id, item)
+
+  return [...byId.values()]
 }
 
 export type PortableProjectedSourceEvent = AudioCoreSampleSourceEventDto & {
   sourceIdentity?: string
+  clipId?: string
 }
 
 export type PortableClipProjection =
-  | { supported: true; events: readonly PortableProjectedSourceEvent[] }
+  | { supported: true; events: readonly PortableProjectedSourceEvent[]; unplayable?: readonly UnplayableItem[] }
   | {
     supported: false
     reasons: readonly string[]
@@ -93,37 +109,16 @@ const projectClip = (
 } => {
   if (clip.midi) return { reason: `${clip.id}: MIDI clips are not supported.` }
 
-  const preparedStretch = clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch'
+  const warp = clip.audioWarp?.enabled === true ? clip.audioWarp : undefined
+
+  const preparedStretch = warp?.mode === 'stretch'
     ? input.preparedStretchAssets?.get(clip.id)
     : undefined
 
-  if (clip.audioWarp?.enabled === true && clip.audioWarp.mode !== 'stretch') {
-    const message = input.warpContext === 'offline'
-      ? `${clip.id}: ${clip.audioWarp.mode} warp is not supported by portable export.`
-      : `${clip.id}: realtime ${clip.audioWarp.mode} warp is not supported by the portable core.`
-
-    return {
-      reason: message,
-      diagnostic: stretchDiagnostic(clip.id, 'warp-mode-unsupported', message),
-    }
-  }
-
-  if (clip.audioWarp?.enabled === true && !preparedStretch) {
-    const realtime = input.warpContext !== 'offline'
-
-    const message = realtime
-      ? `${clip.id}: realtime Stretch warp is not supported by the portable core.`
-      : `${clip.id}: portable export requires a pre-rendered Stretch asset.`
-
-    return {
-      reason: message,
-      diagnostic: stretchDiagnostic(
-        clip.id,
-        realtime ? 'stretch-realtime-unsupported' : 'stretch-prepared-asset-required',
-        message,
-      ),
-    }
-  }
+  // A Stretch clip without a ready render plays as a straight Re-Pitch: the markers need the render.
+  const timeMapClip: Clip = warp?.mode === 'stretch' && !preparedStretch
+    ? { ...clip, audioWarp: { ...warp, mode: 'repitch' } }
+    : clip
 
   if (!clip.sourceAssetKey && !preparedStretch) {
     return { reason: `${clip.id}: no decoded source asset is available.` }
@@ -173,7 +168,7 @@ const projectClip = (
   const fades = normalizeClipFades(clip.fades, clip.duration)
 
   const map = getAudioClipTimeMap({
-    clip,
+    clip: timeMapClip,
     bufferDurationSec: preparedStretch?.sourceDurationSec ?? asset.frameCount / asset.sampleRateHz,
     projectBpm: input.bpm,
     rangeStartSec: input.rangeStartSec,
@@ -181,8 +176,6 @@ const projectClip = (
   })
 
   if (!map) return { skipped: true }
-
-  if (map.mode !== 'raw' && !preparedStretch) return { reason: `${clip.id}: non-raw playback is not supported.` }
 
   const sourceOffsetSec = preparedStretch === undefined
     ? map.sourceStartSec
@@ -214,7 +207,8 @@ const projectClip = (
   const startFrame = frameAt(map.timelineStartSec, input.sampleRateHz)
   const stopFrame = frameAt(map.timelineEndSec, input.sampleRateHz)
 
-  if (sourceFrameCount < 1 || stopFrame <= startFrame) return { reason: `${clip.id}: resolves to an empty sample range.` }
+  // A clip that reaches the window by less than a frame has nothing to play there.
+  if (sourceFrameCount < 1 || stopFrame <= startFrame) return { skipped: true }
 
   return {
     event: {
@@ -223,12 +217,14 @@ const projectClip = (
       sequence,
       sourceNodeId,
       sourceIdentity: input.includeStableIdentity ? stableSourceIdentity(sourceNodeId, clip.id) : undefined,
+      clipId: input.labelSources ? clip.id : undefined,
       assetId: asset.assetId,
       startFrame,
       stopFrame,
       sourceOffsetFrame,
       sourceOffsetFraction: sourceOffsetFraction === 0 ? undefined : sourceOffsetFraction,
       sourceFrameCount,
+      playbackRate: map.mode === 'repitch' ? map.playbackRate : undefined,
       gain: normalizeClipGain(clip.gain ?? 1),
       fadeInStartFrame: frameAt(clip.startSec + fades.fadeInStartSec, input.sampleRateHz),
       fadeInEndFrame: frameAt(clip.startSec + fades.fadeInSec, input.sampleRateHz),
@@ -246,7 +242,7 @@ const stableSourceIdentity = (trackId: string, clipId: string) =>
   `source:${trackId.length}:${trackId}:${clipId.length}:${clipId}`
 
 // An event that began before the range stays in it from the range start, reading on from where its source cursor then is:
-// the renderer advances it by the asset's rate over the session's per output frame.
+// the renderer advances it by the asset's rate over the session's, times the event's playback rate, per output frame.
 const emitterFor = (input: PortableClipProject) => {
   const range = input.emitStartFrame
 
@@ -259,7 +255,7 @@ const emitterFor = (input: PortableClipProject) => {
 
     if (event.startFrame >= range.start || event.stopFrame <= range.start) return undefined
     const asset = assetById.get(event.assetId)
-    const rate = (asset?.sampleRateHz ?? input.sampleRateHz) / input.sampleRateHz
+    const rate = (asset?.sampleRateHz ?? input.sampleRateHz) / input.sampleRateHz * (event.playbackRate ?? 1)
     const elapsedFrames = range.start - event.startFrame
     const sourceOffsetDelta = Math.min(event.sourceFrameCount, Math.max(0, elapsedFrames * rate))
     const sourcePosition = event.sourceOffsetFrame + (event.sourceOffsetFraction ?? 0) + sourceOffsetDelta
@@ -297,6 +293,8 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
     const events: PortableProjectedSourceEvent[] = []
     const diagnostics: PortableStretchDiagnostic[] = []
     const reasons: string[] = []
+    // A clip that cannot play fails in every slice with one reason.
+    const unplayable = new Map<string, UnplayableItem>()
 
     for (const slice of splitLoopScheduleRange(startFrame, endFrame, loop)) {
       const arrangementStartSec = slice.arrangementStartFrame / input.sampleRateHz
@@ -315,6 +313,8 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
         diagnostics.push(...projection.diagnostics)
         continue
       }
+
+      for (const item of projection.unplayable ?? []) unplayable.set(item.id, item)
 
       for (const event of projection.events) {
         const shift = slice.nativeStartFrame - slice.arrangementStartFrame
@@ -341,6 +341,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
           ...event,
           sequence: input.firstSequence + index,
         })),
+        ...(unplayable.size > 0 && { unplayable: [...unplayable.values()] }),
       }
       : unsupported(reasons, diagnostics)
   }
@@ -348,6 +349,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
   const reasons: string[] = []
   const diagnostics: PortableStretchDiagnostic[] = []
   const events: AudioCoreSampleSourceEventDto[] = []
+  const unplayable: UnplayableItem[] = []
   let sequence = input.firstSequence
 
   for (const track of input.tracks) {
@@ -359,7 +361,10 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
     for (const clip of track.clips) {
       const result = projectClip(clip, input, sequence, track.id)
 
-      if ('reason' in result) {
+      if ('reason' in result && input.degradeBadClips) {
+        // Every reason starts with the clip's id; the item carries the id beside the rest.
+        unplayable.push({ id: clip.id, reason: result.reason.replace(`${clip.id}: `, '') })
+      } else if ('reason' in result) {
         reasons.push(result.reason)
 
         if (result.diagnostic) diagnostics.push(result.diagnostic)
@@ -376,5 +381,7 @@ export const projectPortableClipEvents = (input: PortableClipProject): PortableC
     }
   }
 
-  return reasons.length === 0 ? { supported: true, events } : unsupported(reasons, diagnostics)
+  return reasons.length === 0
+    ? { supported: true, events, ...(unplayable.length > 0 && { unplayable }) }
+    : unsupported(reasons, diagnostics)
 }

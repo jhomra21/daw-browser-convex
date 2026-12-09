@@ -82,6 +82,8 @@ export type TimelinePanelsProps = {
     onLocalSaveFailed?: (projectId: string, message: string) => void
     onEffectError?: (title: string, message: string) => void
     onDeleteDevice?: (targetId: Track['id'] | 'master', device: DeviceRef) => Promise<boolean>
+    onDevicesInserted?: (targetId: Track['id'] | 'master', devices: DeviceRef[]) => void
+    onDeleteExternalDevice?: (instanceId: string) => Promise<void>
     onDeviceInsertActionsChange?: (actions: TimelineDeviceInsertActions) => void
     onExportSnapshotChange?: (snapshot: EffectsPanelExportSnapshot | undefined) => void
     onEffectChainElementChange?: (element: HTMLElement | undefined) => void
@@ -158,7 +160,6 @@ type TimelinePanelsContainerProps = {
 
 const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
   const panels = () => props.panels
-  const floatingButtonOffset = () => panels().chat.bottomOffsetPx > 0 ? `${panels().chat.bottomOffsetPx}px` : '16px'
 
   const canUseSharedChat = () => {
     const projectId = panels().chat.projectId
@@ -183,8 +184,8 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
         <Button
           variant="outline"
           size="sm"
-          class="fixed left-4 z-40 bg-muted text-foreground hover:bg-secondary"
-          style={{ bottom: floatingButtonOffset() }}
+          class="fixed left-4 z-40 h-8 bg-muted text-foreground hover:bg-secondary"
+          style={{ bottom: `${panels().chat.bottomOffsetPx}px` }}
           aria-label="Toggle Room Chat"
           onClick={panels().chat.toggleSharedChat}
         >
@@ -240,6 +241,8 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
         onLocalSaveFailed={panels().effectsPanel.onLocalSaveFailed}
         onEffectError={panels().effectsPanel.onEffectError}
         onDeleteDevice={panels().effectsPanel.onDeleteDevice}
+        onDevicesInserted={panels().effectsPanel.onDevicesInserted}
+        onDeleteExternalDevice={panels().effectsPanel.onDeleteExternalDevice}
         onDeviceInsertActionsChange={panels().effectsPanel.onDeviceInsertActionsChange}
         onExportSnapshotChange={panels().effectsPanel.onExportSnapshotChange}
         onEffectChainElementChange={panels().effectsPanel.onEffectChainElementChange}

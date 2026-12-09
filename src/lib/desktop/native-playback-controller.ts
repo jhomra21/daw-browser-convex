@@ -1,6 +1,8 @@
 import { compileLiveNativeProjection, resolveMixerTiming } from "@daw-browser/audio-engine/live-native-projection"
+import { unplayableOf, type UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
 import { arrangementFrameForLoop, effectiveLoopForStart, loopFramesForTransport } from "@daw-browser/audio-engine/loop-frame-schedule"
 import { NativePlaybackAbortError } from "./native-playback-abort"
+import { isPlaybackCancellation, plainEngineFaultText } from "~/lib/engine-fault-text"
 import type { PlaybackAcceptanceObserver } from "./acceptance-observer"
 import { nativeExternalLatencyFrames as nativeOfflineExternalLatencyFrames } from "~/lib/export/native-offline-render-plan"
 import {
@@ -198,7 +200,8 @@ type NativePlaybackBridge = Pick<
   }
 }
 
-type NativeStartResult = "started" | "unavailable" | "blocked"
+// "cancelled": a newer intent took the start over. It is no failure, so nothing is reported for it.
+type NativeStartResult = "started" | "unavailable" | "blocked" | "cancelled"
 
 type NativePublicationResult =
   | { handled: true }
@@ -258,6 +261,8 @@ export const createNativePlaybackController = (input: {
   instrumentBudget?: SampledInstrumentRegionBudget
   onInstrumentPreparation?: (trackIds: readonly string[], status: NativeInstrumentPreparation) => void
   reportUnavailable?: boolean
+  // The clips left out of the playback that just prepared (empty when none), with the reason for each.
+  reportUnplayable?: (items: readonly UnplayableItem[]) => void
   importRecordingSpool?: typeof importNativeRecordingSpool
   createPreparedStretchRepository?: () => PreparedStretchArtifactRepository
   createStretchCache?: (options: AudioStretchCacheOptions) => ReturnType<typeof createAudioStretchCache>
@@ -687,7 +692,6 @@ export const createNativePlaybackController = (input: {
       preparedNodes: preparedGraph?.nodes,
     }),
     observeControl: (operation) => retirement.observeControl(operation),
-    reportStopped: (message) => reportStopped(message),
     ensureLivePreview: (playheadSec) => ensureLivePreview(playheadSec),
     transportFrameAt: (songSec) => liveTransportFrameAt(songSec),
   })
@@ -856,6 +860,14 @@ export const createNativePlaybackController = (input: {
   const reportStopped = (message: string, options?: { retainPlayback: true }) =>
     input.reportFault?.({ kind: "session-stopped", message }, options)
 
+  // What went wrong is logged in full; the user reads one plain sentence, and nothing for an attempt that was replaced.
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by construction; this is where it is read
+  const reportEngineFailure = (error: unknown) => {
+    if (isPlaybackCancellation(error)) return
+    console.error("[native-playback] stopped", error)
+    reportStopped(plainEngineFaultText(error))
+  }
+
   // A live edit that fails to adopt is never shown: the old graph keeps playing, the edit stays in the project,
   // and the next submission retries it. The log is the only record.
   const logFailedAdoption = (reason: string) => console.warn("[native-live-edit] adoption failed; the playing graph is unchanged", { reason })
@@ -955,7 +967,7 @@ export const createNativePlaybackController = (input: {
       onFault: (error) => {
         if (sessionGeneration !== nativeSessionGeneration) return
         void disposeNativeSession(undefined, "native-fault").catch(() => undefined)
-        reportStopped(error.message)
+        reportEngineFailure(error)
       },
       onRenderedFrame: (renderedFrame) => {
         if (renderedFrame >= transportFrame) transportFrame = renderedFrame
@@ -1214,8 +1226,17 @@ export const createNativePlaybackController = (input: {
     const message = error ?? "Native playback host connection was lost."
 
     if (!hostLoss.markLost(message)) return
+
+    // A first loss while playing restarts from where the playhead stood, as pressing Play would; only a restart that fails is
+    // reported. A take in progress cannot be restarted: its loss is reported.
+    const resume: LivePlaybackTransport | undefined = active && preparedSnapshot && !nativeRecording.isRecording()
+      ? { ...preparedSnapshot.transport, state: "playing", playheadSec: currentPositionSec() ?? preparedSnapshot.transport.playheadSec }
+      : undefined
+
     invalidateNativeOwnership(true, true)
-    hostLoss.reportFault(message)
+
+    if (resume && hostLoss.canRecover()) void start(resume).catch(reportEngineFailure)
+    else hostLoss.reportFault()
   }
 
   const startAttempt = async (
@@ -1470,7 +1491,7 @@ export const createNativePlaybackController = (input: {
         }
 
         if (!wasCancelled && ownsAttemptedCoordinator && !indicatesNativeHostConnectionLoss(diagnosticError)) {
-          reportStopped(error instanceof Error ? error.message : "Native playback could not resume.")
+          reportEngineFailure(error)
         }
 
         if (ownsAttemptedCoordinator && !wasCancelled) {
@@ -1560,9 +1581,7 @@ export const createNativePlaybackController = (input: {
     try {
       const snapshotResult = await input.compileSnapshot(transport, compileContext)
 
-      // A cancelled start of a project that requires native playback stays blocked, as one cancelled later in the
-      // transaction is, so the caller never falls back to a backend that cannot play the project.
-      if (cancelled()) return snapshotResult.supported && snapshotResult.snapshot.requiresNativePlayback === true ? "blocked" : "unavailable"
+      if (cancelled()) return "cancelled"
 
       if (!snapshotResult.supported) {
         const message = snapshotResult.reasons.join(" ") || "The project cannot be compiled for native playback."
@@ -1595,19 +1614,20 @@ export const createNativePlaybackController = (input: {
 
       if (supportError) return unavailable(supportError)
       const outputDeviceId = input.getOutputDeviceId?.() || undefined
-      const deviceReply = await bridge.resolveOutputDevice(outputDeviceId)
+      const savedReply = await bridge.resolveOutputDevice(outputDeviceId)
 
-      if (cancelled()) return "unavailable"
+      // A saved device that is unplugged plays on the default one for this start; the saved choice stays as it is.
+      const deviceReply = outputDeviceId && savedReply.ok && !savedReply.device?.available
+        ? await bridge.resolveOutputDevice(undefined)
+        : savedReply
+
+      if (cancelled()) return "cancelled"
 
       if (!deviceReply.ok && indicatesNativeHostConnectionLoss(deviceReply.error)) {
         hostLoss.markLost(deviceReply.error)
       }
 
-      if (!deviceReply.ok || !deviceReply.device?.available) return unavailable(
-        outputDeviceId && deviceReply.ok
-          ? "Saved output (unavailable)"
-          : "No native audio output device is available for the active VST3 effect.",
-      )
+      if (!deviceReply.ok || !deviceReply.device?.available) return unavailable("No native audio output device is available.")
       const runtimeMaximumFrames = Math.min(deviceReply.device.maximumFramesPerBlock, maxVst3WorkerFrames)
       sampleRate = deviceReply.device.nominalSampleRateHz
       maximumFramesPerBlock = runtimeMaximumFrames
@@ -1652,13 +1672,15 @@ export const createNativePlaybackController = (input: {
           })
 
           if (!preparation.supported) {
+            if (preparationAbortController.signal.aborted || cancelled()) return "cancelled"
+
             return unavailable(preparation.diagnostics.map((diagnostic) => diagnostic.message).join(" "))
           }
 
           if (cancelled()) {
             await preparation.dispose()
 
-            return "unavailable"
+            return "cancelled"
           }
 
           preparedStretchAssets = preparation.assets
@@ -1686,6 +1708,7 @@ export const createNativePlaybackController = (input: {
       })
 
       if (!projection.supported) return unavailable(projection.reasons.join(" "))
+      input.reportUnplayable?.(unplayableOf(snapshot.unplayable, projection.unplayable))
       const instrumentRegionSources = projection.instrumentRegionSources ?? []
 
       const preparedStretchAssetsById = new Map(
@@ -2059,7 +2082,9 @@ export const createNativePlaybackController = (input: {
       livePreviewActive = true
       const membership = await updateKeepLatency()
 
-      if (!membership.handled) throw new Error(membership.error ?? "Keep Latency could not be updated.")
+
+      // The session plays without the new Keep Latency membership; the next latency publication retries it.
+      if (!membership.handled) console.error("[native-vst3] Keep Latency could not be updated", { reason: membership.reason, error: membership.error })
       input.onInstrumentPreparation?.(instrumentTrackIds, { state: "ready" })
 
       return "started"
@@ -2097,7 +2122,7 @@ export const createNativePlaybackController = (input: {
       }
       else if (!wasCancelled && !hostLost) await disposeNativeSession(undefined, "native-start-failure")
       else if (!wasCancelled && hostLost) invalidateNativeOwnership(true, true)
-      const result = requiresNative ? "blocked" : "unavailable"
+      const result = wasCancelled ? "cancelled" : requiresNative ? "blocked" : "unavailable"
       console.error("[native-vst3] native start failed", {
         result,
         stage: startStage,
@@ -2111,13 +2136,12 @@ export const createNativePlaybackController = (input: {
         && preparedProjectIdForAttempt === input.getProjectId?.()
         && projectGeneration === resolveProjectGeneration()
         && !connectionLoss
+        && !isPlaybackCancellation(error)
       ) {
         input.onInstrumentPreparation?.(instrumentTrackIds, {
           state: "error", error: sanitizeNativeVst3DiagnosticError(diagnosticError),
         })
-        reportStopped(
-          `Native playback failed during ${startStage}: ${sanitizeNativeVst3DiagnosticError(diagnosticError)}`,
-        )
+        reportStopped(plainEngineFaultText(error))
       }
 
       return result
@@ -2196,7 +2220,7 @@ export const createNativePlaybackController = (input: {
       }
 
       if (result !== "started" && hostLoss.isLost() && !hostLoss.reported()) {
-        hostLoss.reportFault(hostLoss.message())
+        hostLoss.reportFault()
       }
 
       if (result === "started") hostLoss.completeRecovery()
@@ -2252,7 +2276,7 @@ export const createNativePlaybackController = (input: {
       }
 
       if (result !== "started" && hostLoss.isLost() && !hostLoss.reported()) {
-        hostLoss.reportFault(hostLoss.message())
+        hostLoss.reportFault()
       }
 
       if (result === "started") hostLoss.completeRecovery()
@@ -2610,7 +2634,7 @@ export const createNativePlaybackController = (input: {
         await transitionPreparedTransport(playheadSec, true)
       })
     } catch (error) {
-      reportStopped(error instanceof Error ? error.message : "Native playback could not pause.")
+      reportEngineFailure(error)
       await disposeNativeSession(undefined, "native-pause-failure")
       throw error
     }
@@ -2643,7 +2667,7 @@ export const createNativePlaybackController = (input: {
         return transitioned ? "started" : "unavailable"
       })
     } catch (error) {
-      reportStopped(error instanceof Error ? error.message : "Native playback could not seek.")
+      reportEngineFailure(error)
       await disposeNativeSession(undefined, "native-seek-failure")
       throw error
     }
@@ -2684,7 +2708,7 @@ export const createNativePlaybackController = (input: {
       // Its queued transition still owns completion of the caller's loop intent.
       await preparedTransportTransition
     } catch (error) {
-      reportStopped(error instanceof Error ? error.message : "Native playback could not update its loop.")
+      reportEngineFailure(error)
 
       // Only a host that reports the session gone ends it. Otherwise the transition left the host paused on its graph:
       // the session stays, and the next Play primes the loop again.
@@ -3072,6 +3096,7 @@ export const createNativePlaybackController = (input: {
       })
 
       if (!projection.supported) throw new Error(projection.reasons.join(" "))
+      input.reportUnplayable?.(unplayableOf(snapshot.unplayable, projection.unplayable))
 
       // A cold session has the same fixed asset table, so rebuilding cannot help.
       if (projection.assets.length > nativeAudioHostMaximumInstalledAssets)
@@ -3249,7 +3274,7 @@ export const createNativePlaybackController = (input: {
       // Only a host that reports the session gone ends it. Otherwise the edit is already the session's published graph and
       // every transport transition, a Play included, primes it again.
       if (hostLoss.isLost()) {
-        reportStopped(reason)
+        reportEngineFailure(error)
         await disposeNativeSession(undefined, "native-paused-adoption-failure")
 
         return

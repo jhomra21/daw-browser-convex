@@ -5,6 +5,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import path from 'path';
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { productName } from './apps/desktop/product'
 
 export default defineConfig({
   plugins: [tanstackRouter({
@@ -13,8 +14,8 @@ export default defineConfig({
   }), solidPlugin(), tailwindcss(), VitePWA({
     registerType: 'autoUpdate',
     manifest: {
-      name: 'Browser DAW',
-      short_name: 'Browser DAW',
+      name: productName,
+      short_name: productName,
       description: 'A local-first browser DAW.',
       theme_color: '#bfbfbf',
       background_color: '#0a0a0a',

@@ -92,6 +92,34 @@ test('resolves a metadata-only cloud asset through its canonical project URL', a
   expect(result.identity).toBe('asset:project/cloud:asset/cloud')
 })
 
+test('a stored duration that disagrees with the file resolves with the length of the file', async () => {
+  const resolver = createAudioPcmSourceResolver({
+    projectId: () => 'project/cloud',
+    resolveUrl: () => dataUrl(wave()),
+  })
+
+  const result = await resolver({ ...clip({ sourceAssetKey: 'asset/length' }), sourceDurationSec: 2 })
+
+  expect(result.frameCount).toBe(5)
+})
+
+test('a stored duration that disagrees with the decoded buffer resolves with the length of the buffer', async () => {
+  const buffer: AudioBuffer = {
+    duration: 5 / 48_000,
+    length: 5,
+    numberOfChannels: 1,
+    sampleRate: 48_000,
+    copyFromChannel: () => {},
+    copyToChannel: () => {},
+    getChannelData: () => new Float32Array(5),
+  }
+
+  const resolver = createAudioPcmSourceResolver({ projectId: () => 'project/cloud' })
+  const result = await resolver({ ...clip({ sourceAssetKey: 'asset/buffer' }), sourceDurationSec: 2, buffer })
+
+  expect(result.frameCount).toBe(5)
+})
+
 test('deduplicates stable cloud source descriptor resolution', async () => {
   let resolves = 0
 

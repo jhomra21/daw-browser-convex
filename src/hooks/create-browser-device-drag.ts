@@ -19,6 +19,8 @@ type BrowserDeviceDragOptions = {
   currentEffectsTargetId: Accessor<Track["id"] | "master">;
   canDrop: (payload: BrowserDragPayload, target: BrowserDropTarget) => boolean;
   onDrop: (payload: BrowserDragPayload, target: BrowserDropTarget) => void | Promise<void>;
+  /** A drag released where `canDrop` refused it, with the pointer it was released at. */
+  onDropRejected: (payload: BrowserDragPayload, pointer: { x: number; y: number }) => void;
 };
 
 const pointerPosition = (event: PointerEvent) => ({
@@ -271,6 +273,8 @@ export function createBrowserDeviceDrag(options: BrowserDeviceDragOptions) {
 
         if (droppedSession.target.kind !== "none") {
           void Promise.resolve(options.onDrop(droppedSession.payload, droppedSession.target)).catch(() => {});
+        } else {
+          options.onDropRejected(droppedSession.payload, droppedSession.pointer);
         }
       }
 

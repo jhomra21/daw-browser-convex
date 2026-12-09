@@ -24,8 +24,10 @@ import { createAudioStretchCache } from '@daw-browser/audio-engine/audio-stretch
 import { createPreparedStretchArtifactRepository, type PreparedStretchArtifactRepository } from '@daw-browser/audio-engine/prepared-stretch-store'
 import { nativeInstrumentExportMemory, portableInstrumentExportMemory } from '~/lib/export/instrument-export-memory'
 import type { NativeTimelinePageManager } from '~/lib/desktop/native-timeline-page-manager'
+import { ExportSupersededError } from '~/lib/export/export-superseded-error'
 import { prepareNativeMappedSources } from '~/lib/export/export-native-sources'
 import { type ExportFileCommit, type TimelineExportRequest, type StemExportSelection, type StemExportRequest, type ExportOutput, type ExportOutcome, NATIVE_EXPORT_UNAVAILABLE_MESSAGE } from '~/lib/export/export-job-types'
+import { userFacingError } from '~/lib/user-facing-error'
 import { throwIfExportAborted, filterTracksToExportRange, ensureNativeStretchBuffers, loadInstrumentExportBuffers } from '~/lib/export/export-preparation'
 import { createExportSeed, createEncodingProgressReporter, requireExportFormats, createMixdownFileName, createSaveTypes, reportFormatProgress, reportStemFormatProgress } from '~/lib/export/export-output-formats'
 
@@ -103,9 +105,8 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
     input.onProgress?.({ phase: 'snapshot' })
     const formats = requireExportFormats(input.formats)
     const multiFormat = formats.length > 1
-    const exportDate = new Date()
     const firstFormat = formats[0]
-    const firstFileName = createMixdownFileName(exportDate, firstFormat)
+    const firstFileName = createMixdownFileName(input.projectName, firstFormat)
     const preloadTracks = input.getTracks()
     preflightExportResources({
       tracks: preloadTracks,
@@ -204,7 +205,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
     }
 
     if (input.getProjectGeneration && input.getProjectGeneration() !== input.projectGeneration) {
-      throw new Error('Project changed while preparing export.')
+      throw new ExportSupersededError()
     }
 
     const nativeRender = input.nativeRendererRequired
@@ -343,7 +344,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
       let completedFormats = 0
 
       for (const format of formats) {
-        const fileName = createMixdownFileName(exportDate, format)
+        const fileName = createMixdownFileName(input.projectName, format)
         const fileSink = await outputTarget.openFile(fileName)
 
         try {
@@ -453,7 +454,7 @@ export async function runTimelineExport(input: TimelineExportRequest): Promise<E
 
     return {
       type: 'error',
-      message: err instanceof Error ? err.message : 'Export failed',
+      message: userFacingError(err, 'Export failed.'),
       failureOwner: err instanceof NativeOfflineRenderError ? 'native' : undefined,
       renderStarted: err instanceof NativeOfflineRenderError && err.renderedFrames > 0 ? true : undefined,
       outputs,
@@ -664,7 +665,7 @@ export async function runStemExport(input: StemExportRequest): Promise<ExportOut
 
       for (const format of formats) {
         const metadata = getExportAudioFormatMetadata(format)
-        const fileName = createUniqueStemFileName(track.name, metadata.fileExtension, usedStemFileNames)
+        const fileName = createUniqueStemFileName(track.name, metadata.fileExtension, usedStemFileNames, input.projectName)
         const fileSink = await outputTarget.openFile(fileName)
         let committed: ExportFileCommit = {}
         let encodedSizeBytes = 0

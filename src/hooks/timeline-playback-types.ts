@@ -5,6 +5,7 @@ import type { createNativePlaybackController } from "~/lib/desktop/native-playba
 import type { LivePlaybackCompileContext, LivePlaybackSnapshotCompilation, LivePlaybackTransport } from "~/lib/live-playback-snapshot"
 import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observer"
 import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver"
+import type { UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
 import type { PreparedStretchArtifactRepository } from "@daw-browser/audio-engine/prepared-stretch-store"
 
 export type LoopOptions = {
@@ -28,6 +29,7 @@ export type NativePlaybackOptions = {
   compileSnapshot: (transport: LivePlaybackTransport, context?: LivePlaybackCompileContext) => Promise<LivePlaybackSnapshotCompilation>
   captureNativeVstStates?: (capture: { projectId: string; instanceIds: readonly string[] }) => Promise<void>
   reportFault?: Parameters<typeof createNativePlaybackController>[0]["reportFault"]
+  reportUnplayable?: Parameters<typeof createNativePlaybackController>[0]["reportUnplayable"]
   instrumentBudget?: Parameters<typeof createNativePlaybackController>[0]['instrumentBudget']
   onInstrumentPreparation?: Parameters<typeof createNativePlaybackController>[0]['onInstrumentPreparation']
   resolveAudioSource?: AudioPcmSourceResolver
@@ -43,6 +45,7 @@ export type PortableBrowserPlaybackOptions = {
   projectGeneration?: Accessor<number>
   compileSnapshot: (transport: LivePlaybackTransport, context?: LivePlaybackCompileContext) => Promise<LivePlaybackSnapshotCompilation>
   reportFault?: (message: string) => void
+  reportUnplayable?: (items: readonly UnplayableItem[]) => void
   // The transport's own Pause, which settles a take before it pauses; a fault ends playback through it.
   pauseTransport?: () => void | Promise<void>
   resolveAudioSource?: AudioPcmSourceResolver

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { audioCoreResamplerMarginFrames } from '@daw-browser/audio-core-contract'
 import type { NativeExternalAttachmentPlan } from '@daw-browser/plugin-host-protocol'
 import { createDefaultSamplerParams, createDefaultGranularParams, createDefaultSynthParams, createDefaultDrumRackParams, createDefaultCompressorParams, createDefaultLimiterParams, externalAutomationParameterId, type AutomationEnvelope, type SamplerZone } from '@daw-browser/shared'
 import type { ExportFx } from '@daw-browser/audio-engine/export-mixdown'
@@ -239,7 +240,7 @@ const automationSegmentsFromSchedule = (payload: Uint8Array): DecodedAutomationS
   const sourceCount = view.getUint32(48, true)
   const automationCount = view.getUint32(52, true)
   const decoder = new TextDecoder()
-  let offset = 72 + instrumentCount * 48 + sourceCount * 112
+  let offset = 72 + instrumentCount * 48 + sourceCount * 120
 
   return Array.from({ length: automationCount }, () => {
     const instanceLength = view.getUint32(offset, true)
@@ -269,7 +270,7 @@ const sourceEventsFromSchedule = (payload: Uint8Array) => {
   const sourceCount = view.getUint32(48, true)
 
   return Array.from({ length: sourceCount }, (_, index) => {
-    const offset = 72 + instrumentCount * 48 + index * 112
+    const offset = 72 + instrumentCount * 48 + index * 120
 
     return {
       assetSessionId: view.getUint32(offset + 20, true),
@@ -810,7 +811,7 @@ test('represents an unhydrated source as a bounded mapped asset', () => {
     sourceAssetKey: 'asset-1',
     projectId: 'project-1',
     frameCount: 8 * 48_000,
-    ranges: [{ startFrame: 0, frameCount: 48_001 }],
+    ranges: [{ startFrame: 0, frameCount: 48_001 + audioCoreResamplerMarginFrames }],
   })])
 })
 
@@ -927,7 +928,7 @@ test('re-sequences offline source events in chronological enqueue order across c
   expect(payloads.length).toBeGreaterThan(1)
 })
 
-test('returns native Stretch diagnostics for missing, stale, and unsupported warp assets', () => {
+test('returns a native Stretch diagnostic for a stale warp asset', () => {
   const stretchTrack: Track<AudioBuffer> = {
     ...track,
     clips: [{
@@ -946,43 +947,12 @@ test('returns native Stretch diagnostics for missing, stale, and unsupported war
     sampleRateHz: 48_000,
     channelCount: 2,
     tailFrames: 0,
-    projectGeneration: 7,
-  })).toThrow('portable export requires a pre-rendered Stretch asset')
-  expect(() => compileNativeOfflineRenderPlan({
-    tracks: [stretchTrack],
-    fx: { trackFx: {}, masterFxInstances: [], masterVolume: 1 },
-    automationEnvelopes: [],
-    sidechainRoutes: [],
-    bpm: 120,
-    range: { mode: 'whole' },
-    sampleRateHz: 48_000,
-    channelCount: 2,
-    tailFrames: 0,
     projectGeneration: 8,
     preparedStretchAssets: [preparedStretchAsset('clip-1', 7)],
   })).toThrow('stale project generation')
-  expect(() => compileNativeOfflineRenderPlan({
-    tracks: [{
-      ...track,
-      clips: [{
-        ...track.clips[0]!,
-        audioWarp: { enabled: true, mode: 'repitch', sourceBpm: 120 },
-      } satisfies Clip<AudioBuffer>],
-    }],
-    fx: { trackFx: {}, masterFxInstances: [], masterVolume: 1 },
-    automationEnvelopes: [],
-    sidechainRoutes: [],
-    bpm: 120,
-    range: { mode: 'whole' },
-    sampleRateHz: 48_000,
-    channelCount: 2,
-    tailFrames: 0,
-    projectGeneration: 7,
-    preparedStretchAssets: [],
-  })).toThrow('repitch warp is not supported')
 })
 
-test('preserves structured missing-asset diagnostics at the portable snapshot boundary', () => {
+test('plays a native Stretch clip without a prepared render as Re-Pitch at the portable snapshot boundary', () => {
   const result = compilePortableExportSnapshot({
     tracks: [{
       ...track,
@@ -1001,13 +971,7 @@ test('preserves structured missing-asset diagnostics at the portable snapshot bo
     capabilityTarget: 'native',
   })
 
-  expect(result).toMatchObject({
-    supported: false,
-    diagnostics: [{
-      code: 'stretch-prepared-asset-required',
-      clipId: 'clip-1',
-    }],
-  })
+  expect(result).toMatchObject({ supported: true, events: [{ playbackRate: 1 }] })
 })
 
 test('keeps VST and native processor automation with prepared Stretch', () => {
@@ -1171,7 +1135,7 @@ test('renders track volume automation into native processor schedule events', ()
 
   const view = new DataView(exportPlan.schedule.buffer, exportPlan.schedule.byteOffset, exportPlan.schedule.byteLength)
   expect(view.getUint32(56, true)).toBe(1)
-  const processorOffset = 72 + view.getUint32(48, true) * 112
+  const processorOffset = 72 + view.getUint32(48, true) * 120
   expect(Number(view.getBigUint64(processorOffset, true))).toBeGreaterThan(0)
   expect(view.getUint32(processorOffset + 8, true)).toBe(26)
   expect(view.getUint32(processorOffset + 12, true)).toBe(0)
@@ -1263,7 +1227,7 @@ test('clips a native volume ramp to each export window so it renders as it plays
 
   const windows = (plan.scheduleWindows ?? []).map((payload) => {
     const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength)
-    const offset = 72 + view.getUint32(44, true) * 48 + view.getUint32(48, true) * 112
+    const offset = 72 + view.getUint32(44, true) * 48 + view.getUint32(48, true) * 120
 
     return {
       startFrame: Number(view.getBigUint64(16, true)),

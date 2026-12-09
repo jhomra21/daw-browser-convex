@@ -1,4 +1,5 @@
 import type { ExportOutcome, ExportProgress } from '~/lib/export/export-job-types'
+import { userFacingError } from '~/lib/user-facing-error'
 
 export type ExportJob = {
   id: string
@@ -72,7 +73,7 @@ export const createExportQueue = (
             if (active?.id === next.job.id) setActive({ ...next.job, progress })
           }, next.job.id))
         } catch (error) {
-          next.resolve({ type: "error", message: error instanceof Error ? error.message : "Export failed", outputs: [] })
+          next.resolve({ type: "error", message: userFacingError(error, "Export failed."), outputs: [] })
         } finally {
           if (activeController === controller) activeController = undefined
 

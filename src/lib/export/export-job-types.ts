@@ -52,6 +52,8 @@ export type TimelineExportRequest = {
   render: ExportRenderSettings
   encoding: ExportEncodingSettings
   projectId?: string
+  // Proposed as the file name of a mixdown and as the prefix of a stem file name.
+  projectName?: string
   userId?: string
   projectGeneration: number
   getProjectGeneration?: () => number

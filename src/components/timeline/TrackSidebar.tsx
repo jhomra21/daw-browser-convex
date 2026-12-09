@@ -6,7 +6,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  createStore,
   untrack,
 } from "solid-js"
 import { useDrag } from "~/hooks/useDrag";
@@ -53,6 +52,7 @@ import {
   TIMELINE_DEFAULT_TRACK_COLOR,
 } from "~/lib/preferences/app-preferences";
 import { getReturnSendTargets } from "./track-send-targets";
+import { clampUnit, createTrackSidebarMeters } from "./create-track-sidebar-meters";
 import { trackNumberById } from "~/lib/track-sidebar-mixer";
 import TrackSidebarRow from "./TrackSidebarRow";
 import type { TimelineRenameModel } from "./create-timeline-rename";
@@ -137,7 +137,6 @@ export type TrackSidebarProps = {
 
 export type TrackSidebarModel = TrackSidebarProps["sidebar"];
 
-const clampUnit = (value: number) => Math.max(0, Math.min(1, value));
 const METER_SILENCE_FLOOR = 0.005;
 
 const displayMeterLevel = (value: number | undefined) => {
@@ -155,14 +154,7 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
   const sidebar = () => props.sidebar;
   const appPreferences = useAppPreferences();
 
-  const [meters, setMeters] = createStore<Record<string, TrackStereoLevels>>(
-    {},
-  );
-
-  const [masterLevels, setMasterLevels] = createSignal<TrackStereoLevels>({
-    left: 0,
-    right: 0,
-  });
+  const { meters, masterLevels, clippedTracks, masterClipped, resetTrackClip, resetMasterClip } = createTrackSidebarMeters(sidebar);
 
   const [selectedOutputTargets, setSelectedOutputTargets] = createSignal<
     Map<Track["id"], string>
@@ -182,53 +174,6 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
     createSignal<Track["id"]>();
 
   let returnSectionElement: HTMLDivElement | undefined;
-
-  createEffect(
-    () => sidebar(),
-    (model) => {
-      const unsubscribe = model.subscribeTrackLevels((levelsByTrackId) => {
-        setMeters((current) => {
-          for (const [trackId, levels] of levelsByTrackId) {
-            const left = clampUnit(levels.left);
-            const right = clampUnit(levels.right);
-            const previous = current[trackId];
-
-            if (previous?.left === left && previous.right === right) continue;
-            current[trackId] = { left, right };
-          }
-        });
-      });
-
-      return unsubscribe;
-    },
-  );
-
-  createEffect(
-    () => sidebar(),
-    (model) => {
-      const unsubscribe = model.subscribeMasterLevels((levels) => {
-        setMasterLevels({
-          left: clampUnit(levels.left),
-          right: clampUnit(levels.right),
-        });
-      });
-
-      return unsubscribe;
-    },
-  );
-
-  createEffect(
-    () => new Set<string>(
-      sidebar().allTracks.map((track) => track.id),
-    ),
-    (trackIds) => {
-      setMeters((current) => {
-        for (const trackId of Object.keys(current)) {
-          if (!trackIds.has(trackId)) delete current[trackId];
-        }
-      });
-    },
-  );
 
   const groupTracks = createMemo(() =>
     sidebar().allTracks.filter(
@@ -873,6 +818,8 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 suppressTrackClickId,
                 setSuppressTrackClickId,
                 meters,
+                clippedTracks,
+                resetTrackClip,
                 displayVolume,
                 displayPan,
                 displaySendAmount,
@@ -946,6 +893,8 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 <MasterSidebarRow
                   master={sidebar().master}
                   levels={masterLevels()}
+                  clipped={masterClipped()}
+                  onResetClip={resetMasterClip}
                   automation={{
                     visible: props.automation.lanes.masterVisible,
                     heightPx: props.automation.lanes.masterHeight,

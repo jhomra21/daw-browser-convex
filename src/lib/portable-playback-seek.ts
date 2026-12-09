@@ -5,6 +5,7 @@ import { fitScheduleWindow, preparedSession, windowTooLarge } from "~/lib/portab
 import { preparePagedSources, withPreparations, ordinarySourcesOf, fitPagedWindow, replaceSourcesAtomically } from "~/lib/portable-paged-sources"
 import { type PortableSeekResult, initialPositionSegments, type AdoptionLoop, maxAdoptionResubmits, portablePagedPreparationCapacity, type PortableControllerContext, safeProjectGeneration, retryWaitReports, arrangementFrame } from "~/lib/portable-playback-state"
 import type { SessionLifecycle } from "~/lib/portable-playback-session"
+import { isPlaybackCancellation, plainEngineFaultText } from "~/lib/engine-fault-text"
 
 export const createPlaybackSeek = ({ input, stretchRepository, playback }: PortableControllerContext, lifecycle: SessionLifecycle) => {
   const { releaseExpiredPreparations, teardownSession } = lifecycle
@@ -125,6 +126,8 @@ export const createPlaybackSeek = ({ input, stretchRepository, playback }: Porta
         await releaseExpiredPreparations(session, Number.POSITIVE_INFINITY)
       }
 
+      // A seek a newer one replaced is the user's own action: the newer locate decides where the transport stands.
+      if (isPlaybackCancellation(cause)) return "unavailable"
       const failure = cause instanceof Error ? cause : new Error("Portable playback could not seek.")
 
       // Rendered-frame reports are the retry clock, so a running transport keeps running while it waits: after the stop,
@@ -149,7 +152,7 @@ export const createPlaybackSeek = ({ input, stretchRepository, playback }: Porta
       }
 
       console.error(`[portable-playback] defect: seek failed${running ? ` after ${resubmits} resubmits` : ""}: ${failure.message}`)
-      input.reportFault?.(failure.message)
+      input.reportFault?.(plainEngineFaultText(failure))
       void teardownSession()
 
       return "unavailable"

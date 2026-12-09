@@ -71,7 +71,8 @@ const persistedMetadata = (
   }
 }
 
-const assertEncodedMetadataMatchesPersisted = (
+// The file decides its own length. Another sample rate or channel count is a different file than the stored one.
+const metadataOfFile = (
   persisted: ReturnType<typeof persistedMetadata>,
   encoded: Awaited<ReturnType<typeof inspectAudioSourceMetadata>>,
   label: string,
@@ -80,10 +81,9 @@ const assertEncodedMetadataMatchesPersisted = (
     throw new Error(`Audio source "${label}" metadata does not match its authoritative asset metadata.`)
   }
 
-  if (encoded.durationSec !== undefined
-    && Math.abs(encoded.durationSec - persisted.durationSec) > 0.5 / persisted.sampleRate) {
-    throw new Error(`Audio source "${label}" duration does not match its authoritative asset metadata.`)
-  }
+  if (encoded.durationSec === undefined) return persisted
+
+  return { ...persisted, durationSec: encoded.durationSec, frameCount: Math.round(encoded.durationSec * persisted.sampleRate) }
 }
 
 const descriptorFromBuffer = (clip: RuntimeClip) => {
@@ -95,11 +95,6 @@ const descriptorFromBuffer = (clip: RuntimeClip) => {
 
   if (clip.sourceChannelCount !== undefined && clip.buffer.numberOfChannels !== clip.sourceChannelCount) {
     throw new Error(`Clip "${clip.id}" buffer channel count does not match its persisted source metadata.`)
-  }
-
-  if (clip.sourceDurationSec !== undefined
-    && Math.abs(clip.buffer.duration - clip.sourceDurationSec) > 0.5 / clip.buffer.sampleRate) {
-    throw new Error(`Clip "${clip.id}" buffer duration does not match its persisted source metadata.`)
   }
 
   return createAudioPcmSourceDescriptor({
@@ -199,9 +194,8 @@ export const createAudioPcmSourceResolver = (input: {
         throw new Error(`Local audio asset "${localId}" is missing authoritative audio metadata.`)
       }
 
-      const metadata = persistedMetadata(clip, row)
       const encoded = await inspectAudioSourceMetadata(result.file, { signal })
-      assertEncodedMetadataMatchesPersisted(metadata, encoded, localId)
+      const metadata = metadataOfFile(persistedMetadata(clip, row), encoded, localId)
       const claimedHash = row.contentHash
 
       const requiresVerifiedIdentity = verifyContentHash
@@ -227,7 +221,7 @@ export const createAudioPcmSourceResolver = (input: {
       })
     }
 
-    const metadata = persistedMetadata(clip)
+    const persisted = persistedMetadata(clip)
     const sampleUrl = resolveClipSampleUrl(clip) ?? deriveCloudSampleUrl(clip, projectId)
 
     if (!sampleUrl) throw new Error(`Clip "${clip.id}" has no resolvable audio source.`)
@@ -237,7 +231,7 @@ export const createAudioPcmSourceResolver = (input: {
     const blob = await readRemoteAudioBlob(url)
     signal?.throwIfAborted()
     const encoded = await inspectAudioSourceMetadata(blob, { signal })
-    assertEncodedMetadataMatchesPersisted(metadata, encoded, url)
+    const metadata = metadataOfFile(persisted, encoded, url)
 
     return createAudioPcmSourceDescriptor({
       identity: clip.sourceAssetKey

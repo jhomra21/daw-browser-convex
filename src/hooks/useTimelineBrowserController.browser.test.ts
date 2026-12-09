@@ -163,6 +163,7 @@ window.browserFixture = {
         onResizePointerDown: () => {},
         deviceInsertActions: () => undefined,
         canCreateTrack: () => false,
+        notify: () => {},
         tracks: () => [],
         trackLayout: () => [],
         returnTrackLayout: () => [],

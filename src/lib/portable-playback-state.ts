@@ -5,6 +5,7 @@ import {
 } from "@daw-browser/audio-engine/wasm-audio-worklet-backend"
 import type { AudioCoreGraphSnapshot } from "@daw-browser/audio-core-contract"
 import type { PreparedPortableSession, PortablePreparedQualification } from "@daw-browser/audio-engine/portable-session-compiler"
+import type { UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
 import type { PortableWasmStatusMessage } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { arrangementFrameForLoop, loopFramesForTransport, type LoopFrames } from "@daw-browser/audio-engine/loop-frame-schedule"
 import type {
@@ -165,6 +166,8 @@ export type PortableBrowserPlaybackControllerInput = {
   resolveSource?: AudioPcmSourceResolver
   createBuffer?: (channels: number, frames: number, sampleRate: number) => AudioBuffer
   reportFault?: (message: string) => void
+  // The clips and instruments left out of the playback that just prepared (empty when none), with the reason for each.
+  reportUnplayable?: (items: readonly UnplayableItem[]) => void
   // A schedule refresh that failed: the host reports it and ends playback through its own Pause. Settles when that Pause has.
   onRefreshFault?: (message: string) => Promise<void>
   onGraphContinuity?: (message: Extract<PortableWasmStatusMessage, { type: "graph-continuity" }>) => void

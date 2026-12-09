@@ -240,6 +240,7 @@ export function useTimelinePlayback(
     resolveSource: nativeOptions?.resolveAudioSource,
     createPreparedStretchRepository: nativeOptions?.createPreparedStretchRepository,
     reportUnavailable: requiresNativeAudio,
+    reportUnplayable: nativeOptions?.reportUnplayable,
     observer: nativeObserver,
     instrumentBudget: nativeOptions?.instrumentBudget,
     onInstrumentPreparation: nativeOptions?.onInstrumentPreparation,
@@ -388,6 +389,7 @@ export function useTimelinePlayback(
     getAudioContext: () => audioEngine.getAudioContext?.() ?? null,
     getProjectGeneration: portableBrowserOptions?.projectGeneration,
     resolveSource: portableBrowserOptions?.resolveAudioSource,
+    reportUnplayable: portableBrowserOptions?.reportUnplayable,
     createPreparedStretchRepository: portableBrowserOptions?.createPreparedStretchRepository,
     onRefreshFault: async (message) => {
       portableBrowserOptions?.reportFault?.(message)
@@ -770,6 +772,9 @@ export function useTimelinePlayback(
           return
         }
 
+        // A start a newer intent took over is no failure and falls back to nothing.
+        if (nativeStart === 'cancelled') return
+
         if (requiresNativeAudio) {
           if (lastNativeFault) return
           reportNativeStopped(
@@ -891,7 +896,7 @@ export function useTimelinePlayback(
 
         playAttemptPhase = undefined
 
-        if (nativeStart === 'blocked') return
+        if (nativeStart === 'blocked' || nativeStart === 'cancelled') return
       }
 
       if (!isCurrentPlayAttempt(token)) return

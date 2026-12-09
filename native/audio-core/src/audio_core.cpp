@@ -22,6 +22,7 @@ extern "C" daw_audio_core_result daw_audio_core_create(
     delete core;
     return DAW_AUDIO_CORE_CAPACITY_EXCEEDED;
   }
+  prepare_resampler();
   *out_core = to_handle(core);
   return DAW_AUDIO_CORE_OK;
 }

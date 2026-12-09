@@ -7,8 +7,8 @@
 extern "C" {
 #endif
 
-#define DAW_AUDIO_CORE_ABI_VERSION 5u
-#define DAW_AUDIO_CORE_PAGED_ASSET_ABI_VERSION 1u
+#define DAW_AUDIO_CORE_ABI_VERSION 6u
+#define DAW_AUDIO_CORE_PAGED_ASSET_ABI_VERSION 2u
 #define DAW_AUDIO_CORE_WASM_PAGED_PAGE_FRAMES 16384u
 /* 128 stereo pages use 16 MiB of Float32 storage. This intentionally leaves
  * the fixed-memory Wasm artifact's 16 MiB eager-allocation headroom
@@ -1415,6 +1415,9 @@ typedef struct daw_audio_paged_sample_source_event {
   float fade_in_curve_position;
   float fade_out_curve;
   float fade_out_curve_position;
+  /* Asset frames read per output frame, times the asset-to-session rate ratio. Re-Pitch warp plays a clip at
+   * project tempo / source tempo; 1 plays the asset at its own speed. */
+  double playback_rate;
 } daw_audio_paged_sample_source_event;
 
 typedef struct daw_audio_sample_source_replacement_event {
@@ -1440,6 +1443,7 @@ typedef struct daw_audio_sample_source_replacement_event {
   float fade_in_curve_position;
   float fade_out_curve;
   float fade_out_curve_position;
+  double playback_rate;
 } daw_audio_sample_source_replacement_event;
 
 typedef struct daw_audio_transport_state {
@@ -1505,6 +1509,9 @@ typedef struct daw_audio_sample_source_event {
   float fade_in_curve_position;
   float fade_out_curve;
   float fade_out_curve_position;
+  /* Asset frames read per output frame, times the asset-to-session rate ratio. Re-Pitch warp plays a clip at
+   * project tempo / source tempo; 1 plays the asset at its own speed. Within [1/16, 16]. */
+  double playback_rate;
 } daw_audio_sample_source_event;
 
 uint32_t daw_audio_core_get_abi_version(void);
@@ -1768,7 +1775,8 @@ daw_audio_core_result daw_audio_core_wasm_graph_schedule_sample_source(
   float fade_in_curve,
   float fade_in_curve_position,
   float fade_out_curve,
-  float fade_out_curve_position);
+  float fade_out_curve_position,
+  double playback_rate);
 daw_audio_core_result daw_audio_core_wasm_graph_replace_sample_sources(
   uint32_t revision,
   uint32_t epoch,
@@ -1831,7 +1839,8 @@ daw_audio_core_result daw_audio_core_wasm_graph_schedule_prepared_sample_source(
   float fade_in_curve,
   float fade_in_curve_position,
   float fade_out_curve,
-  float fade_out_curve_position);
+  float fade_out_curve_position,
+  double playback_rate);
 daw_audio_core_result daw_audio_core_wasm_graph_release_paged_preparation(
   daw_audio_paged_preparation_handle preparation);
 daw_audio_core_result daw_audio_core_wasm_graph_trim_paged_asset(

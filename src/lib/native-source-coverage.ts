@@ -1,3 +1,6 @@
+import { audioCoreResamplerMarginFrames } from '@daw-browser/audio-core-contract'
+
+/** The asset frames a mapped source reads: its region, the frame past its last position, and the kernel's margin either side. */
 export const nativeMappedSourceCoverage = (
   sourceStart: number,
   sourceFrameCount: number,
@@ -27,8 +30,8 @@ export const nativeMappedSourceCoverage = (
     !Number.isFinite(lastSamplePosition)
     || lastSamplePosition >= totalFrames
   ) return undefined
-  const startFrame = Math.floor(sourceStart)
-  const endFrame = Math.min(totalFrames, Math.floor(lastSamplePosition) + 2)
+  const startFrame = Math.max(0, Math.floor(sourceStart) - audioCoreResamplerMarginFrames)
+  const endFrame = Math.min(totalFrames, Math.floor(lastSamplePosition) + 2 + audioCoreResamplerMarginFrames)
 
   if (endFrame <= startFrame) return undefined
 

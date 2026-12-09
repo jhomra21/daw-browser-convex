@@ -340,13 +340,11 @@ const run = async () => {
     data.record = record ? { renderedBpm: record.renderedBpm, segments: record.segments.map(({ startSec, durationSec, sampleRate, channelCount }) => ({ startSec, durationSec, sampleRate, channelCount })), windows: record.windows.length } : null
 
     // Screenshots: the driver asks for each section once the results are published; each puts the page in that state.
-    const dismissMessage = async () => { document.querySelector<HTMLElement>('[role="dialog"] button')?.click(); await sleep(300) }
-
     const sections = {
       menu: async () => { await selectTrack('Synth'); await openTrackMenu('Synth') },
       refusal: async () => { await selectTrack('Bus'); await openTrackMenu('Bus') },
-      'refusal-notice': async () => { await closeMenus(); await selectTrack('Bus'); pressFreeze(); await until(() => document.querySelector('[role="dialog"]') !== null, 'The message dialog') },
-      frozen: async () => { await dismissMessage(); await closeMenus(); pressRedo(); await until(() => badge('Synth') === 'Frozen · 120 BPM', 'The redone freeze'); await selectTrack('Synth'); await sleep(500) },
+      'refusal-notice': async () => { await closeMenus(); await selectTrack('Bus'); pressFreeze(); await until(() => (document.querySelector('[role="status"]')?.textContent ?? '') !== '', 'The status message') },
+      frozen: async () => { await closeMenus(); pressRedo(); await until(() => badge('Synth') === 'Frozen · 120 BPM', 'The redone freeze'); await selectTrack('Synth'); await sleep(500) },
       progress: async () => { await closeMenus(); await openTrackMenu('Long'); activate(menuItem('Freeze Track')); await until(() => progressLabel().includes('Freeze Long'), 'The progress overlay') },
     }
 

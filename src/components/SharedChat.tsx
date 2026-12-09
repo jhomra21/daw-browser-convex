@@ -14,10 +14,16 @@ export type SharedChatProps = {
 
 type MessageRow = FunctionReturnType<typeof convexApi.sharedChat.listLatest>[number]
 
+const BOTTOM_PANEL_GAP_PX = 8
+
+// Room above the panel that stays clear for the transport bar (about 45px tall).
+const TRANSPORT_CLEARANCE_PX = 56
+
 const RATE_LIMIT_MAX = 5
 const RATE_LIMIT_WINDOW_MS = 10_000
 
 const SharedChat: Component<SharedChatProps> = (props) => {
+  const bottomPx = () => (props.bottomOffsetPx ?? 0) + BOTTOM_PANEL_GAP_PX
   const session = useSessionQuery()
   const displayName = () => session.data?.user.name
 
@@ -139,8 +145,11 @@ const SharedChat: Component<SharedChatProps> = (props) => {
   return (
     <Show when={props.isOpen}>
       <div
-        class="pointer-events-auto fixed bottom-0 left-[25.25rem] z-50 flex h-[28.75rem] w-[23.75rem] flex-col border-l border-t border-border bg-popover"
-        style={{ bottom: `${props.bottomOffsetPx ?? 0}px` }}
+        class="pointer-events-auto fixed left-[25.25rem] z-50 flex h-[28.75rem] w-[23.75rem] max-w-[calc(100vw-25.25rem)] flex-col border-l border-t border-border bg-popover"
+        style={{
+          bottom: `${bottomPx()}px`,
+          "max-height": `calc(100dvh - ${bottomPx() + TRANSPORT_CLEARANCE_PX}px)`,
+        }}
       >
         <div class="flex items-center justify-between border-b border-border px-3 py-2">
           <div class="text-sm font-semibold text-popover-foreground">Room Chat</div>

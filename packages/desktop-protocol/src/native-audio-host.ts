@@ -9,7 +9,7 @@ import {
 } from "@daw-browser/plugin-host-protocol"
 import { z } from "zod"
 
-export const nativeAudioHostProtocolVersion = 32
+export const nativeAudioHostProtocolVersion = 34
 export const nativeRecordingSpoolImportVersion = 1
 
 export type NativeRecordingSpoolImportVersion = typeof nativeRecordingSpoolImportVersion

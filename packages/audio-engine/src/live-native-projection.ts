@@ -15,7 +15,7 @@ import {
   compilePortableGranularConfiguration,
   graphWithInstruments,
 } from './portable-session-compiler'
-import { projectPortableClipEvents } from './portable-clip-projector'
+import { projectPortableClipEvents, unplayableOf, type UnplayableItem } from './portable-clip-projector'
 import { audioCoreContractVersion } from '../../audio-core-contract/src/index'
 import { nativeAudioCoreProcessorKinds } from './backends/native-audio-core-capabilities'
 import type { ExportFx } from './export-types'
@@ -49,6 +49,8 @@ export type LiveNativeProjection =
     instrumentRegionSources?: readonly NativeInstrumentRegionSource[]
     events: readonly NativeProjectedSourceEvent[]
     nativePcmChunkDescriptors: readonly NativePcmChunkDescriptor[]
+    // Clips left out so the rest plays, with the reason for each.
+    unplayable?: readonly UnplayableItem[]
   }
   | { supported: false; reasons: readonly string[] }
 
@@ -269,9 +271,9 @@ export const compileLiveNativeProjection = (input: LiveNativeProjectionInput): L
     const frameCount = buffer?.length ?? Math.max(1, Math.round(source.durationSec * source.sampleRate))
     const existing = sourceAssets.get(sourceAssetKey)
 
+    // Stored lengths may disagree between clips of one file; another sample rate or channel count is another file.
     if (existing) {
-      if (existing.asset.frameCount !== frameCount
-        || existing.asset.sampleRateHz !== source.sampleRate
+      if (existing.asset.sampleRateHz !== source.sampleRate
         || existing.asset.channelCount !== source.channelCount) {
         reasons.push(`Audio asset "${sourceAssetKey}" resolves inconsistently.`)
       }
@@ -310,16 +312,30 @@ export const compileLiveNativeProjection = (input: LiveNativeProjectionInput): L
     sourceAssets.set(sourceAssetKey, { asset, pcm, sourceAssetKey })
   }
 
+  // The decoded buffer of a file is the authority for every clip that uses it.
+  const bufferOf = new Map<string, AudioBuffer>()
+
+  for (const track of tracks) {
+    for (const clip of track.clips) if (clip.buffer && clip.sourceAssetKey) bufferOf.set(clip.sourceAssetKey, clip.buffer)
+  }
+
+  const notLoaded: UnplayableItem[] = []
+
+  // A Stretch clip plays its prepared render; without one it plays its source asset as Re-Pitch.
+  const renderedClipIds = new Set((input.preparedStretchAssets ?? []).map(({ clipId }) => clipId))
+
   for (const track of tracks) {
     for (const clip of track.clips) {
       if (clip.midi || !clip.sourceAssetKey
-        || (clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch')) continue
+        || (clip.audioWarp?.enabled === true && clip.audioWarp.mode === 'stretch' && renderedClipIds.has(clip.id))) continue
 
-      const source = clip.buffer
+      const buffer = clip.buffer ?? bufferOf.get(clip.sourceAssetKey)
+
+      const source = buffer
         ? {
-          durationSec: clip.buffer.duration,
-          sampleRate: clip.buffer.sampleRate,
-          channelCount: clip.buffer.numberOfChannels,
+          durationSec: buffer.duration,
+          sampleRate: buffer.sampleRate,
+          channelCount: buffer.numberOfChannels,
         }
         : clip.sourceDurationSec !== undefined
           && clip.sourceSampleRate !== undefined
@@ -332,11 +348,11 @@ export const compileLiveNativeProjection = (input: LiveNativeProjectionInput): L
           : undefined
 
       if (!source) {
-        reasons.push(`Audio clip "${clip.id}" is missing source metadata.`)
+        notLoaded.push({ id: clip.id, reason: 'Its audio is not loaded.' })
         continue
       }
 
-      addAsset(clip.sourceAssetKey, source, clip.buffer, false)
+      addAsset(clip.sourceAssetKey, source, buffer, false)
     }
   }
 
@@ -424,11 +440,12 @@ export const compileLiveNativeProjection = (input: LiveNativeProjectionInput): L
     includeStableIdentity: true,
     preparedStretchAssets,
     projectGeneration: input.projectGeneration,
-    warpContext: 'offline',
     assetRatePolicy: 'asset-rate',
+    degradeBadClips: true,
   })
 
   if (!clipProjection.supported) return clipProjection
+  const unplayable = unplayableOf(notLoaded, clipProjection.unplayable)
 
   const projection = {
     supported: true,
@@ -436,6 +453,7 @@ export const compileLiveNativeProjection = (input: LiveNativeProjectionInput): L
     assets: [...sourceAssets.values()],
     events: clipProjection.events,
     nativePcmChunkDescriptors: [],
+    ...(unplayable.length > 0 && { unplayable }),
   } satisfies Extract<LiveNativeProjection, { supported: true }>
 
   if (input.instrumentRegionMode !== 'metadata') return projection

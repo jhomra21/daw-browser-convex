@@ -14,6 +14,7 @@ import {
   resolveOrdinaryDescriptors,
   preparedSession,
 } from "~/lib/portable-playback-assets"
+import { unplayableOf } from "@daw-browser/audio-engine/portable-clip-projector"
 import { withAcceptedLiveInstrumentValues, keepsInstrumentVoices, reconcileAtSeam } from "~/lib/portable-snapshot-reconcile"
 import {
   registerGraphAsset,
@@ -26,6 +27,14 @@ import {
 } from "~/lib/portable-paged-sources"
 import { type PortableStartResult, type PortableAdoptionResult, type PortableAdoptionAttemptResult, positionSegmentIndex, arrangementFrameAt, type AdoptionLoop, maxAdoptionResubmits, portablePagedPreparationCapacity, type AdoptionCache, type PortableControllerContext, safeProjectGeneration, retryWaitReports, arrangementFrame } from "~/lib/portable-playback-state"
 import type { SessionLifecycle } from "~/lib/portable-playback-session"
+import { editNotAppliedText, isPlaybackCancellation, plainEngineFaultText } from "~/lib/engine-fault-text"
+
+// The worklet rendered past the end of the window a refresh extends: the extension would have missed its first events.
+class LateRefreshError extends Error {}
+
+// A late refresh runs again from where the playhead is. The second one starts past the old window's end, which is not late, so
+// the count only guards the day that stops being true.
+const maxLateRefreshRetries = 2
 
 const scheduleLeadSec = (horizonSec: number) => Math.min(5, Math.max(0.05, horizonSec * 0.25))
 
@@ -54,7 +63,7 @@ const adoptionSeamLeadFrames = (sampleRate: number, roundTripsMs: readonly numbe
 export const createPlaybackSchedule = ({ input, stretchRepository, playback }: PortableControllerContext, lifecycle: SessionLifecycle) => {
   const { releaseExpiredPreparations, compileSnapshot, teardownSession, disposeAdoptionCache, prepareCandidateStretch, releasePreparedStretchAssets } = lifecycle
 
-const refreshSchedule = (): Promise<PortableStartResult> => {
+const refresh = (lateRetriesLeft: number): Promise<PortableStartResult> => {
     // An adoption in flight owns the session's revision and schedule; the next tick refreshes after it.
     if (!playback.playing || !playback.active || playback.refreshPromise || playback.adopting || playback.pendingSeeks > 0) return playback.refreshPromise ?? Promise.resolve<PortableStartResult>("started")
 
@@ -76,15 +85,20 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     const generation = playback.lifecycleGeneration
     const projectGeneration = input.getProjectGeneration?.() ?? 0
     const intent = playback.transportIntent
+    const refreshAbortController = new AbortController()
+    playback.startupAbortController = refreshAbortController
     const owned = () => generation === playback.lifecycleGeneration && projectGeneration === (input.getProjectGeneration?.() ?? 0) && playback.active === previousSession
     // A Pause or a newer Play since the refresh began made it a refresh of a transport that no longer exists.
     const current = () => owned() && intent === playback.transportIntent && playback.playing
 
     // The host's Pause settles a take and keeps the position the audio stopped at. It runs on its own: a seek queued behind
     // this refresh would make a Pause awaited here wait on the refresh that waits on it.
-    const fault = (message: string): Promise<void> => {
-      if (!current()) return Promise.resolve()
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by construction; this is where it is read
+    const fault = (error: unknown): Promise<void> => {
+      if (!current() || isPlaybackCancellation(error, refreshAbortController.signal)) return Promise.resolve()
       playback.refreshFaultedIntent = intent
+      console.error("[portable-playback] schedule refresh failed", error)
+      const message = plainEngineFaultText(error)
 
       if (!input.onRefreshFault) {
         input.reportFault?.(message)
@@ -113,10 +127,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
     const runLoop = effectiveLoopForStart(transport, arrangementNow, context.sampleRate)
     const windowTransport: LivePlaybackTransport = { ...transport, ...shiftLoopByFrames(runLoop, currentFrame - arrangementNow, context.sampleRate) }
 
-    const refreshAbortController = new AbortController()
-    playback.startupAbortController = refreshAbortController
-
-    const request: Promise<PortableStartResult> = (async (): Promise<PortableStartResult> => {
+    const request: Promise<PortableStartResult | "late"> = (async (): Promise<PortableStartResult | "late"> => {
       const nextEpoch = playback.epoch
       await releaseExpiredPreparations(previousSession, currentFrame)
       playback.activeOrdinarySources = playback.activeOrdinarySources.filter((source) => source.stopFrame > currentFrame)
@@ -230,7 +241,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
 
         // The worklet rendered past the old end while the refresh worked: the extension would miss its first events. A refresh
         // that starts already past it is a late tick (a throttled tab), and refreshing from the current position recovers it.
-        if (currentFrame <= baselineEndFrame && playback.positionFrame > baselineEndFrame) throw new Error("Portable schedule refresh finished after the old window had ended.")
+        if (currentFrame <= baselineEndFrame && playback.positionFrame > baselineEndFrame) throw new LateRefreshError()
         await previousSession.installSchedule(prepared.schedule)
 
         if (!current()) throw new Error("Portable schedule refresh was cancelled.")
@@ -259,7 +270,7 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
         } catch (rollbackError) {
           if (!owned()) return "unavailable"
           // The fault's Pause settles a take on this session before the session goes.
-          void fault(rollbackError instanceof Error ? rollbackError.message : "Portable schedule refresh rollback failed.")
+          void fault(rollbackError)
             .then(() => owned() ? teardownSession() : undefined)
 
           return "unavailable"
@@ -275,12 +286,13 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
           }))
         }
 
-        void fault(error instanceof Error ? error.message : "Portable schedule refresh failed.")
+        if (error instanceof LateRefreshError && lateRetriesLeft > 0) return "late"
+        void fault(error)
 
         return "unavailable"
       }
     })().catch((cause: unknown): PortableStartResult => {
-      void fault(cause instanceof Error ? cause.message : "Portable schedule refresh failed.")
+      void fault(cause)
 
       return "unavailable"
     }).finally(() => {
@@ -289,13 +301,22 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       }
     })
 
-    playback.refreshPromise = request
-    void request.finally(() => {
-      if (playback.refreshPromise === request) playback.refreshPromise = undefined
+    const settled: Promise<PortableStartResult> = request.then((result) => {
+      if (result !== "late") return result
+      playback.refreshPromise = undefined
+
+      return refresh(lateRetriesLeft - 1)
     })
 
-    return request
+    playback.refreshPromise = settled
+    void settled.finally(() => {
+      if (playback.refreshPromise === settled) playback.refreshPromise = undefined
+    })
+
+    return settled
   }
+
+const refreshSchedule = () => refresh(maxLateRefreshRetries)
 
 // Native adoption on the portable session: compile the newest desired state from a seam a quarter second ahead of the
   // rendered position, reconcile the notes sounding at the seam against the schedule they started in, then prepare,
@@ -366,17 +387,19 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       attempt = owned
       // The candidate's Stretch artifacts are prepared at its tempo and placement, as native prepares them. The
       // seam is chosen after this, so a slow preparation spends none of its lead.
-      owned.stretch ??= await prepareCandidateStretch(next, projectGeneration)
 
-      if (!current()) return "unavailable"
-
-      // The candidate's assets: the Stretch artifacts it prepared, and the session's own with what the edit added.
-      const resources = {
-        preparedStretchAssets: owned.stretch,
-        ordinaryDescriptors: await resolveOrdinaryDescriptors(next, input.resolveSource, undefined, playback.activeOrdinaryDescriptors),
+      if (!owned.stretch) {
+        owned.stretch = await prepareCandidateStretch(next, projectGeneration)
       }
 
+      if (!owned.stretch || !current()) return "unavailable"
+
+      // The candidate's assets: the Stretch artifacts it prepared, and the session's own with what the edit added.
+      const resolved = await resolveOrdinaryDescriptors(next, input.resolveSource, undefined, playback.activeOrdinaryDescriptors, owned.stretch)
+      const resources = { preparedStretchAssets: owned.stretch, ordinaryDescriptors: resolved.descriptors }
+
       if (!current()) return "unavailable"
+      input.reportUnplayable?.(unplayableOf(next.unplayable, resolved.unplayable))
       // From here live sends wait for the publish and so reach the revision that carries them; sends already in
       // flight settle first, so the candidate holds every live value the session accepted while the compile ran.
       playback.adoptionPublish = publishing.promise
@@ -568,8 +591,8 @@ const refreshSchedule = (): Promise<PortableStartResult> => {
       publishing.resolve(published)
 
       return await published
-    } catch {
-      return failed()
+    } catch (error) {
+      return isPlaybackCancellation(error) ? "unavailable" : failed()
     } finally {
       if (attempt && !committed) {
         if (playback.active === session) playback.adoptionCache = attempt
@@ -608,7 +631,7 @@ const settleAdoption = (result: PortableAdoptionAttemptResult, resubmits: number
     if (resubmits >= maxAdoptionResubmits) {
       const message = `instrument adoption failed after ${maxAdoptionResubmits} resubmits; the edit applies on the next successful publication`
       console.error(`[portable-playback] defect: ${message}`)
-      input.reportFault?.(`Playback could not apply an edit: ${message}`)
+      input.reportFault?.(editNotAppliedText)
       void disposeAdoptionCache(playback.active)
 
       return

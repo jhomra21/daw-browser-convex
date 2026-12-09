@@ -240,7 +240,8 @@ const enqueueLiveNote = (work: () => Promise<void>) => {
       try {
         await work()
       } catch (error) {
-        input.reportFault?.(error instanceof Error ? error.message : "A live note could not be played.")
+        // One lost note is not a reason to stop the session or interrupt the player: the next one plays.
+        console.error("[portable-playback] a live note could not be played", error)
       }
     })
   }
@@ -285,7 +286,8 @@ const postLiveNoteEvent = (session: PortableSession, handle: PortableLiveNoteHan
       try {
         await ensurePrepared(transport)
       } catch (error) {
-        input.reportFault?.(error instanceof Error ? error.message : "The paused session could not be prepared.")
+        // A start reports its own failure once (reportFault in the session); a throw out of it is only logged.
+        console.error("[portable-playback] the paused session could not be prepared", error)
       }
     })()
   }

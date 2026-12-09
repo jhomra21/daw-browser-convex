@@ -2,6 +2,7 @@ import type { TrackFreeze, TrackFreezeRenderedWith } from '@daw-browser/timeline
 import type { ExternalSidechainRoute } from '@daw-browser/timeline-core/types'
 import type { TimelineExportService } from '~/lib/export/timeline-export-service'
 import { LocalAssetWriteError } from '~/lib/local-assets'
+import { userFacingError } from '~/lib/user-facing-error'
 import { flushLocalProjectPendingWrites } from '~/lib/local-project-pending-writes'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import { buildTrackFreezeHistoryEntry } from '~/lib/undo/builders'
@@ -31,6 +32,9 @@ export type FreezeOutcome =
   | { type: 'canceled' }
   | { type: 'refused'; reason: FreezeRefusalReason; message: string }
   | { type: 'error'; reason: FreezeFailureReason; message: string }
+
+// An edit during the render supersedes the freeze: it is simply not applied, so there is nothing to tell the user.
+export const freezeOutcomeNotice = (outcome: FreezeOutcome | UnfreezeOutcome) => outcome.type === 'refused' || (outcome.type === 'error' && outcome.reason !== 'edited-during-render') ? outcome.message : undefined
 
 export type FreezeStatus = { state: 'queued' | 'rendering' | 'frozen' | 'unfrozen' }
 
@@ -98,7 +102,7 @@ const failed = (error: Error, signal: AbortSignal): FreezeOutcome => {
     return { type: 'error', reason: 'quota-exceeded', message: 'There is not enough disk space to freeze this track.' }
   }
 
-  return { type: 'error', reason: 'freeze-failed', message: cause instanceof Error ? cause.message : 'The track could not be frozen.' }
+  return { type: 'error', reason: 'freeze-failed', message: userFacingError(cause, 'The track could not be frozen.') }
 }
 
 /**
@@ -149,7 +153,7 @@ export const createFreezeController = (input: {
     try {
       fingerprints = await port.begin({ trackId: track.id, freezeId, renderedBpm, renderedWith })
     } catch (error) {
-      return { type: 'error', reason: 'freeze-failed', message: error instanceof Error ? error.message : 'The server refused to start the freeze.' }
+      return { type: 'error', reason: 'freeze-failed', message: userFacingError(error, 'The server refused to start the freeze.') }
     }
 
     let stored: readonly UploadedFreezeSegment[] = []

@@ -711,8 +711,8 @@ test('the fixed-memory Wasm artifact matches the Utility fixture vector', async 
   expect(manifest).toMatchObject({
     version: 4,
     artifactKind: 'production',
-    abiVersion: 5,
-    pagedAbi: 1,
+    abiVersion: 6,
+    pagedAbi: 2,
     buildType: 'Release',
     lto: true,
     fixedMemory: true,
@@ -838,7 +838,7 @@ test('the Wasm recording capture bridge keeps bounded block output and diagnosti
     const block = input + 3 * Float32Array.BYTES_PER_ELEMENT
     const diagnostics = block + 56
     const view = new DataView(exports.memory.buffer)
-    view.setUint32(config, 5, true)
+    view.setUint32(config, 6, true)
     view.setUint32(config + 4, 3, true)
     view.setBigUint64(config + 8, 11n, true)
     view.setUint32(config + 16, 1, true)
@@ -1104,7 +1104,7 @@ test('the planar graph bridge preserves eager channels above the paged ABI limit
     expect(exports.daw_audio_core_wasm_graph_set_transport(1, 1, 0n, 0)).toBe(0)
     expect(exports.daw_audio_core_wasm_graph_schedule_sample_source(
       1, 1n, 1n, asset, 0n, 1n, 0n, 1n, 1, 0n, 0n, 1n, 1n, 0,
-      0, 0.5, 0, 0.5,
+      0, 0.5, 0, 0.5, 1,
     )).toBe(0)
     expect(exports.daw_audio_core_wasm_graph_process_planar(
       1, 0, 3, 0, outputPointersOffset, 1, 0, 0, 0, 0, 0, 0,
@@ -1199,7 +1199,7 @@ test('the production Wasm graph bridge renders curved fades and silence after a 
     expect(exports.daw_audio_core_wasm_graph_schedule_sample_source(
       1, 1n, 1n, asset, 0n, 100n, 0n, BigInt(assetFrames), 1,
       0n, 4n, 100n, 100n, 0,
-      1, 0.25, 0, 0.5,
+      1, 0.25, 0, 0.5, 1,
     )).toBe(0)
     expect(exports.daw_audio_core_wasm_graph_set_transport(1, 1, 0n, 0)).toBe(0)
     expect(exports.daw_audio_core_wasm_graph_process_planar(
@@ -1340,7 +1340,7 @@ test('the Wasm graph bridge exports the fixed granular configuration ABI', async
   expect(isWasmFunctionExport(exports.daw_audio_core_wasm_graph_configure_granular)).toBe(true)
   expect(isWasmFunctionExport(exports.daw_audio_core_wasm_graph_configure_paged_assets)).toBe(false)
   expect(isWasmFunctionExport(exports.daw_audio_core_wasm_graph_paged_sub_abi_version)).toBe(true)
-  expect(exports.daw_audio_core_wasm_graph_paged_sub_abi_version()).toBe(1)
+  expect(exports.daw_audio_core_wasm_graph_paged_sub_abi_version()).toBe(2)
   expect(exports.daw_audio_core_wasm_graph_paged_page_frames()).toBe(16_384)
   expect(exports.daw_audio_core_wasm_graph_paged_slot_count()).toBe(128)
 })

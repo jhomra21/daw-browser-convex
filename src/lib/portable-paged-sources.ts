@@ -1,5 +1,5 @@
 import type { PortableWasmPlaybackSession } from "@daw-browser/audio-engine/wasm-audio-worklet-backend"
-import type { AudioAssetRef } from "@daw-browser/audio-core-contract"
+import { audioCoreResamplerMarginFrames, type AudioAssetRef } from "@daw-browser/audio-core-contract"
 import type { PreparedPortableSession } from "@daw-browser/audio-engine/portable-session-compiler"
 import { portableWasmPagedPageFrames, portableWasmPagedSlotCount, type PortableWasmPreparedSourceEvent } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import type { LivePlaybackSnapshot } from "~/lib/live-playback-snapshot"
@@ -56,7 +56,9 @@ const pagedSourceCoverage = (
 ) => {
   const sourceOffset = source.sourceOffsetFrame + (source.sourceOffsetFraction ?? 0)
   const lastPosition = sourceOffset + source.sourceFrameCount - 1
-  const coverageEnd = Math.min(asset.asset.frameCount, Math.floor(lastPosition) + 2)
+  // The kernel reads real asset frames on both sides of the region.
+  const coverageStart = Math.max(0, source.sourceOffsetFrame - audioCoreResamplerMarginFrames)
+  const coverageEnd = Math.min(asset.asset.frameCount, Math.floor(lastPosition) + 2 + audioCoreResamplerMarginFrames)
 
   if (
     !Number.isFinite(sourceOffset)
@@ -68,7 +70,7 @@ const pagedSourceCoverage = (
     || source.sourceFrameCount > asset.asset.frameCount - source.sourceOffsetFrame
     || coverageEnd <= source.sourceOffsetFrame
   ) return undefined
-  const firstPage = Math.floor(source.sourceOffsetFrame / asset.pageFrames)
+  const firstPage = Math.floor(coverageStart / asset.pageFrames)
   const lastPage = Math.floor((coverageEnd - 1) / asset.pageFrames)
 
   const pageKeys = Array.from(
@@ -76,7 +78,7 @@ const pagedSourceCoverage = (
     (_, index) => `${asset.asset.assetId}:${firstPage + index}`,
   )
 
-  return { firstPage, lastPage, coverageEnd, pageKeys }
+  return { firstPage, lastPage, coverageStart, coverageEnd, pageKeys }
 }
 
 export const requiredPagedPagePlan = (
@@ -575,8 +577,8 @@ export const preparePagedSources = async (input: {
       const range = await input.session.prepareAssetRange(
         source.assetId,
         input.generation,
-        source.sourceOffsetFrame,
-        coverage.coverageEnd - source.sourceOffsetFrame,
+        coverage.coverageStart,
+        coverage.coverageEnd - coverage.coverageStart,
         0,
       )
 

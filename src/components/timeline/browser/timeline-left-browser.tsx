@@ -551,9 +551,9 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
         </TimelineContextMenu>
       </div>
 
-      <Show when={props.browser.activeTab === "assets"}>
-        {/* Right-aligned: the floating Room Chat button sits over the footer's left end. */}
-        <div class="flex h-8 shrink-0 items-center justify-end border-t border-border px-2">
+      {/* The footer is the floating Room Chat button's row on every tab, so the list above never runs under it; the Preview toggle stays right-aligned. */}
+      <div class="flex h-8 shrink-0 items-center justify-end border-t border-border px-2">
+        <Show when={props.browser.activeTab === "assets"}>
           <button
             type="button"
             aria-label="Preview"
@@ -568,8 +568,8 @@ export const TimelineLeftBrowser: Component<{ browser: TimelineLeftBrowserModel 
           >
             <Icon name="headphones" class="h-4 w-4" />
           </button>
-        </div>
-      </Show>
+        </Show>
+      </div>
 
       <button
         type="button"

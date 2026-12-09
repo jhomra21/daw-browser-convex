@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js'
 import { useConvexQuery, convexApi } from '~/lib/convex'
 import { listLocalExportMetadata } from '~/lib/local-export-metadata'
+import { subscribeToLocalProjectStateChanges } from '~/lib/local-project-changes'
 import { isLocalId } from '@daw-browser/shared'
 
 type ProjectExportItem = {
@@ -59,7 +60,9 @@ export function useProjectExports(options: UseProjectExportsArgs): UseProjectExp
       let active = true
       setLocalLoading(true)
       const isCurrentProject = () => active && (!enabled || enabled()) && projectId() === rid
-      void listLocalExportMetadata(rid).then((rows) => {
+
+      // An export that finishes while this list is open writes its row through the project state.
+      const load = () => void listLocalExportMetadata(rid).then((rows) => {
         if (!isCurrentProject()) return
         setLocalExports(rows.map((row) => ({
           _id: row.id,
@@ -80,7 +83,13 @@ export function useProjectExports(options: UseProjectExportsArgs): UseProjectExp
         if (isCurrentProject()) setLocalLoading(false)
       })
 
-      return () => { active = false }
+      load()
+      const unsubscribe = subscribeToLocalProjectStateChanges(rid, load)
+
+      return () => {
+        active = false
+        unsubscribe()
+      }
     },
   )
 

@@ -12,6 +12,7 @@ const fixtureId = 'virtual:project-dashboard-fixture'
 
 const buildFixture = async () => {
   const source = `
+import '~/index.css'
 import { render } from '@solidjs/web'
 import { createSignal } from 'solid-js'
 import { DashboardProjectsView } from '~/components/dashboard/projects-view'
@@ -699,6 +700,66 @@ test('local dashboard shows the sign-out hint and creates a local project when s
       await run('eval', `${buttonNamed('New project')}?.click()`)
       expect(await read(z.object({ opened: z.array(z.string()) }), 'new Promise((resolve) => setTimeout(resolve)).then(() => projectFixture.counts())')).toEqual({ opened: ['project:local'] })
     }
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+const longName = 'Z'.repeat(200)
+
+// Every Rename, Delete and Open button of the list, plus the horizontal overflow of the view's scroll area, as the page lays them out.
+const rowActionLayout = `(() => {
+  const actions = Array.from(document.querySelectorAll('button')).filter((button) => ['Open', 'Rename', 'Delete'].includes(button.textContent?.trim() ?? ''))
+  const scroller = actions[0]?.closest('.overflow-y-auto')
+
+  return {
+    actionCount: actions.length,
+    actionsInsideWindow: actions.every((button) => button.getBoundingClientRect().right <= (button.closest('article, section')?.getBoundingClientRect().right ?? 0) + 0.5),
+    scrollsSideways: scroller ? scroller.scrollWidth > scroller.clientWidth : true,
+    namedWithTooltip: Array.from(document.querySelectorAll('[title]')).some((element) => element.getAttribute('title') === ${JSON.stringify(longName)} && getComputedStyle(element).textOverflow === 'ellipsis'),
+  }
+})()`
+
+const rowActionLayoutSchema = z.object({ actionCount: z.number(), actionsInsideWindow: z.boolean(), scrollsSideways: z.boolean(), namedWithTooltip: z.boolean() })
+
+test('a 200-character project name is truncated with a tooltip and never pushes the row buttons out of view', async () => {
+  const directory = `${evidenceDirectory}/long-project-name`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-long-name-${crypto.randomUUID()}`)
+
+  const read = async (script: string) => rowActionLayoutSchema.parse(
+    JSON.parse(await run('eval', `JSON.stringify(${script})`).then((text) => JSON.parse(text))),
+  )
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.mountCurrent({ signedIn: true, projects: [{ projectId: 'project:current', name: ${JSON.stringify(longName)}, mode: 'local-only' }] })`)
+    expect(await read(rowActionLayout)).toEqual({ actionCount: 3, actionsInsideWindow: true, scrollsSideways: false, namedWithTooltip: true })
+
+    await run('eval', `projectFixture.mountLocal(); projectFixture.resolveLocal(0, [{ id: 'project:local', name: ${JSON.stringify(longName)}, lastOpenedAt: 1 }])`)
+    expect(await read(rowActionLayout)).toEqual({ actionCount: 2, actionsInsideWindow: true, scrollsSideways: false, namedWithTooltip: true })
+
+    await run('eval', `projectFixture.setCloudProjects([{ projectId: 'cloud-long', name: ${JSON.stringify(longName)} }]); projectFixture.setSessionState('signed-in'); projectFixture.mountLocal(); projectFixture.resolveLocal(0, [])`)
+    expect(await read(rowActionLayout)).toEqual({ actionCount: 1, actionsInsideWindow: true, scrollsSideways: false, namedWithTooltip: true })
+  } finally {
+    await run('close').catch(() => '')
+  }
+})
+
+test('the delete dialog wraps a 200-character project name inside the dialog', async () => {
+  const directory = `${evidenceDirectory}/long-project-name-delete`
+  await mkdir(directory, { recursive: true })
+  await Bun.write(`${directory}/index.html`, await buildFixture())
+  const run = agentBrowser(`project-long-name-delete-${crypto.randomUUID()}`)
+
+  await run('open', `file://${directory}/index.html`)
+
+  try {
+    await run('eval', `projectFixture.mountCurrent({ signedIn: true, projects: [{ projectId: 'project:current', name: ${JSON.stringify(longName)}, mode: 'local-only' }] })`)
+    await run('eval', `${buttonNamed('Delete')}?.click()`)
+    expect(await run('eval', `(() => { const dialog = document.querySelector('[role=dialog]'); return dialog !== null && dialog.scrollWidth <= dialog.clientWidth && Array.from(dialog.querySelectorAll('*')).every((element) => element.getBoundingClientRect().right <= dialog.getBoundingClientRect().right + 0.5) })()`)).toContain('true')
   } finally {
     await run('close').catch(() => '')
   }

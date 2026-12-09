@@ -74,7 +74,7 @@ test("size-aware observation has explicit capped finite budget and workload reas
   expect(() => spoolObservationLimit(-1)).toThrow()
 })
 
-test("a playback-fault dialog blocks take acceptance even after valid content and release", () => {
+test("a playback-fault status message blocks take acceptance even after valid content and release", () => {
   expect(assessSpoolProductDialog("")).toEqual([])
-  expect(assessSpoolProductDialog("Native playback stoppedNative audio playback stopped because the native graph is no longer active.OKClose")).toEqual(["product-failure-dialog"])
+  expect(assessSpoolProductDialog("Playback stopped: the audio engine was disconnected. Press Play to start it again.")).toEqual(["product-failure-dialog"])
 })

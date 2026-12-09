@@ -5,6 +5,7 @@ import type { ExportEffectsProjection } from "~/lib/export/export-effect-rows"
 import { nativeInstrumentContentKey, type DesiredInstrument } from "~/lib/live-processor-control"
 import { createPortableGraphSnapshot } from "@daw-browser/audio-engine/mixer/graph-contract"
 import { compileLiveNativeInstrumentConfigurations } from "@daw-browser/audio-engine/live-native-projection"
+import type { UnplayableItem } from "@daw-browser/audio-engine/portable-clip-projector"
 import type { RuntimeClip, RuntimeTrack } from "~/lib/timeline-runtime-types"
 import type { ExternalSidechainRoute } from "@daw-browser/timeline-core/types"
 import type { AutomationEnvelope, TrackInstrumentParams } from "@daw-browser/shared"
@@ -66,6 +67,8 @@ export type LivePlaybackSnapshot = {
     automationEnvelopes: readonly AutomationEnvelope[]
     sidechainRoutes: readonly ExternalSidechainRoute[]
   }
+  // Clips and instruments left out of this playback, so the rest of the project plays.
+  unplayable?: readonly UnplayableItem[]
   nativeExternalAttachmentPlan?: NativeExternalAttachmentPlan
   nativeExternalAttachmentStates?: readonly {
     instanceId: string
@@ -116,9 +119,10 @@ type PlaybackSourceMetadata = {
   sampleUrl?: string
 }
 
+// Stored lengths are not compared: the clips that share a file may have been stored with slightly different lengths, and
+// the decoded buffer decides.
 const sameAudioMetadata = (left: AudioSourceMetadata, right: AudioSourceMetadata) =>
-  Math.round(left.durationSec * left.sampleRate) === Math.round(right.durationSec * right.sampleRate)
-  && left.sampleRate === right.sampleRate
+  left.sampleRate === right.sampleRate
   && left.channelCount === right.channelCount
 
 const addInstrumentAssets = (
@@ -148,7 +152,7 @@ const addInstrumentAssets = (
 
         if (!buffer) {
           if (unavailable.has(zone.sample.assetKey)) continue
-          throw new Error(`Sampler zone "${zone.id}" is missing its authoritative audio buffer.`)
+          throw new Error(`Sampler zone "${zone.id}" is missing its audio.`)
         }
 
         add(zone.sample.assetKey, buffer.buffer)
@@ -162,7 +166,7 @@ const addInstrumentAssets = (
 
         if (!buffer) {
           if (unavailable.has(pad.sample.assetKey)) continue
-          throw new Error(`Drum Rack pad "${pad.id}" is missing its authoritative audio buffer.`)
+          throw new Error(`Drum Rack pad "${pad.id}" is missing its audio.`)
         }
 
         add(pad.sample.assetKey, buffer.buffer)
@@ -172,7 +176,7 @@ const addInstrumentAssets = (
     if (instrument?.kind === "granular" && instrument.params.zone) {
       if (!entry.granularBuffer) {
         if (unavailable.has(instrument.params.zone.sample.assetKey)) continue
-        throw new Error(`Granular zone "${instrument.params.zone.id}" is missing its authoritative audio buffer.`)
+        throw new Error(`Granular zone "${instrument.params.zone.id}" is missing its audio.`)
       }
 
       if (entry.granularBuffer.assetKey !== instrument.params.zone.sample.assetKey) {
@@ -365,22 +369,33 @@ export const compileLivePlaybackSnapshot = (
     reasons.push("Playback time signature must contain positive integer values.")
   }
 
-  if (!Number.isFinite(input.transport.playheadSec) || input.transport.playheadSec < 0) reasons.push("Playback playhead must be finite and non-negative.")
+  if (!Number.isFinite(input.transport.playheadSec)) reasons.push("Playback playhead must be finite.")
 
-  if (input.transport.loopEnabled && !(input.transport.loopStartSec >= 0 && input.transport.loopEndSec > input.transport.loopStartSec)) {
-    reasons.push("An enabled playback loop must have a positive range.")
+  // A loop with no range or a playhead before zero has an obvious repair, so the project plays instead of stopping.
+  const loopRangeIsValid = input.transport.loopStartSec >= 0 && input.transport.loopEndSec > input.transport.loopStartSec
+
+  if (input.transport.loopEnabled && !loopRangeIsValid) console.warn("[playback] an enabled loop with an empty range plays without the loop")
+
+  const transport: LivePlaybackTransport = {
+    ...input.transport,
+    playheadSec: Math.max(0, input.transport.playheadSec),
+    loopEnabled: input.transport.loopEnabled && loopRangeIsValid,
   }
+
+  if (reasons.length > 0) return invalid(reasons)
 
   const trackIds = new Set<string>()
   const clipIds = new Set<string>()
   const assetsById = new Map<string, AudioBuffer>()
   const sourceMetadataById = new Map<string, PlaybackSourceMetadata>()
+  const unplayable: UnplayableItem[] = []
 
+  // Why an audio clip cannot join the snapshot, or undefined once its source is recorded.
   const addSourceMetadata = (
     assetId: string,
     clip: typeof input.tracks[number]["clips"][number],
     buffer: AudioBuffer | null | undefined,
-  ) => {
+  ): string | undefined => {
     const resolvedSource = buffer
       ? {
         durationSec: buffer.duration,
@@ -416,19 +431,16 @@ export const compileLivePlaybackSnapshot = (
         return
       }
 
-      reasons.push(`Audio clip "${clip.id}" is not hydrated.`)
-
-      return
+      return "Its audio is not loaded."
     }
 
+    // The decoded buffer is the authority on length. Another sample rate or channel count is a different file than the
+    // one the project stored for this clip.
     if (buffer && (
-      clip.sourceDurationSec !== undefined && Math.round(clip.sourceDurationSec * buffer.sampleRate) !== buffer.length
-      || clip.sourceSampleRate !== undefined && clip.sourceSampleRate !== buffer.sampleRate
+      clip.sourceSampleRate !== undefined && clip.sourceSampleRate !== buffer.sampleRate
       || clip.sourceChannelCount !== undefined && clip.sourceChannelCount !== buffer.numberOfChannels
     )) {
-      reasons.push(`Audio asset "${assetId}" resolves inconsistently.`)
-
-      return
+      return `Its file is not the audio stored for it: the file is ${buffer.sampleRate} Hz and ${buffer.numberOfChannels} channels, the project stored ${clip.sourceSampleRate ?? buffer.sampleRate} Hz and ${clip.sourceChannelCount ?? buffer.numberOfChannels} channels.`
     }
 
     const previous = sourceMetadataById.get(assetId)
@@ -438,9 +450,7 @@ export const compileLivePlaybackSnapshot = (
       || previous.sourceKind !== undefined && clip.sourceKind !== undefined && previous.sourceKind !== clip.sourceKind
       || previous.sampleUrl !== undefined && clip.sampleUrl !== undefined && previous.sampleUrl !== clip.sampleUrl
     )) {
-      reasons.push(`Audio asset "${assetId}" resolves inconsistently.`)
-
-      return
+      return "Its file is not the same audio as the other clips that use this file."
     }
 
     const metadata: PlaybackSourceMetadata = {
@@ -452,54 +462,104 @@ export const compileLivePlaybackSnapshot = (
     sourceMetadataById.set(assetId, metadata)
   }
 
+  // A clip that cannot play is left out and named; the rest of the project still plays. A row that repeats an id keeps
+  // its first occurrence.
+  const playableClip = (clip: RuntimeClip): string | undefined => {
+    if (clip.midi) return undefined
+
+    if (!clip.sourceAssetKey) return "It has no audio file."
+
+    const problem = addSourceMetadata(clip.sourceAssetKey, clip, clip.buffer)
+
+    if (problem || !clip.buffer) return problem
+    const previous = assetsById.get(clip.sourceAssetKey)
+
+    if (previous && (
+      previous.length !== clip.buffer.length
+      || previous.sampleRate !== clip.buffer.sampleRate
+      || previous.numberOfChannels !== clip.buffer.numberOfChannels
+    )) return "Its file is not the same audio as the other clips that use this file."
+    assetsById.set(clip.sourceAssetKey, clip.buffer)
+
+    return undefined
+  }
+
+  const keptTracks: RuntimeTrack[] = []
+
   for (const track of input.tracks) {
-    if (trackIds.has(track.id)) reasons.push(`Duplicate playback track: ${track.id}`)
+    if (trackIds.has(track.id)) {
+      console.warn(`[playback] track ${track.id} appears twice; the first row plays`)
+      continue
+    }
+
     trackIds.add(track.id)
+    const clips: RuntimeClip[] = []
 
     for (const clip of track.clips) {
-      if (clipIds.has(clip.id)) reasons.push(`Duplicate playback clip: ${clip.id}`)
-      clipIds.add(clip.id)
-
-      if (clip.midi) continue
-
-      if (!clip.sourceAssetKey) {
-        reasons.push(`Audio clip "${clip.id}" has no source asset.`)
+      if (clipIds.has(clip.id)) {
+        console.warn(`[playback] clip ${clip.id} appears twice; the first row plays`)
         continue
       }
 
-      addSourceMetadata(clip.sourceAssetKey, clip, clip.buffer)
+      clipIds.add(clip.id)
+      const problem = playableClip(clip)
 
-      if (!clip.buffer) continue
-      const previous = assetsById.get(clip.sourceAssetKey)
+      if (problem) unplayable.push({ id: clip.id, reason: problem })
+      else clips.push(clip)
+    }
 
-      if (previous && (
-        previous.length !== clip.buffer.length
-        || previous.sampleRate !== clip.buffer.sampleRate
-        || previous.numberOfChannels !== clip.buffer.numberOfChannels
-      )) reasons.push(`Audio asset "${clip.sourceAssetKey}" resolves inconsistently.`)
-      else assetsById.set(clip.sourceAssetKey, clip.buffer)
+    keptTracks.push({ ...track, clips })
+  }
+
+  const tracks = snapshotTracks(keptTracks)
+
+  // A sampled instrument whose audio is missing or does not fit its region is silenced and named, as the device already
+  // does for a sample over the memory budget; the other tracks keep playing.
+  const instrumentProblems = new Map<string, string>()
+
+  for (const [trackId, entry] of Object.entries(input.renderState.fx.trackFx ?? {})) {
+    try {
+      validateInstrumentBuffers({ [trackId]: entry })
+    } catch (error) {
+      instrumentProblems.set(trackId, error instanceof Error ? error.message : "Its instrument audio does not fit its region.")
     }
   }
 
-  if (reasons.length > 0) return invalid(reasons)
+  const withoutInstrument = (entry: LiveTrackFxEntry): LiveTrackFxEntry => {
+    const { instrument: _instrument, synth: _synth, ...rest } = entry
 
-  const tracks = snapshotTracks(input.tracks)
-
-  try {
-    validateInstrumentBuffers(input.renderState.fx.trackFx)
-  } catch (error) {
-    return invalid([error instanceof Error ? error.message : "Instrument audio assets resolve inconsistently."])
+    return rest
   }
 
-  const fx = localizeInstrumentFx(cloneLiveFx(input.renderState.fx)) ?? {
-    masterFxInstances: [],
-    trackFx: {},
-  }
+  const localized = localizeInstrumentFx(cloneLiveFx({
+    ...input.renderState.fx,
+    trackFx: input.renderState.fx.trackFx && Object.fromEntries(Object.entries(input.renderState.fx.trackFx).map(
+      ([trackId, entry]) => [trackId, instrumentProblems.has(trackId) ? withoutInstrument(entry) : entry],
+    )),
+  })) ?? { masterFxInstances: [], trackFx: {} }
 
-  try {
-    addInstrumentAssets(assetsById, fx.trackFx)
-  } catch (error) {
-    return invalid([error instanceof Error ? error.message : "Instrument audio assets resolve inconsistently."])
+  const fx = {
+    ...localized,
+    trackFx: Object.fromEntries(Object.entries(localized.trackFx ?? {}).map(([trackId, entry]) => {
+      let problem = instrumentProblems.get(trackId)
+
+      if (!problem) {
+        const attempt = new Map(assetsById)
+
+        try {
+          addInstrumentAssets(attempt, { [trackId]: entry })
+
+          for (const [assetId, buffer] of attempt) assetsById.set(assetId, buffer)
+        } catch (error) {
+          problem = error instanceof Error ? error.message : "Its instrument audio resolves inconsistently."
+        }
+      }
+
+      if (!problem) return [trackId, entry]
+      unplayable.push({ id: trackId, reason: problem })
+
+      return [trackId, withoutInstrument(entry)]
+    })),
   }
 
   for (const [assetId, buffer] of assetsById) {
@@ -522,7 +582,7 @@ export const compileLivePlaybackSnapshot = (
       processorStateSequence: input.processorStateSequence,
       bpm: input.bpm,
       timeSignature: structuredClone(timeSignature),
-      transport: structuredClone(input.transport),
+      transport,
       tracks,
       assets: [...sourceMetadataById.entries()].map(([assetId, metadata]) => {
         const buffer = assetsById.get(assetId)
@@ -538,6 +598,7 @@ export const compileLivePlaybackSnapshot = (
         automationEnvelopes: structuredClone(input.renderState.automationEnvelopes),
         sidechainRoutes,
       },
+      ...(unplayable.length > 0 && { unplayable }),
     },
   }
 }

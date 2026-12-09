@@ -12,7 +12,7 @@ import { clientYToTimelineTrackY, calcNonOverlapStart, quantizeSecToGrid, calcNo
 import { trackIndexAtY, type TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
 import { createAudioImportTransaction } from '~/lib/timeline-audio-import'
-import { readAudioFileMetadata } from '~/lib/media/audio-file-metadata'
+import { audioImportExtensions, readAudioFileMetadata } from '~/lib/media/audio-file-metadata'
 import { resolveDefaultSampleReference } from '~/lib/default-sample-cache'
 import { buildTrackClipCreateHistoryEntry } from '~/lib/undo/builders'
 import { isAbortError } from '~/lib/dom-errors'
@@ -21,6 +21,7 @@ import type { Clip, Track, TrackChannelRole, TrackKind } from '@daw-browser/time
 
 import type { TimelineSelectionController } from '~/lib/timeline-selection'
 import type { UploadToR2 } from '~/lib/clip-media-types'
+import { createSerialQueue } from '~/lib/serial-queue'
 import type { ImportFileOutcome, ImportProjectBinding, ImportSummary } from '~/lib/import-summary'
 
 export type InsertSampleInput = SampleDragReference
@@ -603,7 +604,7 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
           multiple: false,
           types: [{
             description: 'Audio files',
-            accept: { 'audio/*': ['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.webm'] },
+            accept: { 'audio/*': audioImportExtensions },
           }],
         })
       } catch (error) {
@@ -631,7 +632,10 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
     getFileInput()?.click()
   }
 
-  const handleInsertSample = async (input: InsertSampleInput) => {
+  // Quick double-clicks in the assets list would each read the track before the previous clip was added and stack at the same start.
+  const runInsertSample = createSerialQueue()
+
+  const handleInsertSample = (input: InsertSampleInput) => runInsertSample(async () => {
     const sample = await resolveDefaultSampleReference(input)
 
     if (!sample) return
@@ -651,7 +655,7 @@ export function useTimelineClipImport(options: TimelineClipImportOptions): Timel
       sourceKind: sample.sourceKind,
       autoCreatedTrack: targetTrack.autoCreated ? targetTrack.track : undefined,
     })
-  }
+  })
 
   return {
     handleDrop,

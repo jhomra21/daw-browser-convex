@@ -1,4 +1,5 @@
-import { type ExportAudioFormat, formatExportFileTimestamp, getExportAudioFormatMetadata } from '@daw-browser/shared'
+import { type ExportAudioFormat, getExportAudioFormatMetadata } from '@daw-browser/shared'
+import { sanitizeStemFileName } from '~/lib/export/stem-file-names'
 import type { RuntimeTrack } from '~/lib/timeline-runtime-types'
 import type { ExportPhase, TimelineExportRequest } from '~/lib/export/export-job-types'
 
@@ -31,10 +32,10 @@ export const requireExportFormats = (formats: readonly ExportAudioFormat[]): rea
   return uniqueFormats
 }
 
-export const createMixdownFileName = (date: Date, format: ExportAudioFormat): string => {
+export const createMixdownFileName = (projectName: string | undefined, format: ExportAudioFormat): string => {
   const metadata = getExportAudioFormatMetadata(format)
 
-  return `mixdown_${formatExportFileTimestamp(date)}${metadata.fileExtension}`
+  return `${projectName?.trim() ? sanitizeStemFileName(projectName) : 'Untitled'}${metadata.fileExtension}`
 }
 
 export const createSaveTypes = (format: ExportAudioFormat): FilePickerAcceptType[] => {

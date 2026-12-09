@@ -11,6 +11,7 @@
 #include "dsp/biquad.h"
 #include "dsp/eq_band.h"
 #include "dsp/lfo.h"
+#include "dsp/numeric_safety.h"
 #include "dsp/parameter_smoother.h"
 #include "dsp/polyphase_iir_half_band.h"
 #include "dsp/granular_window.h"
@@ -626,6 +627,7 @@ struct GranularVoice {
   float amp_release_level = 0.0F;
   uint32_t note = 0;
   uint32_t amp_stage = 0;
+  float forced_release_ms = 0.0F;
   bool released = false;
   bool active = false;
 };
@@ -1329,7 +1331,7 @@ void render_sample_source_range(
   float *right_output);
 bool allocate_graph_stage_buffers(Core &core);
 void release_instrument_state(InstrumentNodeState &instrument);
-void clear_instrument_state(InstrumentNodeState &instrument);
+void sound_off_instrument_state(InstrumentNodeState &instrument);
 void advance_applied(const Core &core, InstrumentNodeState &instrument, uint32_t kind);
 bool known_instrument_parameter(uint32_t kind, uint32_t target);
 bool instrument_parameter_accepts(uint32_t kind, uint32_t target, float value);
@@ -1768,6 +1770,12 @@ inline std::uint32_t portable_instrument_event_type(const std::uint32_t type) {
   }
 #endif
   return type;
+}
+
+// A note-on with velocity 0 is a note-off (MIDI 1.0), whoever sends it.
+inline std::uint32_t portable_instrument_event_type(const daw_audio_instrument_event &event) {
+  const std::uint32_t type = portable_instrument_event_type(event.type);
+  return type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_ON && event.value == 0.0F ? DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF : type;
 }
 
 inline float waveform(uint32_t shape, float phase) {

@@ -118,14 +118,15 @@ class DelayKernel {
     this.glide = 1 - Math.exp(-1000 / (REPITCH_GLIDE_MS * rate))
     this.fadeStep = 1 / (FADE_MS * 0.001 * rate)
     this.heads = [{ target: 0, from: 0, to: 0, t: 1 }, { target: 0, from: 0, to: 0, t: 1 }]
-    this.filterState = [{ x1: 0, x2: 0, y1: 0, y2: 0 }, { x1: 0, x2: 0, y1: 0, y2: 0 }]
+    this.filterState = [{ first: 0, second: 0 }, { first: 0, second: 0 }]
     this.filterHzValue = 1000
     this.filterWidthValue = 5
     this.designedHz = 0
     this.designedWidth = 0
-    this.gain = 0
-    this.a1 = 0
-    this.a2 = 0
+    // damping (1 / Q) and the three products of the zero-delay-feedback solution, as they stand this frame, and their step per frame
+    this.bandPassCoefficients = new Float64Array(4)
+    this.slope = new Float64Array(4)
+    this.target = new Float64Array(4)
     this.filterActive = false
     this.pingPong = false
     this.smoothing = 0
@@ -138,7 +139,7 @@ class DelayKernel {
     this.lines[1].fill(0)
     this.write = 0
 
-    for (const state of this.filterState) state.x1 = state.x2 = state.y1 = state.y2 = 0
+    for (const state of this.filterState) state.first = state.second = 0
     this.filterActive = false
     this.frame = 0
     this.initialized = false
@@ -254,28 +255,47 @@ class DelayKernel {
 
   designFilter() {
     if (this.filterHzValue === this.designedHz && this.filterWidthValue === this.designedWidth) return
+    const firstDesign = this.designedHz === 0
     this.designedHz = this.filterHzValue
     this.designedWidth = this.filterWidthValue
     const omega = 2 * Math.PI * clamp(this.filterHzValue, 20, this.rate * 0.49) / this.rate
     const sine = Math.sin(omega)
-    const alpha = sine * Math.sinh(0.5 * Math.log(2) * this.filterWidthValue * omega / sine)
-    const a0 = 1 + alpha
+    const damping = 2 * Math.sinh(0.5 * Math.log(2) * this.filterWidthValue * omega / sine)
+    const g = Math.tan(0.5 * omega)
+    const first = 1 / (1 + g * (g + damping))
+    const second = g * first
+    const target = this.target
+    const now = this.bandPassCoefficients
 
-    this.gain = alpha / a0
-    this.a1 = -2 * Math.cos(omega) / a0
-    this.a2 = (1 - alpha) / a0
+    target[0] = damping
+    target[1] = first
+    target[2] = second
+    target[3] = g * second
+
+    if (firstDesign) now.set(target)
+
+    for (let index = 0; index < 4; index += 1) this.slope[index] = (target[index] - now[index]) / CONTROL_FRAMES
+  }
+
+  advanceFilter() {
+    for (let index = 0; index < 4; index += 1) this.bandPassCoefficients[index] += this.slope[index]
   }
 
   bandPass(channel, input) {
     const state = this.filterState[channel]
-    const output = this.gain * (input - state.x2) - this.a1 * state.y1 - this.a2 * state.y2
+    const coefficients = this.bandPassCoefficients
+    const damping = coefficients[0]
+    const first = coefficients[1]
+    const second = coefficients[2]
+    const third = coefficients[3]
+    const residual = input - state.second
+    const band = first * state.first + second * residual
+    const low = state.second + second * state.first + third * residual
 
-    state.x2 = state.x1
-    state.x1 = input
-    state.y2 = flushDouble(state.y1)
-    state.y1 = flushDouble(output)
+    state.first = flushDouble(2 * band - state.first)
+    state.second = flushDouble(2 * low - state.second)
 
-    return output
+    return damping * band
   }
 
   process(v, c, inputLeft, inputRight, out) {
@@ -292,9 +312,10 @@ class DelayKernel {
     this.filterWidthValue = this.filterWidth.next()
 
     if (tick) this.designFilter()
+    this.advanceFilter()
 
     if (filterAmount <= 0 && this.filterActive) {
-      for (const state of this.filterState) state.x1 = state.x2 = state.y1 = state.y2 = 0
+      for (const state of this.filterState) state.first = state.second = 0
       this.filterActive = false
     }
 

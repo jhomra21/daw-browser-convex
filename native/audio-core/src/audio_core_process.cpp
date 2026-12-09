@@ -137,7 +137,7 @@ bool bind_process_transport(Core &core, const daw_audio_core_process_block &bloc
     if (is_native_transport_release(event.type)) {
       release_instrument_state(proposed_instruments[index]);
     } else if (is_native_all_sound_off(event.type)) {
-      clear_instrument_state(proposed_instruments[index]);
+      sound_off_instrument_state(proposed_instruments[index]);
     } else if ((*core.published_graph).nodes[index].instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
       accepted = apply_instrument_event(proposed_instruments[index], (*core.published_graph).nodes[index].instrument, event);
     } else if ((*core.published_graph).nodes[index].instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {
@@ -385,6 +385,8 @@ static daw_audio_core_result process_block(
   core->rejected_instrument_event_index = UINT32_MAX;
   if (rejected_events != nullptr) std::fill_n(rejected_events, DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS, uint8_t{0});
   if (block == nullptr || block->outputs == nullptr) return DAW_AUDIO_CORE_INVALID_ARGUMENT;
+  // Subnormals cost tens of cycles each on hardware that does not flush them; the caller's mode comes back when the call returns.
+  const dsp::ScopedDenormalFlush flush;
   // Every call counts as one render epoch once it returns, whatever it rendered.
   const struct EpochGuard {
     Core &core;

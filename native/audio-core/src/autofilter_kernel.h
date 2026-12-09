@@ -285,19 +285,18 @@ class AutoFilterKernel {
     return outgoing + (incoming - outgoing) * weight;
   }
 
-  float drive_sample(Channel &channel, bool hiQuality, float x) {
+  float drive_sample(Channel &channel, float x) {
     if (drive_blend_ <= 0.0F) {
       channel.drive_adaa.reset();
       return x;
     }
     const float u = drive_gain_ * x;
-    const float shaped = (hiQuality ? channel.drive_adaa.process(u) : std::tanh(u)) / drive_gain_;
+    const float shaped = channel.drive_adaa.process(u) / drive_gain_;
     return x + drive_blend_ * (shaped - x);
   }
 
-  float clip_sample(Channel &channel, bool hiQuality, bool clip, float x) {
-    if (!clip) return x;
-    return hiQuality ? channel.clip_adaa.process(x) : std::tanh(x);
+  float clip_sample(Channel &channel, bool clip, float x) {
+    return clip ? channel.clip_adaa.process(x) : x;
   }
 
   // `locked` takes the LFO position from the song (`cycles` since song start) instead of the channel's own counter.
@@ -338,13 +337,13 @@ class AutoFilterKernel {
       const float rate2 = static_cast<float>(2.0 * sampleRate_);
       float doubled[2] = {pair.first, pair.second};
       for (float &sample : doubled) {
-        sample = filter_sample(channel, cutoff, rate2, drive_sample(channel, true, sample));
-        sample = clip_sample(channel, true, config.clip, sample * output_gain_);
+        sample = filter_sample(channel, cutoff, rate2, drive_sample(channel, sample));
+        sample = clip_sample(channel, config.clip, sample * output_gain_);
       }
       wet = channel.oversampler.down(doubled[0], doubled[1]);
     } else {
-      const float filtered = filter_sample(channel, cutoff, static_cast<float>(sampleRate_), drive_sample(channel, false, input));
-      wet = clip_sample(channel, false, config.clip, filtered * output_gain_);
+      const float filtered = filter_sample(channel, cutoff, static_cast<float>(sampleRate_), drive_sample(channel, input));
+      wet = clip_sample(channel, config.clip, filtered * output_gain_);
     }
     if (!std::isfinite(wet)) {
       channel.paths[0].stages = {};

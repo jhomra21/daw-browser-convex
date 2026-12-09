@@ -1,74 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { computeCompressorStaticCurveDb, normalizeCompressorParams } from '@daw-browser/shared'
 import { createRecorderSabRingBuffers, createRecorderSabRingConsumer } from './recording/sab-ring-buffer'
+import { evaluateAsset } from '../test-support/worklet-evaluate'
 import { compressorWorklet, gateWorklet, limiterWorklet, modulationWorklet, recorderWorklet, spectralWorklet, trackMeterWorklet, utilityWorklet } from './worklet-manifest'
 
 const publicRoot = new URL('../../../public/', import.meta.url)
-
-type WorkletMessage = {
-  type: string
-  version?: number
-  code?: string
-  generation?: number
-  sessionId?: string
-  frameCount?: number
-  channelCount?: number
-  capturedFrames?: number
-  droppedFrames?: number
-  droppedBlocks?: number
-  buffer?: ArrayBuffer
-  rms?: number
-  peak?: number
-  reason?: string
-}
-
-type WorkletProcessorOptions = {
-  processorKind?: string
-  fftSize?: number
-  overlap?: number
-}
-
-type EvaluatedProcessor = {
-  port: {
-    onmessage: ((event: { data: unknown }) => void) | null
-    messages: WorkletMessage[]
-  }
-  process: (inputs: Float32Array[][], outputs?: Float32Array[][], parameters?: Record<string, Float32Array>) => boolean
-}
-
-type ProcessorConstructor = new (options?: { processorOptions: WorkletProcessorOptions }) => EvaluatedProcessor
-
-const evaluateAsset = async (modulePath: string) => {
-  const source = await Bun.file(new URL(modulePath, publicRoot)).text()
-  const registered = new Map<string, ProcessorConstructor>()
-
-  class FakeAudioWorkletProcessor {
-    port = {
-      onmessage: null,
-      messages: Array<WorkletMessage>(),
-      postMessage: (message: WorkletMessage) => {
-        this.port.messages.push(message)
-      },
-    }
-  }
-
-  const evaluate = new Function(
-    'AudioWorkletProcessor',
-    'registerProcessor',
-    'sampleRate',
-    'currentFrame',
-    `${source}\nreturn { curveDb: typeof curveDb === 'function' ? curveDb : undefined }`,
-  )
-
-  const exports = evaluate(
-    FakeAudioWorkletProcessor,
-    (name: string, processor: ProcessorConstructor) => registered.set(name, processor),
-    48_000,
-    0,
-  )
-
-  return { registered, exports }
-}
 
 describe('checked-in worklet assets', () => {
   test('registers spectral with two inputs, fixed-latency bypass, and allocation-free process body', async () => {

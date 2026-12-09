@@ -4,8 +4,9 @@
 //
 // Signal path per channel: Color pre-EQ (a low and a high shelf) -> Drive -> warp -> Color post-EQ (the inverse shelves)
 // -> Post Clip -> Output -> dry/wet. Hi-Quality runs the warp at twice the rate between a minimum-phase polyphase IIR
-// half-band pair, with first-order antiderivative antialiasing (ADAA) on every shaped sample; without it the curve is evaluated
-// directly. The Color filters run at the base rate; Post Clip has a half-band pair of its own.
+// half-band pair, with first-order antiderivative antialiasing (ADAA) on every shaped sample; without it the same ADAA runs at the
+// base rate, which costs a half-sample of delay and a gentle high-frequency droop (cos(pi f / fs)) instead of a second rate's
+// worth of latency. The Color filters run at the base rate; Post Clip has a half-band pair of its own.
 //
 // With Hi-Quality the wet path trails the input by about three frames per half-band pair (2.6 at low frequencies, rising to
 // 14 at 20 kHz at 44.1 kHz), which a partial Dry/Wet would turn into a comb. The device declares latency_frames() and holds the dry
@@ -217,6 +218,9 @@ class SaturatorKernel {
     output_right = static_cast<float>(result[1]);
   }
 
+  // The input of the last frame delayed by latency_frames(): what a bypassed device passes, so that bypassing keeps the track in step.
+  float aligned_dry(uint32_t channel) const { return static_cast<float>(channels_[channel].aligned_dry); }
+
   // The two RBJ shelf designs of the Color curve: the pre-EQ at +gain and the post-EQ at -gain, which inverts it exactly.
   struct Shelves {
     std::array<dsp::BiquadCoefficients, 2> pre{};
@@ -268,6 +272,7 @@ class SaturatorKernel {
     std::array<double, 8> dry_history{};
     uint32_t dry_position = 0;
     std::array<LinearStage, 2> twin{};
+    double aligned_dry = 0.0;
 
     // The input from `frames` samples ago (frames < 8), after storing x.
     double delayed(double x, uint32_t frames) {
@@ -335,7 +340,7 @@ class SaturatorKernel {
 
   double clip_sample(Channel &channel, const SaturatorConfig &config, bool hi_quality, double x) const {
     const uint32_t curve = config.post_clip == 1 ? kAnalog : kClip;
-    if (!hi_quality) return shape_.value(curve, x);
+    if (!hi_quality) return channel.clip.process(shape_, curve, x, false);
     const dsp::PolyphaseIirHalfBand2x::Pair pair = channel.clip_oversampler.up(x);
     const double first = channel.clip.process(shape_, curve, pair.first, false);
     const double second = channel.clip.process(shape_, curve, pair.second, false);
@@ -357,7 +362,7 @@ class SaturatorKernel {
       const double second = channel.shaper.process(shape_, config.curve, pair.second, false);
       wet = channel.droop.process(channel.oversampler.down(first, second), kDroopCompensation);
     } else {
-      wet = shape_.value(config.curve, u);
+      wet = channel.shaper.process(shape_, config.curve, u, shape_moved);
     }
     if (shelves_active_) {
       wet = channel.post[1].process(wet, shelves_.post[1]);
@@ -370,8 +375,10 @@ class SaturatorKernel {
       wet = 0.0;
     }
     double dry_path = dry;
+    channel.aligned_dry = dry;
     if (config.hi_quality) {
       dry_path = channel.delayed(dry, latency_frames(true, config.post_clip));
+      channel.aligned_dry = dry_path;
       double twin = dry;
       for (uint32_t stage = 0; stage < (config.post_clip != 0 ? 2U : 1U); ++stage) twin = channel.twin[stage].process(twin);
       dry_path += (twin - dry_path) * std::min(1.0, wet_mix * (1.0 / kTwinFullMix));

@@ -512,7 +512,7 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
           if (is_native_transport_release(event.type)) {
             for (uint32_t link = 0; link < instrument_link_count; ++link) release_instrument_state(*instrument_links[link].state);
           } else if (is_native_all_sound_off(event.type)) {
-            for (uint32_t link = 0; link < instrument_link_count; ++link) clear_instrument_state(*instrument_links[link].state);
+            for (uint32_t link = 0; link < instrument_link_count; ++link) sound_off_instrument_state(*instrument_links[link].state);
           } else if (node.instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
             (void)apply_instrument_event(instrument_state, node.instrument, event);
           } else if (node.instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {

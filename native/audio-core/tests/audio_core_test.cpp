@@ -2407,11 +2407,19 @@ void test_portable_saturator_and_eq_characterization() {
   prepare.graph_revision = 2;
   expect(daw_audio_core_prepare_graph(core, &prepare), DAW_AUDIO_CORE_OK);
   expect(daw_audio_core_publish(core, 2), DAW_AUDIO_CORE_OK);
-  // Bypass moves to the dry signal over the shared 10 ms ramp, then is exactly dry.
+  // Bypass moves to the dry signal over the shared 10 ms ramp, then is exactly the dry signal held back by the declared latency, which
+  // keeps the track in step with its neighbours; the same input block repeats, so the block's own tail is what precedes its head.
   expect(daw_audio_core_process(core, &block), DAW_AUDIO_CORE_OK);
   assert(std::abs(saturated_left[0] - left[0]) > 0.05F);
   for (uint32_t index = 0; index < 8; ++index) expect(daw_audio_core_process(core, &block), DAW_AUDIO_CORE_OK);
-  for (uint32_t index = 0; index < left.size(); ++index) assert(std::abs(saturated_left[index] - left[index]) <= 1e-6F);
+  for (uint32_t index = 0; index < left.size(); ++index) {
+    assert(std::abs(saturated_left[index] - left[(index + left.size() - saturator.latency_frames) % left.size()]) <= 1e-6F);
+  }
+  // The EQ below replaces the bypassed saturator through a crossfade, so let that saturator hold silence rather than the tail of the block above.
+  left.fill(0.0F);
+  right.fill(0.0F);
+  expect(daw_audio_core_process(core, &block), DAW_AUDIO_CORE_OK);
+  left[0] = right[0] = 1.0F;
 
   state.fill(0);
   write_u32(state, 0, 1);
@@ -5850,11 +5858,15 @@ void test_granular_asset_seed_freeze_and_note_ownership() {
   std::array<float, 32> release_left{};
   std::array<float, 32> release_right{};
   float *release_outputs[]{release_left.data(), release_right.data()};
-  const daw_audio_core_process_block release_block{
+  daw_audio_core_process_block release_block{
     .abi_version = DAW_AUDIO_CORE_ABI_VERSION, .frame_count = 32, .channel_count = 2, .outputs = release_outputs,
     .graph_revision = 1, .transport_epoch = 1, .instrument_event_count = 1, .instrument_events = &release,
   };
   expect(daw_audio_core_process(core, &release_block), DAW_AUDIO_CORE_OK);
+  // A release of 0 ms is the 2 ms floor (96 frames at 48 kHz), so the voice, and the asset it holds, is gone four blocks later.
+  release_block.instrument_event_count = 0;
+  release_block.instrument_events = nullptr;
+  for (int block_index = 0; block_index < 3; ++block_index) expect(daw_audio_core_process(core, &release_block), DAW_AUDIO_CORE_OK);
   expect(daw_audio_core_release_asset(core, asset), DAW_AUDIO_CORE_OK);
   daw_audio_core_destroy(core);
 }

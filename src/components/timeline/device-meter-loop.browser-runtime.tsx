@@ -87,6 +87,7 @@ const main = async () => {
   const sample = () => {
     const reading = meterFills().some((fill) => scaleOf(fill) > 0)
     frames.push({ reading, playhead: playhead() })
+
     if (performance.now() - started < observeMs) requestAnimationFrame(sample)
   }
 

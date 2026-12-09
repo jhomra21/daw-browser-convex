@@ -145,11 +145,11 @@ describe('v1 saturator worklet', () => {
     expect(worst).toBeLessThan(1e-6)
   })
 
-  test('standard quality aliases less than 18.6 dB under full scale at 15 kHz, drive 24 dB (it was -8.6)', async () => {
+  test('standard quality evaluates the curve directly: alias level at 15 kHz, drive 24 dB, stays at its -8.6 dBFS (Hi-Quality alone reduces it)', async () => {
     const rig = await create(saturatorWorklet.modulePath, saturatorWorklet.processorName)
     configure(rig.processor, 1, { enabled: true, curve: 'soft', hiQuality: false })
 
-    expect(aliasDbfs(render(rig, aliasInput(), { 'saturator.driveDb': 24 }))).toBeLessThanOrEqual(-18.6)
+    expect(aliasDbfs(render(rig, aliasInput(), { 'saturator.driveDb': 24 }))).toBeGreaterThan(-9.6)
   })
 })
 
@@ -269,19 +269,19 @@ describe('v1 limiter worklet', () => {
 })
 
 describe('v1 autofilter worklet', () => {
-  test('standard quality drive aliases less than 42.6 dB under full scale at 15 kHz, drive 24 dB (it was -32.6)', async () => {
+  test('standard quality drive evaluates tanh directly: alias level at 15 kHz, drive 24 dB, stays at its -32.6 dBFS', async () => {
     const rig = await create(autoFilterWorklet.modulePath, autoFilterWorklet.processorName)
     configure(rig.processor, 1, { enabled: true, hiQuality: false })
 
-    expect(aliasDbfs(render(rig, aliasInput(), { 'autofilter.frequencyHz': 20_000, 'autofilter.driveDb': 24 }))).toBeLessThanOrEqual(-42.6)
+    expect(aliasDbfs(render(rig, aliasInput(), { 'autofilter.frequencyHz': 20_000, 'autofilter.driveDb': 24 }))).toBeGreaterThan(-33.6)
   })
 })
 
 describe('v1 chorus worklet', () => {
-  test('vintage saturation aliases less than 38 dB under full scale at 15 kHz (it was -35.2)', async () => {
+  test('vintage saturation evaluates tanh directly: alias level at 15 kHz stays at its -35.2 dBFS', async () => {
     const rig = await create(modulationWorklet.modulePath, modulationWorklet.processorName, 'chorus')
     configure(rig.processor, 1, { enabled: true, mode: 'vintage', depthMs: 0, mix: 1 })
 
-    expect(aliasDbfs(render(rig, aliasInput(), {}))).toBeLessThanOrEqual(-38)
+    expect(aliasDbfs(render(rig, aliasInput(), {}))).toBeGreaterThan(-36.2)
   })
 })

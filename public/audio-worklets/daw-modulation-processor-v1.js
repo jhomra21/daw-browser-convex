@@ -315,31 +315,6 @@ const finishFrame = (kernel, mixed, dry, bypass, out) => {
 
 const sanitized = (value) => Number.isFinite(value) ? value : 0
 
-// First-order antiderivative antialiasing of tanh, state in double: what the vintage saturation makes of loud peaks does not fold back.
-const logcosh = (x) => {
-  const a = Math.abs(x)
-
-  return a + Math.log1p(Math.exp(-2 * a)) - Math.LN2
-}
-
-class TanhAdaa {
-  constructor() { this.reset() }
-  reset() {
-    this.previousInput = 0
-    this.previousAntiderivative = 0
-  }
-  process(x) {
-    const integral = logcosh(x)
-    const step = x - this.previousInput
-    const y = Math.abs(step) < 1e-6 ? Math.tanh(0.5 * (x + this.previousInput)) : (integral - this.previousAntiderivative) / step
-
-    this.previousInput = x
-    this.previousAntiderivative = integral
-
-    return y
-  }
-}
-
 class ChorusKernel {
   constructor(rate) {
     this.rate = rate
@@ -347,7 +322,6 @@ class ChorusKernel {
     this.dryLines = [new DelayRing(Math.ceil(THROUGH_ZERO_DRY_MS * 0.001 * rate) + 8), new DelayRing(Math.ceil(THROUGH_ZERO_DRY_MS * 0.001 * rate) + 8)]
     this.pre = [new Float32Array(2), new Float32Array(2)]
     this.post = [new Float32Array(2), new Float32Array(2)]
-    this.saturators = [new TanhAdaa(), new TanhAdaa()]
     this.delay = new Smoother(false, rate)
     this.depth = new Smoother(false, rate)
     this.feedback = new Smoother(false, rate)
@@ -371,7 +345,6 @@ class ChorusKernel {
       this.dryLines[c].reset()
       this.pre[c].fill(0)
       this.post[c].fill(0)
-      this.saturators[c].reset()
     }
 
     this.finish.reset()
@@ -437,7 +410,7 @@ class ChorusKernel {
       const fed = line.readHermite(f(loop - 1))
       let written = f(input[c] + f(feedback * fed))
 
-      if (vintage) written = f(this.saturators[c].process(f(f(1.2) * this.lowpass(this.pre[c], written))) / f(1.2))
+      if (vintage) written = f(Math.tanh(f(f(1.2) * this.lowpass(this.pre[c], written))) / f(1.2))
       line.push(flushDenormal(written))
       let tap = frames >= MINIMUM_LOOP_FRAMES ? fed : line.readHermiteOrLinear(frames)
 

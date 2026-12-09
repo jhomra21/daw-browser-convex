@@ -495,7 +495,7 @@ class SaturatorKernel {
   clipSample(channel, config, x) {
     const curve = config.postClip === 1 ? ANALOG : CLIP
 
-    if (!config.hiQuality) return channel.clip.process(curve, x, false)
+    if (!config.hiQuality) return curveValue(curve, x)
     const pair = channel.clipOversampler.up(x)
     const first = channel.clip.process(curve, pair[0], false)
     const second = channel.clip.process(curve, pair[1], false)
@@ -522,7 +522,7 @@ class SaturatorKernel {
 
       wet = channel.droop.process(channel.oversampler.down(first, second), DROOP)
     } else {
-      wet = channel.curveStage.process(config.curve, u, knobsMoved)
+      wet = curveValue(config.curve, u)
     }
 
     if (this.shelvesActive) {

@@ -8,7 +8,6 @@
 // before the dry signal to after it; that fixed time is the effect's declared latency. In that mode Delay and Depth
 // are measured from the delayed dry path, so a Depth larger than Delay crosses it. Vintage runs the line like a
 // bucket-brigade device: a low-pass before and after it at the clock's Nyquist, with a soft saturation going in.
-#include "dsp/adaa.h"
 #include "dsp/fractional_delay.h"
 #include "dsp/latency.h"
 #include "dsp/lfo.h"
@@ -72,7 +71,6 @@ class ChorusKernel {
       channel.line.reset();
       channel.dry.reset();
       channel.pre = channel.post = {};
-      channel.saturator.reset();
     }
     finish_.reset();
     clock_ = {};
@@ -114,7 +112,7 @@ class ChorusKernel {
       const float loop = std::max(frames, kMinimumLoopFrames);
       const float fed = channel.line.readHermite(loop - 1.0F);
       float written = input[c] + feedback * fed;
-      if (vintage) written = saturate(channel, lowpass(channel.pre, written));
+      if (vintage) written = saturate(lowpass(channel.pre, written));
       channel.line.push(dsp::flushDenormal(written));
       float tap = frames >= kMinimumLoopFrames ? fed : channel.line.readHermiteOrLinear(frames);
       if (vintage) tap = lowpass(channel.post, tap);
@@ -151,7 +149,6 @@ class ChorusKernel {
     dsp::DelayRing<float> dry;
     Lowpass pre;
     Lowpass post;
-    dsp::Adaa1<dsp::TanhShaper> saturator;
   };
 
   void initialize(const ChorusValues &values) {
@@ -176,8 +173,7 @@ class ChorusKernel {
     return state.second;
   }
 
-  // First-order ADAA keeps what the tanh makes of the loud peaks from folding back below Nyquist.
-  static float saturate(Channel &channel, float x) { return channel.saturator.process(1.2F * x) / 1.2F; }
+  static float saturate(float x) { return std::tanh(1.2F * x) / 1.2F; }
 
   double sampleRate_ = 48000.0;
   bool initialized_ = false;

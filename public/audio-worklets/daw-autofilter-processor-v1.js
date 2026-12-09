@@ -481,7 +481,7 @@ class AutoFilterKernel {
 
     return f(outgoing + f(f(incoming - outgoing) * weight))
   }
-  driveSample(channel, x) {
+  driveSample(channel, hiQuality, x) {
     if (this.driveBlend <= 0) {
       channel.driveAdaa.reset()
 
@@ -489,12 +489,14 @@ class AutoFilterKernel {
     }
 
     const u = f(this.driveGain * x)
-    const driven = f(f(channel.driveAdaa.process(u)) / this.driveGain)
+    const driven = f(f(hiQuality ? channel.driveAdaa.process(u) : Math.tanh(u)) / this.driveGain)
 
     return f(x + f(this.driveBlend * f(driven - x)))
   }
-  clipSample(channel, clip, x) {
-    return clip ? channel.clipAdaa.process(x) : x
+  clipSample(channel, hiQuality, clip, x) {
+    if (!clip) return x
+
+    return hiQuality ? channel.clipAdaa.process(x) : Math.tanh(x)
   }
   renderChannel(index, values, config, rate, input, bypass) {
     const channel = this.channels[index]
@@ -526,14 +528,14 @@ class AutoFilterKernel {
       const doubled = [pair[0], pair[1]]
 
       for (let n = 0; n < 2; n++) {
-        const filtered = this.filterSample(channel, cutoff, rate2, this.driveSample(channel, doubled[n]))
-        doubled[n] = this.clipSample(channel, config.clip, f(filtered * this.outputGain))
+        const filtered = this.filterSample(channel, cutoff, rate2, this.driveSample(channel, true, doubled[n]))
+        doubled[n] = this.clipSample(channel, true, config.clip, f(filtered * this.outputGain))
       }
 
       wet = channel.oversampler.down(doubled[0], doubled[1])
     } else {
-      const filtered = this.filterSample(channel, cutoff, f(this.rate), this.driveSample(channel, input))
-      wet = this.clipSample(channel, config.clip, f(filtered * this.outputGain))
+      const filtered = this.filterSample(channel, cutoff, f(this.rate), this.driveSample(channel, false, input))
+      wet = this.clipSample(channel, false, config.clip, f(filtered * this.outputGain))
     }
 
     if (!Number.isFinite(wet)) {

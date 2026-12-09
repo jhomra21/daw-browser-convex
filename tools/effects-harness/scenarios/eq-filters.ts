@@ -283,12 +283,12 @@ const driveStandardFlat: Scenario = {
   run: async (h) => {
     const base = { hiQuality: false, frequencyHz: 20000, resonance: 0.0106, mix: 1 }
 
-    for (const [path, shaped] of [['Drive 6 dB', { driveDb: 6 }], ['Clip', { driveDb: 0, clip: true }]] as const) {
+    for (const [path, nonlinear] of [['Drive 6 dB', { driveDb: 6 }], ['Clip', { driveDb: 0, clip: true }]] as const) {
       const worst = []
 
       for (const frequency of [60, 200, 800, 1200, 3000, 8000, 15000]) {
         const input = sine(2 * h.rate, frequency, h.rate, dbToLinear(-40))
-        const [reference, driven] = await Promise.all([fx.autofilter({ ...base, driveDb: 0 }), fx.autofilter({ ...base, ...shaped })].map(async (spec) => (await h.render(spec, { input: [input] }, { parity: false })).output[0]))
+        const [reference, driven] = await Promise.all([fx.autofilter({ ...base, driveDb: 0 }), fx.autofilter({ ...base, ...nonlinear })].map(async (spec) => (await h.render(spec, { input: [input] }, { parity: false })).output[0]))
         worst.push(Math.abs(toneGainDb(reference, driven, frequency, h.rate, h.rate, 2 * h.rate)))
       }
 

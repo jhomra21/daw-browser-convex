@@ -63,7 +63,8 @@ constexpr double kAliasHz = 15000.0;  // 5120 bins of 16384 at 48 kHz: coherent,
 // whatever the curve (the half-band pair of Hi-Quality only separates what lies past 0.55 of the base rate), so the gates are the levels
 // the product is held to:
 //  - Hi-Quality is pinned 1 dB above what it measures on launch-fixes-2 (its 2x ADAA is not changed by the audit's fixes);
-//  - without Hi-Quality the gate is 10 dB under what it measured there (6 dB for fold), which is what first-order ADAA is worth.
+//  - without Hi-Quality the curve is evaluated directly, as in Ableton, where only Hi-Quality reduces aliasing: a flat response with no
+//    added delay is worth more than a few dB of alias, so the gate is pinned 1 dB above what it measures.
 // Each line prints the audit's -70 dBFS as well, so the distance stays in the log.
 constexpr double kAuditLimitDb = -70.0;
 
@@ -84,8 +85,8 @@ void report_alias(const char *device, const char *variant, double measured, doub
 void alias() {
   struct Curve { const char *name; double hi_quality_limit; double plain_limit; };
   const std::array<Curve, 9> curves{{
-    {"soft", -23.9, -18.6}, {"medium", -23.1, -18.5}, {"hard", -26.1, -20.1}, {"clip", -22.8, -18.5}, {"analog", -23.1, -18.5},
-    {"sine", -23.1, -18.5}, {"bass", -23.4, -18.5}, {"fold", -11.7, -10.6}, {"warp", -21.4, -23.5},
+    {"soft", -23.9, -7.6}, {"medium", -23.1, -7.5}, {"hard", -26.1, -9.1}, {"clip", -22.8, -7.5}, {"analog", -23.1, -7.5},
+    {"sine", -23.1, -7.5}, {"bass", -23.4, -7.5}, {"fold", -11.7, -3.6}, {"warp", -21.4, -12.5},
   }};
   for (const bool hi_quality : {true, false}) {
     for (uint32_t curve = 0; curve < curves.size(); ++curve) {
@@ -116,7 +117,7 @@ void alias() {
       float left = 0.0F, right = 0.0F;
       kernel.process(values, config, transport, 0.0F, x, x, left, right);
       return left;
-    }), hi_quality ? -53.8 : -42.6);
+    }), hi_quality ? -53.8 : -31.6);
   }
   ChorusKernel kernel;
   kernel.prepare(kRate);
@@ -128,7 +129,7 @@ void alias() {
     float left = 0.0F, right = 0.0F;
     kernel.process(values, config, 0.0F, x, x, left, right);
     return left;
-  }), -55.7);
+  }), -44.7);
 }
 
 // ---- transfer curves ------------------------------------------------------------------------------------------------------------

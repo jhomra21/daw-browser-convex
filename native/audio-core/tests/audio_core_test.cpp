@@ -2407,11 +2407,19 @@ void test_portable_saturator_and_eq_characterization() {
   prepare.graph_revision = 2;
   expect(daw_audio_core_prepare_graph(core, &prepare), DAW_AUDIO_CORE_OK);
   expect(daw_audio_core_publish(core, 2), DAW_AUDIO_CORE_OK);
-  // Bypass moves to the dry signal over the shared 10 ms ramp, then is exactly dry.
+  // Bypass moves to the dry signal over the shared 10 ms ramp, then is exactly the dry signal held back by the declared latency, which
+  // keeps the track in step with its neighbours; the same input block repeats, so the block's own tail is what precedes its head.
   expect(daw_audio_core_process(core, &block), DAW_AUDIO_CORE_OK);
   assert(std::abs(saturated_left[0] - left[0]) > 0.05F);
   for (uint32_t index = 0; index < 8; ++index) expect(daw_audio_core_process(core, &block), DAW_AUDIO_CORE_OK);
-  for (uint32_t index = 0; index < left.size(); ++index) assert(std::abs(saturated_left[index] - left[index]) <= 1e-6F);
+  for (uint32_t index = 0; index < left.size(); ++index) {
+    assert(std::abs(saturated_left[index] - left[(index + left.size() - saturator.latency_frames) % left.size()]) <= 1e-6F);
+  }
+  // The EQ below replaces the bypassed saturator through a crossfade, so let that saturator hold silence rather than the tail of the block above.
+  left.fill(0.0F);
+  right.fill(0.0F);
+  expect(daw_audio_core_process(core, &block), DAW_AUDIO_CORE_OK);
+  left[0] = right[0] = 1.0F;
 
   state.fill(0);
   write_u32(state, 0, 1);

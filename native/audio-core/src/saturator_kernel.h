@@ -217,6 +217,9 @@ class SaturatorKernel {
     output_right = static_cast<float>(result[1]);
   }
 
+  // The input of the last frame delayed by latency_frames(): what a bypassed device passes, so that bypassing keeps the track in step.
+  float aligned_dry(uint32_t channel) const { return static_cast<float>(channels_[channel].aligned_dry); }
+
   // The two RBJ shelf designs of the Color curve: the pre-EQ at +gain and the post-EQ at -gain, which inverts it exactly.
   struct Shelves {
     std::array<dsp::BiquadCoefficients, 2> pre{};
@@ -268,6 +271,7 @@ class SaturatorKernel {
     std::array<double, 8> dry_history{};
     uint32_t dry_position = 0;
     std::array<LinearStage, 2> twin{};
+    double aligned_dry = 0.0;
 
     // The input from `frames` samples ago (frames < 8), after storing x.
     double delayed(double x, uint32_t frames) {
@@ -370,8 +374,10 @@ class SaturatorKernel {
       wet = 0.0;
     }
     double dry_path = dry;
+    channel.aligned_dry = dry;
     if (config.hi_quality) {
       dry_path = channel.delayed(dry, latency_frames(true, config.post_clip));
+      channel.aligned_dry = dry_path;
       double twin = dry;
       for (uint32_t stage = 0; stage < (config.post_clip != 0 ? 2U : 1U); ++stage) twin = channel.twin[stage].process(twin);
       dry_path += (twin - dry_path) * std::min(1.0, wet_mix * (1.0 / kTwinFullMix));

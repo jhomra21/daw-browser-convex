@@ -393,10 +393,6 @@ class LimiterKernel {
 
     return finite
   }
-
-  gainReduction() {
-    return Math.min(this.channels[0].gain, this.channels[1].gain)
-  }
 }
 
 class DawLimiterProcessor extends AudioWorkletProcessor {
@@ -415,9 +411,6 @@ class DawLimiterProcessor extends AudioWorkletProcessor {
     this.kernel = new LimiterKernel(sampleRate)
     this.out = new Float64Array(2)
     this.values = { gainDb: 0, ceilingDbtp: -1, releaseMs: 100, link: 1 }
-    this.meterFrames = 0
-    this.minimumGain = 1
-    this.metering = false
     this.faults = 0
     this.port.onmessage = (event) => this.onMessage(event.data)
     this.port.postMessage({ type: 'ready', version: 1 })
@@ -428,15 +421,8 @@ class DawLimiterProcessor extends AudioWorkletProcessor {
 
     if (message.type === 'dispose') return this.port.close()
 
-    if (message.type === 'metering' && (message.enabled === true || message.enabled === false)) {
-      this.metering = message.enabled
-
-      return
-    }
-
     if (message.type === 'reset') {
       this.kernel.reset()
-      this.meterFrames = 0; this.minimumGain = 1
 
       return
     }
@@ -467,7 +453,6 @@ class DawLimiterProcessor extends AudioWorkletProcessor {
     const inR = input[1] || inL
     const at = (name, frame) => parameterValues[name][parameterValues[name].length === 1 ? 0 : frame]
     const values = this.values
-    let blockMinimumGain = 1
 
     for (let frame = 0; frame < outL.length; frame++) {
       let left = inL ? inL[frame] : 0
@@ -487,16 +472,6 @@ class DawLimiterProcessor extends AudioWorkletProcessor {
       outL[frame] = this.out[0]
 
       if (outR) outR[frame] = this.out[1]
-      blockMinimumGain = Math.min(blockMinimumGain, this.enabled ? this.kernel.gainReduction() : 1)
-    }
-
-    this.meterFrames += outL.length
-    this.minimumGain = Math.min(this.minimumGain, blockMinimumGain)
-
-    if (this.metering && this.meterFrames >= 2048) {
-      this.meterFrames %= 2048
-      this.port.postMessage({ type: 'meter', version: 1, gainReductionDb: -20 * Math.log10(Math.max(this.minimumGain, 1e-12)) })
-      this.minimumGain = 1
     }
 
     return true

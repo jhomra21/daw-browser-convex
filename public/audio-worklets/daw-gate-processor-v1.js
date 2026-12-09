@@ -14,7 +14,6 @@ const UNSET = f(1e30)
 const TWO_PI = f(2 * Math.PI)
 const FLOAT_FLOOR = 1e-19
 const DOUBLE_FLOOR = 1e-154
-const METER_FRAMES = 2048
 
 const names = [
   ['gate.thresholdDb', -40, -80, 0], ['gate.ratio', 4, 1, 20], ['gate.attackMs', 1, 0.1, 100],
@@ -142,7 +141,6 @@ class GateKernel {
 
     this.filterEnabled = true
   }
-  gainReductionDb() { return Math.min(this.gainDb[0], this.gainDb[1]) }
   filter(channel, input) {
     const c = this.filterCoefficients
     const y = c.b0 * input + this.filterS1[channel]
@@ -307,9 +305,6 @@ class DawGateProcessor extends AudioWorkletProcessor {
     this.values = {}
     this.config = { lookaheadMs: 0, expander: false, rms: false, flip: false, externalKey: false }
     this.frame = [0, 0]
-    this.meterFrames = 0
-    this.meterGainReductionDb = 0
-    this.metering = false
     this.faults = 0
     this.port.onmessage = (event) => this.onMessage(event.data)
     this.port.postMessage({ type: 'ready', version: 1 })
@@ -319,14 +314,8 @@ class DawGateProcessor extends AudioWorkletProcessor {
 
     if (message.type === 'dispose') return this.port.close()
 
-    if (message.type === 'metering' && (message.enabled === true || message.enabled === false)) { this.metering = message.enabled
-
-      return }
-
     if (message.type === 'reset') {
       this.kernel.reset()
-      this.meterFrames = 0
-      this.meterGainReductionDb = 0
 
       return
     }
@@ -391,16 +380,6 @@ class DawGateProcessor extends AudioWorkletProcessor {
       outL[i] = frame[0]
 
       if (outR) outR[i] = frame[1]
-
-      if (this.metering) this.meterGainReductionDb = Math.max(this.meterGainReductionDb, -kernel.gainReductionDb())
-    }
-
-    if (this.metering) this.meterFrames += outL.length
-
-    if (this.metering && this.meterFrames >= METER_FRAMES) {
-      this.meterFrames %= METER_FRAMES
-      this.port.postMessage({ type: 'meter', version: 1, gainReductionDb: this.meterGainReductionDb })
-      this.meterGainReductionDb = 0
     }
 
     return true

@@ -37,7 +37,6 @@ type GateState = {
 
 type WorkletMessage =
   | { type: 'configure'; version: number; revision: number; state: UtilityState | GateState }
-  | { type: 'metering'; version: number; enabled: boolean }
   | { type: 'reset'; version: number }
 
 type PortMessage =
@@ -272,10 +271,9 @@ describe('gate static worklet numerical characterization', () => {
     expect(Math.abs((await render(1, { 'gate.sidechain.mix': 0 })).at(-1) ?? 1)).toBeLessThan(1e-5)
   })
 
-  test('meter cadence is bounded, non-finite input faults, reset is deterministic, and stereo stays isolated', async () => {
+  test('non-finite input faults, reset is deterministic, and stereo stays isolated', async () => {
     const processor = await loadProcessor(gateWorklet.modulePath, gateWorklet.processorName, 48_000)
     configure(processor, gateState())
-    message(processor, { type: 'metering', version: 1, enabled: true })
     const left = new Float32Array(2_048)
     left[0] = Number.NaN
     left.fill(1, 1)
@@ -286,7 +284,6 @@ describe('gate static worklet numerical characterization', () => {
     expect(output[0][0]).toBe(0)
     expect(output[0][1]).toBeCloseTo(1, 6)
     expect(output[1][2]).toBeCloseTo(0.5, 6)
-    expect(processor.port.messages.filter((entry) => entry.type === 'meter')).toHaveLength(1)
     expect(processor.port.messages).toContainEqual({ type: 'fault', version: 1, code: 'nonfinite-input' })
     message(processor, { type: 'reset', version: 1 })
     const resetOutput = [new Float32Array(128), new Float32Array(128)]

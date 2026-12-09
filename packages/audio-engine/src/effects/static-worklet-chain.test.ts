@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { createDefaultSpectralParams, type JsonValue } from '@daw-browser/shared'
-import { applyStaticWorkletNodeParams, disconnectStaticWorkletNodeChain, type StaticWorkletNodeChain } from './static-worklet-chain'
+import { applyStaticWorkletNodeParams, type StaticWorkletNodeChain } from './static-worklet-chain'
 
 type TestMessage = { type: 'reconfigure' | 'configure'; [key: string]: JsonValue | undefined }
 
@@ -25,7 +25,6 @@ const testChain = (kind: 'spectral' | 'gate' = 'spectral') => {
     node,
     fault: null,
     revision: 0,
-    gateMeterListeners: new Set(),
   } satisfies StaticWorkletNodeChain
 
   return { chain, messages, portCloseCount: () => portCloseCount, disconnectCount: () => disconnectCount }
@@ -71,21 +70,4 @@ test('reconfigures spectral topology only when FFT size or overlap changes', () 
     'reconfigure',
     'configure',
   ])
-})
-
-test('closes a retired gate even when a meter-reset listener throws', () => {
-  const { chain, portCloseCount, disconnectCount } = testChain('gate')
-  let fail = true
-  chain.gateMeterListeners.add(() => {
-    if (!fail) return
-    fail = false
-    throw new Error('Meter reset failed.')
-  })
-
-  expect(() => disconnectStaticWorkletNodeChain(chain)).toThrow('Meter reset failed.')
-  disconnectStaticWorkletNodeChain(chain)
-  disconnectStaticWorkletNodeChain(chain)
-
-  expect(portCloseCount()).toBe(1)
-  expect(disconnectCount()).toBe(1)
 })

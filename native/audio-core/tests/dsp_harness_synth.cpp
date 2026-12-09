@@ -60,8 +60,8 @@ void velocity_zero() {
   }
 }
 
-// An envelope time of 0 must still be a ramp. 2 ms is the shortest that keeps a 110 Hz tone's release within 1.25x of its own slope
-// (1 ms gives 1.5x there); the decay is measured from a slow attack, whose own ramp would otherwise be in the window.
+// An envelope time of 0 must still be a ramp. 2 ms keeps a 110 Hz tone's release within 1.25x of its own slope
+// (measured 0.94x; 1 ms gives 1.56x there); the decay is measured from a slow attack, whose own ramp would otherwise be in the window.
 void envelope_floor() {
   for (const uint32_t note : {45U, 69U}) {
     const double hz = 440.0 * std::pow(2.0, (static_cast<double>(note) - 69.0) / 12.0);

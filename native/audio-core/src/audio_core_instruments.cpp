@@ -22,13 +22,23 @@ void release_instrument_state(InstrumentNodeState &instrument) {
   instrument.mod_wheel = 0.0F;
 }
 
-void clear_instrument_state(InstrumentNodeState &instrument) {
+// All Sound Off: every note stops and its controllers reset, but the sound goes out over a few milliseconds, not in one sample (a step
+// in the output is a click). Synth voices fade in the slots of stolen voices; sampled and granular voices take the forced release a choke does.
+void sound_off_instrument_state(InstrumentNodeState &instrument) {
+  for (InstrumentVoice &voice : instrument.voices) {
+    if (voice.active) fade_out_voice(instrument.dying_voices, voice);
+  }
   instrument.voices = {};
-  instrument.dying_voices = {};
-  instrument.sample_voices = {};
-  instrument.dying_sample_voices = {};
-  instrument.grains = {};
-  instrument.granular_voices = {};
+  for (SampleVoice &voice : instrument.sample_voices) {
+    if (!voice.active) continue;
+    voice.released = true;
+    voice.forced_release_ms = kSampleTerminationFadeMilliseconds;
+  }
+  for (GranularVoice &voice : instrument.granular_voices) {
+    if (!voice.active) continue;
+    voice.released = true;
+    voice.forced_release_ms = kSampleTerminationFadeMilliseconds;
+  }
   instrument.granular_next_note_age = 1;
   instrument.granular_frozen_position = -1.0F;
   instrument.granular_random_state = instrument.granular.seed == 0 ? 1 : instrument.granular.seed;
@@ -499,7 +509,7 @@ bool apply_instrument_event(
   const daw_audio_instrument_state_descriptor &descriptor,
   const daw_audio_instrument_event &event) {
   const uint32_t capacity = descriptor.voice_capacity;
-  const std::uint32_t type = portable_instrument_event_type(event.type);
+  const std::uint32_t type = portable_instrument_event_type(event);
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER) {
     return instrument_declares_target(descriptor, event.note)
       && set_instrument_parameter(instrument, descriptor.kind, event.note, event.value);

@@ -5858,11 +5858,15 @@ void test_granular_asset_seed_freeze_and_note_ownership() {
   std::array<float, 32> release_left{};
   std::array<float, 32> release_right{};
   float *release_outputs[]{release_left.data(), release_right.data()};
-  const daw_audio_core_process_block release_block{
+  daw_audio_core_process_block release_block{
     .abi_version = DAW_AUDIO_CORE_ABI_VERSION, .frame_count = 32, .channel_count = 2, .outputs = release_outputs,
     .graph_revision = 1, .transport_epoch = 1, .instrument_event_count = 1, .instrument_events = &release,
   };
   expect(daw_audio_core_process(core, &release_block), DAW_AUDIO_CORE_OK);
+  // A release of 0 ms is the 2 ms floor (96 frames at 48 kHz), so the voice, and the asset it holds, is gone four blocks later.
+  release_block.instrument_event_count = 0;
+  release_block.instrument_events = nullptr;
+  for (int block_index = 0; block_index < 3; ++block_index) expect(daw_audio_core_process(core, &release_block), DAW_AUDIO_CORE_OK);
   expect(daw_audio_core_release_asset(core, asset), DAW_AUDIO_CORE_OK);
   daw_audio_core_destroy(core);
 }

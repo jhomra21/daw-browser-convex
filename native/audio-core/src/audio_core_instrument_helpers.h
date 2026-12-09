@@ -4,7 +4,8 @@
 
 namespace daw::audio_core_internal {
 
-// A stage takes its knob time. Attack is at least 1 ms; decay and release are at least one frame.
+// A stage takes its knob time. Attack is at least 1 ms; decay and release at least kMinimumStageMilliseconds, because a stage
+// of one frame is a step in the output (a click).
 struct EnvelopeFrames {
   float attack;
   float decay;
@@ -12,6 +13,7 @@ struct EnvelopeFrames {
   float sustain_follow;
 };
 
+constexpr float kMinimumStageMilliseconds = 2.0F;
 constexpr float kSustainFollowSeconds = 0.002F;
 constexpr uint32_t kFilterControlInterval = 16;
 constexpr float kFlatFilterCutoffHz = 18000.0F;
@@ -21,7 +23,8 @@ constexpr float kSampleEndFadeFrames = 64.0F;
 inline EnvelopeFrames envelope_frames(float attack_ms, float decay_ms, float release_ms, uint32_t sample_rate_hz) {
   const float rate = static_cast<float>(sample_rate_hz);
   const auto frames = [rate](float ms) { return std::fmax(1.0F, ms * rate / 1000.0F); };
-  return {frames(std::fmax(1.0F, attack_ms)), frames(decay_ms), frames(release_ms),
+  return {frames(std::fmax(1.0F, attack_ms)), frames(std::fmax(kMinimumStageMilliseconds, decay_ms)),
+    frames(std::fmax(kMinimumStageMilliseconds, release_ms)),
     1.0F / frames(kSustainFollowSeconds * 1000.0F)};
 }
 

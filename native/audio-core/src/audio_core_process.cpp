@@ -137,7 +137,7 @@ bool bind_process_transport(Core &core, const daw_audio_core_process_block &bloc
     if (is_native_transport_release(event.type)) {
       release_instrument_state(proposed_instruments[index]);
     } else if (is_native_all_sound_off(event.type)) {
-      clear_instrument_state(proposed_instruments[index]);
+      sound_off_instrument_state(proposed_instruments[index]);
     } else if ((*core.published_graph).nodes[index].instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_SYNTH) {
       accepted = apply_instrument_event(proposed_instruments[index], (*core.published_graph).nodes[index].instrument, event);
     } else if ((*core.published_graph).nodes[index].instrument.kind == DAW_AUDIO_INSTRUMENT_KIND_GRANULAR) {

@@ -1,0 +1,1168 @@
+{
+ "name": "launch-fixes-2",
+ "sequence": 217,
+ "createdAt": "2026-12-09T16:41:41.671Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "native/audio-core/include/daw/audio_core.h",
+   "from": "de7114d35373c5f53701b6da211eecf7de46c0ed3202bd3d38d54a99b7678b03",
+   "to": "af245cc71df7e8edd13d9bbe040ed21cbd5a1de38d90b42bbed7788bda047532"
+  },
+  {
+   "file": "native/audio-core/src/audio_core.cpp",
+   "from": "b5b01c55142bae810988fc06179cf5e5bb09ef152f3d53bd6e5748c97e1bdf4e",
+   "to": "59a1bef1740cefe9781d351e8e18cc8f0a780bd35c245a28659c3421d7385022"
+  },
+  {
+   "file": "native/audio-core/tests/audio_core_test.cpp",
+   "from": "cd9a78178d6c0fd8f27be874accdfb7461bf10e8dcbb9a787a99cf026e4451a0",
+   "to": "ee103e55c31a10da84fa343a70de1d731feca9b829d9f9df78cde3409a887ea0"
+  },
+  {
+   "file": "native/audio-host-macos/tests/audio_host_test.cpp",
+   "from": "e1b2ce13a09f7477892e091b2c99a378eed73fa5a1ab0556686005f3e55ae4de",
+   "to": "cf77e0e7d7291a6098513d1bee110024df8f5ad57ba41856ea26fbbb3ffd8842"
+  },
+  {
+   "file": "packages/audio-engine/src/native-host-wire.test.ts",
+   "from": "fb65a3af9980532c19fa1a1b960a59b7fd3eab08c5dc9617d4b92bb580466d09",
+   "to": "e0a0d098cd9b0fc4511371f7056ad3aa129beff2a6f2a3a076936f6a92926b74"
+  },
+  {
+   "file": "packages/audio-engine/src/native-host-wire.ts",
+   "from": "b134463929a93f1626cc29e40ccd2527a7c6816b2df7544caed9c9de24fb66ad",
+   "to": "6ee37dd8ffdea9c9e90d6e86f5914bae6b35c7063ecc56df3b28d2c158e216d4"
+  },
+  {
+   "file": "packages/audio-engine/src/portable-wasm-host.test.ts",
+   "from": "4c6a11eb45fd290e67a2b3aa46e9eb3488b25f38066af086abe23d8cc68930e6",
+   "to": "eac23a09c86e87342d998ec5001bde11c2c60edaf25b3d9ae2c4c145b568130c"
+  },
+  {
+   "file": "packages/audio-engine/src/portable-wasm-protocol.ts",
+   "from": "2f9a06f0124ea9db65cf7bf9cb3cd1135d523f4195cd17962567264d0436b8c3",
+   "to": "7e35fde35d12020628b1c4acfe4e1f73b6bc64a6177008b6bf5b38c1087be98e"
+  },
+  {
+   "file": "public/audio-core/daw-audio-core.manifest.json",
+   "from": "adc2ae021d993d649e50bfbd2b1c8745190bdc576a6cecec7fb525134a511e21",
+   "to": "4112afcbd4b29d64c244d555bd56c8723a0baee84a1aceee4ce883a5e2fb24b5"
+  },
+  {
+   "file": "public/audio-core/daw-audio-core.wasm",
+   "from": "a285f7a7ec90652d4d2c93f08a1fbcc137e785adf214297ef229346bcab02fe5",
+   "to": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60"
+  },
+  {
+   "file": "public/audio-worklets/daw-portable-audio-core-host-v2.js",
+   "from": "fbfdea4bd9642d34cc920c079812f39969ad92c447b26e0c3ec9067e0185a49e",
+   "to": "e5c63b630e8a5deb39b683aee11e73f9fa49ea7b50d8c6194c25b06e9537e90f"
+  },
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "b86ed8de537ceb3a78964265ffcfc5c8ea49dd53a285bb77fc698ff866fa78d2",
+   "to": "baf89d37e006116e7d31f14b0dcd82e300ad4f7ee11ada8ae9be34c029b33845"
+  },
+  {
+   "file": "src/components/timeline/create-effects-panel-audio-effects-state.ts",
+   "from": "e135859dbf208ad31c5a2ec3b6c61be47812793f8333131f7dbfb42adaf37ece",
+   "to": "a92b52d8ce28684a53e86e1877017109fb36b42b4ab474c33f3fec1eb6ceeac0"
+  },
+  {
+   "file": "src/components/timeline/create-effects-panel-controller.ts",
+   "from": "34ff61488a21b6390e1d5ebe8f275148f3faae05d0ba9b3831d462e63f0ec5ab",
+   "to": "8f469ac0ca7d3656340b00a22e8cb556e6c8109a7237f5ad0126ed8bf1ed7538"
+  },
+  {
+   "file": "src/hooks/useTimelinePlayback.test.ts",
+   "from": "b40234643421ad770689bd40ebe479b6c8c55734abccff0e0ffeef8a97f4c95d",
+   "to": "6f92085f20df93165d180f552fc6a14b252a5f465cd14c3890659684001b61a1"
+  },
+  {
+   "file": "src/hooks/useTimelinePlayback.ts",
+   "from": "fa930e7a6c98ee6ab372d9b99e8354e9392ac0536928d5dc6a8060b524505714",
+   "to": "dd10623b0829307f43daff602cbdf75d33a1f493341b426aea8b637a9e8415f8"
+  },
+  {
+   "file": "src/lib/desktop/native-host-connection-loss.ts",
+   "from": "86f2ec8e05d566ec461b5a7b945e52462f1e4215e86ef752878d41c2735acccd",
+   "to": "8df90c24809d62b3205ede120ca8a56aed240d0e7cf7eabe7f747e18f2d7e99a"
+  },
+  {
+   "file": "src/lib/desktop/native-live-midi.ts",
+   "from": "7d49792b15c217e8846f6fe7b8287b115243a003ca184a50e429c46c1a599235",
+   "to": "6ad6b174ee8405bb501500c91057f2445c11c4d7c2b9b119e5ca4ec2c050047e"
+  },
+  {
+   "file": "src/lib/desktop/native-observation.ts",
+   "from": "f49cfee96e0ab07e79e72eac43b1669dbb14a421b45eb0a142a3f53b9d235819",
+   "to": "d23cb8e09e689c3f6b634ba890679538ad7c75574869fb855e68dbe023022d32"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-controller.test.ts",
+   "from": "76c154299e08c2d5419f9e05ea153f404c6187f3b2c198791902609344a48702",
+   "to": "f12d11ed436340fec5ff350852d832c7db7a135fb151d24ced2732edf12d53e1"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-controller.ts",
+   "from": "5d844d4db58c1a7f062f721de27c4e04abea21ba43c485086e2b73a2dab22524",
+   "to": "0326005d9ca4e077f70be755019c434a22547fa00f641bdeed8d143d003a4e1c"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-lifecycle.browser.test.ts",
+   "from": "aff5e382921482627095d4b01441a044fec4168a2303c2590a2403cbc77edfe8",
+   "to": "1a681f0b2f3e524133bb9921336906c9be4f6adc217ca54c15731d922ef7d9ff"
+  },
+  {
+   "file": "src/lib/desktop/native-schedule-coordinator.ts",
+   "from": "5afe4d8495d3bf2c5a7f032bfc6af2c153d87bbc8476d54b180a2f77b0db9ce9",
+   "to": "6dc1a33a1662e5188510f09c8381dddf3a5d33e845fbedab81937165b076f7bf"
+  },
+  {
+   "file": "src/lib/live-playback-snapshot.ts",
+   "from": "579f4dbc9e4bd8320497c9d825ca04a68fa77c68fc60a83a8a806f74d12c24e9",
+   "to": "fd4b083404d43a5e293adee6e545f6c8b6c5592bfcebe447cf189fb2121adf9b"
+  },
+  {
+   "file": "src/lib/portable-browser-playback-controller.test.ts",
+   "from": "bef21f20efb5f0bcf6b731785fe6a6e55972ff266ec48d32311d2991255b0563",
+   "to": "ced0da95bd2cecde9938f3a2387f480f1ca01a8c0eab464e292803c2e9e92a25"
+  },
+  {
+   "file": "tools/acceptance/ae-08-processor-state-fuzz-fixture.ts",
+   "from": "61223c091f7dd8093d711116d29989b2ca75cead4ec3489cbfa751b6e92520b4",
+   "to": "2dee3c8143437dc715e298420231d012c501a4991837db32807ecdbdcd0414ad"
+  },
+  {
+   "file": "tools/acceptance/ae-08-processor-state-fuzz-host.ts",
+   "from": "13e168d8424d5167a9b4b00d272b15826ad1a33417478ff3d28dab6c8c7f7f56",
+   "to": "1ae12466f83be196dbe58784688fa5983bd725ffbbc44a984920bb937a7573a8"
+  },
+  {
+   "file": "tools/acceptance/ae-08-processor-state-fuzz.ts",
+   "from": "a0217cc00514cc97c3c528aec199dbef1bb9c12d52956e65d0140f0f9e6e93d6",
+   "to": "10d25c261019b7d108aec3aad9736fbc1acdc8f388994b41914c0b4522b2b0a6"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "campaigns",
+    "name=trace-controller-b",
+    "judge",
+    "logSha256"
+   ],
+   "old": "eff779776f2997facfc7f4baa1fde2f510b59e9a69e22167618cd99907d3bd8c",
+   "new": "580b0dd40db7102ee85310145885392191a35120a8cf54896d358353fa358147"
+  },
+  {
+   "path": [
+    "campaigns",
+    "name=trace-controller-b",
+    "judge",
+    "summarySha256"
+   ],
+   "old": "490038b862f7022ca87818af9bd5ef3bc22b95bb17357fef1fd82883d6b81cf7",
+   "new": "8718c7f6b05cccfe678239e835fdf2c9619d459cb0796ea759db51bde8c04ee6"
+  },
+  {
+   "path": [
+    "campaigns",
+    "name=trace-controller-a",
+    "judge",
+    "logSha256"
+   ],
+   "old": "eff779776f2997facfc7f4baa1fde2f510b59e9a69e22167618cd99907d3bd8c",
+   "new": "580b0dd40db7102ee85310145885392191a35120a8cf54896d358353fa358147"
+  },
+  {
+   "path": [
+    "campaigns",
+    "name=trace-controller-a",
+    "judge",
+    "summarySha256"
+   ],
+   "old": "490038b862f7022ca87818af9bd5ef3bc22b95bb17357fef1fd82883d6b81cf7",
+   "new": "8718c7f6b05cccfe678239e835fdf2c9619d459cb0796ea759db51bde8c04ee6"
+  },
+  {
+   "path": [
+    "campaigns",
+    "name=trace-hook-a",
+    "judge",
+    "logSha256"
+   ],
+   "old": "385409c30c9bbb8fb84cff22c96ad386f7809f1b0fe3457892caddcd4ebf23e8",
+   "new": "2794d7465d7511c8f56c1d72cfae49c2b58834d91368d1f40e1a2a1d60c91bd1"
+  },
+  {
+   "path": [
+    "campaigns",
+    "name=trace-hook-b",
+    "judge",
+    "logSha256"
+   ],
+   "old": "385409c30c9bbb8fb84cff22c96ad386f7809f1b0fe3457892caddcd4ebf23e8",
+   "new": "2794d7465d7511c8f56c1d72cfae49c2b58834d91368d1f40e1a2a1d60c91bd1"
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-i6-desktop",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 465,
+   "new": 469
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 840,
+   "new": 846
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 739,
+   "new": 744
+  },
+  {
+   "path": [
+    "traces",
+    "controller",
+    "treeSha256"
+   ],
+   "old": "516d81c47fc32fc2e20a5478b47f4c0398506d4d00e702ce13c255b787bdc817",
+   "new": "8eb913e6156858898ca2800be6b1cb768977c52e937ecbe8ba42f443ee183d6c"
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-controller",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 773,
+   "new": 778
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-controller",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 739,
+   "new": 744
+  },
+  {
+   "path": [
+    "traces",
+    "hook",
+    "treeSha256"
+   ],
+   "old": "ebfa89b46fc18ded24d81cc176b9b17fb39fdf710608f7ee43f012c668664d73",
+   "new": "ae9514503eac7630abeae2c9d7572118f7f2fac0f1892b19558a0e022607097a"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 738,
+   "new": 743
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-coordinator",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 124,
+   "new": 125
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:471:mutant:playback",
+    "expect",
+    "fails",
+    "#19"
+   ],
+   "old": "after a refresh fault the playhead shows where playback stopped and the next Play starts there",
+   "new": "a ruler locate while a take saves after a refresh fault does not hang the Pause"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 842,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:469:mutant:playback",
+    "expect",
+    "fails",
+    "#19"
+   ],
+   "old": "after a refresh fault the playhead shows where playback stopped and the next Play starts there",
+   "new": "a ruler locate while a take saves after a refresh fault does not hang the Pause"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 841,
+   "new": 847
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 557,
+   "new": 581
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:playback",
+    "expect",
+    "fails",
+    "#3"
+   ],
+   "old": "a refresh that fits after the old window has ended faults instead of installing late",
+   "new": "a refresh that fits after the old window has ended refreshes again instead of installing late or faulting"
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-portable",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:490:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 168,
+   "new": 180
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:499:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 195,
+   "new": 207
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:474:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 212,
+   "new": 224
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:491:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 213,
+   "new": 225
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:476:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 206,
+   "new": 218
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:489:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 212,
+   "new": 224
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:498:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 208,
+   "new": 220
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:458:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 211,
+   "new": 223
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:488:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 208,
+   "new": 220
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:473:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 192,
+   "new": 204
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:control:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 214,
+   "new": 226
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=ledger:472:mutant:portable",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 199,
+   "new": 211
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "value"
+   ],
+   "old": "f9bf85116de9ec8277f5a7b0e4bdfa45000d37d3bdd0893fe23e3ac71a1e0aa4",
+   "new": "33a9a266db09302270c588c9755a2fdb958ca5640d3ca5a97b9acca9ade72e31"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.wasm"
+   ],
+   "old": "a285f7a7ec90652d4d2c93f08a1fbcc137e785adf214297ef229346bcab02fe5",
+   "new": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm"
+   ],
+   "old": "a285f7a7ec90652d4d2c93f08a1fbcc137e785adf214297ef229346bcab02fe5",
+   "new": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.manifest.json"
+   ],
+   "old": "adc2ae021d993d649e50bfbd2b1c8745190bdc576a6cecec7fb525134a511e21",
+   "new": "4112afcbd4b29d64c244d555bd56c8723a0baee84a1aceee4ce883a5e2fb24b5"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-test-native",
+    "judge",
+    "total"
+   ],
+   "old": 197,
+   "new": 208
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-portable-wasm",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 120,
+   "new": 124
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-export-snapshot.test.ts",
+    "pass"
+   ],
+   "old": 13,
+   "new": 15
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-clip-projector.test.ts",
+    "pass"
+   ],
+   "old": 15,
+   "new": 26
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/metering-runtime.test.ts",
+    "pass"
+   ],
+   "old": 7,
+   "new": 8
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-session-compiler.test.ts",
+    "pass"
+   ],
+   "old": 27,
+   "new": 31
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-host.test.ts",
+    "pass"
+   ],
+   "old": 95,
+   "new": 99
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/live-native-projection.test.ts",
+    "pass"
+   ],
+   "old": 25,
+   "new": 27
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-stretch-paging.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 3,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/native-stretch-preparation.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 2,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-export-snapshot.test.ts",
+    "pass"
+   ],
+   "old": 13,
+   "new": 15
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-clip-projector.test.ts",
+    "pass"
+   ],
+   "old": 15,
+   "new": 26
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/metering-runtime.test.ts",
+    "pass"
+   ],
+   "old": 7,
+   "new": 8
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-session-compiler.test.ts",
+    "pass"
+   ],
+   "old": 27,
+   "new": 31
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-wasm-host.test.ts",
+    "pass"
+   ],
+   "old": 95,
+   "new": 99
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/live-native-projection.test.ts",
+    "pass"
+   ],
+   "old": 25,
+   "new": 27
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/portable-stretch-paging.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 3,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/native-stretch-preparation.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 2,
+    "skip": 0,
+    "fail": 0
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [
+   "src/hooks/useTimelinePlayback.test.ts::after a refresh fault the playhead shows where playback stopped and the next Play starts there"
+  ],
+  "nowPassingRuling": "acceptance-reports/ae-08-phase-5-2026-10-18/PARENT-RULING-P8-BLESS-BLOCKERS.md",
+  "allowedRenamedWitness": [
+   "src/hooks/useTimelinePlayback.test.ts::a refresh that fits after the old window has ended faults instead of installing late=>a refresh that fits after the old window has ended refreshes again instead of installing late or faulting"
+  ],
+  "renamedWitnessRuling": "tools/certification/test-debt.md#expectation-changes",
+  "allowedRemovals": null,
+  "scope": "--full --jobs 4 --allow-now-passing src/hooks/useTimelinePlayback.test.ts::after a refresh fault the playhead shows where playback stopped and the next Play starts there --allow-renamed-witness src/hooks/useTimelinePlayback.test.ts::a refresh that fits after the old window has ended faults instead of installing late=>a refresh that fits after the old window has ended refreshes again instead of installing late or faulting",
+  "provenance": {
+   "scope": [
+    "--full",
+    "--jobs",
+    "4",
+    "--allow-now-passing",
+    "src/hooks/useTimelinePlayback.test.ts::after a refresh fault the playhead shows where playback stopped and the next Play starts there",
+    "--allow-renamed-witness",
+    "src/hooks/useTimelinePlayback.test.ts::a refresh that fits after the old window has ended faults instead of installing late=>a refresh that fits after the old window has ended refreshes again instead of installing late or faulting"
+   ],
+   "head": "7e94315f66d0f14d4da507e7b1b8c555640eef4f",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "2e3c4f8ed5806fd3cffeca5365bf5666944dd2c5acb02ada8778b8f98a311563",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "2e3c4f8ed5806fd3cffeca5365bf5666944dd2c5acb02ada8778b8f98a311563",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/bless-launch-fixes-2-2026-12-09T15-58-34.045Z/live",
+   "resultSha256": "98346341bc81569458da482025dcc83d96d05ec2a28cf7b5d42ca4a888184033",
+   "seconds": 2587.4318275,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

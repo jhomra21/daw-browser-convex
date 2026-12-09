@@ -695,8 +695,7 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
 
   const deviceSignal = createDeviceSignal({
     source: () => props.deviceTap,
-    // The master chain is not measured by the core's device tap.
-    trackId: () => props.isOpen && props.selectedFXTarget !== "master" ? props.selectedFXTarget : undefined,
+    trackId: () => props.isOpen ? props.selectedFXTarget : undefined,
   });
 
   const [externalProcessors, setExternalProcessors] = createSignal<ExternalProcessor[]>([]);

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createDeviceTapHub, decodeDeviceTapBlock, type DeviceTapBlock } from './device-tap'
 import { deviceTapBlockBytes } from './portable-wasm-protocol'
-import { nativeGraphNodeId } from './native-host-wire'
+import { nativeGraphNodeId, nativeMasterNodeId } from './native-host-wire'
 
 // The core's block written field by field in either byte order: node 5 with two stages, 3 voices, notes 0 and 61, one playhead.
 const encode = (littleEndian: boolean, nodeId = 5n) => {
@@ -82,6 +82,17 @@ test('the tap follows the newest subscriber, and a replaced track hears null', (
   expect(selected.at(-1)).toBe(nativeGraphNodeId('a'))
   stopFirst()
   expect(selected.at(-1)).toBeNull()
+})
+
+test('the master chain is the master node of the graph, not a node named "master"', () => {
+  const selected: (bigint | null)[] = []
+  const hub = createDeviceTapHub((nodeId) => selected.push(nodeId))
+  const heard: unknown[] = []
+  hub.subscribeChain('master', (levels) => heard.push(levels))
+  hub.push({ ...blockOf('a'), nodeId: nativeMasterNodeId, chain: { stages: [] } })
+
+  expect(selected).toEqual([nativeMasterNodeId])
+  expect(heard).toEqual([{ stages: [] }])
 })
 
 test('two subscribers of one track share the selection', () => {

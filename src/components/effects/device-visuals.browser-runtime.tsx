@@ -33,11 +33,12 @@ const sampleRate = 48_000
 const padNote = 36
 const beats = 16
 
-type Scene = 'chain' | 'synth' | 'drums' | 'sampler' | 'many'
+type Scene = 'chain' | 'synth' | 'drums' | 'sampler' | 'many' | 'master'
 
 // The track each scene shows the devices of: the Synth scene is the chain track's instrument.
-const trackOf: Record<Scene, string> = { chain: 'chain', synth: 'chain', drums: 'drums', sampler: 'sampler', many: 'many' }
+const trackOf: Record<Scene, string> = { chain: 'chain', synth: 'chain', drums: 'drums', sampler: 'sampler', many: 'many', master: 'master' }
 const manyDevices = Array.from({ length: 16 }, (_, index) => `many-limiter-${index}`)
+const masterDevices = ['master-limiter-0', 'master-limiter-1']
 
 const notes = (trackId: string, pitch: number) => Array.from({ length: beats }, (_, beat) => ({ id: `${trackId}-n${beat}`, beat, length: 0.5, pitch, velocity: 1 }))
 
@@ -58,6 +59,8 @@ const chainEffects: AudioEffectRuntimeInstance[] = [
 ]
 
 const manyEffects: AudioEffectRuntimeInstance[] = manyDevices.map((id) => ({ id, kind: 'limiter', params: { version: 1, state: createDefaultLimiterParams() } }))
+
+const masterEffects: AudioEffectRuntimeInstance[] = masterDevices.map((id) => ({ id, kind: 'limiter', params: { version: 1, state: createDefaultLimiterParams() } }))
 
 const toneBuffer = (context: AudioContext, seconds: number) => {
   const buffer = context.createBuffer(2, sampleRate * seconds, sampleRate)
@@ -101,7 +104,7 @@ const run = async () => {
   const compileSnapshot = async (transport: LivePlaybackTransport) => compileLivePlaybackSnapshot({
     revision: 1, bpm: 120, transport, tracks,
     renderState: {
-      fx: { masterVolume: 1, masterFxInstances: [], trackFx: {
+      fx: { masterVolume: 1, masterFxInstances: masterEffects, trackFx: {
         chain: { instances: chainEffects, instrument: { kind: 'synth', instanceId: 'synth-1', params: createDefaultSynthParams() } },
         many: { instances: manyEffects, instrument: { kind: 'synth', instanceId: 'synth-2', params: createDefaultSynthParams() } },
         drums: {
@@ -241,6 +244,17 @@ const run = async () => {
                   />
                 </div>
               </Match>
+              <Match when={scene() === 'master'}>
+                <div id="master" class="flex h-24 items-stretch gap-3">
+                  <ChainMeter device={{ builtin: masterDevices[0] ?? '' }} edge="input" />
+                  <For each={masterDevices}>{(id) => (
+                    <>
+                      <div class="flex w-8 items-center justify-center border border-border text-2xs">{id.slice(-1)}</div>
+                      <ChainMeter device={{ builtin: id }} edge="output" />
+                    </>
+                  )}</For>
+                </div>
+              </Match>
               <Match when={scene() === 'many'}>
                 <div id="many" class="flex h-24 items-stretch gap-3">
                   <ChainMeter device={{ builtin: manyDevices[0] ?? '' }} edge="input" />
@@ -270,7 +284,7 @@ const run = async () => {
 
   const query = (selector: string) => [...sceneHost.querySelectorAll(selector)]
   const levelOf = (meter: Element) => Math.max(...[...meter.querySelectorAll('[data-meter-fill]')].map((fill) => scaleOf(fill, 'Y')))
-  const meters = () => query('#chain [data-device-meter], #many [data-device-meter]').map(levelOf)
+  const meters = () => query('#chain [data-device-meter], #many [data-device-meter], #master [data-device-meter]').map(levelOf)
   const recordedLevels = () => query('#recorded [data-device-meter]').map(levelOf)
   const reductions = () => Object.fromEntries(query('[data-gain-reduction-fill]').map((fill) => [fill.getAttribute('data-gain-reduction-fill') ?? '', scaleOf(fill, 'X')]))
   const padFlash = (note: number) => opacityOf(sceneHost.querySelector(`[data-pad-flash="${note}"]`))
@@ -286,7 +300,7 @@ const run = async () => {
 
   const show = async (next: Scene) => {
     setScene(next)
-    await until(`the ${next} scene`, () => sceneHost.querySelector(`#${next === 'many' ? 'many' : next === 'chain' ? 'chain' : `${next}-device`}`) !== null)
+    await until(`the ${next} scene`, () => sceneHost.querySelector(`#${next === 'many' || next === 'master' || next === 'chain' ? next : `${next}-device`}`) !== null)
   }
 
   // 1. The synth chain playing: a compressor, a limiter and a gate that closes.
@@ -358,6 +372,23 @@ const run = async () => {
   results['many: sixteen devices have seventeen meters and every one moves'] = meters().length === 17 && meters().every((level) => level > 0.05)
   results['switch: the new track is measured with the same two subscriptions'] = counts.active === 2
   data.many = { meters: meters().length, subscriptions: counts.active }
+
+  // 6b. The master chain is measured through the same subscription, and the measurement follows the selection between master and track.
+  await show('master')
+  await until('three moving meters on the master chain', () => meters().length === 3 && meters().every((level) => level > 0.05))
+  results['master: two master devices have three meters and every one moves'] = meters().length === 3 && meters().every((level) => level > 0.05)
+  results['master: the master is measured with the same two subscriptions'] = counts.active === 2
+  data.master = { meters: meters(), subscriptions: counts.active }
+
+  await show('many')
+  await until('the track chain after the master', () => meters().length === 17 && meters().every((level) => level > 0.05))
+  results['master to track: the measurement moves to the track'] = meters().length === 17 && counts.active === 2
+
+  await show('master')
+  await until('the master chain again', () => meters().length === 3 && meters().every((level) => level > 0.05))
+  results['track to master: the measurement returns to the master'] = meters().length === 3 && counts.active === 2
+
+  await show('many')
 
   // 7. Closing the panel releases the tap and the meters let go.
   setOpen(false)

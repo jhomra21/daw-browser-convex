@@ -1,4 +1,4 @@
-import { nativeGraphNodeId } from './native-host-wire'
+import { nativeGraphNodeId, nativeMasterNodeId } from './native-host-wire'
 import { deviceTapBlockBytes } from './portable-wasm-protocol'
 
 // What the audio core measures of the one track the UI is watching: the level into and out of every device of its chain,
@@ -126,7 +126,8 @@ export const createDeviceTapHub = (selectNode: (nodeId: bigint | null) => void) 
   }
 
   const subscribe = (trackId: string, deliver: Subscriber['deliver']) => {
-    const subscriber = { trackId, nodeId: nativeGraphNodeId(trackId), deliver }
+    // The effects target "master" is the graph's master node, which the graph names by its route target.
+    const subscriber = { trackId, nodeId: trackId === 'master' ? nativeMasterNodeId : nativeGraphNodeId(trackId), deliver }
     subscribers.push(subscriber)
     reconcile()
 

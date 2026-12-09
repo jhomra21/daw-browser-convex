@@ -37,7 +37,7 @@ test("the host protocol constants keep their wire values", () => {
     patchStatus: host.nativeAudioHostProcessorPatchStatusBytes,
   }).toEqual({
     magic: 0x44415748,
-    version: 34,
+    version: 35,
     artifactId: "daw-audio-host-macos/v10",
     capabilities: 0x3ff,
     frameHeader: 16,

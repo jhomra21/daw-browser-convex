@@ -9,7 +9,7 @@ import {
 } from "@daw-browser/plugin-host-protocol"
 import { z } from "zod"
 
-export const nativeAudioHostProtocolVersion = 34
+export const nativeAudioHostProtocolVersion = 35
 export const nativeRecordingSpoolImportVersion = 1
 
 export type NativeRecordingSpoolImportVersion = typeof nativeRecordingSpoolImportVersion
@@ -210,6 +210,8 @@ export const nativeAudioHostControlTypes = {
   deviceInventory: 63,
   cpuLoadQuery: 64,
   cpuLoad: 65,
+  deviceTapSelection: 66,
+  deviceTapFrame: 67,
 } as const
 
 export const nativeAudioHostCpuLoadPayloadBytes = 24

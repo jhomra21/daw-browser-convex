@@ -277,6 +277,37 @@ bool WriteSpectrumFrame(const daw::audio_host_macos::SpectrumFrame& frame) {
   return WriteFrame(daw::audio_host_macos::ControlType::kSpectrumFrame, payload);
 }
 
+// The core's tap block field by field, big-endian like the rest of the frame, at the offsets its TypeScript decoder reads.
+bool WriteDeviceTapFrame(const daw::audio_host_macos::DeviceTapFrame& frame) {
+  const auto& block = frame.block;
+  if (block.node_id == 0 || block.stage_count > DAW_AUDIO_CORE_DEVICE_TAP_MAX_STAGES
+    || block.playhead_count > DAW_AUDIO_CORE_DEVICE_TAP_MAX_PLAYHEADS) return false;
+  std::vector<std::uint8_t> payload;
+  payload.reserve(16 + sizeof(block));
+  WriteU32(payload, frame.graph_revision);
+  WriteU32(payload, frame.transport_epoch);
+  WriteU64(payload, frame.sequence);
+  WriteU64(payload, block.node_id);
+  WriteU32(payload, block.frame_count);
+  WriteU32(payload, block.stage_count);
+  for (const auto& stage : block.stages) {
+    WriteU64(payload, stage.instance_id);
+    WriteU32(payload, stage.stage_index);
+    WriteU32(payload, stage.kind);
+    for (const auto value : stage.input_mean_square) WriteFloat(payload, value);
+    for (const auto value : stage.output_mean_square) WriteFloat(payload, value);
+    for (const auto value : stage.input_peak) WriteFloat(payload, value);
+    for (const auto value : stage.output_peak) WriteFloat(payload, value);
+    WriteFloat(payload, stage.gain_reduction_db);
+    WriteU32(payload, 0);
+  }
+  WriteU32(payload, block.active_voices);
+  for (const auto word : block.note_on_bits) WriteU32(payload, word);
+  WriteU32(payload, block.playhead_count);
+  for (const auto value : block.playheads) WriteFloat(payload, value);
+  return WriteFrame(daw::audio_host_macos::ControlType::kDeviceTapFrame, payload);
+}
+
 void WriteFloat(std::vector<std::uint8_t>& payload, const float value) {
   std::uint32_t bits = 0;
   std::memcpy(&bits, &value, sizeof(bits));
@@ -705,11 +736,13 @@ int main() {
   std::atomic<bool> notification_thread_running = false;
   std::atomic<bool> meter_thread_running = false;
   std::atomic<bool> spectrum_thread_running = false;
+  std::atomic<bool> device_tap_thread_running = false;
   std::atomic<bool> schedule_thread_running = false;
   std::thread recording_thread;
   std::thread notification_thread;
   std::thread meter_thread;
   std::thread spectrum_thread;
+  std::thread device_tap_thread;
   std::thread schedule_thread;
   struct RecordingThreadGuard {
     std::atomic<bool>& running;
@@ -751,6 +784,16 @@ int main() {
       if (thread.joinable()) thread.join();
     }
   } spectrum_thread_guard{spectrum_thread_running, spectrum_thread, host};
+  struct DeviceTapThreadGuard {
+    std::atomic<bool>& running;
+    std::thread& thread;
+    std::unique_ptr<daw::audio_host_macos::AudioHost>& host;
+    ~DeviceTapThreadGuard() {
+      running.store(false, std::memory_order_release);
+      host->WakeDeviceTapWait();
+      if (thread.joinable()) thread.join();
+    }
+  } device_tap_thread_guard{device_tap_thread_running, device_tap_thread, host};
   struct ScheduleThreadGuard {
     std::atomic<bool>& running;
     std::thread& thread;
@@ -811,6 +854,24 @@ int main() {
       spectrum_thread_running.store(false, std::memory_order_release);
     });
   };
+  auto stop_device_tap_thread = [&] {
+    device_tap_thread_running.store(false, std::memory_order_release);
+    host->WakeDeviceTapWait();
+    if (device_tap_thread.joinable()) device_tap_thread.join();
+  };
+  auto start_device_tap_thread = [&] {
+    stop_device_tap_thread();
+    device_tap_thread_running.store(true, std::memory_order_release);
+    auto* device_tap_host = host.get();
+    device_tap_thread = std::thread([&device_tap_thread_running, device_tap_host] {
+      while (device_tap_thread_running.load(std::memory_order_acquire)) {
+        if (!device_tap_host->WaitForDeviceTapFrame(&device_tap_thread_running)) break;
+        const auto frame = device_tap_host->DrainDeviceTapFrame();
+        if (frame && !WriteDeviceTapFrame(*frame)) break;
+      }
+      device_tap_thread_running.store(false, std::memory_order_release);
+    });
+  };
   auto start_meter_thread = [&] {
     stop_meter_thread();
     meter_thread_running.store(true, std::memory_order_release);
@@ -853,6 +914,7 @@ int main() {
   start_notification_thread();
   start_meter_thread();
   start_spectrum_thread();
+  start_device_tap_thread();
   start_schedule_thread();
   for (;;) {
     if (host) host->ProcessNativeVstControl();
@@ -933,12 +995,14 @@ int main() {
       stop_notification_thread();
       stop_meter_thread();
       stop_spectrum_thread();
+      stop_device_tap_thread();
       stop_schedule_thread();
       host.swap(staged_host);
       staged_host.reset();
       start_notification_thread();
       start_meter_thread();
       start_spectrum_thread();
+      start_device_tap_thread();
       start_schedule_thread();
       if (!WriteAck(request->type, daw::audio_host_macos::ControlAckStatus::kAccepted)) return EXIT_FAILURE;
       continue;
@@ -1054,6 +1118,9 @@ int main() {
           && active_session->SetSpectrumNode(ReadU64(payload.data()), {
             .block_size = ReadU32(payload.data() + 8),
             .channel = static_cast<daw::audio_host_macos::SpectrumChannel>(ReadU32(payload.data() + 12))});
+        break;
+      case daw::audio_host_macos::ControlType::kDeviceTapSelection:
+        accepted = active_session && payload.size() == 8 && active_session->SetDeviceTapNode(ReadU64(payload.data()));
         break;
       case daw::audio_host_macos::ControlType::kVstParameterEvents:
         accepted = control_session && control_session->QueueNativeVstParameterEvents(payload);

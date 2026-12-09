@@ -29,6 +29,10 @@ inline constexpr std::uint32_t kMaximumNativeVstSlots = 8;
 
 inline constexpr std::size_t kMaximumMeterQueueEntries = 1024;
 inline constexpr std::size_t kMaximumSpectrumQueueEntries = 8;
+// A tap block is about a kilobyte; a reader that falls this far behind loses visual frames, never audio.
+inline constexpr std::size_t kMaximumDeviceTapQueueEntries = 16;
+// The frames one device tap message folds: about 33 ms at 48 kHz.
+inline constexpr std::uint64_t kMinimumDeviceTapFrames = 1600;
 // The default analysis block, and the most frames one observed render block may carry.
 inline constexpr std::uint32_t kSpectrumFftSize = 2048;
 inline constexpr std::uint32_t kMaximumSpectrumFftSize = 16384;

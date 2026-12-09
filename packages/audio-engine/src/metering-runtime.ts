@@ -125,6 +125,9 @@ export function createMeteringRuntime(options: {
     for (const listener of listeners) listener(levels)
   }
 
+  // Justified requestAnimationFrame: worklet meter messages arrive faster than the display repaints, and listeners draw. One frame
+  // callback is armed per batch (never re-armed from inside itself), so levels reach listeners at most once per display frame and
+  // nothing runs while no meter message is pending. close() cancels a pending frame.
   const scheduleFlush = () => {
     if (flushHandle !== null) return
     flushHandle = requestAnimationFrame(() => {

@@ -39,6 +39,9 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: false,
     },
     resolve: {
+      // Forge's renderer defaults set this to true, which keeps workspace packages under node_modules/ where the
+      // dependency optimizer parses their TypeScript sources as JavaScript.
+      preserveSymlinks: false,
       alias: {
         "virtual:pwa-register": path.resolve(import.meta.dirname, "no-pwa.ts"),
         "~": path.resolve(import.meta.dirname, "../../src"),

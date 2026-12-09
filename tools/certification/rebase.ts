@@ -224,7 +224,7 @@ for (const entry of liveObserved) {
 
   // A renamed witness is read against its paired control's log: the new name must pass there, on the real code.
   const renaming = renamedNames.some(({ from }) => recorded.includes(leafName(from)))
-    ? renamedWitnessOf(old, logOf(live, entry.job), role, pairedControl === undefined ? "" : logOf(live, pairedControl), renamedNames) : []
+    ? renamedWitnessOf(old, logOf(live, entry.job), role, pairedControl === undefined ? "" : logOf(live, `arm:${pairedControl}`), renamedNames) : []
 
   for (const rename of renaming) renamedUsed.add(rename.from)
 

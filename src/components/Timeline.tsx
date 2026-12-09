@@ -2618,6 +2618,10 @@ const Timeline: Component<TimelineProps> = (props) => {
 
   syncExternalDevices = () => onMixedReorderCommitted(undefined);
 
+  // One object for the life of the timeline: panelsProps is evaluated again at every playhead update, and the device panel
+  // resubscribes whenever it is handed a different source.
+  const deviceTap = { subscribeChain: subscribeDeviceChainLevels, subscribeActivity: subscribeInstrumentActivity };
+
   const panelsProps = () => ({
     exportQueue,
     exportService,
@@ -2667,7 +2671,7 @@ const Timeline: Component<TimelineProps> = (props) => {
         });
       },
       spectrumProvider: subscribeSpectrum,
-      deviceTap: { subscribeChain: subscribeDeviceChainLevels, subscribeActivity: subscribeInstrumentActivity },
+      deviceTap,
       canWriteTrackRouting: canWriteTrack,
       grantClipWrite,
       onSelectClip: jumpToClip,

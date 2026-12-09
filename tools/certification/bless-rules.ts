@@ -147,6 +147,34 @@ export const nowPassingOf = (old: JsonValue | undefined, log: string, names: Now
   return names.flatMap(({ file, test }) => recorded.includes(leafName(test)) && (passed.get(file) ?? []).some((identity) => named(identity, test)) && !(failed.get(file) ?? []).some((identity) => named(identity, test)) ? [leafName(test)] : [])
 }
 
+// A renamed witness (`--allow-renamed-witness <file>::<old test name>=><new test name>`, owner ruling 2026-12-09, test-debt.md "Expectation
+// changes"): a recorded failing witness of a mutant arm whose test was renamed in place. It is admitted for one observation only when the old
+// name is recorded failing, the file's live log holds the old name neither passing nor failing, the new name fails there and is not already
+// recorded, and the paired control's log passes the new name (the real code). `weakened` then reads the recorded name as the new one.
+type RenamedWitness = { file: string, from: string, to: string }
+
+type RenamedTest = { from: string, to: string }
+
+export const parseRenamedWitness = (spec: string): RenamedWitness | undefined => {
+  const match = /^([^:]+)::(.+?)=>(.+)$/.exec(spec)
+  const to = match?.[3] ?? ""
+
+  return match && !to.includes("=>") ? { file: match[1] ?? "", from: match[2] ?? "", to } : undefined
+}
+
+const inFile = (tests: Map<string, string[]>, file: string, test: string) => (tests.get(file) ?? []).some((identity) => named(identity, test))
+
+// The leaf names the rename moves for this observation; empty when any condition fails.
+export const renamedWitnessOf = (old: JsonValue | undefined, log: string, role: string | undefined, controlLog: string, names: RenamedWitness[]): RenamedTest[] => {
+  const recorded = strings(record.safeParse(old).data?.fails)
+  const passed = passedTests(log)
+  const failed = failedTestsByFile(log)
+  const controlPassed = passedTests(controlLog)
+
+  return role !== "mutant" ? [] : names.flatMap(({ file, from, to }) => recorded.includes(leafName(from)) && !inFile(passed, file, from) && !inFile(failed, file, from)
+    && inFile(failed, file, to) && !recorded.includes(leafName(to)) && inFile(controlPassed, file, to) ? [{ from: leafName(from), to: leafName(to) }] : [])
+}
+
 const withinRemoval = (removal: Removal) => Object.values(removal.claimed).reduce((total, count) => total + count, 0)
 
 // B2: a test or defect count may not fall, a skip may not appear, and no verdict field (exit, failing set, status) may move.
@@ -167,12 +195,13 @@ const lostWitnesses = (was: JsonValue | undefined, now: JsonValue | undefined, w
   return [...(sum(after) < sum(before) && !ruled ? [`${what}: tests were removed (${sum(before)} -> ${sum(after)})`] : []), ...(after.skip > before.skip ? [`${what}: tests were skipped`] : [])]
 }
 
-export const weakened = (at: string[], old: JsonValue | undefined, next: JsonValue, role: string | undefined, removal?: Removal, passing: string[] = []) => {
+export const weakened = (at: string[], old: JsonValue | undefined, next: JsonValue, role: string | undefined, removal?: Removal, passing: string[] = [], renamed: RenamedTest[] = []) => {
   const was = record.safeParse(old).data ?? {}
   const now = record.safeParse(next).data ?? {}
   const problems: string[] = []
-  // The recorded failing set less the named tests that now pass; what remains is held to the rules below as the recorded set.
-  const wasFails = passing.length === 0 ? was.fails : strings(was.fails).filter((test) => !passing.includes(test))
+  // The recorded failing set less the named tests that now pass, each renamed witness read as its new name; what remains is held to the
+  // rules below as the recorded set.
+  const wasFails = passing.length === 0 && renamed.length === 0 ? was.fails : strings(was.fails).filter((test) => !passing.includes(test)).map((test) => renamed.find((rename) => rename.from === test)?.to ?? test)
   const remaining = strings(now.fails)
   // An admitted pass lets a control's or gate's exit 1 -> 0 only with nothing left failing; a mutant's exit may not move, so one left
   // with nothing failing and its exit moved is no longer killed.
@@ -421,6 +450,7 @@ if (import.meta.main) {
     ["B2 renamed witness: a spec splits at its file, old name and new name", JSON.stringify(parseRenamedWitness("f.test.ts::suite > a=>suite > b")) === JSON.stringify({ file: "f.test.ts", from: "suite > a", to: "suite > b" })],
     ["B2 renamed witness: a malformed spec is refused", parseRenamedWitness("f.test.ts") === undefined && parseRenamedWitness("::a=>b") === undefined && parseRenamedWitness("f.test.ts::=>b") === undefined && parseRenamedWitness("f.test.ts::a=>") === undefined && parseRenamedWitness("f.test.ts::a") === undefined && parseRenamedWitness("f.test.ts::a=>b=>c") === undefined],
   ]
+
   // `--allow-unexercised`: a seed that stops exercising a named invariant, while the campaign-wide count of seeds exercising it holds.
   const lost = { ...seed, exercised: ["I1"] }
   const hold = { named: ["I2"], fallen: [] }

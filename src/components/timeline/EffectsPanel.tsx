@@ -3,12 +3,7 @@ import { FrozenDeviceLock } from "./FrozenDeviceLock";
 import { emptyDevicesMessage } from "./empty-devices-message";
 import { type Component, Show, Match, Switch, For, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import type { ExternalProcessor } from "@daw-browser/external-plugins";
-import { automationEnvelopeValueRange, granularAutomationKey, instrumentAutomationKey, isLocalId, type AudioEffectInstance, type AutomationEnvelope, type SpectrumSettings, type SynthParams, type TrackInstrumentParams } from "@daw-browser/shared";
-import Arpeggiator from "~/components/effects/Arpeggiator";
-import Synth from "~/components/effects/Synth";
-import DrumRack from "~/components/effects/DrumRack";
-import Sampler from "~/components/effects/Sampler";
-import Granular from "~/components/effects/Granular";
+import { automationEnvelopeValueRange, isLocalId, type AudioEffectInstance, type AutomationEnvelope, type SpectrumSettings, type TrackInstrumentParams } from "@daw-browser/shared";
 import type { AudioEngine, EngineDisposition, SpectrumFrame } from "@daw-browser/audio-engine/audio-engine";
 import type { OptimisticGrantWrite } from "~/lib/optimistic-grant-scope";
 import type { createDrumRackBufferSync } from "~/lib/drum-rack-buffer-sync";
@@ -40,8 +35,10 @@ import type { MixedEffectOrderItem } from "~/lib/mixed-effect-order";
 import { createEffectsPanelDeviceCollapse, deviceCollapseIdentity } from "~/components/timeline/create-effects-panel-device-collapse";
 import { isDeviceInteractiveTarget } from "~/components/timeline/device-interaction";
 import { settleReportedAction } from "~/components/timeline/reported-action-outcome";
-import { ParameterGestureProvider } from "~/components/effects/effect-parameter-interaction";
 import { EffectsPanelAudioEffectCard, createAudioEffectContextMenuControls, createAudioEffectContextMenuItems } from "~/components/timeline/EffectsPanelAudioEffectCard";
+import { EffectsPanelInstrumentSection } from "~/components/timeline/EffectsPanelInstrumentSection";
+import { ChainMeter } from "~/components/effects/device-meters";
+import { createDeviceSignal, DeviceSignalContext, type DeviceRef as ChainDeviceRef, type DeviceTapSource } from "~/components/effects/device-signal";
 
 type EffectsPanelProps = {
   acceptance?: PlaybackAcceptanceObserver;
@@ -58,6 +55,8 @@ type EffectsPanelProps = {
     onOpen: () => void;
   };
   audioEngine: AudioEngine;
+  // What the core measures of the track on show: the meters between devices and the activity of the instrument.
+  deviceTap?: DeviceTapSource;
   projectId?: string;
   userId?: string;
   canWriteTrackRouting?: (trackId: Track["id"]) => boolean;
@@ -131,210 +130,6 @@ const EffectsPanelClosedFooter: Component<{
   </TimelineContextMenu>
 );
 
-type EffectsPanelInstrumentSectionProps = {
-  instrument: {
-    state: EffectsPanelInstrumentDevice;
-    canWrite: boolean;
-  };
-  audioEngine: AudioEngine;
-  targetId: string;
-  projectId?: string;
-  onPreviewNote: (trackId: string, pitch: number, velocity?: number, durSec?: number) => void;
-  synthAutomationRangesByParameterId?: ReadonlyMap<string, { min: number; max: number }>;
-  synthAutomationParameterIds?: ReadonlyMap<string, string>;
-  synthAutomationDisplayParams?: SynthParams;
-  // The active instrument as automation or a controller holds it, for the Sampler and Granular knobs.
-  instrumentDisplay?: TrackInstrumentParams;
-  onSelectInstrumentAutomationParameter?: (parameterId: string) => void;
-  onManualSynthAutomationOverride?: (parameterId: string) => void;
-  deviceCollapse: ReturnType<typeof createEffectsPanelDeviceCollapse>;
-  onDeleteInstrument: () => void;
-};
-
-const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProps> = (props) => (
-  <div
-    class="flex h-full shrink-0 items-stretch gap-3"
-  >
-    <Show when={props.instrument.state.arp.params()}>
-      {(params) => (
-        <EffectsPanelDeviceBoundary
-          identity={deviceCollapseIdentity.arp(props.targetId)}
-          canWrite={props.instrument.canWrite}
-          collapse={props.deviceCollapse}
-          menuItems={() => [
-            { kind: "label", label: "Arpeggiator" },
-            {
-              kind: "item",
-              label: params().enabled ? "Disable device" : "Enable device",
-              disabled: !props.instrument.canWrite,
-              onSelect: () => props.instrument.state.arp.toggle(!params().enabled),
-            },
-            {
-              kind: "item",
-              label: "Reset device",
-              disabled: !props.instrument.canWrite,
-              onSelect: props.instrument.state.arp.reset,
-            },
-          ]}
-        >
-          <ParameterGestureProvider owner={props.instrument.state.arp.gestureOwner}>
-            <Arpeggiator
-              params={params()}
-              onChange={(updates) => {
-                if (!props.instrument.canWrite) return;
-                props.instrument.state.arp.change(updates);
-              }}
-              onToggleEnabled={(enabled) => {
-                if (!props.instrument.canWrite) return;
-                props.instrument.state.arp.toggle(enabled);
-              }}
-              onReset={() => {
-                if (!props.instrument.canWrite) return;
-                props.instrument.state.arp.reset();
-              }}
-              disabled={!props.instrument.canWrite}
-            />
-          </ParameterGestureProvider>
-        </EffectsPanelDeviceBoundary>
-      )}
-    </Show>
-
-    <Show when={props.instrument.state.drumRack.params()}>
-      {(params) => (
-        <EffectsPanelDeviceBoundary
-          identity={deviceCollapseIdentity.instrument(props.instrument.state.activeInstrument()?.instanceId ?? "drum-rack")}
-          canWrite={props.instrument.canWrite}
-          collapse={props.deviceCollapse}
-          onDelete={props.onDeleteInstrument}
-          menuItems={() => [
-            { kind: "label", label: "Drum Rack" },
-            { kind: "item", label: "Reset device", disabled: !props.instrument.canWrite, onSelect: props.instrument.state.drumRack.reset },
-          ]}
-        >
-          <ParameterGestureProvider owner={props.instrument.state.gestureOwner}>
-            <DrumRack
-              params={params()}
-              targetId={props.targetId}
-              projectId={props.projectId}
-              onPreviewNote={props.onPreviewNote}
-              canWrite={props.instrument.canWrite}
-              onAssignSampleToPad={props.instrument.state.drumRack.assignSampleToPad}
-              buffers={() => props.instrument.state.drumRack.buffers(props.targetId, params())}
-              subscribeBuffers={props.instrument.state.drumRack.subscribeBuffers}
-              nativeStatus={props.instrument.state.drumRack.nativeStatus()}
-              error={props.instrument.state.drumRack.error()}
-              onRetry={props.instrument.state.drumRack.retry}
-              onReset={props.instrument.state.drumRack.reset}
-              onUpdatePad={props.instrument.state.drumRack.updatePad}
-              onUpdateInterpolation={props.instrument.state.drumRack.updateInterpolation}
-            />
-          </ParameterGestureProvider>
-        </EffectsPanelDeviceBoundary>
-      )}
-    </Show>
-    <Show when={props.instrument.state.sampler.params()}>
-      {(params) => (
-        <EffectsPanelDeviceBoundary
-          identity={deviceCollapseIdentity.instrument(props.instrument.state.activeInstrument()?.instanceId ?? "sampler")}
-          canWrite={props.instrument.canWrite}
-          collapse={props.deviceCollapse}
-          onDelete={props.onDeleteInstrument}
-          menuItems={() => [
-            { kind: "label", label: "Sampler" },
-            { kind: "item", label: "Reset device", disabled: !props.instrument.canWrite, onSelect: props.instrument.state.sampler.reset },
-          ]}
-        >
-          <ParameterGestureProvider owner={props.instrument.state.gestureOwner}>
-            <Sampler
-              onAutomationParameterTouch={(laneId) => props.onSelectInstrumentAutomationParameter?.(instrumentAutomationKey(props.targetId, props.instrument.state.activeInstrument()?.instanceId ?? "", laneId))}
-              params={props.instrumentDisplay?.kind === "sampler" ? props.instrumentDisplay.params : params()}
-              status={props.instrument.state.sampler.status()}
-              buffers={() => props.instrument.state.sampler.buffers(props.targetId, params())}
-              subscribeBuffers={props.instrument.state.sampler.subscribeBuffers}
-              canWrite={props.instrument.canWrite}
-              onAddZone={props.instrument.state.sampler.addZone}
-              onRemoveZone={props.instrument.state.sampler.removeZone}
-              onReset={props.instrument.state.sampler.reset}
-              onRetryZone={props.instrument.state.sampler.retryZone}
-              onUpdate={props.instrument.state.sampler.update}
-              onUpdateZone={props.instrument.state.sampler.updateZone}
-              onUpdateMode={props.instrument.state.sampler.updateMode}
-            />
-          </ParameterGestureProvider>
-        </EffectsPanelDeviceBoundary>
-      )}
-    </Show>
-    <Show when={props.instrument.state.granular.params()}>
-      {(params) => (
-        <EffectsPanelDeviceBoundary
-          identity={deviceCollapseIdentity.instrument(props.instrument.state.activeInstrument()?.instanceId ?? "granular")}
-          canWrite={props.instrument.canWrite}
-          collapse={props.deviceCollapse}
-          onDelete={props.onDeleteInstrument}
-          menuItems={() => [
-            { kind: "label", label: "Granular" },
-            { kind: "item", label: "Reset device", disabled: !props.instrument.canWrite, onSelect: props.instrument.state.granular.reset },
-          ]}
-        >
-          <ParameterGestureProvider owner={props.instrument.state.gestureOwner}>
-            <Granular
-              onAutomationParameterTouch={(laneId) => props.onSelectInstrumentAutomationParameter?.(granularAutomationKey(props.targetId, props.instrument.state.activeInstrument()?.instanceId ?? "", laneId))}
-              params={props.instrumentDisplay?.kind === "granular" ? props.instrumentDisplay.params : params()}
-              status={props.instrument.state.granular.status()}
-              canWrite={props.instrument.canWrite}
-              onReset={props.instrument.state.granular.reset}
-              onRetry={props.instrument.state.granular.retry}
-              onUpdate={props.instrument.state.granular.update}
-            />
-          </ParameterGestureProvider>
-        </EffectsPanelDeviceBoundary>
-      )}
-    </Show>
-
-    <Show when={props.instrument.state.synth.params()}>
-      {(params) => (
-        <EffectsPanelDeviceBoundary
-          identity={deviceCollapseIdentity.instrument(props.instrument.state.synth.instanceId() ?? "synth")}
-          canWrite={props.instrument.canWrite}
-          collapse={props.deviceCollapse}
-          onDelete={props.onDeleteInstrument}
-          menuItems={() => [
-            { kind: "label", label: "Synth" },
-            { kind: "item", label: "Reset device", disabled: !props.instrument.canWrite, onSelect: props.instrument.state.synth.reset },
-          ]}
-        >
-          <ParameterGestureProvider owner={props.instrument.state.gestureOwner}>
-            <Synth
-              instanceId={props.instrument.state.synth.instanceId()}
-              params={props.synthAutomationDisplayParams ?? params()}
-              onChange={(updates) => {
-                if (!props.instrument.canWrite) return;
-                props.instrument.state.synth.change(updates);
-              }}
-              onReset={() => {
-                if (!props.instrument.canWrite) return;
-                props.instrument.state.synth.reset();
-              }}
-              disabled={!props.instrument.canWrite}
-              automationRangesByParameterId={props.synthAutomationRangesByParameterId}
-              onAutomationParameterTouch={(parameterId) => {
-                const automationParameterId = props.synthAutomationParameterIds?.get(parameterId)
-
-                if (automationParameterId) props.onSelectInstrumentAutomationParameter?.(automationParameterId)
-              }}
-              onManualAutomationOverride={(parameterId) => {
-                const automationParameterId = props.synthAutomationParameterIds?.get(parameterId)
-
-                if (automationParameterId) props.onManualSynthAutomationOverride?.(automationParameterId)
-              }}
-            />
-          </ParameterGestureProvider>
-        </EffectsPanelDeviceBoundary>
-      )}
-    </Show>
-  </div>
-);
-
 type EffectsPanelEffectCardsProps = {
   acceptance?: PlaybackAcceptanceObserver;
   projectId?: string;
@@ -346,7 +141,6 @@ type EffectsPanelEffectCardsProps = {
   canWrite: boolean;
   onElementChange?: (element: HTMLElement | undefined) => void;
   spectrum: SpectrumFrame | null;
-  audioEngine: AudioEngine;
   targetId: Track["id"] | "master";
   tracks: Track[];
   sidechainRoutes: ExternalSidechainRoute[];
@@ -369,7 +163,7 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
     | { kind: "builtin"; key: string; id: string; effect: AudioEffectInstance }
     | { kind: "external"; key: string; id: string; processor: ExternalProcessor };
 
-  const model = createMemo<{ keys: string[]; byKey: Map<string, MixedCard> }>(() => {
+  const model = createMemo<{ keys: string[]; byKey: Map<string, MixedCard>; devices: Map<string, ChainDeviceRef> }>(() => {
     const builtinEffects = props.audioEffects.orderedEffects();
 
     const cards = [
@@ -398,9 +192,13 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
       .sort((left, right) => left.index - right.index || left.card.key.localeCompare(right.card.key))
       .map(({ card }) => card);
 
+    // A VST3 is found by its place among the chain's VST3s, the way the host reports it.
+    let externals = 0;
+
     return {
       keys: ordered.map((card) => card.key),
       byKey: new Map(ordered.map((card) => [card.key, card])),
+      devices: new Map(ordered.map((card): [string, ChainDeviceRef] => [card.key, card.kind === "builtin" ? { builtin: card.id } : { external: externals++ }])),
     };
   });
 
@@ -550,6 +348,9 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
           props.onElementChange?.(element);
         }}
       >
+        <Show when={model().devices.get(model().keys[0] ?? "")}>
+          {(device) => <ChainMeter device={device()} edge="input" />}
+        </Show>
         <For each={model().keys}>
           {(key) => {
             const card = createMemo(() => model().byKey.get(key));
@@ -577,99 +378,103 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
             });
 
             return (
-              <Show when={card()}>
-                {(current) => (
-                  <Switch>
-                    <Match when={current().kind === "external"}>
-                      <Show when={externalProcessor()}>
-                        {(processor) => (
-                          <div
-                            data-external-effect-id={processor().instanceId}
-                            data-reorder-key={key}
-                            class="touch-none transition-opacity"
-                            ref={(node) => { element = node; }}
-                            onPointerDown={(event) => {
-                              if (!isDeviceInteractiveTarget(event.target)) element?.focus({ preventScroll: true });
-                              drag.onPointerDown(event);
-                            }}
-                            tabindex={-1}
-                          >
-                            <EffectsPanelDeviceBoundary
-                              identity={deviceCollapseIdentity.external(processor().instanceId)}
-                              instanceId={processor().instanceId}
-                              canWrite={props.canWrite}
-                              collapse={props.deviceCollapse}
-                              menuItems={() => externalProcessorContextMenuItems(processor())}
+              <>
+                <Show when={card()}>
+                  {(current) => (
+                    <Switch>
+                      <Match when={current().kind === "external"}>
+                        <Show when={externalProcessor()}>
+                          {(processor) => (
+                            <div
+                              data-external-effect-id={processor().instanceId}
+                              data-reorder-key={key}
+                              class="touch-none transition-opacity"
+                              ref={(node) => { element = node; }}
+                              onPointerDown={(event) => {
+                                if (!isDeviceInteractiveTarget(event.target)) element?.focus({ preventScroll: true });
+                                drag.onPointerDown(event);
+                              }}
+                              tabindex={-1}
                             >
-                              <ExternalPluginCard
-                                acceptance={props.acceptance}
-                                projectId={props.projectId}
-                                processor={processor()}
-                                enqueueParameter={props.enqueueParameter}
-                                editorAnchor={() => element ? nativeEditorAnchorFromElement(element) : undefined}
-                                targetId={props.targetId}
-                                automationRanges={props.automationRangesByInstanceId?.get(processor().instanceId)}
-                                evaluatedValuesByTargetKey={props.evaluatedValuesByTargetKey}
-                                onSelectAutomationParameter={props.onSelectAutomationParameter}
-                                onManualAutomationOverride={props.onManualAutomationOverride}
-                                autoOpen={props.autoOpenExternalProcessorId === processor().instanceId}
-                                onAutoOpenHandled={props.onExternalProcessorAutoOpenHandled}
+                              <EffectsPanelDeviceBoundary
+                                identity={deviceCollapseIdentity.external(processor().instanceId)}
+                                instanceId={processor().instanceId}
                                 canWrite={props.canWrite}
-                                onRemove={() => props.onRemoveExternalProcessor(processor().instanceId)}
-                                onBypassChange={(bypassed) => props.onExternalBypassChange(processor().instanceId, bypassed)}
-                                onParameterChange={(parameterId, value) => props.onExternalParameterChange(processor().instanceId, parameterId, value)}
-                                onParameterGestureEnd={() => props.onExternalParameterGestureEnd?.(processor().instanceId)}
-                              />
-                            </EffectsPanelDeviceBoundary>
-                          </div>
-                        )}
-                      </Show>
-                    </Match>
-                    <Match when={current().kind === "builtin"}>
-                      <Show when={builtinEffect()}>
-                        {(effect) => (
-                          <div
-                            data-effect-kind={effect().kind}
-                            data-reorder-key={key}
-                            class={["touch-none transition-opacity focus:outline-none", {
-                              "opacity-30": reorderPreview()?.key === key,
-                              "[&_.effect-shell]:bg-timeline-surface-muted": selectedEffect()?.id === effect().id,
-                            }]}
-                            data-effect-id={effect().id}
-                            ref={(node) => { element = node; }}
-                            tabindex={-1}
-                            onPointerDown={drag.onPointerDown}
-                          >
-                            <EffectsPanelDeviceBoundary
-                              identity={deviceCollapseIdentity.audioEffect(effect().id)}
-                              instanceId={effect().id}
-                              canWrite={props.canWrite}
-                              collapse={props.deviceCollapse}
-                              menuItems={() => contextMenuItems(effect())}
+                                collapse={props.deviceCollapse}
+                                menuItems={() => externalProcessorContextMenuItems(processor())}
+                              >
+                                <ExternalPluginCard
+                                  acceptance={props.acceptance}
+                                  projectId={props.projectId}
+                                  processor={processor()}
+                                  enqueueParameter={props.enqueueParameter}
+                                  editorAnchor={() => element ? nativeEditorAnchorFromElement(element) : undefined}
+                                  targetId={props.targetId}
+                                  automationRanges={props.automationRangesByInstanceId?.get(processor().instanceId)}
+                                  evaluatedValuesByTargetKey={props.evaluatedValuesByTargetKey}
+                                  onSelectAutomationParameter={props.onSelectAutomationParameter}
+                                  onManualAutomationOverride={props.onManualAutomationOverride}
+                                  autoOpen={props.autoOpenExternalProcessorId === processor().instanceId}
+                                  onAutoOpenHandled={props.onExternalProcessorAutoOpenHandled}
+                                  canWrite={props.canWrite}
+                                  onRemove={() => props.onRemoveExternalProcessor(processor().instanceId)}
+                                  onBypassChange={(bypassed) => props.onExternalBypassChange(processor().instanceId, bypassed)}
+                                  onParameterChange={(parameterId, value) => props.onExternalParameterChange(processor().instanceId, parameterId, value)}
+                                  onParameterGestureEnd={() => props.onExternalParameterGestureEnd?.(processor().instanceId)}
+                                />
+                              </EffectsPanelDeviceBoundary>
+                            </div>
+                          )}
+                        </Show>
+                      </Match>
+                      <Match when={current().kind === "builtin"}>
+                        <Show when={builtinEffect()}>
+                          {(effect) => (
+                            <div
+                              data-effect-kind={effect().kind}
+                              data-reorder-key={key}
+                              class={["touch-none transition-opacity focus:outline-none", {
+                                "opacity-30": reorderPreview()?.key === key,
+                                "[&_.effect-shell]:bg-timeline-surface-muted": selectedEffect()?.id === effect().id,
+                              }]}
+                              data-effect-id={effect().id}
+                              ref={(node) => { element = node; }}
+                              tabindex={-1}
+                              onPointerDown={drag.onPointerDown}
                             >
-                              <EffectsPanelAudioEffectCard
-                                effect={effect()}
-                                audioEffects={props.audioEffects}
-                                projectId={props.projectId}
-                                projectGeneration={props.projectGeneration}
-                                spectrum={props.spectrum}
-                                audioEngine={props.audioEngine}
-                                targetId={props.targetId}
-                                tracks={props.tracks}
-                                sidechainRoutes={props.sidechainRoutes}
-                                automationRangesByParameterId={props.automationRangesByInstanceId?.get(effect().id)}
-                                evaluatedValuesByTargetKey={props.evaluatedValuesByTargetKey}
-                                onSelectAutomationParameter={(parameterId) => props.onSelectAutomationParameter?.(parameterId, effect().id)}
-                                onManualAutomationOverride={(parameterId) => props.onManualAutomationOverride?.(parameterId, effect().id)}
-                              />
-                            </EffectsPanelDeviceBoundary>
-                          </div>
-                        )}
-                      </Show>
-                    </Match>
-                  </Switch>
-                )}
-              </Show>
+                              <EffectsPanelDeviceBoundary
+                                identity={deviceCollapseIdentity.audioEffect(effect().id)}
+                                instanceId={effect().id}
+                                canWrite={props.canWrite}
+                                collapse={props.deviceCollapse}
+                                menuItems={() => contextMenuItems(effect())}
+                              >
+                                <EffectsPanelAudioEffectCard
+                                  effect={effect()}
+                                  audioEffects={props.audioEffects}
+                                  projectId={props.projectId}
+                                  projectGeneration={props.projectGeneration}
+                                  spectrum={props.spectrum}
+                                  targetId={props.targetId}
+                                  tracks={props.tracks}
+                                  sidechainRoutes={props.sidechainRoutes}
+                                  automationRangesByParameterId={props.automationRangesByInstanceId?.get(effect().id)}
+                                  evaluatedValuesByTargetKey={props.evaluatedValuesByTargetKey}
+                                  onSelectAutomationParameter={(parameterId) => props.onSelectAutomationParameter?.(parameterId, effect().id)}
+                                  onManualAutomationOverride={(parameterId) => props.onManualAutomationOverride?.(parameterId, effect().id)}
+                                />
+                              </EffectsPanelDeviceBoundary>
+                            </div>
+                          )}
+                        </Show>
+                      </Match>
+                    </Switch>
+                  )}
+                </Show>
+                <Show when={model().devices.get(key)}>
+                  {(device) => <ChainMeter device={device()} edge="output" />}
+                </Show>
+              </>
             );
           }}
         </For>
@@ -887,6 +692,13 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
   const { target, devices, spectrum, canWriteCurrentTargetEffects, isCurrentTargetReadOnly } = controller;
   const { instrument, audioEffects } = devices;
   const deviceCollapse = createEffectsPanelDeviceCollapse(() => props.projectId);
+
+  const deviceSignal = createDeviceSignal({
+    source: () => props.deviceTap,
+    // The master chain is not measured by the core's device tap.
+    trackId: () => props.isOpen && props.selectedFXTarget !== "master" ? props.selectedFXTarget : undefined,
+  });
+
   const [externalProcessors, setExternalProcessors] = createSignal<ExternalProcessor[]>([]);
   createEffect(
     () => props.projectId,
@@ -1069,6 +881,7 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
                 <div
                   class="device-chain-scroll min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-1 py-1"
                 >
+                  <DeviceSignalContext value={deviceSignal}>
                   <div class="flex h-full min-h-0 min-w-min items-stretch gap-3">
                     <Show when={target.isInstrumentTrack()}>
                       <EffectsPanelInstrumentSection
@@ -1076,7 +889,6 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
                           state: instrument,
                           canWrite: canWriteCurrentTargetEffects(),
                         }}
-                        audioEngine={props.audioEngine}
                         targetId={props.selectedFXTarget}
                         projectId={props.projectId}
                         onPreviewNote={props.onPreviewNote}
@@ -1103,7 +915,6 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
                       canWrite={canWriteCurrentTargetEffects()}
                       onElementChange={props.onEffectChainElementChange}
                       spectrum={spectrum()}
-                      audioEngine={props.audioEngine}
                       targetId={props.selectedFXTarget}
                       tracks={props.tracks}
                       sidechainRoutes={props.sidechainRoutes}
@@ -1137,6 +948,7 @@ const EffectsPanel: Component<EffectsPanelProps> = (props) => {
                       }}
                     />
                   </div>
+                  </DeviceSignalContext>
                 </div>
               </div>
             </div>

@@ -10,6 +10,7 @@ import {
 } from '~/components/timeline/create-effects-panel-device-collapse'
 import { isDeviceHeaderTarget, isDeviceInteractiveTarget } from '~/components/timeline/device-interaction'
 import NativeLimitNotice from '~/components/timeline/native-limit-notice'
+import { VoiceLamp } from '~/components/effects/device-meters'
 
 type EffectShellProps = {
   title: string
@@ -20,6 +21,8 @@ type EffectShellProps = {
   disabled?: boolean
   class?: string
   titleActions?: JSX.Element
+  // An instrument's title bar shows a lamp that is lit while it has a voice sounding.
+  voices?: boolean
   actionsBeforeReset?: JSX.Element
   onPointerDown?: (event: PointerEvent) => void
   children: JSX.Element
@@ -151,6 +154,9 @@ export default function EffectShell(props: EffectShellProps) {
           </span>
           <Show when={!collapsed() && props.typeLabel}>
             <span class="shrink-0 text-[10px] text-muted-foreground">{props.typeLabel}</span>
+          </Show>
+          <Show when={!collapsed() && props.voices}>
+            <VoiceLamp />
           </Show>
           <Show when={!collapsed()}>
             <NativeLimitNotice reason={collapse?.nativeLimit?.()} />

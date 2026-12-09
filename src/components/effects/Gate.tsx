@@ -10,8 +10,8 @@ import EffectShell from '~/components/effects/EffectShell'
 import { DeviceToggleButton } from '~/components/ui/device-control'
 import AutomatedKnob from '~/components/effects/AutomatedKnob'
 import type { Track } from '@daw-browser/timeline-core/types'
-import type { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
-import { For, createEffect, createSignal } from 'solid-js'
+import { GainReduction } from '~/components/effects/device-meters'
+import { For } from 'solid-js'
 import { cn } from '~/lib/utils'
 import { formatDeviceDb, formatDeviceFrequency, formatDeviceMilliseconds, formatDevicePercent } from '~/lib/device-value-format'
 
@@ -20,7 +20,6 @@ type GateProps = {
   tracks: Track[]
   targetId: string
   effectInstanceId: string
-  audioEngine?: AudioEngine
   sourceTrackId?: string
   onSourceChange: (sourceTrackId?: string) => void
   onChange: (updates: Partial<GateParams>) => void
@@ -44,29 +43,6 @@ const formatMs = (value: number) => formatDeviceMilliseconds(value, value < 10 ?
 
 export default function Gate(props: GateProps) {
   const externalKey = () => props.sourceTrackId !== undefined
-  const [gainReductionDb, setGainReductionDb] = createSignal(0)
-  createEffect(
-    () => {
-      const audioEngine = props.audioEngine
-
-      if (!audioEngine) return undefined
-
-      return { audioEngine, targetId: props.targetId, effectInstanceId: props.effectInstanceId }
-    },
-    (meter) => {
-      setGainReductionDb(0)
-
-      if (!meter) return
-
-      const { audioEngine, targetId, effectInstanceId } = meter
-
-      const unsubscribe = targetId === 'master'
-        ? audioEngine.masterFx.subscribeGateMeter(effectInstanceId, (frame) => setGainReductionDb(frame.gainReductionDb))
-        : audioEngine.mixer.subscribeTrackGateMeter(targetId, effectInstanceId, (frame) => setGainReductionDb(frame.gainReductionDb))
-
-      return unsubscribe
-    },
-  )
 
   return (
     <EffectShell title="Gate" typeLabel="Audio" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset} class="w-[700px] min-w-[700px]">
@@ -88,7 +64,7 @@ export default function Gate(props: GateProps) {
           <div class="grid grid-cols-[6rem_1fr] items-start gap-2">
             <div class="border border-border bg-background/80 px-1.5 py-1">
               <div class="text-2xs uppercase leading-none text-muted-foreground">Gain reduction</div>
-              <div class="font-mono text-2xs leading-tight text-yellow-700 dark:text-yellow-300">{formatDb(-gainReductionDb())}</div>
+              <GainReduction device={{ builtin: props.effectInstanceId }} />
             </div>
             <div class="grid grid-cols-4 gap-1">
               <DeviceToggleButton label="Gate" active={props.params.mode === 'gate'} disabled={!props.params.enabled} onClick={() => props.onChange({ mode: 'gate' })} />

@@ -24,6 +24,7 @@ import {
 import type { SampledInstrumentBuffer } from "@daw-browser/audio-engine/sampled-instrument-region";
 import EffectShell from "~/components/effects/EffectShell";
 import SampleWaveform from "~/components/effects/SampleWaveform";
+import { PadFlash } from "~/components/effects/device-meters";
 import { DeviceToggleButton } from "~/components/ui/device-control";
 import Knob from "~/components/ui/knob";
 import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, type SampleDragData } from "~/lib/sample-drag-data";
@@ -247,6 +248,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                     onDragOver={handleSampleDragOver}
                     onDrop={(event) => handleSampleDrop(event, pad)}
                   >
+                    <PadFlash note={pad.note} />
                     <span
                       class={["truncate", {
                         "text-foreground": !!pad.sample,

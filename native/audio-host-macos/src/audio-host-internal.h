@@ -302,6 +302,8 @@ struct AudioHost::Impl {
   std::uint64_t meter_sequence = 0;
   NativeSpectrumObserver spectrum_observer{};
   NativeDeviceTapObserver device_tap_observer{};
+  // The drain thread is the device tap queue's only consumer; the control thread only records the selection here.
+  std::atomic<std::uint64_t> device_tap_selected_node{0};
   std::uint64_t device_tap_sequence = 0;
   NativeTelemetryObserver telemetry_observer{};
   std::atomic<std::uint64_t> spectrum_selected_node{0};

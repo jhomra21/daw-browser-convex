@@ -143,7 +143,7 @@ bool AudioHost::SetDeviceTapNode(const std::uint64_t node_id) {
   if (core == 0 || (node_id != 0 && !impl_->observation_lookups[impl_->active_observation_lookup.load(
     std::memory_order_acquire)].Contains(node_id))) return false;
   if (daw_audio_core_set_device_tap_node(core, node_id) != DAW_AUDIO_CORE_OK) return false;
-  impl_->device_tap_observer.Clear();
+  impl_->device_tap_selected_node.store(node_id, std::memory_order_release);
   return true;
 }
 
@@ -162,8 +162,10 @@ std::optional<DeviceTapFrame> AudioHost::DrainDeviceTapFrame() {
   // Mean squares are summed weighted by frame count and divided once the blocks are all in.
   std::array<std::array<double, 4>, DAW_AUDIO_CORE_DEVICE_TAP_MAX_STAGES> squares{};
   std::uint64_t frames = 0;
+  const auto selected_node = impl_->device_tap_selected_node.load(std::memory_order_acquire);
   while (impl_->device_tap_observer.Pop(event)) {
     const auto& block = event.block;
+    if (block.node_id != selected_node) continue;
     const bool continues = frame && frame->block.node_id == block.node_id && frame->block.stage_count == block.stage_count
       && std::equal(block.stages, block.stages + block.stage_count, frame->block.stages,
         [](const auto& a, const auto& b) { return a.instance_id == b.instance_id && a.stage_index == b.stage_index; });

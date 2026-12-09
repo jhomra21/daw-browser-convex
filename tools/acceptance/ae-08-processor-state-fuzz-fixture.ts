@@ -1028,6 +1028,18 @@ export default function createControllerFixture(
       return
     }
 
+    if (mode === "loss-restart-reported") {
+      // A first loss while playing restarts the session with a compile of its own, held at the gate beside the abandoned one.
+      // That restart fails against the downed host (or its compile is unsupported) and is reported once, when it ends.
+      checked("I7")
+
+      if (productFaults - mark.faults !== 1)
+        fail("I7", `The restart after a host loss reported ${productFaults - mark.faults} fault(s), expected one`, "live", "compile-domain-end")
+      record({ witness: mode, faults: productFaults - mark.faults })
+
+      return
+    }
+
     if (mode === "abort-no-block") {
       checked("I7")
       const outcome = z.object({ status: z.string() }).safeParse(waiters.find((waiter) => waiter.name === "schedule-adoption")?.result)

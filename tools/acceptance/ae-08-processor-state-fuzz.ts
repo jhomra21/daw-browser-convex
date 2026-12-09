@@ -1162,7 +1162,8 @@ async function runSeed(seed: number, plant: Defect | undefined, trace?: SeedTrac
     } else if (options.scenario === "compile-domain-end") {
       // A schedule compile held at its gate while its transport domain (or its session) ends is cancelled at that moment:
       // the preparation answers retry before the compile ever resolves, and the late compile changes nothing.
-      // The compile that comes back late either supported or not: neither adds a candidate or reports a fault.
+      // The compile that comes back late either supported or not: neither adds a candidate or reports a fault. A loss
+      // also restarts the playing session with a compile of its own: that restart fails and is the one fault a loss reports.
       for (const [index, terminal] of ["pause", "seek", "loss"].entries()) for (const unsupported of [0, 1]) {
         if (index || unsupported) {
           await act({ kind: "loss" }); await act({ kind: "dispose" }); await drain()
@@ -1177,8 +1178,10 @@ async function runSeed(seed: number, plant: Defect | undefined, trace?: SeedTrac
         await act({ kind: terminal })
         await act({ kind: "compile-unsupported", value: unsupported }); await act({ kind: "mark-compiles" })
         await act({ kind: "check", mode: "compile-aborted", value: index })
-        await act(compile); await drain()
+        await act(compile)
         await act({ kind: "check", mode: "compile-aborted", value: index })
+        await drain()
+        await act({ kind: "check", mode: terminal === "loss" ? "loss-restart-reported" : "compile-aborted", value: index })
         await act({ kind: "compile-unsupported", value: 0 })
       }
     } else if (options.scenario === "resume-structure") {

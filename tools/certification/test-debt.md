@@ -165,3 +165,7 @@ The MISMATCH rows 382 and 434 keep their killing arms and have no survivor to re
 - `ledger:508:control:matrix`
 - `c0:m513-control-proj`
 - `c0:m516-control-proj`
+
+## Expectation changes
+
+- **I7 `compile-domain-end` at a host loss (launch-fixes-2, 2026-12-09).** The old check required zero faults after the abandoned compile resolved. Since 3c7521c0f (recover instead of stop, #299) a first loss while playing no longer reports at once: `handleNativeHostLoss` (`src/lib/desktop/native-playback-controller.ts`) restarts the session with `start(resume)`, which opens a compile of its own beside the abandoned one (trace: compile 258003 abandoned, 259001 the restart, both held at the gate). Resolving 258003 reports nothing; resolving 259001 fails against the downed fixture host (or is unsupported) and reports one `session-stopped` fault, which the hook turns into the status line. On master the loss reported at once, before `mark-compiles`, so the check never saw it. The scenario now checks the abandoned compile alone (still zero faults, every terminal), then drains and requires exactly one fault after a loss (`loss-restart-reported`; two would be a double report). Not a product defect.

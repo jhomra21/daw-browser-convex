@@ -165,6 +165,62 @@ describe('live mixer publication recovery transitions', () => {
     }
   })
 
+
+  test('a fault bypass after a failed reconnect keeps the publication retryable for an equal request', async () => {
+    const f = createFxTransitionHarness('track')
+
+    try {
+      const h = staticGateInstance(-40, 4, 'h')
+      await f.set([staticGateInstance(-40, 4, 'g'), h, eqInstance(0, 'e')])
+      f.timers.run()
+      await f.set([h, eqInstance(0, 'e')])
+      f.audio.failNextConnection()
+      expect(() => f.timers.run()).toThrow('Audio connection failed.')
+      f.audio.faultCompressor(1)
+
+      expect((await f.set([eqInstance(0, 'e')])).disposition).toBe('applied')
+    } finally {
+      f.close()
+    }
+  })
+
+  test('a reconnect that throws before draining keeps the retired gate, and the retry closes its port exactly once', async () => {
+    const f = createFxTransitionHarness('track')
+
+    try {
+      await f.set([staticGateInstance(-40, 4, 'g'), eqInstance(0, 'e')])
+      f.timers.run()
+      await f.set([eqInstance(0, 'e')])
+      f.audio.failNextConnection()
+      expect(() => f.timers.run()).toThrow('Audio connection failed.')
+      expect(f.audio.workletCloseCounts()).toEqual([0])
+      expect((await f.set([eqInstance(0, 'e')])).disposition).toBe('applied')
+      f.timers.run()
+      expect(f.audio.workletCloseCounts()).toEqual([1])
+    } finally {
+      f.close()
+    }
+  })
+
+  test('a failed reconnect leaves a later single-instance edit applied and the chain wired', async () => {
+    const f = createFxTransitionHarness('track')
+
+    try {
+      const h = staticGateInstance(-40, 4, 'h')
+      await f.set([staticGateInstance(-40, 4, 'g'), h, eqInstance(0, 'e')])
+      f.timers.run()
+      await f.set([h, eqInstance(0, 'e')])
+      f.audio.failNextConnection()
+      expect(() => f.timers.run()).toThrow('Audio connection failed.')
+      expect((await f.set([h, eqInstance(6, 'e')])).disposition).toBe('applied')
+      f.timers.run()
+      expect(f.audio.connections().some((edge) => edge.target === f.audio.workletNode(1))).toBe(true)
+      expect(f.audio.connections().some((edge) => edge.target === f.audio.biquads[0])).toBe(true)
+    } finally {
+      f.close()
+    }
+  })
+
   test('preserves auxiliary publication work across a successful reconnect', async () => {
     const f = createFxTransitionHarness('track')
 

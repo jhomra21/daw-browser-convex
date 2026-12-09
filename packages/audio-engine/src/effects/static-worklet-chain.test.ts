@@ -1,17 +1,20 @@
 import { expect, test } from 'bun:test'
 import { createDefaultSpectralParams, type JsonValue } from '@daw-browser/shared'
-import { applyStaticWorkletNodeParams, type StaticWorkletNodeChain } from './static-worklet-chain'
+import { applyStaticWorkletNodeParams, disconnectStaticWorkletNodeChain, type StaticWorkletNodeChain } from './static-worklet-chain'
 
 type TestMessage = { type: 'reconfigure' | 'configure'; [key: string]: JsonValue | undefined }
 
-const testChain = (kind: 'spectral' | 'gate' = 'spectral') => {
+const testChain = (kind: 'spectral' | 'gate' = 'spectral', closePort: () => void = () => {}) => {
   const messages: TestMessage[] = []
   let portCloseCount = 0
   let disconnectCount = 0
   const node = Object.create(null)
   node.port = {
     postMessage: (message: TestMessage) => messages.push(message),
-    close: () => { portCloseCount += 1 },
+    close: () => {
+      portCloseCount += 1
+      closePort()
+    },
     onmessage: null,
   }
   node.disconnect = () => { disconnectCount += 1 }
@@ -70,4 +73,15 @@ test('reconfigures spectral topology only when FFT size or overlap changes', () 
     'reconfigure',
     'configure',
   ])
+})
+
+test('retires a gate whose port cannot close, and closes it only once', () => {
+  const { chain, portCloseCount, disconnectCount } = testChain('gate', () => { throw new Error('Port close failed.') })
+
+  disconnectStaticWorkletNodeChain(chain)
+  disconnectStaticWorkletNodeChain(chain)
+
+  expect(chain.state).toBe('closed')
+  expect(portCloseCount()).toBe(1)
+  expect(disconnectCount()).toBe(1)
 })

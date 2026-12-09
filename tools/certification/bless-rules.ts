@@ -399,6 +399,28 @@ if (import.meta.main) {
     ["B2 now passing: a spec splits at its first ::", JSON.stringify(parseNowPassing("f.test.ts::a > b::c")) === JSON.stringify({ file: "f.test.ts", test: "a > b::c" })],
   ]
 
+  // `--allow-renamed-witness <file>::<old test name>=><new test name>`: a recorded failing witness of a mutant arm renamed in place. The
+  // rename is admitted for one observation only when renamedWitnessOf holds, and `weakened` then reads the recorded name as the new one.
+  const renamedAdmit = (old: JsonValue, log: string, role: string | undefined, from: string, to: string, control = nowLog(["b"])) =>
+    renamedWitnessOf(old, log, role, control, [{ file: "f.test.ts", from, to }])
+
+  const renamedWeakened = (old: JsonValue, next: JsonValue, log: string, role: string | undefined, from: string, to: string, control?: string) =>
+    weakened(["mutations", "arms", "id=m", "expect"], old, next, role, undefined, [], renamedAdmit(old, log, role, from, to, control))
+
+  const renamedWitnessCases = (): [string, boolean][] => [
+    ["B2 renamed witness: a mutant's recorded witness renamed in place is admitted", renamedAdmit(failing(1, 5, 1, ["a"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "mutant", "a", "b").length === 1 && renamedWeakened(failing(1, 5, 1, ["a"]), failing(1, 5, 1, ["b"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "mutant", "a", "b").length === 0],
+    ["B2 renamed witness: refused when the old name still passes", renamedAdmit(failing(1, 5, 1, ["a"]), nowLog(["a", "c", "d", "e", "g"], ["b"]), "mutant", "a", "b").length === 0 && renamedWeakened(failing(1, 5, 1, ["a"]), failing(1, 5, 1, ["b"]), nowLog(["a", "c", "d", "e", "g"], ["b"]), "mutant", "a", "b").length > 0],
+    ["B2 renamed witness: refused when the old name still fails", renamedAdmit(failing(1, 5, 1, ["a"]), nowLog(["c", "d", "e", "f"], ["a", "b"]), "mutant", "a", "b").length === 0],
+    ["B2 renamed witness: refused when the new name passes", renamedAdmit(failing(1, 5, 1, ["a"]), nowLog(["b", "c", "d", "e", "g"]), "mutant", "a", "b").length === 0 && renamedWeakened(failing(1, 5, 1, ["a"]), failing(0, 5, 0, []), nowLog(["b", "c", "d", "e", "g"]), "mutant", "a", "b").length > 0],
+    ["B2 renamed witness: refused when the new name is absent", renamedAdmit(failing(1, 5, 1, ["a"]), nowLog(["c", "d", "e", "f", "g"]), "mutant", "a", "b").length === 0 && renamedWeakened(failing(1, 5, 1, ["a"]), failing(0, 5, 0, []), nowLog(["c", "d", "e", "f", "g"]), "mutant", "a", "b").length > 0],
+    ["B2 renamed witness: refused for a control's or gate's recorded failure", renamedAdmit(failing(1, 5, 1, ["a"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "control", "a", "b").length === 0 && renamedWeakened(failing(1, 5, 1, ["a"]), failing(1, 5, 1, ["b"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "control", "a", "b").length > 0],
+    ["B2 renamed witness: refused when the new name was already recorded", renamedAdmit(failing(1, 5, 2, ["a", "b"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "mutant", "a", "b").length === 0 && renamedWeakened(failing(1, 5, 2, ["a", "b"]), failing(1, 5, 1, ["b"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "mutant", "a", "b").length > 0],
+    ["B2 renamed witness: another recorded failure lost at the same time is refused", renamedWeakened(failing(1, 5, 2, ["a", "c"]), failing(1, 5, 1, ["b"]), nowLog(["d", "e", "f", "g", "h"], ["b"]), "mutant", "a", "b").some((problem) => problem === "recorded failures moved")],
+    ["B2 renamed witness: refused when the paired control does not pass the new name", renamedAdmit(failing(1, 5, 1, ["a"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "mutant", "a", "b", nowLog(["c"])).length === 0],
+    ["B2 renamed witness: the rename refusal holds when the flag names another test", renamedAdmit(failing(1, 5, 1, ["a"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "mutant", "z", "b").length === 0 && renamedWeakened(failing(1, 5, 1, ["a"]), failing(1, 5, 1, ["b"]), nowLog(["c", "d", "e", "f", "g"], ["b"]), "mutant", "z", "b").some((problem) => problem === "recorded failures moved")],
+    ["B2 renamed witness: a spec splits at its file, old name and new name", JSON.stringify(parseRenamedWitness("f.test.ts::suite > a=>suite > b")) === JSON.stringify({ file: "f.test.ts", from: "suite > a", to: "suite > b" })],
+    ["B2 renamed witness: a malformed spec is refused", parseRenamedWitness("f.test.ts") === undefined && parseRenamedWitness("::a=>b") === undefined && parseRenamedWitness("f.test.ts::=>b") === undefined && parseRenamedWitness("f.test.ts::a=>") === undefined && parseRenamedWitness("f.test.ts::a") === undefined && parseRenamedWitness("f.test.ts::a=>b=>c") === undefined],
+  ]
   // `--allow-unexercised`: a seed that stops exercising a named invariant, while the campaign-wide count of seeds exercising it holds.
   const lost = { ...seed, exercised: ["I1"] }
   const hold = { named: ["I2"], fallen: [] }
@@ -474,6 +496,7 @@ if (import.meta.main) {
     ["B2 log: a job's own directory is not part of a test's file identity", JSON.stringify([...passedTests("/tmp/fast-cert/r1/jobs/arm_x/fixtures/x.test.ts:\n(pass) t1\n")]) === JSON.stringify([["fixtures/x.test.ts", ["t1"]]])],
     ["B2 log: a repository path named live stays", JSON.stringify([...passedTests("src/live/x.test.ts:\n(pass) t1\n")]) === JSON.stringify([["src/live/x.test.ts", ["t1"]]])],
     ...nowPassingCases(),
+    ...renamedWitnessCases(),
     ["B2 seed record: a moved status", seedRecordProblems(seed, { ...seed, status: "fail" }, []).length > 0],
     ["B2 seed record: a moved failure", seedRecordProblems(seed, { ...seed, failures: ["I1|x|y"] }, []).length > 0],
     ["B2 seed record: a moved rejection", seedRecordProblems(seed, { ...seed, rejections: ["r|c|d"] }, []).length > 0],

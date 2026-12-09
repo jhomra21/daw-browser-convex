@@ -1521,6 +1521,44 @@ daw_audio_core_result daw_audio_core_create(
   daw_audio_core_handle *out_core);
 void daw_audio_core_destroy(daw_audio_core_handle core);
 
+#define DAW_AUDIO_CORE_DEVICE_TAP_MAX_STAGES 16u
+#define DAW_AUDIO_CORE_DEVICE_TAP_MAX_PLAYHEADS 8u
+
+/* What the core measured of one chain stage in the last block of the selected node. Mean squares are over the block's
+ * frames per channel. instance_id is the processor's instance, 0 for a stage the host renders (a plug-in); stage_index is the
+ * stage's place in the node's chain. gain_reduction_db is the most a gate, compressor or limiter took off in the block
+ * (0 or above), and 0 for every other stage. */
+typedef struct daw_audio_device_stage_levels {
+  uint64_t instance_id;
+  uint32_t stage_index;
+  uint32_t kind;
+  float input_mean_square[2];
+  float output_mean_square[2];
+  float input_peak[2];
+  float output_peak[2];
+  float gain_reduction_db;
+  uint32_t reserved;
+} daw_audio_device_stage_levels;
+
+/* One block of the selected node. node_id is 0 while nothing is selected or the selected node is not in the graph. An
+ * instrument node also reports its sounding voices, the notes struck in the block (bit n of note_on_bits is note n) and, for
+ * a sampler or drum rack, where each sounding voice stands in its sample as a fraction of the source. */
+typedef struct daw_audio_device_tap_block {
+  uint64_t node_id;
+  uint32_t frame_count;
+  uint32_t stage_count;
+  daw_audio_device_stage_levels stages[DAW_AUDIO_CORE_DEVICE_TAP_MAX_STAGES];
+  uint32_t active_voices;
+  uint32_t note_on_bits[4];
+  uint32_t playhead_count;
+  float playheads[DAW_AUDIO_CORE_DEVICE_TAP_MAX_PLAYHEADS];
+} daw_audio_device_tap_block;
+
+/* Selects the node whose chain the core measures; 0 stops measuring. Control thread. */
+daw_audio_core_result daw_audio_core_set_device_tap_node(daw_audio_core_handle core, uint64_t node_id);
+/* The core's own block, rewritten by every process call. Read it from the thread that processes, after process returned. */
+const daw_audio_device_tap_block *daw_audio_core_device_tap(daw_audio_core_handle core);
+
 daw_audio_core_result daw_audio_core_prepare(
   daw_audio_core_handle core,
   const daw_audio_core_prepare_request *request);
@@ -1752,6 +1790,10 @@ daw_audio_core_result daw_audio_core_wasm_graph_process_planar(
   uint32_t event_byte_count,
   const uint8_t *instrument_event_bytes,
   uint32_t instrument_event_byte_count);
+/* The device tap of the wasm graph core: selects the measured node, and the block (daw_audio_device_tap_block) the last
+ * process call wrote, which stays at this address for the core's life. */
+daw_audio_core_result daw_audio_core_wasm_graph_set_device_tap_node(uint64_t node_id);
+const daw_audio_device_tap_block *daw_audio_core_wasm_graph_device_tap(void);
 daw_audio_core_result daw_audio_core_wasm_graph_set_transport(
   uint32_t epoch,
   uint32_t running,

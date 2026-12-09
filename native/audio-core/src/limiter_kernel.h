@@ -92,6 +92,11 @@ class LimiterKernel {
 
   uint64_t safety_clips() const { return safety_clips_; }
 
+  // What the smoothed gain takes off the louder channel, in dB, at least 0.
+  float gain_reduction_db() const {
+    return -20.0F * std::log10(std::max(std::min(channels_[0].gain, channels_[1].gain), 1.0e-6F));
+  }
+
   void process(const LimiterValues &values, const LimiterConfig &config, float bypass, float input_left, float input_right,
     float &output_left, float &output_right) {
     configure(config.lookahead_ms);

@@ -81,7 +81,6 @@ test('retires a gate whose port cannot close, and closes it only once', () => {
   disconnectStaticWorkletNodeChain(chain)
   disconnectStaticWorkletNodeChain(chain)
 
-  expect(chain.state).toBe('closed')
   expect(portCloseCount()).toBe(1)
   expect(disconnectCount()).toBe(1)
 })

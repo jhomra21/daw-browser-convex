@@ -203,6 +203,17 @@ if(BUILD_TESTING)
   foreach(group IN ITEMS smoother safety latency delay oversampler adaa filters lfo oscillator)
     add_test(NAME daw-dsp-blocks-${group} COMMAND daw-dsp-blocks-test ${group})
   endforeach()
+  # DSP harness: the checks of the DSP audit's test plan (bypass toggles, lookahead automation, aliasing, block sizes, transfer curves,
+  # modulated filters, chaos at every rate, synth envelopes), one ctest per group; the executable prints each measurement.
+  add_executable(daw-dsp-harness-test tests/dsp_harness_test.cpp tests/dsp_harness_kernels.cpp tests/dsp_harness_graph.cpp tests/dsp_harness_synth.cpp)
+  target_compile_features(daw-dsp-harness-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-dsp-harness-test PRIVATE daw-audio-core)
+  foreach(group IN ITEMS bypass limiter-lookahead alias blocks transfer delay-sweep eq-sweep chaos
+      synth-velocity-zero synth-envelope-floor synth-all-sound-off synth-steal-saturation)
+    add_test(NAME daw-dsp-harness-${group} COMMAND daw-dsp-harness-test ${group})
+  endforeach()
+  # The CPU ratio only means something optimised.
+  add_test(NAME daw-dsp-harness-silence-bench COMMAND daw-dsp-harness-test silence-bench CONFIGURATIONS Release RelWithDebInfo)
   # Synth filter extremes (src/dsp/synth_filter.h), measured on the filter class.
   add_executable(daw-synth-filter-test tests/synth_filter_test.cpp)
   target_compile_features(daw-synth-filter-test PRIVATE cxx_std_20)

@@ -1,4 +1,4 @@
-import { createContext, createEffect, useContext, type Accessor } from 'solid-js'
+import { createContext, createEffect, createMemo, useContext, type Accessor } from 'solid-js'
 import { deviceInstanceId } from '@daw-browser/audio-engine/device-tap'
 import type { DeviceChainLevels, DeviceStageLevels, InstrumentActivity } from '@daw-browser/audio-engine/device-tap'
 import { subscribeFrame } from '~/lib/frame-loop'
@@ -88,8 +88,13 @@ export const createDeviceSignal = (input: { source: Accessor<DeviceTapSource | u
     stopFrames ??= subscribeFrame(tick)
   }
 
+  // Props-backed inputs are notified whenever anything their props are built from changes. The memos pass on only a different
+  // source or track, because every resubscription takes the tap away and gives it back, blanking the meters.
+  const source = createMemo(input.source)
+  const track = createMemo(input.trackId)
+
   createEffect(
-    () => ({ source: input.source(), trackId: input.trackId() }),
+    () => ({ source: source(), trackId: track() }),
     ({ source, trackId }) => {
       if (!source || trackId === undefined) return
 

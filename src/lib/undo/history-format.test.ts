@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { AUDIO_EFFECT_PARAMS_VERSION, createDefaultCompressorParams, type AutomationEnvelope, type JsonValue, type ProjectMidiMapping } from '@daw-browser/shared'
 import type { Track } from '@daw-browser/timeline-core/types'
+import type { ExternalProcessor } from '@daw-browser/external-plugins'
 import { z } from 'zod'
 
 import { convexApi, convexClient } from '~/lib/convex'
@@ -46,6 +47,31 @@ const clip = { clipRef: 'clip-1', startSec: 0, duration: 4, name: 'Clip 1' }
 const trackSnapshot = { trackRef: 'track-3', index: 2, name: 'Track 3', volume: 0.7, muted: false, soloed: false, kind: 'audio' as const, channelRole: 'track' as const, routing: { sends: [] } }
 const compressor = createDefaultCompressorParams()
 
+const vst3: ExternalProcessor = {
+  instanceId: '00000000-0000-4000-8000-000000000001',
+  targetId: 'track-1',
+  index: 0,
+  manifest: {
+    identity: { format: 'vst3', classId: 'fixture-class', vendor: 'Fixture Vendor', name: 'Fixture VST3', version: '1', architecture: 'arm64', binaryFingerprint: 'a'.repeat(64) },
+    role: 'effect',
+    audioInputs: [{ name: 'Input', channels: 2, enabled: true }],
+    audioOutputs: [{ name: 'Output', channels: 2, enabled: true }],
+    sidechainInputs: [],
+    parameters: [{ id: 1, title: 'Gain', unit: '', minimum: 0, maximum: 1, defaultValue: 0.5, stepCount: 100, readOnly: false, hidden: false }],
+    latencyFrames: 0,
+    tailFrames: 0,
+    supportsBypass: true,
+    supportsEditor: false,
+    supportsState: true,
+  },
+  parameterOverrides: { '1': 0.25 },
+  latencyFrames: 0,
+  tailFrames: 0,
+  bypassed: false,
+  health: { state: 'ready', updatedAt: 1 },
+  updatedAt: 1,
+}
+
 type EntryOfEveryType = { [Type in HistoryEntry['type']]: Extract<HistoryEntry, { type: Type }> }
 
 const entryOfEveryType = (): EntryOfEveryType => {
@@ -84,6 +110,8 @@ const entryOfEveryType = (): EntryOfEveryType => {
     'locator-change': { type: 'locator-change', projectId, data: { before: null, after: { id: 'locator-1', timeSec: 8, name: 'Verse' } } },
     'track-freeze-change': { type: 'track-freeze-change', projectId, data: { trackRef: 'track-1', before: null, after: makeFreeze({ trackId: 'track-1' }) } },
     'device-delete': { type: 'device-delete', projectId, data: { trackRef: 'track-1', device: { kind: 'effect', effectKind: 'compressor', instanceId: 'compressor-1' }, recoveryId: 'recovery-1' } },
+    'device-insert': { type: 'device-insert', projectId, data: { trackRef: 'track-1', device: { kind: 'effect', effectKind: 'compressor', instanceId: 'compressor-1' }, recoveryId: 'recovery-1' } },
+    'external-device-change': { type: 'external-device-change', projectId, data: { trackRef: 'track-1', instanceId: vst3.instanceId, before: null, after: { processor: vst3, state: 'AQIDBAU=' } } },
     'track-flatten-cloud': {
       type: 'track-flatten-cloud',
       projectId,

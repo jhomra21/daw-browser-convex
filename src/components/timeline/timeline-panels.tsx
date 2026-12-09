@@ -82,6 +82,8 @@ export type TimelinePanelsProps = {
     onLocalSaveFailed?: (projectId: string, message: string) => void
     onEffectError?: (title: string, message: string) => void
     onDeleteDevice?: (targetId: Track['id'] | 'master', device: DeviceRef) => Promise<boolean>
+    onDevicesInserted?: (targetId: Track['id'] | 'master', devices: DeviceRef[]) => void
+    onDeleteExternalDevice?: (instanceId: string) => Promise<void>
     onDeviceInsertActionsChange?: (actions: TimelineDeviceInsertActions) => void
     onExportSnapshotChange?: (snapshot: EffectsPanelExportSnapshot | undefined) => void
     onEffectChainElementChange?: (element: HTMLElement | undefined) => void
@@ -239,6 +241,8 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
         onLocalSaveFailed={panels().effectsPanel.onLocalSaveFailed}
         onEffectError={panels().effectsPanel.onEffectError}
         onDeleteDevice={panels().effectsPanel.onDeleteDevice}
+        onDevicesInserted={panels().effectsPanel.onDevicesInserted}
+        onDeleteExternalDevice={panels().effectsPanel.onDeleteExternalDevice}
         onDeviceInsertActionsChange={panels().effectsPanel.onDeviceInsertActionsChange}
         onExportSnapshotChange={panels().effectsPanel.onExportSnapshotChange}
         onEffectChainElementChange={panels().effectsPanel.onEffectChainElementChange}

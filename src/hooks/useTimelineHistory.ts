@@ -69,6 +69,8 @@ type UseTimelineHistoryOptions = {
   replay?: { undo: typeof execUndo; redo: typeof execRedo }
   // Undo and redo of a mapping edit change the project's mappings; the Mapping Browser reads them again.
   onMidiMappingsChanged?: () => void
+  // Undo and redo of a VST3 insert or delete change the plug-ins the native graph plays.
+  onExternalDevicesChanged?: () => void
 }
 
 export type TrackEdit = <T>(edit: Promise<T>) => Promise<T>
@@ -510,6 +512,8 @@ export function useTimelineHistory(
         context.tracks = workingTracks
 
         if (entry.type === 'midi-mapping-change') options.onMidiMappingsChanged?.()
+
+        if (entry.type === 'external-device-change') options.onExternalDevicesChanged?.()
 
         if (!outcome.applied) {
           manager.dropReserved(entry)

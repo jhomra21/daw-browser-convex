@@ -131,14 +131,41 @@ void silence_bench() {
       render(rig, left, right, kBlock);
       return std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - started).count() / static_cast<double>(left.size());
     };
-    const double loud = timed(loud_left, loud_right);
-    const double silent = timed(quiet, quiet);
+    // The best of three rounds of a loud second and ten silent ones, so that a busy machine does not decide the ratio.
+    double loud = 1.0e30, silent = 1.0e30;
+    for (int round = 0; round < 3; ++round) {
+      loud = std::min(loud, timed(loud_left, loud_right));
+      silent = std::min(silent, timed(quiet, quiet));
+    }
     char label[96];
     std::snprintf(label, sizeof(label), "%s silence cost / loud cost (loud %.1f ns per frame)", effect.name, loud);
     expect(silent <= 1.2 * loud, label, silent / loud);
   }
 }
 
+// A tone that decays from 1e-30 to 1e-45 (the subnormal range of a float starts at 1.2e-38) goes through every effect. Without
+// flush-to-zero around the render, anything that passes or scales the input hands subnormals to the caller, and any recursive state
+// that decays into the range slows the CPU where it does not flush them on its own. A hardware flush leaves none in the output.
+void denormal() {
+  constexpr uint32_t kRate = 48000;
+  constexpr size_t kFrames = 48000;
+  std::vector<float> input(kFrames);
+  for (size_t n = 0; n < kFrames; ++n) {
+    input[n] = static_cast<float>(1.0e-30 * std::pow(10.0, -15.0 * static_cast<double>(n) / kFrames) * std::sin(2.0 * kPi * 1000.0 * static_cast<double>(n) / kRate));
+  }
+  for (const HarnessEffectState &effect : kHarnessEffectStates) {
+    Rig rig(effect, kRate);
+    const Planar out = render(rig, input, input, 128);
+    size_t subnormal = 0;
+    for (size_t n = 0; n < kFrames; ++n) {
+      subnormal += std::fpclassify(out.left[n]) == FP_SUBNORMAL;
+      subnormal += std::fpclassify(out.right[n]) == FP_SUBNORMAL;
+    }
+    char label[96];
+    std::snprintf(label, sizeof(label), "%s subnormal samples in the output of a tone decaying through the subnormal range", effect.name);
+    expect(subnormal == 0, label, static_cast<double>(subnormal));
+  }
+}
 // A peaking band swept across the spectrum by automation (a new value every 8 frames) while a quiet 800 Hz tone plays: the band only
 // changes the tone's level, so what shows above 4 kHz (eighth-order high-pass) is the filter's own transient (the guide's click detector). The EQ's
 // direct-form biquads are smoothed rather than zero-delay-feedback (audit item 10), so this gate is a regression pin at the level
@@ -171,6 +198,7 @@ int run_graph_group(const char *group) {
   else if (std::strcmp(group, "blocks") == 0) blocks();
   else if (std::strcmp(group, "chaos") == 0) chaos();
   else if (std::strcmp(group, "silence-bench") == 0) silence_bench();
+  else if (std::strcmp(group, "denormal") == 0) denormal();
   else return -1;
   return failures;
 }

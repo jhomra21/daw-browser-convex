@@ -269,12 +269,12 @@ class ReverbKernel {
       value *= line_gain_[line];
       if (low_active_) {
         const double filtered = low_coefficient_[line].b0 * value + low_state_[line];
-        low_state_[line] = low_coefficient_[line].b1 * value - low_coefficient_[line].a1 * filtered;
+        low_state_[line] = dsp::flushDenormal(low_coefficient_[line].b1 * value - low_coefficient_[line].a1 * filtered);
         value = filtered;
       }
       if (high_active_) {
         const double filtered = high_coefficient_[line].b0 * value + high_state_[line];
-        high_state_[line] = high_coefficient_[line].b1 * value - high_coefficient_[line].a1 * filtered;
+        high_state_[line] = dsp::flushDenormal(high_coefficient_[line].b1 * value - high_coefficient_[line].a1 * filtered);
         value = filtered;
       }
       out[line] = value;

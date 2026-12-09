@@ -208,7 +208,7 @@ if(BUILD_TESTING)
   add_executable(daw-dsp-harness-test tests/dsp_harness_test.cpp tests/dsp_harness_kernels.cpp tests/dsp_harness_graph.cpp tests/dsp_harness_synth.cpp)
   target_compile_features(daw-dsp-harness-test PRIVATE cxx_std_20)
   target_link_libraries(daw-dsp-harness-test PRIVATE daw-audio-core)
-  foreach(group IN ITEMS bypass limiter-lookahead alias blocks transfer delay-sweep eq-sweep chaos
+  foreach(group IN ITEMS bypass limiter-lookahead denormal alias blocks transfer delay-sweep eq-sweep chaos
       synth-velocity-zero synth-envelope-floor synth-all-sound-off synth-steal-saturation)
     add_test(NAME daw-dsp-harness-${group} COMMAND daw-dsp-harness-test ${group})
   endforeach()

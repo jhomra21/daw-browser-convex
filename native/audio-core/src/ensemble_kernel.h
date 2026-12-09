@@ -5,6 +5,7 @@
 // right LFO phases of each line. The three lines sum at 1/sqrt(3): uncorrelated voices then keep the input's level.
 #include "dsp/fractional_delay.h"
 #include "dsp/lfo.h"
+#include "dsp/numeric_safety.h"
 #include "dsp/parameter_smoother.h"
 #include "dsp/wet_finish.h"
 
@@ -72,7 +73,7 @@ class EnsembleKernel {
     const float framesPerMs = static_cast<float>(sampleRate_ * 0.001);
     const float input[2] = {std::isfinite(inLeft) ? inLeft : 0.0F, std::isfinite(inRight) ? inRight : 0.0F};
     float wet[2] = {0.0F, 0.0F};
-    for (uint32_t c = 0; c < 2; ++c) lines_[c].push(input[c]);
+    for (uint32_t c = 0; c < 2; ++c) lines_[c].push(dsp::flushDenormal(input[c]));
     for (uint32_t voice = 0; voice < kVoices; ++voice) {
       const double third = static_cast<double>(voice) / kVoices;
       const double offset = static_cast<double>(spread * (static_cast<float>(voice) - 1.0F) * 0.25F);

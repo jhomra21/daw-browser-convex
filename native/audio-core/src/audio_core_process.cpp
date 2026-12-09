@@ -385,6 +385,8 @@ static daw_audio_core_result process_block(
   core->rejected_instrument_event_index = UINT32_MAX;
   if (rejected_events != nullptr) std::fill_n(rejected_events, DAW_AUDIO_CORE_MAX_INSTRUMENT_EVENTS, uint8_t{0});
   if (block == nullptr || block->outputs == nullptr) return DAW_AUDIO_CORE_INVALID_ARGUMENT;
+  // Subnormals cost tens of cycles each on hardware that does not flush them; the caller's mode comes back when the call returns.
+  const dsp::ScopedDenormalFlush flush;
   // Every call counts as one render epoch once it returns, whatever it rendered.
   const struct EpochGuard {
     Core &core;

@@ -212,8 +212,10 @@ if(BUILD_TESTING)
       synth-velocity-zero synth-envelope-floor synth-all-sound-off synth-steal-saturation)
     add_test(NAME daw-dsp-harness-${group} COMMAND daw-dsp-harness-test ${group})
   endforeach()
-  # The CPU ratio only means something optimised.
-  add_test(NAME daw-dsp-harness-silence-bench COMMAND daw-dsp-harness-test silence-bench CONFIGURATIONS Release RelWithDebInfo)
+  # Timings only mean something optimised.
+  foreach(group IN ITEMS silence-bench spectral-burst)
+    add_test(NAME daw-dsp-harness-${group} COMMAND daw-dsp-harness-test ${group} CONFIGURATIONS Release RelWithDebInfo)
+  endforeach()
   # Synth filter extremes (src/dsp/synth_filter.h), measured on the filter class.
   add_executable(daw-synth-filter-test tests/synth_filter_test.cpp)
   target_compile_features(daw-synth-filter-test PRIVATE cxx_std_20)

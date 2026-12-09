@@ -166,6 +166,53 @@ void denormal() {
     expect(subnormal == 0, label, static_cast<double>(subnormal));
   }
 }
+// What one analysis frame costs a render call. The FFT, the mode and the inverse all land in the call that completes a hop, so at the
+// small blocks of a live session that call is the worst of its neighbours by a wide margin. Each setting is timed over three runs of
+// three seconds and keeps the best worst call, so a busy machine does not decide it, and has to stay inside half of the call's own
+// deadline; the median and the 99th percentile are printed beside it. Spreading the work over the hop would need one more hop of
+// latency (the first output samples of a frame are due the moment it is computed), so this is a gate on the burst, not a cure for it.
+void spectral_burst() {
+  constexpr uint32_t kRate = 48000;
+  constexpr size_t kFrames = 3 * kRate;
+  constexpr size_t kWarm = kRate;
+  const std::vector<float> input = noise(31, 0.25, kFrames);
+  const char *modes[] = {"freeze", "gate", "morph", "shift-blur", "hpss", "noise-reduce"};
+  for (const uint32_t fft : {1024U, 2048U, 4096U}) {
+    for (uint32_t mode = 0; mode < 6; ++mode) {
+      for (const uint32_t block : {64U, 128U}) {
+        double worst = 1.0e30, p99 = 0.0, median = 0.0;
+        for (int run = 0; run < 3; ++run) {
+          HarnessEffectState effect = effect_named("spectral");
+          effect.latency_frames = fft;
+          std::vector<uint8_t> state = effect.bytes;
+          put_u32(state, 4, fft);
+          put_u32(state, 12, mode);
+          Rig rig(effect, kRate, {}, state);
+          std::vector<float> left(block), right(block);
+          std::vector<double> calls;
+          for (size_t position = 0; position + block <= kFrames; position += block) {
+            const auto started = std::chrono::steady_clock::now();
+            rig.process(input.data() + position, input.data() + position, block, {}, left.data(), right.data());
+            const double micros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - started).count();
+            if (position >= kWarm) calls.push_back(micros);
+          }
+          std::sort(calls.begin(), calls.end());
+          if (calls.back() < worst) {
+            worst = calls.back();
+            p99 = calls[calls.size() * 99 / 100];
+            median = calls[calls.size() / 2];
+          }
+        }
+        const double deadline = 1.0e6 * block / kRate;
+        char label[160];
+        std::snprintf(label, sizeof(label), "spectral %s fft %u block %u: worst call / deadline (%.0f us; median %.1f, p99 %.1f, worst %.1f us, <= 0.5)", modes[mode], fft, block,
+          deadline, median, p99, worst);
+        expect(worst <= 0.5 * deadline, label, worst / deadline);
+      }
+    }
+  }
+}
+
 // A peaking band swept across the spectrum by automation (a new value every 8 frames) while a quiet 800 Hz tone plays: the band only
 // changes the tone's level, so what shows above 4 kHz (eighth-order high-pass) is the filter's own transient (the guide's click detector). The EQ's
 // direct-form biquads are smoothed rather than zero-delay-feedback (audit item 10), so this gate is a regression pin at the level
@@ -199,6 +246,7 @@ int run_graph_group(const char *group) {
   else if (std::strcmp(group, "chaos") == 0) chaos();
   else if (std::strcmp(group, "silence-bench") == 0) silence_bench();
   else if (std::strcmp(group, "denormal") == 0) denormal();
+  else if (std::strcmp(group, "spectral-burst") == 0) spectral_burst();
   else return -1;
   return failures;
 }

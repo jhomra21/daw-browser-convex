@@ -5,6 +5,7 @@
 #include "synth_test_rig.h"
 
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -197,6 +198,86 @@ void synth_activity() {
   check(tap.playhead_count == 0, "a synth has no playhead", tap.playhead_count, 0.0);
 }
 
+// The render cost of the tap: 16 tracks of four devices (utility, gate, compressor, utility) into a master, 512-frame blocks of noise.
+// The tap watches one track, as the app does, so the cost is that track's four stages. Best of five passes per mode, interleaved.
+constexpr uint32_t kBenchTracks = 16;
+constexpr uint32_t kBenchBlocks = 4000;
+
+struct Bench {
+  daw_audio_core_handle core = 0;
+  daw_audio_utility_state utility = utility_state(0.0F);
+  daw_audio_gate_state gate{.enabled = 1, .threshold_db = -40.0F, .ratio = 4.0F, .attack_ms = 1.0F, .hold_ms = 20.0F, .release_ms = 120.0F,
+    .hysteresis_db = 6.0F, .range_db = -80.0F, .link = 1.0F, .sidechain_frequency_hz = 80.0F, .sidechain_q = 0.707F, .sidechain_mix = 1.0F};
+  daw_audio_compressor_state compressor = compressor_state(-24.0F);
+  std::vector<float> noise = std::vector<float>(kBlock);
+
+  Bench() {
+    const daw_audio_core_config config{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .max_frames_per_block = kBlock, .max_channels = 2,
+      .max_assets = 1, .sample_rate_hz = kRate};
+    expect_ok(daw_audio_core_create(&config, &core), "create");
+    std::vector<daw_audio_graph_node_descriptor> nodes;
+    std::vector<daw_audio_graph_edge_descriptor> edges;
+    std::vector<daw_audio_processor_descriptor> processors;
+    const auto device = [&](uint32_t node, uint32_t instance, daw_audio_processor_kind kind, uint32_t version, const auto &state) {
+      processors.push_back({.node_id = node, .instance_id = instance, .kind = kind, .state_version = version, .state_size = sizeof(state),
+        .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .state = reinterpret_cast<const uint8_t *>(&state)});
+    };
+    for (uint32_t track = 1; track <= kBenchTracks; ++track) {
+      nodes.push_back({.id = track, .kind = DAW_AUDIO_GRAPH_NODE_SOURCE, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
+        .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO, .input_bus = 0});
+      edges.push_back({.id = track, .from_node_id = track, .to_node_id = kBenchTracks + 1, .gain = 0.25F, .tap = DAW_AUDIO_GRAPH_EDGE_POST_FADER});
+      device(track, track * 10 + 1, DAW_AUDIO_PROCESSOR_KIND_UTILITY, DAW_AUDIO_CORE_PROCESSOR_UTILITY_SCHEMA_VERSION, utility);
+      device(track, track * 10 + 2, DAW_AUDIO_PROCESSOR_KIND_GATE, DAW_AUDIO_CORE_PROCESSOR_GATE_SCHEMA_VERSION, gate);
+      device(track, track * 10 + 3, DAW_AUDIO_PROCESSOR_KIND_COMPRESSOR, DAW_AUDIO_CORE_PROCESSOR_COMPRESSOR_SCHEMA_VERSION, compressor);
+      device(track, track * 10 + 4, DAW_AUDIO_PROCESSOR_KIND_UTILITY, DAW_AUDIO_CORE_PROCESSOR_UTILITY_SCHEMA_VERSION, utility);
+    }
+    nodes.push_back({.id = kBenchTracks + 1, .kind = DAW_AUDIO_GRAPH_NODE_MASTER, .input_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO,
+      .output_layout = DAW_AUDIO_GRAPH_LAYOUT_STEREO});
+    const daw_audio_graph_prepare_request request{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .graph_revision = 1,
+      .node_count = static_cast<uint32_t>(nodes.size()), .edge_count = static_cast<uint32_t>(edges.size()),
+      .processor_count = static_cast<uint32_t>(processors.size()), .nodes = nodes.data(), .edges = edges.data(), .processors = processors.data()};
+    expect_ok(daw_audio_core_prepare_graph(core, &request), "prepare");
+    expect_ok(daw_audio_core_publish(core, 1), "publish");
+    const daw_audio_transport_state transport{.epoch = 1, .running = 1};
+    expect_ok(daw_audio_core_set_transport(core, &transport), "transport");
+    uint32_t seed = 12345;
+    for (float &sample : noise) {
+      seed = seed * 1664525u + 1013904223u;
+      sample = 0.3F * (static_cast<float>(seed >> 8) / 8388608.0F - 1.0F);
+    }
+  }
+  ~Bench() { daw_audio_core_destroy(core); }
+  Bench(const Bench &) = delete;
+  Bench &operator=(const Bench &) = delete;
+
+  // Microseconds per block.
+  double pass() {
+    std::vector<float> out_left(kBlock), out_right(kBlock);
+    const float *inputs[]{noise.data(), noise.data()};
+    float *outputs[]{out_left.data(), out_right.data()};
+    const daw_audio_core_process_block block{.abi_version = DAW_AUDIO_CORE_ABI_VERSION, .frame_count = kBlock, .channel_count = 2,
+      .input_bus_count = 1, .inputs = inputs, .outputs = outputs};
+    const auto begin = std::chrono::steady_clock::now();
+    for (uint32_t index = 0; index < kBenchBlocks; ++index) expect_ok(daw_audio_core_process(core, &block), "process");
+    return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - begin).count() / kBenchBlocks;
+  }
+};
+
+void bench() {
+  Bench rig;
+  rig.pass();
+  double off = 1.0e9, on = 1.0e9;
+  for (int run = 0; run < 5; ++run) {
+    expect_ok(daw_audio_core_set_device_tap_node(rig.core, 0), "clear");
+    off = std::min(off, rig.pass());
+    expect_ok(daw_audio_core_set_device_tap_node(rig.core, 1), "select");
+    on = std::min(on, rig.pass());
+  }
+  check(daw_audio_core_device_tap(rig.core)->stage_count == 4, "the tap measured the selected track's four devices", daw_audio_core_device_tap(rig.core)->stage_count, 4.0);
+  std::printf("bench tap off %.2f us/block, tap on one track %.2f us/block (%+.2f%%), block budget %.0f us\n", off, on, (on / off - 1.0) * 100.0,
+    kBlock * 1.0e6 / kRate);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -206,6 +287,7 @@ int main(int argc, char **argv) {
   else if (group == "selection") selection();
   else if (group == "sampler-activity") sampler_activity();
   else if (group == "synth-activity") synth_activity();
+  else if (group == "bench") bench();
   else {
     std::fprintf(stderr, "unknown group\n");
     return 2;

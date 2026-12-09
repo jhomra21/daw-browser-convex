@@ -178,6 +178,8 @@ if(BUILD_TESTING)
   foreach(group stage-levels gain-reduction selection sampler-activity synth-activity)
     add_test(NAME daw-device-tap-${group} COMMAND daw-device-tap-test ${group})
   endforeach()
+  # The cost of the tap only means something optimised.
+  add_test(NAME daw-device-tap-bench COMMAND daw-device-tap-test bench CONFIGURATIONS Release RelWithDebInfo)
   # Synth modulation and velocity (S7, S9): one ctest per group, through the public C API.
   add_executable(daw-synth-modulation-test tests/synth_modulation_test.cpp)
   target_compile_features(daw-synth-modulation-test PRIVATE cxx_std_20)

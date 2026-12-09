@@ -4,8 +4,9 @@
 //
 // Signal path per channel: Color pre-EQ (a low and a high shelf) -> Drive -> warp -> Color post-EQ (the inverse shelves)
 // -> Post Clip -> Output -> dry/wet. Hi-Quality runs the warp at twice the rate between a minimum-phase polyphase IIR
-// half-band pair, with first-order antiderivative antialiasing (ADAA) on every shaped sample; without it the curve is evaluated
-// directly. The Color filters run at the base rate; Post Clip has a half-band pair of its own.
+// half-band pair, with first-order antiderivative antialiasing (ADAA) on every shaped sample; without it the same ADAA runs at the
+// base rate, which costs a half-sample of delay and a gentle high-frequency droop (cos(pi f / fs)) instead of a second rate's
+// worth of latency. The Color filters run at the base rate; Post Clip has a half-band pair of its own.
 //
 // With Hi-Quality the wet path trails the input by about three frames per half-band pair (2.6 at low frequencies, rising to
 // 14 at 20 kHz at 44.1 kHz), which a partial Dry/Wet would turn into a comb. The device declares latency_frames() and holds the dry
@@ -339,7 +340,7 @@ class SaturatorKernel {
 
   double clip_sample(Channel &channel, const SaturatorConfig &config, bool hi_quality, double x) const {
     const uint32_t curve = config.post_clip == 1 ? kAnalog : kClip;
-    if (!hi_quality) return shape_.value(curve, x);
+    if (!hi_quality) return channel.clip.process(shape_, curve, x, false);
     const dsp::PolyphaseIirHalfBand2x::Pair pair = channel.clip_oversampler.up(x);
     const double first = channel.clip.process(shape_, curve, pair.first, false);
     const double second = channel.clip.process(shape_, curve, pair.second, false);
@@ -361,7 +362,7 @@ class SaturatorKernel {
       const double second = channel.shaper.process(shape_, config.curve, pair.second, false);
       wet = channel.droop.process(channel.oversampler.down(first, second), kDroopCompensation);
     } else {
-      wet = shape_.value(config.curve, u);
+      wet = channel.shaper.process(shape_, config.curve, u, shape_moved);
     }
     if (shelves_active_) {
       wet = channel.post[1].process(wet, shelves_.post[1]);

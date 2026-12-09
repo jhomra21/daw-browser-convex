@@ -171,7 +171,9 @@ double aliasAt(float driveDb, bool quality) {
 void aliasReduction() {
   expectAtMost("hq alias energy at 12 dB drive, 4992 Hz (dB rel. fundamental)", aliasAt(12.0F, true), -50.0);
   expectAtMost("hq alias energy at 24 dB drive, 4992 Hz (dB rel. fundamental)", aliasAt(24.0F, true), -40.0);
-  expectAtLeast("standard alias energy at 24 dB is the unoversampled reference (dB)", aliasAt(24.0F, false), aliasAt(24.0F, true) + 15.0);
+  // Standard runs the same first-order ADAA at the base rate, so it aliases less than a bare tanh (about 13 dB at this drive) and
+  // still clearly more than the oversampled path.
+  expectAtLeast("standard alias energy at 24 dB stays above Hi-Quality's (dB)", aliasAt(24.0F, false), aliasAt(24.0F, true) + 8.0);
 }
 
 void driveLevel() {

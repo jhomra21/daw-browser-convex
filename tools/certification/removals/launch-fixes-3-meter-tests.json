@@ -1,0 +1,61 @@
+{
+ "ruling": "acceptance-reports/launch-fixes-3/RULING-METER-TEST-REMOVAL.md",
+ "removed": [
+  {
+   "file": "packages/audio-engine/src/effects/compressor-chain-state.test.ts",
+   "test": "binds listeners registered before async construction and keeps them across replacement"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/compressor-worklet.test.ts",
+   "test": "rejects malformed and non-finite meter frames"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/compressor-worklet.test.ts",
+   "test": "accepts valid meter frames"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/static-worklet-chain.test.ts",
+   "test": "closes a retired gate even when a meter-reset listener throws"
+  },
+  {
+   "file": "packages/audio-engine/src/live-mixer-runtime.test.ts",
+   "test": "fault bypass preserves a failed publication mark for an equal retry"
+  },
+  {
+   "file": "packages/audio-engine/src/live-mixer-runtime.test.ts",
+   "test": "preserves a later meter publication failure across a pending reconnect"
+  },
+  {
+   "file": "packages/audio-engine/src/live-mixer-runtime.test.ts",
+   "test": "retries retirement after a meter reset throw and closes the port exactly once"
+  },
+  {
+   "file": "packages/audio-engine/src/live-mixer-runtime.test.ts",
+   "test": "rebinds the meter after the one-instance recovery fast path"
+  },
+  {
+   "file": "packages/audio-engine/src/live-mixer-runtime.test.ts",
+   "test": "a meter subscribed before the chain installs receives frames from the installed gate"
+  },
+  {
+   "file": "packages/audio-engine/src/master-fx-runtime.test.ts",
+   "test": "fault bypass preserves a failed publication mark for an equal retry"
+  },
+  {
+   "file": "packages/audio-engine/src/master-fx-runtime.test.ts",
+   "test": "preserves a later meter publication failure across a pending reconnect"
+  },
+  {
+   "file": "packages/audio-engine/src/master-fx-runtime.test.ts",
+   "test": "retries retirement after a meter reset throw and closes the port exactly once"
+  },
+  {
+   "file": "packages/audio-engine/src/master-fx-runtime.test.ts",
+   "test": "rebinds the meter after the one-instance recovery fast path"
+  },
+  {
+   "file": "packages/audio-engine/src/master-fx-runtime.test.ts",
+   "test": "a meter subscribed before the chain installs receives frames from the installed gate"
+  }
+ ]
+}

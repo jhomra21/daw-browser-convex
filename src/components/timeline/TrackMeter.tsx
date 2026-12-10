@@ -15,13 +15,13 @@ const TrackMeter: Component<TrackMeterProps> = (props) => (
   <div class="track-meter-strip relative my-1.5 ml-2 mr-1.5 shrink-0 self-stretch">
     <ClipIndicator label={props.label} lit={props.lit} onReset={props.onReset} />
     <div class="absolute inset-x-0 bottom-0 top-1.5 flex items-end justify-center gap-1" aria-hidden="true">
-      <div class="relative h-full w-1 overflow-hidden bg-black/75">
+      <div class="relative h-full w-1 overflow-hidden bg-meter-well">
         <div
           class={cn("absolute bottom-0 w-full transition-all duration-75", props.left >= 0.98 ? "bg-meter-clipping" : "bg-meter-safe")}
           style={{ height: `${props.left * 100}%` }}
         />
       </div>
-      <div class="relative h-full w-1 overflow-hidden bg-black/75">
+      <div class="relative h-full w-1 overflow-hidden bg-meter-well">
         <div
           class={cn("absolute bottom-0 w-full transition-all duration-75", props.right >= 0.98 ? "bg-meter-clipping" : "bg-meter-safe")}
           style={{ height: `${props.right * 100}%` }}

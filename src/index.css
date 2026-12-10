@@ -64,6 +64,7 @@
   --meter-safe: oklch(0.64 0.15 160);
   --meter-warning: oklch(0.78 0.16 85);
   --meter-clipping: oklch(0.64 0.22 27);
+  --meter-well: oklch(0.3 0.005 286);
   --device-graph-background: oklch(0.985 0.001 286);
   --device-graph-grid: oklch(0.35 0.005 286 / 0.16);
   --device-graph-accent: oklch(0.75 0.13 210);
@@ -132,6 +133,8 @@
   --meter-safe: oklch(0.64 0.15 160);
   --meter-warning: oklch(0.78 0.16 85);
   --meter-clipping: oklch(0.64 0.22 27);
+  /* The empty meter must stand out from the near-black header, so it is lighter than the surface here. */
+  --meter-well: oklch(0.34 0.006 286);
   --device-graph-background: oklch(0.11 0.003 286);
   --device-graph-grid: oklch(1 0 0 / 0.16);
   --device-graph-accent: oklch(0.75 0.13 210);
@@ -199,6 +202,7 @@
   --color-meter-safe: var(--meter-safe);
   --color-meter-warning: var(--meter-warning);
   --color-meter-clipping: var(--meter-clipping);
+  --color-meter-well: var(--meter-well);
   --color-device-graph-background: var(--device-graph-background);
   --color-device-graph-grid: var(--device-graph-grid);
   --color-device-graph-accent: var(--device-graph-accent);

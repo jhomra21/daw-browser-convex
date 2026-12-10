@@ -19,8 +19,8 @@ const ClipIndicator: Component<{
       props.onReset();
     }}
   >
-    <span class={`h-full w-1 ${props.lit ? "bg-meter-clipping" : "bg-black/75"}`} />
-    <span class={`h-full w-1 ${props.lit ? "bg-meter-clipping" : "bg-black/75"}`} />
+    <span class={`h-full w-1 ${props.lit ? "bg-meter-clipping" : "bg-meter-well"}`} />
+    <span class={`h-full w-1 ${props.lit ? "bg-meter-clipping" : "bg-meter-well"}`} />
   </button>
 );
 

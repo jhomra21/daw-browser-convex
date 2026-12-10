@@ -42,7 +42,9 @@ const play = async (tracks: readonly Track[], sampleRate = 48_000) => {
   return { host, messages }
 }
 
-type HostMessage = Omit<Extract<PortableWasmControlMessage, { type: 'register-asset' | 'schedule-sources' }>, 'version'> & { version: number }
+type HostControl<Type extends PortableWasmControlMessage['type']> = Omit<Extract<PortableWasmControlMessage, { type: Type }>, 'version'> & { version: number }
+
+type HostMessage = HostControl<'register-asset'> | HostControl<'schedule-sources'>
 
 const schedule = (host: { handleMessage: (message: HostMessage) => void }, tracks: readonly Track[], revision: number) => {
   const frames = 480_000

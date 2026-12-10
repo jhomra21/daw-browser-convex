@@ -674,6 +674,15 @@ extern "C" daw_audio_core_result daw_audio_core_wasm_graph_set_device_tap_node(u
   return daw_audio_core_set_device_tap_node(to_handle(wasm_graph_core), node_id);
 }
 
+extern "C" daw_audio_core_result daw_audio_core_wasm_graph_set_meters_enabled(uint32_t enabled) {
+  if (!wasm_graph_initialized) return DAW_AUDIO_CORE_NOT_PREPARED;
+  return daw_audio_core_set_meters_enabled(to_handle(wasm_graph_core), enabled);
+}
+
+extern "C" const daw_audio_meter_block *daw_audio_core_wasm_graph_meters(void) {
+  return wasm_graph_initialized ? daw_audio_core_meters(to_handle(wasm_graph_core)) : nullptr;
+}
+
 extern "C" const daw_audio_device_tap_block *daw_audio_core_wasm_graph_device_tap(void) {
   return wasm_graph_initialized ? daw_audio_core_device_tap(to_handle(wasm_graph_core)) : nullptr;
 }

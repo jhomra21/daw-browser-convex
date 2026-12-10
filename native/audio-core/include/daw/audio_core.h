@@ -1559,6 +1559,29 @@ daw_audio_core_result daw_audio_core_set_device_tap_node(daw_audio_core_handle c
 /* The core's own block, rewritten by every process call. Read it from the thread that processes, after process returned. */
 const daw_audio_device_tap_block *daw_audio_core_device_tap(daw_audio_core_handle core);
 
+#define DAW_AUDIO_CORE_METER_MAX_NODES 64u
+
+/* What the core measured of one live node's output (after its fader, mute and solo) in the last block. Mean square is over
+ * the block's frames per channel; peak is the largest absolute sample. */
+typedef struct daw_audio_meter_entry {
+  uint64_t node_id;
+  float mean_square[2];
+  float peak[2];
+} daw_audio_meter_entry;
+
+/* One block of every live node of the published graph, the master included, in the graph's node order. entry_count is 0 while
+ * meters are disabled or no graph renders. */
+typedef struct daw_audio_meter_block {
+  uint32_t frame_count;
+  uint32_t entry_count;
+  daw_audio_meter_entry entries[DAW_AUDIO_CORE_METER_MAX_NODES];
+} daw_audio_meter_block;
+
+/* Turns the output meter on or off; the first block rendered after off clears the block. Control thread. */
+daw_audio_core_result daw_audio_core_set_meters_enabled(daw_audio_core_handle core, uint32_t enabled);
+/* The core's own block, rewritten by every process call. Read it from the thread that processes, after process returned. */
+const daw_audio_meter_block *daw_audio_core_meters(daw_audio_core_handle core);
+
 daw_audio_core_result daw_audio_core_prepare(
   daw_audio_core_handle core,
   const daw_audio_core_prepare_request *request);
@@ -1793,6 +1816,9 @@ daw_audio_core_result daw_audio_core_wasm_graph_process_planar(
 /* The device tap of the wasm graph core: selects the measured node, and the block (daw_audio_device_tap_block) the last
  * process call wrote, which stays at this address for the core's life. */
 daw_audio_core_result daw_audio_core_wasm_graph_set_device_tap_node(uint64_t node_id);
+/* The output meter of the wasm graph core: enables measuring, and the block (daw_audio_meter_block) the last process measured. */
+daw_audio_core_result daw_audio_core_wasm_graph_set_meters_enabled(uint32_t enabled);
+const daw_audio_meter_block *daw_audio_core_wasm_graph_meters(void);
 const daw_audio_device_tap_block *daw_audio_core_wasm_graph_device_tap(void);
 daw_audio_core_result daw_audio_core_wasm_graph_set_transport(
   uint32_t epoch,

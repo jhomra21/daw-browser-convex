@@ -69,7 +69,8 @@ export const createProjectWithKind = async (input: CreateProjectWithKindInput) =
   if (input.kind === 'local') {
     if (input.currentProjectId) await input.flushCurrentProject(input.currentProjectId)
     const projectId = await input.createLocal(input.name)
-    await input.loadLocalProjects()
+    // The project exists now; a failed list refresh must not strand it. Opening it reloads the list.
+    await input.loadLocalProjects().catch(() => undefined)
     await input.navigate(projectId)
 
     return projectId

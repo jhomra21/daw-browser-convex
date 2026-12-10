@@ -57,6 +57,23 @@ test('creates a named local project from a cloud project', async () => {
   expect(result.calls).toContain('local:Local')
 })
 
+test('a failed project list refresh does not undo or hide a created local project', async () => {
+  const calls: string[] = []
+
+  const projectId = await createProjectWithKind({
+    kind: 'local',
+    currentProjectId: '',
+    createLocal: async () => 'project:local-created',
+    createCloud: async () => {},
+    flushCurrentProject: async () => {},
+    loadLocalProjects: async () => { throw new Error('catalog blocked') },
+    navigate: async (id) => { calls.push(`navigate:${id}`) },
+  })
+
+  expect(projectId).toBe('project:local-created')
+  expect(calls).toEqual(['navigate:project:local-created'])
+})
+
 test('chooses the next untitled name across project kinds', () => {
   const projects = [
     { name: 'Untitled' },

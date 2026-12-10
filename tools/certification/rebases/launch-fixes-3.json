@@ -1,0 +1,285 @@
+{
+ "name": "launch-fixes-3",
+ "sequence": 218,
+ "createdAt": "2026-12-10T01:05:50.356Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "apps/desktop/audio-host.ts",
+   "from": "f22a1dd09f8ad6e896f5697119f2ded7a33e262e660794b16811a5ca1b75f289",
+   "to": "67d841911c6787618e7f40b6f856a7cce49a58585913d35fe508b601455df9c2"
+  },
+  {
+   "file": "native/audio-core/include/daw/audio_core.h",
+   "from": "af245cc71df7e8edd13d9bbe040ed21cbd5a1de38d90b42bbed7788bda047532",
+   "to": "107a49bc51b442919045d772362097ea21308d5e7d8e4135efaa65ec46ebd9c9"
+  },
+  {
+   "file": "native/audio-core/src/audio_core.cpp",
+   "from": "59a1bef1740cefe9781d351e8e18cc8f0a780bd35c245a28659c3421d7385022",
+   "to": "7b4e1700496aff9a07a055bcb362c4100c90308f3d8d385d18e1aeb6504e8f9b"
+  },
+  {
+   "file": "native/audio-core/tests/audio_core_test.cpp",
+   "from": "ee103e55c31a10da84fa343a70de1d731feca9b829d9f9df78cde3409a887ea0",
+   "to": "678dc4f3033cafd4079e44ac31aadd831351d9dcc142381ae8b31a1557381737"
+  },
+  {
+   "file": "native/audio-host-macos/src/audio-host.cpp",
+   "from": "c68fed614f29a1cfbd2cb49dbfa97e91b9ed80d7ec5efdaafd8e9b615514d422",
+   "to": "24d7c5dcde1ee256e48256ed7eb7e0d050c68b84ee2f86d36cb55fdd4d68c533"
+  },
+  {
+   "file": "native/audio-host-macos/tests/audio_host_test.cpp",
+   "from": "cf77e0e7d7291a6098513d1bee110024df8f5ad57ba41856ea26fbbb3ffd8842",
+   "to": "ffdd1f147038c74421a1da9f95da0a9571e3a845e6b4ff676d30a80241f52fab"
+  },
+  {
+   "file": "packages/audio-engine/src/backends/wasm-audio-worklet-backend.ts",
+   "from": "b74e90e9294e1e7c1a101e78faed82c92a9c985ae56bdcf75e25f5bde89259ce",
+   "to": "8a44f51e4807b9f2397f4e1190fa9ab2783da2afa9cdd11fb79591633fb02750"
+  },
+  {
+   "file": "packages/audio-engine/src/native-host-wire.ts",
+   "from": "6ee37dd8ffdea9c9e90d6e86f5914bae6b35c7063ecc56df3b28d2c158e216d4",
+   "to": "72698f8874614e520b2cb416134076a86bdfb1e6555d16439117cf9e3b6367f9"
+  },
+  {
+   "file": "packages/audio-engine/src/portable-wasm-protocol.ts",
+   "from": "7e35fde35d12020628b1c4acfe4e1f73b6bc64a6177008b6bf5b38c1087be98e",
+   "to": "f365e907265eb150837b83e1a02d14d9d57d25e65d2792086f699764e1460639"
+  },
+  {
+   "file": "public/audio-core/daw-audio-core.manifest.json",
+   "from": "4112afcbd4b29d64c244d555bd56c8723a0baee84a1aceee4ce883a5e2fb24b5",
+   "to": "92e4550b88d6ed6b7da94347e84664fdb571d256cd51080dc43979a4b55460df"
+  },
+  {
+   "file": "public/audio-core/daw-audio-core.wasm",
+   "from": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60",
+   "to": "956463011de8b32d34c319fed31ca910e46a9f520d6442267b8cff72067cca3b"
+  },
+  {
+   "file": "public/audio-worklets/daw-portable-audio-core-host-v2.js",
+   "from": "e5c63b630e8a5deb39b683aee11e73f9fa49ea7b50d8c6194c25b06e9537e90f",
+   "to": "53be82cbe4bd8455589d28bd3ba5eea3d9dffbb35ed39688b91300345b53394c"
+  },
+  {
+   "file": "src/components/Timeline.tsx",
+   "from": "baf89d37e006116e7d31f14b0dcd82e300ad4f7ee11ada8ae9be34c029b33845",
+   "to": "2809e085de51ba6b29b11d5c33aef120fae807416670e8c25261701bea6b9224"
+  },
+  {
+   "file": "src/components/effects/Granular.tsx",
+   "from": "26644cad7ff6745e285286c4f432f09bf7a6d98c409b20918d784232ec252c51",
+   "to": "5107cf9628a1597cd88721e6577072bf566c53cf5beb38e7e6cdbb89e3aac347"
+  },
+  {
+   "file": "src/hooks/useTimelinePlayback.ts",
+   "from": "dd10623b0829307f43daff602cbdf75d33a1f493341b426aea8b637a9e8415f8",
+   "to": "6455774b13f87343dcd0aa07f0b2e8c8df9e526166fca6371a4ca4f25631e9a8"
+  },
+  {
+   "file": "src/lib/desktop/native-observation.ts",
+   "from": "d23cb8e09e689c3f6b634ba890679538ad7c75574869fb855e68dbe023022d32",
+   "to": "8cce394b5b73ae83bd5a141fa0ced08dbe32915d591451854da1876f14be710e"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-controller.ts",
+   "from": "0326005d9ca4e077f70be755019c434a22547fa00f641bdeed8d143d003a4e1c",
+   "to": "f20d6025d22127e1006b7f284e6ecc321467599e343a8cdee1c2afa3293d8bbd"
+  },
+  {
+   "file": "src/lib/portable-browser-playback-controller.ts",
+   "from": "1545ceffcdec1f7da2261134eed894f3f4639e00d942a07a678c74173cb91df8",
+   "to": "46a681e3cb2a586bd77eb42bdf4c98ceeb1e3f95a43e89ecd4a921ea1ed5d2e0"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-panel-audiohost",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 146,
+   "new": 147
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-i6-desktop",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 469,
+   "new": 472
+  },
+  {
+   "path": [
+    "traces",
+    "controller",
+    "treeSha256"
+   ],
+   "old": "8eb913e6156858898ca2800be6b1cb768977c52e937ecbe8ba42f443ee183d6c",
+   "new": "9f27cf901cebdb0469000da32e26e16c1d8259a1296f043f8e238442768aa9a3"
+  },
+  {
+   "path": [
+    "traces",
+    "hook",
+    "treeSha256"
+   ],
+   "old": "ae9514503eac7630abeae2c9d7572118f7f2fac0f1892b19558a0e022607097a",
+   "new": "bc561b89c8e704fee2a1654b75a07287b9726cfa73bdd03fad10e4b494c4da1e"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "value"
+   ],
+   "old": "33a9a266db09302270c588c9755a2fdb958ca5640d3ca5a97b9acca9ade72e31",
+   "new": "26779f92dac20bb745f0d5c1bdb8002031225948a0d244778e1ad784546da16a"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.wasm"
+   ],
+   "old": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60",
+   "new": "956463011de8b32d34c319fed31ca910e46a9f520d6442267b8cff72067cca3b"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm"
+   ],
+   "old": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60",
+   "new": "956463011de8b32d34c319fed31ca910e46a9f520d6442267b8cff72067cca3b"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-wasm-source-hash",
+    "judge",
+    "files",
+    "public/audio-core/daw-audio-core.manifest.json"
+   ],
+   "old": "4112afcbd4b29d64c244d555bd56c8723a0baee84a1aceee4ce883a5e2fb24b5",
+   "new": "92e4550b88d6ed6b7da94347e84664fdb571d256cd51080dc43979a4b55460df"
+  },
+  {
+   "path": [
+    "gates",
+    "name=x-test-native",
+    "judge",
+    "total"
+   ],
+   "old": 208,
+   "new": 227
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/dsp-worklets-v1.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 7,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/device-tap.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 6,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/dsp-worklets-v1.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 7,
+    "skip": 0,
+    "fail": 0
+   }
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/device-tap.test.ts"
+   ],
+   "old": null,
+   "new": {
+    "pass": 6,
+    "skip": 0,
+    "fail": 0
+   }
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRenamedWitness": [],
+  "renamedWitnessRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full",
+  "provenance": {
+   "scope": [
+    "--full"
+   ],
+   "head": "066d272223c956d24616d9892171d6d2462977d6",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "2d5172132d3ab2f826f188398f5c2b157fea0f8b2ff466d1129e8e983e215190",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "2d5172132d3ab2f826f188398f5c2b157fea0f8b2ff466d1129e8e983e215190",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/bless-launch-fixes-3-2026-12-10T00-29-01.618Z/live",
+   "resultSha256": "c7edd3cece5a18e9bc9f127879a0ea266a589d5184214aaabecc12b924760fde",
+   "seconds": 2208.655093709,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

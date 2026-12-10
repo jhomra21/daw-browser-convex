@@ -25,6 +25,7 @@ import {
   readPortableWasmRecordingStatusMessage,
   readPortableWasmTransportPositionMessage,
   readPortableWasmDeviceTapMessage,
+  readPortableWasmOutputMetersMessage,
   type PortableWasmControlMessage,
   type PortableWasmPreparedSourceEvent,
   type PortableWasmProcessorEvent,
@@ -46,6 +47,7 @@ import {
 import { encodePortableGraphEnvelope } from '../native-host-wire'
 import { safeDisconnect } from '../safe-disconnect'
 import { decodeDeviceTapBlock, type DeviceTapBlock } from '../device-tap'
+import { decodeOutputMeterBlock, type OutputMeterEntry } from '../output-meter'
 
 export type PortableWasmPagedCapabilities = {
   pagedAbi: number
@@ -142,6 +144,7 @@ export class PortableWasmPlaybackSession {
   private graphContinuityListeners = new Set<(message: Extract<PortableWasmStatusMessage, { type: 'graph-continuity' }>) => void>()
   private transportPositionListeners = new Set<(message: Extract<PortableWasmStatusMessage, { type: 'transport-position' }>) => void>()
   private deviceTapListeners = new Set<(block: DeviceTapBlock) => void>()
+  private outputMeterListeners = new Set<(entries: readonly OutputMeterEntry[]) => void>()
   private active = false
   private disposed = false
 
@@ -215,6 +218,16 @@ export class PortableWasmPlaybackSession {
       const block = decodeDeviceTapBlock(new DataView(deviceTap.bytes.buffer, deviceTap.bytes.byteOffset, deviceTap.bytes.byteLength), 0, true)
 
       if (block) for (const listener of this.deviceTapListeners) listener(block)
+
+      return
+    }
+
+    const outputMeters = readPortableWasmOutputMetersMessage(value)
+
+    if (outputMeters) {
+      const entries = decodeOutputMeterBlock(new DataView(outputMeters.bytes.buffer, outputMeters.bytes.byteOffset, outputMeters.bytes.byteLength), 0, true)
+
+      if (entries) for (const listener of this.outputMeterListeners) listener(entries)
 
       return
     }
@@ -560,6 +573,19 @@ export class PortableWasmPlaybackSession {
     return () => this.deviceTapListeners.delete(listener)
   }
 
+  // The post-fader level of every live node, the master included, about thirty times a second while a listener is attached.
+  onOutputMeters(listener: (entries: readonly OutputMeterEntry[]) => void) {
+    if (this.disposed) throw new Error('Portable playback session was disposed.')
+    this.outputMeterListeners.add(listener)
+
+    if (this.outputMeterListeners.size === 1) this.node.port.postMessage({ version: portableWasmProtocolVersion, type: 'meters', enabled: true })
+
+    return () => {
+      if (!this.outputMeterListeners.delete(listener) || this.outputMeterListeners.size > 0 || this.disposed) return
+      this.node.port.postMessage({ version: portableWasmProtocolVersion, type: 'meters', enabled: false })
+    }
+  }
+
   postRecordingControl(message: Extract<PortableWasmControlMessage, { type: `recording-capture-${string}` }>) {
     if (this.disposed) throw new Error('Portable playback session was disposed.')
     this.node.port.postMessage(message)
@@ -587,6 +613,7 @@ export class PortableWasmPlaybackSession {
     this.recordingListeners.clear()
     this.transportPositionListeners.clear()
     this.deviceTapListeners.clear()
+    this.outputMeterListeners.clear()
     disposePortableWorkletNode(this.node, this.output)
   }
 

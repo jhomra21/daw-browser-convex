@@ -165,6 +165,104 @@ class DeviceTapFold {
   }
 }
 
+// The core's output meter block (daw_audio_meter_block): a frame count and entry count, then one entry per live node
+// (node id u64, mean square and peak of each channel), and how often the folded block is posted.
+const METER_BYTES = 1544
+const METER_MAX_NODES = 64
+const METER_ENTRIES_OFFSET = 8
+const METER_ENTRY_BYTES = 24
+const METER_POST_HZ = 30
+
+// The core measures every block; the main thread gets one message per ~33 ms. This folds the blocks between two messages:
+// mean squares weighted by frame count, and each peak at its maximum so a clip is not lost between two quiet blocks. A block
+// of a different set of nodes (a track added or removed) starts the fold over. Allocation-free until the message itself.
+class OutputMeterFold {
+  constructor() {
+    this.out = new Uint8Array(METER_BYTES)
+    this.view = new DataView(this.out.buffer)
+    this.squares = new Float64Array(METER_MAX_NODES * 2)
+    this.frames = 0
+    this.entryCount = 0
+    // The last message carried no signal at all: a silent interval after it says nothing new.
+    this.silentPosted = false
+  }
+
+  clear() {
+    this.frames = 0
+    this.squares.fill(0)
+
+    for (let entry = 0; entry < METER_MAX_NODES; entry += 1) {
+      for (let offset = 16; offset < METER_ENTRY_BYTES; offset += 4) this.view.setUint32(METER_ENTRIES_OFFSET + entry * METER_ENTRY_BYTES + offset, 0, true)
+    }
+  }
+
+  reset() {
+    this.clear()
+    this.entryCount = 0
+    this.silentPosted = false
+  }
+
+  add(block) {
+    const entryCount = block.getUint32(4, true)
+    const frames = block.getUint32(0, true)
+    const out = this.view
+    let sameNodes = entryCount === this.entryCount
+
+    for (let entry = 0; sameNodes && entry < entryCount; entry += 1) {
+      const base = METER_ENTRIES_OFFSET + entry * METER_ENTRY_BYTES
+      sameNodes = block.getUint32(base, true) === out.getUint32(base, true) && block.getUint32(base + 4, true) === out.getUint32(base + 4, true)
+    }
+
+    if (!sameNodes) {
+      this.clear()
+      this.entryCount = entryCount
+      this.silentPosted = false
+      out.setUint32(4, entryCount, true)
+
+      for (let entry = 0; entry < entryCount; entry += 1) {
+        const base = METER_ENTRIES_OFFSET + entry * METER_ENTRY_BYTES
+        out.setUint32(base, block.getUint32(base, true), true)
+        out.setUint32(base + 4, block.getUint32(base + 4, true), true)
+      }
+    }
+
+    this.frames += frames
+
+    for (let entry = 0; entry < entryCount; entry += 1) {
+      const base = METER_ENTRIES_OFFSET + entry * METER_ENTRY_BYTES
+
+      for (let channel = 0; channel < 2; channel += 1) {
+        this.squares[entry * 2 + channel] += block.getFloat32(base + 8 + channel * 4, true) * frames
+        const peak = base + 16 + channel * 4
+        out.setFloat32(peak, Math.max(out.getFloat32(peak, true), block.getFloat32(peak, true)), true)
+      }
+    }
+  }
+
+  // The folded block as bytes and a fresh start for the next message; null when it and the one before it are silent.
+  take() {
+    const out = this.view
+    out.setUint32(0, this.frames, true)
+    let silent = true
+
+    for (let entry = 0; entry < this.entryCount; entry += 1) {
+      const base = METER_ENTRIES_OFFSET + entry * METER_ENTRY_BYTES
+
+      for (let channel = 0; channel < 2; channel += 1) {
+        const square = this.squares[entry * 2 + channel] / this.frames
+        out.setFloat32(base + 8 + channel * 4, square, true)
+        silent = silent && square === 0 && out.getFloat32(base + 16 + channel * 4, true) === 0
+      }
+    }
+
+    const bytes = silent && this.silentPosted ? null : this.out.slice()
+    this.silentPosted = silent
+    this.clear()
+
+    return bytes
+  }
+}
+
 const byteHash = (bytes) => {
   let hash = 0x811c9dc5
 
@@ -266,6 +364,11 @@ export class DawPortableAudioCoreHost {
     this.deviceTapView = null
     this.deviceTapFold = new DeviceTapFold()
     this.deviceTapSelected = false
+    this.metersEnable = null
+    this.metersBlock = null
+    this.metersView = null
+    this.metersFold = new OutputMeterFold()
+    this.metersEnabled = false
     this.lastTransportPositionFrame = 0
     this.transportSessionId = 1
     this.maxFramesPerBlock = 0
@@ -793,6 +896,17 @@ export class DawPortableAudioCoreHost {
       return
     }
 
+    // Whether the core measures every live node's output; either way the next interval starts fresh.
+    if (message.type === 'meters') {
+      if (!this.metersEnable || (message.enabled !== true && message.enabled !== false)) return this.fault('malformed-message')
+      this.metersEnabled = message.enabled
+      this.metersFold.reset()
+
+      if (this.metersEnable(message.enabled ? 1 : 0) !== CORE_OK) this.fault('malformed-message')
+
+      return
+    }
+
     // The node whose chain the core measures, as a decimal string; "0" stops the measuring.
     if (message.type === 'device-tap-node') {
       if (!this.deviceTapSelect || !isString(message.nodeId) || !/^[0-9]{1,20}$/.test(message.nodeId)) return this.fault('malformed-message')
@@ -1066,6 +1180,8 @@ export class DawPortableAudioCoreHost {
       this.graphSetTransport = exports.daw_audio_core_wasm_graph_set_transport
       this.deviceTapSelect = exports.daw_audio_core_wasm_graph_set_device_tap_node
       this.deviceTapBlock = exports.daw_audio_core_wasm_graph_device_tap
+      this.metersEnable = exports.daw_audio_core_wasm_graph_set_meters_enabled
+      this.metersBlock = exports.daw_audio_core_wasm_graph_meters
       this.sourceSchedule = exports.daw_audio_core_wasm_graph_schedule_sample_source
       this.sourceReplace = exports.daw_audio_core_wasm_graph_replace_sample_sources
       this.sourceReset = isCallable(exports.daw_audio_core_wasm_graph_reset_sample_sources)
@@ -3079,6 +3195,27 @@ export class DawPortableAudioCoreHost {
     if (fold.frames >= this.sampleRate / TAP_POST_HZ) this.postMessage({ version: PROTOCOL_VERSION, type: 'device-tap', bytes: fold.take() })
   }
 
+  // Folds the block the core just measured and posts the fold at METER_POST_HZ. The core's block stays at one address for its life.
+  postOutputMeters() {
+    if (!this.metersView) {
+      const address = this.metersBlock()
+
+      if (!address) return
+      this.metersView = new DataView(this.memory.buffer, address, METER_BYTES)
+    }
+
+    // A core that renders no graph reports no frames.
+    if (this.metersView.getUint32(0, true) === 0) return
+    const fold = this.metersFold
+    fold.add(this.metersView)
+
+    if (fold.frames >= this.sampleRate / METER_POST_HZ) {
+      const bytes = fold.take()
+
+      if (bytes) this.postMessage({ version: PROTOCOL_VERSION, type: 'output-meters', bytes })
+    }
+  }
+
   // `contextFrame` is the audio context's frame at the start of the block (the worklet's `currentFrame`), the clock live
   // instrument events name their frame on. Without a context, as when rendering offline, it is the host's own frame count.
   process(inputs, outputs, contextFrame = this.framesProcessed) {
@@ -3212,6 +3349,8 @@ export class DawPortableAudioCoreHost {
     this.flushProcessorAutomationAcks('applied')
 
     if (this.deviceTapSelected) this.postDeviceTap()
+
+    if (this.metersEnabled) this.postOutputMeters()
 
     for (let frame = 0; frame < frames; frame += 1) {
       output[0][frame] = this.leftOutput[frame] + (

@@ -16,6 +16,8 @@ import {
   isPortableExpressionKind, isPortableFrameSchedule, portableExpressionValueValid, type PortableExpressionKind, type PortableFrameSchedule,
 } from './portable-frame-scheduling'
 
+import { outputMeterBlockBytes } from './output-meter'
+
 export const portableWasmProtocolVersion = 2
 export const portableWasmMaxPendingEvents = 256
 export const portableSourceCapacityReason = `Portable source schedule exceeds the ${portableWasmMaxPendingEvents}-event capacity.`
@@ -88,6 +90,8 @@ export type PortableWasmControlMessage =
   | { version: typeof portableWasmProtocolVersion; type: 'tempo'; bpm: number }
   // The graph node whose chain the core measures, as a decimal u64; "0" stops it.
   | { version: typeof portableWasmProtocolVersion; type: 'device-tap-node'; nodeId: string }
+  // Whether the core measures every live node's output; its blocks reach the main thread as 'output-meters' while on.
+  | { version: typeof portableWasmProtocolVersion; type: 'meters'; enabled: boolean }
   | { version: typeof portableWasmProtocolVersion; type: 'instrument-events'; epoch: number; events: readonly PortableWasmInstrumentEvent[] }
   | { version: typeof portableWasmProtocolVersion; type: 'instrument-parameters'; requestId: number; revision: number; epoch: number; sequence: number; events: readonly PortableWasmInstrumentEvent[] }
   | { version: typeof portableWasmProtocolVersion; type: 'install-schedule'; requestId: number; schedule: PortableFrameSchedule }
@@ -140,6 +144,8 @@ export type PortableWasmStatusMessage =
   | { version: typeof portableWasmProtocolVersion; type: 'transport-position'; sessionId: number; epoch: number; sequence: number; running: boolean; frame: number }
   // The core's device tap block folded over the interval since the last message (little-endian, deviceTapBlockBytes long).
   | { version: typeof portableWasmProtocolVersion; type: 'device-tap'; bytes: Uint8Array }
+  // The core's output meter block folded over the interval since the last message (little-endian, outputMeterBlockBytes long).
+  | { version: typeof portableWasmProtocolVersion; type: 'output-meters'; bytes: Uint8Array }
   | { version: typeof portableWasmProtocolVersion; type: 'schedule-installed'; requestId: number; revision: number; epoch: number; result: 'installed' | 'rejected' }
   | { version: typeof portableWasmProtocolVersion; type: 'sources-scheduled'; requestId: number; revision: number; epoch: number; result: 'scheduled' | 'rejected' }
   | { version: typeof portableWasmProtocolVersion; type: 'sources-replaced'; requestId: number; revision: number; epoch: number; result: 'replaced' | 'rejected' }
@@ -460,6 +466,15 @@ export const readPortableWasmDeviceTapMessage = (
   isRecord(value) && value.version === portableWasmProtocolVersion && value.type === 'device-tap'
     && value.bytes instanceof Uint8Array && value.bytes.byteLength === deviceTapBlockBytes
     ? { version: portableWasmProtocolVersion, type: 'device-tap', bytes: value.bytes }
+    : null
+)
+
+export const readPortableWasmOutputMetersMessage = (
+  value: ProtocolValue,
+): Extract<PortableWasmStatusMessage, { type: 'output-meters' }> | null => (
+  isRecord(value) && value.version === portableWasmProtocolVersion && value.type === 'output-meters'
+    && value.bytes instanceof Uint8Array && value.bytes.byteLength === outputMeterBlockBytes
+    ? { version: portableWasmProtocolVersion, type: 'output-meters', bytes: value.bytes }
     : null
 )
 

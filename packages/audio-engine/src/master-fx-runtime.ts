@@ -156,8 +156,6 @@ export function createMasterFxRuntime(options: MasterFxRuntimeOptions) {
     beginPublication: () => { graphPublicationPending = true },
     finishPublication: () => { graphPublicationPending = false },
     bypassStaticWorklet: (instanceId, staticWorklet) => bypassStaticWorklet(ctx, masterGain, destination, instanceId, staticWorklet),
-    bindStaticWorkletMeter: instanceState.bindGateMeter,
-    bindCompressorMeter: instanceState.bindCompressorMeter,
     route: ({ previous, instances: installed, ownedIds, requiresRoutingRebuild, publicationPending }) => {
       const rebuild = requiresRoutingRebuild || publicationPending
 
@@ -185,10 +183,6 @@ export function createMasterFxRuntime(options: MasterFxRuntimeOptions) {
       void admission.replay((instances) => installFxInstances(ctx, masterGain, destination, instances), noInstall)?.catch(() => undefined)
       rebuildRouting(ctx, masterGain, destination)
     },
-    subscribeCompressorMeter: instanceState.subscribeCompressorMeter,
-    subscribeGateMeter: instanceState.subscribeGateMeter,
-    // Gate and Limiter share the static worklet's positive gain-reduction frame.
-    subscribeLimiterMeter: instanceState.subscribeGateMeter,
     // Every chain request, whole or single, goes through the admission: an equal request joins the work still running
     // (failure included) and a different one supersedes it in applyFxInstances. Without a context the request is only
     // kept, and the revision moves so the work of the chain it replaces cannot commit over it.
@@ -256,7 +250,6 @@ export function createMasterFxRuntime(options: MasterFxRuntimeOptions) {
       instanceState.closeAll()
       instanceState.drainRetired()
       options.workletBudget.releaseOwner('master')
-      instanceState.forgetCompressorMeterListeners()
       spectrumTap?.dispose()
       spectrumTap = null
       analyserConnected = false

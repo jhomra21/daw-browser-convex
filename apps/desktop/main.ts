@@ -70,7 +70,6 @@ const diagnosticsTraceMessageSchema = z.object({
   paths: z.string().max(512).regex(/^[a-z.,]*$/).optional(),
 }).strict()
 
-
 const sameAppOrigin = createTrustedDesktopOriginPolicy(MAIN_WINDOW_VITE_DEV_SERVER_URL)
 
 let quitCleanupStarted = false

@@ -218,7 +218,7 @@ const MasterSidebarRow: Component<MasterSidebarRowProps> = (props) => {
           </Show>
         </div>
         <div class="flex shrink-0 flex-col gap-1 py-1 pl-1">
-          <div class="flex h-6 items-center">
+          <div class="flex h-6 shrink-0 items-center">
             <Show when={props.mixer}>
               <div class="mr-1 flex items-center gap-1">
                 <div class="relative flex h-5 w-12 items-center">

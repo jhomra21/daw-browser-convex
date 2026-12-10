@@ -35,7 +35,7 @@ const AutomationLaneHeader: Component<AutomationLaneHeaderProps> = (props) => (
       {props.children}
     </div>
     <div class="flex shrink-0 items-start gap-1 pl-1 pr-[22px] pt-1">
-      <span class="mr-1 w-10 truncate text-right leading-5 text-red-900/70 dark:text-red-200/70">{props.pointCount} pts</span>
+      <span class="mr-1 w-10 truncate text-right leading-5 text-muted-foreground">{props.pointCount} pts</span>
       <Show when={props.onAdd}>
         <button
           type="button"

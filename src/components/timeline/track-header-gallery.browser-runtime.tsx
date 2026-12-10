@@ -10,6 +10,7 @@ import { AppPreferencesProvider } from '~/context/app-preferences'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
 import { createRecordingTargetLock } from '~/lib/track-recording-target'
 import { automationTargetKey, createAutomationTarget } from '@daw-browser/shared'
+import { TIMELINE_HEADER_HEIGHT } from '~/lib/timeline-utils'
 import type { Track } from '@daw-browser/timeline-core/types'
 import type { TimelineTrackLayoutRow } from '~/lib/timeline-track-layout'
 
@@ -33,17 +34,21 @@ const scrolling: Track[] = [
   { ...base, id: 'kick', name: 'Kick', color: '#c28f5a', groupId: 'group' },
   { ...base, id: 'tall', name: 'Tall', color: '#5aa6c2' },
   { ...base, id: 'auto', name: 'Automated', color: '#b0b04a' },
+  { ...base, id: 'multi', name: 'Two lanes', color: '#b07ad9' },
+  { ...base, id: 'fgroup', channelRole: 'group', name: 'Folded Group', color: '#5a8ac2', sends: [], collapsed: true },
+  { ...base, id: 'fmix', name: 'Folded with a long name', color: '#d98a5a', collapsed: true },
   { ...base, id: 'frozen', name: 'Frozen', color: '#8a8a99' },
   { ...base, id: 'locked', name: 'Locked', color: '#c27f7f', lockedBy: 'someone-else' },
 ]
 
 const all = [...scrolling, reverb, delay]
-const clipLaneHeightOf = (trackId: string) => trackId === 'folded' ? 32 : trackId === 'tall' ? 160 : 96
+const clipLaneHeightOf = (trackId: string) => trackId === 'folded' || trackId === 'fgroup' || trackId === 'fmix' ? 32 : trackId === 'tall' ? 160 : 96
 const automationHeight = 48
+const laneCountOf = (trackId: string) => trackId === 'auto' ? 1 : trackId === 'multi' ? 2 : 0
 
 const row = (track: Track, topPx: number): TimelineTrackLayoutRow => {
   const clipLaneHeightPx = clipLaneHeightOf(track.id)
-  const automationHeightPx = track.id === 'auto' ? automationHeight : 0
+  const automationHeightPx = laneCountOf(track.id) * automationHeight
 
   return { trackId: track.id, topPx, heightPx: clipLaneHeightPx + automationHeightPx, clipLaneHeightPx, automationHeightPx, depth: track.groupId ? 1 : 0, groupId: track.groupId }
 }
@@ -68,17 +73,19 @@ const sum = (rows: TimelineTrackLayoutRow[]) => rows.reduce((total, entry) => to
 
 const lock = createRecordingTargetLock(() => all)
 const freezeCommand = { label: 'Freeze Track' as const, reason: undefined, run: noop, flatten: { label: 'Flatten Track' as const, reason: undefined, run: noop }, bounce: { label: 'Bounce Track in Place' as const, reason: undefined, run: noop } }
-const autoKey = automationTargetKey(createAutomationTarget({ kind: 'track', trackId: 'auto' }), 'volume')
+const laneKey = (trackId: string, parameterId: string) => automationTargetKey(createAutomationTarget({ kind: 'track', trackId }), parameterId)
 
-const sidebarFor = (width: number, masterCollapsed: boolean): TrackSidebarModel => {
-  const footer = sum(returnRows) + (masterCollapsed ? 48 : 96) + 1
+const footerHeightOf = (masterCollapsed: boolean, masterLane: boolean) => sum(returnRows) + (masterCollapsed ? 48 : 96 + (masterLane ? automationHeight : 0)) + 1
+
+const sidebarFor = (width: number, masterCollapsed: boolean, masterLane: boolean): TrackSidebarModel => {
+  const footer = footerHeightOf(masterCollapsed, masterLane)
 
   return {
     tracks: scrolling,
     allTracks: all,
     trackById: new Map(all.map((track) => [track.id, track])),
     trackLayout: { scrollingRows, returnRows, displayTrackIds: all.map((track) => track.id), scrollingHeightPx: sum(scrollingRows), returnHeightPx: sum(returnRows) },
-    scrollElement: () => undefined, contentHeightPx: 36 + sum(scrollingRows) + footer, selectedTrackId: 'bass', selectedTrackIds: [], sidebarWidth: width, bottomOffsetPx: 0, stickyFooterHeightPx: footer,
+    scrollElement: () => undefined, contentHeightPx: TIMELINE_HEADER_HEIGHT + sum(scrollingRows) + 24 + footer, selectedTrackId: 'bass', selectedTrackIds: [], sidebarWidth: width, bottomOffsetPx: 0, stickyFooterHeightPx: footer,
     master: { selected: false, ready: true, canEditVolume: true, volume: 1, collapsed: masterCollapsed, onClick: noop, onToggleCollapsed: noop, onVolumePreview: noop, onVolumeChange: noop },
     onTrackClick: noop, browserVst3Tracks: () => ({ disabled: new Set<string>(['kick']), silenced: new Set<string>() }),
     frozenTracks: () => new Map([['frozen', { state: 'frozen' as const, edited: false, renderedBpm: 120, ratio: 1, outsideQuality: false }]]),
@@ -119,17 +126,17 @@ const show = (name: string) => {
 
   dispose()
   document.body.style.margin = '0'
-  host.style.cssText = `width:${width}px;height:${36 + sum(scrollingRows) + sum(returnRows) + (flags.includes('mastercollapsed') ? 48 : 96) + 1 + automationHeight}px`
+  host.style.cssText = `width:${width}px;height:${TIMELINE_HEADER_HEIGHT + sum(scrollingRows) + 24 + footerHeightOf(flags.includes('mastercollapsed'), flags.includes('masterauto'))}px`
 
   dispose = render(() => (
     <ColorModeProvider initialColorMode={colorMode} storageManager={{ type: 'localStorage', get: () => colorMode, set: noop }}>
       <AppPreferencesProvider initialPreferences={{ ...defaultAppPreferences, appearance: { ...defaultAppPreferences.appearance, theme: colorMode }, timeline: { ...defaultAppPreferences.timeline, mixer: mixer === 'mixer' } }}>
         <TrackSidebar
           scrollRef={noop}
-          sidebar={sidebarFor(Number(width), flags.includes('mastercollapsed'))}
+          sidebar={sidebarFor(Number(width), flags.includes('mastercollapsed'), flags.includes('masterauto'))}
           automation={{
             projectId: 'project',
-            lanes: { selectedTargetsByOwnerKey: {}, selectionByTargetKey: new Map(), visibleByTrackId: { auto: true }, visibleTargetKeysByTrackId: { auto: [autoKey] }, heightsByLaneOwnerKey: { auto: automationHeight }, masterVisible: false, masterHeight: 48, effectInstancesByOwnerKey: {} },
+            lanes: { selectedTargetsByOwnerKey: {}, selectionByTargetKey: new Map(), visibleByTrackId: { auto: true, multi: true }, visibleTargetKeysByTrackId: { auto: [laneKey('auto', 'volume')], multi: [laneKey('multi', 'volume'), laneKey('multi', 'pan')] }, heightsByLaneOwnerKey: { auto: automationHeight, multi: automationHeight }, masterVisible: flags.includes('masterauto'), masterHeight: 48, effectInstancesByOwnerKey: {} },
             evaluatedValuesByTargetKey: () => new Map<string, number>(),
             envelopes: { byTargetKey: new Map(), preview: noop, commit: noop, cancelPreview: noop },
             actions: { toggleMasterVisibility: noop, toggleTrackVisibility: noop, addTrackLane: noop, showTrackLane: noop, hideTrackLane: noop, resizeMasterLane: noop, resizeTrackLane: noop, selectParameter: noop, overrideTarget: noop },
@@ -143,10 +150,44 @@ const show = (name: string) => {
   Object.defineProperty(window, '__browserFixtureShown', { value: name, configurable: true })
 }
 
+// Folding must not move a column or change the line: every row's activator, Solo, Arm and meter share x positions, and
+// every row's activator sits the same distance below its row's top.
+const sectionNames = ['light-mixer-336', 'light-nomixer-336', 'dark-mixer-480', 'light-mixer-336-mastercollapsed', 'light-mixer-336-masterauto']
+
+const columns = () => {
+  const rows = [...document.querySelectorAll<HTMLElement>('.track-row-divider')]
+
+  const measure = (row: HTMLElement) => {
+    const box = row.getBoundingClientRect()
+    const at = (selector: string) => row.querySelector(selector)?.getBoundingClientRect()
+    const activator = at('button[aria-label*="ctivate track"]')
+    const solo = at('button[aria-label*="olo track"]')
+    const arm = at('button[aria-label*="rm track"]')
+    const meter = at('.track-meter-strip')
+
+    return [activator?.left, solo?.left, arm?.left, meter?.left, (activator?.top ?? 0) - box.top, activator?.height].join('|')
+  }
+
+  return { rows, signatures: new Set(rows.map(measure)) }
+}
+
+const results: Record<string, boolean> = {}
+
+for (const name of sectionNames) {
+  show(name)
+  results[`${name}: every row shares one column grid and line height`] = columns().signatures.size === 1 && columns().rows.length > 10
+}
+
+results['the folded rows are 32px tall'] = ['folded', 'fgroup', 'fmix'].every((id) => {
+  const nameButton = [...document.querySelectorAll<HTMLElement>('[data-track-name]')].find((button) => button.textContent === ({ folded: 'Folded', fgroup: 'Folded Group', fmix: 'Folded with a long name' })[id])
+
+  return nameButton?.closest('.track-row-divider')?.getBoundingClientRect().height === 32
+})
+
+show('light-nomixer-336')
+
 Object.defineProperty(window, '__browserFixtureReady', { value: true })
 
 Object.defineProperty(window, '__showFixtureSection', { value: show })
 
-show('light-nomixer-336')
-
-Object.defineProperty(window, '__browserFixtureResults', { value: { 'gallery-mounts': document.querySelectorAll('[data-track-name]').length > 0 } })
+Object.defineProperty(window, '__browserFixtureResults', { value: { ...results, 'gallery-mounts': document.querySelectorAll('[data-track-name]').length > 0 } })

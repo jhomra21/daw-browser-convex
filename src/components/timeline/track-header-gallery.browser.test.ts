@@ -9,9 +9,9 @@ const sections = ['light', 'dark'].flatMap((theme) => ['mixer', 'nomixer'].flatM
 test('the track header gallery renders every section', async () => {
   const results = await runBrowserFixture(new URL('./track-header-gallery.browser-runtime.tsx', import.meta.url), {
     styled: true,
-    viewport: { width: 700, height: 1800 },
-    shots: { selector: '#host', directory, sections: [...sections, 'light-mixer-336-mastercollapsed', 'dark-mixer-336-mastercollapsed'] },
+    viewport: { width: 700, height: 2400 },
+    shots: { selector: '#host', directory, sections: [...sections, ...['light', 'dark'].flatMap((theme) => [`${theme}-mixer-336-mastercollapsed`, `${theme}-nomixer-336-mastercollapsed`, `${theme}-mixer-336-masterauto`, `${theme}-nomixer-336-masterauto`])] },
   })
 
-  expect(results).toEqual({ 'gallery-mounts': true })
+  expect(Object.entries(results).filter(([, passed]) => !passed).map(([name]) => name)).toEqual([])
 }, 300_000)

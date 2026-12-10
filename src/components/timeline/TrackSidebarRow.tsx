@@ -473,7 +473,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
         </div>
 
         <div class="flex shrink-0 flex-col gap-1 py-1 pl-1">
-          <div class="flex h-6 items-center">
+          <div class="flex h-6 shrink-0 items-center">
             <Show when={showMixer()}>
               <TrackSidebarRowMixer
                 track={track}

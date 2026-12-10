@@ -221,7 +221,7 @@ const MasterSidebarRow: Component<MasterSidebarRowProps> = (props) => {
           <div class="flex h-6 shrink-0 items-center">
             <Show when={props.mixer}>
               <div class="mr-1 flex items-center gap-1">
-                <div class="relative flex h-5 w-12 items-center">
+                <div class="relative flex h-5 w-14 items-center">
                   <Show when={master().ready}>
                     <Show when={volumeAutomated()}>
                       <span class="track-automation-indicator absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" />
@@ -247,7 +247,7 @@ const MasterSidebarRow: Component<MasterSidebarRowProps> = (props) => {
                     />
                   </Show>
                 </div>
-                <div class="w-12" />
+                <div class="w-14" />
               </div>
             </Show>
             <div class="flex gap-1">

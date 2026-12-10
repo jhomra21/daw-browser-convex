@@ -3,7 +3,7 @@ import { Show } from "solid-js";
 import { getTrackChannelRole } from "@daw-browser/timeline-core/track-routing";
 import type { Track } from "@daw-browser/timeline-core/types";
 import { RECORDING_TARGET_LOCKED_REASON } from "~/lib/track-recording-target";
-import TrackSendKnobs from "./TrackSendKnobs";
+import TrackSendFields from "./TrackSendFields";
 import type { TrackSidebarRowModel } from "./TrackSidebarRow";
 
 type TrackSidebarRowSendsProps = {
@@ -14,7 +14,7 @@ type TrackSidebarRowSendsProps = {
   recordingLocked: Accessor<boolean>;
 };
 
-// One send knob per return, on the header's second row while View > Mixer is on. Group and return tracks have none.
+// One send field per return, on the header's second row while View > Mixer is on. Group and return tracks have none.
 const TrackSidebarRowSends: Component<TrackSidebarRowSendsProps> = (props) => {
   const sendsDisabled = () =>
     props.lockedByOther ||
@@ -23,8 +23,8 @@ const TrackSidebarRowSends: Component<TrackSidebarRowSendsProps> = (props) => {
 
   return (
     <Show when={getTrackChannelRole(props.track) === "track"}>
-      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2" data-mixer-section>
-        <TrackSendKnobs
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1" data-mixer-section>
+        <TrackSendFields
           track={props.track}
           model={props.model}
           trackNumber={props.trackNumber()}

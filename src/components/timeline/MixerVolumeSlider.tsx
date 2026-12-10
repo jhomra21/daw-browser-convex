@@ -233,7 +233,7 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
         aria-valuetext={typedValue.draft() ?? formatMixerVolumeDb(currentValue())}
       />
       <output
-        class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs font-semibold tabular-nums text-black"
+        class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs tabular-nums text-foreground"
         aria-hidden="true"
       >
         {typedValue.draft() ?? formatMixerVolumeDb(currentValue())}

@@ -1,6 +1,6 @@
 import type { Accessor, Component } from "solid-js";
 import { Show } from "solid-js";
-import MixerPanKnob from "./MixerPanKnob";
+import MixerPanField from "./MixerPanField";
 import MixerVolumeSlider from "./MixerVolumeSlider";
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { TrackSidebarRowModel } from "./TrackSidebarRow";
@@ -22,7 +22,7 @@ const TrackSidebarRowMixer: Component<TrackSidebarRowMixerProps> = (props) => {
 
   return (
     <div class="mr-1 flex items-center gap-1" data-mixer-section>
-      <div class="relative flex h-5 w-12 items-center">
+      <div class="relative flex h-5 w-14 items-center">
         <Show when={automationMeta()?.volumeEnvelope}>
           <span class="track-automation-indicator absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" />
         </Show>
@@ -67,9 +67,9 @@ const TrackSidebarRowMixer: Component<TrackSidebarRowMixerProps> = (props) => {
           }
         />
       </div>
-      <div class="w-12">
+      <div class="w-14">
         <Show when={!props.track.collapsed}>
-          <MixerPanKnob
+          <MixerPanField
             value={props.model.displayPan(props.track)}
             disabled={props.lockedByOther}
             automated={!!automationMeta()?.panEnvelope}

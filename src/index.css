@@ -455,8 +455,8 @@ html {
   border: 0.5px solid var(--border);
   background: linear-gradient(
     to right,
-    var(--warning-foreground) 0 var(--mixer-volume-percent),
-    var(--muted-foreground) var(--mixer-volume-percent) 100%
+    color-mix(in srgb, var(--primary) 35%, transparent) 0 var(--mixer-volume-percent),
+    var(--timeline-background) var(--mixer-volume-percent) 100%
   );
 }
 
@@ -470,8 +470,8 @@ html {
     ),
     linear-gradient(
       to right,
-      var(--warning-foreground) 0 var(--mixer-volume-percent),
-      var(--muted-foreground) var(--mixer-volume-percent) 100%
+      color-mix(in srgb, var(--primary) 35%, transparent) 0 var(--mixer-volume-percent),
+      var(--timeline-background) var(--mixer-volume-percent) 100%
     );
   background-position: 0 0, 0 0;
   background-repeat: no-repeat;
@@ -491,12 +491,12 @@ html {
 
 .mixer-volume-slider::-moz-range-track {
   height: 100%;
-  background: var(--muted-foreground);
+  background: var(--timeline-background);
 }
 
 .mixer-volume-slider::-moz-range-progress {
   height: 100%;
-  background: var(--warning-foreground);
+  background: color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
 .mixer-volume-slider::-moz-range-thumb {

@@ -137,6 +137,7 @@ import { offlinePcmMessageSchema } from "./offline-pcm-protocol"
 import { deliverOfflinePcmChunk } from "./offline-pcm-ack"
 import { diagnosticValidationPaths } from "./diagnostics-trace"
 import { safePreloadReply } from "./preload-reply"
+import { prepareRendererClose } from "./renderer-close-preparation"
 import { desktopEnv } from "./env"
 import { nativeSessionOperations } from "./ipc/native-session-operations"
 
@@ -291,7 +292,7 @@ const dispatchLifecycle = (
   generation: number,
   request: Extract<DesktopRendererRequestV1, { operation: "lifecycle.prepareToClose" }>,
 ) => {
-  void (closeHandler ? closeHandler() : Promise.resolve({ flushed: false }))
+  void prepareRendererClose(closeHandler)
     .then((response) => reply(generation, { id: request.id, result: response }))
     .catch(() => reply(generation, { id: request.id, error: hostError("internal", "The timeline could not prepare to close.") }))
 }
@@ -367,7 +368,7 @@ const desktopBridge = {
     closeHandler = next
   },
   async prepareToClose() {
-    return closeHandler ? await closeHandler() : { flushed: false }
+    return prepareRendererClose(closeHandler)
   },
   pickOutputFile(requestId: string, format: ExportAudioFormat, suggestedName: string) {
     if (!validExportRequestId(requestId) || !isExportAudioFormat(format)) return invalidExportRequest()

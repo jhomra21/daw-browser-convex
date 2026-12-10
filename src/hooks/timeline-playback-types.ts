@@ -91,8 +91,6 @@ export type TimelinePlaybackAudioEngine = Pick<
   getAudioContext?: () => AudioContext | null
   getTrackSpectrum?: AudioEngine['getTrackSpectrum']
   getMasterSpectrum?: AudioEngine['getMasterSpectrum']
-  subscribeTrackStereoLevels?: AudioEngine['subscribeTrackStereoLevels']
-  subscribeMasterStereoLevels?: AudioEngine['subscribeMasterStereoLevels']
 }
 
 export type RecoveryAttempt = {

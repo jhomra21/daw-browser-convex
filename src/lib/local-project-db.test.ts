@@ -36,6 +36,26 @@ const completeProject = (id: string, name: string, timestamp: number): LocalProj
   lastOpenedAt: timestamp,
 })
 
+test('a project whose own database cannot be written is not left in the catalog', async () => {
+  const before = (await listLocalProjects()).map((project) => project.id)
+  const open = indexedDB.open.bind(indexedDB)
+
+  // The catalog database stays reachable; only a per-project database fails, as it does when storage quota runs out.
+  indexedDB.open = (name, version) => {
+    if (name.startsWith('daw-browser-project-project:')) throw new DOMException('Quota exceeded', 'QuotaExceededError')
+
+    return open(name, version)
+  }
+
+  try {
+    await expect(createLocalProject('Quota')).rejects.toThrow('Quota exceeded')
+  } finally {
+    indexedDB.open = open
+  }
+
+  expect((await listLocalProjects()).map((project) => project.id)).toEqual(before)
+})
+
 test('stores structured-clone values without reducing them to JSON', async () => {
   const projectId = `project:structured-clone-${crypto.randomUUID()}`
   const db = await openLocalProjectDb(projectId)

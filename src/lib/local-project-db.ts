@@ -563,25 +563,33 @@ export const createLocalProject = async (name?: string): Promise<LocalProjectEnt
 
   await registry.store.put(project)
   await registry.done
-  const projectDb = await openLocalProjectDb(project.id)
-  const tx = projectDb.transaction(['entities', 'projectState'], 'readwrite')
-  await Promise.all([
-    tx.objectStore('entities').put(createLocalProjectEntityRow(
-      'track',
-      trackId,
-      buildTimelineTrackRow({ id: trackId, index: 0, timestamp }),
-      timestamp,
-    )),
-    tx.objectStore('projectState').put({
-      key: LOCAL_CONTROL_PROJECT_METADATA_KEY,
-      value: {
-        version: 1, name: project.name, updatedAt: timestamp,
-        timeSignature: { numerator: 4, denominator: 4 },
-      } satisfies LocalControlProjectMetadata,
-      updatedAt: timestamp,
-    }),
-    tx.done,
-  ])
+
+  try {
+    const projectDb = await openLocalProjectDb(project.id)
+    const tx = projectDb.transaction(['entities', 'projectState'], 'readwrite')
+    await Promise.all([
+      tx.objectStore('entities').put(createLocalProjectEntityRow(
+        'track',
+        trackId,
+        buildTimelineTrackRow({ id: trackId, index: 0, timestamp }),
+        timestamp,
+      )),
+      tx.objectStore('projectState').put({
+        key: LOCAL_CONTROL_PROJECT_METADATA_KEY,
+        value: {
+          version: 1, name: project.name, updatedAt: timestamp,
+          timeSignature: { numerator: 4, denominator: 4 },
+        } satisfies LocalControlProjectMetadata,
+        updatedAt: timestamp,
+      }),
+      tx.done,
+    ])
+  } catch (error) {
+    // The catalog row is published first so quick creations get distinct names; without its rows it would list an empty project.
+    await db.delete('projects', project.id)
+
+    throw error
+  }
 
   return project
 }

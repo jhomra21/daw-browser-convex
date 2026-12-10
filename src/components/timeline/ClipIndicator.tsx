@@ -1,6 +1,6 @@
 import type { Component } from "solid-js";
 
-// Ableton-style clip LEDs, one above each channel bar. The meter frame reports one clip flag for both channels, so they light
+// Ableton-style clip LEDs, one above each channel bar; unlit they match the empty bar below them. The meter frame reports one clip flag for both channels, so they light
 // together and stay lit until clicked. One button wraps both so the reset is a single tab stop.
 const ClipIndicator: Component<{
   label: string;
@@ -19,8 +19,8 @@ const ClipIndicator: Component<{
       props.onReset();
     }}
   >
-    <span class={`h-full w-1 ${props.lit ? "bg-meter-clipping" : "bg-foreground/35"}`} />
-    <span class={`h-full w-1 ${props.lit ? "bg-meter-clipping" : "bg-foreground/35"}`} />
+    <span class={`h-full w-1 ${props.lit ? "bg-meter-clipping" : "bg-black/75"}`} />
+    <span class={`h-full w-1 ${props.lit ? "bg-meter-clipping" : "bg-black/75"}`} />
   </button>
 );
 

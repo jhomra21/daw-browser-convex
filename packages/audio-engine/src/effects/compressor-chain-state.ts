@@ -1,11 +1,13 @@
 import { normalizeCompressorParams, serializeCompressorParams, type CompressorParamsLite } from '@daw-browser/shared'
 import { applyCompressorNodeChainParams, createCompressorNodeChain, disconnectCompressorChain, type CompressorNodeChain } from './chain'
+import { readCompressorMeterFrame, setCompressorMeteringEnabled, type CompressorMeterFrame, type CompressorMeterListener } from './compressor-worklet'
 
 export type CompressorChainState = {
   chain: () => CompressorNodeChain | null
   // `unavailable` is present only when the params ask for a compressor and none is running: no chain could be built
   // ('absent'), or the chain that ran failed and its replacement could not be built ('faulted').
   set: (ctx: BaseAudioContext, params: CompressorParamsLite) => Promise<{ changed: boolean; requiresRoutingRebuild: boolean; unavailable?: 'absent' | 'faulted' }>
+  subscribeMeter: (listener: CompressorMeterListener) => () => void
   isIdle: () => boolean
   close: () => void
 }
@@ -18,6 +20,21 @@ export function createCompressorChainState(
   let enabled: boolean | null = null
   let token = 0
   let pendingSets = 0
+  let lastFrame: CompressorMeterFrame | null = null
+  const meterListeners = new Set<CompressorMeterListener>()
+
+  const bindMeterPort = (chain: CompressorNodeChain) => {
+    chain.workletNode.port.onmessage = (event) => {
+      const frame = readCompressorMeterFrame(event.data)
+
+      if (!frame) return
+      lastFrame = frame
+
+      for (const listener of meterListeners) listener(frame)
+    }
+
+    setCompressorMeteringEnabled(chain.workletNode, meterListeners.size > 0)
+  }
 
   const set: CompressorChainState['set'] = async (ctx, params) => {
     pendingSets++
@@ -47,6 +64,7 @@ export function createCompressorChainState(
           compressor = null
         }
 
+        lastFrame = null
         signature = nextSignature
         enabled = false
 
@@ -68,6 +86,8 @@ export function createCompressorChainState(
         }
 
         compressor = next
+        bindMeterPort(compressor)
+        lastFrame = null
 
         if (previous) disconnectCompressorChain(previous)
       } else {
@@ -86,11 +106,26 @@ export function createCompressorChainState(
   return {
     chain: () => compressor,
     set,
-    isIdle: () => pendingSets === 0 && !compressor,
+    subscribeMeter: (listener) => {
+      const hadListeners = meterListeners.size > 0
+      meterListeners.add(listener)
+
+      if (lastFrame) listener(lastFrame)
+
+      if (!hadListeners && compressor) setCompressorMeteringEnabled(compressor.workletNode, true)
+
+      return () => {
+        meterListeners.delete(listener)
+
+        if (meterListeners.size === 0 && compressor) setCompressorMeteringEnabled(compressor.workletNode, false)
+      }
+    },
+    isIdle: () => pendingSets === 0 && !compressor && meterListeners.size === 0,
     close: () => {
       token++
       signature = null
       enabled = null
+      lastFrame = null
 
       if (compressor) {
         disconnectCompressorChain(compressor)

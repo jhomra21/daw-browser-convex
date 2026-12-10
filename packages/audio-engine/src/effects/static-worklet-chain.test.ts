@@ -4,17 +4,14 @@ import { applyStaticWorkletNodeParams, disconnectStaticWorkletNodeChain, type St
 
 type TestMessage = { type: 'reconfigure' | 'configure'; [key: string]: JsonValue | undefined }
 
-const testChain = (kind: 'spectral' | 'gate' = 'spectral', closePort: () => void = () => {}) => {
+const testChain = (kind: 'spectral' | 'gate' = 'spectral') => {
   const messages: TestMessage[] = []
   let portCloseCount = 0
   let disconnectCount = 0
   const node = Object.create(null)
   node.port = {
     postMessage: (message: TestMessage) => messages.push(message),
-    close: () => {
-      portCloseCount += 1
-      closePort()
-    },
+    close: () => { portCloseCount += 1 },
     onmessage: null,
   }
   node.disconnect = () => { disconnectCount += 1 }
@@ -28,6 +25,7 @@ const testChain = (kind: 'spectral' | 'gate' = 'spectral', closePort: () => void
     node,
     fault: null,
     revision: 0,
+    gateMeterListeners: new Set(),
   } satisfies StaticWorkletNodeChain
 
   return { chain, messages, portCloseCount: () => portCloseCount, disconnectCount: () => disconnectCount }
@@ -75,9 +73,16 @@ test('reconfigures spectral topology only when FFT size or overlap changes', () 
   ])
 })
 
-test('retires a gate whose port cannot close, and closes it only once', () => {
-  const { chain, portCloseCount, disconnectCount } = testChain('gate', () => { throw new Error('Port close failed.') })
+test('closes a retired gate even when a meter-reset listener throws', () => {
+  const { chain, portCloseCount, disconnectCount } = testChain('gate')
+  let fail = true
+  chain.gateMeterListeners.add(() => {
+    if (!fail) return
+    fail = false
+    throw new Error('Meter reset failed.')
+  })
 
+  expect(() => disconnectStaticWorkletNodeChain(chain)).toThrow('Meter reset failed.')
   disconnectStaticWorkletNodeChain(chain)
   disconnectStaticWorkletNodeChain(chain)
 

@@ -145,6 +145,71 @@ describe('live mixer publication recovery transitions', () => {
     expect(audio.gains.slice(-2).map((gain) => gain.gain.value)).toEqual([1, 1])
   })
 
+  test('fault bypass preserves a failed publication mark for an equal retry', async () => {
+    const f = createFxTransitionHarness('track')
+    let fail = false
+    const subscription = { unsubscribe: () => {} }
+
+    try {
+      const h = staticGateInstance(-40, 4, 'h')
+      await f.set([staticGateInstance(-40, 4, 'g'), h, eqInstance(0, 'e')])
+      f.timers.run()
+      subscription.unsubscribe = f.track.subscribeTrackGateMeter('t', 'h', () => {
+        if (fail) {
+          fail = false
+          throw new Error('Publication reset failed.')
+        }
+      })
+      await f.set([h, eqInstance(0, 'e')])
+      fail = true
+      const failedPublication = [staticGateInstance(-20, 4, 'h'), eqInstance(6, 'e')]
+      expect((await Promise.allSettled([f.set(failedPublication)]))[0]?.status).toBe('rejected')
+      f.audio.faultCompressor(1)
+
+      expect((await f.set([eqInstance(6, 'e')])).disposition).toBe('applied')
+    } finally {
+      fail = false
+      subscription.unsubscribe()
+      f.close()
+    }
+  })
+
+  test('preserves a later meter publication failure across a pending reconnect', async () => {
+    const f = createFxTransitionHarness('track')
+    let fail = false
+    const subscription = { unsubscribe: () => {} }
+    const frames: number[] = []
+
+    try {
+      const h = staticGateInstance(-40, 4, 'h')
+      await f.set([staticGateInstance(-40, 4, 'g'), h, eqInstance(0, 'e')])
+      f.timers.run()
+      subscription.unsubscribe = f.track.subscribeTrackGateMeter('t', 'h', (frame) => {
+        if (fail) {
+          fail = false
+          throw new Error('Later meter reset failed.')
+        }
+
+        frames.push(frame.gainReductionDb)
+      })
+      await f.set([h, eqInstance(0, 'e')])
+      fail = true
+      const next = [staticGateInstance(-20, 4, 'h'), eqInstance(6, 'e')]
+      expect((await Promise.allSettled([f.set(next)]))[0]?.status).toBe('rejected')
+      f.timers.run()
+      expect((await f.set(next)).disposition).toBe('applied')
+      const onmessage = f.audio.workletNode(1)?.port.onmessage
+
+      if (!onmessage) throw new Error('No meter port callback.')
+      onmessage(new MessageEvent('message', { data: { type: 'meter', gainReductionDb: 7 } }))
+      expect(frames).toContain(7)
+    } finally {
+      fail = false
+      subscription.unsubscribe()
+      f.close()
+    }
+  })
+
   test('preserves the publication mark when a pending reconnect throws after an in-place edit', async () => {
     const f = createFxTransitionHarness('track')
 
@@ -159,62 +224,6 @@ describe('live mixer publication recovery transitions', () => {
       const retry = [staticGateInstance(-40, 4, 'h'), eqInstance(6, 'e')]
       expect((await f.set(retry)).disposition).toBe('applied')
       f.timers.run()
-      expect(f.audio.connections().some((edge) => edge.target === f.audio.biquads[0])).toBe(true)
-    } finally {
-      f.close()
-    }
-  })
-
-
-  test('a fault bypass after a failed reconnect keeps the publication retryable for an equal request', async () => {
-    const f = createFxTransitionHarness('track')
-
-    try {
-      const h = staticGateInstance(-40, 4, 'h')
-      await f.set([staticGateInstance(-40, 4, 'g'), h, eqInstance(0, 'e')])
-      f.timers.run()
-      await f.set([h, eqInstance(0, 'e')])
-      f.audio.failNextConnection()
-      expect(() => f.timers.run()).toThrow('Audio connection failed.')
-      f.audio.faultCompressor(1)
-
-      expect((await f.set([eqInstance(0, 'e')])).disposition).toBe('applied')
-    } finally {
-      f.close()
-    }
-  })
-
-  test('a reconnect that throws before draining keeps the retired gate, and the retry closes its port exactly once', async () => {
-    const f = createFxTransitionHarness('track')
-
-    try {
-      await f.set([staticGateInstance(-40, 4, 'g'), eqInstance(0, 'e')])
-      f.timers.run()
-      await f.set([eqInstance(0, 'e')])
-      f.audio.failNextConnection()
-      expect(() => f.timers.run()).toThrow('Audio connection failed.')
-      expect(f.audio.workletCloseCounts()).toEqual([0])
-      expect((await f.set([eqInstance(0, 'e')])).disposition).toBe('applied')
-      f.timers.run()
-      expect(f.audio.workletCloseCounts()).toEqual([1])
-    } finally {
-      f.close()
-    }
-  })
-
-  test('a failed reconnect leaves a later single-instance edit applied and the chain wired', async () => {
-    const f = createFxTransitionHarness('track')
-
-    try {
-      const h = staticGateInstance(-40, 4, 'h')
-      await f.set([staticGateInstance(-40, 4, 'g'), h, eqInstance(0, 'e')])
-      f.timers.run()
-      await f.set([h, eqInstance(0, 'e')])
-      f.audio.failNextConnection()
-      expect(() => f.timers.run()).toThrow('Audio connection failed.')
-      expect((await f.set([h, eqInstance(6, 'e')])).disposition).toBe('applied')
-      f.timers.run()
-      expect(f.audio.connections().some((edge) => edge.target === f.audio.workletNode(1))).toBe(true)
       expect(f.audio.connections().some((edge) => edge.target === f.audio.biquads[0])).toBe(true)
     } finally {
       f.close()
@@ -292,6 +301,67 @@ describe('live mixer publication recovery transitions', () => {
       expect((await f.set([])).disposition).toBe('skipped')
       expect(f.audio.workletCloseCounts()).toEqual([1, 1])
     } finally {
+      f.close()
+    }
+  })
+
+  test('retries retirement after a meter reset throw and closes the port exactly once', async () => {
+    const f = createFxTransitionHarness('track')
+    let fail = false
+    const subscription = { unsubscribe: () => {} }
+
+    try {
+      await f.set([staticGateInstance(-40, 4, 'g'), eqInstance(0, 'e')])
+      f.timers.run()
+      subscription.unsubscribe = f.track.subscribeTrackGateMeter('t', 'g', () => {
+        if (fail) {
+          fail = false
+          throw new Error('Retirement meter reset failed.')
+        }
+      })
+      await f.set([eqInstance(0, 'e')])
+      fail = true
+      expect(() => f.timers.run()).toThrow('Retirement meter reset failed.')
+      expect((await f.set([eqInstance(0, 'e')])).disposition).toBe('applied')
+      f.timers.run()
+      expect(f.audio.workletCloseCounts()).toEqual([1])
+    } finally {
+      fail = false
+      subscription.unsubscribe()
+      f.close()
+    }
+  })
+
+  test('rebinds the meter after the one-instance recovery fast path', async () => {
+    const f = createFxTransitionHarness('track')
+    let fail = false
+    const subscription = { unsubscribe: () => {} }
+    const frames: number[] = []
+
+    try {
+      const h = staticGateInstance(-40, 4, 'h')
+      await f.set([staticGateInstance(-40, 4, 'g'), h, eqInstance(0, 'e')])
+      f.timers.run()
+      subscription.unsubscribe = f.track.subscribeTrackGateMeter('t', 'h', (frame) => {
+        if (fail) {
+          fail = false
+          throw new Error('Meter rebind reset failed.')
+        }
+
+        frames.push(frame.gainReductionDb)
+      })
+      fail = true
+      expect((await Promise.allSettled([f.set([h, eqInstance(0, 'e')])]))[0]?.status).toBe('rejected')
+      expect((await f.set([h, eqInstance(6, 'e')])).disposition).toBe('applied')
+      f.timers.run()
+      const onmessage = f.audio.workletNode(1)?.port.onmessage
+
+      if (!onmessage) throw new Error('No meter port callback.')
+      onmessage(new MessageEvent('message', { data: { type: 'meter', gainReductionDb: 7 } }))
+      expect(frames).toContain(7)
+    } finally {
+      fail = false
+      subscription.unsubscribe()
       f.close()
     }
   })
@@ -486,6 +556,25 @@ describe('track effect chain delivery', () => {
       expect((await Promise.allSettled([f.set(gates)]))[0]?.status).toBe('rejected')
       expect((await f.set([eqInstance(0, 'e')])).disposition).toBe('skipped')
     } finally {
+      f.close()
+    }
+  })
+
+  test('a meter subscribed before the chain installs receives frames from the installed gate', async () => {
+    const f = createFxTransitionHarness('track')
+    const frames: number[] = []
+    const unsubscribe = f.track.subscribeTrackGateMeter('t', 'g', (frame) => frames.push(frame.gainReductionDb))
+
+    try {
+      await f.set([staticGateInstance(-40, 4, 'g')])
+      f.timers.run()
+      const onmessage = f.audio.workletNode(0)?.port.onmessage
+
+      if (!onmessage) throw new Error('No meter port callback.')
+      onmessage(new MessageEvent('message', { data: { type: 'meter', gainReductionDb: 5 } }))
+      expect(frames).toContain(5)
+    } finally {
+      unsubscribe()
       f.close()
     }
   })

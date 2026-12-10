@@ -1,6 +1,7 @@
 import { DEFAULT_BPM } from '@daw-browser/timeline-core/project-defaults'
 import { assertDefined, isSidechainCapableKind, type AutomationEnvelope } from '@daw-browser/shared'
 import { connectFxChain, createGainTransitionOwner, disconnectAudioNodes, type GainTransitionOwner, type GainTransitionScheduler } from './effects/chain'
+import type { CompressorMeterListener } from './effects/compressor-worklet'
 import { applyLiveMixerGraph, clearLiveMixerEdges, disconnectEdgeNodes, removeLiveMixerEdgesForNodes, type LiveMixerEdgeRuntime } from './mixer/apply-live-routing'
 import { createMixerChannels } from './mixer/channels'
 import { resolveMixerGraph } from './mixer/resolve-routing'
@@ -11,7 +12,7 @@ import type { AutomationAudioBinding } from './automation'
 import { forgetAudioParamValue, rampAudioParam } from './audio-param-ramp'
 import { normalizeAudioEffectRuntimeInstances, type AudioEffectRuntimeInstance } from './effects/runtime-instance'
 import { createCueBus } from './mixer/cue-routing'
-import type { StaticWorkletNodeChain } from './effects/static-worklet-chain'
+import type { GateMeterListener, StaticWorkletNodeChain } from './effects/static-worklet-chain'
 import { observeResource, type ResourceObserver } from './runtime-diagnostics'
 import { countStaticWorklets, type LiveWorkletBudget } from './effects/live-worklet-budget'
 import { getEffectChainTiming } from './effects/timing'
@@ -449,6 +450,8 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
       beginPublication: () => { unfinishedGraphPublications.add(trackId) },
       finishPublication: () => { unfinishedGraphPublications.delete(trackId) },
       bypassStaticWorklet: (instanceId, chain) => bypassStaticWorklet(trackId, instanceId, chain),
+      bindStaticWorkletMeter: stateFor(trackId).bindGateMeter,
+      bindCompressorMeter: stateFor(trackId).bindCompressorMeter,
       route: (commit) => settleTrackGraph(trackId, commit),
     }).apply(ctx, instances)
   ).disposition
@@ -517,7 +520,8 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
     chainState?.closeAll()
     chainState?.drainRetired()
 
-    chainStates.delete(trackId)
+    // Meter listeners outlive the track and rebind when it is built again.
+    if (!chainState?.hasMeterListeners()) chainStates.delete(trackId)
 
     for (const release of trackNodeReleases.get(trackId) ?? []) release()
     trackNodeReleases.delete(trackId)
@@ -558,6 +562,7 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
     for (const state of chainStates.values()) {
       state.closeAll()
       state.drainRetired()
+      state.forgetMeterListeners()
     }
 
     chainStates.clear()
@@ -749,6 +754,9 @@ export function createLiveMixerRuntime(options: LiveMixerRuntimeOptions) {
       automatedVolumeTargets = nextTargets
       refreshMixerRouting()
     },
+    subscribeTrackCompressorMeter: (trackId: string, instanceId: string, listener: CompressorMeterListener) => stateFor(trackId).subscribeCompressorMeter(instanceId, listener),
+    subscribeTrackGateMeter: (trackId: string, instanceId: string, listener: GateMeterListener) => stateFor(trackId).subscribeGateMeter(instanceId, listener),
+    subscribeTrackLimiterMeter: (trackId: string, instanceId: string, listener: GateMeterListener) => stateFor(trackId).subscribeGateMeter(instanceId, listener),
     setBpm: (bpm: number) => {
       currentBpm = bpm
       let failure: unknown

@@ -1,4 +1,5 @@
 import {
+  isGainReductionMeterKind,
   isJsonNumber,
   isJsonObject,
   isJsonString,
@@ -16,6 +17,12 @@ import { normalizeOwnedProcessorAudioState, ownedProcessorAudioParamValuesFromSt
 
 export type StaticWorkletKind = OwnedProcessorKind
 
+export type GateMeterFrame = {
+  gainReductionDb: number
+}
+
+export type GateMeterListener = (frame: GateMeterFrame) => void
+
 export type StaticWorkletNodeChain = {
   kind: StaticWorkletKind
   state: 'active' | 'faulted' | 'closed'
@@ -25,6 +32,7 @@ export type StaticWorkletNodeChain = {
   normalizedState?: object
   normalizedStateKey?: string
   spectralTopology?: { fftSize: number; overlap: number }
+  gateMeterListeners: Set<GateMeterListener>
 }
 
 const manifest = (kind: StaticWorkletKind) => kind === 'utility' ? utilityWorklet : kind === 'autofilter' ? autoFilterWorklet : kind === 'gate' ? gateWorklet : kind === 'limiter' ? limiterWorklet : kind === 'lofi' ? loFiWorklet : kind === 'spectral' ? spectralWorklet : modulationWorklet
@@ -72,22 +80,35 @@ export async function createStaticWorkletNodeChain(
     node,
     fault: null,
     revision: 0,
+    gateMeterListeners: new Set(),
   }
 
   node.port.onmessage = (event) => {
     const fault = readStaticWorkletFault(event.data)
 
-    if (fault && chain.state === 'active') {
-      chain.state = 'faulted'
-      chain.fault = new Error(`${kind} processor protocol fault: ${fault}`)
-      onFault?.(fault)
+    if (fault) {
+      if (chain.state === 'active') {
+        chain.state = 'faulted'
+        chain.fault = new Error(`${kind} processor protocol fault: ${fault}`)
+        publishGateMeterReset(chain)
+        onFault?.(fault)
+      }
+
+      return
     }
+
+    const frame = readGateMeterFrame(event.data)
+
+    if (!frame) return
+
+    for (const listener of chain.gateMeterListeners) listener(frame)
   }
 
   node.onprocessorerror = () => {
     if (chain.state !== 'active') return
     chain.state = 'faulted'
     chain.fault = new Error(`${kind} processor failed during runtime processing.`)
+    publishGateMeterReset(chain)
     onFault?.('processor-error')
   }
 
@@ -139,6 +160,17 @@ export function applyStaticWorkletNodeParams(
 export function disconnectStaticWorkletNodeChain(chain: StaticWorkletNodeChain) {
   if (chain.state === 'closed') return
   chain.state = 'closed'
+  let resetFailed = false
+  let resetError: unknown
+
+  try {
+    publishGateMeterReset(chain)
+  } catch (error) {
+    resetFailed = true
+    resetError = error
+  }
+
+  chain.gateMeterListeners.clear()
   chain.normalizedState = undefined
   chain.normalizedStateKey = undefined
   chain.spectralTopology = undefined
@@ -150,6 +182,16 @@ export function disconnectStaticWorkletNodeChain(chain: StaticWorkletNodeChain) 
   try { chain.node.port.close() } catch {}
 
   disconnectAudioNodes([chain.node])
+
+  if (resetFailed) throw resetError
+}
+
+function readGateMeterFrame(data: JsonValue): GateMeterFrame | null {
+  if (!isJsonObject(data) || data.type !== 'meter') return null
+
+  if (!isJsonNumber(data.gainReductionDb) || !Number.isFinite(data.gainReductionDb)) return null
+
+  return { gainReductionDb: data.gainReductionDb }
 }
 
 function readStaticWorkletFault(data: JsonValue): string | null {
@@ -160,6 +202,34 @@ function readStaticWorkletFault(data: JsonValue): string | null {
   }
 
   return data.code
+}
+
+const publishGateMeterReset = (chain: StaticWorkletNodeChain) => {
+  if (!isGainReductionMeterKind(chain.kind)) return
+
+  for (const listener of chain.gateMeterListeners) listener({ gainReductionDb: 0 })
+}
+
+export function subscribeStaticGateMeter(chain: StaticWorkletNodeChain, listener: GateMeterListener) {
+  if (!isGainReductionMeterKind(chain.kind) || chain.state !== 'active') {
+    listener({ gainReductionDb: 0 })
+
+    return () => {}
+  }
+
+  const hadListeners = chain.gateMeterListeners.size > 0
+  chain.gateMeterListeners.add(listener)
+
+  if (!hadListeners) chain.node.port.postMessage({ type: 'metering', version: 1, enabled: true })
+
+  return () => {
+    chain.gateMeterListeners.delete(listener)
+
+    if (chain.gateMeterListeners.size === 0 && chain.state === 'active') {
+      chain.node.port.postMessage({ type: 'metering', version: 1, enabled: false })
+      listener({ gainReductionDb: 0 })
+    }
+  }
 }
 
 export const resolveStaticWorkletAutomationBinding = (

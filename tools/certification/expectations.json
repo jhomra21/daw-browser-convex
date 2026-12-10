@@ -51,7 +51,7 @@
    "src/components/timeline/create-persisted-effect-state.test.ts": "4015e82cc121cb819afb990b2078c06ca996e0732fcb9184592f324682c5eead",
    "src/components/timeline/create-effects-panel-audio-effects-state.test.ts": "0da64041beda5de695b159d1652f3359119aff52097923a45ebc744adc8e3708",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "a92b52d8ce28684a53e86e1877017109fb36b42b4ab474c33f3fec1eb6ceeac0",
-   "src/hooks/pointer-gesture-ownership.browser.test.ts": "ec8af679a697a0b80e572777101d1fc7c08c5c93799333a1803139ea1af3dc40",
+   "src/hooks/pointer-gesture-ownership.browser.test.ts": "caca0a9e32c89b06e058079d96a70aebd9bbb900aa1b474aca05477ce1b080ca",
    "native/audio-core/src/audio_core.cpp": "7b4e1700496aff9a07a055bcb362c4100c90308f3d8d385d18e1aeb6504e8f9b",
    "native/audio-core/include/daw/audio_core.h": "107a49bc51b442919045d772362097ea21308d5e7d8e4135efaa65ec46ebd9c9",
    "native/audio-core/tests/audio_core_test.cpp": "678dc4f3033cafd4079e44ac31aadd831351d9dcc142381ae8b31a1557381737",
@@ -2441,12 +2441,12 @@
       "fail": 0
      },
      "packages/audio-engine/src/master-fx-runtime.test.ts": {
-      "pass": 60,
+      "pass": 58,
       "skip": 0,
       "fail": 0
      },
      "packages/audio-engine/src/live-mixer-runtime.test.ts": {
-      "pass": 72,
+      "pass": 70,
       "skip": 0,
       "fail": 0
      },
@@ -2601,7 +2601,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/effects/compressor-chain-state.test.ts": {
-      "pass": 3,
+      "pass": 2,
       "skip": 0,
       "fail": 0
      },
@@ -2631,7 +2631,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/effects/compressor-worklet.test.ts": {
-      "pass": 12,
+      "pass": 10,
       "skip": 0,
       "fail": 0
      },
@@ -3375,12 +3375,12 @@
       "fail": 0
      },
      "packages/audio-engine/src/master-fx-runtime.test.ts": {
-      "pass": 60,
+      "pass": 58,
       "skip": 0,
       "fail": 0
      },
      "packages/audio-engine/src/live-mixer-runtime.test.ts": {
-      "pass": 72,
+      "pass": 70,
       "skip": 0,
       "fail": 0
      },
@@ -3535,7 +3535,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/effects/compressor-chain-state.test.ts": {
-      "pass": 3,
+      "pass": 2,
       "skip": 0,
       "fail": 0
      },
@@ -3565,7 +3565,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/effects/compressor-worklet.test.ts": {
-      "pass": 12,
+      "pass": 10,
       "skip": 0,
       "fail": 0
      },

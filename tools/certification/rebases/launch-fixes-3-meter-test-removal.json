@@ -1,0 +1,272 @@
+{
+ "name": "launch-fixes-3-meter-test-removal",
+ "sequence": 219,
+ "createdAt": "2026-12-10T01:59:32.731Z",
+ "revert": [
+  {
+   "file": "packages/audio-engine/src/audio-engine.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_audio-engine.ts",
+   "entrySha256": "d6efc74a664d27c0995f459daaeecb809725bb7cd72b9e79ab792541cc020170",
+   "liveSha256": "693873afa9eb817ae84a02f6b2daa5b44c093d7175ba979ab5c8cc697f4f4f1c"
+  },
+  {
+   "file": "packages/audio-engine/src/chain-instance-state.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_chain-instance-state.ts",
+   "entrySha256": "847babe3102354d7b4250df920a7ba014f48589d025e83ee644d77c3135a607b",
+   "liveSha256": "2077897b3ed22abc298e37520e2988e40abbc4ada2f3f91d1b796499c90c41ff"
+  },
+  {
+   "file": "packages/audio-engine/src/effect-chain-transaction.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_effect-chain-transaction.ts",
+   "entrySha256": "4f2afc8021dd33d01c142e973eb922ff036d5eba2cfcc494a8a9aad30066c34d",
+   "liveSha256": "920be93903fe5e9b80a952e09bb1020e5c791f97d02937bdf1da43f23b45eccf"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/compressor-chain-state.test.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_effects_compressor-chain-state.test.ts",
+   "entrySha256": "3936768684671fc198db42e47e46d69a8cf8ba95406282d7d36b4620d2a6d022",
+   "liveSha256": "11e01fb66f83c6785c255ba6eaabdc67fb7164bff8b9ef971e5ac3eeb3b3f5af"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/compressor-chain-state.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_effects_compressor-chain-state.ts",
+   "entrySha256": "530c092709c9a1fe249f69bd2cd8b2192c4b5c2c3b489d6e93884779de01ff7b",
+   "liveSha256": "7d56e57f904ecea5b480e16c02fe4a2ca09c6fe4dc54c21d0076a90edc48782f"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/compressor-worklet.test.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_effects_compressor-worklet.test.ts",
+   "entrySha256": "a5e10dbf194497eb712c83173a613ba130dd309cd3d76d034c738c70ffed36dc",
+   "liveSha256": "cc3a611be16a14458806401eb555296999a2ec51430b1fafb9c5894675c878cd"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/compressor-worklet.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_effects_compressor-worklet.ts",
+   "entrySha256": "1bf835f776f6bc94e9768891575f64106dfdc7047147a60a3ba480bc57e58728",
+   "liveSha256": "db9cac8b0ff39aad4a03896fc92f10c954a9c4b11cc3cc9d2f773335fd2e3538"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/static-worklet-chain.test.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_effects_static-worklet-chain.test.ts",
+   "entrySha256": "3ad6302cd1c362b2d228a6db16ff22af3425fe49c47b039c74dd09286942eaa1",
+   "liveSha256": "37360d2f22cbbbe08877433caece34d76817f655ec9a5e656386a6ea6fac68a8"
+  },
+  {
+   "file": "packages/audio-engine/src/effects/static-worklet-chain.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_effects_static-worklet-chain.ts",
+   "entrySha256": "9a0d6fbf038a83b3e624e0cad5919f49842368eff724da8f57cb94e4881817fc",
+   "liveSha256": "90320589bd991577cb20e4c5d8c45e448efd0a457c6c8ee17038afcc1c09a186"
+  },
+  {
+   "file": "packages/audio-engine/src/live-mixer-runtime.test.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_live-mixer-runtime.test.ts",
+   "entrySha256": "5ff3180a91c861930b6acf05cd5dda67c8cdd3d2580270f73c5938c4177c99fc",
+   "liveSha256": "469674b1f7b76017c887ccc8818abd95dcecc2bd0c68291411e1016ffab014e6"
+  },
+  {
+   "file": "packages/audio-engine/src/live-mixer-runtime.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_live-mixer-runtime.ts",
+   "entrySha256": "d76fb04e939a9ae4e4ff31a1783031a110b98727be9fbde22e7ff126ce1eaf51",
+   "liveSha256": "e14224b4a3098be8b2690601a248f35e2a14198ff0b0bf9c46311bb39b0f7f77"
+  },
+  {
+   "file": "packages/audio-engine/src/master-fx-runtime.test.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_master-fx-runtime.test.ts",
+   "entrySha256": "450e1031b9679663b9f96d8e4b92a8af313e4a5df6189165fd5cb65f8be79f46",
+   "liveSha256": "de97235d4b129271387ca75dc47e33240398eb27d70c9a8d5c39b86fb7d22887"
+  },
+  {
+   "file": "packages/audio-engine/src/master-fx-runtime.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_audio-engine_src_master-fx-runtime.ts",
+   "entrySha256": "338cfe7d75bad71a1c31e59a9a1a22d42a5db897d8dc192ae79e571bfb28bab1",
+   "liveSha256": "b687a26c1bffdbf63e0183e149a2790b0fdd86051ad6176fe5173d92f5343c68"
+  },
+  {
+   "file": "packages/shared/src/audio-effect-registry.test.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_shared_src_audio-effect-registry.test.ts",
+   "entrySha256": "08b98b65beb0b82ce267b22e222860417784d7917a9c303c744b49186fa3aee6",
+   "liveSha256": "f95c320007405f4abdb57881338e7627788131ee7e3f9c34a5d914ebe0cf04df"
+  },
+  {
+   "file": "packages/shared/src/audio-effect-registry.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/packages_shared_src_audio-effect-registry.ts",
+   "entrySha256": "85376adbbee23a497b813bd6613005b6ad1d667d921cb7ce7316e264e1aa665b",
+   "liveSha256": "fa183ae3adf3bb8de0285a9911a595c7addb8de479f3b992a5b427c14991f6b3"
+  },
+  {
+   "file": "src/hooks/pointer-gesture-ownership.browser.test.ts",
+   "entryCopy": "/tmp/fast-cert/entry-lf3-meter/src_hooks_pointer-gesture-ownership.browser.test.ts",
+   "entrySha256": "ec8af679a697a0b80e572777101d1fc7c08c5c93799333a1803139ea1af3dc40",
+   "liveSha256": "caca0a9e32c89b06e058079d96a70aebd9bbb900aa1b474aca05477ce1b080ca"
+  }
+ ],
+ "watched": [
+  {
+   "file": "src/hooks/pointer-gesture-ownership.browser.test.ts",
+   "from": "ec8af679a697a0b80e572777101d1fc7c08c5c93799333a1803139ea1af3dc40",
+   "to": "caca0a9e32c89b06e058079d96a70aebd9bbb900aa1b474aca05477ce1b080ca"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/master-fx-runtime.test.ts",
+    "pass"
+   ],
+   "old": 60,
+   "new": 58
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/live-mixer-runtime.test.ts",
+    "pass"
+   ],
+   "old": 72,
+   "new": 70
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/effects/compressor-chain-state.test.ts",
+    "pass"
+   ],
+   "old": 3,
+   "new": 2
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/effects/compressor-worklet.test.ts",
+    "pass"
+   ],
+   "old": 12,
+   "new": 10
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/master-fx-runtime.test.ts",
+    "pass"
+   ],
+   "old": 60,
+   "new": 58
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/live-mixer-runtime.test.ts",
+    "pass"
+   ],
+   "old": 72,
+   "new": 70
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/effects/compressor-chain-state.test.ts",
+    "pass"
+   ],
+   "old": 3,
+   "new": 2
+  },
+  {
+   "path": [
+    "gates",
+    "name=last-engine",
+    "judge",
+    "files",
+    "packages/audio-engine/src/effects/compressor-worklet.test.ts",
+    "pass"
+   ],
+   "old": 12,
+   "new": 10
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "rebase",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRenamedWitness": [],
+  "renamedWitnessRuling": null,
+  "allowedRemovals": {
+   "manifest": "tools/certification/removals/launch-fixes-3-meter-tests.json",
+   "manifestSha256": "4e0cf59fe5200cd6914a9e0b34bd5a0a0c7f1ae590d2235f7f7e6c8335842eb5",
+   "ruling": "acceptance-reports/launch-fixes-3/RULING-METER-TEST-REMOVAL.md",
+   "rulingSha256": "260ed49f57dcfaf3713b4998051dd5600bb32bee412a56e8e8a950bef2e27dc8",
+   "tests": 14
+  },
+  "scope": "--allow-removal tools/certification/removals/launch-fixes-3-meter-tests.json --full",
+  "provenance": {
+   "scope": [
+    "--allow-removal",
+    "tools/certification/removals/launch-fixes-3-meter-tests.json",
+    "--full"
+   ],
+   "head": "cb30f58ae7e8ea121e5f5051e11e6e2cb1e33185",
+   "gitStatusSha256": "fca2c9f62d0d23b99bd05ed6a133dc9b5cb03b9d5084e1e735d2483afdffd3ab",
+   "expectationsSha256": "a62a0c56434859a97b2b5035d83314a351ff8ab123bbbeffaafa44309dad1f5f",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "a62a0c56434859a97b2b5035d83314a351ff8ab123bbbeffaafa44309dad1f5f",
+  "revertRun": {
+   "dir": "/tmp/fast-cert/rebase-launch-fixes-3-meter-test-removal-2026-12-10T01-06-15.992Z/revert",
+   "resultSha256": "c63b6df52d6490080f6a0127c710ee59204862aba9de2d3e58a61da86f5c6658",
+   "seconds": 1560.187306375,
+   "observationsEqualToExpectations": 3082
+  },
+  "liveRun": {
+   "dir": "/tmp/fast-cert/rebase-launch-fixes-3-meter-test-removal-2026-12-10T01-06-15.992Z/live",
+   "resultSha256": "758c0ec5c00303d2981f18187df52fee5b47fa07e62869b0ff3f327e06d891f8",
+   "seconds": 1635.9967096250002,
+   "observations": 3082
+  },
+  "unreachedByOverlay": [
+   "gate:g-typecheck",
+   "gate:x-effects-harness",
+   "gate:g-build",
+   "gate:g-lint",
+   "gate:g-tools-typecheck",
+   "gate:rc1-i9-scoped-lint",
+   "gate:g-c0fg-oxlint",
+   "gate:x-b6f5-scoped-lint",
+   "gate:g-c0-oxlint",
+   "arm:search:124-settled-call-sites",
+   "arm:search:124-deletion-search",
+   "arm:search:258-anchor-search",
+   "arm:search:430-anchor-search-0",
+   "arm:search:258-deletion-search",
+   "arm:search:431-anchor-search-0",
+   "gate:x-validate-wasm",
+   "gate:x-test-native",
+   "gate:x-host-ctest"
+  ]
+ }
+}

@@ -97,7 +97,7 @@ const sidebarFor = (width: number, masterCollapsed: boolean, masterLane: boolean
     onSetTrackColor: noop, onResetTrackColor: noop, onAssignTrackColorToClips: noop, onResetClipColors: noop, onSelectAllClipsInGroup: noop,
     currentUserId: 'user',
     subscribeTrackLevels: (listener) => {
-      listener(new Map(all.map((track, index) => [track.id, { left: 0.2 + (index % 5) * 0.15, right: 0.15 + (index % 4) * 0.2 }])))
+      listener(new Map(all.map((track, index) => [track.id, { left: 0.2 + (index % 5) * 0.15, right: 0.15 + (index % 4) * 0.2, clipped: track.id === 'folded' || track.id === 'tall' }])))
 
       return noop
     },

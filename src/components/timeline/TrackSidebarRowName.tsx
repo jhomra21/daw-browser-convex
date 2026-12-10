@@ -2,7 +2,6 @@ import { Show, type Component } from "solid-js";
 import { nameMaxLength } from "@daw-browser/control";
 import { getTrackChannelRole } from "@daw-browser/timeline-core/track-routing";
 import type { Track } from "@daw-browser/timeline-core/types";
-import { cn } from "~/lib/utils";
 import { RenameInput } from "./RenameInput";
 import type { TrackSidebarRowModel } from "./TrackSidebarRow";
 
@@ -28,10 +27,7 @@ const TrackSidebarRowName: Component<TrackSidebarRowNameProps> = (props) => {
       when={renaming()}
       fallback={
         <button
-          class={cn(
-            "flex min-w-0 flex-1 items-start justify-start px-0 text-left text-sm font-semibold leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-            props.track.collapsed ? "h-6" : "h-7",
-          )}
+          class="flex h-6 min-w-0 flex-1 items-start justify-start px-0 text-left text-sm font-semibold leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
           type="button"
           data-track-name
           onDblClick={(event) => {

@@ -350,18 +350,6 @@
     box-shadow: inset 0 -1px 0 rgb(38 38 38);
   }
 
-  .track-expanded-row-grid {
-    grid-template-columns: minmax(72px, 96px) minmax(96px, 1fr) 101px;
-  }
-
-  .track-row-control-panel {
-    width: 101px;
-  }
-
-  .track-row-control-stack {
-    width: 81px;
-  }
-
   .track-meter-strip {
     width: 12px;
   }

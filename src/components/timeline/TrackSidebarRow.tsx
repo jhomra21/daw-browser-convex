@@ -8,17 +8,14 @@ import {
 } from "solid-js";
 import type { TrackStereoLevels } from "@daw-browser/audio-engine/audio-engine";
 import {
-  automationTargetKey,
-  createAutomationTarget,
-  getAutomationParameterOptionsForTarget,
-  isClipKindCompatibleWithTrack,
   type AutomationEnvelope,
+  isClipKindCompatibleWithTrack,
 } from "@daw-browser/shared";
 import { canTrackReceiveAudioClip, getTrackChannelRole } from "@daw-browser/timeline-core/track-routing";
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { TimelineWorkspaceAutomationModel } from "~/hooks/useTimelineAutomationController";
 import type { TimelineTrackLayoutRow } from "~/lib/timeline-track-layout";
-import { DEFAULT_AUTOMATION_LANE_HEIGHT, GROUP_INDENT_PX, GROUP_RAIL_WIDTH, LANE_HEIGHT } from "~/lib/timeline-utils";
+import { GROUP_INDENT_PX, GROUP_RAIL_WIDTH, LANE_HEIGHT } from "~/lib/timeline-utils";
 import { cn } from "~/lib/utils";
 import { RECORDING_TARGET_FINISHING, RECORDING_TARGET_LOCKED_BADGE, RECORDING_TARGET_LOCKED_REASON } from "~/lib/track-recording-target";
 import { parseHexColor } from "~/lib/color";
@@ -28,12 +25,14 @@ import { FrozenTrackNotice } from "./FrozenTrackNotice";
 import { trackColorForClip } from "~/lib/clip-color";
 import type { TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
 import TimelineContextMenu from "./context-menu/timeline-context-menu";
-import AutomationParameterPicker from "./automation-parameter-picker";
-import ClipIndicator from "./ClipIndicator";
-import MixerVolumeSlider from "./MixerVolumeSlider";
+import { createTrackSidebarRowAutomation } from "./create-track-sidebar-row-automation";
+import TrackMeter from "./TrackMeter";
+import TrackSidebarRowAutomationLanes from "./TrackSidebarRowAutomationLanes";
 import TrackSidebarRowMixer from "./TrackSidebarRowMixer";
 import TrackSidebarRowName from "./TrackSidebarRowName";
 import TrackSidebarRowRouting from "./TrackSidebarRowRouting";
+import TrackSidebarRowSends from "./TrackSidebarRowSends";
+import TrackSidebarRowToggles from "./TrackSidebarRowToggles";
 import type { TrackSidebarModel } from "./TrackSidebar";
 
 export type TrackSidebarRowModel = {
@@ -113,6 +112,7 @@ type TrackSidebarRowProps = {
   model: TrackSidebarRowModel;
 };
 
+
 const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
   const model = untrack(() => props.model);
   const track = untrack(() => props.track);
@@ -120,35 +120,28 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
   const {
     ancestorGroupColorBandsByTrackId,
     appPreferences,
-    automation,
-    automationMetaByTrackId,
-    commitTrackVolume,
     defaultGroupColor,
     depthByTrackId,
     displayTrackName,
-    displayVolume,
     displayMeterLevel,
     handleTrackCollapseClick,
     isTrackDragBlockedTarget,
     meters,
     clippedTracks,
     resetTrackClip,
-    previewTrackVolume,
-    quantizeVolume,
     layoutByTrackId,
     trackNumbersById,
     resolveGroupColor,
-    startAutomationResize,
     startTrackDrag,
     suppressTrackClickId,
     setSuppressTrackClickId,
-    trackVolumeAutomationTargetKey,
     updateTrackDrag,
     finishTrackDrag,
     cancelTrackDrag,
   } = model;
 
   const sidebar = model.sidebar;
+  const automation = createTrackSidebarRowAutomation(track, model);
 
   const lockedByOther =
     !!track.lockedBy && track.lockedBy !== sidebar().currentUserId;
@@ -189,95 +182,18 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
   const railHeightPx = () => Math.max(0, clipLaneHeightPx() - 1);
   const muteDisabled = lockedByOther;
   const soloDisabled = lockedByOther;
-  const volumeDisabled = lockedByOther;
-  const panDisabled = lockedByOther;
 
   const recordDisabled = lockedByOther || !(
     canTrackReceiveAudioClip(track) || isClipKindCompatibleWithTrack(track, "midi")
   );
 
-  const volume = () => displayVolume(track);
   const muted = () => !!track.muted;
   const soloed = () => !!track.soloed;
-
-  const selectedAutomationSelection = () =>
-    automation().lanes.selectedTargetsByOwnerKey[track.id] ?? {
-      parameterId: "volume",
-    };
-
-  const selectedAutomationTargetKey = () =>
-    automationTargetKey(
-      createAutomationTarget(
-        { kind: "track", trackId: track.id },
-        selectedAutomationSelection().effectInstanceId,
-      ),
-      selectedAutomationSelection().parameterId,
-    );
-
-  const automationMeta = () => automationMetaByTrackId().get(track.id);
-
-  const automationVisible = () =>
-    automation().lanes.visibleByTrackId[track.id] === true;
-
-  const displayedAutomationVisible = () =>
-    track.collapsed !== true && automationVisible();
-
-  const visibleAutomationTargetKeys = () =>
-    automation().lanes.visibleTargetKeysByTrackId[track.id] ?? [];
-
-  const automationHeight = () =>
-    automation().lanes.heightsByLaneOwnerKey[track.id] ??
-    DEFAULT_AUTOMATION_LANE_HEIGHT;
 
   const rowLayout = () => layoutByTrackId().get(track.id);
   const rowHeightPx = () => rowLayout()?.heightPx ?? LANE_HEIGHT;
   const clipLaneHeightPx = () => rowLayout()?.clipLaneHeightPx ?? LANE_HEIGHT;
-
-  const automationTotalHeight = () =>
-    rowLayout()?.automationHeightPx ??
-    (displayedAutomationVisible()
-      ? automationHeight() * Math.max(1, visibleAutomationTargetKeys().length)
-      : 0);
-
-  const canAddAutomationLane = () => {
-    if (!automationVisible()) return false;
-    const visible = new Set(visibleAutomationTargetKeys());
-
-    if (!visible.has(selectedAutomationTargetKey())) return true;
-
-    return getAutomationParameterOptionsForTarget(
-      automation().lanes.effectInstancesByOwnerKey[track.id] ?? [],
-      track.id,
-    ).some(
-      (option) =>
-        !visible.has(
-          automationTargetKey(
-            createAutomationTarget({ kind: "track", trackId: track.id }, option.effectInstanceId),
-            option.parameterId,
-          ),
-        ),
-    );
-  };
-
-  const handleAutomationVisibility = () => {
-    if (track.collapsed) {
-      sidebar().onToggleTrackCollapsed(track.id);
-
-      if (!automationVisible())
-        automation().actions.toggleTrackVisibility(track.id);
-
-      return;
-    }
-
-    automation().actions.toggleTrackVisibility(track.id);
-  };
-
-  const handleAddAutomationLane = () => {
-    if (!canAddAutomationLane()) return;
-
-    if (track.collapsed) sidebar().onToggleTrackCollapsed(track.id);
-    automation().actions.addTrackLane(track.id);
-  };
+  const showMixer = () => appPreferences.timeline.mixer();
 
   const contextMenuColor = () =>
     parseHexColor(
@@ -410,16 +326,16 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
     { kind: "separator" },
     {
       kind: "item",
-      label: displayedAutomationVisible()
+      label: automation.visible()
         ? "Hide automation lane"
         : "Show automation lane",
-      onSelect: handleAutomationVisibility,
+      onSelect: automation.toggleVisibility,
     },
     {
       kind: "item",
       label: "Add automation lane",
-      disabled: !canAddAutomationLane(),
-      onSelect: handleAddAutomationLane,
+      disabled: !automation.canAdd(),
+      onSelect: automation.addLane,
     },
     { kind: "separator" },
     {
@@ -510,26 +426,13 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
           }}
         />
       </Show>
-      <div
-        class={cn(
-          "grid items-start gap-x-2",
-          track.collapsed ? "px-2 py-1" : "p-2",
-        )}
-        style={{
-          height: `${clipLaneHeightPx()}px`,
-          "padding-left": `${4 + depth() * GROUP_INDENT_PX}px`,
-          "grid-template-columns":
-            "minmax(76px, 1fr) minmax(96px, 1.2fr) 101px",
-        }}
-      >
-        {/* Like Ableton's track headers, only the name cell carries the track color; the controls stay on the neutral row.
-            Negative margins take the cell to the row's top and left edges and down to its divider. */}
+
+      <div class="flex" style={{ height: `${railHeightPx()}px` }}>
+        {/* Like Ableton's track headers, only the name cell carries the track color; it runs the full height of the track and the line sits at its top. */}
         <div
-          class={cn(
-            "-ml-1 flex min-w-0 flex-wrap content-start items-start gap-1 self-stretch overflow-hidden pl-1 pr-1",
-            track.collapsed ? "-mb-[3px] -mt-1 pt-1" : "-mb-[7px] -mt-2 pt-2",
-          )}
+          class="flex min-w-0 flex-1 flex-wrap content-start items-start gap-x-1 overflow-hidden px-1 pt-1"
           style={{
+            "margin-left": `${depth() * GROUP_INDENT_PX}px`,
             background: trackColor()
               ? `color-mix(in srgb, ${trackColor()} ${isSelected() ? 55 : 35}%, transparent)`
               : undefined,
@@ -537,10 +440,7 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
         >
           <button
             type="button"
-            class={cn(
-              "flex w-4 shrink-0 items-center justify-center text-xs text-foreground/70 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-              track.collapsed ? "h-6" : "h-7",
-            )}
+            class="flex h-6 w-4 shrink-0 items-center justify-center text-xs text-foreground/70 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
             onClick={(event) => {
               event.stopPropagation();
               handleTrackCollapseClick(track, event);
@@ -552,6 +452,15 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
             <span aria-hidden="true">{track.collapsed ? "▶" : "▼"}</span>
           </button>
           <TrackSidebarRowName track={track} model={model} trackNumber={trackNumber()} />
+          {/* Routing is Ableton's I/O section; this app has no I/O toggle, so it shows with the Mixer section. */}
+          <Show when={showMixer() && !track.collapsed}>
+            <TrackSidebarRowRouting
+              track={track}
+              model={model}
+              trackNumber={trackNumber}
+              recordingLocked={recordingLocked}
+            />
+          </Show>
           <BrowserVst3Notice reason={browserVst3Reason()} />
           <FrozenTrackNotice status={sidebar().frozenTracks().get(track.id)} />
           <NativeLimitNotice reason={instanceLimit(track.id)} />
@@ -563,409 +472,85 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
           </Show>
         </div>
 
-        <Show when={!track.collapsed}>
-          <TrackSidebarRowRouting
-            track={track}
-            model={model}
-            trackNumber={trackNumber}
-            recordingLocked={recordingLocked}
-          />
-        </Show>
-
-        <div
-          class={cn(
-            "track-row-control-panel flex items-start gap-2",
-            track.collapsed && "col-start-3",
-          )}
-        >
-          <div
-            class={cn(
-              "track-row-control-stack shrink-0",
-              track.collapsed ? "grid gap-1" : "flex flex-col gap-1",
-            )}
-            style={
-              track.collapsed
-                ? { "grid-template-columns": "18px 12px 12px 1fr" }
-                : undefined
-            }
-          >
-            <div
-              class={cn(
-                track.collapsed ? "contents" : "grid gap-1",
-              )}
-              style={{ "grid-template-columns": "1fr 24px 24px" }}
-            >
-                <button
-                  class={cn(
-                    "border-[0.5px] text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-                    "h-5",
-                    muteDisabled
-                      ? "cursor-not-allowed border-border bg-timeline-surface-muted text-muted-foreground"
-                      : muted()
-                        ? "border-border bg-timeline-surface-muted text-muted-foreground hover:bg-muted"
-                        : "border-border bg-amber-400 text-black",
-                  )}
-                  type="button"
-                  disabled={muteDisabled}
-                  aria-pressed={!muted() ? "true" : "false"}
-                  aria-label={
-                    muted()
-                      ? `Activate track ${trackNumber()}`
-                      : `Deactivate track ${trackNumber()}`
-                  }
-                  title={
-                    lockedByOther
-                      ? "Track locked by another user"
-                      : muted()
-                        ? `Activate track ${trackNumber()}`
-                        : `Deactivate track ${trackNumber()}`
-                  }
-                  onClick={(event) => {
-                    event.stopPropagation();
-
-                    if (!muteDisabled) sidebar().onToggleMute(track.id);
-                  }}
-                >
-                  {trackNumber()}
-                </button>
-                <button
-                  class={cn(
-                    "h-5 border-[0.5px] p-0 text-xs font-semibold",
-                    soloDisabled
-                      ? "cursor-not-allowed border-border bg-muted/40 text-muted-foreground"
-                      : soloed()
-                        ? "border-blue-300 bg-blue-500/90 text-black"
-                        : "border-border bg-timeline-surface-muted text-foreground hover:bg-muted",
-                  )}
-                  type="button"
-                  aria-pressed={soloed() ? "true" : "false"}
-                  aria-label={
-                    soloed()
-                      ? `Unsolo track ${trackNumber()}`
-                      : `Solo track ${trackNumber()}`
-                  }
-                  disabled={soloDisabled}
-                  onClick={(event) => {
-                    event.stopPropagation();
-
-                    if (soloDisabled) return;
-                    sidebar().onToggleSolo(track.id);
-                  }}
-                  title={
-                    lockedByOther
-                      ? "Track locked by another user"
-                      : soloed()
-                        ? "Unsolo"
-                        : "Solo"
-                  }
-                >
-                  S
-                </button>
-                <button
-                  class={cn(
-                    "flex h-5 items-center justify-center border-[0.5px] p-0 text-xs font-bold transition-colors",
-                    recordDisabled
-                      ? "cursor-not-allowed border-red-900 bg-timeline-surface-muted text-red-900"
-                      : isRecordArmed()
-                        ? "border-red-400 bg-red-500 text-black shadow-inner"
-                        : "border-red-500 text-red-700 dark:text-red-400 hover:bg-red-500/20",
-                  )}
-                  type="button"
-                  aria-pressed={isRecordArmed() ? "true" : "false"}
-                  aria-label={
-                    isRecordArmed()
-                      ? `Disarm track ${trackNumber()} for recording`
-                      : `Arm track ${trackNumber()} for recording`
-                  }
-                  title={
-                    lockedByOther
-                      ? "Track locked by another user"
-                      : isReturnTrack
-                        ? "Return tracks cannot be armed for recording"
-                        : isGroupTrack
-                          ? "Group tracks cannot be armed for recording"
-                          : isRecordArmed()
-                            ? "Disarm recording"
-                            : "Arm for recording"
-                  }
-                  disabled={recordDisabled}
-                  onClick={(event) => {
-                    event.stopPropagation();
-
-                    if (recordDisabled) return;
-                    sidebar().onToggleRecordArm(track.id);
-                  }}
-                >
-                  R
-                </button>
-
-            </div>
-
-            <div
-              class={cn(
-                track.collapsed ? "contents" : "grid gap-1",
-              )}
-              style={{ "grid-template-columns": "1fr 24px 24px" }}
-            >
-              <div
-                class={cn(
-                  "relative flex h-5 items-center",
-                  track.collapsed && "col-start-4 row-start-1",
-                )}
-              >
-                <Show when={automationMeta()?.volumeEnvelope}>
-                  <span class="track-automation-indicator absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" />
-                </Show>
-                <MixerVolumeSlider
-                  value={volume()}
-                  disabled={volumeDisabled}
-                  automated={!!automationMeta()?.volumeEnvelope}
-                  automationRange={automationMeta()?.volumeRange}
-                  mapTargetKey={track.id}
-                  ariaLabel={`Track ${trackNumber()} volume`}
-                  title={lockedByOther ? "Track locked by another user" : `Track ${trackNumber()} volume`}
-                  onSelect={() => {
-                    automation().actions.selectParameter(track.id, {
-                      parameterId: "volume",
-                    });
-
-                    if (!volumeDisabled) {
-                      automation().actions.overrideTarget(
-                        trackVolumeAutomationTargetKey(track.id),
-                      );
-                    }
-                  }}
-                  onPreview={(nextVolume) =>
-                    previewTrackVolume(track, nextVolume)
-                  }
-                  onCommit={(nextVolume, previousVolume) =>
-                    commitTrackVolume(track.id, nextVolume, previousVolume)
-                  }
-                  onCancel={(previousVolume) =>
-                    sidebar().onVolumePreview(
-                      track.id,
-                      previousVolume,
-                      !!track.muted,
-                    )
-                  }
-                  onReset={() =>
-                    commitTrackVolume(
-                      track.id,
-                      1,
-                      quantizeVolume(sidebar().trackById.get(track.id)?.volume ?? track.volume ?? 0.8),
-                    )
-                  }
-                />
-
-              </div>
-              <div
-                class={["contents", { hidden: track.collapsed }]}
-              >
-                <button
-                  class={cn(
-                    "h-5 border-[0.5px] p-0 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-                    displayedAutomationVisible()
-                      ? "border-red-400 bg-red-500/90 text-black"
-                      : "border-border bg-timeline-surface-muted text-red-700 dark:text-red-300 hover:bg-red-500/20",
-                  )}
-                  type="button"
-                  aria-pressed={displayedAutomationVisible() ? "true" : "false"}
-                  aria-label={
-                    displayedAutomationVisible()
-                      ? `Hide automation for track ${trackNumber()}`
-                      : `Show automation for track ${trackNumber()}`
-                  }
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    handleAutomationVisibility();
-                  }}
-                  title={
-                    displayedAutomationVisible()
-                      ? "Hide automation lane"
-                      : "Show automation lane"
-                  }
-                >
-                  A
-                </button>
-                <button
-                  class={cn(
-                    "h-5 border-[0.5px] p-0 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-                    canAddAutomationLane()
-                      ? "border-border bg-timeline-surface-muted text-red-700 dark:text-red-200 hover:bg-red-500/20"
-                      : "cursor-not-allowed border-border bg-timeline-surface text-foreground/70 dark:text-muted-foreground",
-                  )}
-                  type="button"
-                  disabled={!canAddAutomationLane()}
-                  aria-label={`Add automation lane for track ${trackNumber()}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    handleAddAutomationLane();
-                  }}
-                  title={
-                    displayedAutomationVisible()
-                      ? "Add another automation lane"
-                      : "Show automation with A before adding lanes"
-                  }
-                >
-                  +
-                </button>
-              </div>
-            </div>
-            <Show when={appPreferences.timeline.mixer() && !track.collapsed}>
+        <div class="flex shrink-0 flex-col gap-1 py-1 pl-1">
+          <div class="flex h-6 items-center">
+            <Show when={showMixer()}>
               <TrackSidebarRowMixer
                 track={track}
                 model={model}
                 trackNumber={trackNumber}
-                disabled={panDisabled}
                 lockedByOther={lockedByOther}
-                recordingLocked={recordingLocked}
               />
             </Show>
-          </div>
-
-          <div
-            class={cn(
-              "track-meter-strip relative shrink-0",
-              track.collapsed ? "h-6" : "self-stretch",
-            )}
-          >
-            <ClipIndicator
-              label={`Track ${trackNumber()} clip indicator`}
-              lit={clippedTracks[track.id] === true}
-              onReset={() => resetTrackClip(track.id)}
-            />
-            <div
-              class="absolute inset-x-0 bottom-0 top-1.5 flex items-end justify-center gap-1"
-              aria-hidden="true"
-            >
-              {(() => {
-                const meter = meters[track.id];
-                const left = displayMeterLevel(meter?.left);
-                const right = displayMeterLevel(meter?.right);
-                const leftColor = left >= 0.98 ? "bg-meter-clipping" : "bg-meter-safe";
-
-                const rightColor =
-                  right >= 0.98 ? "bg-meter-clipping" : "bg-meter-safe";
-
-                return (
-                  <>
-                    <div class="relative h-full w-1 overflow-hidden bg-black/75">
-                      <div
-                        class={cn(
-                          "absolute bottom-0 w-full transition-all duration-75",
-                          leftColor,
-                        )}
-                        style={{ height: `${left * 100}%` }}
-                      />
-                    </div>
-                    <div class="relative h-full w-1 overflow-hidden bg-black/75">
-                      <div
-                        class={cn(
-                          "absolute bottom-0 w-full transition-all duration-75",
-                          rightColor,
-                        )}
-                        style={{ height: `${right * 100}%` }}
-                      />
-                    </div>
-                  </>
-                );
-              })()}
+            <div class="flex gap-1">
+              <TrackSidebarRowToggles
+                track={track}
+                model={model}
+                trackNumber={trackNumber}
+                lockedByOther={lockedByOther}
+                recordDisabled={recordDisabled}
+              />
             </div>
           </div>
+          <Show when={!track.collapsed}>
+            <div class="flex items-start gap-1">
+              <Show when={showMixer()}>
+                <TrackSidebarRowSends
+                  track={track}
+                  model={model}
+                  trackNumber={trackNumber}
+                  lockedByOther={lockedByOther}
+                  recordingLocked={recordingLocked}
+                />
+              </Show>
+              <button
+                class={cn(
+                  "ml-auto h-5 w-6 shrink-0 border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                  automation.visible()
+                    ? "border-red-400 bg-red-500/90 text-black"
+                    : "border-border bg-timeline-surface-muted text-red-700 dark:text-red-300 hover:bg-red-500/20",
+                )}
+                type="button"
+                aria-pressed={automation.visible() ? "true" : "false"}
+                aria-label={
+                  automation.visible()
+                    ? `Hide automation for track ${trackNumber()}`
+                    : `Show automation for track ${trackNumber()}`
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  automation.toggleVisibility();
+                }}
+                title={
+                  automation.visible()
+                    ? "Hide automation lane"
+                    : "Show automation lane"
+                }
+              >
+                A
+              </button>
+            </div>
+          </Show>
         </div>
+
+        <TrackMeter
+          label={`Track ${trackNumber()} clip indicator`}
+          lit={clippedTracks[track.id] === true}
+          onReset={() => resetTrackClip(track.id)}
+          left={displayMeterLevel(meters[track.id]?.left)}
+          right={displayMeterLevel(meters[track.id]?.right)}
+        />
       </div>
-      {displayedAutomationVisible() ? (
-        <div
-          class="absolute inset-x-0 z-10 border-t border-automation/30 bg-timeline-background/95 text-xxs text-error-foreground"
-          style={{
-            top: `${clipLaneHeightPx()}px`,
-            height: `${automationTotalHeight()}px`,
-          }}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <div
-            class="absolute inset-x-0 top-0 h-2 -translate-y-1/2 cursor-row-resize"
-            onPointerDown={(event) =>
-              startAutomationResize(track.id, automationHeight(), event)
-            }
-          />
-          <For each={visibleAutomationTargetKeys()}>
-            {(targetKey) => {
-              const envelope = () =>
-                automation().envelopes.byTargetKey.get(targetKey);
-
-              const selection = () => {
-                const currentEnvelope = envelope();
-
-                if (currentEnvelope)
-                  return {
-                    parameterId: currentEnvelope.parameterId,
-                    effectInstanceId: currentEnvelope.target.effectInstanceId,
-                  };
-
-                return (
-                  getAutomationParameterOptionsForTarget(
-                    automation().lanes.effectInstancesByOwnerKey[track.id] ?? [],
-                    track.id,
-                  ).find(
-                    (option) =>
-                      automationTargetKey(
-                        createAutomationTarget({ kind: "track", trackId: track.id }, option.effectInstanceId),
-                        option.parameterId,
-                      ) === targetKey,
-                  ) ?? { parameterId: "volume" }
-                );
-              };
-
-              return (
-                <div
-                  class="track-expanded-row-grid grid items-center gap-x-4 border-b border-red-500/20 px-2"
-                  style={{ height: `${automationHeight()}px` }}
-                >
-                  <div class="flex items-center gap-1 overflow-hidden">
-                    <span
-                      class={["h-1.5 w-1.5 shrink-0 rounded-full bg-red-500", { "opacity-30": !envelope() }]}
-                    />
-                    <span class="truncate">Automation</span>
-                  </div>
-                  <AutomationParameterPicker
-                    target={{ kind: "track", trackId: track.id }}
-                    effects={
-                      automation().lanes.effectInstancesByOwnerKey[track.id] ?? []
-                    }
-                    value={selection()}
-                    automatedTargetKeys={automationMeta()?.automatedTargetKeys}
-                    onChange={(nextSelection) => {
-                      automation().actions.hideTrackLane(track.id, targetKey);
-                      automation().actions.showTrackLane(track.id, nextSelection);
-                      automation().actions.selectParameter(
-                        track.id,
-                        nextSelection,
-                      );
-                    }}
-                  />
-                  <div class="flex items-center justify-end gap-2 text-red-200/70">
-                    <span class="truncate">
-                      {envelope()?.points.length ?? 0} pts
-                    </span>
-                    <button
-                      type="button"
-                      class="h-5 w-5 border border-automation/30 text-error-foreground hover:border-red-400"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        automation().actions.hideTrackLane(track.id, targetKey);
-                      }}
-                      title="Hide automation lane"
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              );
-            }}
-          </For>
-        </div>
-      ) : null}
+      <Show when={automation.visible()}>
+        <TrackSidebarRowAutomationLanes
+          track={track}
+          model={model}
+          trackNumber={trackNumber()}
+          depth={depth()}
+          automation={automation}
+          topPx={clipLaneHeightPx()}
+        />
+      </Show>
     </div>
   );
 

@@ -108,7 +108,7 @@ for (const track of tracks) {
 
 const sendKnobs = (id: string) => [...rows.get(id)?.querySelectorAll<HTMLElement>('[role="slider"][aria-label*="send"]') ?? []]
 const sendKnob = (id: string, returnName: string) => sendKnobs(id).find((knob) => knob.getAttribute('aria-label')?.endsWith(returnName)) ?? null
-const sendLetter = (id: string, returnName: string) => sendKnob(id, returnName)?.querySelector('span:not([data-slider-fill])')?.textContent
+const sendLetter = (id: string, returnName: string) => sendKnob(id, returnName)?.querySelector('span')?.textContent
 const heightOf = (id: string) => rows.get(id)?.getBoundingClientRect().height ?? 0
 const pointer = (target: EventTarget | null | undefined, type: string, clientY: number) => target?.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: 50, clientY }))
 const key = (knob: HTMLElement | null, type: 'keydown' | 'keyup', name: string) => knob?.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, key: name }))

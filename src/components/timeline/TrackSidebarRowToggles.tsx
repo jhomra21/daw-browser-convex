@@ -23,7 +23,7 @@ const TrackSidebarRowToggles: Component<TrackSidebarRowTogglesProps> = (props) =
     <>
       <button
         class={cn(
-          "h-5 w-6 border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+          "h-5 w-[34px] border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
           props.lockedByOther
             ? "cursor-not-allowed border-border bg-timeline-surface-muted text-muted-foreground"
             : muted()
@@ -55,7 +55,7 @@ const TrackSidebarRowToggles: Component<TrackSidebarRowTogglesProps> = (props) =
       </button>
       <button
         class={cn(
-          "h-5 w-6 border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+          "h-5 w-[34px] border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
           props.lockedByOther
             ? "cursor-not-allowed border-border bg-muted/40 text-muted-foreground"
             : soloed()
@@ -88,7 +88,7 @@ const TrackSidebarRowToggles: Component<TrackSidebarRowTogglesProps> = (props) =
       </button>
       <button
         class={cn(
-          "flex h-5 w-6 items-center justify-center border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+          "flex h-5 w-[34px] items-center justify-center border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
           props.recordDisabled
             ? "cursor-not-allowed border-red-900 bg-timeline-surface-muted text-red-900"
             : armed()

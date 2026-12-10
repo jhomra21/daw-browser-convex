@@ -1,6 +1,6 @@
 import type { Component } from "solid-js";
 import { formatMixerPan } from "@daw-browser/shared";
-import SliderField from "~/components/ui/slider-field";
+import ValueField from "~/components/ui/value-field";
 import { ParameterGestureProvider } from "~/components/effects/effect-parameter-interaction";
 import { createMixerKnobGesture } from "./mixer-knob-gesture";
 import { useMidiMapMode } from "~/context/midi-map-mode";
@@ -51,12 +51,11 @@ const MixerPanField: Component<MixerPanFieldProps> = (props) => {
 
   return (
     <ParameterGestureProvider owner={gesture.owner}>
-      <SliderField
+      <ValueField
         value={props.value}
         min={-1}
         max={1}
         step={PAN_STEP}
-        fillFrom={0}
         resetValue={0}
         parseValue={parsePanValue}
         disabled={props.disabled}

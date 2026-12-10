@@ -453,11 +453,7 @@ html {
   appearance: none;
   touch-action: none;
   border: 0.5px solid var(--border);
-  background: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--primary) 35%, transparent) 0 var(--mixer-volume-percent),
-    var(--timeline-background) var(--mixer-volume-percent) 100%
-  );
+  background: var(--timeline-background);
 }
 
 .mixer-volume-slider-automated {
@@ -468,14 +464,10 @@ html {
       var(--automation) var(--mixer-volume-automation-start) var(--mixer-volume-automation-end),
       transparent var(--mixer-volume-automation-end) 100%
     ),
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--primary) 35%, transparent) 0 var(--mixer-volume-percent),
-      var(--timeline-background) var(--mixer-volume-percent) 100%
-    );
+    var(--timeline-background);
   background-position: 0 0, 0 0;
   background-repeat: no-repeat;
-  background-size: 100% 4px, 100% 100%;
+  background-size: 100% 3px, 100% 100%;
 }
 
 .mixer-volume-slider::-webkit-slider-runnable-track {
@@ -491,12 +483,7 @@ html {
 
 .mixer-volume-slider::-moz-range-track {
   height: 100%;
-  background: var(--timeline-background);
-}
-
-.mixer-volume-slider::-moz-range-progress {
-  height: 100%;
-  background: color-mix(in srgb, var(--primary) 35%, transparent);
+  background: transparent;
 }
 
 .mixer-volume-slider::-moz-range-thumb {

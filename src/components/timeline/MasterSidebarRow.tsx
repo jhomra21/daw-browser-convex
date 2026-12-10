@@ -218,66 +218,57 @@ const MasterSidebarRow: Component<MasterSidebarRowProps> = (props) => {
           </Show>
         </div>
         <div class="flex shrink-0 flex-col gap-1 py-1 pl-1">
-          <div class="flex h-6 shrink-0 items-center">
-            <Show when={props.mixer}>
-              <div class="mr-1 flex items-center gap-1">
-                <div class="relative flex h-5 w-14 items-center">
-                  <Show when={master().ready}>
-                    <Show when={volumeAutomated()}>
-                      <span class="track-automation-indicator absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" />
-                    </Show>
-                    <MixerVolumeSlider
-                      value={displayMasterVolume()}
-                      disabled={!master().canEditVolume}
-                      automated={!!volumeEnvelope()}
-                      automationRange={volumeRange()}
-                      ariaLabel="Master volume"
-                      title="Master volume"
-                      mapTargetKey="master"
-                      onSelect={() => {
-                        props.automation.onSelectParameter({
-                          parameterId: "volume",
-                        });
-                        props.automation.onManualAutomationOverride();
-                      }}
-                      onPreview={previewVolume}
-                      onCommit={commitVolume}
-                      onCancel={cancelVolume}
-                      onReset={() => master().onVolumeChange(1)}
-                    />
-                  </Show>
-                </div>
-                <div class="w-14" />
-              </div>
-            </Show>
-            <div class="flex gap-1">
-              {/* The activator and Solo columns of a track header, which the master does not have. */}
-              <div class="w-[52px]" />
-              <button
-                class={cn(
-                  "h-5 w-6 border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-                  props.automation.visible
-                    ? "border-red-400 bg-red-500/90 text-black"
-                    : "border-border bg-timeline-surface-muted text-red-700 dark:text-red-300 hover:bg-red-500/20",
-                )}
-                type="button"
-                aria-pressed={props.automation.visible ? "true" : "false"}
-                aria-label={props.automation.visible ? "Hide master automation" : "Show master automation"}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  toggleAutomationVisibility();
-                }}
-                title={
-                  master().collapsed
-                    ? "Expand master and show automation"
-                    : props.automation.visible
-                      ? "Hide master automation lane"
-                      : "Show master automation lane"
-                }
-              >
-                A
-              </button>
+          <div class="flex h-6 w-[110px] shrink-0 items-center justify-between">
+            <div class="relative flex h-5 w-[53px] items-center">
+              <Show when={props.mixer && master().ready}>
+                <Show when={volumeAutomated()}>
+                  <span class="track-automation-indicator absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" />
+                </Show>
+                <MixerVolumeSlider
+                  value={displayMasterVolume()}
+                  disabled={!master().canEditVolume}
+                  automated={!!volumeEnvelope()}
+                  automationRange={volumeRange()}
+                  ariaLabel="Master volume"
+                  title="Master volume"
+                  mapTargetKey="master"
+                  onSelect={() => {
+                    props.automation.onSelectParameter({
+                      parameterId: "volume",
+                    });
+                    props.automation.onManualAutomationOverride();
+                  }}
+                  onPreview={previewVolume}
+                  onCommit={commitVolume}
+                  onCancel={cancelVolume}
+                  onReset={() => master().onVolumeChange(1)}
+                />
+              </Show>
             </div>
+            <button
+              class={cn(
+                "h-5 w-[34px] border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                props.automation.visible
+                  ? "border-red-400 bg-red-500/90 text-black"
+                  : "border-border bg-timeline-surface-muted text-red-700 dark:text-red-300 hover:bg-red-500/20",
+              )}
+              type="button"
+              aria-pressed={props.automation.visible ? "true" : "false"}
+              aria-label={props.automation.visible ? "Hide master automation" : "Show master automation"}
+              onClick={(event) => {
+                event.stopPropagation();
+                toggleAutomationVisibility();
+              }}
+              title={
+                master().collapsed
+                  ? "Expand master and show automation"
+                  : props.automation.visible
+                    ? "Hide master automation lane"
+                    : "Show master automation lane"
+              }
+            >
+              A
+            </button>
           </div>
         </div>
         <TrackMeter

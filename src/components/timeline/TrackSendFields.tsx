@@ -7,7 +7,7 @@ import {
   MIXER_VOLUME_SLIDER_STEP,
 } from "@daw-browser/shared";
 import type { Track } from "@daw-browser/timeline-core/types";
-import SliderField from "~/components/ui/slider-field";
+import ValueField from "~/components/ui/value-field";
 import { ParameterGestureProvider } from "~/components/effects/effect-parameter-interaction";
 import { createMixerKnobGesture } from "./mixer-knob-gesture";
 import { parseTypedValue } from "~/hooks/typed-value-draft";
@@ -48,13 +48,12 @@ const SendField: Component<SendFieldProps> = (props) => {
 
   return (
     <ParameterGestureProvider owner={gesture.owner}>
-      <SliderField
+      <ValueField
         prefix={props.letter}
         value={mixerVolumeToSliderPosition(props.amount)}
         min={0}
         max={FULL_SEND_POSITION}
         step={MIXER_VOLUME_SLIDER_STEP}
-        fillFrom={0}
         resetValue={0}
         parseValue={parseSendDb}
         disabled={props.disabled}

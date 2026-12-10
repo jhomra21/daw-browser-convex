@@ -452,6 +452,34 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
             <span aria-hidden="true">{track.collapsed ? "▶" : "▼"}</span>
           </button>
           <TrackSidebarRowName track={track} model={model} trackNumber={trackNumber()} />
+          <Show when={!track.collapsed}>
+            <button
+              class={cn(
+                "mt-0.5 h-5 w-[34px] shrink-0 border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                automation.visible()
+                  ? "border-red-400 bg-red-500/90 text-black"
+                  : "border-border bg-timeline-surface-muted text-red-700 dark:text-red-300 hover:bg-red-500/20",
+              )}
+              type="button"
+              aria-pressed={automation.visible() ? "true" : "false"}
+              aria-label={
+                automation.visible()
+                  ? `Hide automation for track ${trackNumber()}`
+                  : `Show automation for track ${trackNumber()}`
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                automation.toggleVisibility();
+              }}
+              title={
+                automation.visible()
+                  ? "Hide automation lane"
+                  : "Show automation lane"
+              }
+            >
+              A
+            </button>
+          </Show>
           {/* Routing is Ableton's I/O section; this app has no I/O toggle, so it shows with the Mixer section. */}
           <Show when={showMixer() && !track.collapsed}>
             <TrackSidebarRowRouting
@@ -473,63 +501,29 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
         </div>
 
         <div class="flex shrink-0 flex-col gap-1 py-1 pl-1">
-          <div class="flex h-6 shrink-0 items-center">
-            <Show when={showMixer()}>
-              <TrackSidebarRowMixer
-                track={track}
-                model={model}
-                trackNumber={trackNumber}
-                lockedByOther={lockedByOther}
-              />
-            </Show>
-            <div class="flex gap-1">
-              <TrackSidebarRowToggles
-                track={track}
-                model={model}
-                trackNumber={trackNumber}
-                lockedByOther={lockedByOther}
-                recordDisabled={recordDisabled}
-              />
-            </div>
+          <div class="flex h-6 shrink-0 items-center gap-1">
+            <TrackSidebarRowToggles
+              track={track}
+              model={model}
+              trackNumber={trackNumber}
+              lockedByOther={lockedByOther}
+              recordDisabled={recordDisabled}
+            />
           </div>
-          <Show when={!track.collapsed}>
-            <div class="flex items-start gap-1">
-              <Show when={showMixer()}>
-                <TrackSidebarRowSends
-                  track={track}
-                  model={model}
-                  trackNumber={trackNumber}
-                  lockedByOther={lockedByOther}
-                  recordingLocked={recordingLocked}
-                />
-              </Show>
-              <button
-                class={cn(
-                  "ml-auto h-5 w-6 shrink-0 border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-                  automation.visible()
-                    ? "border-red-400 bg-red-500/90 text-black"
-                    : "border-border bg-timeline-surface-muted text-red-700 dark:text-red-300 hover:bg-red-500/20",
-                )}
-                type="button"
-                aria-pressed={automation.visible() ? "true" : "false"}
-                aria-label={
-                  automation.visible()
-                    ? `Hide automation for track ${trackNumber()}`
-                    : `Show automation for track ${trackNumber()}`
-                }
-                onClick={(event) => {
-                  event.stopPropagation();
-                  automation.toggleVisibility();
-                }}
-                title={
-                  automation.visible()
-                    ? "Hide automation lane"
-                    : "Show automation lane"
-                }
-              >
-                A
-              </button>
-            </div>
+          <Show when={showMixer() && !track.collapsed}>
+            <TrackSidebarRowMixer
+              track={track}
+              model={model}
+              trackNumber={trackNumber}
+              lockedByOther={lockedByOther}
+            />
+            <TrackSidebarRowSends
+              track={track}
+              model={model}
+              trackNumber={trackNumber}
+              lockedByOther={lockedByOther}
+              recordingLocked={recordingLocked}
+            />
           </Show>
         </div>
 

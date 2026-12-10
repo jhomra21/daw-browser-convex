@@ -14,7 +14,7 @@ type TrackSidebarRowSendsProps = {
   recordingLocked: Accessor<boolean>;
 };
 
-// One send field per return, on the header's second row while View > Mixer is on. Group and return tracks have none.
+// One send field per return, on the header's third line while View > Mixer is on. Group and return tracks have none.
 const TrackSidebarRowSends: Component<TrackSidebarRowSendsProps> = (props) => {
   const sendsDisabled = () =>
     props.lockedByOther ||
@@ -23,7 +23,7 @@ const TrackSidebarRowSends: Component<TrackSidebarRowSendsProps> = (props) => {
 
   return (
     <Show when={getTrackChannelRole(props.track) === "track"}>
-      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1" data-mixer-section>
+      <div class="flex w-[110px] flex-wrap gap-1" data-mixer-section>
         <TrackSendFields
           track={props.track}
           model={props.model}

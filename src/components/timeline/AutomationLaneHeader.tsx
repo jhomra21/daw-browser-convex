@@ -36,10 +36,10 @@ const AutomationLaneHeader: Component<AutomationLaneHeaderProps> = (props) => (
     </div>
     <div class="flex shrink-0 items-start gap-1 pl-1 pr-[22px] pt-1">
       <span class="mr-1 w-10 truncate text-right leading-5 text-muted-foreground">{props.pointCount} pts</span>
-      <Show when={props.onAdd} fallback={<span class="w-6" aria-hidden="true" />}>
+      <Show when={props.onAdd} fallback={<span class="w-[34px]" aria-hidden="true" />}>
         <button
           type="button"
-          class="h-5 w-6 border-[0.5px] border-border bg-timeline-surface-muted text-xs font-semibold text-red-700 hover:bg-red-500/20 dark:text-red-200"
+          class="h-5 w-[34px] border-[0.5px] border-border bg-timeline-surface-muted text-xs font-semibold text-red-700 hover:bg-red-500/20 dark:text-red-200"
           aria-label={`Add automation lane for ${props.owner}`}
           title="Add another automation lane"
           onClick={(event) => {
@@ -53,7 +53,7 @@ const AutomationLaneHeader: Component<AutomationLaneHeaderProps> = (props) => (
       <Show when={props.onHide}>
         <button
           type="button"
-          class="h-5 w-6 border-[0.5px] border-border bg-timeline-surface-muted text-xs font-semibold text-error-foreground hover:border-red-400"
+          class="h-5 w-[34px] border-[0.5px] border-border bg-timeline-surface-muted text-xs font-semibold text-error-foreground hover:border-red-400"
           aria-label={`Hide automation lane for ${props.owner}`}
           title="Hide automation lane"
           onClick={(event) => {

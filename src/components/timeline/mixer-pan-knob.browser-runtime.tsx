@@ -6,7 +6,6 @@
 // - every drag tick is committed (one undo entry per tick), or none is        -> drag-previews-every-tick-and-commits-once-on-release, drag-commits-nothing-before-release
 // - Shift does not make the drag finer                                       -> shift-drag-moves-less
 // - an arrow key does not step the pan, or commits per repeat                -> arrow-key-*
-// - the fill does not grow from the centre toward the side the pan is on     -> fill-*
 // - a disabled knob still moves                                              -> disabled-knob-ignores-*
 import '~/index.css'
 import { createSignal, flush } from 'solid-js'
@@ -64,18 +63,6 @@ const key = (knob: HTMLElement | null, type: 'keydown' | 'keyup', name: string) 
 
 for (const [pan, expected] of [[-1, '100L'], [-0.25, '25L'], [0, 'C'], [0.5, '50R'], [1, '100R']] as const) {
   results[`text-of-${pan}`] = mount(pan).text() === expected
-}
-
-{
-  const fill = (pan: number) => {
-    const bar = mount(pan).host.querySelector<HTMLElement>('[data-slider-fill]')
-
-    return [bar?.style.left, bar?.style.width]
-  }
-
-  results['fill-grows-right-from-the-centre'] = fill(0.5).join() === '50%,25%'
-  results['fill-grows-left-from-the-centre'] = fill(-0.5).join() === '25%,25%'
-  results['fill-is-empty-at-the-centre'] = fill(0)[1] === '0%'
 }
 
 {

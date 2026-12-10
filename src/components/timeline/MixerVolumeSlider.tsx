@@ -121,7 +121,6 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
         value={currentPosition()}
         disabled={props.disabled}
         style={{
-          "--mixer-volume-percent": `${currentPosition() * 100}%`,
           "--mixer-volume-automation-start": `${automationStart() * 100}%`,
           "--mixer-volume-automation-end": `${automationEnd() * 100}%`,
         }}

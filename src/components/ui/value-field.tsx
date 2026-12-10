@@ -5,15 +5,13 @@ import { parseTypedValue, unitFromValueLabel, useTypedValueDraft } from '~/hooks
 import { cn } from '~/lib/utils'
 import { knobValueFromDrag, valueToKnobFraction } from './knob'
 
-type SliderFieldProps = {
+type ValueFieldProps = {
   value: number
   min: number
   max: number
   step: number
-  // The value the fill grows from: min for a level, 0 for a pan.
-  fillFrom: number
   valueLabel: string
-  // A short name shown at the field's left edge, like a send's letter.
+  // A short name at the field's left edge, like a send's letter; the value moves to the right edge.
   prefix?: string
   ariaLabel: string
   title?: string
@@ -29,9 +27,9 @@ type SliderFieldProps = {
 // The field covers its range in 120 px of drag, horizontal or vertical (up is more), where a knob takes 240 px.
 const FIELD_DRAG_GAIN = 2
 
-// Ableton's arrangement-header slider: a rectangular box showing the value as text over a fill bar. It takes the knob's
-// gestures (drag, Shift for fine, arrows, wheel, typing, double-click reset) from the same controls the knob uses.
-export default function SliderField(props: SliderFieldProps) {
+// Ableton's arrangement-header value box: a rectangle showing the value as text, dragged or typed into like a number
+// field. It takes the knob's gestures (drag, Shift for fine, arrows, wheel, typing, double-click reset) from the same controls.
+export default function ValueField(props: ValueFieldProps) {
   const mapMode = useMidiMapMode()
   let field: HTMLDivElement | undefined
   const mapAssignable = () => mapMode.active() && props.onAutomationSelect !== undefined && !props.disabled
@@ -63,8 +61,6 @@ export default function SliderField(props: SliderFieldProps) {
   })
 
   const displayValue = () => typedValue.draft() ?? props.valueLabel
-  const fillStart = () => Math.min(fraction(props.fillFrom), fraction(control.visualValue()))
-  const fillEnd = () => Math.max(fraction(props.fillFrom), fraction(control.visualValue()))
 
   return (
     <div
@@ -81,7 +77,8 @@ export default function SliderField(props: SliderFieldProps) {
       data-midi-map-assignable={mapAssignable() ? '' : undefined}
       data-midi-map-selected={mapAssignable() && mapMode.anchor() === field ? '' : undefined}
       class={cn(
-        'relative flex h-5 w-14 shrink-0 select-none items-center justify-center overflow-hidden border-[0.5px] border-border bg-timeline-background text-xs tabular-nums leading-none text-foreground touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+        'relative flex h-5 w-[53px] shrink-0 select-none items-center overflow-hidden border-[0.5px] border-border bg-timeline-background text-xs tabular-nums leading-none text-foreground touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+        props.prefix ? 'justify-between px-1' : 'justify-center',
         props.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         mapAssignable() && 'ring-1 ring-cyan-400/70 data-[midi-map-selected]:ring-2 data-[midi-map-selected]:ring-cyan-300',
         typedValue.draft() !== null && 'underline decoration-primary underline-offset-2',
@@ -109,12 +106,6 @@ export default function SliderField(props: SliderFieldProps) {
       onContextMenu={(event) => event.preventDefault()}
       onDragStart={(event) => event.preventDefault()}
     >
-      <span
-        data-slider-fill
-        class="pointer-events-none absolute inset-y-0 bg-primary/35"
-        style={{ left: `${fillStart() * 100}%`, width: `${(fillEnd() - fillStart()) * 100}%` }}
-        aria-hidden="true"
-      />
       <Show when={props.automationRange}>
         {(range) => (
           <span
@@ -131,7 +122,7 @@ export default function SliderField(props: SliderFieldProps) {
         <span class="pointer-events-none absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" aria-hidden="true" />
       </Show>
       <Show when={props.prefix}>
-        <span class="pointer-events-none absolute inset-y-0 left-1 z-10 flex items-center text-muted-foreground" aria-hidden="true">{props.prefix}</span>
+        <span class="pointer-events-none text-xxs text-muted-foreground" aria-hidden="true">{props.prefix}</span>
       </Show>
       <output class="pointer-events-none relative z-10 whitespace-nowrap" aria-hidden="true">{displayValue()}</output>
     </div>

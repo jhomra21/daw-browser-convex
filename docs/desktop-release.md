@@ -25,6 +25,8 @@ Output is in `apps/desktop/out/make/`:
 - `Crossplat-DAW-arm64.dmg` (ULFO, app plus an Applications link)
 - `zip/darwin/arm64/Crossplat DAW-darwin-arm64-<version>.zip` (required by Squirrel.Mac for auto-update)
 
+Packaged builds use the checked-in production Convex URL, like the API base URL, so no `.env` is needed; an environment `VITE_CONVEX_URL` still overrides it.
+
 The release script rebuilds the native artifacts, signs with the Developer ID identity (hardened runtime, per-binary entitlements), notarizes and staples the app, and verifies the packaged native artifact manifest (see [native-vst3.md](native-vst3.md)). After the DMG is made, a `postMake` hook renames it to the versionless name, signs it with `--timestamp`, submits it to `notarytool --wait`, staples it, and runs `xcrun stapler validate` and `spctl` on it. Packaging for local testing without signing is `DAW_LOCAL_UNSIGNED_PACKAGE=1` (via `bun run package`); that path only renames the DMG.
 
 ## Verify

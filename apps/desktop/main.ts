@@ -39,6 +39,7 @@ import { createNativeAudioSession } from "./native-audio-session"
 import { createOfflineRender } from "./offline-render"
 import { registerNativeAudioSessionIpc } from "./ipc/native-audio-session-ipc"
 import { createControlSocket } from "./control-socket"
+import { userDataDirectoryName } from "./product"
 import { createRequestScopes } from "./request-scopes"
 import { createRendererSession } from "./renderer-session"
 import {
@@ -69,7 +70,6 @@ const diagnosticsTraceMessageSchema = z.object({
   paths: z.string().max(512).regex(/^[a-z.,]*$/).optional(),
 }).strict()
 
-const appName = "daw-browser"
 
 const sameAppOrigin = createTrustedDesktopOriginPolicy(MAIN_WINDOW_VITE_DEV_SERVER_URL)
 
@@ -128,7 +128,7 @@ const offlineRender = createOfflineRender(rendererSession)
 const scopes = createRequestScopes(fileCapabilities)
 
 const controlSocket = createControlSocket({
-  appName,
+  appName: userDataDirectoryName,
   rendererSession,
   preparationRegistry,
   fileCapabilities,
@@ -274,7 +274,7 @@ const registerIpc = (pluginCatalog: ReturnType<typeof createPluginCatalogOwner>)
   })
 }
 
-app.setName(appName)
+app.setName(userDataDirectoryName)
 
 let quitCleanupPrepared = false
 

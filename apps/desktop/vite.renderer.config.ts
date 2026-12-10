@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 
 export const desktopRendererProductionApiBaseUrl = "https://daw-browser-convex.jhonra121.workers.dev"
+export const desktopRendererProductionConvexUrl = "https://polite-peccary-245.convex.cloud"
 
 export const resolveDesktopRendererApiBaseUrl = (
   configuredBaseUrl: string | undefined,
@@ -17,6 +18,17 @@ export const resolveDesktopRendererApiBaseUrl = (
   return mode === "production" ? desktopRendererProductionApiBaseUrl : undefined
 }
 
+export const resolveDesktopRendererConvexUrl = (
+  configuredConvexUrl: string | undefined,
+  mode: string,
+) => {
+  const trimmed = configuredConvexUrl?.trim()
+
+  if (trimmed) return trimmed
+
+  return mode === "production" ? desktopRendererProductionConvexUrl : undefined
+}
+
 export default defineConfig(({ mode }) => {
   const root = path.resolve(import.meta.dirname, "../..")
   const environment = loadEnv(mode, root, "VITE_")
@@ -26,12 +38,18 @@ export default defineConfig(({ mode }) => {
     mode,
   )
 
+  const convexUrl = resolveDesktopRendererConvexUrl(
+    environment.VITE_CONVEX_URL,
+    mode,
+  )
+
   return {
     root,
     plugins: [tanstackRouter({ target: "solid", autoCodeSplitting: false }), solidPlugin(), tailwindcss()],
     define: {
       "import.meta.env.VITE_DESKTOP": JSON.stringify("true"),
       "import.meta.env.VITE_API_BASE_URL": apiBaseUrl ? JSON.stringify(apiBaseUrl) : undefined,
+      "import.meta.env.VITE_CONVEX_URL": convexUrl ? JSON.stringify(convexUrl) : undefined,
     },
     build: {
       target: "esnext",

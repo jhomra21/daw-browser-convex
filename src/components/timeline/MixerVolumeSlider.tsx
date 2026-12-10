@@ -121,7 +121,6 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
         value={currentPosition()}
         disabled={props.disabled}
         style={{
-          "--mixer-volume-percent": `${currentPosition() * 100}%`,
           "--mixer-volume-automation-start": `${automationStart() * 100}%`,
           "--mixer-volume-automation-end": `${automationEnd() * 100}%`,
         }}
@@ -233,7 +232,7 @@ const MixerVolumeSlider: Component<MixerVolumeSliderProps> = (props) => {
         aria-valuetext={typedValue.draft() ?? formatMixerVolumeDb(currentValue())}
       />
       <output
-        class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs font-semibold tabular-nums text-black"
+        class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs tabular-nums text-foreground"
         aria-hidden="true"
       >
         {typedValue.draft() ?? formatMixerVolumeDb(currentValue())}

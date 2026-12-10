@@ -1,9 +1,7 @@
 import type { Accessor, Component } from "solid-js";
 import { Show } from "solid-js";
-import { getTrackChannelRole } from "@daw-browser/timeline-core/track-routing";
-import MixerPanKnob from "./MixerPanKnob";
-import TrackSendKnobs from "./TrackSendKnobs";
-import { RECORDING_TARGET_LOCKED_REASON } from "~/lib/track-recording-target";
+import MixerPanField from "./MixerPanField";
+import MixerVolumeSlider from "./MixerVolumeSlider";
 import type { Track } from "@daw-browser/timeline-core/types";
 import type { TrackSidebarRowModel } from "./TrackSidebarRow";
 
@@ -11,42 +9,77 @@ type TrackSidebarRowMixerProps = {
   track: Track;
   model: TrackSidebarRowModel;
   trackNumber: Accessor<number>;
-  disabled: boolean;
   lockedByOther: boolean;
-  recordingLocked: Accessor<boolean>;
 };
 
+// The volume and pan boxes on the header's second line while View > Mixer is on, under the number, Solo and Arm buttons.
 const TrackSidebarRowMixer: Component<TrackSidebarRowMixerProps> = (props) => {
-  const automationMeta = () =>
-    props.model.automationMetaByTrackId().get(props.track.id);
+  const automationMeta = () => props.model.automationMetaByTrackId().get(props.track.id);
 
-  const sendsDisabled = () =>
-    props.disabled ||
-    props.recordingLocked() ||
-    !props.model.canWriteTrackRouting(props.track);
+  const lockedTitle = (label: string) =>
+    props.lockedByOther ? "Track locked by another user" : label;
 
   return (
-    <div class="flex min-h-5 flex-wrap items-center gap-x-2" data-mixer-section>
-      <MixerPanKnob
+    <div class="flex h-5 gap-2" data-mixer-section>
+      <div class="relative flex h-5 w-[76px] items-center">
+        <Show when={automationMeta()?.volumeEnvelope}>
+          <span class="track-automation-indicator absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" />
+        </Show>
+        <MixerVolumeSlider
+          value={props.model.displayVolume(props.track)}
+          disabled={props.lockedByOther}
+          automated={!!automationMeta()?.volumeEnvelope}
+          automationRange={automationMeta()?.volumeRange}
+          mapTargetKey={props.track.id}
+          ariaLabel={`Track ${props.trackNumber()} volume`}
+          title={lockedTitle(`Track ${props.trackNumber()} volume`)}
+          onSelect={() => {
+            props.model.automation().actions.selectParameter(props.track.id, {
+              parameterId: "volume",
+            });
+
+            if (!props.lockedByOther) {
+              props.model.automation().actions.overrideTarget(
+                props.model.trackVolumeAutomationTargetKey(props.track.id),
+              );
+            }
+          }}
+          onPreview={(nextVolume) => props.model.previewTrackVolume(props.track, nextVolume)}
+          onCommit={(nextVolume, previousVolume) =>
+            props.model.commitTrackVolume(props.track.id, nextVolume, previousVolume)
+          }
+          onCancel={(previousVolume) =>
+            props.model.sidebar().onVolumePreview(
+              props.track.id,
+              previousVolume,
+              !!props.track.muted,
+            )
+          }
+          onReset={() =>
+            props.model.commitTrackVolume(
+              props.track.id,
+              1,
+              props.model.quantizeVolume(
+                props.model.sidebar().trackById.get(props.track.id)?.volume ?? props.track.volume ?? 0.8,
+              ),
+            )
+          }
+        />
+      </div>
+      <MixerPanField
         value={props.model.displayPan(props.track)}
-        disabled={props.disabled}
+        disabled={props.lockedByOther}
         automated={!!automationMeta()?.panEnvelope}
         automationRange={automationMeta()?.panRange}
         mapTargetKey={props.track.id}
         ariaLabel={`Track ${props.trackNumber()} pan`}
-        title={
-          props.lockedByOther
-            ? "Track locked by another user"
-            : `Track ${props.trackNumber()} pan`
-        }
+        title={lockedTitle(`Track ${props.trackNumber()} pan`)}
         onSelect={() =>
           props.model.automation().actions.selectParameter(props.track.id, {
             parameterId: "pan",
           })
         }
-        onPreview={(nextPan) =>
-          props.model.sidebar().onPanPreview(props.track.id, nextPan)
-        }
+        onPreview={(nextPan) => props.model.sidebar().onPanPreview(props.track.id, nextPan)}
         onCommit={(nextPan, previousPan) => {
           if (nextPan !== previousPan)
             props.model.sidebar().onPanChange(props.track.id, nextPan);
@@ -55,21 +88,6 @@ const TrackSidebarRowMixer: Component<TrackSidebarRowMixerProps> = (props) => {
           props.model.sidebar().onPanCancel(props.track.id, previousPan)
         }
       />
-      <Show when={getTrackChannelRole(props.track) === "track"}>
-        <TrackSendKnobs
-          track={props.track}
-          model={props.model}
-          trackNumber={props.trackNumber()}
-          disabled={sendsDisabled()}
-          disabledReason={
-            props.lockedByOther
-              ? "Track locked by another user"
-              : props.recordingLocked()
-                ? RECORDING_TARGET_LOCKED_REASON
-                : undefined
-          }
-        />
-      </Show>
     </div>
   );
 };

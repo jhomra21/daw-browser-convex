@@ -64,6 +64,7 @@
   --meter-safe: oklch(0.64 0.15 160);
   --meter-warning: oklch(0.78 0.16 85);
   --meter-clipping: oklch(0.64 0.22 27);
+  --meter-well: oklch(0.3 0.005 286);
   --device-graph-background: oklch(0.985 0.001 286);
   --device-graph-grid: oklch(0.35 0.005 286 / 0.16);
   --device-graph-accent: oklch(0.75 0.13 210);
@@ -132,6 +133,8 @@
   --meter-safe: oklch(0.64 0.15 160);
   --meter-warning: oklch(0.78 0.16 85);
   --meter-clipping: oklch(0.64 0.22 27);
+  /* The empty meter must stand out from the near-black header, so it is lighter than the surface here. */
+  --meter-well: oklch(0.34 0.006 286);
   --device-graph-background: oklch(0.11 0.003 286);
   --device-graph-grid: oklch(1 0 0 / 0.16);
   --device-graph-accent: oklch(0.75 0.13 210);
@@ -199,6 +202,7 @@
   --color-meter-safe: var(--meter-safe);
   --color-meter-warning: var(--meter-warning);
   --color-meter-clipping: var(--meter-clipping);
+  --color-meter-well: var(--meter-well);
   --color-device-graph-background: var(--device-graph-background);
   --color-device-graph-grid: var(--device-graph-grid);
   --color-device-graph-accent: var(--device-graph-accent);
@@ -350,18 +354,6 @@
     box-shadow: inset 0 -1px 0 rgb(38 38 38);
   }
 
-  .track-expanded-row-grid {
-    grid-template-columns: minmax(72px, 96px) minmax(96px, 1fr) 101px;
-  }
-
-  .track-row-control-panel {
-    width: 101px;
-  }
-
-  .track-row-control-stack {
-    width: 81px;
-  }
-
   .track-meter-strip {
     width: 12px;
   }
@@ -465,11 +457,7 @@ html {
   appearance: none;
   touch-action: none;
   border: 0.5px solid var(--border);
-  background: linear-gradient(
-    to right,
-    var(--warning-foreground) 0 var(--mixer-volume-percent),
-    var(--muted-foreground) var(--mixer-volume-percent) 100%
-  );
+  background: var(--timeline-background);
 }
 
 .mixer-volume-slider-automated {
@@ -480,14 +468,10 @@ html {
       var(--automation) var(--mixer-volume-automation-start) var(--mixer-volume-automation-end),
       transparent var(--mixer-volume-automation-end) 100%
     ),
-    linear-gradient(
-      to right,
-      var(--warning-foreground) 0 var(--mixer-volume-percent),
-      var(--muted-foreground) var(--mixer-volume-percent) 100%
-    );
+    var(--timeline-background);
   background-position: 0 0, 0 0;
   background-repeat: no-repeat;
-  background-size: 100% 4px, 100% 100%;
+  background-size: 100% 3px, 100% 100%;
 }
 
 .mixer-volume-slider::-webkit-slider-runnable-track {
@@ -503,12 +487,7 @@ html {
 
 .mixer-volume-slider::-moz-range-track {
   height: 100%;
-  background: var(--muted-foreground);
-}
-
-.mixer-volume-slider::-moz-range-progress {
-  height: 100%;
-  background: var(--warning-foreground);
+  background: transparent;
 }
 
 .mixer-volume-slider::-moz-range-thumb {

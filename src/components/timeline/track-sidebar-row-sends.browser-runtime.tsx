@@ -108,7 +108,7 @@ for (const track of tracks) {
 
 const sendKnobs = (id: string) => [...rows.get(id)?.querySelectorAll<HTMLElement>('[role="slider"][aria-label*="send"]') ?? []]
 const sendKnob = (id: string, returnName: string) => sendKnobs(id).find((knob) => knob.getAttribute('aria-label')?.endsWith(returnName)) ?? null
-const sendLetter = (id: string, returnName: string) => sendKnob(id, returnName)?.parentElement?.parentElement?.parentElement?.querySelector('span')?.textContent
+const sendLetter = (id: string, returnName: string) => sendKnob(id, returnName)?.querySelector('span')?.textContent
 const heightOf = (id: string) => rows.get(id)?.getBoundingClientRect().height ?? 0
 const pointer = (target: EventTarget | null | undefined, type: string, clientY: number) => target?.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: 50, clientY }))
 const key = (knob: HTMLElement | null, type: 'keydown' | 'keyup', name: string) => knob?.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, key: name }))
@@ -184,6 +184,20 @@ results['drag-previews-then-commits-once-for-its-send'] = beforeRelease.length =
   && Number(calls[2]?.split(':')[3]) > 0
 
 calls.length = 0
+
+const typing = sendKnob('track-typed', 'Reverb')
+
+typing?.focus()
+
+for (const character of '-12') key(typing, 'keydown', character)
+
+flush()
+
+results['typed-db-shows-in-the-field-before-enter'] = typing?.querySelector('output')?.textContent === '-12' && calls.length === 0
+
+key(typing, 'keydown', 'Escape')
+
+flush()
 
 typeAndEnter(sendKnob('track-typed', 'Reverb'), '-12')
 

@@ -892,6 +892,7 @@ const TrackSidebar: Component<TrackSidebarProps> = (props) => {
                 </div>
                 <MasterSidebarRow
                   master={sidebar().master}
+                  mixer={appPreferences.timeline.mixer()}
                   levels={masterLevels()}
                   clipped={masterClipped()}
                   onResetClip={resetMasterClip}

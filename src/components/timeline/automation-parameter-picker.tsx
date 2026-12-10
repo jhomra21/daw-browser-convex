@@ -91,7 +91,7 @@ export default function AutomationParameterPicker(props: AutomationParameterPick
     >
       <button
         type="button"
-        class="flex h-7 w-full items-center justify-between gap-2 rounded border border-red-500/40 bg-background/90 px-2 py-1 text-left text-red-100 outline-none hover:border-red-400/70"
+        class="flex h-7 w-full items-center justify-between gap-2 rounded border border-red-500/40 bg-background/90 px-2 py-1 text-left text-foreground outline-none hover:border-red-400/70"
         aria-haspopup="listbox"
         aria-expanded={open() ? "true" : "false"}
         onClick={toggle}
@@ -100,7 +100,7 @@ export default function AutomationParameterPicker(props: AutomationParameterPick
           {props.automatedTargetKeys?.has(selectedTargetKey()) ? '● ' : ''}
           {selectedOption()?.label ?? 'Unresolved automation target'}
         </span>
-        <span class="shrink-0 text-red-200/70">{open() ? '▴' : '▾'}</span>
+        <span class="shrink-0 text-muted-foreground">{open() ? '▴' : '▾'}</span>
       </button>
       <Show when={open()}>
         <div class="absolute left-0 top-full z-50 mt-1 max-h-80 w-72 overflow-auto rounded border border-border bg-background p-1 shadow-xl shadow-black/50" role="listbox">

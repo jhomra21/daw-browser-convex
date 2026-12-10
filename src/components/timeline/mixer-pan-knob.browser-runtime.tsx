@@ -10,7 +10,7 @@
 import '~/index.css'
 import { createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/web'
-import MixerPanKnob from '~/components/timeline/MixerPanKnob'
+import MixerPanField from '~/components/timeline/MixerPanField'
 
 const results: Record<string, boolean> = {}
 
@@ -27,7 +27,7 @@ const mount = (initial: number, disabled = false) => {
   document.body.append(host)
 
   render(() => (
-    <MixerPanKnob
+    <MixerPanField
       value={value()}
       disabled={disabled}
       automated={false}

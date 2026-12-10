@@ -6,7 +6,9 @@ import { createServer } from "vite"
 import ViteConfigGenerator from "@electron-forge/plugin-vite/dist/ViteConfig"
 import {
   desktopRendererProductionApiBaseUrl,
+  desktopRendererProductionConvexUrl,
   resolveDesktopRendererApiBaseUrl,
+  resolveDesktopRendererConvexUrl,
 } from "./vite.renderer.config"
 
 test("uses the checked-in production API for packaged desktop builds", () => {
@@ -22,6 +24,24 @@ test("allows the desktop renderer API to be overridden by the build environment"
     "https://staging.example.test",
   )
   expect(resolveDesktopRendererApiBaseUrl("  ", "production")).toBe(desktopRendererProductionApiBaseUrl)
+})
+
+test("uses the checked-in production Convex deployment for packaged desktop builds", () => {
+  expect(desktopRendererProductionConvexUrl).toBe("https://polite-peccary-245.convex.cloud")
+  expect(resolveDesktopRendererConvexUrl(undefined, "production")).toBe("https://polite-peccary-245.convex.cloud")
+})
+
+test("keeps unconfigured development builds on their environment Convex URL", () => {
+  expect(resolveDesktopRendererConvexUrl(undefined, "development")).toBeUndefined()
+  expect(resolveDesktopRendererConvexUrl("  ", "development")).toBeUndefined()
+  expect(resolveDesktopRendererConvexUrl("https://dev.example.test", "development")).toBe("https://dev.example.test")
+})
+
+test("allows the desktop renderer Convex URL to be overridden by the build environment", () => {
+  expect(resolveDesktopRendererConvexUrl("https://staging.example.test", "production")).toBe(
+    "https://staging.example.test",
+  )
+  expect(resolveDesktopRendererConvexUrl("  ", "production")).toBe(desktopRendererProductionConvexUrl)
 })
 
 // Runs the dependency optimizer scan with the config Electron Forge really serves (its defaults merged under

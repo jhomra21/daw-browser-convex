@@ -3,13 +3,11 @@ import EffectShell from '~/components/effects/EffectShell'
 import AutomatedKnob from '~/components/effects/AutomatedKnob'
 import { DeviceToggleButton } from '~/components/ui/device-control'
 import { formatDeviceDb, formatDeviceMilliseconds, formatDevicePercent } from '~/lib/device-value-format'
-import type { AudioEngine } from '@daw-browser/audio-engine/audio-engine'
-import { createEffect, createSignal, For } from 'solid-js'
+import { GainReduction } from '~/components/effects/device-meters'
+import { For } from 'solid-js'
 
 type LimiterProps = {
   params: LimiterParams
-  audioEngine?: AudioEngine
-  targetId: string
   effectInstanceId: string
   onChange: (updates: Partial<LimiterParams>) => void
   onToggleEnabled: (enabled: boolean) => void
@@ -22,30 +20,6 @@ type LimiterProps = {
 const defaults = createDefaultLimiterParams()
 
 export default function Limiter(props: LimiterProps) {
-  const [gainReductionDb, setGainReductionDb] = createSignal(0)
-  createEffect(
-    () => {
-      const audioEngine = props.audioEngine
-
-      if (!audioEngine) return undefined
-
-      return { audioEngine, targetId: props.targetId, effectInstanceId: props.effectInstanceId }
-    },
-    (meter) => {
-      setGainReductionDb(0)
-
-      if (!meter) return
-
-      const { audioEngine, targetId, effectInstanceId } = meter
-
-      const unsubscribe = targetId === 'master'
-        ? audioEngine.masterFx.subscribeLimiterMeter(effectInstanceId, (frame) => setGainReductionDb(frame.gainReductionDb))
-        : audioEngine.mixer.subscribeTrackLimiterMeter(targetId, effectInstanceId, (frame) => setGainReductionDb(frame.gainReductionDb))
-
-      return unsubscribe
-    },
-  )
-
   return (
     <EffectShell title="Limiter" typeLabel="Audio" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset} class="w-72 min-w-72">
       <div class="device-controls-with-footer grid min-h-0 flex-1 gap-3 px-3 py-3">
@@ -66,8 +40,9 @@ export default function Limiter(props: LimiterProps) {
             </div>
           </div>
         </div>
-        <div class="border border-border bg-background/80 px-1.5 py-1 text-center text-2xs text-muted-foreground">
-          Gain reduction <span class="text-yellow-700 dark:text-yellow-300">{formatDeviceDb(-gainReductionDb(), 1)}</span>
+        <div class="border border-border bg-background/80 px-1.5 py-1">
+          <div class="text-2xs uppercase leading-none text-muted-foreground">Gain reduction</div>
+          <GainReduction device={{ builtin: props.effectInstanceId }} />
         </div>
       </div>
     </EffectShell>

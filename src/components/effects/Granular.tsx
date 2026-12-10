@@ -56,6 +56,7 @@ const Granular: Component<GranularProps> = (props) => {
     <EffectShell
       title="Granular"
       typeLabel="Instrument"
+      voices
       onReset={props.onReset}
       disabled={!props.canWrite}
       class="w-176 min-w-176"

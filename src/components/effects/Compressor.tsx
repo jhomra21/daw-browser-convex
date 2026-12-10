@@ -2,8 +2,10 @@ import EffectShell from '~/components/effects/EffectShell'
 import { DeviceToggleButton } from '~/components/ui/device-control'
 import AutomatedKnob from '~/components/effects/AutomatedKnob'
 import type { Track } from '@daw-browser/timeline-core/types'
-import { For, createEffect, createSignal, createUniqueId } from 'solid-js'
-import type { AudioEngine, CompressorMeterFrame } from '@daw-browser/audio-engine/audio-engine'
+import { For, createSignal, createUniqueId } from 'solid-js'
+import type { DeviceLevel } from '@daw-browser/audio-engine/device-tap'
+import { GainReduction } from '~/components/effects/device-meters'
+import { reductionOf, stageOf, useDevicePainter, type DeviceRef } from '~/components/effects/device-signal'
 import {
   COMPRESSOR_ATTACK_MS_MAX,
   COMPRESSOR_ATTACK_MS_MIN,
@@ -37,7 +39,6 @@ type CompressorProps = {
   onToggleEnabled?: (enabled: boolean) => void
   onReset?: () => void
   class?: string
-  audioEngine?: AudioEngine
   targetId?: string
   effectInstanceId?: string
   tracks?: Track[]
@@ -63,6 +64,12 @@ const SIDECHAIN_FILTER_TYPES: { type: CompressorSidechainFilterType; label: stri
 
 const VIEW_MODES: ViewMode[] = ['transfer', 'gain-reduction', 'output']
 const HISTORY_SIZE = 96
+const HISTORY_INTERVAL_MS = 33
+
+type HistorySample = { inputDb: number; outputDb: number; gainReductionDb: number }
+
+const silentSample: HistorySample = { inputDb: -120, outputDb: -120, gainReductionDb: 0 }
+const peakDb = (level: DeviceLevel) => 20 * Math.log10(Math.max(level.peak.left, level.peak.right, 1e-6))
 
 const formatDb = (value: number) => formatDeviceDb(value, 1, true)
 const formatMs = (value: number) => formatDeviceMilliseconds(value, value < 10 ? 1 : 0)
@@ -82,8 +89,11 @@ function MiniStatus(props: { label: string; value: string; tone?: 'cyan' | 'yell
   )
 }
 
-function CompressorGraph(props: { params: CompressorParams; makeupDb: number; viewMode: ViewMode; history: CompressorMeterFrame[] }) {
+function CompressorGraph(props: { params: CompressorParams; makeupDb: number; viewMode: ViewMode; device: DeviceRef }) {
   const patternId = createUniqueId()
+  let inputLine: SVGPolylineElement | undefined
+  let outputLine: SVGPolylineElement | undefined
+  let reductionLine: SVGPolylineElement | undefined
 
   const transferPoints = () => {
     const values: string[] = []
@@ -97,15 +107,32 @@ function CompressorGraph(props: { params: CompressorParams; makeupDb: number; vi
     return values.join(' ')
   }
 
-  const historyPoints = (value: (frame: CompressorMeterFrame) => number, yForValue: (value: number) => number) => {
+  const historyPoints = (history: HistorySample[], value: (sample: HistorySample) => number, yForValue: (value: number) => number) => {
     const denominator = HISTORY_SIZE - 1
 
-    return props.history.map((frame, index) => {
-      return `${(index / denominator) * 180},${yForValue(value(frame))}`
-    }).join(' ')
+    return history.map((sample, index) => `${(index / denominator) * 180},${yForValue(value(sample))}`).join(' ')
   }
 
-  const thresholdY = () => normalizeDbY(props.history.at(-1)?.thresholdDb ?? props.params.thresholdDb)
+  // The history scrolls at the core's pace and is drawn into the polylines directly; it keeps running until the trace has gone quiet.
+  useDevicePainter(() => props.device, (device) => {
+    let history: HistorySample[] = []
+    let lastSampleMs = Number.NEGATIVE_INFINITY
+
+    return (frame) => {
+      if (frame.nowMs - lastSampleMs >= HISTORY_INTERVAL_MS) {
+        const stage = stageOf(frame.chain, device)
+        lastSampleMs = frame.nowMs
+        history = [...history.slice(1 - HISTORY_SIZE), stage ? { inputDb: peakDb(stage.input), outputDb: peakDb(stage.output), gainReductionDb: reductionOf(stage) } : silentSample]
+        inputLine?.setAttribute('points', historyPoints(history, (sample) => sample.inputDb, normalizeDbY))
+        outputLine?.setAttribute('points', historyPoints(history, (sample) => sample.outputDb, normalizeDbY))
+        reductionLine?.setAttribute('points', historyPoints(history, (sample) => sample.gainReductionDb, normalizeGainReductionY))
+      }
+
+      return history.some((sample) => sample !== silentSample)
+    }
+  })
+
+  const thresholdY = () => normalizeDbY(props.params.thresholdDb)
 
   return (
     <div class="relative min-h-0 flex-1 overflow-hidden border border-border bg-device-graph-background">
@@ -119,17 +146,35 @@ function CompressorGraph(props: { params: CompressorParams; makeupDb: number; vi
         <line x1="0" y1="100" x2="180" y2="0" stroke="var(--device-graph-grid)" stroke-width="1" />
         <line x1="0" y1="50" x2="180" y2="50" stroke="var(--device-graph-grid)" stroke-width="1" />
         <line x1="0" y1={thresholdY()} x2="180" y2={thresholdY()} stroke="var(--device-graph-accent)" stroke-width="1" opacity="0.75" vector-effect="non-scaling-stroke" />
-        {props.viewMode === 'transfer' ? (
-          <polyline points={transferPoints()} fill="none" stroke="var(--device-graph-accent)" stroke-width="2.25" vector-effect="non-scaling-stroke" />
-        ) : (
-          <>
-            <polyline points={historyPoints((frame) => props.viewMode === 'output' ? frame.outputDb : frame.inputDb, normalizeDbY)} fill="none" stroke="#a3a3a3" stroke-width="1.5" opacity="0.75" vector-effect="non-scaling-stroke" />
-            <polyline points={historyPoints((frame) => frame.gainReductionDb, normalizeGainReductionY)} fill="none" stroke="#facc15" stroke-width="1.8" vector-effect="non-scaling-stroke" />
-          </>
-        )}
+        <polyline points={transferPoints()} fill="none" stroke="var(--device-graph-accent)" stroke-width="2.25" vector-effect="non-scaling-stroke" display={props.viewMode === 'transfer' ? undefined : 'none'} />
+        <polyline ref={(element) => { inputLine = element }} fill="none" stroke="#a3a3a3" stroke-width="1.5" opacity="0.75" vector-effect="non-scaling-stroke" display={props.viewMode === 'gain-reduction' ? undefined : 'none'} />
+        <polyline ref={(element) => { outputLine = element }} fill="none" stroke="#a3a3a3" stroke-width="1.5" opacity="0.75" vector-effect="non-scaling-stroke" display={props.viewMode === 'output' ? undefined : 'none'} />
+        <polyline ref={(element) => { reductionLine = element }} fill="none" stroke="#facc15" stroke-width="1.8" vector-effect="non-scaling-stroke" display={props.viewMode === 'transfer' ? 'none' : undefined} />
       </svg>
     </div>
   )
+}
+
+function OutputLevel(props: { device: DeviceRef }) {
+  let value: HTMLElement | undefined
+
+  useDevicePainter(() => props.device, (device) => {
+    let shownTenths = -1200
+
+    return (frame) => {
+      const stage = stageOf(frame.chain, device)
+      const tenths = Math.round(Math.max(-120, stage ? peakDb(stage.output) : -120) * 10)
+
+      if (value && tenths !== shownTenths) {
+        shownTenths = tenths
+        value.textContent = formatDb(tenths / 10)
+      }
+
+      return false
+    }
+  })
+
+  return <div ref={(element) => { value = element }} class="truncate font-mono text-2xs leading-tight text-foreground">{formatDb(-120)}</div>
 }
 
 export default function Compressor(props: CompressorProps) {
@@ -140,35 +185,7 @@ export default function Compressor(props: CompressorProps) {
   const makeupDb = () => autoMakeupActive() ? -computeCompressorStaticCurveDb(0, props.params) : props.params.makeupDb
 
   const [viewMode, setViewMode] = createSignal<ViewMode>('transfer')
-  const [meter, setMeter] = createSignal<CompressorMeterFrame | null>(null)
-  const [history, setHistory] = createSignal<CompressorMeterFrame[]>([])
-
-  createEffect(
-    () => {
-      const audioEngine = props.audioEngine
-      const targetId = props.targetId
-
-      return { audioEngine, targetId, effectInstanceId: audioEngine && targetId ? props.effectInstanceId : undefined }
-    },
-    ({ audioEngine, targetId, effectInstanceId }) => {
-      setMeter(null)
-      setHistory([])
-
-      if (!audioEngine || !targetId || !effectInstanceId) return
-
-      const unsubscribe = targetId === 'master'
-        ? audioEngine.masterFx.subscribeCompressorMeter(effectInstanceId, (frame) => {
-          setMeter(frame)
-          setHistory((frames) => [...frames.slice(1 - HISTORY_SIZE), frame])
-        })
-        : audioEngine.mixer.subscribeTrackCompressorMeter(targetId, effectInstanceId, (frame) => {
-          setMeter(frame)
-          setHistory((frames) => [...frames.slice(1 - HISTORY_SIZE), frame])
-        })
-
-      return unsubscribe
-    },
-  )
+  const device = () => ({ builtin: props.effectInstanceId ?? '' })
 
   return (
     <EffectShell title="Compressor" typeLabel="Audio" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset}  class={cn('w-[700px] min-w-[700px]', props.class)}>
@@ -182,10 +199,16 @@ export default function Compressor(props: CompressorProps) {
         <div class="flex min-w-0 flex-col gap-1.5">
           <div class="grid grid-cols-3 gap-1">
             <MiniStatus label="Thresh" value={formatDb(props.params.thresholdDb)} tone="cyan" />
-            <MiniStatus label="GR" value={formatDb(meter()?.gainReductionDb ?? 0)} tone="yellow" />
-            <MiniStatus label="Output" value={formatDb(meter()?.outputDb ?? -120)} />
+            <div class="min-w-0 border border-border bg-background/80 px-1.5 py-1">
+              <div class="text-2xs uppercase leading-none text-muted-foreground">GR</div>
+              <GainReduction device={device()} />
+            </div>
+            <div class="min-w-0 border border-border bg-background/80 px-1.5 py-1">
+              <div class="text-2xs uppercase leading-none text-muted-foreground">Output</div>
+              <OutputLevel device={device()} />
+            </div>
           </div>
-          <CompressorGraph params={props.params} makeupDb={makeupDb()} viewMode={viewMode()} history={history()} />
+          <CompressorGraph params={props.params} makeupDb={makeupDb()} viewMode={viewMode()} device={device()} />
           <div class="grid grid-cols-[auto_1fr] items-start gap-2">
             <div class="flex items-start gap-1 pt-2">
               <For each={VIEW_MODES}>

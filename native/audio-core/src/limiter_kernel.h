@@ -57,6 +57,8 @@ class LimiterKernel {
   // The min-hold ring must fit the lookahead window and the hold; at a rate where it cannot, the hold is cut short.
   static constexpr uint32_t kHoldCapacity = 4096;
   static constexpr uint32_t kHoldMask = kHoldCapacity - 1;
+  // A lookahead change reads the audio at both delays for this long and moves from the old to the new.
+  static constexpr float kCrossfadeMs = 10.0F;
   // Auto release: the fast stage answers isolated peaks; the slow stage engages as the gain reduction is sustained.
   static constexpr float kAutoFastMs = 25.0F;
   static constexpr float kAutoSlowMs = 500.0F;
@@ -88,9 +90,16 @@ class LimiterKernel {
     write_ = 0;
     box_lengths_ = {1, 1};
     delay_ = 0;
+    previous_delay_ = 0;
+    fade_left_ = 0;
   }
 
   uint64_t safety_clips() const { return safety_clips_; }
+
+  // What the smoothed gain takes off the louder channel, in dB, at least 0.
+  float gain_reduction_db() const {
+    return -20.0F * std::log10(std::max(std::min(channels_[0].gain, channels_[1].gain), 1.0e-6F));
+  }
 
   void process(const LimiterValues &values, const LimiterConfig &config, float bypass, float input_left, float input_right,
     float &output_left, float &output_right) {
@@ -133,24 +142,33 @@ class LimiterKernel {
     const float linked = std::min(target[0], target[1]);
 
     const uint32_t read = (write_ - delay_) & kMask;
+    // After a lookahead change the audio is read at both delays and moved from one to the other, so the change is a short
+    // crossfade instead of a gap or a jump in the signal.
+    const uint32_t previous_read = (write_ - previous_delay_) & kMask;
+    const bool fading = fade_left_ > 0;
+    float fade = 1.0F;
+    if (fading) {
+      const float progress = 1.0F - static_cast<float>(fade_left_--) / static_cast<float>(fade_frames_);
+      fade = progress * progress * (3.0F - 2.0F * progress);
+    }
     std::array<float, 2> wet{};
+    std::array<float, 2> dry{};
     for (uint32_t c = 0; c < 2; ++c) {
       Channel &channel = channels_[c];
       const float held = channel.minimum.push(target[c] + (linked - target[c]) * values.link, delay_ - ahead_ + 1 + hold_frames_);
       const float smooth = channel.second.push(channel.first.push(held, box_lengths_[0]), box_lengths_[1]);
       channel.gain = std::min(smooth, 1.0F + release_coefficient(channel, config.auto_release) * (channel.gain - 1.0F));
       if (config.auto_release) track_sustain(channel, smooth);
-      float out = channel.gained[read] * channel.gain;
-      const float ceiling = ceilings_[read];
-      if (std::fabs(out) > ceiling) {
-        // Rounding of the gain itself is not an event; anything past it is the detector's miss.
-        if (std::fabs(out) > ceiling * 1.00001F) ++safety_clips_;
-        out = std::copysign(ceiling, out);
+      wet[c] = limited(channel, read);
+      dry[c] = channel.dry[read];
+      if (fading) {
+        const float earlier = limited(channel, previous_read);
+        wet[c] = earlier + (wet[c] - earlier) * fade;
+        dry[c] = channel.dry[previous_read] + (dry[c] - channel.dry[previous_read]) * fade;
       }
-      wet[c] = out;
     }
-    const float left = wet[0] + (channels_[0].dry[read] - wet[0]) * bypass;
-    const float right = wet[1] + (channels_[1].dry[read] - wet[1]) * bypass;
+    const float left = wet[0] + (dry[0] - wet[0]) * bypass;
+    const float right = wet[1] + (dry[1] - wet[1]) * bypass;
     ++write_;
     if (!std::isfinite(channels_[0].gain) || !std::isfinite(channels_[1].gain)) reset();
     output_left = dsp::finiteOrReset(*this, left);
@@ -209,6 +227,7 @@ class LimiterKernel {
   // Moving average of the last `length` pushes, started at unity gain. The sum is exact: every ring entry is a float
   // held in a double.
   struct Box {
+    static_assert((kMaximumBox & (kMaximumBox - 1)) == 0);
     std::array<float, kMaximumBox> ring{};
     double sum = 0.0;
     uint32_t index = 0;
@@ -219,10 +238,15 @@ class LimiterKernel {
       index = 0;
     }
 
+    // Keeps the pushes so far and averages the last `length` of them from now on.
+    void resize(uint32_t length) {
+      sum = 0.0;
+      for (uint32_t back = 1; back <= length; ++back) sum += static_cast<double>(ring[(index - back) & (kMaximumBox - 1)]);
+    }
+
     float push(float value, uint32_t length) {
-      sum += static_cast<double>(value) - static_cast<double>(ring[index]);
-      ring[index] = value;
-      index = index + 1 >= length ? 0 : index + 1;
+      sum += static_cast<double>(value) - static_cast<double>(ring[(index - length) & (kMaximumBox - 1)]);
+      ring[index++ & (kMaximumBox - 1)] = value;
       return static_cast<float>(sum / static_cast<double>(length));
     }
   };
@@ -238,6 +262,18 @@ class LimiterKernel {
     float gain = 1.0F;
     float sustain = 0.0F;
   };
+
+  // The gained audio at `read` under the current gain, held to the ceiling it was detected under.
+  float limited(const Channel &channel, uint32_t read) {
+    float out = channel.gained[read] * channel.gain;
+    const float ceiling = ceilings_[read];
+    if (std::fabs(out) > ceiling) {
+      // Rounding of the gain itself is not an event; anything past it is the detector's miss.
+      if (std::fabs(out) > ceiling * 1.00001F) ++safety_clips_;
+      out = std::copysign(ceiling, out);
+    }
+    return out;
+  }
 
   // The detector reads kGrid points per input sample at 1/kOversample spacing, from one point before the sample it judges
   // to one after the next, so a parabola can be fitted around the largest.
@@ -331,8 +367,9 @@ class LimiterKernel {
 
   void configure(float lookahead_ms) {
     const uint32_t delay = latency_frames(lookahead_ms, rate_);
-    if (delay == delay_) return;
-    reset();
+    // A change that arrives while the last one is still crossfading waits for it to finish.
+    if (delay == delay_ || fade_left_ > 0) return;
+    previous_delay_ = delay_;
     delay_ = delay;
     // Unsigned: a delay under kBoxFrames must read as no room, not wrap to a huge one that lets the window pass the delay.
     ahead_ = std::clamp(delay_ > kBoxFrames ? delay_ - kBoxFrames : 0U, kMinimumAhead, kMaximumAhead) & ~1U;
@@ -343,9 +380,15 @@ class LimiterKernel {
     box_lengths_ = {std::min((span + 1) / 2, kMaximumBox), std::min(span / 2, kMaximumBox)};
     hold_frames_ = std::min(static_cast<uint32_t>(std::lround(kHoldMs * 0.001 * rate_)), kHoldCapacity - 2 - span);
     for (Channel &channel : channels_) {
-      channel.first.start(box_lengths_[0]);
-      channel.second.start(box_lengths_[1]);
+      if (previous_delay_ == 0) {
+        channel.first.start(box_lengths_[0]);
+        channel.second.start(box_lengths_[1]);
+      } else {
+        channel.first.resize(box_lengths_[0]);
+        channel.second.resize(box_lengths_[1]);
+      }
     }
+    fade_left_ = fade_frames_ = previous_delay_ == 0 ? 0 : std::max(1U, static_cast<uint32_t>(std::lround(kCrossfadeMs * 0.001 * rate_)));
     auto_build_ = one_pole(kAutoBuildMs);
     auto_decay_ = one_pole(kAutoSlowMs);
   }
@@ -358,6 +401,9 @@ class LimiterKernel {
   std::array<uint32_t, 2> box_lengths_{1, 1};
   Coefficients coefficients_{};
   uint32_t delay_ = 0;
+  uint32_t previous_delay_ = 0;
+  uint32_t fade_left_ = 0;
+  uint32_t fade_frames_ = 1;
   uint32_t ahead_ = kMinimumAhead;
   uint32_t hold_frames_ = 0;
   uint32_t write_ = 0;

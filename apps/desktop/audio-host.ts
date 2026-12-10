@@ -9,6 +9,7 @@ import {
   decodeMeterBatch,
   decodeScheduleProgress,
   decodeSpectrumFrame,
+  decodeDeviceTapFrame,
   decodeVstEditorStatus,
   decodeInputDevice,
   decodeCpuLoad,
@@ -76,6 +77,7 @@ import type {
   NativeHostRecordingStatus,
   NativeHostMeterBatch,
   NativeHostSpectrumFrame,
+  NativeHostDeviceTapFrame,
   NativeScheduleProgress,
   NativeProcessorPatchStatus,
   NativeOutputDevice,
@@ -89,7 +91,7 @@ import type {
   NativeInputDevice,
   NativeAudioDevice,
 } from "@daw-browser/audio-engine/native-host-wire"
-import { serializeNativeSpectrumSelection } from "@daw-browser/audio-engine/native-host-wire"
+import { serializeNativeDeviceTapSelection, serializeNativeSpectrumSelection } from "@daw-browser/audio-engine/native-host-wire"
 
 export const nativeHostConfigurationIdentityFor = (
   previous: { pid: number; generation: number; configurationGeneration: number } | undefined,
@@ -155,6 +157,8 @@ const {
   meterBatch: meterBatchType,
   spectrumSelection: spectrumSelectionType,
   spectrumFrame: spectrumFrameType,
+  deviceTapSelection: deviceTapSelectionType,
+  deviceTapFrame: deviceTapFrameType,
   processorStatePatch: processorStatePatchType,
   processorStatePatchStatus: processorStatePatchStatusType,
   offlineConfigure: offlineConfigureType,
@@ -913,6 +917,8 @@ export type NativeAudioHostSupervisor = {
   onMeterBatch(listener: (batch: NativeHostMeterBatch) => void): () => void
   setSpectrumNode(nodeId: bigint | null, settings: SpectrumSettings): Promise<void>
   onSpectrumFrame(listener: (frame: NativeHostSpectrumFrame) => void): () => void
+  setDeviceTapNode(nodeId: bigint | null): Promise<void>
+  onDeviceTapFrame(listener: (frame: NativeHostDeviceTapFrame) => void): () => void
   queueScheduleWindow(bytes: Uint8Array, transactionToken?: string): Promise<void>
   reenableVstScheduleAutomation(bytes: Uint8Array, transactionToken?: string): Promise<void>
   onScheduleProgress(listener: (progress: NativeScheduleProgress) => void): () => void
@@ -969,6 +975,7 @@ export const createNativeAudioHostSupervisor = (
   let recordingSuspendPromise: Promise<void> | undefined
   const meterBatchListeners = new Set<(batch: NativeHostMeterBatch) => void>()
   const spectrumFrameListeners = new Set<(frame: NativeHostSpectrumFrame) => void>()
+  const deviceTapFrameListeners = new Set<(frame: NativeHostDeviceTapFrame) => void>()
   const scheduleProgressListeners = new Set<(progress: NativeScheduleProgress) => void>()
   const workerNotificationListeners = new Set<(notification: NativeWorkerNotification) => void>()
 
@@ -1132,6 +1139,12 @@ export const createNativeAudioHostSupervisor = (
         if (!spectrum) return lost("The native audio host returned an invalid spectrum frame.")
 
         for (const listener of spectrumFrameListeners) listener(spectrum)
+      } else if (frame.readUInt32BE(8) === deviceTapFrameType) {
+        const deviceTap = decodeDeviceTapFrame(frame)
+
+        if (!deviceTap) return lost("The native audio host returned an invalid device tap frame.")
+
+        for (const listener of deviceTapFrameListeners) listener(deviceTap)
       } else if (frame.readUInt32BE(8) === diagnosticsType
         && decodeDiagnostics(frame)?.state === "faulted") {
         // The existing diagnostics frame is also an unsolicited terminal
@@ -2410,6 +2423,14 @@ export const createNativeAudioHostSupervisor = (
       spectrumFrameListeners.add(listener)
 
       return () => spectrumFrameListeners.delete(listener)
+    },
+    async setDeviceTapNode(nodeId) {
+      await request(deviceTapSelectionType, Buffer.from(serializeNativeDeviceTapSelection(nodeId)))
+    },
+    onDeviceTapFrame(listener) {
+      deviceTapFrameListeners.add(listener)
+
+      return () => deviceTapFrameListeners.delete(listener)
     },
     onScheduleProgress(listener) {
       scheduleProgressListeners.add(listener)

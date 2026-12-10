@@ -154,6 +154,8 @@ struct NativeGraphNodeRender {
   NativeGraphStageRole stage_role = NativeGraphStageRole::kEffect;
   std::array<float*, 2> planes{};
   std::span<const daw_audio_instrument_event> instrument_events{};
+  // The observer only: this node's device tap block when the host selected it, else null.
+  const daw_audio_device_tap_block* device_tap = nullptr;
   void* attachment = nullptr;
 };
 

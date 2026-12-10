@@ -2,6 +2,7 @@ import type { DeliveryRegistration, LiveProcessorEditIdentity, ProcessorDelivery
 import type { PlaybackAcceptanceObserver } from "~/lib/desktop/acceptance-observer"
 import { type Component, Show, Loading, createEffect, lazy } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import type { DeviceTapSource } from '~/components/effects/device-signal'
 import type { AudioEngine, EngineDisposition, SpectrumFrame } from '@daw-browser/audio-engine/audio-engine'
 import { isLocalId, type AutomationEnvelope, type SpectrumSettings, type TrackInstrumentParams } from '@daw-browser/shared'
 import { ExportProvider } from '~/context/export'
@@ -63,6 +64,7 @@ export type TimelinePanelsProps = {
     drumRackBufferSync: ReturnType<typeof createDrumRackBufferSync>
     retryNativeInstrumentPreparation?: (identity: NativeInstrumentRetryIdentity) => Promise<void>
     spectrumProvider?: (targetId: string, listener: (frame: SpectrumFrame | null) => void, settings: SpectrumSettings) => () => void
+    deviceTap: DeviceTapSource
     canWriteTrackRouting: (trackId: Track['id']) => boolean
     grantClipWrite: OptimisticGrantWrite
     onSelectClip: (trackId: Track['id'], clipId: string, startSec: number) => void
@@ -221,6 +223,7 @@ const TimelinePanels: Component<TimelinePanelsContainerProps> = (props) => {
         drumRackBufferSync={panels().effectsPanel.drumRackBufferSync}
         retryNativeInstrumentPreparation={panels().effectsPanel.retryNativeInstrumentPreparation}
         spectrumProvider={panels().effectsPanel.spectrumProvider}
+        deviceTap={panels().effectsPanel.deviceTap}
         projectId={panels().effectsPanel.projectId}
         userId={panels().effectsPanel.userId}
         canWriteTrackRouting={panels().effectsPanel.canWriteTrackRouting}

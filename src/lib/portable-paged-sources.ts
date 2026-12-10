@@ -27,6 +27,8 @@ export type PortableSession = Pick<
   queueInstrumentEvents?: PortableWasmPlaybackSession["queueInstrumentEvents"]
   reenableProcessorAutomation?: PortableWasmPlaybackSession["reenableProcessorAutomation"]
   onTransportPosition?: PortableWasmPlaybackSession["onTransportPosition"]
+  selectDeviceTapNode?: PortableWasmPlaybackSession["selectDeviceTapNode"]
+  onDeviceTap?: PortableWasmPlaybackSession["onDeviceTap"]
   onGraphContinuity?: PortableWasmPlaybackSession["onGraphContinuity"]
 }
 

@@ -15,6 +15,7 @@ import {
   sessionRetireGraphRevisionChannel,
   sessionRollbackGraphRevisionChannel,
   sessionSetSpectrumNodeChannel,
+  sessionSetDeviceTapNodeChannel,
   sessionSetTransportChannel,
   sessionStartRecordingChannel,
   sessionStopRecordingChannel,
@@ -207,6 +208,16 @@ test("keeps spectrum selection on the native session envelope contract", async (
   }
 })
 
+test("keeps device tap selection on the native session envelope contract", async () => {
+  const { session } = await darwinAudioHost()
+
+  for (const nodeId of [5n, null]) {
+    invocations.length = 0
+    await session.setDeviceTapNode(nodeId)
+    expect(invocations).toEqual([{ channel: sessionSetDeviceTapNodeChannel, args: [{ value: { nodeId }, transactionToken: undefined }] }])
+  }
+})
+
 test("routes recording configure and stop through native session envelopes", async () => {
   const { session } = await darwinAudioHost()
 
@@ -241,7 +252,7 @@ test("gates registered native session IPC to the macOS arm64 app origin", async 
       event,
       sameAppOrigin: (url) => url.startsWith("daw://app/"),
     }),
-    supervisor: () => ({ setSpectrumNode: async (nodeId) => { spectrumCalls.push(nodeId) }, setTransport: async () => undefined }),
+    supervisor: () => ({ setSpectrumNode: async (nodeId) => { spectrumCalls.push(nodeId) }, setDeviceTapNode: async () => undefined, setTransport: async () => undefined }),
     fail: nativeSessionFailure,
   })
 
@@ -301,7 +312,7 @@ test("validates spectrum selection through the registered native session handler
   registerNativeSessionTransportIpc({
     ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
     allowed: () => true,
-    supervisor: () => ({ setSpectrumNode: async (nodeId) => { calls.push(nodeId) }, setTransport: async () => undefined }),
+    supervisor: () => ({ setSpectrumNode: async (nodeId) => { calls.push(nodeId) }, setDeviceTapNode: async () => undefined, setTransport: async () => undefined }),
     fail: nativeSessionFailure,
   })
   const handler = handlers.get(sessionSetSpectrumNodeChannel)
@@ -394,6 +405,7 @@ test("maps registered native transport handlers with transition IDs intact", asy
     allowed: () => true,
     supervisor: () => ({
       setSpectrumNode: async () => undefined,
+      setDeviceTapNode: async () => undefined,
       setTransport: async (transport, token) => { calls.push({ transport, token }) },
     }),
     fail: nativeSessionFailure,
@@ -437,7 +449,7 @@ test("navigation commit activates the privileged native session IPC", async () =
       event,
       sameAppOrigin: (url) => url.startsWith("daw://app/"),
     }),
-    supervisor: () => ({ setSpectrumNode: async (nodeId) => { spectrumCalls.push(nodeId) }, setTransport: async () => undefined }),
+    supervisor: () => ({ setSpectrumNode: async (nodeId) => { spectrumCalls.push(nodeId) }, setDeviceTapNode: async () => undefined, setTransport: async () => undefined }),
     fail: nativeSessionFailure,
   })
   const spectrumHandler = handlers.get(sessionSetSpectrumNodeChannel)

@@ -135,6 +135,86 @@ std::optional<SpectrumFrame> AudioHost::DrainSpectrumFrame() {
   return output;
 }
 
+bool AudioHost::SetDeviceTapNode(const std::uint64_t node_id) {
+  // The same nonblocking ownership gate as the spectrum selection, so the lookup cannot bind a removed identity.
+  Impl::ControlSubmissionClaim claim{impl_->schedule_owner};
+  if (!claim.acquired) return false;
+  const daw_audio_core_handle core = impl_->active_core.load(std::memory_order_acquire);
+  if (core == 0 || (node_id != 0 && !impl_->observation_lookups[impl_->active_observation_lookup.load(
+    std::memory_order_acquire)].Contains(node_id))) return false;
+  if (daw_audio_core_set_device_tap_node(core, node_id) != DAW_AUDIO_CORE_OK) return false;
+  impl_->device_tap_selected_node.store(node_id, std::memory_order_release);
+  return true;
+}
+
+bool AudioHost::WaitForDeviceTapFrame(const std::atomic<bool>* running) {
+  std::unique_lock lock(impl_->device_tap_wait_mutex);
+  impl_->device_tap_wait.wait(lock, [this, running] {
+    return impl_->device_tap_observer.Ready()
+      || (running != nullptr && !running->load(std::memory_order_acquire));
+  });
+  return !impl_->device_tap_observer.Empty();
+}
+
+std::optional<DeviceTapFrame> AudioHost::DrainDeviceTapFrame() {
+  NativeDeviceTapObserver::Event event{};
+  std::optional<DeviceTapFrame> frame;
+  // Mean squares are summed weighted by frame count and divided once the blocks are all in.
+  std::array<std::array<double, 4>, DAW_AUDIO_CORE_DEVICE_TAP_MAX_STAGES> squares{};
+  std::uint64_t frames = 0;
+  const auto selected_node = impl_->device_tap_selected_node.load(std::memory_order_acquire);
+  while (impl_->device_tap_observer.Pop(event)) {
+    const auto& block = event.block;
+    if (block.node_id != selected_node) continue;
+    const bool continues = frame && frame->block.node_id == block.node_id && frame->block.stage_count == block.stage_count
+      && std::equal(block.stages, block.stages + block.stage_count, frame->block.stages,
+        [](const auto& a, const auto& b) { return a.instance_id == b.instance_id && a.stage_index == b.stage_index; });
+    if (!continues) {
+      frame = DeviceTapFrame{.graph_revision = event.graph_revision, .transport_epoch = event.transport_epoch, .block = block};
+      frames = 0;
+      squares = {};
+      frame->block.frame_count = 0;
+      for (auto& stage : frame->block.stages) {
+        stage.input_mean_square[0] = stage.input_mean_square[1] = stage.output_mean_square[0] = stage.output_mean_square[1] = 0.0F;
+      }
+    }
+    frames += block.frame_count;
+    for (std::uint32_t index = 0; index < block.stage_count; ++index) {
+      const auto& stage = block.stages[index];
+      auto& folded = frame->block.stages[index];
+      const std::array<float, 4> mean_squares{
+        stage.input_mean_square[0], stage.input_mean_square[1], stage.output_mean_square[0], stage.output_mean_square[1]};
+      for (std::uint32_t channel = 0; channel < 4; ++channel) squares[index][channel] += static_cast<double>(mean_squares[channel]) * block.frame_count;
+      for (std::uint32_t channel = 0; channel < 2; ++channel) {
+        folded.input_peak[channel] = std::max(folded.input_peak[channel], stage.input_peak[channel]);
+        folded.output_peak[channel] = std::max(folded.output_peak[channel], stage.output_peak[channel]);
+      }
+      folded.gain_reduction_db = std::max(folded.gain_reduction_db, stage.gain_reduction_db);
+    }
+    for (std::uint32_t word = 0; word < 4; ++word) frame->block.note_on_bits[word] |= block.note_on_bits[word];
+    frame->block.active_voices = block.active_voices;
+    frame->block.playhead_count = block.playhead_count;
+    std::copy(std::begin(block.playheads), std::end(block.playheads), std::begin(frame->block.playheads));
+    frame->graph_revision = event.graph_revision;
+    frame->transport_epoch = event.transport_epoch;
+  }
+  if (!frame || frames == 0) return std::nullopt;
+  frame->block.frame_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(frames, UINT32_MAX));
+  for (std::uint32_t index = 0; index < frame->block.stage_count; ++index) {
+    auto& stage = frame->block.stages[index];
+    for (std::uint32_t channel = 0; channel < 2; ++channel) {
+      stage.input_mean_square[channel] = static_cast<float>(squares[index][channel] / static_cast<double>(frames));
+      stage.output_mean_square[channel] = static_cast<float>(squares[index][2 + channel] / static_cast<double>(frames));
+    }
+  }
+  frame->sequence = ++impl_->device_tap_sequence;
+  return frame;
+}
+
+void AudioHost::WakeDeviceTapWait() {
+  impl_->device_tap_wait.notify_all();
+}
+
 void AudioHost::WakeMeterWait() {
   impl_->meter_wait.notify_all();
 }

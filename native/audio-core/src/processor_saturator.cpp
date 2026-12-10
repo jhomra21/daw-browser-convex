@@ -32,13 +32,12 @@ void render_saturator_processor(
     history.config = {.curve = processor.saturator.curve, .post_clip = processor.saturator.post_clip,
       .hi_quality = processor.saturator.hi_quality != 0, .color = processor.saturator.color != 0};
   }
-  const float dry_left = std::isfinite(input_left) ? input_left : 0.0F;
-  const float dry_right = std::isfinite(input_right) ? input_right : 0.0F;
   float left = 0.0F;
   float right = 0.0F;
-  history.kernel.process(history.values, history.config, dry_left, dry_right, left, right);
+  history.kernel.process(history.values, history.config, std::isfinite(input_left) ? input_left : 0.0F,
+    std::isfinite(input_right) ? input_right : 0.0F, left, right);
   advance_bypass(core, history.bypass, processor.bypassed != 0 || processor.saturator.enabled == 0);
-  *output_left = bypass_mix(left, dry_left, history.bypass);
-  *output_right = bypass_mix(right, dry_right, history.bypass);
+  *output_left = bypass_mix(left, history.kernel.aligned_dry(0), history.bypass);
+  *output_right = bypass_mix(right, history.kernel.aligned_dry(1), history.bypass);
 }
 }  // namespace daw::audio_core_internal

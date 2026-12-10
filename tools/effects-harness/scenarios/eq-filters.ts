@@ -1,12 +1,12 @@
 // Acceptance tests from eq-filters.md section 3: E1/E3 (response vs analog), E2 (precision, NaN, denormals), E4 (click),
 // E5 (slopes), A1 (drive), A2 (parity, latency), A3 (resonance level).
-import { analogBandDb, audibleAliasDb, biquad, countNonFinite, logFrequencies, maxAbsDiff, peakAbs, peakDb, responseDb, rms, toneFit } from '../dsp'
+import { analogBandDb, audibleAliasDb, biquad, countNonFinite, logFrequencies, maxAbsDiff, peakAbs, peakDb, responseDb, rms, toneFit, toneGainDb } from '../dsp'
 import { measureAliasingEnergyDb, measureThdPlusNoise } from '../../../packages/audio-engine/src/dsp-characterization'
 import { autofilterLfo, eqWith, fx } from '../effects'
 import type { EffectSpec } from '../effects'
 import type { Family } from './index'
 import type { Scenario } from '../harness'
-import { coherentFrequency, concat, impulse, linearToDb, noise, seededRandom, sine, sineWithPeakAt, silence } from '../signals'
+import { coherentFrequency, concat, dbToLinear, impulse, linearToDb, noise, seededRandom, sine, sineWithPeakAt, silence } from '../signals'
 import { createDefaultEqParams, designEqBand, eqCurveResponseDb } from '../../../packages/shared/src'
 import { parityScenario, robustnessScenarios } from './shared'
 
@@ -274,6 +274,29 @@ const autofilterDrive: Scenario = {
   },
 }
 
+// Without Hi-Quality the Drive and Clip curves are evaluated directly (Ableton: aliasing reduction belongs to Hi-Quality only), so a small
+// signal in their linear region comes out as flat as with both off: no half-sample delay, no high-frequency droop.
+const driveStandardFlat: Scenario = {
+  effect: 'autofilter',
+  name: 'drive-standard-quality-flat',
+  rates: [44100, 48000],
+  run: async (h) => {
+    const base = { hiQuality: false, frequencyHz: 20000, resonance: 0.0106, mix: 1 }
+
+    for (const [path, nonlinear] of [['Drive 6 dB', { driveDb: 6 }], ['Clip', { driveDb: 0, clip: true }]] as const) {
+      const worst = []
+
+      for (const frequency of [60, 200, 800, 1200, 3000, 8000, 15000]) {
+        const input = sine(2 * h.rate, frequency, h.rate, dbToLinear(-40))
+        const [reference, driven] = await Promise.all([fx.autofilter({ ...base, driveDb: 0 }), fx.autofilter({ ...base, ...nonlinear })].map(async (spec) => (await h.render(spec, { input: [input] }, { parity: false })).output[0]))
+        worst.push(Math.abs(toneGainDb(reference, driven, frequency, h.rate, h.rate, 2 * h.rate)))
+      }
+
+      h.atMost(`standard quality, ${path} in its linear region, largest response change against Drive 0 and Clip off, 60 Hz to 15 kHz`, Math.max(...worst), 0.5, 'dB', 'the shaper at the base rate with first-order ADAA drooped 6.3 dB at 15 kHz')
+    }
+  },
+}
+
 // A filter with Drive 0 and Clip off has no nonlinearity in its path, so level and resonance must not add distortion.
 const driveZeroLinearity: Scenario = {
   effect: 'autofilter',
@@ -521,7 +544,7 @@ const autofilterParityScenarios: Scenario[] = [
 export const eqFilters: Family = {
   scenarios: [
     bandResponseScenario, bandResponseHq, referenceBands, referenceBandsHq, slopes12, modes, graphMatchesRender, hqLatency, precision, gainStepClick, slopes, nanInputGuard,
-    autofilterDrive, driveZeroLinearity, resonanceLevel, lowpassSlope, sweepClick, hiQualityLatency, lfoWaveforms, tempoSync, envelopeLaw,
+    autofilterDrive, driveStandardFlat, driveZeroLinearity, resonanceLevel, lowpassSlope, sweepClick, hiQualityLatency, lfoWaveforms, tempoSync, envelopeLaw,
     parityScenario('eq', eqWith({ type: 'peaking', frequency: 1000, gainDb: 6, q: 2 })),
     ...robustnessScenarios('eq', eqWith({ type: 'peaking', frequency: 1000, gainDb: 6, q: 2 }), () => 0),
     ...autofilterParityScenarios,

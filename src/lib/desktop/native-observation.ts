@@ -1,5 +1,6 @@
 import { nativeGraphNodeId, nativeMasterNodeId } from "@daw-browser/audio-engine/native-host-wire"
-import type { NativeHostMeterBatch, NativeHostSpectrumFrame } from "@daw-browser/audio-engine/native-host-wire"
+import type { NativeHostDeviceTapFrame, NativeHostMeterBatch, NativeHostSpectrumFrame } from "@daw-browser/audio-engine/native-host-wire"
+import { createDeviceTapHub } from "@daw-browser/audio-engine/device-tap"
 import type { SpectrumFrame, TrackStereoLevels, TrackStereoLevelsBatch } from "@daw-browser/audio-engine/audio-engine"
 import { createDefaultSpectrumSettings, type SpectrumSettings } from "@daw-browser/shared"
 import type { DesktopBridge } from "~/types/desktop-bridge"
@@ -11,6 +12,8 @@ type NativeObservationSession = {
   onMeterBatch?: NativeSessionBridge["onMeterBatch"]
   onSpectrumFrame?: NativeSessionBridge["onSpectrumFrame"]
   setSpectrumNode?: NativeSessionBridge["setSpectrumNode"]
+  onDeviceTapFrame?: NativeSessionBridge["onDeviceTapFrame"]
+  setDeviceTapNode?: NativeSessionBridge["setDeviceTapNode"]
 }
 
 type NativeObservationHost = {
@@ -33,14 +36,22 @@ type NativeObservationMaps = {
   spectrum: Map<string, bigint>
 }
 
-// Native track meters and the spectrum analyser as one observation: the node maps of the prepared graph, the latest
-// levels and frame, and which analyser node the host has been asked to select.
+// Native track meters, the spectrum analyser and the device tap as one observation: the node maps of the prepared graph,
+// the latest levels and frame, and which node the host has been asked to select for the analyser and for the tap.
 export const createNativeObservation = (host: NativeObservationHost) => {
   const meterListeners = new Set<(levels: TrackStereoLevelsBatch) => void>()
   const masterMeterListeners = new Set<(levels: TrackStereoLevels) => void>()
   const spectrumListeners = new Set<(frame: SpectrumFrame | null) => void>()
   let unsubscribeMeters: (() => void) | undefined
   let unsubscribeSpectrum: (() => void) | undefined
+  let unsubscribeDeviceTap: (() => void) | undefined
+  let latestDeviceTapSequence = 0n
+
+  // The host measures the chain of one track; a refused selection (the graph is not published yet) is asked again at the next publication.
+  const deviceTap = createDeviceTapHub((nodeId) => {
+    if (host.state().sessionStarted) void host.session?.setDeviceTapNode?.(nodeId).catch(() => undefined)
+  })
+
   let meterNodeIds = new Map<bigint, string>()
   let meterRevision = 0
   let latestMeterSequence = 0n
@@ -150,6 +161,13 @@ export const createNativeObservation = (host: NativeObservationHost) => {
     for (const listener of spectrumListeners) listener(next)
   }
 
+  const handleDeviceTapFrame = (frame: NativeHostDeviceTapFrame) => {
+    if (frame.graphRevision !== meterRevision || frame.transportEpoch !== host.transportEpoch()
+      || frame.sequence <= latestDeviceTapSequence) return
+    latestDeviceTapSequence = frame.sequence
+    deviceTap.push(frame.block)
+  }
+
   const handleMeterBatch = (batch: NativeHostMeterBatch) => {
     if (batch.graphRevision !== meterRevision || batch.transportEpoch !== host.transportEpoch()
       || batch.sequence <= latestMeterSequence) return
@@ -226,6 +244,8 @@ export const createNativeObservation = (host: NativeObservationHost) => {
       meterRevision = revision
       meterNodeIds = candidate.meters
       spectrumNodeIds = candidate.spectrum
+      const nodes = new Set(candidate.spectrum.values())
+      deviceTap.reset((nodeId) => nodes.has(nodeId))
 
       if (target !== undefined && candidate.spectrum.has(target)) {
         spectrumDesiredNodeId = candidate.spectrum.get(target)
@@ -265,6 +285,7 @@ export const createNativeObservation = (host: NativeObservationHost) => {
         ["master", nativeMasterNodeId] as const,
       ])
       latestSpectrumSequence = 0n
+      latestDeviceTapSequence = 0n
 
       for (const listener of spectrumListeners) listener(null)
     },
@@ -273,6 +294,8 @@ export const createNativeObservation = (host: NativeObservationHost) => {
       unsubscribeMeters = host.session?.onMeterBatch?.(handleMeterBatch)
       unsubscribeSpectrum?.()
       unsubscribeSpectrum = host.session?.onSpectrumFrame?.(handleSpectrumFrame)
+      unsubscribeDeviceTap?.()
+      unsubscribeDeviceTap = host.session?.onDeviceTapFrame?.(handleDeviceTapFrame)
     },
     forgetSpectrumSelection: () => { spectrumSelectedNodeId = undefined; spectrumSelectedSettings = undefined },
     clear: () => {
@@ -291,6 +314,10 @@ export const createNativeObservation = (host: NativeObservationHost) => {
       spectrumSelectedNodeId = undefined
       spectrumSelectedSettings = undefined
       spectrumSelectionRequest = undefined
+      unsubscribeDeviceTap?.()
+      unsubscribeDeviceTap = undefined
+      latestDeviceTapSequence = 0n
+      deviceTap.reset()
 
       for (const listener of spectrumListeners) listener(null)
     },
@@ -310,6 +337,8 @@ export const createNativeObservation = (host: NativeObservationHost) => {
 
       return () => masterMeterListeners.delete(listener)
     },
+    subscribeDeviceChainLevels: deviceTap.subscribeChain,
+    subscribeInstrumentActivity: deviceTap.subscribeActivity,
     subscribeSpectrum: (targetId: string, listener: (frame: SpectrumFrame | null) => void, settings: SpectrumSettings = createDefaultSpectrumSettings()) => {
       spectrumListeners.add(listener)
       spectrumTarget = targetId

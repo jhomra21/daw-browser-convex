@@ -489,14 +489,14 @@ class AutoFilterKernel {
     }
 
     const u = f(this.driveGain * x)
-    const driven = f(f(hiQuality ? channel.driveAdaa.process(u) : f(Math.tanh(u))) / this.driveGain)
+    const driven = f(f(hiQuality ? channel.driveAdaa.process(u) : Math.tanh(u)) / this.driveGain)
 
     return f(x + f(this.driveBlend * f(driven - x)))
   }
   clipSample(channel, hiQuality, clip, x) {
     if (!clip) return x
 
-    return hiQuality ? channel.clipAdaa.process(x) : f(Math.tanh(x))
+    return hiQuality ? channel.clipAdaa.process(x) : Math.tanh(x)
   }
   renderChannel(index, values, config, rate, input, bypass) {
     const channel = this.channels[index]

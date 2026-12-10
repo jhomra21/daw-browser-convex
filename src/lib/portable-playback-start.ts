@@ -28,7 +28,7 @@ import { isPlaybackCancellation, plainEngineFaultText } from "~/lib/engine-fault
 
 const audioOutputNotReady = "Playback is unavailable: the browser audio output is not ready."
 
-export const createPlaybackStart = ({ input, stretchRepository, playback }: PortableControllerContext, lifecycle: SessionLifecycle, seeking: PlaybackSeek) => {
+export const createPlaybackStart = ({ input, stretchRepository, playback, deviceTap }: PortableControllerContext, lifecycle: SessionLifecycle, seeking: PlaybackSeek) => {
   const { compileSnapshot, reportFault, reportUnavailable, prepareStretch, failRecording, clearActiveSessionState, releaseExpiredPreparations, releasePreparedStretchAssets, teardownSession, releaseRuntime } = lifecycle
   const { seek } = seeking
 
@@ -316,6 +316,7 @@ const prepareRuntime = async (
 
 const commitRuntime = (runtime: PreparedRuntime, runTransport: boolean) => {
     playback.active = runtime.session
+    deviceTap.attach(runtime.session)
     playback.activeProjectGeneration = runtime.projectGeneration
     playback.activeTransport = runtime.transport
     playback.positionSegments = initialPositionSegments(runtime.transport, runtime.prepared.schedule.sampleRateHz)

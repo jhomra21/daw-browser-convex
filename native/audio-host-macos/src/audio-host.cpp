@@ -67,6 +67,8 @@ AudioHost::AudioHost(RecordingSpoolService* spool, RecordingInputDevice* recordi
   impl_->spectrum_observer.bridge_pending = &impl_->realtime_bridge_pending;
   impl_->telemetry_observer.meter = &impl_->meter_observer;
   impl_->telemetry_observer.spectrum = &impl_->spectrum_observer;
+  impl_->device_tap_observer.bridge_pending = &impl_->realtime_bridge_pending;
+  impl_->telemetry_observer.device_tap = &impl_->device_tap_observer;
   impl_->StartRealtimeBridge();
   if (spool) {
     impl_->recording_advance_running.store(true, std::memory_order_release);
@@ -208,6 +210,8 @@ bool AudioHost::Configure(const HostConfig& config) {
     impl_->spectrum_history_count = 0;
   impl_->meter_sequence = 0;
   impl_->spectrum_sequence = 0;
+  impl_->device_tap_observer.Clear();
+  impl_->device_tap_sequence = 0;
   impl_->last_graph_revision.store(0, std::memory_order_release);
   impl_->urgent_queue.read.store(0, std::memory_order_release);
   impl_->urgent_queue.write.store(0, std::memory_order_release);

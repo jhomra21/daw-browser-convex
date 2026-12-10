@@ -7,7 +7,7 @@
 namespace daw::audio_host_macos {
 
 constexpr std::uint32_t kFrameMagic = 0x44415748U;
-constexpr std::uint32_t kControlProtocolVersion = 34;
+constexpr std::uint32_t kControlProtocolVersion = 35;
 constexpr std::string_view kArtifactId = "daw-audio-host-macos/v10";
 constexpr std::uint32_t kHostCapabilities = 0x000003ffU;
 constexpr std::size_t kControlFrameHeaderBytes = 16;
@@ -111,7 +111,12 @@ enum class ControlType : std::uint32_t {
   kDeviceInventory = 63,
   kCpuLoadQuery = 64,
   kCpuLoad = 65,
+  kDeviceTapSelection = 66,
+  kDeviceTapFrame = 67,
 };
+
+// The highest ControlType; a frame decoder that bounds types by hand would refuse every type added after it.
+constexpr std::uint32_t kMaximumControlType = 67;
 
 // The status word of a ControlType::kAck; the ACK text is for people and is never classified.
 enum class ControlAckStatus : std::uint32_t {

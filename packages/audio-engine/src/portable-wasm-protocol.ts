@@ -19,6 +19,9 @@ import {
 export const portableWasmProtocolVersion = 2
 export const portableWasmMaxPendingEvents = 256
 export const portableSourceCapacityReason = `Portable source schedule exceeds the ${portableWasmMaxPendingEvents}-event capacity.`
+
+// The size of the core's device tap block: stages, voices, note bits and playheads as the core lays them out.
+export const deviceTapBlockBytes = 968
 export const portableWasmMaxInstrumentEvents = 256
 export const portableWasmMaxGraphNodes = 64
 export const portableWasmMaxGraphEdges = 256
@@ -83,6 +86,8 @@ export type PortableWasmControlMessage =
   | { version: typeof portableWasmProtocolVersion; type: 'instrument-state'; revision: number; nodeId: string; state: AudioCoreInstrumentState }
   | { version: typeof portableWasmProtocolVersion; type: 'transport'; requestId: number; epoch: number; running: boolean; frame: number }
   | { version: typeof portableWasmProtocolVersion; type: 'tempo'; bpm: number }
+  // The graph node whose chain the core measures, as a decimal u64; "0" stops it.
+  | { version: typeof portableWasmProtocolVersion; type: 'device-tap-node'; nodeId: string }
   | { version: typeof portableWasmProtocolVersion; type: 'instrument-events'; epoch: number; events: readonly PortableWasmInstrumentEvent[] }
   | { version: typeof portableWasmProtocolVersion; type: 'instrument-parameters'; requestId: number; revision: number; epoch: number; sequence: number; events: readonly PortableWasmInstrumentEvent[] }
   | { version: typeof portableWasmProtocolVersion; type: 'install-schedule'; requestId: number; schedule: PortableFrameSchedule }
@@ -133,6 +138,8 @@ export type PortableWasmStatusMessage =
   | { version: typeof portableWasmProtocolVersion; type: 'graph-continuity'; revision: number; result: 'accepted' | 'fallback' | 'rejected' | 'capacity' }
   | { version: typeof portableWasmProtocolVersion; type: 'transport-applied'; requestId: number; epoch: number; result: 'applied' | 'rejected' }
   | { version: typeof portableWasmProtocolVersion; type: 'transport-position'; sessionId: number; epoch: number; sequence: number; running: boolean; frame: number }
+  // The core's device tap block folded over the interval since the last message (little-endian, deviceTapBlockBytes long).
+  | { version: typeof portableWasmProtocolVersion; type: 'device-tap'; bytes: Uint8Array }
   | { version: typeof portableWasmProtocolVersion; type: 'schedule-installed'; requestId: number; revision: number; epoch: number; result: 'installed' | 'rejected' }
   | { version: typeof portableWasmProtocolVersion; type: 'sources-scheduled'; requestId: number; revision: number; epoch: number; result: 'scheduled' | 'rejected' }
   | { version: typeof portableWasmProtocolVersion; type: 'sources-replaced'; requestId: number; revision: number; epoch: number; result: 'replaced' | 'rejected' }
@@ -446,6 +453,15 @@ export const readPortableWasmTransportPositionMessage = (
     frame: value.frame,
   }
 }
+
+export const readPortableWasmDeviceTapMessage = (
+  value: ProtocolValue,
+): Extract<PortableWasmStatusMessage, { type: 'device-tap' }> | null => (
+  isRecord(value) && value.version === portableWasmProtocolVersion && value.type === 'device-tap'
+    && value.bytes instanceof Uint8Array && value.bytes.byteLength === deviceTapBlockBytes
+    ? { version: portableWasmProtocolVersion, type: 'device-tap', bytes: value.bytes }
+    : null
+)
 
 const isPortableGraphSnapshot = <Value>(value: Value): value is Value & AudioCoreGraphSnapshot => {
   if (!isRecord(value)

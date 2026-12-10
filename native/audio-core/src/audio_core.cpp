@@ -30,3 +30,18 @@ extern "C" daw_audio_core_result daw_audio_core_create(
 extern "C" void daw_audio_core_destroy(daw_audio_core_handle core) {
   delete to_core(core);
 }
+
+static_assert(sizeof(daw_audio_device_stage_levels) == 56 && sizeof(daw_audio_device_tap_block) == 968,
+  "the device tap block is read from Wasm memory and copied onto the native wire at these offsets");
+
+extern "C" daw_audio_core_result daw_audio_core_set_device_tap_node(daw_audio_core_handle core, uint64_t node_id) {
+  Core *target = to_core(core);
+  if (target == nullptr) return DAW_AUDIO_CORE_INVALID_ARGUMENT;
+  target->device_tap.selected_node.store(node_id, std::memory_order_release);
+  return DAW_AUDIO_CORE_OK;
+}
+
+extern "C" const daw_audio_device_tap_block *daw_audio_core_device_tap(daw_audio_core_handle core) {
+  const Core *target = to_core(core);
+  return target == nullptr ? nullptr : &target->device_tap.block;
+}

@@ -171,6 +171,15 @@ if(BUILD_TESTING)
     # (the harness runs the "levels" group itself and reads its output)
     add_test(NAME daw-drum-rack-pads-${group} COMMAND daw-drum-rack-pads-test ${group})
   endforeach()
+  # The device tap (per-stage levels, gain reduction and instrument activity of one selected node): one ctest per group.
+  add_executable(daw-device-tap-test tests/device_tap_test.cpp)
+  target_compile_features(daw-device-tap-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-device-tap-test PRIVATE daw-audio-core)
+  foreach(group stage-levels gain-reduction selection sampler-activity synth-activity velocity-zero)
+    add_test(NAME daw-device-tap-${group} COMMAND daw-device-tap-test ${group})
+  endforeach()
+  # The cost of the tap only means something optimised.
+  add_test(NAME daw-device-tap-bench COMMAND daw-device-tap-test bench CONFIGURATIONS Release RelWithDebInfo)
   # Synth modulation and velocity (S7, S9): one ctest per group, through the public C API.
   add_executable(daw-synth-modulation-test tests/synth_modulation_test.cpp)
   target_compile_features(daw-synth-modulation-test PRIVATE cxx_std_20)
@@ -202,6 +211,19 @@ if(BUILD_TESTING)
   endif()
   foreach(group IN ITEMS smoother safety latency delay oversampler adaa filters lfo oscillator)
     add_test(NAME daw-dsp-blocks-${group} COMMAND daw-dsp-blocks-test ${group})
+  endforeach()
+  # DSP harness: the checks of the DSP audit's test plan (bypass toggles, lookahead automation, aliasing, block sizes, transfer curves,
+  # modulated filters, chaos at every rate, synth envelopes), one ctest per group; the executable prints each measurement.
+  add_executable(daw-dsp-harness-test tests/dsp_harness_test.cpp tests/dsp_harness_kernels.cpp tests/dsp_harness_graph.cpp tests/dsp_harness_synth.cpp)
+  target_compile_features(daw-dsp-harness-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-dsp-harness-test PRIVATE daw-audio-core)
+  foreach(group IN ITEMS bypass limiter-lookahead denormal alias blocks transfer delay-sweep eq-sweep chaos
+      synth-velocity-zero synth-envelope-floor synth-all-sound-off synth-steal-saturation)
+    add_test(NAME daw-dsp-harness-${group} COMMAND daw-dsp-harness-test ${group})
+  endforeach()
+  # Timings only mean something optimised.
+  foreach(group IN ITEMS silence-bench spectral-burst)
+    add_test(NAME daw-dsp-harness-${group} COMMAND daw-dsp-harness-test ${group} CONFIGURATIONS Release RelWithDebInfo)
   endforeach()
   # Synth filter extremes (src/dsp/synth_filter.h), measured on the filter class.
   add_executable(daw-synth-filter-test tests/synth_filter_test.cpp)
@@ -397,6 +419,8 @@ if(DAW_AUDIO_CORE_BUILD_WASM OR DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
     _daw_audio_core_wasm_graph_process
     _daw_audio_core_wasm_graph_process_planar
     _daw_audio_core_wasm_graph_set_transport
+    _daw_audio_core_wasm_graph_set_device_tap_node
+    _daw_audio_core_wasm_graph_device_tap
     _daw_audio_core_wasm_graph_schedule_sample_source
     _daw_audio_core_wasm_graph_replace_sample_sources
     _daw_audio_core_wasm_graph_reset_sample_sources

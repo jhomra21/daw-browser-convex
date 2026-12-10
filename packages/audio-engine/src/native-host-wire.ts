@@ -5,6 +5,7 @@ import type {
   AudioCoreSampleSourceEventDto,
   AudioCoreInstrumentState,
 } from "../../audio-core-contract/src/index"
+import type { DeviceTapBlock } from "./device-tap"
 import { isOptionalPlaybackRate, type PortableWasmInstrumentEvent, type PortableWasmProcessorEvent } from "./portable-wasm-protocol"
 import { isPortableExpressionKind, portableExpressionValueValid } from "./portable-frame-scheduling"
 import {
@@ -130,6 +131,14 @@ export type NativeHostMeterBatch = {
   entries: readonly NativeHostMeterEntry[]
 }
 
+// The core's device tap block, folded over the interval since the last frame, for the node the renderer selected.
+export type NativeHostDeviceTapFrame = {
+  graphRevision: number
+  transportEpoch: number
+  sequence: bigint
+  block: DeviceTapBlock
+}
+
 export type NativeHostSpectrumFrame = {
   graphRevision: number
   transportEpoch: number
@@ -139,6 +148,18 @@ export type NativeHostSpectrumFrame = {
   fftSize: number
   binCount: number
   data: Float32Array
+}
+
+// The node whose chain and instrument the host measures; 0 stops it.
+export const serializeNativeDeviceTapSelection = (nodeId: bigint | null) => {
+  if (nodeId !== null && (nodeId <= 0n || nodeId > 0xffff_ffff_ffff_ffffn)) {
+    throw new Error("Native device tap node selection is invalid.")
+  }
+
+  const output = new Uint8Array(8)
+  new DataView(output.buffer).setBigUint64(0, nodeId ?? 0n)
+
+  return output
 }
 
 const spectrumChannelWireValues = { both: 0, left: 1, right: 2 } satisfies Record<SpectrumSettings["channel"], number>

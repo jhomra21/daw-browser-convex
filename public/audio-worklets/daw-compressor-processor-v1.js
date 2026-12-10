@@ -23,10 +23,7 @@ const ENVELOPE_EPSILON_DB = 1e-9
 const TWO_PI = Math.fround(2 * Math.PI)
 const FLOAT_FLOOR = 1e-19
 const DOUBLE_FLOOR = 1e-154
-const METER_FRAMES = 2048
-const MIN_DB = -120
 
-const gainToDb = (gain) => gain > 0 ? 20 * Math.log10(gain) : MIN_DB
 const flushFloat = (value) => Math.abs(value) < FLOAT_FLOOR ? 0 : value
 const flushDouble = (value) => Math.abs(value) < DOUBLE_FLOOR ? 0 : value
 const clean = (sample) => flushFloat(Number.isFinite(sample) ? sample : 0)
@@ -339,23 +336,12 @@ class CompressorProcessor extends AudioWorkletProcessor {
     this.config = null
     this.kernel = new CompressorKernel(sampleRate)
     this.frame = [0, 0]
-    this.meterFrames = 0
-    this.meterInSum = 0
-    this.meterOutSum = 0
-    this.meterGainReductionDb = 0
-    this.meteringEnabled = false
     this.port.onmessage = (event) => {
       const data = event.data
 
       if (!isObject(data)) return
 
       if (data.type === 'params' && isObject(data.params)) this.configure(data.params)
-
-      if (data.type === 'metering' && (data.enabled === true || data.enabled === false)) {
-        this.meteringEnabled = data.enabled
-
-        if (!data.enabled) this.resetMeter()
-      }
     }
 
     this.configure({})
@@ -386,12 +372,6 @@ class CompressorProcessor extends AudioWorkletProcessor {
       this.kernel.filter = enabled ? designSidechain(filterType, frequencyHz, q, sampleRate) : null
     }
   }
-  resetMeter() {
-    this.meterFrames = 0
-    this.meterInSum = 0
-    this.meterOutSum = 0
-    this.meterGainReductionDb = 0
-  }
   process(inputs, outputs) {
     const input = inputs[0]
     const external = inputs[1] || []
@@ -412,25 +392,6 @@ class CompressorProcessor extends AudioWorkletProcessor {
       this.kernel.process(this.values, config, bypassed, left[i], right[i], keyLeft[i], keyRight[i], frame)
       outL[i] = frame[0]
       outR[i] = frame[1]
-
-      if (this.meteringEnabled) {
-        this.meterInSum += (left[i] * left[i] + right[i] * right[i]) * 0.5
-        this.meterOutSum += (frame[0] * frame[0] + frame[1] * frame[1]) * 0.5
-        this.meterGainReductionDb = Math.min(this.meterGainReductionDb, this.kernel.envelopeDb)
-      }
-    }
-
-    if (this.meteringEnabled) this.meterFrames += left.length
-
-    if (this.meteringEnabled && this.meterFrames >= METER_FRAMES) {
-      this.port.postMessage({
-        type: 'meter',
-        inputDb: gainToDb(Math.sqrt(this.meterInSum / this.meterFrames)),
-        outputDb: gainToDb(Math.sqrt(this.meterOutSum / this.meterFrames)),
-        gainReductionDb: this.meterGainReductionDb,
-        thresholdDb: this.values.thresholdDb,
-      })
-      this.resetMeter()
     }
 
     return true

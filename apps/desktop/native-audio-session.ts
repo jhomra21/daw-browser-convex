@@ -1,6 +1,6 @@
 import { app, powerMonitor } from "electron"
 import { randomUUID } from "node:crypto"
-import { lifecycleChannel, lossChannel, meterBatchChannel, scheduleProgressChannel, spectrumFrameChannel, vstEditorCapturedStateChannel, vstEditorStateChannel, vstInstanceEventChannel, vstParameterEditChannel } from "@daw-browser/desktop-protocol/ipc-channels"
+import { lifecycleChannel, lossChannel, meterBatchChannel, scheduleProgressChannel, spectrumFrameChannel, deviceTapFrameChannel, vstEditorCapturedStateChannel, vstEditorStateChannel, vstInstanceEventChannel, vstParameterEditChannel } from "@daw-browser/desktop-protocol/ipc-channels"
 import { createNativeVst3SessionLedger } from "./native-vst3-coordinator"
 import { createNativeVst3HostEventHandlers } from "./native-vst3-host-events"
 import { createNativeAudioHostSupervisor } from "./audio-host"
@@ -10,6 +10,7 @@ import type { DesktopAudioLifecycle } from "../../src/lib/desktop-audio-lifecycl
 /* oxlint-enable eslint/no-restricted-imports */
 import type { NativeHostMeterBatch, NativeScheduleProgress } from "@daw-browser/audio-engine/native-host-wire"
 import { nativeAudioHostScheduleProgressBytes } from "@daw-browser/desktop-protocol/native-audio-host"
+import { deviceTapBlockBytes } from "@daw-browser/audio-engine/portable-wasm-protocol"
 import { createNativeVstProjectBindings } from "./native-vst-project-bindings"
 import { nativeSessionRequestAllowed, type NativeSessionEvent } from "./ipc/native-session-access"
 import { createBenchmarkRecordingTelemetry } from "./benchmark-runtime"
@@ -41,6 +42,7 @@ export const createNativeAudioSession = (options: {
   let removeAudioHostRecordingStatusListener: (() => void) | undefined
   let removeAudioHostMeterBatchListener: (() => void) | undefined
   let removeAudioHostSpectrumListener: (() => void) | undefined
+  let removeAudioHostDeviceTapListener: (() => void) | undefined
   let removeAudioHostScheduleProgressListener: (() => void) | undefined
   let removeAudioHostWorkerNotificationListener: (() => void) | undefined
   const activeEditorProjectBindings = createNativeVstProjectBindings()
@@ -203,6 +205,10 @@ export const createNativeAudioSession = (options: {
       recordingBenchmark.recordTraffic("spectrum-frame", 48 + frame.data.byteLength)
       rendererSession.send(spectrumFrameChannel, frame)
     })
+    removeAudioHostDeviceTapListener = audioHostSupervisor?.onDeviceTapFrame((frame) => {
+      recordingBenchmark.recordTraffic("device-tap-frame", 32 + deviceTapBlockBytes)
+      rendererSession.send(deviceTapFrameChannel, frame)
+    })
     removeAudioHostScheduleProgressListener = audioHostSupervisor?.onScheduleProgress((progress: NativeScheduleProgress) => {
       recordingBenchmark.recordTraffic("schedule-progress", 16 + nativeAudioHostScheduleProgressBytes)
       rendererSession.send(scheduleProgressChannel, progress)
@@ -227,6 +233,7 @@ export const createNativeAudioSession = (options: {
     removeAudioHostRecordingStatusListener?.()
     removeAudioHostMeterBatchListener?.()
     removeAudioHostSpectrumListener?.()
+    removeAudioHostDeviceTapListener?.()
     removeAudioHostScheduleProgressListener?.()
     removeAudioHostWorkerNotificationListener?.()
   }

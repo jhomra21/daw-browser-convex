@@ -110,14 +110,52 @@ struct NativeSpectrumObserver {
   }
 };
 
+// The core fills a tap block only for the node the client selected and hands it to the observer through the render
+// descriptor; this copies it into a fixed queue for the drain thread and drops it when the queue is full.
+struct NativeDeviceTapObserver {
+  static constexpr std::uint32_t kReadyBit = 1U << 5U;
+  struct Event {
+    std::uint32_t graph_revision = 0;
+    std::uint32_t transport_epoch = 0;
+    daw_audio_device_tap_block block{};
+  };
+  daw::plugin_host::SpscQueue<Event, kMaximumDeviceTapQueueEntries> queue;
+  std::atomic<std::uint32_t>* bridge_pending = nullptr;
+  // Frames queued and not yet drained: the reader sends about thirty frames a second, not one per render block.
+  std::atomic<std::uint64_t> queued_frames{0};
+
+  void Observe(const daw::audio_core::NativeGraphNodeRender& render) noexcept {
+    if (render.device_tap == nullptr || !queue.HasSpace()) return;
+    if (!queue.TryPush({
+      .graph_revision = render.graph_revision,
+      .transport_epoch = render.transport_epoch,
+      .block = *render.device_tap,
+    })) return;
+    queued_frames.fetch_add(render.device_tap->frame_count, std::memory_order_release);
+    if (bridge_pending != nullptr) bridge_pending->fetch_or(kReadyBit, std::memory_order_release);
+  }
+  [[nodiscard]] bool Empty() const noexcept { return queue.Empty(); }
+  [[nodiscard]] bool Ready() const noexcept {
+    return queued_frames.load(std::memory_order_acquire) >= kMinimumDeviceTapFrames || (!Empty() && !queue.HasSpace());
+  }
+  bool Pop(Event& event) noexcept {
+    if (!queue.TryPop(event)) return false;
+    queued_frames.fetch_sub(event.block.frame_count, std::memory_order_release);
+    return true;
+  }
+  void Clear() noexcept { Event event{}; while (Pop(event)) {} }
+};
+
 struct NativeTelemetryObserver {
   NativeMeterObserver* meter = nullptr;
   NativeSpectrumObserver* spectrum = nullptr;
+  NativeDeviceTapObserver* device_tap = nullptr;
   static void Dispatch(const daw::audio_core::NativeGraphNodeRender& render) noexcept {
     auto* observer = static_cast<NativeTelemetryObserver*>(render.attachment);
     if (observer == nullptr) return;
     if (observer->meter != nullptr) observer->meter->Observe(render);
     if (observer->spectrum != nullptr) observer->spectrum->Observe(render);
+    if (observer->device_tap != nullptr) observer->device_tap->Observe(render);
   }
 };
 

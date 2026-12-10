@@ -16,15 +16,15 @@
   "path": "tools/certification/manifest-7a.json",
   "sha256": "efc72e432e6bf4716ac10f6971096347ca62ffbd219721544b5d03a6ab300376",
   "entries": {
-   "src/lib/desktop/native-playback-controller.ts": "0326005d9ca4e077f70be755019c434a22547fa00f641bdeed8d143d003a4e1c",
+   "src/lib/desktop/native-playback-controller.ts": "f20d6025d22127e1006b7f284e6ecc321467599e343a8cdee1c2afa3293d8bbd",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
-   "src/hooks/useTimelinePlayback.ts": "dd10623b0829307f43daff602cbdf75d33a1f493341b426aea8b637a9e8415f8",
+   "src/hooks/useTimelinePlayback.ts": "6455774b13f87343dcd0aa07f0b2e8c8df9e526166fca6371a4ca4f25631e9a8",
    "src/lib/desktop/native-playback-controller.test.ts": "f12d11ed436340fec5ff350852d832c7db7a135fb151d24ced2732edf12d53e1",
    "src/hooks/useTimelinePlayback.test.ts": "6f92085f20df93165d180f552fc6a14b252a5f465cd14c3890659684001b61a1",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-waiters.ts": "551caf24fefa2b5c697faff9c3b37053c095364366d68cc26c24254628d9fac3",
    "tools/acceptance/ae-08-processor-state-fuzz-host.ts": "1ae12466f83be196dbe58784688fa5983bd725ffbbc44a984920bb937a7573a8",
    "src/components/timeline/create-timeline-effect-commit.ts": "d484104548d68392c418cb02098eebbfc0880cb18e65d3cee92fd57a557beef9",
-   "src/components/Timeline.tsx": "baf89d37e006116e7d31f14b0dcd82e300ad4f7ee11ada8ae9be34c029b33845",
+   "src/components/Timeline.tsx": "2809e085de51ba6b29b11d5c33aef120fae807416670e8c25261701bea6b9224",
    "src/components/Timeline.test.ts": "696ee6ade05492ec5cec9eb6c1912466501c73199ae8049c331393d431d3aa1d",
    "src/lib/desktop/native-playback-lifecycle.browser.test.ts": "1a681f0b2f3e524133bb9921336906c9be4f6adc217ca54c15731d922ef7d9ff",
    "tools/acceptance/ae-08-processor-state-fuzz-hook-runner.ts": "b235c55943deae01731def5a9b36e02ea01d2d30b0b751ed59b1ba88ee9f7fe8",
@@ -40,9 +40,9 @@
    "src/components/timeline/create-persisted-effect-state.ts": "200343a8ef20a412aabdef8c0e8c057cb9e96b0b42db9487e337448de800628d",
    "src/components/timeline/create-effects-panel-state.ts": "450478c7f91e256dfd6b971eda67a6761ae18cac0a34bc6febb78db65a777b20",
    "src/components/timeline/create-effects-panel-controller.ts": "8f469ac0ca7d3656340b00a22e8cb556e6c8109a7237f5ad0126ed8bf1ed7538",
-   "src/lib/portable-browser-playback-controller.ts": "1545ceffcdec1f7da2261134eed894f3f4639e00d942a07a678c74173cb91df8",
+   "src/lib/portable-browser-playback-controller.ts": "46a681e3cb2a586bd77eb42bdf4c98ceeb1e3f95a43e89ecd4a921ea1ed5d2e0",
    "src/components/effects/Sampler.tsx": "f18ce858f36d99d261795a60e7e058a23cbd2f6cb8d47d0a14adb2c58d79bbff",
-   "src/components/effects/Granular.tsx": "26644cad7ff6745e285286c4f432f09bf7a6d98c409b20918d784232ec252c51",
+   "src/components/effects/Granular.tsx": "5107cf9628a1597cd88721e6577072bf566c53cf5beb38e7e6cdbb89e3aac347",
    "src/lib/when-number.ts": "3e57f1361e8651d60c0be138c61db9577c7179f689b0b47607770536e6eb44e5",
    "tools/acceptance/device-control-cost.browser-runtime.tsx": "a8a9861f9a3786ecb198fb33a0adb2aa620f398c0dda5d8833ed01abc8de0d7d",
    "tools/acceptance/device-control-cost.ts": "ab97ddaff19cee82638c77af7393e6a3ddc914ce4b636de730fee18b57257bd0",
@@ -51,20 +51,20 @@
    "src/components/timeline/create-persisted-effect-state.test.ts": "4015e82cc121cb819afb990b2078c06ca996e0732fcb9184592f324682c5eead",
    "src/components/timeline/create-effects-panel-audio-effects-state.test.ts": "0da64041beda5de695b159d1652f3359119aff52097923a45ebc744adc8e3708",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "a92b52d8ce28684a53e86e1877017109fb36b42b4ab474c33f3fec1eb6ceeac0",
-   "src/hooks/pointer-gesture-ownership.browser.test.ts": "ec8af679a697a0b80e572777101d1fc7c08c5c93799333a1803139ea1af3dc40",
-   "native/audio-core/src/audio_core.cpp": "59a1bef1740cefe9781d351e8e18cc8f0a780bd35c245a28659c3421d7385022",
-   "native/audio-core/include/daw/audio_core.h": "af245cc71df7e8edd13d9bbe040ed21cbd5a1de38d90b42bbed7788bda047532",
-   "native/audio-core/tests/audio_core_test.cpp": "ee103e55c31a10da84fa343a70de1d731feca9b829d9f9df78cde3409a887ea0",
-   "native/audio-host-macos/tests/audio_host_test.cpp": "cf77e0e7d7291a6098513d1bee110024df8f5ad57ba41856ea26fbbb3ffd8842",
+   "src/hooks/pointer-gesture-ownership.browser.test.ts": "caca0a9e32c89b06e058079d96a70aebd9bbb900aa1b474aca05477ce1b080ca",
+   "native/audio-core/src/audio_core.cpp": "7b4e1700496aff9a07a055bcb362c4100c90308f3d8d385d18e1aeb6504e8f9b",
+   "native/audio-core/include/daw/audio_core.h": "107a49bc51b442919045d772362097ea21308d5e7d8e4135efaa65ec46ebd9c9",
+   "native/audio-core/tests/audio_core_test.cpp": "678dc4f3033cafd4079e44ac31aadd831351d9dcc142381ae8b31a1557381737",
+   "native/audio-host-macos/tests/audio_host_test.cpp": "ffdd1f147038c74421a1da9f95da0a9571e3a845e6b4ff676d30a80241f52fab",
    "native/audio-host-macos/tests/realtime_callback_guard.test.ts": "de262d58142afc5e94bd95cd1ab06de3478465434cc92455b74a024ea69ea075",
-   "public/audio-core/daw-audio-core.wasm": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60",
-   "public/audio-core/daw-audio-core.manifest.json": "4112afcbd4b29d64c244d555bd56c8723a0baee84a1aceee4ce883a5e2fb24b5",
+   "public/audio-core/daw-audio-core.wasm": "956463011de8b32d34c319fed31ca910e46a9f520d6442267b8cff72067cca3b",
+   "public/audio-core/daw-audio-core.manifest.json": "92e4550b88d6ed6b7da94347e84664fdb571d256cd51080dc43979a4b55460df",
    "public/audio-worklets/daw-portable-graph-envelope-v3.js": "1d08c60952958db91a2dfc7fabec764da6bc42a85bf132a79fc7e932b76a55a5",
-   "public/audio-worklets/daw-portable-audio-core-host-v2.js": "e5c63b630e8a5deb39b683aee11e73f9fa49ea7b50d8c6194c25b06e9537e90f",
+   "public/audio-worklets/daw-portable-audio-core-host-v2.js": "53be82cbe4bd8455589d28bd3ba5eea3d9dffbb35ed39688b91300345b53394c",
    "public/audio-worklets/daw-portable-audio-core-processor-v2.js": "0c597b80b1c295c0ac739c613ae98ad3b5c6f92fcab99b3dbec088aefc4085b3",
-   "packages/audio-engine/src/portable-wasm-protocol.ts": "7e35fde35d12020628b1c4acfe4e1f73b6bc64a6177008b6bf5b38c1087be98e",
-   "packages/audio-engine/src/backends/wasm-audio-worklet-backend.ts": "b74e90e9294e1e7c1a101e78faed82c92a9c985ae56bdcf75e25f5bde89259ce",
-   "packages/audio-engine/src/native-host-wire.ts": "6ee37dd8ffdea9c9e90d6e86f5914bae6b35c7063ecc56df3b28d2c158e216d4",
+   "packages/audio-engine/src/portable-wasm-protocol.ts": "f365e907265eb150837b83e1a02d14d9d57d25e65d2792086f699764e1460639",
+   "packages/audio-engine/src/backends/wasm-audio-worklet-backend.ts": "8a44f51e4807b9f2397f4e1190fa9ab2783da2afa9cdd11fb79591633fb02750",
+   "packages/audio-engine/src/native-host-wire.ts": "72698f8874614e520b2cb416134076a86bdfb1e6555d16439117cf9e3b6367f9",
    "packages/audio-engine/src/native-host-wire.test.ts": "e0a0d098cd9b0fc4511371f7056ad3aa129beff2a6f2a3a076936f6a92926b74",
    "packages/audio-engine/src/portable-wasm-host.test.ts": "eac23a09c86e87342d998ec5001bde11c2c60edaf25b3d9ae2c4c145b568130c",
    "packages/audio-engine/src/portable-wasm-protocol.test.ts": "eb702a59033243ec72f818535e3f29d4a471d374bf5d2f4942ac9a5d59107c91",
@@ -126,16 +126,16 @@
  },
  "fuzzSources": {
   "controller": {
-   "src/lib/desktop/native-playback-controller.ts": "0326005d9ca4e077f70be755019c434a22547fa00f641bdeed8d143d003a4e1c",
+   "src/lib/desktop/native-playback-controller.ts": "f20d6025d22127e1006b7f284e6ecc321467599e343a8cdee1c2afa3293d8bbd",
    "src/lib/desktop/native-schedule-coordinator.ts": "6dc1a33a1662e5188510f09c8381dddf3a5d33e845fbedab81937165b076f7bf",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
    "src/lib/desktop/native-built-in-parameter-mapper.ts": "290b96c145acc9cd9c312268379531e571fb8e15ffbf7e73dab4732f456e0774",
    "src/lib/live-processor-control.ts": "1a8ca68e0f1a05afbd8e7567529d53ef24341e3e48ae60d111619ba6645be5d3",
    "src/components/timeline/create-processor-edit-registry.ts": "ff4af667e62f5d5943c73449ab6557efb228353f71b76213c3492409cc769866",
    "src/lib/live-playback-snapshot.ts": "fd4b083404d43a5e293adee6e545f6c8b6c5592bfcebe447cf189fb2121adf9b",
-   "packages/audio-engine/src/native-host-wire.ts": "6ee37dd8ffdea9c9e90d6e86f5914bae6b35c7063ecc56df3b28d2c158e216d4",
-   "apps/desktop/audio-host.ts": "f22a1dd09f8ad6e896f5697119f2ded7a33e262e660794b16811a5ca1b75f289",
-   "native/audio-host-macos/src/audio-host.cpp": "c68fed614f29a1cfbd2cb49dbfa97e91b9ed80d7ec5efdaafd8e9b615514d422",
+   "packages/audio-engine/src/native-host-wire.ts": "72698f8874614e520b2cb416134076a86bdfb1e6555d16439117cf9e3b6367f9",
+   "apps/desktop/audio-host.ts": "67d841911c6787618e7f40b6f856a7cce49a58585913d35fe508b601455df9c2",
+   "native/audio-host-macos/src/audio-host.cpp": "24d7c5dcde1ee256e48256ed7eb7e0d050c68b84ee2f86d36cb55fdd4d68c533",
    "tools/acceptance/ae-08-processor-state-fuzz-host.ts": "1ae12466f83be196dbe58784688fa5983bd725ffbbc44a984920bb937a7573a8",
    "tools/acceptance/ae-08-processor-state-fuzz-oracle.ts": "362213a30c75a16d71803593ce9c8da4923a413c19fd5526702c6f64d7013554",
    "tools/acceptance/ae-08-processor-state-fuzz.ts": "10d25c261019b7d108aec3aad9736fbc1acdc8f388994b41914c0b4522b2b0a6",
@@ -145,7 +145,7 @@
    "tools/acceptance/ae-08-processor-state-fuzz-edit.ts": "fc64facaeb3694c3ff38ddc810799d0611dff956daefb20bd8f0af74e96ec51a",
    "src/lib/desktop/native-publication-transaction.ts": "f5fb94a4b20df818500ba99bd61dca72254ecdc44fd5786ba4ec031e635637f6",
    "src/lib/desktop/native-schedule-publication.ts": "212f3b1a7cf680d58f77cfde650e8def2569c7cbc0b8f158a3c1c5910fa0941b",
-   "src/lib/desktop/native-observation.ts": "d23cb8e09e689c3f6b634ba890679538ad7c75574869fb855e68dbe023022d32",
+   "src/lib/desktop/native-observation.ts": "8cce394b5b73ae83bd5a141fa0ced08dbe32915d591451854da1876f14be710e",
    "src/lib/desktop/native-recording-session.ts": "26c5c2ae59c353d3e3a0d2c0d94a28c03911ee7985eefd5f9f0f4f87ea4c5786",
    "src/lib/desktop/native-live-midi.ts": "6ad6b174ee8405bb501500c91057f2445c11c4d7c2b9b119e5ca4ec2c050047e",
    "src/lib/desktop/native-state-patches.ts": "03b4b7e8d2f3431b1661b26703877dfb82291e9738b57e9fd1fd9b12a14bdce4",
@@ -156,9 +156,9 @@
    "src/lib/desktop/native-parameter-events.ts": "6446e1be2f6a318f5edd6307c12ebe5bbd1006d60aaff5d1e3257ab7e234d84b"
   },
   "hook": {
-   "src/hooks/useTimelinePlayback.ts": "dd10623b0829307f43daff602cbdf75d33a1f493341b426aea8b637a9e8415f8",
+   "src/hooks/useTimelinePlayback.ts": "6455774b13f87343dcd0aa07f0b2e8c8df9e526166fca6371a4ca4f25631e9a8",
    "src/components/timeline/create-effects-panel-audio-effects-state.ts": "a92b52d8ce28684a53e86e1877017109fb36b42b4ab474c33f3fec1eb6ceeac0",
-   "src/lib/desktop/native-playback-controller.ts": "0326005d9ca4e077f70be755019c434a22547fa00f641bdeed8d143d003a4e1c",
+   "src/lib/desktop/native-playback-controller.ts": "f20d6025d22127e1006b7f284e6ecc321467599e343a8cdee1c2afa3293d8bbd",
    "src/lib/local-effects.ts": "d32a600acb05169ac938cd0e8a4e5f33a3a5c67774258bfc9670273d730bc538",
    "src/lib/desktop/native-processor-state-owner.ts": "c871c24801d8b2a0456bfffb7d59036092770c79a75b4a4f4d43ff8000b31dea",
    "src/lib/desktop/native-built-in-parameter-mapper.ts": "290b96c145acc9cd9c312268379531e571fb8e15ffbf7e73dab4732f456e0774",
@@ -189,7 +189,7 @@
    "tools/acceptance/ae-08-processor-state-fuzz-witness.ts": "1b37db2bacb964ce8128caa2a5abd99f55356c4a85b069d244f4ce210be8ff6f",
    "src/lib/desktop/native-publication-transaction.ts": "f5fb94a4b20df818500ba99bd61dca72254ecdc44fd5786ba4ec031e635637f6",
    "src/lib/desktop/native-schedule-publication.ts": "212f3b1a7cf680d58f77cfde650e8def2569c7cbc0b8f158a3c1c5910fa0941b",
-   "src/lib/desktop/native-observation.ts": "d23cb8e09e689c3f6b634ba890679538ad7c75574869fb855e68dbe023022d32",
+   "src/lib/desktop/native-observation.ts": "8cce394b5b73ae83bd5a141fa0ced08dbe32915d591451854da1876f14be710e",
    "src/lib/desktop/native-recording-session.ts": "26c5c2ae59c353d3e3a0d2c0d94a28c03911ee7985eefd5f9f0f4f87ea4c5786",
    "src/lib/desktop/native-live-midi.ts": "6ad6b174ee8405bb501500c91057f2445c11c4d7c2b9b119e5ca4ec2c050047e",
    "src/lib/desktop/native-state-patches.ts": "03b4b7e8d2f3431b1661b26703877dfb82291e9738b57e9fd1fd9b12a14bdce4",
@@ -1228,7 +1228,7 @@
    "judge": {
     "kind": "ctest",
     "exit": 0,
-    "total": 208
+    "total": 227
    }
   },
   {
@@ -2441,12 +2441,12 @@
       "fail": 0
      },
      "packages/audio-engine/src/master-fx-runtime.test.ts": {
-      "pass": 60,
+      "pass": 58,
       "skip": 0,
       "fail": 0
      },
      "packages/audio-engine/src/live-mixer-runtime.test.ts": {
-      "pass": 72,
+      "pass": 70,
       "skip": 0,
       "fail": 0
      },
@@ -2601,7 +2601,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/effects/compressor-chain-state.test.ts": {
-      "pass": 3,
+      "pass": 2,
       "skip": 0,
       "fail": 0
      },
@@ -2631,7 +2631,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/effects/compressor-worklet.test.ts": {
-      "pass": 12,
+      "pass": 10,
       "skip": 0,
       "fail": 0
      },
@@ -2727,6 +2727,16 @@
      },
      "packages/audio-engine/src/native-stretch-preparation.test.ts": {
       "pass": 2,
+      "skip": 0,
+      "fail": 0
+     },
+     "packages/audio-engine/src/dsp-worklets-v1.test.ts": {
+      "pass": 7,
+      "skip": 0,
+      "fail": 0
+     },
+     "packages/audio-engine/src/device-tap.test.ts": {
+      "pass": 6,
       "skip": 0,
       "fail": 0
      }
@@ -2855,7 +2865,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 146,
+     "pass": 147,
      "skip": 3,
      "fail": 0
     },
@@ -2992,7 +3002,7 @@
     "kind": "tests",
     "exit": 0,
     "counts": {
-     "pass": 469,
+     "pass": 472,
      "skip": 1,
      "fail": 0
     },
@@ -3365,12 +3375,12 @@
       "fail": 0
      },
      "packages/audio-engine/src/master-fx-runtime.test.ts": {
-      "pass": 60,
+      "pass": 58,
       "skip": 0,
       "fail": 0
      },
      "packages/audio-engine/src/live-mixer-runtime.test.ts": {
-      "pass": 72,
+      "pass": 70,
       "skip": 0,
       "fail": 0
      },
@@ -3525,7 +3535,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/effects/compressor-chain-state.test.ts": {
-      "pass": 3,
+      "pass": 2,
       "skip": 0,
       "fail": 0
      },
@@ -3555,7 +3565,7 @@
       "fail": 0
      },
      "packages/audio-engine/src/effects/compressor-worklet.test.ts": {
-      "pass": 12,
+      "pass": 10,
       "skip": 0,
       "fail": 0
      },
@@ -3651,6 +3661,16 @@
      },
      "packages/audio-engine/src/native-stretch-preparation.test.ts": {
       "pass": 2,
+      "skip": 0,
+      "fail": 0
+     },
+     "packages/audio-engine/src/dsp-worklets-v1.test.ts": {
+      "pass": 7,
+      "skip": 0,
+      "fail": 0
+     },
+     "packages/audio-engine/src/device-tap.test.ts": {
+      "pass": 6,
       "skip": 0,
       "fail": 0
      }
@@ -3786,11 +3806,11 @@
    "judge": {
     "kind": "stdout",
     "exit": 0,
-    "value": "33a9a266db09302270c588c9755a2fdb958ca5640d3ca5a97b9acca9ade72e31",
+    "value": "26779f92dac20bb745f0d5c1bdb8002031225948a0d244778e1ad784546da16a",
     "files": {
-     "public/audio-core/daw-audio-core.wasm": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60",
-     "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm": "a38089e3fcc9efbd32a42b722fa2b4fa67c66644a8a32984cf2a62247ac29a60",
-     "public/audio-core/daw-audio-core.manifest.json": "4112afcbd4b29d64c244d555bd56c8723a0baee84a1aceee4ce883a5e2fb24b5"
+     "public/audio-core/daw-audio-core.wasm": "956463011de8b32d34c319fed31ca910e46a9f520d6442267b8cff72067cca3b",
+     "native/build/audio-core-wasm/audio-core/daw-audio-core-wasm.wasm": "956463011de8b32d34c319fed31ca910e46a9f520d6442267b8cff72067cca3b",
+     "public/audio-core/daw-audio-core.manifest.json": "92e4550b88d6ed6b7da94347e84664fdb571d256cd51080dc43979a4b55460df"
     }
    }
   },
@@ -4262,13 +4282,13 @@
  ],
  "traces": {
   "controller": {
-   "treeSha256": "8eb913e6156858898ca2800be6b1cb768977c52e937ecbe8ba42f443ee183d6c",
+   "treeSha256": "9f27cf901cebdb0469000da32e26e16c1d8259a1296f043f8e238442768aa9a3",
    "files": 701,
    "a": "trace-controller-a",
    "b": "trace-controller-b"
   },
   "hook": {
-   "treeSha256": "ae9514503eac7630abeae2c9d7572118f7f2fac0f1892b19558a0e022607097a",
+   "treeSha256": "bc561b89c8e704fee2a1654b75a07287b9726cfa73bdd03fad10e4b494c4da1e",
    "files": 4459,
    "a": "trace-hook-a",
    "b": "trace-hook-b"

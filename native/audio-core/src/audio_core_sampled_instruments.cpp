@@ -450,7 +450,9 @@ void render_granular_instrument_frame(
   for (uint32_t index = 0; index < voice_gain.size(); ++index) {
     GranularVoice &voice = instrument.granular_voices[index];
     if (!voice.active) continue;
-    voice.amp_level = envelope_step(voice.amp_level, &voice.amp_stage, &voice.amp_release_level, voice.released, envelope, instrument.granular.amp_sustain);
+    const EnvelopeFrames voice_envelope = voice.forced_release_ms > 0.0F
+      ? envelope_frames(state.amp_attack_ms, state.amp_decay_ms, voice.forced_release_ms, core.config.sample_rate_hz) : envelope;
+    voice.amp_level = envelope_step(voice.amp_level, &voice.amp_stage, &voice.amp_release_level, voice.released, voice_envelope, instrument.granular.amp_sustain);
     if (voice.released && voice.amp_level <= 0.0F) {
       end_granular_voice(instrument, index);
       continue;
@@ -531,7 +533,7 @@ bool apply_granular_instrument_event(
   InstrumentNodeState &instrument,
   const daw_audio_instrument_state_descriptor &descriptor,
   const daw_audio_instrument_event &event) {
-  const std::uint32_t type = portable_instrument_event_type(event.type);
+  const std::uint32_t type = portable_instrument_event_type(event);
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_PARAMETER) {
     return instrument_declares_target(descriptor, event.note)
       && set_instrument_parameter(instrument, descriptor.kind, event.note, event.value);
@@ -565,7 +567,7 @@ bool apply_sample_instrument_event(
   InstrumentNodeState &instrument,
   const daw_audio_instrument_state_descriptor &descriptor,
   const daw_audio_instrument_event &event) {
-  const std::uint32_t type = portable_instrument_event_type(event.type);
+  const std::uint32_t type = portable_instrument_event_type(event);
   if (type == DAW_AUDIO_INSTRUMENT_EVENT_NOTE_OFF) {
     for (SampleVoice &voice : instrument.sample_voices) {
       if (!voice.active || voice.note_id != event.note_id) continue;

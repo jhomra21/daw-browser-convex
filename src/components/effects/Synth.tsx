@@ -563,7 +563,7 @@ export default function Synth(props: SynthProps) {
   }
 
   return (
-    <EffectShell title="Synth" typeLabel="Instrument" onReset={props.onReset} disabled={props.disabled} class={cn('min-w-[59rem] max-w-[62rem]', props.class)}>
+    <EffectShell title="Synth" typeLabel="Instrument" voices onReset={props.onReset} disabled={props.disabled} class={cn('min-w-[59rem] max-w-[62rem]', props.class)}>
       <div class="flex min-h-0 flex-1 flex-col">
         <div class="grid min-h-0 grid-cols-3 divide-x divide-border">
           <OscillatorPanel index={0} params={props.params} defaults={defaults} onChange={props.onChange} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} />

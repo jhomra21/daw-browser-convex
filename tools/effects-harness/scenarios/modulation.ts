@@ -1,12 +1,12 @@
 // Acceptance tests for the rebuilt modulation effects (delay-modulation.md section 3, the part 2b brief): Chorus, Flanger, Ensemble,
 // Phaser, Tremolo and Auto Pan. Rows that need a voice-level tap the core does not expose are listed in notEncoded.
 /* oxlint-disable anti-slop/no-shape-in-symbol-names -- shape is a contract field name */
-import { fft, hann, logFrequencies, maxAbsDiff, maxStep, peakAbs, peakFrame, responseDb, rms } from '../dsp'
+import { fft, hann, logFrequencies, maxAbsDiff, maxStep, peakAbs, peakFrame, responseDb, rms, toneGainDb } from '../dsp'
 import { fx, type EffectSpec } from '../effects'
 import type { Family } from './index'
 import type { Harness, Scenario } from '../harness'
 import { throughZeroLatencyFrames } from '../../../packages/audio-engine/src/effects/timing'
-import { constant, gaussianNoise, impulse, linearToDb, noise, sine } from '../signals'
+import { constant, dbToLinear, gaussianNoise, impulse, linearToDb, noise, sine } from '../signals'
 import { parityLimit, parityScenario, robustnessScenarios } from './shared'
 
 const centred = (x: Float32Array) => {
@@ -113,6 +113,30 @@ const vintageVoicing: Scenario = {
       const corner = frequencies[response.findIndex((value) => value < reference - 3)]
       h.info(`vintage -3 dB corner of the wet path at ${delayMs} ms`, corner, 'Hz', `kernel: clock 1024 / (2 x delay) = ${(1024 / (2 * delayMs)).toFixed(1)} kHz, two-pole filters at 0.4 x clock`)
     }
+  },
+}
+
+// The vintage saturation evaluates its curve directly (Chorus has no Hi-Quality switch, and Ableton keeps antialiasing out of the plain
+// path), so a small signal's response is the four one-pole sections of the two BBD low-passes and nothing else: no ADAA half-sample droop.
+const vintageLinearResponse: Scenario = {
+  effect: 'chorus',
+  name: 'mod6-vintage-linear-response',
+  rates: [44100, 48000],
+  run: async (h) => {
+    const delayMs = 10
+    const cutoff = Math.min(0.4 * 1024 / (2 * delayMs * 0.001), 0.45 * h.rate)
+    const pole = 1 - Math.exp(-2 * Math.PI * cutoff / h.rate)
+    const worst = []
+
+    for (const frequency of [60, 200, 800, 1200, 3000, 8000, 15000]) {
+      const input = sine(2 * h.rate, frequency, h.rate, dbToLinear(-40))
+      const { output } = await h.render(fx.chorus({ mode: 'vintage', delayMs, depthMs: 0, feedback: 0, mix: 1, stereoPhase: 0 }), { input: [input] }, { parity: false })
+      const w = 2 * Math.PI * frequency / h.rate
+      const section = pole / Math.hypot(1 - (1 - pole) * Math.cos(w), (1 - pole) * Math.sin(w))
+      worst.push(Math.abs(toneGainDb(input, output[0], frequency, h.rate, h.rate, 2 * h.rate) - 4 * linearToDb(section)))
+    }
+
+    h.atMost('vintage wet path at -40 dBFS, largest response error against the four one-pole low-passes, 60 Hz to 15 kHz', Math.max(...worst), 0.5, 'dB', 'the saturation at the base rate with first-order ADAA drooped it a further 6.3 dB at 15 kHz')
   },
 }
 
@@ -409,7 +433,7 @@ const throughZero = fx.flanger({ mode: 'throughZero', delayMs: 2, depthMs: 1 })
 
 export const modulation: Family = {
   scenarios: [
-    delayStepClick, feedbackSpacing, throughZeroLatency, safeBass, vintageVoicing, ensembleSidebands, phaserFeedback, phaserResponse,
+    delayStepClick, feedbackSpacing, throughZeroLatency, safeBass, vintageVoicing, vintageLinearResponse, ensembleSidebands, phaserFeedback, phaserResponse,
     tremoloStereo, autopanLaw, tremoloSmoothing, tremoloWaveforms, automatedControl,
     parityScenario('chorus', states.chorus), parityScenario('chorus', fx.chorus({ mode: 'vintage', waveform: 'triangle' })),
     parityScenario('flanger', states.flanger), parityScenario('flanger', throughZero),

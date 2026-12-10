@@ -18,10 +18,10 @@ const TrackSidebarRowRouting: Component<TrackSidebarRowRoutingProps> = (
 ) => {
   return (
     <Show when={getTrackChannelRole(props.track) !== "group"}>
-      <div class="relative h-6 basis-full focus-within:outline focus-within:outline-2 focus-within:outline-offset-[-2px] focus-within:outline-primary">
+      <div class="relative mt-1.5 h-5 basis-full focus-within:outline focus-within:outline-2 focus-within:outline-offset-[-2px] focus-within:outline-primary">
         <div
           class={cn(
-            "flex h-6 w-full items-center justify-between border border-border bg-timeline-background px-2 text-xs text-foreground",
+            "flex h-5 w-full items-center justify-between border border-border bg-timeline-background px-2 text-xs text-foreground",
             !props.model.canWriteTrackRouting(props.track) &&
               "text-muted-foreground",
           )}
@@ -55,7 +55,7 @@ const TrackSidebarRowRouting: Component<TrackSidebarRowRoutingProps> = (
               event.currentTarget.value,
             )
           }
-          class="absolute inset-0 h-6 w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+          class="absolute inset-0 h-5 w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
           aria-label={`Track ${props.trackNumber()} output`}
           title={
             props.recordingLocked()

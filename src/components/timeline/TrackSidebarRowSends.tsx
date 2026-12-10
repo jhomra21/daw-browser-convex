@@ -23,7 +23,7 @@ const TrackSidebarRowSends: Component<TrackSidebarRowSendsProps> = (props) => {
 
   return (
     <Show when={getTrackChannelRole(props.track) === "track"}>
-      <div class="flex w-[110px] flex-wrap gap-1" data-mixer-section>
+      <div class="flex w-[160px] flex-wrap gap-x-1.5 gap-y-2" data-mixer-section>
         <TrackSendFields
           track={props.track}
           model={props.model}

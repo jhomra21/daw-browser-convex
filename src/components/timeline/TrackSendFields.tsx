@@ -49,6 +49,7 @@ const SendField: Component<SendFieldProps> = (props) => {
   return (
     <ParameterGestureProvider owner={gesture.owner}>
       <ValueField
+        class="w-[56px]"
         prefix={props.letter}
         value={mixerVolumeToSliderPosition(props.amount)}
         min={0}

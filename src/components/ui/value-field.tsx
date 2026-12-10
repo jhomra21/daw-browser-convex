@@ -22,6 +22,7 @@ type ValueFieldProps = {
   automationRange?: { min: number; max: number }
   onAutomationSelect?: () => void
   onValueChange: (value: number) => void
+  class: string
 }
 
 // The field covers its range in 120 px of drag, horizontal or vertical (up is more), where a knob takes 240 px.
@@ -77,7 +78,8 @@ export default function ValueField(props: ValueFieldProps) {
       data-midi-map-assignable={mapAssignable() ? '' : undefined}
       data-midi-map-selected={mapAssignable() && mapMode.anchor() === field ? '' : undefined}
       class={cn(
-        'relative flex h-5 w-[53px] shrink-0 select-none items-center overflow-hidden border-[0.5px] border-border bg-timeline-background text-xs tabular-nums leading-none text-foreground touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+        'relative flex h-5 shrink-0 select-none items-center overflow-hidden border-[0.5px] border-border bg-timeline-background text-xs tabular-nums leading-none text-foreground touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+        props.class,
         props.prefix ? 'justify-between px-1' : 'justify-center',
         props.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         mapAssignable() && 'ring-1 ring-cyan-400/70 data-[midi-map-selected]:ring-2 data-[midi-map-selected]:ring-cyan-300',

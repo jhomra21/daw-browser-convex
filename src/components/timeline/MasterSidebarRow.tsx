@@ -212,14 +212,14 @@ const MasterSidebarRow: Component<MasterSidebarRowProps> = (props) => {
             <span class="truncate">Master</span>
           </button>
           <Show when={props.mixer && !master().collapsed}>
-            <div class="flex h-6 basis-full items-center border border-border bg-timeline-background px-2 text-xs text-foreground">
+            <div class="mt-1.5 flex h-5 basis-full items-center border border-border bg-timeline-background px-2 text-xs text-foreground">
               Master Out
             </div>
           </Show>
         </div>
-        <div class="flex shrink-0 flex-col gap-1 py-1 pl-1">
-          <div class="flex h-6 w-[110px] shrink-0 items-center justify-between">
-            <div class="relative flex h-5 w-[53px] items-center">
+        <div class="flex shrink-0 flex-col gap-2 py-1.5 pl-1">
+          <div class="flex h-5 w-[160px] shrink-0 items-center justify-between">
+            <div class="relative flex h-5 w-[76px] items-center">
               <Show when={props.mixer && master().ready}>
                 <Show when={volumeAutomated()}>
                   <span class="track-automation-indicator absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" />

@@ -500,8 +500,8 @@ const TrackSidebarRow: Component<TrackSidebarRowProps> = (props) => {
           </Show>
         </div>
 
-        <div class="flex shrink-0 flex-col gap-1 py-1 pl-1">
-          <div class="flex h-6 shrink-0 items-center gap-1">
+        <div class="flex shrink-0 flex-col gap-2 py-1.5 pl-1">
+          <div class="flex h-5 shrink-0 gap-2">
             <TrackSidebarRowToggles
               track={track}
               model={model}

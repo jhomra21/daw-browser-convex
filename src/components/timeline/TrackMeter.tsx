@@ -12,7 +12,7 @@ type TrackMeterProps = {
 
 // Ableton's stereo meter at the right edge of a header: it spans the row's full height, with the clip LED on top.
 const TrackMeter: Component<TrackMeterProps> = (props) => (
-  <div class="track-meter-strip relative my-1 ml-1 mr-1.5 shrink-0 self-stretch">
+  <div class="track-meter-strip relative my-1.5 ml-2 mr-1.5 shrink-0 self-stretch">
     <ClipIndicator label={props.label} lit={props.lit} onReset={props.onReset} />
     <div class="absolute inset-x-0 bottom-0 top-1.5 flex items-end justify-center gap-1" aria-hidden="true">
       <div class="relative h-full w-1 overflow-hidden bg-black/75">

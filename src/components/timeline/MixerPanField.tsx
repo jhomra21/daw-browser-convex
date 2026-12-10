@@ -58,6 +58,7 @@ const MixerPanField: Component<MixerPanFieldProps> = (props) => {
         step={PAN_STEP}
         resetValue={0}
         parseValue={parsePanValue}
+        class="w-[76px]"
         disabled={props.disabled}
         automated={props.automated}
         automationRange={props.automationRange}

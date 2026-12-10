@@ -20,8 +20,8 @@ const TrackSidebarRowMixer: Component<TrackSidebarRowMixerProps> = (props) => {
     props.lockedByOther ? "Track locked by another user" : label;
 
   return (
-    <div class="flex h-5 gap-1" data-mixer-section>
-      <div class="relative flex h-5 w-[53px] items-center">
+    <div class="flex h-5 gap-2" data-mixer-section>
+      <div class="relative flex h-5 w-[76px] items-center">
         <Show when={automationMeta()?.volumeEnvelope}>
           <span class="track-automation-indicator absolute right-0 top-0 z-10 h-2 w-2 rounded-full bg-red-500" />
         </Show>

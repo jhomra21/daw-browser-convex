@@ -12,7 +12,7 @@ type TrackSidebarRowTogglesProps = {
   recordDisabled: boolean;
 };
 
-// Ableton's activator (the track number), Solo and Arm, three equal buttons in the columns every header shares.
+// Ableton's activator (the track number box, twice as wide as the others), Solo and Arm, in the columns every header shares.
 const TrackSidebarRowToggles: Component<TrackSidebarRowTogglesProps> = (props) => {
   const sidebar = () => props.model.sidebar();
   const muted = () => !!props.track.muted;
@@ -23,7 +23,7 @@ const TrackSidebarRowToggles: Component<TrackSidebarRowTogglesProps> = (props) =
     <>
       <button
         class={cn(
-          "h-5 w-[34px] border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+          "h-5 w-[76px] border-[0.5px] p-0 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
           props.lockedByOther
             ? "cursor-not-allowed border-border bg-timeline-surface-muted text-muted-foreground"
             : muted()

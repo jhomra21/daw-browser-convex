@@ -119,7 +119,7 @@ test("verifies runner-owned Electron listener and browser capability", () => {
     targetId: "t1",
     url: "daw://app/",
   })
-  expect(electronRendererTarget("→ [t1] Browser DAW - daw://app/?dashboard=general")).toEqual({
+  expect(electronRendererTarget("→ [t1] Crossplat DAW - daw://app/?dashboard=general")).toEqual({
     targetId: "t1",
     url: "daw://app/?dashboard=general",
   })

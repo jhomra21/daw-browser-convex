@@ -47,7 +47,7 @@ test("makes a lossless ULFO DMG plus the zip that update.electronjs.org needs", 
     expect.objectContaining({ name: "@electron-forge/maker-dmg", platforms: ["darwin"], config: { format: "ULFO" } }),
     expect.objectContaining({ name: "@electron-forge/maker-zip", platforms: expect.arrayContaining(["darwin"]) }),
   ]))
-  expect(macDmgFileName).toBe("Browser-DAW-arm64.dmg")
+  expect(macDmgFileName).toBe("Crossplat-DAW-arm64.dmg")
 })
 
 test("publishes a draft, non-prerelease v<version> release to the public repository", () => {

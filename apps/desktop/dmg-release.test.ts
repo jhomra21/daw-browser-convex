@@ -9,7 +9,7 @@ const withDmg = async (body: (dmgPath: string, directory: string) => Promise<voi
   const directory = await mkdtemp(path.join(tmpdir(), "daw-dmg-"))
 
   try {
-    const dmgPath = path.join(directory, "Browser DAW-0.1.0-arm64.dmg")
+    const dmgPath = path.join(directory, "Crossplat DAW-0.1.0-arm64.dmg")
     await writeFile(dmgPath, "dmg")
     await body(dmgPath, directory)
   } finally {

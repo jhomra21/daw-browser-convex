@@ -64,6 +64,13 @@ export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
     options.onDraftChange?.(value)
   }
 
+  const commitDraft = () => {
+    const value = options.parse(draft() ?? '')
+
+    if (value !== null) options.onCommit(value)
+    updateDraft(null)
+  }
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (options.disabled?.() || event.metaKey || event.ctrlKey || event.altKey) return false
 
@@ -89,10 +96,7 @@ export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
 
     if (event.key === 'Enter') {
       event.preventDefault()
-      const value = options.parse(draft() ?? '')
-
-      if (value !== null) options.onCommit(value)
-      updateDraft(null)
+      commitDraft()
 
       return true
     }
@@ -109,7 +113,10 @@ export function useTypedValueDraft(options: UseTypedValueDraftOptions) {
 
   return {
     draft,
-    onBlur: () => updateDraft(null),
+    // Leaving the control by Tab or a click commits what was typed, as Ableton does; Escape is the way to discard.
+    onBlur: () => {
+      if (draft() !== null) commitDraft()
+    },
     onKeyDown,
   }
 }

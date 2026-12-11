@@ -102,11 +102,83 @@ const sourceSpanFor = (data: WaveformSourceData) => (
   data.kind === 'samples' ? 1 : data.framesPerInterval
 )
 
+// Below this anchor spacing several peak intervals share a pixel, so the raw per-interval outline is spiky.
+const SMOOTHING_MAX_ANCHOR_SPACING_PX = 2
+const SMOOTHING_PASSES = 2
+// Smoothing may lower a peak by at most this much of full scale, so transients keep their height.
+const SMOOTHING_MAX_PEAK_DROP = 0.06
+
+const blurEdge = (edge: Float64Array) => {
+  let previous = edge[0] ?? 0
+
+  for (let index = 1; index < edge.length - 1; index += 1) {
+    const current = edge[index] ?? 0
+    edge[index] = (previous + 2 * current + (edge[index + 1] ?? current)) / 4
+    previous = current
+  }
+}
+
+// Collapses anchors to one peak-preserving pair per pixel column, then rounds the outline with a 1-2-1 blur.
+// The blur never takes an edge below its raw peak minus SMOOTHING_MAX_PEAK_DROP.
+const smoothDenseAnchors = (
+  anchors: CanonicalWaveformAnchor[],
+  pxPerFrame: number,
+): CanonicalWaveformAnchor[] => {
+  const first = anchors[0]
+  const last = anchors[anchors.length - 1]
+
+  if (!first || !last || anchors.length < 3) return anchors
+  const spacingPx = ((last.sourceFrame - first.sourceFrame) / (anchors.length - 1)) * pxPerFrame
+
+  if (!(spacingPx < SMOOTHING_MAX_ANCHOR_SPACING_PX)) return anchors
+  const columnCount = Math.floor((last.sourceFrame - first.sourceFrame) * pxPerFrame) + 1
+  const frames = new Float64Array(columnCount)
+  const counts = new Uint32Array(columnCount)
+  const maxima = new Float64Array(columnCount).fill(-Infinity)
+  const minima = new Float64Array(columnCount).fill(Infinity)
+
+  for (const anchor of anchors) {
+    const column = Math.min(columnCount - 1, Math.floor((anchor.sourceFrame - first.sourceFrame) * pxPerFrame))
+    frames[column] = (frames[column] ?? 0) + anchor.sourceFrame
+    counts[column] = (counts[column] ?? 0) + 1
+    maxima[column] = Math.max(maxima[column] ?? -Infinity, anchor.max)
+    minima[column] = Math.min(minima[column] ?? Infinity, anchor.min)
+  }
+
+  const columns: number[] = []
+
+  for (let column = 0; column < columnCount; column += 1) {
+    if ((counts[column] ?? 0) > 0) columns.push(column)
+  }
+
+  const rawUpper = Float64Array.from(columns, (column) => maxima[column] ?? 0)
+  const rawLower = Float64Array.from(columns, (column) => minima[column] ?? 0)
+  const upper = Float64Array.from(rawUpper)
+  const lower = Float64Array.from(rawLower)
+
+  for (let pass = 0; pass < SMOOTHING_PASSES; pass += 1) {
+    blurEdge(upper)
+    blurEdge(lower)
+  }
+
+  return columns.map((column, index) => ({
+    sourceFrame: index === 0
+      ? first.sourceFrame
+      : index === columns.length - 1
+        ? last.sourceFrame
+        : (frames[column] ?? 0) / (counts[column] ?? 1),
+    max: Math.max(upper[index] ?? 0, (rawUpper[index] ?? 0) - SMOOTHING_MAX_PEAK_DROP),
+    min: Math.min(lower[index] ?? 0, (rawLower[index] ?? 0) + SMOOTHING_MAX_PEAK_DROP),
+    exact: false,
+  }))
+}
+
 const normalizeWaveformChannel = (
   data: WaveformSourceData,
   channel: number,
   sourceStartFrame: number,
   sourceEndFrame: number,
+  pxPerFrame: number,
 ): CanonicalWaveformAnchor[] => {
   const valueCount = data.kind === 'samples'
     ? data.channels[0]?.length ?? 0
@@ -159,7 +231,7 @@ const normalizeWaveformChannel = (
   // Aggregate intervals use their clipped center as the stable source anchor.
   // Boundary anchors preserve clip edges without introducing interval-width
   // geometry into the painter.
-  return [
+  const anchors = [
     ...(first.sourceFrame > sourceStartFrame
       ? [{ ...first, sourceFrame: sourceStartFrame, exact: false }]
       : []),
@@ -168,6 +240,9 @@ const normalizeWaveformChannel = (
       ? [{ ...last, sourceFrame: sourceEndFrame, exact: false }]
       : []),
   ]
+
+  // Sample-level data is exact and stays untouched.
+  return data.kind === 'samples' ? anchors : smoothDenseAnchors(anchors, pxPerFrame)
 }
 
 export function drawWaveformSignal(
@@ -218,6 +293,7 @@ export function drawWaveformSignal(
       channel,
       segment.sourceStartFrame,
       segment.sourceEndFrame,
+      width / sourceSpan,
     )
 
     const upper: Array<readonly [number, number]> = []

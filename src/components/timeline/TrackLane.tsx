@@ -1,6 +1,7 @@
 import { createMemo, createSignal, type Accessor, type Component, For, Show } from 'solid-js'
 import type { TimeSignature, Track } from '@daw-browser/timeline-core/types'
 import { useAppPreferences } from '~/context/app-preferences'
+import { selectTimelineGridIntervals } from '~/lib/timeline-view'
 import { clipAppearance } from '~/lib/clip-appearance'
 import { resolveClipColor } from '~/lib/clip-color'
 import { clipRangeOverlap, type TimelineRangeSelection } from '~/lib/timeline-range-selection'
@@ -99,6 +100,10 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
 
     return items
   }
+
+  const gridIntervals = createMemo(() => props.gridEnabled
+    ? selectTimelineGridIntervals(props.pixelsPerSecond, props.bpm, props.gridDenominator, true, props.timeSignature)
+    : undefined)
 
   const rangeForLane = createMemo(() => {
     const range = props.rangeSelection
@@ -242,6 +247,7 @@ const TrackLane: Component<TrackLaneProps> = (props) => {
               bpm={props.bpm}
               timeSignature={props.timeSignature}
               pixelsPerSecond={props.pixelsPerSecond}
+              gridIntervals={gridIntervals()}
               visibleRange={props.visibleRange}
               timeToX={props.timeToX}
               viewportRedrawVersion={props.viewportRedrawVersion}

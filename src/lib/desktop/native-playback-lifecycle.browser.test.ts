@@ -36,7 +36,7 @@ const fixtureHtml = async () => {
 
   const result = await build({
     root, configFile: false, logLevel: 'silent',
-    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_DESKTOP': '"true"', 'import.meta.env.VITE_CONVEX_URL': '"https://fixture.convex.cloud"' },
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_DESKTOP': '"true"', 'import.meta.env.VITE_CONVEX_URL': '"https://fixture.convex.cloud"', 'import.meta.env.VITE_API_BASE_URL': '""' },
     plugins: [solidPlugin(), tailwindcss(), {
       name: 'isolated-lifecycle-repository-observer',
       enforce: 'pre',

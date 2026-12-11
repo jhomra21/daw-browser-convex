@@ -342,3 +342,36 @@ test("default sample media CORS preflight only permits trusted Electron origins"
   expect(rejected.status).toBe(403);
   expect(rejected.headers.get("Access-Control-Allow-Origin")).toBeNull();
 });
+
+// mediabunny's UrlSource re-requests `bytes=<offset>-` mid-stream; a body that restarts at byte 0 decodes as garbage PCM.
+test("default sample media honours byte ranges", async () => {
+  const bytes = Uint8Array.from({ length: 16 }, (_, index) => index);
+
+  const bucket = {
+    get: async (_key: string, options?: { range?: Headers }) => {
+      const match = /^bytes=(\d+)-(\d+)?$/.exec(options?.range?.get("range") ?? "");
+      const offset = match ? Number(match[1]) : 0;
+      const end = match?.[2] === undefined ? bytes.length : Number(match[2]) + 1;
+
+      return {
+        body: new Blob([bytes.slice(offset, end)]).stream(),
+        size: bytes.length,
+        httpMetadata: { contentType: "audio/wav" },
+        range: match ? { offset, length: end - offset } : undefined,
+      };
+    },
+  };
+
+  const application = new Hono<ApiBindings>();
+  registerPublicSampleRoutes(application);
+
+  const response = await application.request(
+    new Request("https://control.example/api/default-sample?key=default%2Fkick.wav", { headers: { Range: "bytes=4-7" } }),
+    undefined,
+    { daw_audio_samples: bucket },
+  );
+
+  expect(response.status).toBe(206);
+  expect(response.headers.get("Content-Range")).toBe("bytes 4-7/16");
+  expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([4, 5, 6, 7]);
+});

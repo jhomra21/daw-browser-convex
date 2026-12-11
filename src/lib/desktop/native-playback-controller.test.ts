@@ -13848,6 +13848,40 @@ test("native meter entries clip on the block's absolute sample peak, not on RMS"
   unsubscribeMaster()
 })
 
+test("a late native meter listener hears the latest levels without the clip flag, and a new clipped block still reports it", async () => {
+  const fixture = createBridge()
+
+  const controller = createObservedController({
+    bridge: fixture.bridge,
+    compileSnapshot: async () => compileLivePlaybackSnapshot(input()),
+  })
+
+  const first = controller.subscribeTrackMeters(() => undefined)
+  await expect(controller.start(input().transport)).resolves.toBe("started")
+
+  const emit = (sequence: bigint) => fixture.emitMeterBatch({
+    graphRevision: 1, transportEpoch: 1, sequence, entries: [
+      { nodeId: nativeGraphNodeId("track"), leftRms: 0.5, rightRms: 0.5, leftPeak: 1.2, rightPeak: 0.2 },
+      { nodeId: nativeMasterNodeId, leftRms: 0.5, rightRms: 0.5, leftPeak: 1.2, rightPeak: 0.2 },
+    ],
+  })
+
+  emit(1n)
+  const trackBatches: Array<ReadonlyMap<string, { left: number; right: number; clipped?: boolean }>> = []
+  const masterBatches: Array<{ left: number; right: number; clipped?: boolean }> = []
+  const second = controller.subscribeTrackMeters((levels) => trackBatches.push(levels))
+  const third = controller.subscribeMasterMeter((levels) => masterBatches.push(levels))
+  expect(trackBatches[0]).toEqual(new Map([["track", { left: 0.5, right: 0.5, clipped: false }]]))
+  expect(masterBatches[0]).toEqual({ left: 0.5, right: 0.5, clipped: false })
+  emit(2n)
+  expect(trackBatches.at(-1)?.get("track")?.clipped).toBe(true)
+  expect(masterBatches.at(-1)?.clipped).toBe(true)
+  await controller.dispose()
+  first()
+  second()
+  third()
+})
+
 test("staged observation maps promote only on Published proof without resetting retained meters or spectrum", async () => {
   const fixture = createBridge()
 

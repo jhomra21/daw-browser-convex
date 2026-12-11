@@ -127,3 +127,20 @@ test('a new listener hears the latest levels at once, and a new session starts f
   meters.subscribeMaster((levels) => fresh.push(levels))
   expect(fresh[0]?.left).toBe(0)
 })
+
+test('a clip is an event: a late listener hears the replayed level without the clip flag, and the next clipped frame still reports it', () => {
+  const { meters } = setup()
+  const { session, push } = fakeSession()
+  meters.subscribeTracks(() => undefined)
+  meters.attach(session)
+  push(entry('a', 0.5, 0.5, true), entry('$master', 0.6, 0.6, true))
+  const tracks: Array<ReadonlyMap<string, TrackStereoLevels>> = []
+  const masters: TrackStereoLevels[] = []
+  meters.subscribeTracks((levels) => tracks.push(levels))
+  meters.subscribeMaster((levels) => masters.push(levels))
+  expect(tracks[0]?.get('a')).toEqual({ left: 0.5, right: 0.5, clipped: false })
+  expect(masters[0]).toEqual({ left: 0.6, right: 0.6, clipped: false })
+  push(entry('a', 0.5, 0.5, true), entry('$master', 0.6, 0.6, true))
+  expect(tracks.at(-1)?.get('a')?.clipped).toBe(true)
+  expect(masters.at(-1)?.clipped).toBe(true)
+})

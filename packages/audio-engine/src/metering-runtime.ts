@@ -379,7 +379,8 @@ export function createMeteringRuntime(options: {
       releases.add(release)
       levelListenerReleases.set(listener, releases)
 
-      if (workletLevels.size > 0) listener(new Map(workletLevels))
+      // A clip is an event, not a state: a listener that joins late must not re-latch a light the user already reset.
+      if (workletLevels.size > 0) listener(new Map([...workletLevels].map(([id, entry]) => [id, { ...entry, clipped: false }])))
       updateWorkletSubscriptionState()
       let released = false
 
@@ -403,7 +404,7 @@ export function createMeteringRuntime(options: {
       const releases = masterListenerReleases.get(listener) ?? new Set<() => void>()
       releases.add(release)
       masterListenerReleases.set(listener, releases)
-      listener(masterLevels ?? zeroTrackStereoLevels)
+      listener(masterLevels ? { ...masterLevels, clipped: false } : zeroTrackStereoLevels)
       updateWorkletSubscriptionState()
       let released = false
 

@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'bun:test'
 import { canonicalRecoveryPayloadV1, hashRecoveryPayloadSyncV1 } from '@daw-browser/control'
-import type { JsonValue } from '@daw-browser/shared'
-import { createLocalProject, createLocalProjectEntityRow, openLocalProjectDb } from '~/lib/local-project-db'
+import { createDefaultGranularParams, type JsonValue } from '@daw-browser/shared'
+import { closeLocalProjectDb, createLocalProject, createLocalProjectEntityRow, openLocalProjectDb } from '~/lib/local-project-db'
 import { registerPendingLocalProjectWriteFlusher } from '~/lib/local-project-pending-writes'
 import { createLocalControlService, LocalControlServiceError } from './local-control-service'
 import { createRecordingTargetLock, RECORDING_TARGET_LOCKED_REASON } from '~/lib/track-recording-target'
@@ -65,6 +65,52 @@ test('provides canonical local snapshot, preview, commit, and history with idemp
   expect(entry.actorSubject).toBe(actor.subject)
   expect(history.entries).toHaveLength(1)
   expect((await service.recoveries({ projectId: project.id, limit: 10 })).entries).toEqual([])
+})
+
+const putGranularInstrument = async (projectId: string, trackId: string, zone: { [key: string]: JsonValue }) => {
+  const db = await openLocalProjectDb(projectId)
+
+  await db.put('entities', createLocalProjectEntityRow('effect', `${trackId}:instrument`, {
+    id: `${trackId}:instrument`, targetId: trackId, effect: 'instrument', index: 0, paramsVersion: 3, updatedAt: 1,
+    params: { kind: 'granular', instanceId: 'instrument:granular', params: { ...createDefaultGranularParams(), zone } },
+  }, 1))
+}
+
+const granularZone = (sample: { [key: string]: JsonValue }) => ({
+  id: 'zone', keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127, rootNote: 60, tuneCents: 0, gain: 1, pan: 0,
+  roundRobinGroup: 0, roundRobinIndex: 0, playbackMode: 'one-shot', startSec: 0, endSec: 2, crossfadeSec: 0, chokeGroup: 0,
+  envelopeMode: 'trigger', sample,
+})
+
+const granularSample = { assetKey: 'asset:default:a.wav', url: '/a.wav', name: 'a.wav', sourceKind: 'url', source: { durationSec: 2, sampleRate: 48_000, channelCount: 2 } }
+
+test('a granular zone whose sample kept the drag payload keys is repaired on open, so saves still commit', async () => {
+  const project = await createLocalProject(`Granular drag keys ${crypto.randomUUID()}`)
+  const track = await createLocalTimelineRepository(project.id).createTrack({ id: 'granular-track', kind: 'instrument' })
+  await putGranularInstrument(project.id, track.id, granularZone({ ...granularSample, duration: 2, mimeType: 'audio/wav' }))
+  await closeLocalProjectDb(project.id)
+
+  const service = createLocalControlService({ actor })
+  const snapshot = await service.snapshot({ projectId: project.id })
+
+  const result = await service.commit({
+    version: 'v1', projectId: project.id, idempotencyKey: 'rename-after-repair',
+    expectedRevision: snapshot.project.revision,
+    actions: [{ kind: 'project.rename', name: 'Still saves' }],
+  })
+
+  expect(result.applied).toBe(true)
+})
+
+test('an unexpected failure names its cause instead of a generic message', async () => {
+  const project = await createLocalProject(`Failure cause ${crypto.randomUUID()}`)
+  const track = await createLocalTimelineRepository(project.id).createTrack({ id: 'granular-track', kind: 'instrument' })
+  await putGranularInstrument(project.id, track.id, { ...granularZone(granularSample), unknownKey: 1 })
+
+  const failure = await createLocalControlService({ actor }).snapshot({ projectId: project.id }).catch((error: Error) => error)
+
+  expect(failure).toBeInstanceOf(LocalControlServiceError)
+  expect(failure instanceof Error && failure.message).toContain('unknownKey')
 })
 
 test('projects historical finite MIDI values through the local V1 snapshot', async () => {

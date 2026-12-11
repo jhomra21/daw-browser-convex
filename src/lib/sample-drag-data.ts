@@ -1,4 +1,4 @@
-import { isJsonNumber, isJsonObject, isJsonString, sanitizeAudioSourceKind, type AudioSourceKind, type JsonValue } from '@daw-browser/shared'
+import { isJsonNumber, isJsonObject, isJsonString, sanitizeAudioSourceKind, type AudioSourceKind, type DrumRackSampleAssignment, type JsonValue } from '@daw-browser/shared'
 import type { AudioSourceMetadata } from './audio-source'
 
 export const SAMPLE_DRAG_DATA_TYPE = 'application/x-mediabunny-sample'
@@ -17,6 +17,15 @@ export type SampleDragData = SampleDragReference & {
   duration: number
   source: AudioSourceMetadata
 }
+
+// The fields a device stores for a sample: the drag payload also carries a duration and a MIME type, which stored params refuse.
+export const toDeviceSample = (sample: SampleDragData): DrumRackSampleAssignment => ({
+  assetKey: sample.assetKey,
+  url: sample.url,
+  name: sample.name,
+  sourceKind: sample.sourceKind,
+  source: sample.source,
+})
 
 export function serializeSampleDragData(sample: SampleDragReference): string {
   return JSON.stringify({

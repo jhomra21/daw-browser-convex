@@ -188,3 +188,15 @@ test('a frozen track refuses to delete a device or its instrument with the freez
 
   expect(await world.stateOf()).toEqual(before)
 })
+
+test('deleting devices from several places at once removes each once and every request settles', async () => {
+  const world = await seed()
+  const gate: DeviceRef = { kind: 'effect', effectKind: 'gate', instanceId: world.gate.instanceId }
+  const compressor: DeviceRef = { kind: 'effect', effectKind: 'compressor', instanceId: world.compressor.instanceId }
+
+  const results = await Promise.allSettled([gate, gate, compressor, compressor, gate, compressor].map((device) => removeDevice(world.control, world.project.id, { trackId: world.keys.id, device })))
+
+  expect(results.map((result) => result.status)).toEqual(Array(6).fill('fulfilled'))
+  expect(results.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : [])).toHaveLength(2)
+  expect((await world.stateOf()).chain.map((processor) => processor.processor.kind)).toEqual(['utility'])
+})

@@ -20,6 +20,7 @@ import { createEffectsPanelController, type EffectsPanelAudioEffects, type Effec
 import { createEffectCardReorderDrag, type EffectCardReorderPreview } from "~/components/timeline/create-effect-card-reorder-drag";
 import TimelineContextMenu, { type TimelineContextMenuItem } from "~/components/timeline/context-menu/timeline-context-menu";
 import { EffectsPanelDeviceBoundary } from "~/components/timeline/EffectsPanelDeviceBoundary";
+import { EffectsPanelInstrumentFrame } from "~/components/timeline/EffectsPanelInstrumentFrame";
 import { CONTEXT_MENU_AUDIO_EFFECT_CATALOG, CONTEXT_MENU_INSTRUMENT_CATALOG, CONTEXT_MENU_MIDI_EFFECT_CATALOG } from "~/lib/device-catalog";
 import { isEditableKeyboardTarget } from "~/lib/keyboard-event-target";
 import { createSynthAutomationState, overlaySynthAutomationValues } from "~/components/timeline/synth-automation";
@@ -270,13 +271,23 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
       || event.defaultPrevented
       || isEditableKeyboardTarget(event.target)
     ) return;
-    const effect = selectedEffect();
 
-    if (!effect || !props.canWrite) return;
+    // A device that holds focus itself is the one to delete. A knob or button inside it keeps its keys, so a pointer selection stands in there.
+    const focused = event.target instanceof Element && !isDeviceInteractiveTarget(event.target)
+      ? event.target.closest<HTMLElement>("[data-effect-id], [data-external-effect-id]")
+      : null;
+
+    const externalId = focused?.dataset.externalEffectId;
+    const focusedId = focused?.dataset.effectId;
+    const effect = focusedId ? props.audioEffects.orderedEffects().find((entry) => entry.id === focusedId) : selectedEffect();
+
+    if ((!effect && !externalId) || !props.canWrite) return;
     event.preventDefault();
     event.stopPropagation();
     setSelection();
-    void settleReportedAction(props.audioEffects.removeByInstanceFromTarget(props.targetId, effect));
+
+    if (externalId) props.onRemoveExternalProcessor(externalId);
+    else if (effect) void settleReportedAction(props.audioEffects.removeByInstanceFromTarget(props.targetId, effect));
   };
 
   const reorderMixedCards = (key: string, targetIndex: number) => {
@@ -310,31 +321,33 @@ const EffectsPanelEffectCards: Component<EffectsPanelEffectCardsProps> = (props)
               collapse={props.deviceCollapse}
               menuItems={() => externalProcessorContextMenuItems(processor())}
             >
-              <div
-                data-external-instrument-id={processor().instanceId}
-                class="shrink-0"
-                ref={(node) => { element = node; }}
-              >
-                <ExternalPluginCard
-                  acceptance={props.acceptance}
-                  projectId={props.projectId}
-                  processor={processor()}
-                  enqueueParameter={props.enqueueParameter}
-                  editorAnchor={() => element ? nativeEditorAnchorFromElement(element) : undefined}
-                  targetId={props.targetId}
-                  automationRanges={props.automationRangesByInstanceId?.get(processor().instanceId)}
-                  evaluatedValuesByTargetKey={props.evaluatedValuesByTargetKey}
-                  onSelectAutomationParameter={props.onSelectAutomationParameter}
-                  onManualAutomationOverride={props.onManualAutomationOverride}
-                  autoOpen={props.autoOpenExternalProcessorId === processor().instanceId}
-                  onAutoOpenHandled={props.onExternalProcessorAutoOpenHandled}
-                  canWrite={props.canWrite}
-                  onRemove={() => props.onRemoveExternalProcessor(processor().instanceId)}
-                  onBypassChange={(bypassed) => props.onExternalBypassChange(processor().instanceId, bypassed)}
-                  onParameterChange={(parameterId, value) => props.onExternalParameterChange(processor().instanceId, parameterId, value)}
-                  onParameterGestureEnd={() => props.onExternalParameterGestureEnd?.(processor().instanceId)}
-                />
-              </div>
+              <EffectsPanelInstrumentFrame canWrite={props.canWrite} onDelete={() => props.onRemoveExternalProcessor(processor().instanceId)}>
+                <div
+                  data-external-instrument-id={processor().instanceId}
+                  class="shrink-0"
+                  ref={(node) => { element = node; }}
+                >
+                  <ExternalPluginCard
+                    acceptance={props.acceptance}
+                    projectId={props.projectId}
+                    processor={processor()}
+                    enqueueParameter={props.enqueueParameter}
+                    editorAnchor={() => element ? nativeEditorAnchorFromElement(element) : undefined}
+                    targetId={props.targetId}
+                    automationRanges={props.automationRangesByInstanceId?.get(processor().instanceId)}
+                    evaluatedValuesByTargetKey={props.evaluatedValuesByTargetKey}
+                    onSelectAutomationParameter={props.onSelectAutomationParameter}
+                    onManualAutomationOverride={props.onManualAutomationOverride}
+                    autoOpen={props.autoOpenExternalProcessorId === processor().instanceId}
+                    onAutoOpenHandled={props.onExternalProcessorAutoOpenHandled}
+                    canWrite={props.canWrite}
+                    onRemove={() => props.onRemoveExternalProcessor(processor().instanceId)}
+                    onBypassChange={(bypassed) => props.onExternalBypassChange(processor().instanceId, bypassed)}
+                    onParameterChange={(parameterId, value) => props.onExternalParameterChange(processor().instanceId, parameterId, value)}
+                    onParameterGestureEnd={() => props.onExternalParameterGestureEnd?.(processor().instanceId)}
+                  />
+                </div>
+              </EffectsPanelInstrumentFrame>
             </EffectsPanelDeviceBoundary>
           );
         }}

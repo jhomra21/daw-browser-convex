@@ -2,7 +2,7 @@ import type { Component } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { isEditableKeyboardTarget } from "~/lib/keyboard-event-target";
 
-// The instrument is the one device of its track: a press on it takes focus, and Delete on that focus removes it as it does an effect card.
+// The instrument (built-in or a VST3) is the one device of its track: a press on it takes focus, and Delete on that focus removes it as it does an effect card.
 // Only the chain is marked keyboard-local, so without this Delete on an instrument would reach the timeline and ask to delete the track.
 export const EffectsPanelInstrumentFrame: Component<{
   canWrite: boolean;

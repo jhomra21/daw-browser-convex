@@ -302,6 +302,17 @@ const parseApprovalRow = (value: LocalControlApprovalRow): LocalControlApprovalR
   }
 }
 
+// A schema error's message is its whole issue list, so it is reduced to the first issue and where it sits.
+const unexpectedReason = (error: ErrorInput) => {
+  if (error instanceof z.ZodError) {
+    const issue = error.issues[0]
+
+    return issue ? `${issue.message} at ${issue.path.join('.') || 'the project data'}` : undefined
+  }
+
+  return error instanceof Error ? error.message.split('\n')[0] : undefined
+}
+
 const serviceOperation = async <Value>(
   callback: () => Promise<Value>,
   isAvailabilityFailure?: (error: ErrorInput) => boolean,
@@ -333,7 +344,11 @@ const serviceOperation = async <Value>(
       }
     }
 
-    return fail('internal', 'Local control operation failed.')
+    console.error('Local control operation failed', error)
+
+    const reason = unexpectedReason(error)
+
+    return fail('internal', reason ? `Local control operation failed: ${reason}` : 'Local control operation failed.')
   }
 }
 

@@ -11,16 +11,18 @@
 // - Delete in a text field or on a focused knob removes it      -> device-stays-when-typing, device-stays-on-a-focused-knob
 // - Delete with a clip selected stops deleting the clip         -> clip-selected-delete-removes-the-clip
 // - Delete with only a track selected stops asking              -> track-selected-delete-asks
+// - Delete on a device focused from the keyboard asks or does nothing -> keyboard-focus-delete-removes-the-device, no-track-dialog-after-keyboard-focus
+// - Delete on the arpeggiator, which cannot be deleted, asks to delete the track -> arp-device-is-shown, no-track-dialog-on-the-arpeggiator
 import '~/index.css'
 import { render } from '@solidjs/web'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/solid-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
-import { createAudioEffectInstanceId, createDefaultReverbParams, type MidiNote } from '@daw-browser/shared'
+import { createAudioEffectInstanceId, createDefaultArpeggiatorParams, createDefaultReverbParams, type MidiNote } from '@daw-browser/shared'
 import Timeline from '~/components/Timeline'
 import { AppPreferencesProvider } from '~/context/app-preferences'
 import { MidiAccessProvider } from '~/context/midi-access'
-import { setLocalEffectInstance } from '~/lib/local-effects'
+import { setLocalEffect, setLocalEffectInstance } from '~/lib/local-effects'
 import { createLocalProject } from '~/lib/local-project-db'
 import { defaultAppPreferences } from '~/lib/preferences/app-preferences'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
@@ -69,6 +71,8 @@ const main = async () => {
   await repository.createClip({ trackId: keys.id, startSec: 0, duration: 1, name: 'Keys clip', midi: { wave: 'sine', notes } })
 
   for (let index = 0; index < 3; index++) await setLocalEffectInstance(project.id, keys.id, 'reverb', createDefaultReverbParams(), { instanceId: createAudioEffectInstanceId() })
+
+  await setLocalEffect(project.id, keys.id, 'arp', createDefaultArpeggiatorParams())
 
   history.replaceState(null, '', `?timeline&projectId=${project.id}`)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -147,6 +151,23 @@ const main = async () => {
   results['clip-selected-delete-removes-the-clip'] = await eventually(() => clip() === null) && devices().length === 1 && !trackDialog()
   press(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true })
   await eventually(() => clip() !== null)
+
+  // A device focused from the keyboard has no pointer selection; the focus alone names it.
+  const last = device()
+  last?.focus()
+  pressOnFocus({ key: 'Delete', code: 'Delete' })
+  await sleep(300)
+  results['no-track-dialog-after-keyboard-focus'] = !trackDialog()
+  results['keyboard-focus-delete-removes-the-device'] = await eventually(() => devices().length === 0)
+
+  // The arpeggiator has no delete of its own; Delete there must not fall through to the track.
+  const arp = [...document.querySelectorAll<HTMLElement>('span, div, h3')].find((element) => element.children.length === 0 && element.textContent?.trim() === 'Arpeggiator')
+  results['arp-device-is-shown'] = arp !== undefined
+  arp?.setAttribute('tabindex', '-1')
+  arp?.focus()
+  pressOnFocus({ key: 'Delete', code: 'Delete' })
+  await sleep(300)
+  results['no-track-dialog-on-the-arpeggiator'] = !trackDialog()
 
   Object.defineProperty(window, '__browserFixtureResults', { value: results })
 }

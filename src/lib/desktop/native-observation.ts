@@ -327,13 +327,14 @@ export const createNativeObservation = (host: NativeObservationHost) => {
     subscribeTrackMeters: (listener: (levels: TrackStereoLevelsBatch) => void) => {
       meterListeners.add(listener)
 
-      if (levels.size > 0) listener(new Map(levels))
+      // A clip is an event, not a state: a listener that joins late must not re-latch a light the user already reset.
+      if (levels.size > 0) listener(new Map([...levels].map(([id, entry]) => [id, { ...entry, clipped: false }])))
 
       return () => meterListeners.delete(listener)
     },
     subscribeMasterMeter: (listener: (levels: TrackStereoLevels) => void) => {
       masterMeterListeners.add(listener)
-      listener(masterLevels)
+      listener({ ...masterLevels, clipped: false })
 
       return () => masterMeterListeners.delete(listener)
     },

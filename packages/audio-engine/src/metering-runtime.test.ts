@@ -247,6 +247,15 @@ describe('meter worklet lifecycle', () => {
     flush()
     expect(master.at(-1)?.clipped).toBe(false)
     expect(tracks.at(-1)?.get('track-1')?.clipped).toBe(false)
+
+    for (const meter of nodes) meter.port.onmessage?.({ data: frame(true) })
+    flush()
+    const lateTracks: Array<ReadonlyMap<string, { left: number; right: number; clipped?: boolean }>> = []
+    const lateMaster: Array<{ left: number; right: number; clipped?: boolean }> = []
+    runtime.subscribeTrackStereoLevels((next) => lateTracks.push(next))
+    runtime.subscribeMasterStereoLevels((next) => lateMaster.push(next))
+    expect(lateTracks[0]?.get('track-1')).toEqual({ left: 0.5, right: 0.4, clipped: false })
+    expect(lateMaster[0]).toEqual({ left: 0.5, right: 0.4, clipped: false })
   })
 
   test('invalidates a fault retry when the connected output is no longer current', async () => {

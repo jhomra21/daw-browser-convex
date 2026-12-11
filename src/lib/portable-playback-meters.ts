@@ -87,7 +87,8 @@ export const createPlaybackMeters = (activeGraph: () => MeteredGraph | undefined
       trackListeners.add(listener)
       sync()
 
-      if (levels.size > 0) listener(new Map(levels))
+      // A clip is an event, not a state: a listener that joins late must not re-latch a light the user already reset.
+      if (levels.size > 0) listener(new Map([...levels].map(([id, entry]) => [id, { ...entry, clipped: false }])))
 
       return () => {
         trackListeners.delete(listener)
@@ -97,7 +98,7 @@ export const createPlaybackMeters = (activeGraph: () => MeteredGraph | undefined
     subscribeMaster: (listener: MasterStereoLevelsListener) => {
       masterListeners.add(listener)
       sync()
-      listener(masterLevels)
+      listener({ ...masterLevels, clipped: false })
 
       return () => {
         masterListeners.delete(listener)

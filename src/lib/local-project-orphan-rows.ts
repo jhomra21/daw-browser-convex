@@ -1,4 +1,5 @@
 import { externalPluginEntityKind } from '@daw-browser/external-plugins'
+import { z } from 'zod'
 
 import type { LocalProjectEntityRow } from '~/lib/local-project-db'
 import { EFFECT_ROW_KIND, isLocalProjectStoredObject } from '~/lib/local-project-rows'
@@ -18,9 +19,9 @@ export const planOrphanTrackRowCleanup = (
   trackIds: ReadonlySet<string>,
 ): [string, string][] => rows.flatMap((row): [string, string][] => {
   if (!isDeviceRowKind(row.kind) || !isLocalProjectStoredObject(row.value)) return []
-  const targetId = row.value.targetId
+  const targetId = z.string().safeParse(row.value.targetId)
 
-  if (typeof targetId !== 'string' || targetId === MASTER_TARGET_ID || trackIds.has(targetId)) return []
+  if (!targetId.success || targetId.data === MASTER_TARGET_ID || trackIds.has(targetId.data)) return []
 
   return [[row.kind, row.id]]
 })

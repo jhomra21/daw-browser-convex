@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { createDefaultReverbParams, type ReverbParams } from '@daw-browser/shared'
@@ -15,7 +16,7 @@ const run = async () => {
   const [params, setParams] = createSignal(createDefaultReverbParams())
   const [ranges, setRanges] = createSignal<ReadonlyMap<string, { min: number; max: number }> | undefined>(undefined)
   const host = document.createElement('div')
-  host.style.cssText = 'width:760px;height:300px;display:flex'
+  host.style.cssText = `width:1100px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex`
   document.body.append(host)
   render(() => (
     <Reverb
@@ -47,7 +48,7 @@ const run = async () => {
     await settle()
   }
 
-  // The panel and everything in it stays inside the 720 px by 300 px device, and no text is wider than its box.
+  // The panel and everything in it stays inside the 1060 px by 232 px device, and no text is wider than its box.
   const shell = panel instanceof HTMLElement ? panel.getBoundingClientRect() : undefined
 
   const outside = [...host.querySelectorAll('button, [role="slider"], section, h3, span, div')].filter((element) => {
@@ -59,8 +60,8 @@ const run = async () => {
   // A graph handle parked at the end of its range is centred on the graph edge, which clips half of it by design.
   const clipped = [...host.querySelectorAll<HTMLElement>('*:not(.touch-none)')].filter((element) => element.clientWidth > 0 && element.scrollWidth > element.clientWidth)
 
-  scenarios['the-panel-stays-720-px-wide'] = shell?.width === 720
-  scenarios['every-control-sits-inside-the-300-px-device'] = shell !== undefined && outside.length === 0
+  scenarios['the-panel-stays-1060-px-wide'] = shell?.width === 1060
+  scenarios['every-control-sits-inside-the-232-px-device'] = shell !== undefined && outside.length === 0
   scenarios['no-label-or-value-is-wider-than-its-box'] = clipped.length === 0
 
   const knobs: [string, string][] = [

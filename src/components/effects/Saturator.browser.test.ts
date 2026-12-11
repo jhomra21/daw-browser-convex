@@ -33,7 +33,7 @@ test('the Saturator panel shows only the controls of its curve and Color state a
     'soft-shows-only-drive-output-and-dry-wet',
     'the-defaults-read-as-the-device-defaults',
     'the-knob-reads-the-value-it-wrote',
-    'the-panel-stays-460-px-wide-and-fits-the-device',
+    'the-panel-stays-580-px-wide-and-fits-the-device',
     'the-soft-curve-is-odd-rises-and-saturates',
     'threshold-writes-its-param-and-moves-the-curve',
     'warp-adds-only-depth-and-period',

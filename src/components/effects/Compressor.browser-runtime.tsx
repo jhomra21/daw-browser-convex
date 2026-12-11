@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { computeCompressorStaticCurveDb, createDefaultCompressorParams, type CompressorParams } from '@daw-browser/shared'
@@ -13,7 +14,7 @@ const run = async () => {
   const compressing: CompressorParams = { ...createDefaultCompressorParams(), thresholdDb: -30, ratio: 4 }
   const [params, setParams] = createSignal(compressing)
   const host = document.createElement('div')
-  host.style.cssText = 'width:760px;height:300px;display:flex'
+  host.style.cssText = `width:900px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex`
   document.body.append(host)
   render(() => <Compressor params={params()} onChange={(updates) => setParams((previous) => ({ ...previous, ...updates }))} />, host)
   await nextFrame()
@@ -23,7 +24,7 @@ const run = async () => {
   const makeupLabel = () => host.querySelector('[role="slider"][aria-label="Makeup"]')?.getAttribute('aria-valuetext')
   const panel = host.firstElementChild
 
-  scenarios['the-panel-stays-700-px-wide'] = panel instanceof HTMLElement && panel.getBoundingClientRect().width === 700
+  scenarios['the-panel-stays-860-px-wide'] = panel instanceof HTMLElement && panel.getBoundingClientRect().width === 860
   scenarios['no-button-label-is-clipped'] = host.querySelectorAll('button').length > 0 && clippedLabels().length === 0
   scenarios['the-makeup-knob-shows-its-own-value-while-auto-makeup-is-off'] = makeupLabel() === formatDeviceDb(0, 1, true)
 

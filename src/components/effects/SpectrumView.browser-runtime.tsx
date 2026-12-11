@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/web'
 import type { SpectrumFrame } from '@daw-browser/audio-engine/audio-engine'
@@ -20,7 +21,7 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
 const run = async () => {
   const [frame, setFrame] = createSignal<SpectrumFrame | null>(null)
   const host = document.createElement('div')
-  host.style.cssText = 'width:640px;height:420px;display:flex;flex-direction:column;'
+  host.style.cssText = `width:640px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex;flex-direction:column;`
     + '--device-graph-background:#0b0b10;--device-graph-grid:#2a2a33;--device-graph-accent:#3fd0f0'
   document.body.append(host)
   render(() => <SpectrumView frame={frame()} view="both" maxHold={false} />, host)

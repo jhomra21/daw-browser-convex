@@ -113,12 +113,12 @@ function DelayChannel(props: ChannelProps) {
       <Show
         when={props.sync}
         fallback={
-          <div class="flex h-[72px] items-center justify-center">
+          <div class="flex h-[64px] items-center justify-center">
             <AutomatedKnob size={32} label="Time" ariaLabel={`${props.title} Time knob`} valueLabel={formatDeviceMilliseconds(props.timeMs, 0)} value={props.timeMs} resetValue={props.defaultTimeMs} min={DELAY_TIME_MS_MIN} max={DELAY_TIME_MS_MAX} step={1} logarithmic disabled={props.disabled} parameterId={props.timeParameterId} automation={props.automation} onValueChange={props.onTime} />
           </div>
         }
       >
-        <div class="flex h-[72px] flex-col gap-1">
+        <div class="flex h-[64px] flex-col gap-1">
           <div class="grid grid-cols-3 gap-1">
             <For each={DIVISIONS}>
               {(division) => (
@@ -163,9 +163,9 @@ export default function Delay(props: DelayProps) {
       enabled={props.params.enabled}
       onToggleEnabled={props.onToggleEnabled}
       onReset={props.onReset}
-      class={cn('w-[640px] min-w-[640px]', props.class)}
+      class={cn('w-[780px] min-w-[780px]', props.class)}
     >
-      <div class={cn('grid min-h-0 flex-1 grid-cols-[17.5rem_minmax(0,1fr)_5rem] gap-2 px-3 py-2', off() && 'opacity-70')}>
+      <div class={cn('grid min-h-0 flex-1 grid-cols-[17.5rem_5.5rem_minmax(0,1fr)_5rem] gap-2 px-3 py-2', off() && 'opacity-70')}>
         <div class="flex min-h-0 min-w-0 flex-col gap-1">
           <div class="grid grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] gap-1">
             <DelayChannel
@@ -208,16 +208,18 @@ export default function Delay(props: DelayProps) {
               onOffset={(offsetRightPercent) => props.onChange({ offsetRightPercent })}
             />
           </div>
-          <section class="flex items-center justify-around gap-2 pt-1" aria-label="Feedback and Freeze">
-            <AutomatedKnob size={26} label="Feedback" percent valueLabel={formatDevicePercent(props.params.feedback)} value={props.params.feedback} resetValue={defaults.feedback} min={DELAY_FEEDBACK_MIN} max={DELAY_FEEDBACK_MAX} step={0.01} disabled={off()} parameterId="delay.feedback" automation={props} onValueChange={(feedback) => props.onChange({ feedback })} />
-            <DeviceToggleButton class="w-16" label="Freeze" active={props.params.freeze} disabled={off()} onClick={() => props.onChange({ freeze: !props.params.freeze })} />
-          </section>
         </div>
 
-        <section class="flex min-h-0 min-w-0 flex-col gap-1 pt-5" aria-label="Filter">
+        <section class="flex min-h-0 min-w-0 flex-col items-center justify-between border-l border-border pl-2" aria-label="Feedback and Freeze">
+          <AutomatedKnob size={32} label="Feedback" percent valueLabel={formatDevicePercent(props.params.feedback)} value={props.params.feedback} resetValue={defaults.feedback} min={DELAY_FEEDBACK_MIN} max={DELAY_FEEDBACK_MAX} step={0.01} disabled={off()} parameterId="delay.feedback" automation={props} onValueChange={(feedback) => props.onChange({ feedback })} />
+          <DeviceToggleButton class="w-full" label="Freeze" active={props.params.freeze} disabled={off()} onClick={() => props.onChange({ freeze: !props.params.freeze })} />
+          <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={formatDevicePercent(props.params.dryWet)} value={props.params.dryWet} resetValue={defaults.dryWet} min={DELAY_DRY_WET_MIN} max={DELAY_DRY_WET_MAX} step={0.01} disabled={off()} parameterId="delay.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />
+        </section>
+
+        <section class="flex min-h-0 min-w-0 flex-col justify-center gap-1" aria-label="Filter">
           <DraggableDeviceGraph
             disabled={filterOff()}
-            class="h-[116px]"
+            class="h-[96px]"
             stroke="#22d3ee"
             path={() => props.params.filterEnabled ? curvePath(props.params.filterHz, props.params.filterWidth) : `M 0 0 L ${GRAPH_WIDTH} 0`}
             handles={[{
@@ -241,7 +243,7 @@ export default function Delay(props: DelayProps) {
           </div>
         </section>
 
-        <section class="flex min-h-0 min-w-0 flex-col justify-between gap-1" aria-label="Output">
+        <section class="flex min-h-0 min-w-0 flex-col justify-center gap-2 border-l border-border pl-2" aria-label="Output">
           <div class="flex flex-col gap-1">
             <h3 class="h-4 text-center text-xs font-semibold leading-none text-muted-foreground">Smoothing</h3>
             <For each={SMOOTHINGS}>
@@ -251,9 +253,6 @@ export default function Delay(props: DelayProps) {
             </For>
           </div>
           <DeviceToggleButton label="Ping Pong" active={props.params.pingPong} disabled={off()} onClick={() => props.onChange({ pingPong: !props.params.pingPong })} />
-          <div class="flex justify-center">
-            <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={formatDevicePercent(props.params.dryWet)} value={props.params.dryWet} resetValue={defaults.dryWet} min={DELAY_DRY_WET_MIN} max={DELAY_DRY_WET_MAX} step={0.01} disabled={off()} parameterId="delay.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />
-          </div>
         </section>
       </div>
     </EffectShell>

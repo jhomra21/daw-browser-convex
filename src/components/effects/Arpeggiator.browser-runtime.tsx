@@ -22,13 +22,11 @@ const run = async () => {
     Object.assign(window, { __browserFixtureShown: section })
   } })
 
-  const panel = await mountModulationPanel(createDefaultArpeggiatorParams(), 420, (state) => (
+  const panel = await mountModulationPanel(createDefaultArpeggiatorParams(), 780, (state) => (
     <div id="arp-host" class="w-full">
       <Arpeggiator params={state.params()} onChange={state.onChange} onToggleEnabled={() => {}} onReset={() => {}} />
     </div>
   ))
-
-  panel.host.style.height = '520px'
 
   publishScenarios({
     'style chooser is visible': panel.host.querySelector('[aria-label="Arpeggiator style"]') !== null,

@@ -59,21 +59,19 @@ const Granular: Component<GranularProps> = (props) => {
       voices
       onReset={props.onReset}
       disabled={!props.canWrite}
-      class="w-176 min-w-176"
+      class="w-[1180px] min-w-[1180px]"
       titleActions={<DeviceToggleButton label="HQ" ariaLabel="Hi-Quality: band-limits grains that read faster than the source (a pitch up) so they do not alias" active={props.params.hiQuality} disabled={!props.canWrite} class="px-2" onClick={() => props.onUpdate({ hiQuality: !props.params.hiQuality })} />}
     >
-      <div class="flex h-full flex-col gap-2 p-2 text-xs text-muted-foreground">
-        <div class="flex flex-col gap-1 border border-border bg-muted p-2" onDragOver={(event) => { if (props.canWrite && event.dataTransfer?.types.includes(SAMPLE_DRAG_DATA_TYPE)) event.preventDefault(); }} onDrop={drop}>
+      <div class="flex h-full flex-col justify-between gap-1 p-2 text-xs text-muted-foreground">
+        <div class="flex flex-col border border-border bg-muted px-2 py-1" onDragOver={(event) => { if (props.canWrite && event.dataTransfer?.types.includes(SAMPLE_DRAG_DATA_TYPE)) event.preventDefault(); }} onDrop={drop}>
           <div class="flex items-center gap-3">
             <span class="max-w-48 truncate text-foreground">{props.params.zone?.sample.name ?? props.params.zone?.sample.assetKey ?? "No sample"}</span>
             <button disabled={!props.params.zone || props.status?.state === "ready"} onClick={() => props.onRetry()}>{props.status?.state ?? "missing"}</button>
             <span>{Math.round((props.status?.totalBytes ?? 0) / 1048576)} / {Math.round((props.status?.maxBytes ?? props.params.maxDecodedBytes) / 1048576)} MB</span>
-            <label class="ml-auto flex items-center gap-1">Seed <input class="w-24 border border-border bg-background px-1 text-foreground" type="number" min="1" max="2147483647" value={props.params.seed} onChange={(event) => { const seed = takeTypedNumber(event.currentTarget, props.params.seed);
+            <span class="ml-auto">Drop a sample to replace the granular source</span>
+            <label class="flex items-center gap-1">Seed <input class="w-24 border border-border bg-background px-1 text-foreground" type="number" min="1" max="2147483647" value={props.params.seed} onChange={(event) => { const seed = takeTypedNumber(event.currentTarget, props.params.seed);
 
               if (seed !== undefined) props.onUpdate({ seed }); }} /></label>
-          </div>
-          <div class="flex items-center">
-            <span>Drop a sample to replace the granular source</span>
           </div>
           {props.status?.error && <p class="text-destructive" role="alert">{props.status.error}</p>}
         </div>
@@ -96,8 +94,6 @@ const Granular: Component<GranularProps> = (props) => {
             <Knob class="w-12" label="Jitter" percent valueLabel={formatDevicePercent(props.params.jitter)} value={props.params.jitter} resetValue={defaults.jitter} min={0} max={1} step={0.01} size={28} disabled={!props.canWrite} onAutomationSelect={() => props.onAutomationParameterTouch?.("jitter")} onValueChange={(jitter) => props.onUpdate({ jitter })} />
             <Knob class="w-12" label="Reverse" percent valueLabel={formatDevicePercent(props.params.reverseProbability)} value={props.params.reverseProbability} resetValue={defaults.reverseProbability} min={0} max={1} step={0.01} size={28} disabled={!props.canWrite} onAutomationSelect={() => props.onAutomationParameterTouch?.("reverseProbability")} onValueChange={(reverseProbability) => props.onUpdate({ reverseProbability })} />
           </Section>
-        </div>
-        <div class="flex gap-2">
           <Section title="Pitch" class="flex-1">
             <Knob class="w-14" label="Transpose" valueLabel={`${props.params.pitchSemitones.toFixed(1)} st`} value={props.params.pitchSemitones} resetValue={defaults.pitchSemitones} min={-48} max={48} step={0.1} size={28} disabled={!props.canWrite} onAutomationSelect={() => props.onAutomationParameterTouch?.("pitch")} onValueChange={(pitchSemitones) => props.onUpdate({ pitchSemitones })} />
             <Knob class="w-12" label="Key" percent valueLabel={formatDevicePercent(props.params.keyFollow)} value={props.params.keyFollow} resetValue={defaults.keyFollow} min={0} max={1} step={0.01} size={28} disabled={!props.canWrite} onAutomationSelect={() => props.onAutomationParameterTouch?.("keyFollow")} onValueChange={(keyFollow) => props.onUpdate({ keyFollow })} />

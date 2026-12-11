@@ -26,8 +26,8 @@ export default function Flanger(props: FlangerProps) {
 
   return (
     <EffectShell title="Flanger" typeLabel="Modulation" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset} class="w-[360px] min-w-[360px]">
-      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_4.5rem] gap-3 px-3 py-2">
-        <div class="flex min-w-0 flex-col gap-2">
+      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_4.5rem] gap-3 px-3 py-1">
+        <div class="flex min-w-0 flex-col gap-1.5">
           <div class="grid grid-cols-2 gap-1">
             {modeButton('flanger', 'Flanger')}
             {modeButton('throughZero', 'Through-Zero')}

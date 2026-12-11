@@ -6,7 +6,7 @@ import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
 const artifacts = '/tmp/phaser-e2e'
 
 // Ways the panel could fail, written before the panel: it overflows 300 px or 360 px; a value is clipped or crowds its label; the stage buttons do not exclude each other or lose their accessible count; Bass Freq shows with Safe Bass off; a knob or the waveform chooser writes the wrong param or none; a control has no name or no focus ring; an automated knob shows no dot or a manual change is not reported as an override.
-test('the Phaser panel fits the 300 px device, shows only the controls it uses and writes the params its controls own', async () => {
+test('the Phaser panel fits the 232 px device, shows only the controls it uses and writes the params its controls own', async () => {
   await mkdir(artifacts, { recursive: true })
   const results = await runBrowserFixture(new URL('./Phaser.browser-runtime.tsx', import.meta.url), { screenshot: `${artifacts}/phaser-device.png`, styled: true })
   expect(Object.keys(results).sort()).toEqual([

@@ -185,7 +185,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
       class="w-160 min-w-160"
     >
       <div class="flex h-full min-h-0 text-xs text-muted-foreground">
-        <div class="flex w-80 flex-col border-r border-border p-3">
+        <div class="flex w-80 flex-col border-r border-border p-2">
           <Show when={props.nativeStatus}>
             {(status) => (
               <div class="mb-2 text-2xs">
@@ -203,33 +203,33 @@ const DrumRack: Component<DrumRackProps> = (props) => {
           <Show when={props.nativeStatus?.error ?? props.error}>
             {(error) => <p class="py-1 text-destructive" role="alert">{error()}</p>}
           </Show>
-          <label class="mb-2 flex items-center gap-2 text-2xs">
-            <span>Interpol</span>
-            <select
-              aria-label="Interpolation"
-              class="border border-border bg-app-surface px-1 py-0.5 text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-              value={props.params.interpolation}
-              disabled={!props.canWrite}
-              onChange={(event) => props.onUpdateInterpolation(normalizeSamplerInterpolation(event.currentTarget.value))}
-            >
-              <option value="normal">Normal</option>
-              <option value="good">Good</option>
-              <option value="best">Best</option>
-            </select>
-          </label>
-          <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
             <div class="text-2xs uppercase tracking-widest text-muted-foreground">Pads</div>
             <div class="text-2xs text-muted-foreground">
               {getDrumRackPadNoteLabel(windowStart())}-{getDrumRackPadNoteLabel(windowStart() + DRUM_RACK_WINDOW_PADS - 1)}
             </div>
+            <label class="ml-auto flex items-center gap-1 text-2xs">
+              <span>Interpol</span>
+              <select
+                aria-label="Interpolation"
+                class="border border-border bg-app-surface px-1 text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                value={props.params.interpolation}
+                disabled={!props.canWrite}
+                onChange={(event) => props.onUpdateInterpolation(normalizeSamplerInterpolation(event.currentTarget.value))}
+              >
+                <option value="normal">Normal</option>
+                <option value="good">Good</option>
+                <option value="best">Best</option>
+              </select>
+            </label>
           </div>
 
-          <div class="mt-3 flex gap-2">
-            <div class="grid min-w-0 flex-1 grid-cols-4 gap-1.5">
+          <div class="mt-1.5 flex min-h-0 flex-1 gap-2">
+            <div class="grid min-w-0 flex-1 grid-cols-4 grid-rows-4 gap-1">
               <For each={getDrumRackWindowPads(props.params, windowStart())}>
                 {(pad) => (
                   <button
-                    class={["relative flex h-14 flex-col justify-between border p-1.5 text-left text-2xs transition-colors", {
+                    class={["relative flex min-h-0 flex-col justify-between border p-1 text-left text-2xs transition-colors", {
                       "border-cyan-500/70 bg-cyan-950/30 text-cyan-100": pad.id === selectedPadId(),
                       "border-border bg-muted/80 text-muted-foreground hover:border-border": pad.id !== selectedPadId() && !!pad.sample,
                       "border-border/60 bg-app-surface/40 text-muted-foreground hover:border-border": pad.id !== selectedPadId() && !pad.sample,
@@ -281,13 +281,13 @@ const DrumRack: Component<DrumRackProps> = (props) => {
               <For each={overviewRows}>
                 {(row) => (
                   <div
-                    class={["flex gap-px", { "bg-cyan-500/40": rowInWindow(row) }]}
+                    class={["flex min-h-0 flex-1 gap-px", { "bg-cyan-500/40": rowInWindow(row) }]}
                     data-in-window={String(rowInWindow(row))}
                   >
                     <For each={props.params.pads.slice(row * DRUM_RACK_WINDOW_ROW, (row + 1) * DRUM_RACK_WINDOW_ROW)}>
                       {(pad) => (
                         <div
-                          class={["h-1.5 flex-1", { "bg-cyan-400": !!pad.sample, "bg-muted": !pad.sample }]}
+                          class={["flex-1", { "bg-cyan-400": !!pad.sample, "bg-muted": !pad.sample }]}
                           data-has-sample={String(!!pad.sample)}
                         />
                       )}
@@ -301,7 +301,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
 
         <Show when={selectedPad()}>
           {(pad) => (
-            <div class="flex min-w-0 flex-1 flex-col p-3">
+            <div class="flex min-w-0 flex-1 flex-col p-2">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="truncate font-medium text-foreground">{padDisplayName(pad())}</div>
@@ -309,27 +309,43 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                     {getDrumRackPadNoteLabel(pad().note)} · {formatSampleLength(pad())}
                   </div>
                 </div>
-                <button
-                  class="flex h-6 w-6 shrink-0 items-center justify-center border border-border bg-app-surface text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
-                  disabled={!pad().sample || pad().mute || !readCachedPadBuffer(pad())}
-                  onClick={() => previewPad(pad())}
-                  aria-label={`Preview ${padDisplayName(pad())}`}
-                  title="Preview"
-                >
-                  <Show
-                    when={true}
+                <div class="flex shrink-0 items-center gap-2">
+                  <label class="flex items-center gap-1 text-2xs">
+                    <span class="text-muted-foreground">Choke</span>
+                    <select
+                      class="border border-border bg-app-surface px-1 text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                      value={pad().chokeGroup}
+                      disabled={!props.canWrite}
+                      onChange={(event) => props.onUpdatePad(pad().id, { chokeGroup: Number(event.currentTarget.value) })}
+                    >
+                      <option value={0}>Off</option>
+                      <For each={CHOKE_GROUPS}>
+                        {(group) => <option value={group}>{group}</option>}
+                      </For>
+                    </select>
+                  </label>
+                  <button
+                    class="flex h-6 w-6 shrink-0 items-center justify-center border border-border bg-app-surface text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    disabled={!pad().sample || pad().mute || !readCachedPadBuffer(pad())}
+                    onClick={() => previewPad(pad())}
+                    aria-label={`Preview ${padDisplayName(pad())}`}
+                    title="Preview"
                   >
-                    <span class="ml-px h-0 w-0 border-y-4 border-l-8 border-y-transparent border-l-current" />
-                  </Show>
-                </button>
+                    <Show
+                      when={true}
+                    >
+                      <span class="ml-px h-0 w-0 border-y-4 border-l-8 border-y-transparent border-l-current" />
+                    </Show>
+                  </button>
+                </div>
               </div>
 
-              <div class="mt-3 flex min-h-0 flex-1 flex-col justify-between">
+              <div class="mt-1.5 flex min-h-0 flex-1 flex-col justify-between">
                 <Show
                   when={pad().sample}
                   fallback={
                     <div
-                      class="flex h-16 items-center justify-center border border-dashed border-border/50 bg-app-surface/30 text-2xs text-muted-foreground"
+                      class="flex h-9 items-center justify-center border border-dashed border-border/50 bg-app-surface/30 text-2xs text-muted-foreground"
                       onDragOver={handleSampleDragOver}
                       onDrop={(event) => handleSampleDrop(event, pad())}
                     >
@@ -339,7 +355,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                 >
                   {(sample) => (
                     <div
-                      class="bg-background/80 px-2 py-2"
+                      class="bg-background/80 px-1 py-1"
                       onDragOver={handleSampleDragOver}
                       onDrop={(event) => handleSampleDrop(event, pad())}
                     >
@@ -349,6 +365,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                         sourceStartSec={pad().startSec}
                         sourceEndSec={pad().endSec ?? sample().source.durationSec}
                         devicePixelRatio={devicePixelRatio()}
+                        class="h-8 w-full opacity-80"
                       />
                       <div class="mt-1 flex items-center gap-2 text-2xs leading-none text-muted-foreground">
                         <span>{formatSampleLength(pad())}</span>
@@ -359,7 +376,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                   )}
                 </Show>
 
-                <div class="grid grid-cols-4 items-start gap-x-1 gap-y-3 px-1 pt-3">
+                <div class="grid grid-cols-6 items-start gap-x-1 gap-y-1.5">
                   <Knob
                     label="Gain"
                     valueLabel={formatDeviceDb(pad().gainDb, 1, true)}
@@ -509,21 +526,6 @@ const DrumRack: Component<DrumRackProps> = (props) => {
                     />
                   </div>
                 </div>
-
-                <label class="mt-3 flex items-center gap-2 text-2xs">
-                  <span class="text-muted-foreground">Choke</span>
-                  <select
-                    class="border border-border bg-app-surface px-1 py-0.5 text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                    value={pad().chokeGroup}
-                    disabled={!props.canWrite}
-                    onChange={(event) => props.onUpdatePad(pad().id, { chokeGroup: Number(event.currentTarget.value) })}
-                  >
-                    <option value={0}>Off</option>
-                    <For each={CHOKE_GROUPS}>
-                      {(group) => <option value={group}>{group}</option>}
-                    </For>
-                  </select>
-                </label>
               </div>
             </div>
           )}

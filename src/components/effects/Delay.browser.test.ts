@@ -5,7 +5,7 @@ import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
 
 const artifacts = '/tmp/delay-e2e'
 
-test('the Delay panel fits the 300 px device, reads every control and writes the params its controls own', async () => {
+test('the Delay panel fits the 232 px device, reads every control and writes the params its controls own', async () => {
   await mkdir(artifacts, { recursive: true })
   const results = await runBrowserFixture(new URL('./Delay.browser-runtime.tsx', import.meta.url), { screenshot: `${artifacts}/delay-device.png`, styled: true })
   expect(Object.keys(results).sort()).toEqual([
@@ -14,7 +14,7 @@ test('the Delay panel fits the 300 px device, reads every control and writes the
     'each-channel-writes-its-own-division',
     'every-automatable-knob-shows-its-automation',
     'every-control-has-an-accessible-name',
-    'every-control-sits-inside-the-300-px-device',
+    'every-control-sits-inside-the-232-px-device',
     'every-enabled-control-shows-a-focus-ring',
     'filter-on-writes-the-flag-and-undims-the-handle',
     'freeze-and-ping-pong-write-their-params',
@@ -33,7 +33,7 @@ test('the Delay panel fits the 300 px device, reads every control and writes the
     'the-knobs-read-their-values-in-units',
     'the-offset-is-off-in-time-mode',
     'the-offset-knob-writes-the-offset-percent',
-    'the-panel-stays-640-px-wide',
+    'the-panel-stays-780-px-wide',
     'the-smoothing-buttons-write-the-mode-and-exclude-each-other',
     'the-strips-follow-the-filter',
     'time-mode-shows-the-time-knobs',

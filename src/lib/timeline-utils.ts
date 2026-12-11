@@ -17,7 +17,10 @@ type TimelineTrackScrollElement = {
   getBoundingClientRect: () => Pick<DOMRect, 'top'>
 }
 
-export const FX_PANEL_HEIGHT_PX = 360
+export const FX_PANEL_HEIGHT_PX = 240
+
+// What a device gets: the panel less the 4 px of chain padding above and below.
+export const FX_DEVICE_HEIGHT_PX = FX_PANEL_HEIGHT_PX - 8
 
 export const clampAutomationLaneHeight = (height: number) => (
   Math.max(MIN_AUTOMATION_LANE_HEIGHT, Math.min(MAX_AUTOMATION_LANE_HEIGHT, height))

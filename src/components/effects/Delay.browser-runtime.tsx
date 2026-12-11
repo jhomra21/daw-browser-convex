@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { createDefaultDelayParams, type DelayParams } from '@daw-browser/shared'
@@ -15,7 +16,7 @@ const run = async () => {
   const [params, setParams] = createSignal(createDefaultDelayParams())
   const [ranges, setRanges] = createSignal<ReadonlyMap<string, { min: number; max: number }> | undefined>(undefined)
   const host = document.createElement('div')
-  host.style.cssText = 'width:640px;height:300px;display:flex'
+  host.style.cssText = `width:780px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex`
   document.body.append(host)
   render(() => (
     <Delay
@@ -46,7 +47,7 @@ const run = async () => {
     await settle()
   }
 
-  // The panel and everything in it stays inside the 640 px by 300 px device, and no text is wider than its box.
+  // The panel and everything in it stays inside the 780 px by 232 px device, and no text is wider than its box.
   const shell = panel instanceof HTMLElement ? panel.getBoundingClientRect() : undefined
 
   const outside = [...host.querySelectorAll('button, [role="slider"], section, h3, span, div')].filter((element) => {
@@ -58,8 +59,8 @@ const run = async () => {
   // A graph handle parked at the end of its range is centred on the graph edge, which clips half of it by design.
   const clipped = [...host.querySelectorAll<HTMLElement>('*:not(.touch-none)')].filter((element) => element.clientWidth > 0 && element.scrollWidth > element.clientWidth)
 
-  scenarios['the-panel-stays-640-px-wide'] = shell?.width === 640
-  scenarios['every-control-sits-inside-the-300-px-device'] = shell !== undefined && outside.length === 0
+  scenarios['the-panel-stays-780-px-wide'] = shell?.width === 780
+  scenarios['every-control-sits-inside-the-232-px-device'] = shell !== undefined && outside.length === 0
   scenarios['no-label-or-value-is-wider-than-its-box'] = clipped.length === 0
 
   scenarios['the-defaults-read-as-the-device-defaults'] = pressed('Left Sync') === 'true' && pressed('Right Sync') === 'true' && pressed('Left 1/8') === 'true'

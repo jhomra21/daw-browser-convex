@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
@@ -35,7 +36,7 @@ const run = async () => {
   const [params, setParams] = createSignal(withSamples)
   let current = withSamples
   const host = document.createElement('div')
-  host.style.cssText = 'width:640px;height:420px;display:flex'
+  host.style.cssText = `width:640px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex`
   document.body.append(host)
 
   const commit = (padId: string, updates: Partial<DrumRackPadParams>) => {
@@ -164,7 +165,7 @@ const run = async () => {
   scenarios['mute-wins-over-solo-and-compiles-no-zones'] = pad(36)?.mute === true && compiled().zones.length === 0
 
   const readOnlyHost = document.createElement('div')
-  readOnlyHost.style.cssText = 'width:640px;height:420px;display:flex'
+  readOnlyHost.style.cssText = `width:640px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex`
   document.body.append(readOnlyHost)
   render(() => (
     <ColorModeProvider>

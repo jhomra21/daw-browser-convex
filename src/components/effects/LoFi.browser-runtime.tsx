@@ -6,7 +6,7 @@ import { mountModulationPanel, publishScenarios, settle } from '~/test-support/m
 const run = async () => {
   const scenarios: Record<string, boolean> = {}
 
-  const panel = await mountModulationPanel(createDefaultLoFiParams(), 400, (state) => (
+  const panel = await mountModulationPanel(createDefaultLoFiParams(), 500, (state) => (
     <LoFi params={state.params()} onChange={state.onChange} onToggleEnabled={() => {}} onReset={() => {}} automationRangesByParameterId={state.ranges()} onManualAutomationOverride={state.onOverride} />
   ))
 
@@ -17,7 +17,7 @@ const run = async () => {
   const quantizer = named('Quantizer')
 
   const base = panel.layout()
-  scenarios['the-panel-stays-400-px-wide-and-fits-the-device'] = base.width === 400 && base.fits
+  scenarios['the-panel-stays-500-px-wide-and-fits-the-device'] = base.width === 500 && base.fits
   scenarios['no-label-or-value-is-wider-than-its-box'] = base.clipped
   scenarios['no-label-or-value-crowds-another-control'] = base.crowded
   scenarios['every-control-has-an-accessible-name'] = panel.everyControlIsNamed()
@@ -58,7 +58,7 @@ const run = async () => {
   await settle()
   scenarios['dc-fix-writes-its-flag'] = lastChange()?.dcCorrection === true && pressed('Floor DC Fix') === 'true'
   const floor = panel.layout()
-  scenarios['floor-still-fits'] = floor.width === 400 && floor.fits && floor.clipped && floor.crowded
+  scenarios['floor-still-fits'] = floor.width === 500 && floor.fits && floor.clipped && floor.crowded
   scenarios['a-quantizer-change-keeps-the-same-knobs'] = slider('Rate') === sliderBefore && named('Quantizer') === quantizer
 
   const fields = ['sampleRateHz', 'bitDepth', 'jitter', 'noiseDb', 'mix']

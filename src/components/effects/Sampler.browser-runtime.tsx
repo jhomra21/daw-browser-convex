@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
@@ -98,7 +99,7 @@ const mountSampler = async (id: string, initial: SamplerParams, canWrite = true)
   const [params, setParams] = createSignal(initial)
   const host = document.createElement('div')
   host.id = id
-  host.style.cssText = 'width:960px;height:300px;display:flex;margin-bottom:12px'
+  host.style.cssText = `width:960px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex;margin-bottom:12px`
   document.body.append(host)
 
   const commit = (next: SamplerParams, writer: string) => {

@@ -18,7 +18,7 @@ import {
 } from "~/lib/performance-benchmark-telemetry";
 import { clipAppearance } from "~/lib/clip-appearance";
 import { resolveClipColor } from "~/lib/clip-color";
-import { barIndexAtTime, barSeconds } from "~/lib/musical-time-format";
+import { barIndexAtTime } from "~/lib/musical-time-format";
 import { isEventFromDomDescendant } from "~/lib/pointer-event-target";
 import { LANE_HEIGHT } from "~/lib/timeline-utils";
 import { getTimelineClipViewportSlice } from "~/lib/timeline-viewport-geometry";
@@ -41,9 +41,9 @@ import ClipFadeOverlay, {
 import type { ClipRangeOverlap } from "~/lib/timeline-range-selection";
 import {
   getMidiPreviewNoteLayout,
-  getVisibleMidiBarIndices,
   getVisibleMidiNoteProjection,
 } from "~/lib/timeline-midi-rendering";
+import type { TimelineGridIntervals } from "~/lib/timeline-view";
 import TimelineContextMenu, { type TimelineContextMenuItem } from "./context-menu/timeline-context-menu";
 import { isClipMovePress } from "./clip-gesture-target";
 import type { TimelineRenameModel } from "./create-timeline-rename";
@@ -93,6 +93,8 @@ type ClipComponentProps = {
   bpm: number;
   timeSignature: TimeSignature;
   pixelsPerSecond: number;
+  // The lane grid's divisions at this zoom, absent when the grid is off; the clip body repeats them as faint lines.
+  gridIntervals?: TimelineGridIntervals;
   visibleRange: { startSec: number; endSec: number };
   timeToX: (timeSec: number) => number;
   viewportRedrawVersion: number;
@@ -352,6 +354,26 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
     );
   };
 
+  // The lane grid's lines (GridOverlay) at the same absolute times: the canvas starts one border pixel inside the clip.
+  const drawGridLines = (ctx: CanvasRenderingContext2D, color: string, cssW: number, cssH: number) => {
+    const intervals = props.gridIntervals;
+
+    if (!intervals) return;
+    const originSec = renderStartSec();
+    const pps = props.pixelsPerSecond;
+    ctx.fillStyle = color;
+
+    for (const stepSec of [intervals.minorSec, intervals.majorSec]) {
+      for (let k = Math.ceil(originSec / stepSec); ; k++) {
+        const x = Math.round((k * stepSec - originSec) * pps - 1);
+
+        if (x >= cssW) break;
+
+        if (x >= 0) ctx.fillRect(x, 0, 1, cssH);
+      }
+    }
+  };
+
   function drawWaveform() {
     incrementPerformanceBenchmarkCounter("waveform.raster-calls");
     const canvas = canvasRef;
@@ -431,30 +453,8 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
 
       const { noteHeightPx, noteTopPx } = getMidiPreviewNoteLayout({ minPitch: minP, maxPitch: maxP, innerHeightPx: innerH });
 
-      // Bar lines go down first so they sit under the notes instead of cutting through them.
-      ctx.strokeStyle = gridColor;
-      ctx.lineWidth = 1;
-      const barDurationSec = barSeconds(props.bpm, props.timeSignature);
-
-      const visibleBars = getVisibleMidiBarIndices({
-        clipDurationSec: props.clip.duration,
-        windowStartSec: midiWindowStart,
-        windowEndSec: midiWindowEnd,
-        barDurationSec,
-      });
-
-      for (let b = visibleBars?.firstBar ?? 1; b <= (visibleBars?.lastBar ?? 0); b++) {
-        const x =
-          Math.floor(
-            ((b * barDurationSec - midiWindowStart) / midiWindowDuration) * cssW,
-          ) + 0.5;
-
-        if (x < 0 || x > cssW) continue;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, cssH);
-        ctx.stroke();
-      }
+      // Grid lines go down first so they sit under the notes instead of cutting through them.
+      drawGridLines(ctx, gridColor, cssW, cssH);
 
       ctx.fillStyle = contentColor;
 
@@ -512,6 +512,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       return;
     }
 
+    // Pads and grid go down before the waveform so the waveform reads on top of them.
     if (audioStartPx > 0) {
       ctx.fillStyle = silentFill;
       ctx.fillRect(0, 0, Math.min(cssW, audioStartPx), cssH);
@@ -521,6 +522,8 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       ctx.fillStyle = silentFill;
       ctx.fillRect(Math.max(0, audioEndPx), 0, cssW - Math.max(0, audioEndPx), cssH);
     }
+
+    drawGridLines(ctx, gridColor, cssW, cssH);
 
     const waveformTop = CLIP_TITLE_HEADER_H + AUDIO_WAVEFORM_PADDING_Y;
     const waveformBoxH = cssH - waveformTop - AUDIO_WAVEFORM_PADDING_Y;
@@ -597,6 +600,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
       void props.waveformVisible;
       void appPreferences.appearance.themeTokens();
       void props.pixelsPerSecond;
+      void props.gridIntervals;
       void props.visibleRange;
       void waveform.segments();
     },
@@ -627,6 +631,7 @@ const ClipComponent: Component<ClipComponentProps> = (props) => {
         height: `${LANE_HEIGHT - 1}px`,
         "background-color": appearance().body,
         "border-color": appearance().border,
+        "--clip-body": appearance().body,
         "--clip-content": appearance().content,
         "--clip-fade-shade": appearance().fadeShade,
       }}

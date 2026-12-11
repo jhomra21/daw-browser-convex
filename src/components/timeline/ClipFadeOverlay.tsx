@@ -406,7 +406,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             onKeyDown={(event) => commitKeyboard('fadeIn', 'fadeInStart', event)}
             onBlur={() => finishKeyboard('fadeIn', 'fadeInStart')}
           >
-            <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border border-black bg-white pointer-events-none" />
+            <span class="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
           </button>
           <button
             type="button"
@@ -423,7 +423,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             onKeyDown={(event) => commitKeyboard('fadeIn', 'fadeInEnd', event)}
             onBlur={() => finishKeyboard('fadeIn', 'fadeInEnd')}
           >
-            <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border border-black bg-white pointer-events-none" />
+            <span class="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
           </button>
           <button
             type="button"
@@ -440,7 +440,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             onKeyDown={(event) => commitKeyboard('fadeOut', 'fadeOutStart', event)}
             onBlur={() => finishKeyboard('fadeOut', 'fadeOutStart')}
           >
-            <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border border-black bg-white pointer-events-none" />
+            <span class="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
           </button>
           <button
             type="button"
@@ -457,7 +457,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             onKeyDown={(event) => commitKeyboard('fadeOut', 'fadeOutEnd', event)}
             onBlur={() => finishKeyboard('fadeOut', 'fadeOutEnd')}
           >
-            <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 border border-black bg-white pointer-events-none" />
+            <span class="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
           </button>
           <Show when={showCurveHandle('fadeIn')}>
             <button
@@ -465,7 +465,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
               aria-label={`Adjust fade in curve, use left and right for position and up and down for gain, ${props.clipName}`}
               tabindex={handleTabIndex()}
               aria-valuetext={curveFadeControlValueText(curveValue('fadeIn'))}
-              class="pointer-events-auto absolute z-40 size-4 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-full bg-transparent touch-none"
+              class="group/curve pointer-events-auto absolute z-40 size-4 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-full bg-transparent touch-none"
               style={curvePosition('fadeIn')}
               data-fade-hover-side="fadeIn"
               ref={[nativeListener('pointerenter', () => setHoveredSide('fadeIn')), nativeListener('pointerleave', (event) => clearHoverOnExit('fadeIn', event)), nativeListener('pointerdown', (event) => begin('fadeIn', 'curve', event))]}
@@ -476,7 +476,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
                 finishKeyboard('fadeIn', 'curve')
               }}
             >
-              <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-black bg-sky-200 pointer-events-none" />
+              <span class="absolute left-1/2 top-1/2 size-1.75 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-(--clip-content) bg-(--clip-body) pointer-events-none group-hover/curve:bg-sky-200 group-active/curve:bg-sky-200 group-focus-visible/curve:bg-sky-200" />
             </button>
           </Show>
           <Show when={showCurveHandle('fadeOut')}>
@@ -485,7 +485,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
               aria-label={`Adjust fade out curve, use left and right for position and up and down for gain, ${props.clipName}`}
               tabindex={handleTabIndex()}
               aria-valuetext={curveFadeControlValueText(curveValue('fadeOut'))}
-              class="pointer-events-auto absolute z-40 size-4 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-full bg-transparent touch-none"
+              class="group/curve pointer-events-auto absolute z-40 size-4 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-full bg-transparent touch-none"
               style={curvePosition('fadeOut')}
               data-fade-hover-side="fadeOut"
               ref={[nativeListener('pointerenter', () => setHoveredSide('fadeOut')), nativeListener('pointerleave', (event) => clearHoverOnExit('fadeOut', event)), nativeListener('pointerdown', (event) => begin('fadeOut', 'curve', event))]}
@@ -496,7 +496,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
                 finishKeyboard('fadeOut', 'curve')
               }}
             >
-              <span class="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-black bg-sky-200 pointer-events-none" />
+              <span class="absolute left-1/2 top-1/2 size-1.75 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-(--clip-content) bg-(--clip-body) pointer-events-none group-hover/curve:bg-sky-200 group-active/curve:bg-sky-200 group-focus-visible/curve:bg-sky-200" />
             </button>
           </Show>
         </Show>

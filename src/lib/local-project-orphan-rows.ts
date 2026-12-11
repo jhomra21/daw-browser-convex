@@ -1,5 +1,4 @@
 import { externalPluginEntityKind } from '@daw-browser/external-plugins'
-import { isJsonString } from '@daw-browser/shared'
 
 import type { LocalProjectEntityRow } from '~/lib/local-project-db'
 import { EFFECT_ROW_KIND, isLocalProjectStoredObject } from '~/lib/local-project-rows'
@@ -21,7 +20,7 @@ export const planOrphanTrackRowCleanup = (
   if (!isDeviceRowKind(row.kind) || !isLocalProjectStoredObject(row.value)) return []
   const targetId = row.value.targetId
 
-  if (!isJsonString(targetId) || targetId === MASTER_TARGET_ID || trackIds.has(targetId)) return []
+  if (typeof targetId !== 'string' || targetId === MASTER_TARGET_ID || trackIds.has(targetId)) return []
 
   return [[row.kind, row.id]]
 })

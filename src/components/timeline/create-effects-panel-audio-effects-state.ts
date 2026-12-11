@@ -732,17 +732,21 @@ export function createEffectsPanelAudioDevice(
     return await persistEffectOperation(projectId, userId, audioEffectForms(kind, undefined, input).persist(targetId, instanceId));
   };
 
+  const reportSaveFailure = (cause: unknown, projectId: string | undefined) => {
+    if (projectId && isLocalId("project", projectId)) {
+      context.onLocalSaveFailed?.(projectId, cause instanceof Error ? cause.message : "Local effect could not be saved.");
+    } else {
+      context.onEffectError?.("Effect save failed", cause instanceof Error ? cause.message : "The effect could not be saved.");
+    }
+  };
+
   const persistInstanceParams = async (projectId: string | undefined, userId: string | undefined, targetId: string, instanceId: string, kind: AudioEffectKind, params: EffectParamsInput): Promise<ParameterSaveResult> => {
     try {
       const result = await writeInstanceParams(projectId, userId, targetId, instanceId, kind, params);
 
       return result ? parameterSaveResult(result) : { kind: "rejected", reason: "The effect write has no project or user." };
     } catch (cause) {
-      if (projectId && isLocalId("project", projectId)) {
-        context.onLocalSaveFailed?.(projectId, cause instanceof Error ? cause.message : "Local effect could not be saved.");
-      } else {
-        context.onEffectError?.("Effect save failed", cause instanceof Error ? cause.message : "The effect could not be saved.");
-      }
+      reportSaveFailure(cause, projectId);
 
       throw cause;
     }
@@ -1033,10 +1037,17 @@ export function createEffectsPanelAudioDevice(
         persisted.push(entry.instance);
       }
 
-      await persistReorder(targetId, nextOrder, lifetime);
+      try {
+        await persistReorder(targetId, nextOrder, lifetime);
 
-      if (projectLifetime() !== lifetime) return false;
-      context.onDevicesInserted?.(targetId, instances.map((instance) => ({ kind: "effect", effectKind: instance.kind, instanceId: persistedInstanceIdForTarget(targetId, instance) })));
+        if (projectLifetime() !== lifetime) return false;
+        context.onDevicesInserted?.(targetId, instances.map((instance) => ({ kind: "effect", effectKind: instance.kind, instanceId: persistedInstanceIdForTarget(targetId, instance) })));
+      } catch (cause) {
+        // Engine and row-write failures are reported where they happen; the rollback below must not be silent for these two.
+        reportSaveFailure(cause, lifetime.projectId);
+
+        throw cause;
+      }
 
       return true;
     } catch {

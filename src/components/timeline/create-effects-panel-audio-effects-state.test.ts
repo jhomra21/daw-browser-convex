@@ -87,6 +87,8 @@ const createDevice = (
     sidechainRoutes?: ExternalSidechainRoute[];
     allocateProcessorEdit?: EffectsPanelContext["allocateProcessorEdit"];
     onEffectParamsCommitted?: EffectsPanelContext["onEffectParamsCommitted"];
+    onLocalSaveFailed?: EffectsPanelContext["onLocalSaveFailed"];
+    onDevicesInserted?: EffectsPanelContext["onDevicesInserted"];
   } = {},
 ) => {
   const [currentTargetId, setCurrentTargetId] = createSignal(options.targetId ?? "track-1");
@@ -109,6 +111,8 @@ const createDevice = (
       allocateProcessorEdit: options.allocateProcessorEdit ?? createProcessorEditRegistry(() => 120).allocate,
       deliverProcessor: options.deliverProcessor,
       onEffectParamsCommitted: options.onEffectParamsCommitted,
+      onLocalSaveFailed: options.onLocalSaveFailed,
+      onDevicesInserted: options.onDevicesInserted,
       persistAudioEffectOrder: options.persistAudioEffectOrder,
       persistSidechainRoute: options.persistSidechainRoute,
     },
@@ -762,6 +766,40 @@ describe("effects panel instance engine synchronization", () => {
       expect(added).toBe(false);
       expect(device.orderedEffects()).toEqual([]);
       expect(engine.trackFxCalls.at(-1)?.instances).toEqual([]);
+      dispose();
+    });
+  });
+
+  test("reports why an add was rolled back when the chain order cannot be saved", async () => {
+    await createRoot(async (dispose) => {
+      const failures: string[] = [];
+
+      const { device } = createDevice(new SpyAudioEngine(), {
+        projectId: `project:effects-add-reorder-failure-${crypto.randomUUID()}`,
+        persistAudioEffectOrder: () => Promise.reject(new Error("Mixed effect row is corrupt.")),
+        onLocalSaveFailed: (_projectId, message) => failures.push(message),
+      });
+
+      expect(await device.addByKindToTarget("track-1", "compressor")).toBe(false);
+      expect(device.orderedEffects()).toEqual([]);
+      expect(failures).toEqual(["Mixed effect row is corrupt."]);
+      dispose();
+    });
+  });
+
+  test("reports why an add was rolled back when its history step cannot be recorded", async () => {
+    await createRoot(async (dispose) => {
+      const failures: string[] = [];
+
+      const { device } = createDevice(new SpyAudioEngine(), {
+        projectId: `project:effects-add-history-failure-${crypto.randomUUID()}`,
+        onDevicesInserted: () => { throw new Error("History could not be recorded."); },
+        onLocalSaveFailed: (_projectId, message) => failures.push(message),
+      });
+
+      expect(await device.addByKindToTarget("track-1", "compressor")).toBe(false);
+      expect(device.orderedEffects()).toEqual([]);
+      expect(failures).toEqual(["History could not be recorded."]);
       dispose();
     });
   });

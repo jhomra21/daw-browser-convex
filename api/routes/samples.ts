@@ -98,10 +98,10 @@ export function registerPublicSampleRoutes(app: App, dependencies: PublicSampleR
 
       if (!key.startsWith('default/')) return withPublicSampleCors(c.json({ error: 'Invalid key' }, 400), origin)
 
-      const obj = await c.env.daw_audio_samples.get(key)
+      const obj = await c.env.daw_audio_samples.get(key, { range: c.req.raw.headers })
 
       if (!obj) {
-        const fallbackResponse = await fetchFallbackDefaultSample(c.env, c.req.url, key)
+        const fallbackResponse = await fetchFallbackDefaultSample(c.env, c.req.url, key, c.req.header('Range'))
 
         if (fallbackResponse) return withPublicSampleCors(fallbackResponse, origin)
 

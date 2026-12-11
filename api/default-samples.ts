@@ -150,13 +150,13 @@ export const listDefaultSamples = async (env: Env, requestUrl: string) => {
   return { samples }
 }
 
-export const fetchFallbackDefaultSample = async (env: Env, requestUrl: string, key: string) => {
+export const fetchFallbackDefaultSample = async (env: Env, requestUrl: string, key: string, range?: string) => {
   const baseUrl = fallbackBaseUrl(env, requestUrl)
 
   if (!baseUrl) return null
 
   const response = await withTimeout(
-    fetch(`${baseUrl}/api/default-sample?key=${encodeURIComponent(key)}`),
+    fetch(`${baseUrl}/api/default-sample?key=${encodeURIComponent(key)}`, range ? { headers: { Range: range } } : undefined),
     DEFAULT_SAMPLE_LIST_TIMEOUT_MS,
   )
 

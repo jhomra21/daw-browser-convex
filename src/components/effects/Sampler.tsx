@@ -5,7 +5,7 @@ import type { SampledInstrumentBuffer } from "@daw-browser/audio-engine/sampled-
 import EffectShell from "~/components/effects/EffectShell";
 import SimplerView from "~/components/effects/SimplerView";
 import { ChoiceMenu } from "~/components/ui/device-control";
-import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE } from "~/lib/sample-drag-data";
+import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, toDeviceSample } from "~/lib/sample-drag-data";
 import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
 import type { SamplerLoadStatus } from "~/lib/sampler-buffer-sync";
 
@@ -59,7 +59,7 @@ const Sampler: Component<SamplerProps> = (props) => {
     if (props.params.zones.length === 0) setView("simpler");
     props.onAddZone({
       id: crypto.randomUUID(),
-      sample,
+      sample: toDeviceSample(sample),
       keyLow: 0,
       keyHigh: 127,
       velocityLow: 1,

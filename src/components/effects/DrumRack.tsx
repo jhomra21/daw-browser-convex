@@ -27,7 +27,7 @@ import SampleWaveform from "~/components/effects/SampleWaveform";
 import { PadFlash } from "~/components/effects/device-meters";
 import { DeviceToggleButton } from "~/components/ui/device-control";
 import Knob from "~/components/ui/knob";
-import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, type SampleDragData } from "~/lib/sample-drag-data";
+import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, toDeviceSample, type SampleDragData } from "~/lib/sample-drag-data";
 import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
 import { useDevicePixelRatio } from "~/lib/device-pixel-ratio";
 import type { NativeInstrumentPreparation } from "~/lib/desktop/native-instrument-budget-policy";
@@ -48,14 +48,6 @@ type DrumRackProps = {
   nativeStatus?: NativeInstrumentPreparation;
   error?: string;
 };
-
-const sampleToAssignment = (sample: SampleDragData): DrumRackSampleAssignment => ({
-  assetKey: sample.assetKey,
-  url: sample.url,
-  name: sample.name,
-  sourceKind: sample.sourceKind,
-  source: sample.source,
-});
 
 const formatSampleLength = (pad: DrumRackPadParams) => {
   const duration = pad.sample?.source.durationSec;
@@ -151,7 +143,7 @@ const DrumRack: Component<DrumRackProps> = (props) => {
   };
 
   const assignSample = (pad: DrumRackPadParams, sample: SampleDragData) => {
-    const assignment = sampleToAssignment(sample);
+    const assignment = toDeviceSample(sample);
     props.onAssignSampleToPad(pad.id, assignment);
   };
 

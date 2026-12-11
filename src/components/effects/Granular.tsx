@@ -5,7 +5,7 @@ import EffectShell from "~/components/effects/EffectShell";
 import Knob from "~/components/ui/knob";
 import { DeviceToggleButton } from "~/components/ui/device-control";
 import { formatDeviceDb, formatDevicePercent } from "~/lib/device-value-format";
-import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE } from "~/lib/sample-drag-data";
+import { parseSampleDragData, SAMPLE_DRAG_DATA_TYPE, toDeviceSample } from "~/lib/sample-drag-data";
 import { resolveDefaultSampleReference } from "~/lib/default-sample-cache";
 import { takeTypedNumber } from "~/lib/when-number";
 import type { GranularLoadStatus } from "~/lib/sampler-buffer-sync";
@@ -44,7 +44,7 @@ const Granular: Component<GranularProps> = (props) => {
     if (!sample) return;
 
     const zone: SamplerZone = {
-      id: crypto.randomUUID(), sample, keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,
+      id: crypto.randomUUID(), sample: toDeviceSample(sample), keyLow: 0, keyHigh: 127, velocityLow: 1, velocityHigh: 127,
       rootNote: 60, tuneCents: 0, gain: 1, pan: 0, roundRobinGroup: 0, roundRobinIndex: 0,
       playbackMode: "one-shot", startSec: 0, endSec: sample.source.durationSec, crossfadeSec: 0, chokeGroup: 0, envelopeMode: 'trigger',
     };

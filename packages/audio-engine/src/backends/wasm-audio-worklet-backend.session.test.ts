@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { audioCoreContractVersion, type AudioAssetRef, type AudioCoreGraphSnapshot } from "../../../audio-core-contract/src"
 import { PortableWasmPlaybackSession } from "./wasm-audio-worklet-backend"
 import { encodePortableGraphEnvelope } from "../native-host-wire"
+import { outputMeterBlockBytes } from "../output-meter"
 import {
   portableWasmProtocolVersion,
   type PortableWasmControlMessage,
@@ -329,4 +330,28 @@ test("C9a an adoption publish posts the sources of its revision with it", async 
   expect(posted).toEqual([
     { version: portableWasmProtocolVersion, type: "publish-graph", requestId: 1, revision: 2, requireContinuity: true, publicationFrame: 100, sources },
   ])
+})
+
+test("output meters are requested from the worklet with the first listener and released with the last, and each block reaches every listener decoded", () => {
+  const { calls, node, session } = createSession()
+  const heard: number[][] = []
+  const block = new Uint8Array(outputMeterBlockBytes)
+  const view = new DataView(block.buffer)
+  view.setUint32(0, 1600, true)
+  view.setUint32(4, 1, true)
+  view.setBigUint64(8, 5n, true)
+  view.setFloat32(16, 0.25, true)
+  view.setFloat32(20, 0.25, true)
+  view.setFloat32(24, 1, true)
+  const stopFirst = session.onOutputMeters((entries) => heard.push(entries.map((entry) => entry.left)))
+  const stopSecond = session.onOutputMeters((entries) => heard.push(entries.map((entry) => entry.right)))
+  expect(calls.filter((call) => call === "meters")).toHaveLength(1)
+  node.port.onmessage?.(new MessageEvent("message", { data: { version: portableWasmProtocolVersion, type: "output-meters", bytes: block } }))
+  expect(heard).toEqual([[0.5], [0.5]])
+  stopFirst()
+  expect(calls.filter((call) => call === "meters")).toHaveLength(1)
+  stopSecond()
+  expect(calls.filter((call) => call === "meters")).toHaveLength(2)
+  session.dispose()
+  expect(() => session.onOutputMeters(() => undefined)).toThrow()
 })

@@ -511,6 +511,9 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
     core.device_tap.applied_node = tap_selection;
     core.device_tap.block = {};
   }
+  const bool metered = core.meter.enabled.load(std::memory_order_acquire) != 0;
+  if (metered) meter_begin(core.meter, graph.node_count, block.frame_count);
+  else if (core.meter.block.entry_count != 0) core.meter.block = {};
   const bool solo = resolve_mixer_solo(core, graph, block.frame_count);
   for (uint32_t ordered = 0; ordered < graph.total_node_count(); ++ordered) {
     const uint32_t node_index = graph.process_order[ordered];
@@ -826,6 +829,10 @@ void process_graph(Core &core, const daw_audio_core_process_block &block) {
       *graph_stage_sample(core, kGraphOutputStage, node_index, 1, frame) = std::isfinite(right) ? right : 0.0F;
     }
     latch_mixer_block(core, mixer);
+    if (metered && !ghost_node) {
+      meter_measure(core.meter, node_index, node.id, graph_stage_sample(core, kGraphOutputStage, node_index, 0, 0),
+        graph_stage_sample(core, kGraphOutputStage, node_index, 1, 0), block.frame_count);
+    }
 #if defined(DAW_AUDIO_CORE_ENABLE_NATIVE_GRAPH_HOOKS)
     if (!ghost_node && core.published_native_hooks->observer != nullptr) {
       const auto project_frame = project_time_frame(core);

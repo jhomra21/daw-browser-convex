@@ -430,6 +430,7 @@ static daw_audio_core_result process_block(
     return DAW_AUDIO_CORE_OK;
   }
   prepare_active_source_ranges(*core, nullptr);
+  core->meter.block = {};
   for (uint32_t channel = 0; channel < block->channel_count; ++channel) {
     float *output = block->outputs[channel];
     for (uint32_t frame = 0; frame < block->frame_count; ++frame) output[frame] = summed_input(*block, channel, frame);

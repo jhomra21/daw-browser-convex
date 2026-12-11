@@ -29,6 +29,7 @@ export type PortableSession = Pick<
   onTransportPosition?: PortableWasmPlaybackSession["onTransportPosition"]
   selectDeviceTapNode?: PortableWasmPlaybackSession["selectDeviceTapNode"]
   onDeviceTap?: PortableWasmPlaybackSession["onDeviceTap"]
+  onOutputMeters?: PortableWasmPlaybackSession["onOutputMeters"]
   onGraphContinuity?: PortableWasmPlaybackSession["onGraphContinuity"]
 }
 

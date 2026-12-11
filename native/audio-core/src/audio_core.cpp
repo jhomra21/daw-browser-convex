@@ -41,6 +41,22 @@ extern "C" daw_audio_core_result daw_audio_core_set_device_tap_node(daw_audio_co
   return DAW_AUDIO_CORE_OK;
 }
 
+static_assert(sizeof(daw_audio_meter_entry) == 24 && sizeof(daw_audio_meter_block) == 8 + 24 * DAW_AUDIO_CORE_METER_MAX_NODES
+    && DAW_AUDIO_CORE_METER_MAX_NODES == kMaximumLiveNodes,
+  "the meter block is read from Wasm memory at these offsets, one entry for each live node");
+
+extern "C" daw_audio_core_result daw_audio_core_set_meters_enabled(daw_audio_core_handle core, uint32_t enabled) {
+  Core *target = to_core(core);
+  if (target == nullptr) return DAW_AUDIO_CORE_INVALID_ARGUMENT;
+  target->meter.enabled.store(enabled, std::memory_order_release);
+  return DAW_AUDIO_CORE_OK;
+}
+
+extern "C" const daw_audio_meter_block *daw_audio_core_meters(daw_audio_core_handle core) {
+  const Core *target = to_core(core);
+  return target == nullptr ? nullptr : &target->meter.block;
+}
+
 extern "C" const daw_audio_device_tap_block *daw_audio_core_device_tap(daw_audio_core_handle core) {
   const Core *target = to_core(core);
   return target == nullptr ? nullptr : &target->device_tap.block;

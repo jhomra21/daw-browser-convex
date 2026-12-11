@@ -426,9 +426,9 @@ export function useTimelinePlayback(
 
     const unsubscribeBrowser = requiresNativeAudio
       ? () => undefined
-      : audioEngine.subscribeTrackStereoLevels?.((levels) => {
+      : portableBrowserPlayback.subscribeTrackLevels((levels) => {
         if (!nativePlayback.isPrepared()) listener(levels)
-      }) ?? (() => undefined)
+      })
 
     return () => {
       unsubscribeNative()
@@ -443,9 +443,9 @@ export function useTimelinePlayback(
 
     const unsubscribeBrowser = requiresNativeAudio
       ? () => undefined
-      : audioEngine.subscribeMasterStereoLevels?.((levels) => {
+      : portableBrowserPlayback.subscribeMasterLevels((levels) => {
         if (!nativePlayback.isPrepared()) listener(levels)
-      }) ?? (() => undefined)
+      })
 
     return () => {
       unsubscribeNative()

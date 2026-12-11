@@ -180,6 +180,13 @@ if(BUILD_TESTING)
   endforeach()
   # The cost of the tap only means something optimised.
   add_test(NAME daw-device-tap-bench COMMAND daw-device-tap-test bench CONFIGURATIONS Release RelWithDebInfo)
+  # The output meter block (post-fader level and peak of every live node): one ctest per group.
+  add_executable(daw-meter-test tests/meter_test.cpp)
+  target_compile_features(daw-meter-test PRIVATE cxx_std_20)
+  target_link_libraries(daw-meter-test PRIVATE daw-audio-core)
+  foreach(group off-by-default levels post-fader group-and-clip topology silence)
+    add_test(NAME daw-meter-${group} COMMAND daw-meter-test ${group})
+  endforeach()
   # Synth modulation and velocity (S7, S9): one ctest per group, through the public C API.
   add_executable(daw-synth-modulation-test tests/synth_modulation_test.cpp)
   target_compile_features(daw-synth-modulation-test PRIVATE cxx_std_20)
@@ -421,6 +428,8 @@ if(DAW_AUDIO_CORE_BUILD_WASM OR DAW_AUDIO_CORE_BUILD_WASM_HARNESS)
     _daw_audio_core_wasm_graph_set_transport
     _daw_audio_core_wasm_graph_set_device_tap_node
     _daw_audio_core_wasm_graph_device_tap
+    _daw_audio_core_wasm_graph_set_meters_enabled
+    _daw_audio_core_wasm_graph_meters
     _daw_audio_core_wasm_graph_schedule_sample_source
     _daw_audio_core_wasm_graph_replace_sample_sources
     _daw_audio_core_wasm_graph_reset_sample_sources

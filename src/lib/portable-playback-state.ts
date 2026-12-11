@@ -20,6 +20,7 @@ import type { AudioPcmSourceResolver } from "~/lib/audio-pcm-source-resolver"
 import type { PortablePreparedStretch, PortableOrdinaryDescriptor } from "~/lib/portable-playback-assets"
 import type { PortableSession, PortablePagedPreparation, PortablePreparedSource } from "~/lib/portable-paged-sources"
 import type { PlaybackDeviceTap } from "~/lib/portable-playback-device-tap"
+import type { PlaybackMeters } from "~/lib/portable-playback-meters"
 
 export type PortableStartResult = "started" | "unavailable"
 
@@ -309,4 +310,5 @@ export type PortableControllerContext = {
   playback: PortablePlaybackState
   stretchRepository: PreparedStretchArtifactRepository
   deviceTap: PlaybackDeviceTap
+  meters: PlaybackMeters
 }

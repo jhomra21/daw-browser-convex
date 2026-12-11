@@ -4,6 +4,7 @@ import { nativeGraphNodeId, nativeMasterNodeId } from './native-host-wire'
 import type { PortableWasmControlMessage, PortableWasmStatusMessage } from './portable-wasm-protocol'
 
 const hostV2Url = new URL('../../../public/audio-worklets/daw-portable-audio-core-host-v2.js', import.meta.url)
+
 // The tracked artifact, not the untracked build tree: a checkout whose build predates the meter exports must not fail these tests.
 const wasmUrl = new URL('../../../public/audio-core/daw-audio-core.wasm', import.meta.url)
 

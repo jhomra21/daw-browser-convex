@@ -30,8 +30,10 @@ type EffectsPanelInstrumentSectionProps = {
 };
 
 export const EffectsPanelInstrumentSection: Component<EffectsPanelInstrumentSectionProps> = (props) => (
+  // Keyboard-local: Delete on a device here, such as the arpeggiator, which has no delete of its own, never reaches the track.
   <div
     class="flex h-full shrink-0 items-stretch gap-3"
+    data-timeline-keyboard-local="true"
   >
     <Show when={props.instrument.state.arp.params()}>
       {(params) => (

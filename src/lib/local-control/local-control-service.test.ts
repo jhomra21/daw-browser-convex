@@ -672,3 +672,20 @@ test('validates and persists every injected actor claim', async () => {
     actions: [{ kind: 'project.rename', name: 'Actor claims again' }],
   })).idempotencyReplay).toBe(false)
 })
+
+test('an unexpected failure names its reason instead of the generic text', async () => {
+  const project = await createLocalProject(`Unexpected ${crypto.randomUUID()}`)
+  const service = createLocalControlService({ actor })
+
+  const unregister = registerPendingLocalProjectWriteFlusher('effects', project.id, async () => {
+    throw new Error('Effect write was refused')
+  })
+
+  try {
+    await expect(service.snapshotV2({ projectId: project.id })).rejects.toMatchObject({
+      data: { code: 'internal', message: 'Local control operation failed: Effect write was refused' },
+    })
+  } finally {
+    unregister()
+  }
+})

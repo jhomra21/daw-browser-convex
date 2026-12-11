@@ -8,6 +8,8 @@ import type { DeviceDeleteHistoryEntry, DeviceRef } from './types'
 
 // A delete is the control action that removes the device, so the project captures a recovery of the device with its position in the chain,
 // its params, its automation and the sidechain routes that name it. Undo restores that recovery; there is no second restore path to keep in step.
+const maxConflictAttempts = 5
+
 const deleteAction = (snapshot: ProjectSnapshotV2, input: { trackId?: Track['id']; device: DeviceRef }): ControlActionV1 | undefined => {
   const { trackId, device } = input
 
@@ -34,9 +36,10 @@ const deleteAction = (snapshot: ProjectSnapshotV2, input: { trackId?: Track['id'
 }
 
 // Deletes the device through project control and resolves with the recovery it captured, or undefined when the device is not in the project.
-// A refusal (a frozen track, a viewer) rejects with the control error. A revision conflict rebuilds the action from a fresh snapshot once.
+// A refusal (a frozen track, a viewer) rejects with the control error. Each revision conflict rebuilds the action from a fresh snapshot, so a
+// delete that lost to another edit finds its device gone or deletes it at the new revision. Another writer that keeps winning ends the delete with the conflict.
 export const removeDevice = async (control: ProjectControlClient, projectId: string, input: { trackId?: Track['id']; device: DeviceRef }) => {
-  for (let attempt = 0; ; attempt++) {
+  for (let attempt = 1; ; attempt++) {
     const snapshot = await control.snapshotV2()
     const action = deleteAction(snapshot, input)
 
@@ -55,7 +58,7 @@ export const removeDevice = async (control: ProjectControlClient, projectId: str
 
       return recovery.id
     } catch (error) {
-      if (attempt > 0 || !isProjectControlRevisionConflict(error)) throw error
+      if (attempt >= maxConflictAttempts || !isProjectControlRevisionConflict(error)) throw error
     }
   }
 }

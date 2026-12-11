@@ -27,6 +27,42 @@ test('deletes external processor rows with their target track', async () => {
   expect(await db.getAllFromIndex('entities', 'by-kind', externalPluginEntityKind)).toEqual([])
 })
 
+const putEffectRow = async (projectId: string, id: string, targetId: string, effect: string) => {
+  const db = await openLocalProjectDb(projectId)
+  await db.put('entities', createLocalProjectEntityRow('effect', id, { id, targetId, effect, params: {}, index: 0, updatedAt: 1 }, 1))
+}
+
+const effectRowIds = async (projectId: string) => (
+  (await (await openLocalProjectDb(projectId)).getAllFromIndex('entities', 'by-kind', 'effect')).map((row) => row.id).sort()
+)
+
+test('deleting a track removes its device rows and keeps the other tracks', async () => {
+  const projectId = `project:delete-track-devices-${crypto.randomUUID()}`
+  const repository = createLocalTimelineRepository(projectId)
+  const gone = await repository.createTrack({ id: 'gone', kind: 'instrument' })
+  const kept = await repository.createTrack({ id: 'kept', kind: 'audio' })
+  await putEffectRow(projectId, 'gone:instrument', gone.id, 'instrument')
+  await putEffectRow(projectId, 'gone:compressor', gone.id, 'compressor')
+  await putEffectRow(projectId, 'kept:compressor', kept.id, 'compressor')
+
+  await repository.deleteTrack(gone.id)
+
+  expect(await effectRowIds(projectId)).toEqual(['kept:compressor'])
+})
+
+test('ungrouping removes the group device rows and keeps the other tracks', async () => {
+  const projectId = `project:ungroup-devices-${crypto.randomUUID()}`
+  const repository = createLocalTimelineRepository(projectId)
+  const group = await repository.createTrack({ id: 'group', kind: 'audio', channelRole: 'group' })
+  const kept = await repository.createTrack({ id: 'kept', kind: 'audio' })
+  await putEffectRow(projectId, 'group:compressor', group.id, 'compressor')
+  await putEffectRow(projectId, 'kept:compressor', kept.id, 'compressor')
+
+  await repository.ungroupTrack(group.id)
+
+  expect(await effectRowIds(projectId)).toEqual(['kept:compressor'])
+})
+
 test('normalizes and preserves expanded local MIDI without reference equality', async () => {
   const projectId = 'project:local-expanded-midi'
   const repository = createLocalTimelineRepository(projectId)

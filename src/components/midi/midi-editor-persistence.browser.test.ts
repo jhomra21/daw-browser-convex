@@ -33,6 +33,11 @@ import '~/index.css'
 
 window.midiKeyboardCalls = { delete: 0, space: 0 }
 window.midiNotesEditCount = 0
+window.midiDoubleClickTargets = []
+// Capture phase: the note's own dblclick handler stops propagation before it reaches the document.
+document.addEventListener('dblclick', (event) => {
+  if (event.target instanceof HTMLElement) window.midiDoubleClickTargets.push(event.target.dataset.midiNoteId ?? event.target.tagName)
+}, true)
 window.addEventListener('keydown', createTimelineKeyboardHandler({
   enabled: () => true,
   onSpace: () => { window.midiKeyboardCalls.space += 1 },
@@ -294,6 +299,12 @@ window.midiFixture = {
     window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
     flush()
   },
+  noteAt: (index) => {
+    const note = document.querySelectorAll('[data-midi-note="1"]')[index]
+    if (!(note instanceof HTMLElement)) throw new Error('MIDI note was not mounted.')
+    return { id: note.dataset.midiNoteId ?? '' }
+  },
+  doubleClickTargets: () => window.midiDoubleClickTargets,
   requestLocalDuplicate: () => {
     document.querySelector('[data-timeline-keyboard-local="true"]')?.dispatchEvent(new Event('timeline-local-duplicate'))
   },
@@ -382,6 +393,7 @@ const buildFixture = async () => {
 }
 
 const pointSchema = z.object({ x: z.number(), y: z.number() })
+const noteSchema = z.object({ id: z.string() })
 
 const midiSchema = z.object({
   notes: z.array(z.object({
@@ -393,6 +405,8 @@ const midiSchema = z.object({
     channel: z.number().optional(),
   })),
 })
+
+type MidiClip = z.infer<typeof midiSchema>
 
 const editorStateSchema = z.object({ noteCount: z.number(), selectedNoteCount: z.number(), retryVisible: z.boolean() })
 const panelSchema = z.object({ mode: z.string(), open: z.boolean(), audio: z.string().nullable(), midi: z.string().nullable() })
@@ -470,6 +484,7 @@ test('MIDI editor pointer-created notes persist in local IndexedDB and survive r
   let duplicateSelectedIds: string[] | undefined
   let duplicateUndo: z.infer<typeof midiSchema> | undefined
   let duplicateRedo: z.infer<typeof midiSchema> | undefined
+  let doubleClick: { emptyBefore: MidiClip; emptyAfter: MidiClip; target: z.infer<typeof noteSchema>; noteBefore: MidiClip; noteAfter: MidiClip; noteUndone: MidiClip; groupSelected: string[]; groupBefore: MidiClip; groupAfter: MidiClip; targets: string[] } | undefined
   let duplicateKey: { prevented: boolean } | undefined
   let failedRedo: z.infer<typeof failedReplaySchema> | undefined
   let afterFailedRedo: z.infer<typeof midiSchema> | undefined
@@ -679,6 +694,38 @@ test('MIDI editor pointer-created notes persist in local IndexedDB and survive r
     await read(okSchema, 'midiFixture.redo((midi) => midi.notes.length === 4).then(() => ({ ok: true }))')
     deletedAgain = await read(midiSchema, 'midiFixture.read()')
     trace.push({ step: 'multi-note-delete', detail: `Selected ${selectedBeforeDelete.selectedNoteCount} notes; Delete left ${deletedSelection.notes.length}; undo restored ${restoredSelection.notes.length}; redo left ${deletedAgain.notes.length}.` })
+    // A double-click on an empty cell adds one note. A double-click on a note deletes only that note, as one undo step.
+    // A double-click on one note of a selected group deletes only the clicked note.
+    const emptyBefore = await read(midiSchema, 'midiFixture.flush()')
+    // Column 7 of the top row, which no note uses. gridPoint scrolls the grid to its top first.
+    const emptyPoint = await read(pointSchema, 'midiFixture.gridPoint(7, 0)')
+    await run('mouse', 'move', String(Math.round(emptyPoint.x)), String(Math.round(emptyPoint.y)))
+    await run('mouse', 'down')
+    await run('mouse', 'up')
+    // The first press inserted a note; the second press of the double-click lands on that note.
+    const firstPress = await read(midiSchema, 'midiFixture.flush()')
+    const inserted = firstPress.notes.find((note) => !emptyBefore.notes.some((before) => before.id === note.id))
+
+    if (!inserted) throw new Error('The first press did not insert a note.')
+    await run('dblclick', `[data-midi-note-id="${inserted.id}"]`)
+    const emptyAfter = await read(midiSchema, 'midiFixture.flush()')
+    const target = await read(noteSchema, 'midiFixture.noteAt(0)')
+    const noteBefore = await read(midiSchema, 'midiFixture.flush()')
+    await run('click', `[data-midi-note-id="${target.id}"]`)
+    await run('dblclick', `[data-midi-note-id="${target.id}"]`)
+    const noteAfter = await read(midiSchema, 'midiFixture.flush()')
+    await read(okSchema, `midiFixture.undo((midi) => midi.notes.length === ${noteBefore.notes.length}).then(() => ({ ok: true }))`)
+    const noteUndone = await read(midiSchema, 'midiFixture.read()')
+    await read(okSchema, '(async () => { midiFixture.pointerSelectNote(0); midiFixture.pointerSelectNote(1, { metaKey: true }); return { ok: true } })()')
+    const groupSelected = await read(z.array(z.string()), 'midiFixture.selectedNoteIds()')
+    const groupTarget = await read(noteSchema, 'midiFixture.noteAt(0)')
+    const groupBefore = await read(midiSchema, 'midiFixture.flush()')
+    await run('click', `[data-midi-note-id="${groupTarget.id}"]`)
+    await run('dblclick', `[data-midi-note-id="${groupTarget.id}"]`)
+    const groupAfter = await read(midiSchema, 'midiFixture.flush()')
+    const targets = await read(z.array(z.string()), 'midiFixture.doubleClickTargets()')
+    doubleClick = { emptyBefore, emptyAfter, target, noteBefore, noteAfter, noteUndone, groupSelected, groupBefore, groupAfter, targets }
+    trace.push({ step: 'double-click-notes', detail: `Empty cell: ${emptyBefore.notes.length} -> ${emptyAfter.notes.length} notes. Note ${target.id}: ${noteBefore.notes.length} -> ${noteAfter.notes.length}; undo restored ${noteUndone.notes.length}. Group of ${groupSelected.length} selected: ${groupBefore.notes.length} -> ${groupAfter.notes.length}. Double-click targets: ${JSON.stringify(targets)}.` })
     await run('screenshot', browserEvidencePath('acceptance-reports/daw-experience-midi-velocity-2026-10-15.png'))
 
     await run('screenshot', `${retainedEvidenceDirectory}/midi-editor.png`)
@@ -699,6 +746,7 @@ test('MIDI editor pointer-created notes persist in local IndexedDB and survive r
       duplicate: { duplicated, selectedIds: duplicateSelectedIds, undo: duplicateUndo, redo: duplicateRedo, key: duplicateKey },
       routing,
       failedReplay: { failedRedo, afterFailedRedo, redoAfterFailure },
+      doubleClick,
       trace,
     }
 
@@ -770,6 +818,17 @@ test('MIDI editor pointer-created notes persist in local IndexedDB and survive r
   expect(deletedSelection?.notes).toHaveLength(4)
   expect(restoredSelection?.notes).toHaveLength(6)
   expect(deletedAgain?.notes).toHaveLength(4)
+  const emptyBeforeIds = doubleClick?.emptyBefore.notes.map((note) => note.id) ?? []
+  const emptyAdded = doubleClick?.emptyAfter.notes.filter((note) => !emptyBeforeIds.includes(note.id)) ?? []
+  expect(emptyAdded.map(({ beat, pitch }) => ({ beat, pitch }))).toEqual([{ beat: 7, pitch: 108 }])
+  expect(doubleClick?.emptyAfter.notes).toHaveLength(emptyBeforeIds.length + 1)
+  const noteIds = (midi: z.infer<typeof midiSchema> | undefined) => midi?.notes.map((note) => note.id) ?? []
+  const deletedId = doubleClick?.target.id
+  expect(noteIds(doubleClick?.noteAfter)).toEqual(noteIds(doubleClick?.noteBefore).filter((id) => id !== deletedId))
+  expect(doubleClick?.noteUndone.notes).toEqual(doubleClick?.noteBefore.notes)
+  expect(doubleClick?.groupSelected).toHaveLength(2)
+  expect(noteIds(doubleClick?.groupAfter)).toEqual(noteIds(doubleClick?.groupBefore).filter((id) => id !== deletedId))
+  expect(doubleClick?.targets).toContain(deletedId)
   const clipDetail = { mode: 'clip-detail', open: true }
   expect(routing?.audioRouted).toEqual({ ...clipDetail, audio: 'routing-audio', midi: null })
   expect(routing?.midiRouted).toEqual({ ...clipDetail, audio: null, midi: identity?.clipId })

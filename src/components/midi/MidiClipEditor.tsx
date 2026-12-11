@@ -146,6 +146,15 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
   })
 
   let gridRef: HTMLDivElement | undefined
+  // A double-click's dblclick follows its second press. The note its first press inserted is not a deletion target.
+  // Each press moves the note the press before it inserted into previousPressInsertedNoteId.
+  let lastPressInsertedNoteId: string | undefined
+  let previousPressInsertedNoteId: string | undefined
+
+  const recordPress = (insertedNoteId?: string) => {
+    previousPressInsertedNoteId = lastPressInsertedNoteId
+    lastPressInsertedNoteId = insertedNoteId
+  }
 
   const pointToCell = (container: HTMLElement, event: PointerEvent) => (
     grid().cellFromPointer(container, event)
@@ -294,6 +303,7 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
     const target = e.target
 
     if (target instanceof HTMLElement && target.closest('[data-midi-note="1"]')) return
+    recordPress()
     setSelectedNoteIds([])
 
     if (!persistence.canPersist()) { warnMissingUser();
@@ -313,6 +323,7 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
       const note = grid().noteFromCell(cell, crypto.randomUUID(), channel)
       const length = lastCreatedNoteLength() || note.length
       const nextNote = { ...note, length }
+      lastPressInsertedNoteId = nextNote.id
       const before = notes()
       const after = [...before, nextNote]
       setNotes(after)
@@ -355,6 +366,7 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
   const onNotePointerDown = (noteId: string, target: HTMLElement, e: PointerEvent) => {
     if (e.button !== 0) return
     focusEditorOnPointerDown(e)
+    recordPress()
     e.preventDefault()
     selectNote(noteId, e)
 
@@ -363,11 +375,6 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
     if (!persistence.canPersist()) { warnMissingUser();
 
  return }
-
-    // If this is a double-click, don't start dragging; deletion is handled by onDblClick
-    if (e.detail >= 2) {
-      return
-    }
 
     if (dragNote) return
     const n = grid().findNoteById(notes(), noteId);
@@ -399,10 +406,6 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
     window.addEventListener('keydown', onNoteDragKeyDown, noteDragListenerOptions)
     window.addEventListener('blur', cancelNoteDrag)
 
-    // The note element is re-rendered for every draft, so the stable grid owns the pointer.
-    try { el.setPointerCapture(e.pointerId) } catch {}
-
-    el.addEventListener('lostpointercapture', onNotePointerCancel)
     const dur = Math.max(0.05, grid().noteDurationSeconds(n.length, 0.6))
 
     if (props.trackId) props.onAuditionNote?.(props.trackId, n.pitch, midiNoteVelocity(n), dur)
@@ -439,6 +442,12 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
       )
     ) return
     drag.started = true
+
+    // The note element is re-rendered for every draft, so the stable grid owns the pointer once the drag starts.
+    // Capturing only here keeps a click on a note its click target, so a double-click reaches the note.
+    try { el.setPointerCapture(drag.pointerId) } catch {}
+
+    el.addEventListener('lostpointercapture', onNotePointerCancel)
     setSelectedNoteIds((selected) => selected.includes(drag.noteId) ? selected : [...selected, drag.noteId])
 
     const next = grid().noteFromDrag(drag.drag, cell, pointerStep)
@@ -687,6 +696,8 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
 
  return }
 
+              // The note the double-click's first press inserted is that press's note, not a deletion target.
+              if (note.id === previousPressInsertedNoteId) return
               deleteNote(note.id)
             }}
             data-midi-note="1"

@@ -400,13 +400,13 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuemax={props.clip.duration}
             aria-valuenow={endpointValue('fadeInStart')}
             aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeInStart', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
-            class="pointer-events-auto absolute bottom-0 z-40 size-4 -translate-x-1/2 translate-y-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
+            class="pointer-events-auto absolute bottom-0 z-40 size-4 -translate-x-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
             style={{ left: `${endpointPosition('fadeInStart')}%` }}
             ref={nativeListener('pointerdown', (event) => begin('fadeIn', 'fadeInStart', event))}
             onKeyDown={(event) => commitKeyboard('fadeIn', 'fadeInStart', event)}
             onBlur={() => finishKeyboard('fadeIn', 'fadeInStart')}
           >
-            <span class="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
+            <span class="absolute left-1/2 bottom-0 size-2.5 -translate-x-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
           </button>
           <button
             type="button"
@@ -417,13 +417,13 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuemax={props.clip.duration}
             aria-valuenow={endpointValue('fadeInEnd')}
             aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeInEnd', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
-            class="pointer-events-auto absolute top-0 z-40 size-4 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
+            class="pointer-events-auto absolute top-0 z-40 size-4 -translate-x-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
             style={{ left: `${endpointPosition('fadeInEnd')}%` }}
             ref={nativeListener('pointerdown', (event) => begin('fadeIn', 'fadeInEnd', event))}
             onKeyDown={(event) => commitKeyboard('fadeIn', 'fadeInEnd', event)}
             onBlur={() => finishKeyboard('fadeIn', 'fadeInEnd')}
           >
-            <span class="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
+            <span class="absolute left-1/2 top-0 size-2.5 -translate-x-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
           </button>
           <button
             type="button"
@@ -434,13 +434,13 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuemax={props.clip.duration}
             aria-valuenow={endpointValue('fadeOutStart')}
             aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeOutStart', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
-            class="pointer-events-auto absolute top-0 z-40 size-4 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
+            class="pointer-events-auto absolute top-0 z-40 size-4 -translate-x-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
             style={{ left: `${endpointPosition('fadeOutStart')}%` }}
             ref={nativeListener('pointerdown', (event) => begin('fadeOut', 'fadeOutStart', event))}
             onKeyDown={(event) => commitKeyboard('fadeOut', 'fadeOutStart', event)}
             onBlur={() => finishKeyboard('fadeOut', 'fadeOutStart')}
           >
-            <span class="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
+            <span class="absolute left-1/2 top-0 size-2.5 -translate-x-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
           </button>
           <button
             type="button"
@@ -451,13 +451,13 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuemax={props.clip.duration}
             aria-valuenow={endpointValue('fadeOutEnd')}
             aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeOutEnd', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
-            class="pointer-events-auto absolute bottom-0 z-40 size-4 -translate-x-1/2 translate-y-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
+            class="pointer-events-auto absolute bottom-0 z-40 size-4 -translate-x-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
             style={{ left: `${endpointPosition('fadeOutEnd')}%` }}
             ref={nativeListener('pointerdown', (event) => begin('fadeOut', 'fadeOutEnd', event))}
             onKeyDown={(event) => commitKeyboard('fadeOut', 'fadeOutEnd', event)}
             onBlur={() => finishKeyboard('fadeOut', 'fadeOutEnd')}
           >
-            <span class="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
+            <span class="absolute left-1/2 bottom-0 size-2.5 -translate-x-1/2 border border-(--clip-content) bg-(--clip-body) pointer-events-none" />
           </button>
           <Show when={showCurveHandle('fadeIn')}>
             <button

@@ -117,6 +117,11 @@ const isEffectForTrack = (value: LocalProjectStoredValue, trackId: TimelineTrack
   return isLocalProjectStoredObject(value) && value.targetId === trackId
 }
 
+// The mixed-order rewrite after a track goes puts back every row it is given, so the track's own rows must not be among them.
+const effectRowsKept = (rows: readonly LocalProjectEntityRow[], trackId: TimelineTrackId) => (
+  rows.filter((row) => !isEffectForTrack(row.value, trackId))
+)
+
 const isSidechainRoute = (value: LocalProjectStoredValue): value is ExternalSidechainRoute => {
   return isLocalProjectStoredObject(value)
     && isStoredString(value.sourceTrackId)
@@ -748,7 +753,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
 
       const deletionPlan = planLocalExternalProcessorDeletion({
         selectedExternalRows: externalPluginRows.filter((row) => isEffectForTrack(row.value, trackId)),
-        retainedMixedEffectRows: [...effectRows, ...externalPluginRows],
+        retainedMixedEffectRows: effectRowsKept([...effectRows, ...externalPluginRows], trackId),
       })
 
       applyLocalExternalProcessorDeletionPlanToStores(deletionPlan, {
@@ -1005,7 +1010,7 @@ export const createLocalTimelineRepository = (projectId: string): TimelineReposi
 
       const deletionPlan = planLocalExternalProcessorDeletion({
         selectedExternalRows: externalPluginRows.filter((row) => isEffectForTrack(row.value, groupId)),
-        retainedMixedEffectRows: [...effectRows, ...externalPluginRows],
+        retainedMixedEffectRows: effectRowsKept([...effectRows, ...externalPluginRows], groupId),
       })
 
       applyLocalExternalProcessorDeletionPlanToStores(deletionPlan, {

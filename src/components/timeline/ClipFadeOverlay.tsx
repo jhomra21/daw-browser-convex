@@ -301,6 +301,11 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
     return pointInSlice(props.clip.duration - fades.fadeOutEndSec)
   }
 
+  // The endpoint button is centred on its fade point, and its square is centred in the button. Clamping the centre to half a square (size-2.5) inside each edge keeps the square fully inside the clip at 0% and 100%.
+  const endpointLeft = (mode: Exclude<FadeInteractionMode, 'curve'>) => (
+    `clamp(0.3125rem, ${endpointPosition(mode)}%, calc(100% - 0.3125rem))`
+  )
+
   const curvePosition = (side: 'fadeIn' | 'fadeOut') => {
     const control = getNormalizedClipFadeBezierControlPoint(currentFades(), props.clip.duration, side)
 
@@ -401,7 +406,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuenow={endpointValue('fadeInStart')}
             aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeInStart', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
             class="pointer-events-auto absolute bottom-0 z-40 size-4 -translate-x-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
-            style={{ left: `${endpointPosition('fadeInStart')}%` }}
+            style={{ left: endpointLeft('fadeInStart') }}
             ref={nativeListener('pointerdown', (event) => begin('fadeIn', 'fadeInStart', event))}
             onKeyDown={(event) => commitKeyboard('fadeIn', 'fadeInStart', event)}
             onBlur={() => finishKeyboard('fadeIn', 'fadeInStart')}
@@ -418,7 +423,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuenow={endpointValue('fadeInEnd')}
             aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeInEnd', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
             class="pointer-events-auto absolute top-0 z-40 size-4 -translate-x-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
-            style={{ left: `${endpointPosition('fadeInEnd')}%` }}
+            style={{ left: endpointLeft('fadeInEnd') }}
             ref={nativeListener('pointerdown', (event) => begin('fadeIn', 'fadeInEnd', event))}
             onKeyDown={(event) => commitKeyboard('fadeIn', 'fadeInEnd', event)}
             onBlur={() => finishKeyboard('fadeIn', 'fadeInEnd')}
@@ -435,7 +440,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuenow={endpointValue('fadeOutStart')}
             aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeOutStart', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
             class="pointer-events-auto absolute top-0 z-40 size-4 -translate-x-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
-            style={{ left: `${endpointPosition('fadeOutStart')}%` }}
+            style={{ left: endpointLeft('fadeOutStart') }}
             ref={nativeListener('pointerdown', (event) => begin('fadeOut', 'fadeOutStart', event))}
             onKeyDown={(event) => commitKeyboard('fadeOut', 'fadeOutStart', event)}
             onBlur={() => finishKeyboard('fadeOut', 'fadeOutStart')}
@@ -452,7 +457,7 @@ const ClipFadeOverlay: Component<ClipFadeOverlayProps> = (props) => {
             aria-valuenow={endpointValue('fadeOutEnd')}
             aria-valuetext={clipFadeControlValueText(currentFades(), 'fadeOutEnd', props.bpm, props.timeSignature ?? DEFAULT_TIME_SIGNATURE)}
             class="pointer-events-auto absolute bottom-0 z-40 size-4 -translate-x-1/2 cursor-ew-resize rounded-full bg-transparent touch-none"
-            style={{ left: `${endpointPosition('fadeOutEnd')}%` }}
+            style={{ left: endpointLeft('fadeOutEnd') }}
             ref={nativeListener('pointerdown', (event) => begin('fadeOut', 'fadeOutEnd', event))}
             onKeyDown={(event) => commitKeyboard('fadeOut', 'fadeOutEnd', event)}
             onBlur={() => finishKeyboard('fadeOut', 'fadeOutEnd')}

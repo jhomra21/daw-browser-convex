@@ -22,7 +22,7 @@ import { buildTimelineTrackRow } from '~/lib/timeline-repository/track-row-build
 import { normalizeMixedEffectEntityRows } from '~/lib/mixed-effect-order'
 import { getNextUntitledProjectName } from '~/lib/project-naming'
 import type { GlobalProjectsDB, ProjectDB } from '~/lib/local-project-db-schema'
-import { planOrphanTrackRowCleanup } from '~/lib/local-project-orphan-rows'
+import { planGranularSampleRepair, planOrphanTrackRowCleanup } from '~/lib/local-project-orphan-rows'
 import { TRACK_ROW_KIND } from '~/lib/local-project-rows'
 import { z } from 'zod'
 
@@ -418,14 +418,16 @@ const openGlobalProjectsDb = () => {
 }
 
 // Projects deleted a track before the device rows were deleted with it keep those rows; playback refuses to start on them.
+// A Granular zone that kept the drag payload's keys makes every save fail; its sample is trimmed to the stored fields.
 // Runs once per connection, before any reader gets the database, and writes no history.
-const removeOrphanTrackRows = async (db: IDBPDatabase<ProjectDB>): Promise<void> => {
+const repairLegacyDeviceRows = async (db: IDBPDatabase<ProjectDB>): Promise<void> => {
   const tx = db.transaction('entities', 'readwrite')
   const rows = await tx.store.getAll()
   const trackIds = new Set(rows.filter((row) => row.kind === TRACK_ROW_KIND).map((row) => row.id))
 
   await Promise.all([
     ...planOrphanTrackRowCleanup(rows, trackIds).map((key) => tx.store.delete(key)),
+    ...planGranularSampleRepair(rows).map((row) => tx.store.put(row)),
     tx.done,
   ])
 }
@@ -520,7 +522,7 @@ export const openLocalProjectDb = (projectId: string): Promise<IDBPDatabase<Proj
     },
   }).then(async (db) => {
     // A failed cleanup is retried on the next load; it must not make the project unopenable.
-    await removeOrphanTrackRows(db).catch(() => undefined)
+    await repairLegacyDeviceRows(db).catch(() => undefined)
 
     return db
   })

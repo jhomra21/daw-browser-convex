@@ -302,6 +302,14 @@ const parseApprovalRow = (value: LocalControlApprovalRow): LocalControlApprovalR
   }
 }
 
+// A stored row the project schema refuses is a ZodError; its first issue names the path and the key.
+const describeFailure = (error: ErrorInput) => {
+  const issue = error instanceof z.ZodError ? error.issues[0] : undefined
+  const reason = issue ? `${issue.path.join('.')}: ${issue.message}` : error instanceof Error ? error.message : String(error)
+
+  return reason.slice(0, 900)
+}
+
 const serviceOperation = async <Value>(
   callback: () => Promise<Value>,
   isAvailabilityFailure?: (error: ErrorInput) => boolean,
@@ -333,7 +341,9 @@ const serviceOperation = async <Value>(
       }
     }
 
-    return fail('internal', 'Local control operation failed.')
+    console.error('Local control operation failed', error)
+
+    return fail('internal', `Local control operation failed: ${describeFailure(error)}`)
   }
 }
 

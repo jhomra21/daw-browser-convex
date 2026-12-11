@@ -22,6 +22,8 @@ import { buildTimelineTrackRow } from '~/lib/timeline-repository/track-row-build
 import { normalizeMixedEffectEntityRows } from '~/lib/mixed-effect-order'
 import { getNextUntitledProjectName } from '~/lib/project-naming'
 import type { GlobalProjectsDB, ProjectDB } from '~/lib/local-project-db-schema'
+import { planOrphanTrackRowCleanup } from '~/lib/local-project-orphan-rows'
+import { TRACK_ROW_KIND } from '~/lib/local-project-rows'
 import { z } from 'zod'
 
 export const LOCAL_PROJECT_SCHEMA_VERSION = 2
@@ -415,6 +417,28 @@ const openGlobalProjectsDb = () => {
   return promise
 }
 
+// Projects deleted a track before the device rows were deleted with it keep those rows; playback refuses to start on them.
+// Runs once per connection, before any reader gets the database, and writes no history.
+const removeOrphanTrackRows = async (db: IDBPDatabase<ProjectDB>): Promise<void> => {
+  const tx = db.transaction('entities', 'readwrite')
+  const rows = await tx.store.getAll()
+  const trackIds = new Set(rows.filter((row) => row.kind === TRACK_ROW_KIND).map((row) => row.id))
+
+  await Promise.all([
+    ...planOrphanTrackRowCleanup(rows, trackIds).map((key) => tx.store.delete(key)),
+    tx.done,
+  ])
+}
+
+export const closeLocalProjectDb = async (projectId: string): Promise<string> => {
+  const dbName = getProjectDbName(projectId)
+  const cached = await projectDbPromises.get(dbName)
+  cached?.close()
+  projectDbPromises.delete(dbName)
+
+  return dbName
+}
+
 export const openLocalProjectDb = (projectId: string): Promise<IDBPDatabase<ProjectDB>> => {
   const dbName = getProjectDbName(projectId)
   const cached = projectDbPromises.get(dbName)
@@ -494,6 +518,11 @@ export const openLocalProjectDb = (projectId: string): Promise<IDBPDatabase<Proj
 
       if (target instanceof IDBDatabase) target.close()
     },
+  }).then(async (db) => {
+    // A failed cleanup is retried on the next load; it must not make the project unopenable.
+    await removeOrphanTrackRows(db).catch(() => undefined)
+
+    return db
   })
 
   projectDbPromises.set(dbName, promise)
@@ -509,14 +538,7 @@ const projectDeletionDependencies = (
 ): LocalProjectDeletionDependencies => ({
   catalog,
   openProjectDb: openLocalProjectDb,
-  closeProjectConnection: async (projectId) => {
-    const dbName = getProjectDbName(projectId)
-    const cached = await projectDbPromises.get(dbName)
-    cached?.close()
-    projectDbPromises.delete(dbName)
-
-    return dbName
-  },
+  closeProjectConnection: closeLocalProjectDb,
   rootReference: () => navigator.storage.getDirectory(),
   projectOpfsRoot: getProjectOpfsRoot,
   saveDirectoryReference: saveProjectDirectoryHandleUnlocked,

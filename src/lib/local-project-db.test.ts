@@ -11,6 +11,8 @@ import {
   getProjectDbName,
   importLocalProject,
   listLocalProjects,
+  closeLocalProjectDb,
+  createLocalProjectEntityRow,
   openLocalProjectDb,
   renameLocalProject,
   setLocalProjectTimeSignature,
@@ -152,6 +154,7 @@ test('upgrades existing project databases additively and retains v1 rows', async
 
   const { index: _index, ...legacyProcessor } = processor
   const entityTransaction = legacy.transaction('entities', 'readwrite')
+  entityTransaction.objectStore('entities').put({ kind: 'track', id: processor.targetId, value: { id: processor.targetId }, updatedAt: 1 })
   entityTransaction.objectStore('entities').put({
     kind: 'external-plugin',
     id: `external-plugin:${processor.instanceId}`,
@@ -413,6 +416,41 @@ test('normalizes invalid imported and replacement time signatures to 4/4', async
       value: expect.objectContaining({ timeSignature: { numerator: 4, denominator: 4 } }),
     }))
   }
+})
+
+test('opening a project removes the device rows of tracks that no longer exist, once, without history', async () => {
+  const project = await createLocalProject('Orphans')
+  const db = await openLocalProjectDb(project.id)
+
+  const effect = (id: string, targetId: string, name = 'compressor') => createLocalProjectEntityRow('effect', id, { id, targetId, effect: name, params: {} }, 1)
+  await db.put('entities', createLocalProjectEntityRow('track', 'live', { id: 'live' }, 1))
+  await db.put('entities', createLocalProjectEntityRow('track', 'return', { id: 'return', channelRole: 'return' }, 1))
+  await Promise.all([
+    db.put('entities', effect('live:compressor', 'live')),
+    db.put('entities', effect('return:reverb', 'return', 'reverb')),
+    db.put('entities', effect('master:limiter', 'master', 'master-limiter')),
+    db.put('entities', effect('track:gone:instrument', 'gone', 'instrument')),
+    db.put('entities', effect('gone:compressor', 'gone')),
+    db.put('entities', createLocalProjectEntityRow('external-plugin', 'external-plugin:gone', { targetId: 'gone' }, 1)),
+    db.put('history', { key: 'undo', value: { entries: ['kept'] }, updatedAt: 1 }),
+  ])
+  const history = await db.getAll('history')
+
+  const ids = async (connection: typeof db) => (await connection.getAll('entities'))
+    .map((row) => `${row.kind}:${row.id}`)
+    .filter((key) => !key.startsWith('track:track:'))
+    .sort()
+
+  const expected = ['effect:live:compressor', 'effect:master:limiter', 'effect:return:reverb', 'track:live', 'track:return']
+
+  await closeLocalProjectDb(project.id)
+  const reopened = await openLocalProjectDb(project.id)
+
+  expect(await ids(reopened)).toEqual(expected)
+  expect(await reopened.getAll('history')).toEqual(history)
+
+  await closeLocalProjectDb(project.id)
+  expect(await ids(await openLocalProjectDb(project.id))).toEqual(expected)
 })
 
 test('projects created at the same moment never share an automatic name', async () => {

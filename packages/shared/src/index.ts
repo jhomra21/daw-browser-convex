@@ -28,6 +28,8 @@ export * from './clip-create-payload'
 
 export * from './clip-color'
 
+export * from './track-color'
+
 export * from './clip-timing'
 
 export * from './control-processor-normalization'

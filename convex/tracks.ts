@@ -32,7 +32,7 @@ import {
 import { currentAutomationDocs } from "./automationRowValues";
 import { currentEffectDocs, writtenRestoreEffects } from "./effectRowParams";
 import { deleteTrackFreezeRows, guardFrozenDevices } from "./trackFreezeGuards";
-import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, defaultTrackName, effectParamsByInstanceId, effectRowParamsVersionStamp, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, isSidechainCapableKind, normalizeClipColor, normalizeMixerPan, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, normalizeTrackColor, rebaseInstrumentAutomationParameter, sidechainEligibilityError, sidechainTargetEligibilityError, trackCreationCollapsed } from "@daw-browser/shared";
+import { AUDIO_EFFECT_KINDS, automationTargetKey, automationValuesVersionStamp, canonicalTrackCreation, collectTrackDescendantIds, createDefaultSynthParams, createInstrumentInstanceId, defaultTrackName, effectParamsByInstanceId, effectRowParamsVersionStamp, INSTRUMENT_PARAMS_VERSION, hasTrackGroupCycle, hasValidReturnTrackPartition, isSidechainCapableKind, normalizeClipColor, normalizeMixerPan, normalizeMixerVolume, normalizeSharedUngroupRestoreAutomation, normalizeSharedUngroupRestoreEffects, nextTrackColor, normalizeTrackColor, rebaseInstrumentAutomationParameter, sidechainEligibilityError, sidechainTargetEligibilityError, trackCreationCollapsed } from "@daw-browser/shared";
 
 type DeleteOwnedTrackOptions = {
   onlyIfEmpty?: boolean
@@ -408,14 +408,18 @@ export const createTrackRow = async (
     channelRole?: string
     collapsed?: boolean
     color?: string
+    // Fills in the next palette color when no color is given. Control sets it; the client mutations leave it off because undo restores a legacy uncolored track through them.
+    autoColor?: boolean
     name?: string
   },
 ) => {
   edit.stamp();
-  const color = input.color === undefined ? undefined : normalizeTrackColor(input.color)
+  let color = input.color === undefined ? undefined : normalizeTrackColor(input.color)
 
   if (input.color !== undefined && !color) fail("validation", "Invalid track color.");
   const existing = await listProjectTracksWithMixerChannels(ctx, input.projectId);
+
+  if (input.color === undefined && input.autoColor) color = nextTrackColor(existing);
   const channelRole = sanitizeChannelRole(input.channelRole);
   const creation = canonicalTrackCreation(existing, channelRole, input.index);
   const existingById = new Map(existing.map((track) => [String(track._id), track]));

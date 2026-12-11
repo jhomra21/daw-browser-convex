@@ -122,6 +122,8 @@ track.color.cascade
 track.ungroup
 ```
 
+`track.create` without `color` gives the track the next colour of the shared track palette (`TRACK_COLOR_PALETTE` in `@daw-browser/shared`): the palette colour used by the fewest existing tracks, first in palette order. The planner, local control and Convex control all use `nextTrackColor`, so a preview and its commit agree. An explicit `color` always wins.
+
 When `project.settings.set` changes `tempoBpm`, it also moves clips, automation points, the loop brace, and locators to preserve their beat positions. Unwarped audio keeps its duration in seconds while its start follows the beat; this is an intentional V1 mutation semantic change, and a change that would move more than 8,000 clips, automation lanes and locators is refused with `limit-exceeded`.
 
 ### Mixer

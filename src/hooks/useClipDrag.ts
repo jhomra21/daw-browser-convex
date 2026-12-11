@@ -120,7 +120,7 @@ export function useClipDrag(options: ClipDragOptions): ClipDragHandlers {
     convexApi,
     insertLocalTrack,
     removeLocalTrack,
-    placementTrackCount: () => placementTracks().length,
+    placementTracks,
     defaultTrackColor: options.defaultTrackCreateColor,
     grantWrite,
   })

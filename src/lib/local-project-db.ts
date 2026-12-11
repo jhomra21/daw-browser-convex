@@ -5,6 +5,7 @@ import {
   isJsonNumber,
   isJsonObject,
   isJsonString,
+  nextTrackColor,
   type JsonValue,
   type ProjectManifestPluginArtifact,
 } from '@daw-browser/shared'
@@ -571,7 +572,7 @@ export const createLocalProject = async (name?: string): Promise<LocalProjectEnt
       tx.objectStore('entities').put(createLocalProjectEntityRow(
         'track',
         trackId,
-        buildTimelineTrackRow({ id: trackId, index: 0, timestamp }),
+        buildTimelineTrackRow({ id: trackId, index: 0, color: nextTrackColor([]), timestamp }),
         timestamp,
       )),
       tx.objectStore('projectState').put({

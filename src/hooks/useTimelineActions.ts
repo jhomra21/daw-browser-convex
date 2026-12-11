@@ -1,7 +1,7 @@
 import type { Accessor } from 'solid-js'
 
 import type { OptimisticGrantScope } from '~/lib/optimistic-grant-scope'
-import { assert, assertDefined, defaultTrackName, isLocalId, parseJsonValue, trackCreationCollapsed, trackCreationIndex } from '@daw-browser/shared'
+import { assert, assertDefined, defaultTrackName, isLocalId, nextTrackColor, parseJsonValue, trackCreationCollapsed, trackCreationIndex } from '@daw-browser/shared'
 import { createShareInvite, type ShareRole } from '~/lib/cloud-projects-api'
 import { ensureRoomShareLink, getInviteShareUrl } from '~/lib/timeline-share'
 import { createLocalTimelineRepository } from '~/lib/timeline-repository/local-timeline-repository'
@@ -152,6 +152,8 @@ export function useTimelineActions(
   const trackStructure = (projectId: string) => createTimelineTrackStructureBackend(projectId, options.creation.removeCloudTrack)
   // Default names of cloud tracks still being created: options.tracks() does not list them yet, so a quick second press would reuse them.
   const pendingTrackNames = new Set<string>()
+  // Same for colors: a quick second press would otherwise pick the color the first is still creating.
+  const pendingTrackColors: string[] = []
 
   async function createTimelineTrack(
     trackOptions: TimelineTrackCreateOptions = {},
@@ -162,7 +164,9 @@ export function useTimelineActions(
     if (!projectId) return null
 
     const channelRole = trackOptions.channelRole ?? 'track'
-    const color = trackOptions.color ?? (channelRole === 'group' ? options.defaultColors?.group() : options.defaultColors?.track())
+    const defaultColor = channelRole === 'group' ? options.defaultColors?.group() : options.defaultColors?.track()
+    const pendingColors = pendingTrackColors.map((pending) => ({ color: pending }))
+    const color = trackOptions.color ?? defaultColor ?? nextTrackColor([...options.tracks(), ...pendingColors])
     const collapsed = trackCreationCollapsed(channelRole, trackOptions.collapsed)
     const index = trackCreationIndex(options.tracks(), channelRole, trackOptions.index)
 
@@ -220,6 +224,7 @@ export function useTimelineActions(
     let inserted = false
     const name = defaultTrackName([...options.tracks().map((track) => track.name), ...pendingTrackNames], channelRole, index)
     pendingTrackNames.add(name)
+    pendingTrackColors.push(color)
 
     const track = await createOptimisticTrack({
       projectId,
@@ -238,7 +243,10 @@ export function useTimelineActions(
       channelRole,
       collapsed,
       color,
-    }).finally(() => pendingTrackNames.delete(name))
+    }).finally(() => {
+      pendingTrackNames.delete(name)
+      pendingTrackColors.splice(pendingTrackColors.indexOf(color), 1)
+    })
 
     if (!track) return null
 

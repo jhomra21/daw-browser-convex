@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { drawWaveformSignal } from './draw-waveform-signal'
-import type { WaveformSourceData } from './types'
+import type { WaveformFloatIntervals, WaveformSourceData } from './types'
 
 type Point = readonly [number, number]
 
@@ -31,7 +31,7 @@ const paint = (data: WaveformSourceData, endPx: number, sourceEndFrame: number) 
 }
 
 // Spiky, deterministic peaks: every interval differs from its neighbours the way real transients do.
-const spikyIntervals = (intervalCount: number, framesPerInterval: number): WaveformSourceData => {
+const spikyIntervals = (intervalCount: number, framesPerInterval: number): WaveformFloatIntervals => {
   const values = new Float32Array(intervalCount * 2)
 
   for (let index = 0; index < intervalCount; index += 1) {
@@ -74,11 +74,18 @@ describe('drawWaveformSignal smoothing', () => {
   test('dense intervals draw a smoother outline than their raw per-pixel envelope', () => {
     const data = spikyIntervals(4000, 10)
     const { points } = paint(data, 100, 40_000)
+    const raw = data.channels[0] ?? []
+
     const rawPeaks = Array.from({ length: 100 }, (_, column) => {
       let peak = 0
-      for (let index = column * 40; index < column * 40 + 40; index += 1) peak = Math.max(peak, data.channels[0]?.[index * 2 + 1] ?? 0)
+
+      for (let index = column * 40; index < column * 40 + 40; index += 1) {
+        peak = Math.max(peak, raw[index * 2 + 1] ?? 0)
+      }
+
       return 50 - peak * 50
     })
+
 
     expect(totalVariation(upperEdge(points).map(([, y]) => y))).toBeLessThan(totalVariation(rawPeaks) * 0.8)
   })

@@ -105,6 +105,7 @@ const sourceSpanFor = (data: WaveformSourceData) => (
 // Below this anchor spacing several peak intervals share a pixel, so the raw per-interval outline is spiky.
 const SMOOTHING_MAX_ANCHOR_SPACING_PX = 2
 const SMOOTHING_PASSES = 2
+
 // Smoothing may lower a peak by at most this much of full scale, so transients keep their height.
 const SMOOTHING_MAX_PEAK_DROP = 0.06
 

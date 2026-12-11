@@ -3,6 +3,7 @@ import type { TimeSignature, Track } from "@daw-browser/timeline-core/types";
 import type { OptimisticGrantScope } from "~/lib/optimistic-grant-scope";
 import { buildCreatedClipSelection, createProjectedClips, createProjectedLocalClips, pushClipCreateHistory, type BatchClipCreateItem } from "~/lib/clip-create";
 import { isLocalId } from "@daw-browser/shared";
+import { trackColorForClip } from "~/lib/clip-color";
 import { buildSharedClipCreateManyOperation, publishSharedTimelineOperation } from "~/lib/shared-timeline-operations-api";
 import { frozenRefusalOf } from "~/lib/freeze/frozen-edit-refusal";
 import type { ClipBufferWriter } from "~/lib/clip-buffer-cache";
@@ -73,6 +74,7 @@ export const createInsertMidiClipAction = (options: InsertMidiClipOptions) => as
       startSec,
       duration,
       midi: { wave: "sine", notes: [] },
+      color: trackColorForClip(track.color),
     },
   }));
 

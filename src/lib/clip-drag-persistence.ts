@@ -1,4 +1,4 @@
-import { isLocalId } from "@daw-browser/shared";
+import { isLocalId, nextTrackColor } from "@daw-browser/shared";
 import type { convexApi, convexClient } from "~/lib/convex";
 import type { OptimisticGrantScope } from "~/lib/optimistic-grant-scope";
 import { createLocalTimelineRepository } from "~/lib/timeline-repository/local-timeline-repository";
@@ -21,7 +21,7 @@ type Input = {
   convexApi: ConvexApi;
   insertLocalTrack: (track: Track, index: number) => void;
   removeLocalTrack: (trackId: Track["id"]) => void;
-  placementTrackCount: () => number;
+  placementTracks: () => readonly Track[];
   defaultTrackColor?: () => string | undefined;
   grantWrite?: (trackId: Track["id"], scope?: OptimisticGrantScope | null) => void;
 };
@@ -55,8 +55,9 @@ export const createClipDragPersistence = (input: Input) => {
   const createTrackForDrag = async (kind: Track["kind"], isCurrent: () => boolean) => {
     const projectId = input.projectId();
     const userId = input.userId();
-    const index = input.placementTrackCount();
-    const color = input.defaultTrackColor?.();
+    const tracks = input.placementTracks();
+    const index = tracks.length;
+    const color = input.defaultTrackColor?.() ?? nextTrackColor(tracks);
 
     if (isLocalId("project", projectId)) {
       const repository = createLocalTimelineRepository(projectId);

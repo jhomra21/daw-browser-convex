@@ -27,6 +27,7 @@ import {
   sidechainTargetEligibilityError,
   isAudioEffectKind,
   defaultSampleKeyFromAssetKey,
+  nextTrackColor,
 } from '@daw-browser/shared'
 import type { ProjectLocator, ProjectMidiMapping } from '@daw-browser/shared'
 import { normalizeClipFades } from '@daw-browser/timeline-core/clip-fades'
@@ -700,7 +701,7 @@ export function planControlRequestV1(
           soloed: false,
           sends: [],
           collapsed: trackCreationCollapsed(action.channelRole, undefined),
-          color: action.color === undefined ? undefined : normalizeTrackColor(action.color) ?? planError(actionIndex, 'validation', 'Invalid track color.'),
+          color: action.color === undefined ? nextTrackColor(tracks.values()) : normalizeTrackColor(action.color) ?? planError(actionIndex, 'validation', 'Invalid track color.'),
         }
 
         tracks.set(id, track)

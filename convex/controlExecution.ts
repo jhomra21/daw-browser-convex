@@ -268,6 +268,7 @@ export async function executeControlPlanV1(
           kind: action.trackKind,
           channelRole: action.channelRole,
           color: action.color,
+          autoColor: true,
           name: action.name,
         })
 

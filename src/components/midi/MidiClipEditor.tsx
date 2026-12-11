@@ -430,6 +430,13 @@ const MidiClipEditor: Component<MidiClipEditorProps> = (props) => {
       return
     }
 
+    // A capture another element took before the browser delivered lostpointercapture still ends the drag.
+    if (drag.started && !el.hasPointerCapture(drag.pointerId)) {
+      cancelNoteDrag()
+
+      return
+    }
+
     const pointerStep = grid().pointerStep(el, e)
 
     if (

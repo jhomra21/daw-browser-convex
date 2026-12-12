@@ -124,7 +124,7 @@ function InputFilterGraph(props: { params: ReverbParams; disabled: boolean; lowA
   return (
     <DraggableDeviceGraph
       disabled={props.disabled}
-      class="h-[84px]"
+      class="h-[60px]"
       stroke="#22d3ee"
       path={() => curvePath(inputDbAt, inputY)}
       handles={[
@@ -160,7 +160,7 @@ function DecayGraph(props: { params: ReverbParams; disabled: boolean; onChange: 
   return (
     <DraggableDeviceGraph
       disabled={props.disabled}
-      class={cn('h-[84px]', props.params.freeze && 'opacity-50')}
+      class={cn('h-[60px]', props.params.freeze && 'opacity-50')}
       stroke="#22d3ee"
       path={() => curvePath(decayDbAt, decayY)}
       handles={[
@@ -219,11 +219,10 @@ export default function Reverb(props: ReverbProps) {
       enabled={props.params.enabled}
       onToggleEnabled={props.onToggleEnabled}
       onReset={props.onReset}
-      class={cn('w-[720px] min-w-[720px]', props.class)}
+      class={cn('w-[1060px] min-w-[1060px]', props.class)}
     >
-      <div class={cn('grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_4.5rem] gap-x-2 px-3 py-2', off() && 'opacity-70')}>
-        <div class="grid min-h-0 min-w-0 grid-rows-[1fr_auto] gap-2">
-          <div class="grid min-h-0 grid-cols-[9.5rem_7rem_15.5rem_4.75rem] gap-2">
+      <div class={cn('grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_8.5rem] gap-x-2 px-3 py-2', off() && 'opacity-70')}>
+        <div class="grid min-h-0 min-w-0 grid-cols-[9.5rem_7rem_15.5rem_4.75rem_minmax(0,1fr)] gap-2">
             <DeviceSection title="Input Filter">
               <div class="grid grid-cols-2 gap-1 pb-1">
                 <DeviceToggleButton label="Lo Cut" active={props.params.lowCutOn} disabled={off()} onClick={toggleLowCut} />
@@ -276,35 +275,36 @@ export default function Reverb(props: ReverbProps) {
               <AutomatedKnob size={26} label="Amount" ariaLabel="Chorus Amount" valueLabel={formatDeviceMilliseconds(props.params.chorusAmountMs, 2)} value={props.params.chorusAmountMs} resetValue={defaults.chorusAmountMs} min={REVERB_CHORUS_AMOUNT_MS_MIN} max={REVERB_CHORUS_AMOUNT_MS_MAX} step={0.01} disabled={off() || !props.params.chorus} parameterId="reverb.chorusAmountMs" automation={props} onValueChange={(chorusAmountMs) => change({ chorusAmountMs })} />
               <AutomatedKnob size={26} label="Rate" ariaLabel="Chorus Rate" valueLabel={hertz(props.params.chorusRateHz)} value={props.params.chorusRateHz} resetValue={defaults.chorusRateHz} min={REVERB_CHORUS_RATE_HZ_MIN} max={REVERB_CHORUS_RATE_HZ_MAX} step={0.01} logarithmic disabled={off() || !props.params.chorus} parameterId="reverb.chorusRateHz" automation={props} onValueChange={(chorusRateHz) => change({ chorusRateHz })} />
             </section>
-          </div>
-
-          <section aria-label="Global" data-frozen={props.params.freeze ? 'true' : 'false'} class={cn('flex items-center justify-between gap-2 border border-transparent bg-muted/40 px-2', props.params.freeze && 'border-cyan-400')}>
+          <section aria-label="Global" data-frozen={props.params.freeze ? 'true' : 'false'} class={cn('flex min-h-0 min-w-0 flex-col border border-transparent px-1', props.params.freeze && 'border-cyan-400')}>
+            <h3 class="mb-1 h-5 shrink-0 overflow-hidden whitespace-nowrap pt-1 text-xs font-semibold tracking-wide text-muted-foreground">Global</h3>
+            <div class="grid grid-cols-4 justify-items-center">
             <AutomatedKnob size={26} label="Predelay" valueLabel={formatDeviceMilliseconds(props.params.preDelayMs, 0)} value={props.params.preDelayMs} resetValue={defaults.preDelayMs} min={REVERB_PRE_DELAY_MS_MIN} max={REVERB_PRE_DELAY_MS_MAX} step={1} disabled={off()} parameterId="reverb.preDelayMs" automation={props} onValueChange={(preDelayMs) => change({ preDelayMs })} />
-            <div class="flex w-16 flex-col gap-1">
+            <AutomatedKnob size={26} label="Size" percent valueLabel={percent(props.params.size)} value={props.params.size} resetValue={defaults.size} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.size" automation={props} onValueChange={(size) => change({ size })} />
+            <AutomatedKnob size={26} label="Decay" valueLabel={seconds(props.params.decaySec)} value={props.params.decaySec} resetValue={defaults.decaySec} min={REVERB_DECAY_SEC_MIN} max={REVERB_DECAY_SEC_MAX} step={0.05} disabled={off()} parameterId="reverb.decaySec" automation={props} onValueChange={(decaySec) => change({ decaySec })} />
+            <AutomatedKnob size={26} label="Stereo" valueLabel={degrees(props.params.stereoWidth)} value={props.params.stereoWidth} resetValue={defaults.stereoWidth} min={REVERB_STEREO_WIDTH_MIN} max={REVERB_STEREO_WIDTH_MAX} step={1} disabled={off()} parameterId="reverb.stereoWidth" automation={props} onValueChange={(stereoWidth) => change({ stereoWidth })} />
+            </div>
+            <div class="mt-auto grid grid-cols-2 gap-2">
+            <div class="flex min-w-0 flex-col gap-1">
               <span class="text-2xs leading-none text-muted-foreground">Smooth</span>
               <ChoiceMenu label="Smooth" choices={SMOOTH_CHOICES} value={props.params.smooth} disabled={off()} onSelect={(smooth) => change({ smooth })} />
             </div>
-            <AutomatedKnob size={26} label="Size" percent valueLabel={percent(props.params.size)} value={props.params.size} resetValue={defaults.size} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.size" automation={props} onValueChange={(size) => change({ size })} />
-            <AutomatedKnob size={26} label="Decay" valueLabel={seconds(props.params.decaySec)} value={props.params.decaySec} resetValue={defaults.decaySec} min={REVERB_DECAY_SEC_MIN} max={REVERB_DECAY_SEC_MAX} step={0.05} disabled={off()} parameterId="reverb.decaySec" automation={props} onValueChange={(decaySec) => change({ decaySec })} />
-            <div class="flex w-20 flex-col gap-1">
-              <DeviceToggleButton label="Freeze" active={props.params.freeze} disabled={off()} onClick={() => change({ freeze: !props.params.freeze })} />
-              <div class="grid grid-cols-2 gap-1">
-                <DeviceToggleButton label="Flat" ariaLabel="Freeze Flat" active={props.params.flat} disabled={off() || !props.params.freeze} onClick={() => change({ flat: !props.params.flat })} />
-                <DeviceToggleButton label="Cut" ariaLabel="Freeze Cut" active={props.params.cut} disabled={off() || !props.params.freeze} onClick={() => change({ cut: !props.params.cut })} />
-              </div>
-            </div>
-            <AutomatedKnob size={26} label="Stereo" valueLabel={degrees(props.params.stereoWidth)} value={props.params.stereoWidth} resetValue={defaults.stereoWidth} min={REVERB_STEREO_WIDTH_MIN} max={REVERB_STEREO_WIDTH_MAX} step={1} disabled={off()} parameterId="reverb.stereoWidth" automation={props} onValueChange={(stereoWidth) => change({ stereoWidth })} />
-            <div class="flex w-16 flex-col gap-1">
+            <div class="flex min-w-0 flex-col gap-1">
               <span class="text-2xs leading-none text-muted-foreground">Density</span>
               <ChoiceMenu label="Density" choices={DENSITY_CHOICES} value={props.params.density} disabled={off()} onSelect={(density) => change({ density })} />
+            </div>
+            </div>
+            <div class="mt-2 grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem] gap-1">
+              <DeviceToggleButton label="Freeze" active={props.params.freeze} disabled={off()} onClick={() => change({ freeze: !props.params.freeze })} />
+              <DeviceToggleButton label="Flat" ariaLabel="Freeze Flat" active={props.params.flat} disabled={off() || !props.params.freeze} onClick={() => change({ flat: !props.params.flat })} />
+              <DeviceToggleButton label="Cut" ariaLabel="Freeze Cut" active={props.params.cut} disabled={off() || !props.params.freeze} onClick={() => change({ cut: !props.params.cut })} />
             </div>
           </section>
         </div>
 
-        <section class="flex min-h-0 flex-col items-center justify-around border-l border-border pl-2" aria-label="Output">
+        <section class="grid min-h-0 grid-cols-2 content-around justify-items-center border-l border-border pl-2" aria-label="Output">
           <AutomatedKnob size={32} label="Reflect" percent valueLabel={percent(props.params.reflections)} value={props.params.reflections} resetValue={defaults.reflections} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.reflections" automation={props} onValueChange={(reflections) => change({ reflections })} />
           <AutomatedKnob size={32} label="Diffuse" percent valueLabel={percent(props.params.diffuse)} value={props.params.diffuse} resetValue={defaults.diffuse} min={REVERB_UNIT_PARAM_MIN} max={REVERB_UNIT_PARAM_MAX} step={0.01} disabled={off()} parameterId="reverb.diffuse" automation={props} onValueChange={(diffuse) => change({ diffuse })} />
-          <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={percent(props.params.wet)} value={props.params.wet} resetValue={defaults.wet} min={REVERB_WET_MIN} max={REVERB_WET_MAX} step={0.01} disabled={off()} parameterId="reverb.wet" automation={props} onValueChange={(wet) => change({ wet })} />
+          <AutomatedKnob class="col-span-2" size={32} label="Dry/Wet" percent valueLabel={percent(props.params.wet)} value={props.params.wet} resetValue={defaults.wet} min={REVERB_WET_MIN} max={REVERB_WET_MAX} step={0.01} disabled={off()} parameterId="reverb.wet" automation={props} onValueChange={(wet) => change({ wet })} />
         </section>
       </div>
     </EffectShell>

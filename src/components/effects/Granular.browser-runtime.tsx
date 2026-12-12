@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { ColorModeProvider } from '@kobalte/core/color-mode'
@@ -14,13 +15,13 @@ const run = async () => {
   const [params, setParams] = createSignal(current)
   const host = document.createElement('div')
   host.id = 'granular-host'
-  host.style.cssText = 'width:704px;display:flex'
+  host.style.cssText = `width:1220px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex`
   document.body.append(host)
 
   // A second panel nobody touches: the screenshot of the default state is taken from it, after the scenarios ran on the first.
   const pristine = document.createElement('div')
   pristine.id = 'granular-default-host'
-  pristine.style.cssText = 'width:704px;display:flex;margin-top:8px'
+  pristine.style.cssText = 'width:1220px;display:flex;margin-top:8px'
   document.body.append(pristine)
 
   render(() => (

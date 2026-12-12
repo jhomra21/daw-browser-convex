@@ -121,7 +121,7 @@ function SynthPanel(props: {
 
 function WavePreview(props: { wave: SynthWave; morph: number; color: string }) {
   return (
-    <svg class="h-9 w-full" viewBox="0 0 220 36" preserveAspectRatio="none" aria-hidden="true">
+    <svg class="h-6 w-full" viewBox="0 0 220 36" preserveAspectRatio="none" aria-hidden="true">
       <line class="stroke-border" x1="0" y1="18" x2="220" y2="18" stroke-width="1" />
       <path d={createSynthWavePath(props.wave, 220, 36, props.morph)} stroke={props.color} stroke-width="2" fill="none" />
     </svg>
@@ -146,7 +146,7 @@ function EnvelopePreview(props: { envelope: SynthEnvelopeParams; color: string }
 
 function FilterPreview(props: { curve: SynthFilterCurve }) {
   return (
-    <svg class="h-9 w-full" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">
+    <svg class="h-6 w-full" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">
       <line class="stroke-border" x1="6" y1="18" x2="234" y2="18" stroke-width="1" />
       <path d={createSynthFilterResponsePath(props.curve, 240, 36)} stroke="#c084fc" stroke-width="2" fill="none" />
     </svg>
@@ -362,8 +362,8 @@ function EnvelopeDrawer(props: {
   const parameterId = (field: 'attack' | 'decay' | 'sustain' | 'release'): SynthAutomationParameterId => `${props.parameterPrefix}.${field}`
 
   return (
-    <div class="grid h-28 grid-cols-[minmax(8rem,1fr)_auto] gap-2 px-2 py-1.5">
-      <div class="h-full min-h-0 min-w-0 border-y border-border/60 bg-background/40"><EnvelopePreview envelope={props.envelope} color={props.previewColor} /></div>
+    <div class="flex h-[10.5rem] flex-col gap-2 px-2 py-1.5">
+      <div class="h-12 shrink-0 min-w-0 border-y border-border/60 bg-background/40"><EnvelopePreview envelope={props.envelope} color={props.previewColor} /></div>
       <div class="grid grid-cols-4 gap-1 justify-items-center">
         <SynthKnob label="Attack" visibleLabel="A" value={props.envelope.attackSec} valueLabel={formatSeconds(props.envelope.attackSec)} resetValue={props.defaults.attackSec} {...SYNTH_PARAMETER_LIMITS.envelopeSeconds} step={0.001} logarithmic zeroAwareLogarithmic parameterId={parameterId('attack')} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(attackSec) => props.onChange({ attackSec })} />
         <SynthKnob label="Decay" visibleLabel="D" value={props.envelope.decaySec} valueLabel={formatSeconds(props.envelope.decaySec)} resetValue={props.defaults.decaySec} {...SYNTH_PARAMETER_LIMITS.envelopeSeconds} step={0.001} logarithmic zeroAwareLogarithmic parameterId={parameterId('decay')} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(decaySec) => props.onChange({ decaySec })} />
@@ -383,14 +383,14 @@ function LfoDrawer(props: {
   const lfoDisabled = () => props.disabled || !props.params.lfo.enabled
 
   return (
-    <div class="flex h-28 min-w-0 items-center gap-2 overflow-x-auto px-2 py-1.5">
+    <div class="flex h-[10.5rem] min-w-0 flex-col justify-center gap-2 px-2 py-1.5">
       <div class="flex shrink-0 items-center gap-1">
         <div class="w-20"><ChoiceMenu label="LFO waveform" choices={LFO_WAVES} value={props.params.lfo.wave} disabled={lfoDisabled()} onSelect={(wave) => props.onChange({ lfo: { wave } })} /></div>
         <DeviceToggleButton label="Sync" ariaLabel="Sync the LFO rate to the tempo" active={props.params.lfo.sync} disabled={lfoDisabled()} onClick={() => props.onChange({ lfo: { sync: !props.params.lfo.sync } })} />
         <DeviceToggleButton label="R" ariaLabel="Retrigger the LFO on every note" active={props.params.lfo.retrigger} disabled={lfoDisabled()} onClick={() => props.onChange({ lfo: { retrigger: !props.params.lfo.retrigger } })} />
         <DeviceToggleButton label={props.params.lfo.enabled ? 'On' : 'Off'} ariaLabel="LFO enabled" active={props.params.lfo.enabled} disabled={props.disabled} class="min-h-6 w-9 shrink-0" onClick={() => props.onChange({ lfo: { enabled: !props.params.lfo.enabled } })} />
       </div>
-      <div class="grid min-w-max flex-1 grid-cols-5 gap-1 justify-items-center">
+      <div class="grid grid-cols-5 gap-1 justify-items-center">
         <Show
           when={props.params.lfo.sync}
           fallback={<SynthKnob label="Rate" value={props.params.lfo.frequencyHz} valueLabel={formatFrequency(props.params.lfo.frequencyHz)} resetValue={props.defaults.lfo.frequencyHz} {...SYNTH_PARAMETER_LIMITS.lfoFrequencyHz} step={0.01} logarithmic parameterId="lfo.rate" disabled={lfoDisabled()} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} onValueChange={(frequencyHz) => props.onChange({ lfo: { frequencyHz } })} />}
@@ -441,7 +441,7 @@ function ModulationDrawer(props: {
   disabled?: boolean
 }) {
   return (
-    <div class="flex h-28 min-w-0 flex-col justify-center gap-0.5 px-1 py-0.5">
+    <div class="flex h-[10.5rem] min-w-0 flex-col justify-center gap-0.5 px-1 py-0.5">
       <ModulationSlotRow index={0} {...props} />
       <ModulationSlotRow index={1} {...props} />
       <ModulationSlotRow index={2} {...props} />
@@ -465,7 +465,7 @@ function VoiceDrawer(props: {
   const mode = () => props.params.voiceMode
 
   return (
-    <div class="flex h-28 items-center gap-2 px-2 py-1.5">
+    <div class="flex h-[10.5rem] items-center gap-2 px-2 py-1.5">
       <div class="flex shrink-0 flex-col gap-1">
         <NativeSelect
           class="h-6 w-16 border border-border bg-muted px-1 text-2xs text-foreground disabled:cursor-not-allowed disabled:opacity-50"
@@ -485,7 +485,7 @@ function VoiceDrawer(props: {
           <DeviceToggleButton label={`Legato ${props.params.legato ? 'On' : 'Off'}`} ariaLabel="Legato" active={props.params.legato} disabled={props.disabled} class="min-h-6" onClick={() => props.onChange({ legato: !props.params.legato })} />
         </Show>
       </div>
-      <div class="grid flex-1 grid-cols-8 gap-1 justify-items-center">
+      <div class="grid flex-1 grid-cols-4 gap-1 justify-items-center">
         <SynthKnob label="Transpose" visibleLabel="Transp" value={props.params.transpose} valueLabel={`${props.params.transpose > 0 ? '+' : ''}${props.params.transpose} st`} resetValue={props.defaults.transpose} {...SYNTH_PARAMETER_LIMITS.transpose} step={1} bipolar disabled={props.disabled} onValueChange={(transpose) => props.onChange({ transpose })} />
         <SynthKnob label="Voices" value={props.params.polyphony} valueLabel={String(props.params.polyphony)} resetValue={props.defaults.polyphony} {...SYNTH_PARAMETER_LIMITS.polyphony} step={1} disabled={props.disabled} onValueChange={(polyphony) => props.onChange({ polyphony })} />
         <Show when={mode() === 'mono'}>
@@ -521,7 +521,7 @@ function NoiseDrawer(props: {
   const noiseDisabled = () => props.disabled || !props.params.noise.enabled
 
   return (
-    <div class="flex h-28 items-center gap-3 px-2 py-1.5">
+    <div class="flex h-[10.5rem] items-center gap-3 px-2 py-1.5">
       <svg class={cn('h-12 min-w-0 flex-1 border-y border-border/60 bg-background/40', noiseDisabled() && 'opacity-50')} viewBox="0 0 220 48" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 26 L8 12 L16 33 L24 17 L32 39 L40 9 L48 29 L56 14 L64 36 L72 20 L80 41 L88 8 L96 31 L104 15 L112 38 L120 10 L128 28 L136 18 L144 40 L152 12 L160 34 L168 16 L176 37 L184 11 L192 30 L200 14 L208 35 L220 19" fill="none" stroke="#f8fafc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
       </svg>
@@ -563,9 +563,9 @@ export default function Synth(props: SynthProps) {
   }
 
   return (
-    <EffectShell title="Synth" typeLabel="Instrument" voices onReset={props.onReset} disabled={props.disabled} class={cn('min-w-[59rem] max-w-[62rem]', props.class)}>
-      <div class="flex min-h-0 flex-1 flex-col">
-        <div class="grid min-h-0 grid-cols-3 divide-x divide-border">
+    <EffectShell title="Synth" typeLabel="Instrument" voices onReset={props.onReset} disabled={props.disabled} class={cn('w-max', props.class)}>
+      <div class="flex min-h-0 flex-1 divide-x divide-border">
+        <div class="grid shrink-0 grid-cols-[17.5rem_17.5rem_17.5rem] divide-x divide-border">
           <OscillatorPanel index={0} params={props.params} defaults={defaults} onChange={props.onChange} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} />
           <OscillatorPanel index={1} params={props.params} defaults={defaults} onChange={props.onChange} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} />
           <FilterPanel params={props.params} defaults={defaults} onChange={(updates) => {
@@ -576,7 +576,7 @@ export default function Synth(props: SynthProps) {
             props.onChange(updates)
           }} disabled={props.disabled} automationRangesByParameterId={props.automationRangesByParameterId} onAutomationParameterTouch={props.onAutomationParameterTouch} onManualAutomationOverride={props.onManualAutomationOverride} />
         </div>
-        <div class="grid grid-cols-[22.5rem_minmax(0,1fr)] divide-x divide-border border-t border-border">
+        <div class="grid shrink-0 grid-cols-[15rem_26rem] divide-x divide-border">
           <section class="min-w-0">
             <div class="flex min-h-7 border-b border-border" role="tablist" aria-label="Synth envelopes">
               <button id={`${id}-amp-env-tab`} type="button" role="tab" class={tabClass(envelopeTab() === 'amp')} aria-selected={envelopeTab() === 'amp' ? "true" : "false"} aria-controls={`${id}-amp-env-panel`} tabindex={envelopeTab() === 'amp' ? 0 : -1} onClick={() => setEnvelopeTab('amp')} onKeyDown={(event) => handleRovingTabKey(event, envelopeTabs, envelopeTab(), setEnvelopeTab)}>Amp Env</button>

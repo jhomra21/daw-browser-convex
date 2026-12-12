@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
@@ -17,14 +18,14 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
 
 export const settle = async () => { await nextFrame(); await nextFrame() }
 
-// Mounts one modulation panel in a 300 px tall device slot and returns the probes its fixture scenarios share.
+// Mounts one modulation panel in a 232 px tall device slot and returns the probes its fixture scenarios share.
 export const mountModulationPanel = async <Params extends object>(initial: Params, width: number, view: (state: ModulationPanelState<Params>) => JSX.Element) => {
   const changes: Partial<Params>[] = []
   const overrides: string[] = []
   const [current, setCurrent] = createSignal({ params: initial })
   const [ranges, setRanges] = createSignal<AutomationRanges | undefined>(undefined)
   const host = document.createElement('div')
-  host.style.cssText = `width:${width}px;height:300px;display:flex`
+  host.style.cssText = `width:${width}px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex`
   document.body.append(host)
   render(() => view({
     params: () => current().params,
@@ -63,7 +64,7 @@ export const mountModulationPanel = async <Params extends object>(initial: Param
     pressed: (name: string) => named(name)?.getAttribute('aria-pressed'),
     choose,
     key: (element: HTMLElement | null | undefined, name: string) => element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })),
-    // The panel is the exact width, fits the 300 px device, keeps every box inside itself and no text wider than its box or on another's.
+    // The panel is the exact width, fits the 232 px device, keeps every box inside itself and no text wider than its box or on another's.
     layout: () => {
       const panel = host.firstElementChild
       const shell = panel instanceof HTMLElement ? panel.getBoundingClientRect() : undefined
@@ -79,7 +80,7 @@ export const mountModulationPanel = async <Params extends object>(initial: Param
       const boxes = controls().map((element) => element.getBoundingClientRect())
       const crowded = boxes.some((box, index) => boxes.slice(index + 1).some((other) => overlap(box, other))) || texts.some((box, index) => texts.slice(index + 1).some((other) => overlap(box, other)))
 
-      return { width: shell?.width, fits: shell !== undefined && shell.height <= 300 && outside.length === 0, clipped: clipped.length === 0, crowded: !crowded }
+      return { width: shell?.width, fits: shell !== undefined && shell.height <= FX_DEVICE_HEIGHT_PX && outside.length === 0, clipped: clipped.length === 0, crowded: !crowded }
     },
     everyControlIsNamed: () => controls().every((element) => (element.getAttribute('aria-label') ?? element.textContent ?? '').trim() !== ''),
     // Every enabled control shows a focus ring when it takes focus.

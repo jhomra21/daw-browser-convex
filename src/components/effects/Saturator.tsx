@@ -93,14 +93,14 @@ export default function Saturator(props: SaturatorProps) {
       onToggleEnabled={props.onToggleEnabled}
       onReset={props.onReset}
       titleActions={<DeviceToggleButton label="HQ" ariaLabel={`Hi-Quality: 2x oversampling, adds ${saturatorLatencyFrames(true, props.params.postClip)} frames of latency`} active={props.params.hiQuality} disabled={off()} class="px-2" onClick={() => props.onChange({ hiQuality: !props.params.hiQuality })} />}
-      class={cn('w-[460px] min-w-[460px]', props.class)}
+      class={cn('w-[580px] min-w-[580px]', props.class)}
     >
       <div class={cn('grid min-h-0 flex-1 grid-cols-[13rem_minmax(0,1fr)] gap-3 px-3 py-2', off() && 'opacity-70')}>
-        <section class="flex min-h-0 min-w-0 flex-col gap-1" aria-label="Curve">
+        <section class="flex min-h-0 min-w-0 flex-col justify-between gap-1" aria-label="Curve">
           <ChoiceMenu label="Curve" choices={CURVES} value={props.params.curve} disabled={off()} onSelect={(curve) => props.onChange({ curve })} />
           <DraggableDeviceGraph
             disabled={off()}
-            class="h-auto min-h-0 flex-1"
+            class="h-[112px]"
             stroke="#22d3ee"
             path={() => curvePath(props.params)}
             handles={[]}
@@ -115,7 +115,7 @@ export default function Saturator(props: SaturatorProps) {
           </div>
         </section>
 
-        <section class="grid min-w-0 grid-cols-3 content-start items-start justify-items-center gap-y-1" aria-label="Controls">
+        <section class="grid min-w-0 grid-cols-5 content-start items-start justify-items-center gap-y-1" aria-label="Controls">
           <AutomatedKnob size={32} label="Drive" valueLabel={formatDeviceDb(props.params.driveDb, 1)} value={props.params.driveDb} resetValue={defaults.driveDb} min={SATURATOR_DRIVE_DB_MIN} max={SATURATOR_DRIVE_DB_MAX} step={0.1} disabled={off()} parameterId="saturator.driveDb" automation={props} onValueChange={(driveDb) => props.onChange({ driveDb })} />
           <AutomatedKnob size={32} label="Output" valueLabel={formatDeviceDb(props.params.outputDb, 1, true)} value={props.params.outputDb} resetValue={defaults.outputDb} min={SATURATOR_OUTPUT_DB_MIN} max={SATURATOR_OUTPUT_DB_MAX} step={0.1} bipolar disabled={off()} parameterId="saturator.outputDb" automation={props} onValueChange={(outputDb) => props.onChange({ outputDb })} />
           <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={formatDevicePercent(props.params.dryWet)} value={props.params.dryWet} resetValue={defaults.dryWet} min={SATURATOR_DRY_WET_MIN} max={SATURATOR_DRY_WET_MAX} step={0.01} disabled={off()} parameterId="saturator.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />

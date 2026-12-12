@@ -135,7 +135,7 @@ function CompressorGraph(props: { params: CompressorParams; makeupDb: number; vi
   const thresholdY = () => normalizeDbY(props.params.thresholdDb)
 
   return (
-    <div class="relative min-h-0 flex-1 overflow-hidden border border-border bg-device-graph-background">
+    <div class="relative h-[88px] shrink-0 overflow-hidden border border-border bg-device-graph-background">
       <svg viewBox="0 0 180 100" class="absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-label="Compressor transfer curve">
         <defs>
           <pattern id={patternId} width="20" height="20" patternUnits="userSpaceOnUse">
@@ -188,15 +188,18 @@ export default function Compressor(props: CompressorProps) {
   const device = () => ({ builtin: props.effectInstanceId ?? '' })
 
   return (
-    <EffectShell title="Compressor" typeLabel="Audio" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset}  class={cn('w-[700px] min-w-[700px]', props.class)}>
-      <div class={cn('grid min-h-0 flex-1 grid-cols-[84px_1fr_124px_112px] gap-2 px-3 py-2', !props.params.enabled && 'opacity-70')}>
-        <div class="flex min-h-0 flex-col items-stretch gap-2">
-          <AutomatedKnob label="Ratio" valueLabel={formatRatio(props.params.ratio)} value={props.params.ratio} resetValue={DEFAULT_PARAMS.ratio} min={COMPRESSOR_RATIO_MIN} max={COMPRESSOR_RATIO_MAX} step={0.1} disabled={!props.params.enabled} parameterId="compressor.ratio" automation={props} onValueChange={(ratio) => props.onChange({ ratio })} />
-          <AutomatedKnob label="Attack" valueLabel={formatMs(props.params.attackMs)} value={props.params.attackMs} resetValue={DEFAULT_PARAMS.attackMs} min={COMPRESSOR_ATTACK_MS_MIN} max={COMPRESSOR_ATTACK_MS_MAX} step={0.1} disabled={!props.params.enabled} parameterId="compressor.attackMs" automation={props} onValueChange={(attackMs) => props.onChange({ attackMs })} />
-          <AutomatedKnob label="Release" valueLabel={formatMs(props.params.releaseMs)} value={props.params.releaseMs} resetValue={DEFAULT_PARAMS.releaseMs} min={COMPRESSOR_RELEASE_MS_MIN} max={COMPRESSOR_RELEASE_MS_MAX} step={1} disabled={!props.params.enabled || props.params.autoRelease} parameterId="compressor.releaseMs" automation={props} onValueChange={(releaseMs) => props.onChange({ releaseMs })} />
-          <DeviceToggleButton class="mt-auto h-6 py-0" label="Auto" active={props.params.autoRelease} disabled={!props.params.enabled} onClick={() => props.onChange({ autoRelease: !props.params.autoRelease })} />
+    <EffectShell title="Compressor" typeLabel="Audio" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset}  class={cn('w-[860px] min-w-[860px]', props.class)}>
+      <div class={cn('grid min-h-0 flex-1 grid-cols-[10rem_12rem_10rem_9rem_8.5rem] gap-2 px-3 py-2', !props.params.enabled && 'opacity-70')}>
+        <div class="flex min-h-0 flex-col justify-between">
+          <div class="grid grid-cols-2 gap-x-2 gap-y-1">
+            <AutomatedKnob label="Thresh" valueLabel={formatDb(props.params.thresholdDb)} value={props.params.thresholdDb} resetValue={DEFAULT_PARAMS.thresholdDb} min={COMPRESSOR_THRESHOLD_DB_MIN} max={COMPRESSOR_THRESHOLD_DB_MAX} step={0.1} disabled={!props.params.enabled} parameterId="compressor.thresholdDb" automation={props} onValueChange={(thresholdDb) => props.onChange({ thresholdDb })} />
+            <AutomatedKnob label="Ratio" valueLabel={formatRatio(props.params.ratio)} value={props.params.ratio} resetValue={DEFAULT_PARAMS.ratio} min={COMPRESSOR_RATIO_MIN} max={COMPRESSOR_RATIO_MAX} step={0.1} disabled={!props.params.enabled} parameterId="compressor.ratio" automation={props} onValueChange={(ratio) => props.onChange({ ratio })} />
+            <AutomatedKnob label="Attack" valueLabel={formatMs(props.params.attackMs)} value={props.params.attackMs} resetValue={DEFAULT_PARAMS.attackMs} min={COMPRESSOR_ATTACK_MS_MIN} max={COMPRESSOR_ATTACK_MS_MAX} step={0.1} disabled={!props.params.enabled} parameterId="compressor.attackMs" automation={props} onValueChange={(attackMs) => props.onChange({ attackMs })} />
+            <AutomatedKnob label="Release" valueLabel={formatMs(props.params.releaseMs)} value={props.params.releaseMs} resetValue={DEFAULT_PARAMS.releaseMs} min={COMPRESSOR_RELEASE_MS_MIN} max={COMPRESSOR_RELEASE_MS_MAX} step={1} disabled={!props.params.enabled || props.params.autoRelease} parameterId="compressor.releaseMs" automation={props} onValueChange={(releaseMs) => props.onChange({ releaseMs })} />
+          </div>
+          <DeviceToggleButton class="h-6 py-0" label="Auto" active={props.params.autoRelease} disabled={!props.params.enabled} onClick={() => props.onChange({ autoRelease: !props.params.autoRelease })} />
         </div>
-        <div class="flex min-w-0 flex-col gap-1.5">
+        <div class="flex min-w-0 flex-col justify-between gap-1 border-l border-border pl-2">
           <div class="grid grid-cols-3 gap-1">
             <MiniStatus label="Thresh" value={formatDb(props.params.thresholdDb)} tone="cyan" />
             <div class="min-w-0 border border-border bg-background/80 px-1.5 py-1">
@@ -209,37 +212,34 @@ export default function Compressor(props: CompressorProps) {
             </div>
           </div>
           <CompressorGraph params={props.params} makeupDb={makeupDb()} viewMode={viewMode()} device={device()} />
-          <div class="grid grid-cols-[auto_1fr] items-start gap-2">
-            <div class="flex items-start gap-1 pt-2">
-              <For each={VIEW_MODES}>
-                {(mode) => <DeviceToggleButton class="h-6 min-w-10 px-1.5 py-0" label={mode === 'gain-reduction' ? 'GR' : label(mode)} active={viewMode() === mode} disabled={!props.params.enabled} onClick={() => setViewMode(mode)} />}
-              </For>
-            </div>
-            <div class="grid grid-cols-3 gap-1">
-              <AutomatedKnob label="Thresh" valueLabel={formatDb(props.params.thresholdDb)} value={props.params.thresholdDb} resetValue={DEFAULT_PARAMS.thresholdDb} min={COMPRESSOR_THRESHOLD_DB_MIN} max={COMPRESSOR_THRESHOLD_DB_MAX} step={0.1} disabled={!props.params.enabled} parameterId="compressor.thresholdDb" automation={props} onValueChange={(thresholdDb) => props.onChange({ thresholdDb })} />
-              <AutomatedKnob label="Knee" valueLabel={formatDb(props.params.kneeDb)} value={props.params.kneeDb} resetValue={DEFAULT_PARAMS.kneeDb} min={COMPRESSOR_KNEE_DB_MIN} max={COMPRESSOR_KNEE_DB_MAX} step={0.1} disabled={!props.params.enabled} parameterId="compressor.kneeDb" automation={props} onValueChange={(kneeDb) => props.onChange({ kneeDb })} />
-              <div class="grid gap-1">
-                <span class="text-center text-2xs uppercase leading-none text-muted-foreground">Look</span>
-                <div class="grid grid-cols-3 gap-1">
-                  <For each={COMPRESSOR_LOOKAHEAD_STEPS_MS}>{(lookaheadMs) => (
-                    <DeviceToggleButton class="px-0" label={String(lookaheadMs)} ariaLabel={`Lookahead ${lookaheadMs} ms`} active={props.params.lookaheadMs === lookaheadMs} disabled={!props.params.enabled} onClick={() => props.onChange({ lookaheadMs })} />
-                  )}</For>
-                </div>
-              </div>
-            </div>
+          <div class="flex items-start gap-1">
+            <For each={VIEW_MODES}>
+              {(mode) => <DeviceToggleButton class="h-6 min-w-10 px-1.5 py-0" label={mode === 'gain-reduction' ? 'GR' : label(mode)} active={viewMode() === mode} disabled={!props.params.enabled} onClick={() => setViewMode(mode)} />}
+            </For>
           </div>
         </div>
-        <div class="flex min-h-0 flex-col gap-2">
-          <AutomatedKnob label="Makeup" valueLabel={formatDb(makeupDb())} value={props.params.makeupDb} resetValue={DEFAULT_PARAMS.makeupDb} min={COMPRESSOR_GAIN_DB_MIN} max={COMPRESSOR_GAIN_DB_MAX} step={0.1} bipolar disabled={!props.params.enabled || autoMakeupActive()} parameterId="compressor.makeupDb" automation={props} onValueChange={(makeupDb) => props.onChange({ makeupDb })} />
+        <div class="flex min-h-0 flex-col justify-between border-l border-border pl-2">
+          <div class="grid grid-cols-2 gap-x-2 gap-y-1">
+            <AutomatedKnob label="Knee" valueLabel={formatDb(props.params.kneeDb)} value={props.params.kneeDb} resetValue={DEFAULT_PARAMS.kneeDb} min={COMPRESSOR_KNEE_DB_MIN} max={COMPRESSOR_KNEE_DB_MAX} step={0.1} disabled={!props.params.enabled} parameterId="compressor.kneeDb" automation={props} onValueChange={(kneeDb) => props.onChange({ kneeDb })} />
+            <AutomatedKnob label="Makeup" valueLabel={formatDb(makeupDb())} value={props.params.makeupDb} resetValue={DEFAULT_PARAMS.makeupDb} min={COMPRESSOR_GAIN_DB_MIN} max={COMPRESSOR_GAIN_DB_MAX} step={0.1} bipolar disabled={!props.params.enabled || autoMakeupActive()} parameterId="compressor.makeupDb" automation={props} onValueChange={(makeupDb) => props.onChange({ makeupDb })} />
+            <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={formatPercent(props.params.dryWet)} value={props.params.dryWet} resetValue={DEFAULT_PARAMS.dryWet} min={COMPRESSOR_DRY_WET_MIN} max={COMPRESSOR_DRY_WET_MAX} step={0.01} disabled={!props.params.enabled} parameterId="compressor.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />
+            <AutomatedKnob size={32} label="Output" valueLabel={formatDb(props.params.outputDb)} value={props.params.outputDb} resetValue={DEFAULT_PARAMS.outputDb} min={COMPRESSOR_GAIN_DB_MIN} max={COMPRESSOR_GAIN_DB_MAX} step={0.1} bipolar disabled={!props.params.enabled} parameterId="compressor.outputDb" automation={props} onValueChange={(outputDb) => props.onChange({ outputDb })} />
+          </div>
           <DeviceToggleButton class="h-6 py-0" label="Auto Makeup" active={autoMakeupActive()} disabled={!props.params.enabled || externalKey() || props.params.dynamicsMode === 'expand'} onClick={() => props.onChange({ autoMakeup: !props.params.autoMakeup })} />
+        </div>
+        <div class="flex min-h-0 flex-col justify-between gap-1 border-l border-border pl-2">
           <div class="grid grid-cols-2 gap-1">
             <For each={DETECTOR_MODES}>{(mode) => <DeviceToggleButton label={mode.toUpperCase()} active={props.params.detectorMode === mode} disabled={!props.params.enabled} onClick={() => props.onChange({ detectorMode: mode })} />}</For>
             <For each={DYNAMICS_MODES}>{(mode) => <DeviceToggleButton label={label(mode)} active={props.params.dynamicsMode === mode} disabled={!props.params.enabled} onClick={() => props.onChange({ dynamicsMode: mode })} />}</For>
             <For each={ENVELOPE_CURVES}>{(mode) => <DeviceToggleButton label={label(mode)} active={props.params.envelopeCurve === mode} disabled={!props.params.enabled} onClick={() => props.onChange({ envelopeCurve: mode })} />}</For>
           </div>
-          <div class="grid grid-cols-2 gap-1">
-            <AutomatedKnob size={32} label="Dry/Wet" percent valueLabel={formatPercent(props.params.dryWet)} value={props.params.dryWet} resetValue={DEFAULT_PARAMS.dryWet} min={COMPRESSOR_DRY_WET_MIN} max={COMPRESSOR_DRY_WET_MAX} step={0.01} disabled={!props.params.enabled} parameterId="compressor.dryWet" automation={props} onValueChange={(dryWet) => props.onChange({ dryWet })} />
-            <AutomatedKnob size={32} label="Output" valueLabel={formatDb(props.params.outputDb)} value={props.params.outputDb} resetValue={DEFAULT_PARAMS.outputDb} min={COMPRESSOR_GAIN_DB_MIN} max={COMPRESSOR_GAIN_DB_MAX} step={0.1} bipolar disabled={!props.params.enabled} parameterId="compressor.outputDb" automation={props} onValueChange={(outputDb) => props.onChange({ outputDb })} />
+          <div class="grid gap-1">
+            <span class="text-center text-2xs uppercase leading-none text-muted-foreground">Look</span>
+            <div class="grid grid-cols-3 gap-1">
+              <For each={COMPRESSOR_LOOKAHEAD_STEPS_MS}>{(lookaheadMs) => (
+                <DeviceToggleButton class="px-0" label={String(lookaheadMs)} ariaLabel={`Lookahead ${lookaheadMs} ms`} active={props.params.lookaheadMs === lookaheadMs} disabled={!props.params.enabled} onClick={() => props.onChange({ lookaheadMs })} />
+              )}</For>
+            </div>
           </div>
         </div>
         <div class="flex min-h-0 flex-col gap-1.5 border-l border-border pl-2">

@@ -23,7 +23,7 @@ export default function AutoFilterGraph(props: {
     <DraggableDeviceGraph
       disabled={props.disabled}
       path={() => autoFilterResponsePath(props.params)}
-      class="h-[92px]"
+      class="h-[72px]"
       patternWidth={30}
       patternHeight={14}
       stroke="#22d3ee"

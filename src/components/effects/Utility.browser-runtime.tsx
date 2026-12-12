@@ -6,7 +6,7 @@ import { mountModulationPanel, publishScenarios, settle } from '~/test-support/m
 const run = async () => {
   const scenarios: Record<string, boolean> = {}
 
-  const panel = await mountModulationPanel(createDefaultUtilityParams(), 420, (state) => (
+  const panel = await mountModulationPanel(createDefaultUtilityParams(), 520, (state) => (
     <Utility params={state.params()} onChange={state.onChange} onToggleEnabled={() => {}} onReset={() => {}} automationRangesByParameterId={state.ranges()} onManualAutomationOverride={state.onOverride} />
   ))
 
@@ -16,7 +16,7 @@ const run = async () => {
   const channelMode = named('Channel Mode')
 
   const base = panel.layout()
-  scenarios['the-panel-stays-420-px-wide-and-fits-the-device'] = base.width === 420 && base.fits
+  scenarios['the-panel-stays-520-px-wide-and-fits-the-device'] = base.width === 520 && base.fits
   scenarios['no-label-or-value-is-wider-than-its-box'] = base.clipped
   scenarios['no-label-or-value-crowds-another-control'] = base.crowded
   scenarios['every-control-has-an-accessible-name'] = panel.everyControlIsNamed()
@@ -83,7 +83,7 @@ const run = async () => {
   await settle()
   scenarios['audition-writes-the-flag'] = lastChange()?.bassMonoAudition === true && pressed('Audition Bass Mono') === 'true'
   const bass = panel.layout()
-  scenarios['bass-mono-and-width-still-fit'] = bass.width === 420 && bass.fits && bass.clipped && bass.crowded
+  scenarios['bass-mono-and-width-still-fit'] = bass.width === 520 && bass.fits && bass.clipped && bass.crowded
   named('Bass Mono')?.click()
   await settle()
   scenarios['bass-mono-off-removes-frequency-and-audition'] = lastChange()?.bassMono === false && named('Bass Mono Frequency') === undefined && named('Audition Bass Mono') === undefined

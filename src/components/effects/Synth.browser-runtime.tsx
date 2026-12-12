@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 // Page side of the Synth panel E2E (driver: Synth.browser.test.ts). The real Synth panel is mounted at the device-pane size over the
 // real mergeSynthParams, as the effects-panel state mounts it, and every control is driven through the DOM. Each write is checked for the
 // exact params it changed and for the exact fields it changed in the portable core's compiled synth state.
@@ -11,8 +12,8 @@ import {
 import Synth from '~/components/effects/Synth'
 import { mountModulationPanel, publishScenarios, settle } from '~/test-support/modulation-panel-fixture'
 
-const paneWidth = 944 // the Synth's min-w-[59rem]; the pane never gives it less
-const paneHeight = 352 // the bottom panel's minimum FX_PANEL_HEIGHT_PX (360) less the device chain's 4 px of padding above and below
+const paneWidth = 1499 // the Synth's natural width (93.5rem of columns plus the shell and host borders)
+const paneHeight = FX_DEVICE_HEIGHT_PX // the bottom panel's FX_PANEL_HEIGHT_PX less the device chain's 4 px of padding above and below
 const L = SYNTH_PARAMETER_LIMITS
 
 const sourceLabels = ['Env 2', 'LFO', 'Key', 'Velocity', 'Modwheel', 'Pressure', 'Slide']

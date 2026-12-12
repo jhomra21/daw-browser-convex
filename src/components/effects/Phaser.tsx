@@ -26,8 +26,8 @@ export default function Phaser(props: PhaserProps) {
 
   return (
     <EffectShell title="Phaser" typeLabel="Modulation" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset} class="w-[360px] min-w-[360px]">
-      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_4.5rem] gap-3 px-3 py-2">
-        <div class="flex min-w-0 flex-col gap-2">
+      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_4.5rem] gap-3 px-3 py-1">
+        <div class="flex min-w-0 flex-col gap-1.5">
           <div class="grid grid-cols-4 gap-1">
             {stagesButton(4)}
             {stagesButton(6)}
@@ -38,7 +38,7 @@ export default function Phaser(props: PhaserProps) {
             <WaveformChoice waveform={props.params.waveform} disabled={off()} onSelect={(waveform) => props.onChange({ waveform })} />
             <SafeBassToggle params={props.params} onChange={props.onChange} />
           </div>
-          <div class="grid grid-cols-4 justify-items-center gap-y-2">
+          <div class="grid grid-cols-4 justify-items-center gap-y-1">
             <AutomatedKnob size={32} label="Center" valueLabel={formatDeviceFrequency(props.params.centerHz, 2)} value={props.params.centerHz} resetValue={defaults.centerHz} min={100} max={8000} step={1} logarithmic disabled={off()} parameterId="phaser.centerHz" automation={props} onValueChange={(centerHz) => props.onChange({ centerHz })} />
             <AutomatedKnob size={32} label="Depth" valueLabel={`${props.params.depthOctaves.toFixed(2)} oct`} value={props.params.depthOctaves} resetValue={defaults.depthOctaves} min={0} max={5} step={0.01} disabled={off()} parameterId="phaser.depthOctaves" automation={props} onValueChange={(depthOctaves) => props.onChange({ depthOctaves })} />
             <AutomatedKnob size={32} label="Rate" valueLabel={formatDeviceHertz(props.params.rateHz, 2)} value={props.params.rateHz} resetValue={defaults.rateHz} min={0.01} max={20} step={0.01} logarithmic disabled={off()} parameterId="phaser.rateHz" automation={props} onValueChange={(rateHz) => props.onChange({ rateHz })} />

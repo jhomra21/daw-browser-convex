@@ -6,7 +6,7 @@ import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
 const artifacts = '/tmp/tremolo-e2e'
 
 // Ways the panel could fail, written before the panel: it overflows 300 px or the panel width; a value is clipped or crowds its label; Sync keeps the free Rate knob next to the division chooser, or the division chooser stays after Sync goes off; a division writes the wrong index; Phase or Offset read in the wrong unit; a control has no name or no focus ring; an automated knob shows no dot, or a manual change is not reported as an override.
-test('the Tremolo panel fits the 300 px device, shows only the controls it uses and writes the params its controls own', async () => {
+test('the Tremolo panel fits the 232 px device, shows only the controls it uses and writes the params its controls own', async () => {
   await mkdir(artifacts, { recursive: true })
   const results = await runBrowserFixture(new URL('./Tremolo.browser-runtime.tsx', import.meta.url), { screenshot: `${artifacts}/tremolo-device.png`, styled: true })
   expect(Object.keys(results).sort()).toEqual([

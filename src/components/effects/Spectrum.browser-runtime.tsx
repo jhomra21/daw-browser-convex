@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 import { createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import type { SpectrumFrame } from '@daw-browser/audio-engine/audio-engine'
@@ -21,7 +22,7 @@ const run = async () => {
   const [frame, setFrame] = createSignal<SpectrumFrame | null>(null)
   const [params, setParams] = createSignal<SpectrumParams>(createDefaultSpectrumParams())
   const host = document.createElement('div')
-  host.style.cssText = 'width:480px;height:360px;display:flex;flex-direction:column;'
+  host.style.cssText = `width:480px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex;flex-direction:column;`
     + '--device-graph-background:#0b0b10;--device-graph-grid:#2a2a33;--device-graph-accent:#3fd0f0'
   // Tailwind is not loaded here, so state the layout the component's classes describe before it renders.
   const style = document.createElement('style')

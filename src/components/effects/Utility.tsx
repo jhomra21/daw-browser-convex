@@ -54,8 +54,8 @@ export default function Utility(props: UtilityProps) {
   const widthActs = () => props.params.channelMode === 'both' || props.params.channelMode === 'swap'
 
   return (
-    <EffectShell title="Utility" typeLabel="Audio" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset} class="w-[420px] min-w-[420px]">
-      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 px-3 py-2">
+    <EffectShell title="Utility" typeLabel="Audio" enabled={props.params.enabled} onToggleEnabled={props.onToggleEnabled} onReset={props.onReset} class="w-[520px] min-w-[520px]">
+      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] gap-2 px-3 py-2">
         <section class="flex min-w-0 flex-col gap-1 border-r border-border pr-2" aria-label="Input">
           <h3 class="h-4 text-center text-xs font-semibold leading-none text-muted-foreground">Input</h3>
           <div class="grid grid-cols-2 gap-1">
@@ -69,25 +69,29 @@ export default function Utility(props: UtilityProps) {
 
         <section class="flex min-w-0 flex-col items-center gap-1 border-r border-border pr-2" aria-label="Stereo">
           <h3 class="h-4 text-center text-xs font-semibold leading-none text-muted-foreground">Stereo</h3>
-          <Show when={widthActs()}>
-            <Show
-              when={props.params.widthMode === 'mid-side'}
-              fallback={
-                <AutomatedKnob size={32} label="Width" percent valueLabel={formatDevicePercent(props.params.width)} value={props.params.width} resetValue={defaults.width} min={0} max={2} step={0.01} disabled={off()} parameterId="utility.width" automation={props} onValueChange={(width) => props.onChange({ width })} />
-              }
-            >
-              <AutomatedKnob size={32} label="Mid/Side" percent valueLabel={formatDevicePercent(props.params.midSide)} value={props.params.midSide} resetValue={defaults.midSide} min={-1} max={1} step={0.01} bipolar disabled={off()} parameterId="utility.midSide" automation={props} onValueChange={(midSide) => props.onChange({ midSide })} />
-            </Show>
-            <DeviceToggleButton class="w-full" label="Mid/Side" ariaLabel="Mid/Side mode" active={props.params.widthMode === 'mid-side'} disabled={off()} onClick={() => props.onChange({ widthMode: props.params.widthMode === 'mid-side' ? 'stereo' : 'mid-side' })} />
-          </Show>
-          <DeviceToggleButton class="w-full" label="Bass Mono" active={props.params.bassMono} disabled={off()} onClick={() => props.onChange({ bassMono: !props.params.bassMono })} />
-          {/* The crossover frequency and the audition of the lows exist only while Bass Mono is on. */}
-          <Show when={props.params.bassMono}>
-            <div class="flex w-full items-center justify-between gap-1">
-              <AutomatedKnob size={24} label="Freq" ariaLabel="Bass Mono Frequency" valueLabel={formatDeviceFrequency(props.params.bassMonoHz, 0)} value={props.params.bassMonoHz} resetValue={defaults.bassMonoHz} min={UTILITY_BASS_MONO_HZ_MIN} max={UTILITY_BASS_MONO_HZ_MAX} step={1} logarithmic disabled={off()} parameterId="utility.bassMonoHz" automation={props} onValueChange={(bassMonoHz) => props.onChange({ bassMonoHz })} />
-              <DeviceToggleButton label="Audition" ariaLabel="Audition Bass Mono" active={props.params.bassMonoAudition} disabled={off()} onClick={() => props.onChange({ bassMonoAudition: !props.params.bassMonoAudition })} />
+          <div class="grid w-full grid-cols-2 items-start gap-x-2">
+            <div class="flex min-w-0 flex-col items-center gap-1">
+              <Show when={widthActs()}>
+                <Show
+                  when={props.params.widthMode === 'mid-side'}
+                  fallback={
+                    <AutomatedKnob size={32} label="Width" percent valueLabel={formatDevicePercent(props.params.width)} value={props.params.width} resetValue={defaults.width} min={0} max={2} step={0.01} disabled={off()} parameterId="utility.width" automation={props} onValueChange={(width) => props.onChange({ width })} />
+                  }
+                >
+                  <AutomatedKnob size={32} label="Mid/Side" percent valueLabel={formatDevicePercent(props.params.midSide)} value={props.params.midSide} resetValue={defaults.midSide} min={-1} max={1} step={0.01} bipolar disabled={off()} parameterId="utility.midSide" automation={props} onValueChange={(midSide) => props.onChange({ midSide })} />
+                </Show>
+                <DeviceToggleButton class="w-full" label="Mid/Side" ariaLabel="Mid/Side mode" active={props.params.widthMode === 'mid-side'} disabled={off()} onClick={() => props.onChange({ widthMode: props.params.widthMode === 'mid-side' ? 'stereo' : 'mid-side' })} />
+              </Show>
             </div>
-          </Show>
+            <div class="flex min-w-0 flex-col items-center gap-1">
+              <DeviceToggleButton class="w-full" label="Bass Mono" active={props.params.bassMono} disabled={off()} onClick={() => props.onChange({ bassMono: !props.params.bassMono })} />
+              {/* The crossover frequency and the audition of the lows exist only while Bass Mono is on. */}
+              <Show when={props.params.bassMono}>
+                <AutomatedKnob size={24} label="Freq" ariaLabel="Bass Mono Frequency" valueLabel={formatDeviceFrequency(props.params.bassMonoHz, 0)} value={props.params.bassMonoHz} resetValue={defaults.bassMonoHz} min={UTILITY_BASS_MONO_HZ_MIN} max={UTILITY_BASS_MONO_HZ_MAX} step={1} logarithmic disabled={off()} parameterId="utility.bassMonoHz" automation={props} onValueChange={(bassMonoHz) => props.onChange({ bassMonoHz })} />
+                <DeviceToggleButton class="w-full" label="Audition" ariaLabel="Audition Bass Mono" active={props.params.bassMonoAudition} disabled={off()} onClick={() => props.onChange({ bassMonoAudition: !props.params.bassMonoAudition })} />
+              </Show>
+            </div>
+          </div>
         </section>
 
         <section class="flex min-w-0 flex-col items-center gap-1" aria-label="Output">

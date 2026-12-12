@@ -6,7 +6,7 @@ import { mountModulationPanel, publishScenarios, settle } from '~/test-support/m
 const run = async () => {
   const scenarios: Record<string, boolean> = {}
 
-  const panel = await mountModulationPanel(createDefaultSaturatorParams(), 460, (state) => (
+  const panel = await mountModulationPanel(createDefaultSaturatorParams(), 580, (state) => (
     <Saturator params={state.params()} onChange={state.onChange} onToggleEnabled={() => {}} onReset={() => {}} automationRangesByParameterId={state.ranges()} onManualAutomationOverride={state.onOverride} />
   ))
 
@@ -22,7 +22,7 @@ const run = async () => {
   scenarios['every-control-has-an-accessible-name'] = panel.everyControlIsNamed()
   scenarios['every-enabled-control-shows-a-focus-ring'] = panel.everyEnabledControlShowsAFocusRing()
   const base = panel.layout()
-  scenarios['the-panel-stays-460-px-wide-and-fits-the-device'] = base.width === 460 && base.fits
+  scenarios['the-panel-stays-580-px-wide-and-fits-the-device'] = base.width === 580 && base.fits
   scenarios['no-label-or-value-is-wider-than-its-box'] = base.clipped
   scenarios['no-label-or-value-crowds-another-control'] = base.crowded
 
@@ -94,7 +94,7 @@ const run = async () => {
     && panel.overrides.slice(-4).join() === 'saturator.colorFrequencyHz,saturator.colorWidth,saturator.colorLowDb,saturator.colorHighDb'
   await choose('Curve', 'Warp')
   const crowded = panel.layout()
-  scenarios['warp-with-color-fits-the-device-and-crowds-nothing'] = crowded.width === 460 && crowded.fits && crowded.clipped && crowded.crowded && names().split(',').length === 9
+  scenarios['warp-with-color-fits-the-device-and-crowds-nothing'] = crowded.width === 580 && crowded.fits && crowded.clipped && crowded.crowded && names().split(',').length === 9
 
   named('Color')?.click()
   await settle()

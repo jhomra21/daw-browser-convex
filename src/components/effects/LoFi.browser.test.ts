@@ -27,7 +27,7 @@ test('the Lo-Fi panel shows Floor DC Fix only for Floor, writes the params its c
     'round-has-no-dc-fix',
     'the-defaults-read-as-the-transparent-device',
     'the-dither-chooser-writes-the-dither',
-    'the-panel-stays-400-px-wide-and-fits-the-device',
+    'the-panel-stays-500-px-wide-and-fits-the-device',
     'the-toggles-write-their-flags',
     'truncate-has-no-dc-fix',
   ])

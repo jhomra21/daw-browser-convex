@@ -1,3 +1,4 @@
+import { FX_DEVICE_HEIGHT_PX } from '~/lib/timeline-utils'
 // Page side of the sample-budget E2E (driver: SampleBudget.browser.test.ts). The real sampled instrument session (one aggregate budget
 // shared by the Sampler and Drum Rack syncs), the real Sampler and Drum Rack panes, and the real live-note hooks over the portable
 // controller, WASM core and an AudioContext with a tap on its destination. The stand-ins are the decoder (it generates tone pages of the
@@ -144,7 +145,7 @@ session.drumRackBufferSync.subscribe(() => setVersion((current) => current + 1))
 const pane = (id: string) => {
   const host = document.createElement('div')
   host.id = id
-  host.style.cssText = 'width:960px;height:300px;display:flex;margin-bottom:12px'
+  host.style.cssText = `width:960px;height:${FX_DEVICE_HEIGHT_PX}px;display:flex;margin-bottom:12px`
   document.body.append(host)
 
   return host

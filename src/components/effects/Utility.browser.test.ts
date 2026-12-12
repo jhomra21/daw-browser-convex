@@ -5,7 +5,7 @@ import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
 
 const artifacts = '/tmp/utility-e2e'
 
-// Ways the panel could fail, written before the panel: Width or Mid/Side stay on Left or Right, where the kernel ignores them; Mid/Side keeps the Width knob beside its own; Bass Mono Frequency or Audition show with Bass Mono off; Gain never reads minus infinity at its floor; a mode change replaces the Gain knob; a knob writes the wrong param or reports no manual override; the panel overflows 420 px or a value crowds a label.
+// Ways the panel could fail, written before the panel: Width or Mid/Side stay on Left or Right, where the kernel ignores them; Mid/Side keeps the Width knob beside its own; Bass Mono Frequency or Audition show with Bass Mono off; Gain never reads minus infinity at its floor; a mode change replaces the Gain knob; a knob writes the wrong param or reports no manual override; the panel overflows 520 px or a value crowds a label.
 test('the Utility panel shows the controls each Channel Mode, Mid/Side and Bass Mono state acts on and keeps its controls mounted', async () => {
   await mkdir(artifacts, { recursive: true })
   const results = await runBrowserFixture(new URL('./Utility.browser-runtime.tsx', import.meta.url), { screenshot: `${artifacts}/utility-device.png`, styled: true })
@@ -36,7 +36,7 @@ test('the Utility panel shows the controls each Channel Mode, Mid/Side and Bass 
     'the-defaults-read-as-the-device-defaults',
     'the-knobs-read-the-values-they-wrote',
     'the-matrix-chooser-writes-the-matrix',
-    'the-panel-stays-420-px-wide-and-fits-the-device',
+    'the-panel-stays-520-px-wide-and-fits-the-device',
     'the-toggles-write-their-flags',
     'the-width-knob-shows-its-automation',
     'width-writes-its-param',

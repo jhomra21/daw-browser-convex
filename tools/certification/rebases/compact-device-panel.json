@@ -1,0 +1,438 @@
+{
+ "name": "compact-device-panel",
+ "sequence": 221,
+ "createdAt": "2026-12-11T23:58:03.669Z",
+ "revert": [],
+ "watched": [
+  {
+   "file": "src/components/effects/Granular.tsx",
+   "from": "5107cf9628a1597cd88721e6577072bf566c53cf5beb38e7e6cdbb89e3aac347",
+   "to": "079e17fa47cf33207565cb25cc359d91fe3ccbf812190f83af8572f0416270f6"
+  },
+  {
+   "file": "src/components/effects/Sampler.tsx",
+   "from": "f18ce858f36d99d261795a60e7e058a23cbd2f6cb8d47d0a14adb2c58d79bbff",
+   "to": "834ef4e4ebca267e0b338584a25969631352185832afd6392e34fa1d30d8f626"
+  },
+  {
+   "file": "src/components/timeline/create-effects-panel-audio-effects-state.test.ts",
+   "from": "0da64041beda5de695b159d1652f3359119aff52097923a45ebc744adc8e3708",
+   "to": "b273de73915011fd7ad2e5703658077e835ac3319eea71db68963c8590421c01"
+  },
+  {
+   "file": "src/components/timeline/create-effects-panel-audio-effects-state.ts",
+   "from": "a92b52d8ce28684a53e86e1877017109fb36b42b4ab474c33f3fec1eb6ceeac0",
+   "to": "570d5822e9ccb5620da58e92f4086bb9cf12857037ef84470cc7006165ecc9ed"
+  },
+  {
+   "file": "src/lib/desktop/native-observation.ts",
+   "from": "8cce394b5b73ae83bd5a141fa0ced08dbe32915d591451854da1876f14be710e",
+   "to": "93f25c2e96afda386b2b1adb99184bc53911d82dcbc3315ef2235ec888f734dc"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-controller.test.ts",
+   "from": "f12d11ed436340fec5ff350852d832c7db7a135fb151d24ced2732edf12d53e1",
+   "to": "babbd53c61bb5e2857903de940ed83544c8854ef5d9853f0f9821b7691afe459"
+  },
+  {
+   "file": "src/lib/desktop/native-playback-lifecycle.browser.test.ts",
+   "from": "1a681f0b2f3e524133bb9921336906c9be4f6adc217ca54c15731d922ef7d9ff",
+   "to": "2a768e0f35bc86badc35f96fa51b99e8ad03d20077c4115723740912dc6d240d"
+  }
+ ],
+ "changes": [
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-panel-audiohost",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 147,
+   "new": 149
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:424:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:383:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:385:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:384:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:0:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:382:2:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 846,
+   "new": 847
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:405:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:411:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 744,
+   "new": 745
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:412:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "traces",
+    "controller",
+    "treeSha256"
+   ],
+   "old": "9f27cf901cebdb0469000da32e26e16c1d8259a1296f043f8e238442768aa9a3",
+   "new": "19f8c701734b7d072bb09f64e9ac74a3126df15e1798c86ddc721624bb74c825"
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-controller",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 744,
+   "new": 745
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-g-controller",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 778,
+   "new": 779
+  },
+  {
+   "path": [
+    "traces",
+    "hook",
+    "treeSha256"
+   ],
+   "old": "67b3bcbeaf8d88bbb9b3f5789fa6c042279c5fcddc33c971e34a83e0f72f0963",
+   "new": "e3e1b2d9c89e66bad95fb5d0bf8db6871eaec69dc60f09b040c2a381f289f84e"
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:275:0:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 743,
+   "new": 744
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:control",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 848,
+   "new": 849
+  },
+  {
+   "path": [
+    "gates",
+    "name=rc1-i4-consumers",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 581,
+   "new": 584
+  },
+  {
+   "path": [
+    "mutations",
+    "arms",
+    "id=rc2:279:1:mutant",
+    "expect",
+    "counts",
+    "pass"
+   ],
+   "old": 847,
+   "new": 848
+  },
+  {
+   "path": [
+    "gates",
+    "name=f-audio-effects",
+    "judge",
+    "counts",
+    "pass"
+   ],
+   "old": 33,
+   "new": 35
+  },
+  {
+   "path": [
+    "gates",
+    "name=dp",
+    "judge",
+    "files",
+    "results.json"
+   ],
+   "old": "48d74d7d13bdda69aa817ded7dee1be2678cedf408e2c507643f436777c1aa4c",
+   "new": "22343060ef8fb52920ff86f18a589db3d2b9cd390439469541a3e44791f9ab49"
+  },
+  {
+   "path": [
+    "gates",
+    "name=dp-repeat",
+    "judge",
+    "files",
+    "results.json"
+   ],
+   "old": "48d74d7d13bdda69aa817ded7dee1be2678cedf408e2c507643f436777c1aa4c",
+   "new": "22343060ef8fb52920ff86f18a589db3d2b9cd390439469541a3e44791f9ab49"
+  }
+ ],
+ "seedRecordChanges": [],
+ "evidence": {
+  "mode": "bless",
+  "allowedRejections": [],
+  "rejectionRuling": null,
+  "allowedUnexercised": [],
+  "unexercisedRuling": null,
+  "allowedNowPassing": [],
+  "nowPassingRuling": null,
+  "allowedRenamedWitness": [],
+  "renamedWitnessRuling": null,
+  "allowedRemovals": null,
+  "scope": "--full --base-commit origin/master",
+  "provenance": {
+   "scope": [
+    "--full",
+    "--base-commit",
+    "origin/master"
+   ],
+   "head": "16f19c17bed292e55e515bb280130b31a6b6378f",
+   "gitStatusSha256": "78cb6152bb0ab0b5cb331ae183e020ccdc74da1836e1f4260952e9f4d8aff1fa",
+   "expectationsSha256": "ea4d2e02358e3a12c54ada216c8fd3de922280f136d65ab76a1d57b08439ea8f",
+   "overlaySha256": null
+  },
+  "expectationsSha256": "ea4d2e02358e3a12c54ada216c8fd3de922280f136d65ab76a1d57b08439ea8f",
+  "revertRun": null,
+  "liveRun": {
+   "dir": "/tmp/fast-cert/bless-compact-device-panel-2026-12-11T23-17-40.290Z/live",
+   "resultSha256": "4719a344aaa3cc17692285f725cdd18167813764d9c9b94d32068282aa4c8f86",
+   "seconds": 2423.229094834,
+   "observations": 3082
+  },
+  "unreachedByOverlay": []
+ }
+}

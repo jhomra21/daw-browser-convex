@@ -5,7 +5,7 @@ import { runBrowserFixture } from '~/test-support/browser-fixture-test-support'
 
 const artifacts = '/tmp/reverb-e2e'
 
-test('the Reverb panel fits the 300 px device, reads every control, gates Flat and Cut on Freeze and writes the params its controls own', async () => {
+test('the Reverb panel fits the 232 px device, reads every control, gates Flat and Cut on Freeze and writes the params its controls own', async () => {
   await mkdir(artifacts, { recursive: true })
   const results = await runBrowserFixture(new URL('./Reverb.browser-runtime.tsx', import.meta.url), { screenshot: `${artifacts}/reverb-device.png`, styled: true })
   expect(Object.keys(results).sort()).toEqual([
@@ -15,7 +15,7 @@ test('the Reverb panel fits the 300 px device, reads every control, gates Flat a
     'an-automatable-knob-reports-a-manual-override',
     'every-automatable-knob-shows-its-automation',
     'every-control-has-an-accessible-name',
-    'every-control-sits-inside-the-300-px-device',
+    'every-control-sits-inside-the-232-px-device',
     'every-enabled-control-shows-a-focus-ring',
     'every-knob-has-its-name-and-reads-its-value-in-units',
     'every-knob-shows-its-visible-label',
@@ -35,7 +35,7 @@ test('the Reverb panel fits the 300 px device, reads every control, gates Flat a
     'the-density-chooser-writes-density',
     'the-input-curve-rolls-off-below-the-lo-cut-and-above-the-hi-cut',
     'the-lo-cut-handle-moves-the-frequency',
-    'the-panel-stays-720-px-wide',
+    'the-panel-stays-1060-px-wide',
     'the-sections-read-their-values',
     'the-smooth-chooser-writes-smooth',
     'the-toggles-and-choosers-read-their-state',

@@ -26,6 +26,7 @@ export const ownedTree = (rows: readonly ProcessRow[], rootPid: number): Process
     const row = rows.find((candidate) => candidate.pid === pid)
 
     if (row) result.push(row)
+
     for (const child of children.get(pid) ?? []) pending.push(child.pid)
   }
 

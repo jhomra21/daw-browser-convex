@@ -23,11 +23,13 @@ const bundleSizes = async () => {
   const index = await Bun.file(path.join(root, "dist/client/index.html")).text()
   const mainFile = path.basename(/<script type="module"[^>]+src="[^"]*\/([^"/]+\.js)"/.exec(index)?.[1] ?? "")
   const files = (await readdir(assets)).filter((name) => name.endsWith(".js"))
+
   const sized = await Promise.all(files.map(async (name) => {
     const bytes = await readFile(path.join(assets, name))
 
     return { name, raw: bytes.byteLength, gzip: gzipSync(bytes).byteLength }
   }))
+
   const sum = (key: "raw" | "gzip", list: typeof sized) => list.reduce((total, file) => total + file[key], 0)
   const main = sized.find((file) => file.name === mainFile)
 
@@ -60,10 +62,11 @@ const browserRows = async (knownRoots: ReadonlySet<number>) => {
 const heapSchema = z.object({ used: z.number(), total: z.number() })
 const audioSchema = z.array(z.object({ state: z.string(), sampleRate: z.number(), baseLatency: z.number(), currentTime: z.number(), playout: z.unknown() }))
 
-const evalJson = async <Schema extends z.ZodType>(session: string, expression: string, schema: Schema): Promise<z.infer<Schema>> => {
-  let value: unknown = await browserCommand(session, ["eval", expression])
+// agent-browser may return JSON nested more than once; decode each string layer until the value is not a string.
+const jsonLayers: z.ZodType<unknown> = z.lazy(() => z.union([z.string().transform((text) => jsonLayers.parse(JSON.parse(text))), z.unknown()]))
 
-  while (typeof value === "string") value = JSON.parse(value)
+const evalJson = async <Schema extends z.ZodType>(session: string, expression: string, schema: Schema): Promise<z.infer<Schema>> => {
+  const value = jsonLayers.parse(await browserCommand(session, ["eval", expression]))
 
   return schema.parse(value)
 }
@@ -135,6 +138,7 @@ const main = async () => {
   }
 
   const medianOf = (pick: (run: (typeof results)[number]) => number) => median(results.map(pick))
+
   const aggregate = {
     landingMs: medianOf((run) => run.landingMs),
     editorMs: medianOf((run) => run.editorMs),

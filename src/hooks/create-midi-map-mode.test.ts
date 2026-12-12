@@ -164,6 +164,7 @@ test('an unrelated cloud track rewrite keeps unchanged Mapping Browser rows', as
 
   mapping.toggle()
   await waitFor(() => snapshots, 1)
+  await waitFor(() => mapping.rows().length, 1)
   const row = mapping.rows()[0]
 
   if (!row) throw new Error('Expected a mapping row.')

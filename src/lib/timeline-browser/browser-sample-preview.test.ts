@@ -252,7 +252,12 @@ describe("browser sample preview", () => {
 })
 
 describe("engine sample preview", () => {
-  afterEach(() => { spyOn(globalThis, "fetch").mockRestore() })
+  // Other suites in the same bun process leave `fetch` as an accessor, which spyOn refuses; swap the property directly.
+  const fetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, "fetch")
+
+  afterEach(() => {
+    if (fetchDescriptor) Object.defineProperty(globalThis, "fetch", fetchDescriptor)
+  })
 
   test("a superseded selection is never fetched before the context is ready, nor decoded after", async () => {
     let decodes = 0
@@ -264,7 +269,7 @@ describe("engine sample preview", () => {
       fetches.set(String(input), () => resolve(new Response(new Uint8Array([1]))))
     })
 
-    spyOn(globalThis, "fetch").mockImplementation(Object.assign(pendingFetch, { preconnect: () => {} }))
+    Object.defineProperty(globalThis, "fetch", { configurable: true, writable: true, value: Object.assign(pendingFetch, { preconnect: () => {} }) })
 
     const preview = createEngineSamplePreview({
       audioEngine: {

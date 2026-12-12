@@ -39,20 +39,21 @@ jobs:
           version: 6.0.3
       - run: sh native/audio-core/scripts/build-wasm.sh
 
+      # --timeout: bun's 5 s default is tight for the shared runner (one freeze-render test took 7 s there).
       # *.browser.test.ts drive a real Chromium through agent-browser, which the runner does not have.
       - name: Test packages
-        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./packages/
+        run: bun --conditions=browser test --timeout 30000 --path-ignore-patterns='**/*.browser.test.ts' ./packages/
       - name: Test src/lib
-        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./src/lib/
+        run: bun --conditions=browser test --timeout 30000 --path-ignore-patterns='**/*.browser.test.ts' ./src/lib/
       - name: Test src/hooks
-        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./src/hooks/
+        run: bun --conditions=browser test --timeout 30000 --path-ignore-patterns='**/*.browser.test.ts' ./src/hooks/
       - name: Test src/components
-        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./src/components/
+        run: bun --conditions=browser test --timeout 30000 --path-ignore-patterns='**/*.browser.test.ts' ./src/components/
       - name: Test apps/desktop
-        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./apps/desktop/
+        run: bun --conditions=browser test --timeout 30000 --path-ignore-patterns='**/*.browser.test.ts' ./apps/desktop/
       - name: Test convex
-        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./convex/
+        run: bun --conditions=browser test --timeout 30000 --path-ignore-patterns='**/*.browser.test.ts' ./convex/
       - name: Test api
-        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./api/
+        run: bun --conditions=browser test --timeout 30000 --path-ignore-patterns='**/*.browser.test.ts' ./api/
 
       - run: sh native/audio-core/scripts/test-native.sh

@@ -1,6 +1,8 @@
 // Minimal CDP client over Bun's WebSocket for attribution runs (heap snapshots, CPU profiles, traces).
+import type { z } from "zod"
+
 export type Cdp = {
-  send: (method: string, params?: Record<string, unknown>) => Promise<any>
+  send: (method: string, params?: z.core.util.JSONType) => Promise<any>
   on: (method: string, handler: (params: any) => void) => void
   close: () => void
 }
@@ -22,6 +24,7 @@ export const connectCdp = async (wsUrl: string): Promise<Cdp> => {
     if (message.id !== undefined) {
       const entry = pending.get(message.id)
       pending.delete(message.id)
+
       if (message.error) entry?.reject(new Error(message.error.message))
       else entry?.resolve(message.result)
     } else {
@@ -60,6 +63,7 @@ export const evaluate = async (cdp: Cdp, expression: string) => {
 export const heapSnapshotToFile = async (cdp: Cdp, file: string) => {
   const writer = Bun.file(file).writer()
   const handler = (params: { chunk: string }) => { writer.write(params.chunk) }
+
   cdp.on("HeapProfiler.addHeapSnapshotChunk", handler)
   await cdp.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false, captureNumericValue: false })
   await writer.end()

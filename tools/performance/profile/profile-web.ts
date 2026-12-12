@@ -5,6 +5,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { $ } from "bun"
+import type { z } from "zod"
 import { browserCommand, buildBrowserRuntime, waitForBrowserValue, withProductionBrowserServer } from "../browser-harness"
 import { thirtyTrackArchiveName } from "../30-track/spec"
 import { connectCdp, evaluate, heapSnapshotToFile, memoryDumpSummary, observeMutations, pageSocketUrl, traceEnd, traceStart, type Cdp } from "./cdp"
@@ -18,10 +19,11 @@ const port = 9333
 
 if (!path.isAbsolute(out)) throw new Error("--out must be absolute")
 
-const save = (name: string, value: unknown) => writeFile(path.join(out, name), typeof value === "string" ? value : JSON.stringify(value))
+const save = (name: string, value: z.core.util.JSONType) => writeFile(path.join(out, name), JSON.stringify(value))
 
 const rendererPid = async () => {
   const rows = (await $`ps -axo pid=,rss=,command=`.text()).split("\n")
+
   const renderers = rows.filter((row) => row.includes("chrome-headless-shell") && row.includes("--type=renderer"))
     .map((row) => row.trim().split(/\s+/)).map((cells) => ({ pid: Number(cells[0]), rss: Number(cells[1]) }))
 
@@ -87,7 +89,7 @@ const main = async () => {
       await waitForBrowserValue(session, `(()=>{const id=new URL(location.href).searchParams.get('projectId');return id && id!==${JSON.stringify(new URL(starterUrl).searchParams.get("projectId"))} && document.querySelectorAll('[aria-label^="Select track "]').length===31 && document.querySelectorAll('[title$=" Clip"]').length===31 ? true : null})()`, 90_000)
       await Bun.sleep(3000)
       const pid = await rendererPid()
-      await save("renderer-pid.txt", String(pid))
+      await writeFile(path.join(out, "renderer-pid.txt"), String(pid))
       await cdp.send("Performance.enable")
       await state(cdp, browser, "open", pid)
 
@@ -101,19 +103,22 @@ const main = async () => {
       const sampling = $`sample ${pid} 10 1 -file ${path.join(out, "sample-renderer-playing.txt")}`.nothrow().quiet()
       await Bun.sleep(profileSeconds * 1000)
       await sampling
-      await save("threads-playing.txt", (await $`ps -M -p ${pid}`.nothrow().text()))
+      await writeFile(path.join(out, "threads-playing.txt"), await $`ps -M -p ${pid}`.nothrow().text())
       await traceEnd(cdp)
       const playProfile = (await cdp.send("Profiler.stop")).profile
       await save("play-profile.cpuprofile", playProfile)
       const gcByName: Record<string, number> = {}
       const taskByName: Record<string, { n: number; ms: number }> = {}
+
       for (const event of gcEvents) {
         if (event.ph === "X" && /GC/.test(event.name)) gcByName[event.name] = (gcByName[event.name] ?? 0) + event.dur / 1000
+
         if (event.ph === "X" && event.dur !== undefined && ["FunctionCall", "TimerFire", "FireAnimationFrame", "RunTask", "UpdateLayoutTree", "Layout", "Paint", "HitTest", "EventDispatch", "MinorGC", "MajorGC", "V8.GC_MC_BACKGROUND_MARKING"].includes(event.name)) {
           const entry = taskByName[event.name] ?? { n: 0, ms: 0 }
           taskByName[event.name] = { n: entry.n + 1, ms: entry.ms + event.dur / 1000 }
         }
       }
+
       await save("play-trace-summary.json", { windowSeconds: profileSeconds, gcByName, taskByName })
       await save("play-mutations.json", await observeMutations(cdp, 5))
       await Bun.sleep(Math.max(0, (playSeconds - profileSeconds - 20) * 1000))

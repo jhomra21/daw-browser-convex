@@ -1,10 +1,18 @@
 import "../30-track/run-runtime"
+import { z } from "zod"
 
 // Counts decoded audio buffers, node constructors and create* calls so attribution runs can see what the engine allocates.
 type BufferRecord = { ref: WeakRef<AudioBuffer>; bytes: number; channels: number; length: number; rate: number; origin: string }
+
+type NodeConstructor = new (...args: unknown[]) => AudioNode
+
 const buffers: BufferRecord[] = []
 const calls: Record<string, number> = {}
 const count = (name: string) => { calls[name] = (calls[name] ?? 0) + 1 }
+
+// Prototype and window properties arrive untyped, so they are parsed here before they are wrapped.
+const methodGate = z.custom<Function>((value) => value instanceof Function)
+const nodeConstructorGate = z.custom<NodeConstructor>((value) => value instanceof Function && value.prototype instanceof AudioNode)
 
 const track = (buffer: AudioBuffer, origin: string) => {
   buffers.push({ ref: new WeakRef(buffer), bytes: buffer.length * buffer.numberOfChannels * 4, channels: buffer.numberOfChannels, length: buffer.length, rate: buffer.sampleRate, origin })
@@ -14,6 +22,7 @@ const track = (buffer: AudioBuffer, origin: string) => {
 
 const baseProto = BaseAudioContext.prototype
 const nativeDecode = baseProto.decodeAudioData
+
 baseProto.decodeAudioData = function (this: BaseAudioContext, data: ArrayBuffer, success?: DecodeSuccessCallback | null, failure?: DecodeErrorCallback | null) {
   count("decodeAudioData")
 
@@ -21,6 +30,7 @@ baseProto.decodeAudioData = function (this: BaseAudioContext, data: ArrayBuffer,
 }
 
 const nativeCreateBuffer = baseProto.createBuffer
+
 baseProto.createBuffer = function (this: BaseAudioContext, ...args: Parameters<BaseAudioContext["createBuffer"]>) {
   count("createBuffer")
 
@@ -29,26 +39,37 @@ baseProto.createBuffer = function (this: BaseAudioContext, ...args: Parameters<B
 
 for (const name of Object.getOwnPropertyNames(baseProto)) {
   if (!name.startsWith("create") || name === "createBuffer") continue
-  const native = (baseProto as any)[name]
-  if (typeof native !== "function") continue
-  ;(baseProto as any)[name] = function (...args: unknown[]) { count(name); return native.apply(this, args) }
+  const found = methodGate.safeParse(Object.getOwnPropertyDescriptor(baseProto, name)?.value)
+
+  if (!found.success) continue
+  const native = found.data
+
+  Object.assign(baseProto, { [name]: function (...args: unknown[]) { count(name);
+
+ return native.apply(this, args) } })
 }
 
 for (const name of Object.getOwnPropertyNames(window)) {
-  const ctor = (window as any)[name]
-  if (!/Node$/.test(name) || typeof ctor !== "function" || !(ctor.prototype instanceof AudioNode)) continue
+  if (!name.endsWith("Node")) continue
+  const found = nodeConstructorGate.safeParse(Object.getOwnPropertyDescriptor(window, name)?.value)
+
+  if (!found.success) continue
+  const ctor = found.data
+
   // Native factories (createGain) build the unwrapped class, so instanceof must keep delegating to it.
-  const wrapped = class extends ctor { static [Symbol.hasInstance](value: unknown) { return value instanceof ctor }; constructor(...args: unknown[]) { super(...args); count("new " + name) } }
+  const wrapped = class extends ctor { static [Symbol.hasInstance](value: unknown): value is AudioNode { return value instanceof ctor }; constructor(...args: unknown[]) { super(...args); count("new " + name) } }
   Object.defineProperty(wrapped, "name", { value: name })
   Object.defineProperty(window, name, { configurable: true, writable: true, value: wrapped })
 }
 
 const NativeAudioBuffer = window.AudioBuffer
-Object.defineProperty(window, "AudioBuffer", { configurable: true, writable: true, value: class extends NativeAudioBuffer { static [Symbol.hasInstance](value: unknown) { return value instanceof NativeAudioBuffer }; constructor(options: AudioBufferOptions) { super(options); track(this, "new AudioBuffer") } } })
+
+Object.defineProperty(window, "AudioBuffer", { configurable: true, writable: true, value: class extends NativeAudioBuffer { static [Symbol.hasInstance](value: unknown): value is AudioBuffer { return value instanceof NativeAudioBuffer }; constructor(options: AudioBufferOptions) { super(options); track(this, "new AudioBuffer") } } })
 
 const contexts: AudioContext[] = []
 const NativeAudioContext = window.AudioContext
-Object.defineProperty(window, "AudioContext", { configurable: true, writable: true, value: class extends NativeAudioContext { static [Symbol.hasInstance](value: unknown) { return value instanceof NativeAudioContext }; constructor(options?: AudioContextOptions) { super(options); contexts.push(this) } } })
+
+Object.defineProperty(window, "AudioContext", { configurable: true, writable: true, value: class extends NativeAudioContext { static [Symbol.hasInstance](value: unknown): value is AudioContext { return value instanceof NativeAudioContext }; constructor(options?: AudioContextOptions) { super(options); contexts.push(this) } } })
 
 Object.defineProperty(window, "__profileAudio", {
   configurable: true,

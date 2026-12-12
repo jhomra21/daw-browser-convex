@@ -1,4 +1,5 @@
 import "../30-track/run-runtime"
+import { z } from "zod"
 
 // Records every AudioContext the app creates so the measurement script can read playout stats after playback.
 const NativeAudioContext = window.AudioContext
@@ -13,15 +14,21 @@ class RecordingAudioContext extends NativeAudioContext {
 
 Object.defineProperty(window, "AudioContext", { configurable: true, value: RecordingAudioContext })
 
+// The custom schema returns the original playoutStats object, so toJSON keeps its receiver.
+const playoutStats = z.custom<{ toJSON(): object }>((value) => value instanceof Object && "toJSON" in value && value.toJSON instanceof Function)
+const playoutGate = z.object({ playoutStats })
+
 Object.defineProperty(window, "__baselineAudio", {
   configurable: true,
-  value: () => created.map((context) => ({
-    state: context.state,
-    sampleRate: context.sampleRate,
-    baseLatency: context.baseLatency,
-    currentTime: context.currentTime,
-    playout: "playoutStats" in context && typeof context.playoutStats === "object" && context.playoutStats !== null && "toJSON" in context.playoutStats && typeof context.playoutStats.toJSON === "function"
-      ? context.playoutStats.toJSON()
-      : null,
-  })),
+  value: () => created.map((context) => {
+    const playout = playoutGate.safeParse(context)
+
+    return {
+      state: context.state,
+      sampleRate: context.sampleRate,
+      baseLatency: context.baseLatency,
+      currentTime: context.currentTime,
+      playout: playout.success ? playout.data.playoutStats.toJSON() : null,
+    }
+  }),
 })

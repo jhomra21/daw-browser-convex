@@ -108,4 +108,5 @@ const aggregate = {
 }
 
 await Bun.write(out, JSON.stringify({ measuredAt: new Date().toISOString(), runs, playSeconds: Number(playSeconds), aggregate, results }, null, 2))
+
 console.log(JSON.stringify(aggregate, null, 2))

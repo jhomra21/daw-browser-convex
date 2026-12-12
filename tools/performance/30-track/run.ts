@@ -634,9 +634,9 @@ const runElectronBenchmark = async (
   instrumentation: Pick<CliOptions, "recordingWindowStates" | "playbackProfile" | "out">,
   reportProgress: ElectronProgressReporter,
 ): Promise<ElectronBenchmarkEvidence> => {
-  const packageRoot = path.join(root, "apps/desktop/out/@daw-browser-desktop-darwin-arm64")
-  const appPath = path.join(packageRoot, "@daw-browser-desktop.app")
-  const executablePath = path.join(appPath, "Contents/MacOS/@daw-browser-desktop")
+  const packageRoot = path.join(root, "apps/desktop/out/Crossplat DAW-darwin-arm64")
+  const appPath = path.join(packageRoot, "Crossplat DAW.app")
+  const executablePath = path.join(appPath, "Contents/MacOS/Crossplat-DAW")
   // macOS Unix-domain socket paths are short; a private directory directly
   // under /tmp keeps the desktop control socket within the kernel limit.
   const runDirectory = await createPrivateRunDirectory("/tmp")
@@ -918,7 +918,8 @@ const runElectronBenchmark = async (
       await browserCommand(session, ["find", "role", "button", "click", "--name", "Stop"])
     }
 
-    await waitForState("document.querySelector(\"button[aria-label='Play']\") !== null && [...document.querySelectorAll('span')].some((e)=>e.textContent?.trim()==='0.00s')")
+    // The packaged window does not render the "0.00s" playhead span; the host transport status read below carries the stopped position.
+    await waitForState("document.querySelector(\"button[aria-label='Play']\") !== null")
     stage = "transport-stopped"
     const stopped = commandData(desktopTransportStatusSchemaV1, await commandJson(root, profile, ["host", "transport-status"]))
     const afterStop = commandData(desktopDiagnosticsSchemaV2, await commandJson(root, profile, ["host", "diagnostics-v2"]))

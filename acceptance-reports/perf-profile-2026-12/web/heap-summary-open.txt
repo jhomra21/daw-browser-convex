@@ -1,0 +1,11 @@
+1 | #!/usr/bin/env bun
+2 | // Summarizes a V8 .heapsnapshot: shallow size by constructor and retained size of the biggest dominators.
+3 | // Usage: bun tools/performance/profile/analyze-heap.ts <snapshot> [top=25]
+4 | const file = Bun.argv[2] ?? ""
+5 | const top = Number(Bun.argv[3] ?? "25")
+6 | const snapshot = JSON.parse(await Bun.file(file).text())
+                          ^
+SyntaxError: JSON Parse error: Unable to parse JSON string
+      at /Users/juan/.t3/worktrees/daw-browser-convex/t3-e95ae3bc-a5a525fa93e3143c/tools/performance/profile/analyze-heap.ts:6:23
+
+Bun v1.4.2 (macOS arm64)

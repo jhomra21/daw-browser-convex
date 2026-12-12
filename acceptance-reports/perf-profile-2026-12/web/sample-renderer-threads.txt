@@ -1,0 +1,28 @@
+1579 / 4400 busy  Thread_13196362   DispatchQueue_1: com.apple.main-thread  (serial)
+    490 ???
+    175 content$rust$child_process_security_policy$cxxbridge1$202$is_web_safe_scheme
+    126 cxxbridge1$str$from
+    104 cxxbridge1$string$new
+    85 rust_png$cxxbridge1$202$Reader$next_interlaced_row
+    76 content$rust$child_process_security_policy$cxxbridge1$202$is_pseudo_scheme
+451 / 4400 busy  Thread_13197041: Realtime AudioWorklet thread
+    425 ???
+    5 _v8_internal_Node_Print(void*)
+    3 _platform_memset
+    3 content$rust$child_process_security_policy$cxxbridge1$202$is_web_safe_scheme
+    3 content$rust$child_process_security_policy$cxxbridge1$202$remove_isolated_origin
+    3 cxxbridge1$str$from
+97 / 4400 busy  Thread_13196389: Compositor
+    13 cxxbridge1$box$rust_png$Reader$drop
+    11 ???
+    10 sfv$cxxbridge1$202$decode_dictionary
+    6 rust_png$cxxbridge1$202$Reader$output_color_type
+    5 _platform_memmove
+    5 rust_png$cxxbridge1$202$Reader$next_interlaced_row
+76 / 4400 busy  Thread_13196380: ThreadPoolForegroundWorker
+    15 content$rust$child_process_security_policy$cxxbridge1$202$register_pseudo_scheme
+    8 cxxbridge1$str$from
+    8 rust_png$cxxbridge1$202$Reader$get_plte_chunk
+    6 _v8_internal_Node_Print(void*)
+    4 _v8_internal_Print_TransitionTree
+    4 __psynch_cvsignal

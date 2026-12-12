@@ -1,0 +1,222 @@
+Process:         daw-audio-host-macos [6197]
+Path:            /Users/USER/*/Crossplat DAW.app/Contents/Resources/daw-audio-host-macos
+Load Address:    0x104da4000
+Identifier:      daw-audio-host-macos
+Version:         0
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  Crossplat-DAW [6187]
+Target Type:     live task
+
+Date/Time:       2026-12-11 21:00:24.466 -0600
+Launch Time:     2026-12-11 20:58:59.196 -0600
+OS Version:      macOS 27.2 (26B123)
+Report Version:  7
+Analysis Tool:   /usr/bin/heap
+
+Physical footprint:         255.5M
+Physical footprint (peak):  255.5M
+Idle exit:                  untracked
+----
+
+Process 6197: 4 zones
+
+All zones: 4357 nodes malloced - Sizes: 181376KB[1] 98304KB[1] 17792KB[1] 3104KB[1] 1536KB[1] 64KB[2] 48KB[1] 16KB[3] 12KB[1] 8KB[1] 5KB[3] 4KB[5] 3.5KB[8] 3KB[2] 2.5KB[7] 2KB[9] 1.5KB[9] 1.25KB[9] 1KB[7] 896[2] 768[3] 640[3] 512[16] 448[13] 384[134] 320[10] 256[54] 224[50] 192[44] 160[127] 128[388] 112[269] 96[154] 80[156] 64[582] 48[695] 32[972] 16[613] 
+
+Found:  254 ObjC classes  61 Swift classes  65 C++ classes  71 CFTypes
+Type names for non-objects could be derived from allocation backtraces if the process used MallocStackLogging
+
+-----------------------------------------------------------------------
+All zones: 4357 nodes (310099120 bytes)
+
+   COUNT      BYTES       AVG   CLASS_NAME                                        TYPE    BINARY
+   =====      =====       ===   ==========                                        ====    ======
+    1609  309821552  192555.4   non-object                                                
+     325      43248     133.1   xpc_dictionary_t (Storage)                        C       libxpc.dylib
+      53      20352     384.0   HALObject                                         C++     CoreAudio
+     171      16480      96.4   Class.methodCache._buckets (bucket_t)             C       libobjc.A.dylib
+     128      16384     128.0   dispatch_source_t                                 ObjC    libdispatch.dylib
+      40      15264     381.6   NSMutableDictionary (Storage)                     C       CoreFoundation
+       8      12288    1536.0   HALC_ProxyIOContext                               C++     CoreAudio
+      31      11904     384.0   HALProcess                                        C++     CoreAudio
+     311       9952      32.0   Metaclass.data (metaclass_rw_v2_t)                C       libobjc.A.dylib
+     173       8800      50.9   CFString                                          ObjC    CoreFoundation
+       2       8192    4096.0   @autoreleasepool content                          C       libobjc.A.dylib
+     155       7616      49.1   __NSMallocBlock__                                 ObjC    libsystem_blocks.dylib
+      29       6496     224.0   dispatch_workloop_t                               ObjC    libdispatch.dylib
+      57       6384     112.0   HALB_Mutex                                        C++     CoreAudio
+     311       4976      16.0   Class.data (class_rw_v2_t)                        C       libobjc.A.dylib
+     103       4944      48.0   HALC_ProxyObject                                  C++     CoreAudio
+      36       4608     128.0   dispatch_queue_t (serial)                         ObjC    libdispatch.dylib
+      30       4304     143.5   NSMutableArray (Storage)                          C       CoreFoundation
+      11       4224     384.0   HALStream                                         C++     CoreAudio
+       8       3584     448.0   HALDevice                                         C++     CoreAudio
+       9       3456     384.0   std::__shared_ptr_emplace<AMCP::Utility::Dispatch_Queue>  C++     CoreAudio
+       8       3072     384.0   HALC_ShellDevice                                  C++     CoreAudio
+      36       2880      80.0   Class.data.readonly (class_ro_t)                  C       libobjc.A.dylib
+       4       2848     712.0   Class.data.methods.lists (method_list_t)          C       libobjc.A.dylib
+      15       2736     182.4   CFDictionary (Value Storage)                      C       CoreFoundation
+      18       2688     149.3   Class.data.methods (method_array_t)               C       libobjc.A.dylib
+      51       2448      48.0   Class.data.extended (class_rw_ext_t)              C       libobjc.A.dylib
+      14       2352     168.0   CFDictionary (Key Storage)                        C       CoreFoundation
+      29       2240      77.2   CFData                                            ObjC    CoreFoundation
+      27       2160      80.0   dispatch_semaphore_t                              ObjC    libdispatch.dylib
+      31       1984      64.0   HALC_ShellProcess                                 C++     CoreAudio
+      57       1824      32.0   std::__shared_ptr_pointer<HALB_CommandGate*, std::shared_ptr<HALB_CommandGate>::__shared_ptr_default_delete<HALB_CommandGate, HALB_CommandGate>>  C++     CoreAudio
+      17       1632      96.0   xpc_dictionary_t                                  ObjC    libxpc.dylib
+      47       1504      32.0   NSMutableDictionary                               ObjC    CoreFoundation
+      30       1440      48.0   NSMutableArray                                    ObjC    CoreFoundation
+       4       1280     320.0   xpc_connection_t                                  ObjC    libxpc.dylib
+      17       1088      64.0   HALC_ShellObject                                  C++     CoreAudio
+      16       1024      64.0   CFDictionary                                      ObjC    CoreFoundation
+      16       1024      64.0   OS_os_log                                         ObjC    libsystem_trace.dylib
+       3       1024     341.3   ColorSyncProfile                                  CFType  ColorSync
+       8        960     120.0   NSSet                                             ObjC    CoreFoundation
+       6        960     160.0   CFPrefsPlistSource                                ObjC    CoreFoundation
+       1        896     896.0   std::__shared_ptr_emplace<avas::client::KVOManager>  C++     AudioSession
+       5        800     160.0   dispatch_mach_t                                   ObjC    libdispatch.dylib
+       1        768     768.0   HALC_ShellPlugIn                                  C++     CoreAudio
+      15        736      49.1   NSArray                                           ObjC    CoreFoundation
+      11        704      64.0   pthread_mutex_t                                   C       libpthread.dylib
+       3        672     224.0   CFBundle                                          CFType  CoreFoundation
+       2        640     320.0   caulk::concurrent::(anonymous namespace)::dispatch_impl  C++     caulk
+       8        576      72.0   NSURL                                             ObjC    CoreFoundation
+       3        512     170.7   Swift.StringStorage                               Swift   libswiftCore.dylib
+       3        480     160.0   CFPrefsManagedSource                              ObjC    CoreFoundation
+       4        448     112.0   CGColorSpace                                      CFType  CoreGraphics
+       1        448     448.0   HALPlugIn                                         C++     CoreAudio
+       1        448     448.0   std::__shared_ptr_emplace<HALClientMTDInterceptorMap>  C++     CoreAudio
+       1        448     448.0   std::__shared_ptr_emplace<caulk::alloc::multi_free_list<caulk::alloc::cascading_allocator<caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::serial_allocator, caulk::alloc::embed_block_memory, 16384ul>>, caulk::concurrent::details::node_allocator<void*, caulk::alloc::detail::tracked_block, 10ul, (caulk::concurrent::skiplist_options)0>::size_generator, 8ul, 1ul, -1l>>  C++     caulk
+       7        416      59.4   CFArray                                           ObjC    CoreFoundation
+       4        416     104.0   CGColor                                           CFType  CoreGraphics
+      12        384      32.0   NSMethodSignature                                 ObjC    CoreFoundation
+      12        384      32.0   NSMethodSignature._frameDescriptor (struct NSMethodFrameDescriptor)  C       CoreFoundation
+       1        384     384.0   CFDictionary (Weak Key Storage)                   C       CoreFoundation
+       1        384     384.0   HALSystem                                         C++     CoreAudio
+       1        384     384.0   HALUserInfo                                       C++     CoreAudio
+       1        384     384.0   NSPathStore2                                      ObjC    Foundation
+       1        384     384.0   avas::client::SessionCoreLegacy_macOS             C++     AudioSession
+       4        320      80.0   xpc_array_t (Storage)                             C       libxpc.dylib
+       2        320     160.0   CFPrefsSuiteSearchListSource                      ObjC    CoreFoundation
+       2        320     160.0   NSXPCConnection                                   ObjC    Foundation
+       1        320     320.0   OS_dispatch_queue_pthread_root                    ObjC    libdispatch.dylib
+       1        320     320.0   std::__shared_ptr_emplace<daw::audio_host_macos::RecordingStatusChannel>  C++     daw-audio-host-macos
+       6        288      48.0   Class (objc_class)                                C       libobjc.A.dylib
+       8        256      32.0   NSNumber                                          ObjC    CoreFoundation
+       2        256     128.0   NSMapTable                                        ObjC    Foundation
+       1        256     256.0   std::__shared_ptr_emplace<caulk::alloc::multi_free_list<caulk::alloc::cascading_allocator<caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::serial_allocator, caulk::alloc::embed_block_memory, 16384ul>>, caulk::concurrent::details::node_allocator<unsigned long, caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::bitmap_allocator, caulk::alloc::embed_block_memory, 16384ul, 16ul, 6ul>::node_impl<caulk::alloc::tree_allocator<caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::bitmap_allocator, caulk::alloc::embed_block_memory, 16384ul, 16ul, 6ul>>::node_header, caulk::alloc::embed_block_memory>*, 5ul, (caulk::concurrent::skiplist_options)1>::size_generator, 8ul, 1ul, -1l>>  C++     caulk
+       1        256     256.0   std::__shared_ptr_emplace<caulk::alloc::multi_free_list<caulk::alloc::cascading_allocator<caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::serial_allocator, caulk::alloc::embed_block_memory, 16384ul>>, caulk::concurrent::details::node_allocator<unsigned long, caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::bitmap_allocator, caulk::alloc::embed_block_memory, 16384ul, 256ul, 6ul>::node_impl<caulk::alloc::tree_allocator<caulk::alloc::chunk_allocator<caulk::alloc::global_page_cache, caulk::alloc::bitmap_allocator, caulk::alloc::embed_block_memory, 16384ul, 256ul, 6ul>>::node_header, caulk::alloc::embed_block_memory>*, 5ul, (caulk::concurrent::skiplist_options)1>::size_generator, 8ul, 1ul, -1l>>  C++     caulk
+       3        240      80.0   NSHashTable                                       ObjC    Foundation
+       7        224      32.0   CFUUID                                            CFType  CoreFoundation
+       4        192      48.0   _NSStateMarker                                    ObjC    AppKit
+       4        192      48.0   xpc_array_t                                       ObjC    libxpc.dylib
+       3        192      64.0   NSXPCInterface                                    ObjC    Foundation
+       1        192     192.0   CFXNotificationRegistrar                          CFType  CoreFoundation
+       1        192     192.0   Swift._DictionaryStorage<Swift.String, Any>       Swift   libswiftCore.dylib
+       1        192     192.0   _NSThreadData                                     ObjC    Foundation
+       1        192     192.0   std::__shared_ptr_emplace<HALB_Guard>             C++     CoreAudio
+       1        192     192.0   std::__shared_ptr_emplace<System_Input_Processing_Notification_Handler>  C++     CoreAudio
+       1        192     192.0   std::__shared_ptr_emplace<daw::audio_host_macos::RecordingSpoolWake>  C++     daw-audio-host-macos
+      10        160      16.0   NSArray                                           ObjC    CoreFoundation
+       5        160      32.0   std::__function::__func<void () block_pointer, void ()>  C++     CoreAudio
+       3        160      53.3   NSMutableSet (Storage)                            C       CoreFoundation
+       3        160      53.3   Swift._ContiguousArrayStorage<Swift.UInt8>        Swift   libswiftCore.dylib
+       2        160      80.0   CFPrefsSource                                     ObjC    CoreFoundation
+       2        160      80.0   _NSXPCConnectionExportedObjectTable               ObjC    Foundation
+       2        160      80.0   dispatch_group_t                                  ObjC    libdispatch.dylib
+       2        160      80.0   xpc_pipe_t                                        ObjC    libxpc.dylib
+       1        160     160.0   CADeprecated::CAGuard                             C++     CoreAudio
+       1        160     160.0   CFPrefsSearchListSource                           ObjC    CoreFoundation
+       1        160     160.0   Swift._DictionaryStorage<Swift.Int64, AudioAnalytics.ReporterState>  Swift   libswiftCore.dylib
+       1        160     160.0   _NSSwiftProcessInfo                               Swift   Foundation
+       1        160     160.0   dispatch_mach_msg_t                               ObjC    libdispatch.dylib
+       1        160     160.0   std::__shared_ptr_emplace<MTDClientRunningStateListeners>  C++     CoreAudio
+       1        160     160.0   std::__shared_ptr_emplace<daw::audio_host_macos::RecordingStatusSignal>  C++     daw-audio-host-macos
+       3        144      48.0   NSArray                                           ObjC    CoreFoundation
+       3        144      48.0   NSArray (Storage)                                 C       CoreFoundation
+       4        128      32.0   _NSXPCConnectionClassCache                        ObjC    Foundation
+       1        128     128.0   CADeprecated::CAPThread                           C++     CoreAudio
+       1        128     128.0   ServerClient                                      Swift   AudioAnalytics
+       1        128     128.0   std::__shared_ptr_emplace<LocallyCachedMADPropertyState>  C++     CoreAudio
+       1        128     128.0   std::__shared_ptr_emplace<MicActivityDClient>     C++     CoreAudio
+       1        112     112.0   AVAudioSessionSpecification                       ObjC    AudioSession
+       1        112     112.0   CFSet (Value Storage)                             C       CoreFoundation
+       1        112     112.0   _CFXPreferences                                   ObjC    CoreFoundation
+       3         96      32.0   NSHashTable (Weak Object Storage)                 C       Foundation
+       3         96      32.0   NSMutableSet                                      ObjC    CoreFoundation
+       2         96      48.0   Swift._ContiguousArrayStorage<Swift.String>       Swift   libswiftCore.dylib
+       2         96      48.0   _NSXPCConnectionImportInfo                        ObjC    Foundation
+       2         96      48.0   _NSXPCConnectionRequestedReplies                  ObjC    Foundation
+       2         96      48.0   std::__shared_ptr_emplace<std::map<CACFString, HALDevice*>>  C++     CoreAudio
+       1         96      96.0   CADeprecated::CAMutex                             C++     CoreAudio
+       1         96      96.0   NSLock                                            ObjC    Foundation
+       1         96      96.0   std::__shared_ptr_emplace<MADServiceConnection>   C++     CoreAudio
+       1         96      96.0   std::__shared_ptr_emplace<std::recursive_mutex>   C++     AudioSession
+       5         80      16.0   NSMutableDictionary.cow (struct __cow_state_t)    C       CoreFoundation
+       1         80      80.0   ..__NSXPCInterfaceProxy_AudioAnalytics.ServerProtocol  ObjC    Foundation
+       1         80      80.0   NSBundle                                          ObjC    Foundation
+       1         80      80.0   NSPointerArray                                    ObjC    Foundation
+       1         80      80.0   _NSBPlistMappedData                               ObjC    Foundation
+       1         80      80.0   _ProcessInfo                                      Swift   Foundation
+       2         64      32.0   Closure context                                   Swift   <unknown>
+       2         64      32.0   NSMapTable (Key Storage)                          C       Foundation
+       2         64      32.0   NSMapTable (Weak Value Storage)                   C       Foundation
+       2         64      32.0   _NSXPCConnectionExpectedReplies                   ObjC    Foundation
+       2         64      32.0   std::__shared_ptr_emplace<caulk::mach::unfair_lock>  C++     caulk
+       1         64      64.0   HALB_SharedBuffer                                 C++     CoreAudio
+       1         64      64.0   HALC_ProxySystem                                  C++     CoreAudio
+       1         64      64.0   OS_os_workgroup                                   ObjC    libdispatch.dylib
+       1         64      64.0   Swift._ContiguousArrayStorage<Swift.Array<Swift.UInt8>>  Swift   libswiftCore.dylib
+       1         64      64.0   _CFPFactory                                       CFType  CoreFoundation
+       1         64      64.0   _CFXPreferencesHandle                             ObjC    CoreFoundation
+       1         64      64.0   _NSMainThread                                     ObjC    Foundation
+       1         64      64.0   __NSBundleTables                                  ObjC    Foundation
+       1         64      64.0   caulk::mach::os_workgroup_managed                 C++     caulk
+       1         64      64.0   std::__shared_ptr_emplace<avas::client::CacheManager>  C++     AudioSession
+       1         64      64.0   std::__shared_ptr_emplace<avas::client::NotificationStateManager>  C++     AudioSession
+       1         64      64.0   std::__shared_ptr_emplace<std::unordered_map<unsigned int, HALC_ShellObjectReleaser<HALC_ShellDevice>>>  C++     CoreAudio
+       3         48      16.0   NSArray.cow (struct __cow_state_t)                C       CoreFoundation
+       1         48      48.0   CAReporter                                        ObjC    libAudioStatistics.dylib
+       1         48      48.0   CFNotificationCenter                              CFType  CoreFoundation
+       1         48      48.0   CFSet                                             ObjC    CoreFoundation
+       1         48      48.0   NSAutoreleasePool                                 ObjC    Foundation
+       1         48      48.0   ReporterData                                      Swift   AudioAnalytics
+       1         48      48.0   TokenBucket                                       Swift   AudioAnalytics
+       1         48      48.0   XPCServerProxy                                    Swift   AudioAnalytics
+       1         48      48.0   std::__shared_ptr_emplace<AMCP::Log::AMCP_Scope_Registry>  C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<AMCP::Log::Scope>       C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<MTDFilter>              C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<caulk::details::lifetime_guard_base<caulk::alloc::page_cache_monitor>::control_block>  C++     caulk
+       1         48      48.0   std::__shared_ptr_emplace<std::vector<HALCFPlugIn*>>  C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<std::vector<HALC_ProxyNotifications::Listener>>  C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<std::vector<HALC_ProxyObjectMap::ObjectInfo>>  C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<std::vector<HALC_ShellObjectMap::ObjectInfo>>  C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<std::vector<HALObjectMap_Statics::ObjectInfo>>  C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<std::vector<HALPlugIn*>>  C++     CoreAudio
+       1         48      48.0   std::__shared_ptr_emplace<std::vector<HALPlugInManagement::MatchingInfo*>>  C++     CoreAudio
+       1         48      48.0   xpc_string_t                                      ObjC    libxpc.dylib
+       1         32      32.0   NSFileManager                                     ObjC    Foundation
+       1         32      32.0   NSNotificationCenter                              ObjC    Foundation
+       1         32      32.0   NSPointerArray (Object Storage)                   C       Foundation
+       1         32      32.0   RateLimiter                                       Swift   AudioAnalytics
+       1         32      32.0   ReporterIDGenerator                               Swift   AudioAnalytics
+       1         32      32.0   Swift weak reference storage                      C       libswiftCore.dylib
+       1         32      32.0   Swift.SwiftDeferredNSArray                        Swift   libswiftCore.dylib
+       1         32      32.0   std::__function::__func<avas::client::SessionCore::createSessionInServer()::$_0, void ()>  C++     AudioSession
+       1         32      32.0   std::__shared_ptr_emplace<HAL::Client::Listener_List>  C++     CoreAudio
+       1         32      32.0   std::__shared_ptr_emplace<MTDClientPropertyListeners>  C++     CoreAudio
+       1         32      32.0   std::__shared_ptr_emplace<daw::audio_host_macos::RecordingSpoolIo>  C++     daw-audio-host-macos
+       1         32      32.0   std::__shared_ptr_pointer<avas::client::SessionCoreLegacy_macOS*, std::shared_ptr<avas::client::SessionCoreLegacy_macOS>::__shared_ptr_default_delete<avas::client::SessionCoreLegacy_macOS, avas::client::SessionCoreLegacy_macOS>>  C++     AudioSession
+       1         32      32.0   std::__shared_ptr_pointer<avas::client::XPCConnection*, std::shared_ptr<avas::client::XPCConnection>::__shared_ptr_default_delete<avas::client::XPCConnection, avas::client::XPCConnection>>  C++     AudioSession
+       1         16      16.0   AVAudioSession                                    ObjC    AudioSession
+       1         16      16.0   AVAudioSession._impl (malloc)                     C       AudioSession
+       1         16      16.0   AVAudioSessionCallbackDispatcher                  ObjC    AudioSession
+       1         16      16.0   AudioAnalyticsReporter                            ObjC    AudioAnalytics
+       1         16      16.0   HALDefaultDeviceProperty                          C++     CoreAudio
+       1         16      16.0   HALDeviceList                                     C++     CoreAudio
+       1         16      16.0   HALRunLoopProperty                                C++     CoreAudio
+       1         16      16.0   NSMutableArray.cow (struct __cow_state_t)         C       CoreFoundation
+       1         16      16.0   NSSet                                             ObjC    CoreFoundation
+       1         16      16.0   _NSFileManagerBridge                              Swift   Foundation
+       1         16      16.0   xpc_string_t (Storage)                            C       libxpc.dylib
+

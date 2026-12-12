@@ -1,0 +1,57 @@
+profile 41.7 s sampled, 92614 samples
+-- self time by area
+ 52.6%  21935 ms (program)
+ 32.7%  13640 ms (idle)
+  6.1%   2554 ms index-BYGxYisE.js
+  3.8%   1594 ms solid-BKbDkvEC.js
+  3.4%   1413 ms (garbage collector)
+  0.7%    280 ms (native)
+  0.5%    220 ms src-CZJsWWZk.js
+  0.2%    102 ms preload.js
+  0.0%      2 ms clip-fades-uq6CNPg3.js
+-- inclusive time by function (app/library frames, excluding (root)/(program)/(idle))
+  9.9%   4141 ms On solid-BKbDkvEC.js:1
+  9.9%   4139 ms flush solid-BKbDkvEC.js:1
+  8.4%   3491 ms In solid-BKbDkvEC.js:1
+  8.3%   3479 ms A._e solid-BKbDkvEC.js:1
+  8.2%   3416 ms F solid-BKbDkvEC.js:1
+  2.9%   1217 ms get panels index-BYGxYisE.js:10
+  2.9%   1217 ms get panels index-BYGxYisE.js:46
+  2.9%   1196 ms Ha index-BYGxYisE.js:46
+  2.1%    866 ms B solid-BKbDkvEC.js:1
+  2.0%    819 ms get index-BYGxYisE.js:2
+  1.8%    756 ms H.playhead index-BYGxYisE.js:10
+  1.7%    715 ms get data index-BYGxYisE.js:6
+  1.4%    597 ms kn solid-BKbDkvEC.js:1
+  1.4%    588 ms get selectedFXTarget index-BYGxYisE.js:10
+  1.4%    584 ms ki solid-BKbDkvEC.js:1
+  1.4%    582 ms cc solid-BKbDkvEC.js:1
+  1.4%    582 ms lc solid-BKbDkvEC.js:1
+  1.3%    546 ms get solid-BKbDkvEC.js:1
+  1.2%    517 ms run solid-BKbDkvEC.js:1
+  1.0%    406 ms get empty index-BYGxYisE.js:10
+  0.9%    356 ms get isLoadingError index-BYGxYisE.js:3
+  0.8%    326 ms get projectId index-BYGxYisE.js:10
+-- self time by function
+ 52.6%  21935 ms (program)
+ 32.7%  13640 ms (idle)
+  3.4%   1413 ms (garbage collector)
+  1.8%    745 ms H.playhead index-BYGxYisE.js:10
+  0.9%    386 ms B solid-BKbDkvEC.js:1
+  0.4%    161 ms Ha index-BYGxYisE.js:46
+  0.4%    146 ms ls solid-BKbDkvEC.js:1
+  0.3%    121 ms Yn solid-BKbDkvEC.js:1
+  0.3%    115 ms get solid-BKbDkvEC.js:1
+  0.3%    113 ms Rr solid-BKbDkvEC.js:1
+  0.3%    110 ms get isPending index-BYGxYisE.js:3
+  0.3%    108 ms $r solid-BKbDkvEC.js:1
+  0.2%     97 ms n preload.js:55
+  0.2%     94 ms get isLoadingError index-BYGxYisE.js:3
+  0.2%     94 ms I9e index-BYGxYisE.js:10
+  0.2%     93 ms setProperty (native):0
+  0.2%     81 ms (anon) index-BYGxYisE.js:10
+  0.2%     81 ms F solid-BKbDkvEC.js:1
+  0.2%     63 ms get transport index-BYGxYisE.js:10
+  0.1%     57 ms (anon) index-BYGxYisE.js:3
+  0.1%     52 ms hi solid-BKbDkvEC.js:1
+  0.1%     51 ms (anon) (native):0

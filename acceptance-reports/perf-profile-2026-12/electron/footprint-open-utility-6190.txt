@@ -1,0 +1,41 @@
+======================================================================
+Crossplat DAW Helper [6190]: 64-bit    Footprint: 8737 KB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+4176 KB        0 B          0 B        544    App-Specific Tag 14
+ 928 KB     128 KB          0 B       1020    __DATA
+ 641 KB        0 B          0 B          1    page table
+ 640 KB        0 B          0 B         10    Malloc Metadata
+ 568 KB        0 B          0 B        998    __DATA_DIRTY
+ 464 KB        0 B          0 B         28    Stack
+ 320 KB        0 B          0 B          5    Malloc Small
+ 224 KB        0 B          0 B         11    Untagged
+ 192 KB        0 B          0 B          1    Dispatch Continuations
+  99 KB        0 B          0 B       2721    unused dyld shared cache area
+  96 KB        0 B          0 B          1    Malloc Tiny
+  96 KB        0 B          0 B          4    __TPRO_CONST
+  80 KB        0 B          0 B          2    App-Specific Tag 2
+  66 KB        0 B          0 B        530    __AUTH
+  64 KB        0 B          0 B          4    Mach Message
+  36 KB        0 B          0 B          1    __OBJC_RW
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    Activity Tracing
+    0 B      29 MB          0 B       1152    __TEXT
+    0 B    1248 KB          0 B          7    __LINKEDIT
+    0 B    1040 KB          0 B       1065    __DATA_CONST
+    0 B     432 KB          0 B         11    mapped file
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1054    __AUTH_CONST
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    PROTECTED_MEMORY
+    ---        ---          ---        ---    ---
+8737 KB      32 MB          0 B       9179    TOTAL
+
+Auxiliary data:
+    phys_footprint: 8737 KB
+    phys_footprint_peak: 8801 KB
+

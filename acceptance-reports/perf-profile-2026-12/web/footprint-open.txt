@@ -1,0 +1,46 @@
+======================================================================
+chrome-headless-shell [5748]: 64-bit    Footprint: 253 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  95 MB        0 B        99 MB       3177    App-Specific Tag 14
+  88 MB        0 B        12 MB      12160    App-Specific Tag 16
+  63 MB        0 B          0 B        290    Untagged
+1383 KB     336 KB          0 B       1007    __DATA
+1362 KB        0 B          0 B          1    page table
+1008 KB        0 B          0 B         48    Stack
+ 645 KB        0 B          0 B        992    __DATA_DIRTY
+ 608 KB        0 B          0 B         10    Malloc Metadata
+ 288 KB        0 B          0 B          1    Dispatch Continuations
+ 240 KB        0 B          0 B          3    Malloc Small
+ 224 KB        0 B          0 B          8    Mach Message
+ 128 KB    8784 KB          0 B         13    mapped file
+ 122 KB        0 B          0 B       2700    unused dyld shared cache area
+ 118 KB        0 B          0 B        521    __AUTH
+  96 KB        0 B          0 B          1    Malloc Tiny
+  80 KB        0 B          0 B          3    App-Specific Tag 2
+  80 KB        0 B          0 B          4    __TPRO_CONST
+  36 KB        0 B          0 B          1    __OBJC_RW
+  32 KB        0 B          0 B          1    Activity Tracing
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    PROTECTED_MEMORY
+  16 KB        0 B          0 B          1    Foundation
+  16 KB        0 B          0 B          1    ColorSync
+    0 B        0 B        48 KB          1    App-Specific Tag 1
+    0 B      76 MB          0 B       1138    __TEXT
+    0 B    3904 KB          0 B       1050    __DATA_CONST
+    0 B     176 KB          0 B          3    __LINKEDIT
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          2    CoreServices
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1045    __AUTH_CONST
+    ---        ---          ---        ---    ---
+ 253 MB      89 MB       111 MB      24190    TOTAL
+
+Auxiliary data:
+    phys_footprint: 253 MB
+    phys_footprint_peak: 447 MB
+

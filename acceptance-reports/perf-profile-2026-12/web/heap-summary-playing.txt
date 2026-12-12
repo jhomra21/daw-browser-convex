@@ -1,0 +1,39 @@
+reachable total 84.00 MB, nodes 918789
+-- shallow size by constructor/type
+   36.97 MB      215 native:system / JSArrayBufferData
+   12.49 MB   148385 code
+    8.15 MB      678 native:system / ExternalStringData
+    5.09 MB   192594 closure
+    3.91 MB    93176 object:Object
+    3.08 MB    43977 array
+    1.21 MB   104594 string
+    0.74 MB        1 native:system / CppGCManaged (WasmNativeModule)
+    0.68 MB    17351 object shape:system / Map
+    0.65 MB    10679 native:system / FunctionTemplateInfo
+    0.41 MB     4388 object shape:system / DescriptorArray
+    0.36 MB    15879 native:system / PropertyArray
+    0.26 MB     5738 native:blink::AXObjectCacheImpl::AXDirtyObject
+    0.23 MB    15229 object:Array
+    0.22 MB     4887 object:a
+    0.22 MB     1141 native:system / ArrayList
+    0.22 MB     2175 native:blink::AXNodeObject
+    0.21 MB     3263 object:system / Context / scope @187565
+-- biggest retained (dominator) objects
+   84.00 MB  synthetic:(GC roots)  (shallow 0.00, dominator synthetic:)
+   32.96 MB  native:AudioBuffer  (shallow 0.00, dominator synthetic:(GC roots))
+   32.96 MB  native:blink::HeapVectorBacking<cppgc::internal::BasicMember<blink::DOMTypedArray<float, v8::Floa  (shallow 0.00, dominator native:AudioBuffer)
+   16.48 MB  native:Float32Array  (shallow 0.00, dominator native:blink::HeapVectorBacking<cppgc::internal)
+   16.48 MB  native:Float32Array  (shallow 0.00, dominator native:blink::HeapVectorBacking<cppgc::internal)
+   16.48 MB  native:ArrayBuffer  (shallow 0.00, dominator native:Float32Array)
+   16.48 MB  native:ArrayBuffer  (shallow 0.00, dominator native:Float32Array)
+   16.48 MB  native:system / JSArrayBufferData  (shallow 16.48, dominator native:ArrayBuffer)
+   16.48 MB  native:system / JSArrayBufferData  (shallow 16.48, dominator native:ArrayBuffer)
+    6.17 MB  code:system / Script / http://127.0.0.1:51096/assets/index-B8BIuAQI.js  (shallow 0.00, dominator synthetic:(GC roots))
+    6.05 MB  string:const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/project-archive-Ce8dC8kG.  (shallow 0.00, dominator code:system / Script / http://127.0.0.1:51096)
+    6.05 MB  native:system / ExternalStringData  (shallow 6.05, dominator string:const __vite__mapDeps=(i,m=__vite__mapDe)
+    4.95 MB  object:system / Context / scope @98971  (shallow 0.03, dominator synthetic:(GC roots))
+    3.21 MB  object:Promise  (shallow 0.00, dominator synthetic:(GC roots))
+    3.21 MB  native:system / PromiseReaction  (shallow 0.00, dominator object:Promise)
+    3.18 MB  native:system / PromiseReaction  (shallow 0.00, dominator native:system / PromiseReaction)
+    3.18 MB  native:system / PromiseReaction  (shallow 0.00, dominator native:system / PromiseReaction)
+    3.18 MB  native:system / PromiseReaction  (shallow 0.00, dominator native:system / PromiseReaction)

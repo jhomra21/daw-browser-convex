@@ -1,0 +1,32 @@
+1322 / 3772 busy  Thread_13202911: com.apple.audio.IOThread.client
+    294 daw::audio_core_internal::render_sample_source_range(daw::audio_core_internal::C
+    263 daw::audio_core_internal::resample_source_frame(daw::audio_core_internal::Core c
+    191 daw::audio_core_internal::process_graph(daw::audio_core_internal::Core&, daw_aud
+    136 daw::audio_core_internal::apply_mixer_frame(daw::audio_core_internal::Core&, daw
+    130 (anonymous namespace)::graph_edge_sample(daw::audio_core_internal::Core&, daw::a
+    42 daw::audio_host_macos::NativeMeterObserver::Observe(daw::audio_core::NativeGraph
+322 / 3772 busy  Thread_13202903
+    202 __psynch_cvbroad
+    67 __gettimeofday
+    14 mach_continuous_time
+    5 mach_absolute_time
+    4 _pthread_mutex_droplock
+    4 std::condition_variable::__do_timed_wait(std::unique_lock<std::mutex>&, std::chr
+114 / 3772 busy  Thread_13202910
+    59 __write_nocancel
+    9 __psynch_mutexdrop
+    7 _xzm_xzone_malloc_tiny
+    5 _xzm_malloc_tc
+    3 std::condition_variable::wait(std::unique_lock<std::mutex>&)
+    3 _pthread_mutex_lock_init_slow
+42 / 3772 busy  Thread_13202907
+    12 __write_nocancel
+    5 _platform_memmove
+    4 daw::audio_host_macos::AudioHost::WaitForMeterBatch(std::atomic<bool> const*)
+    3 daw::audio_host_macos::AudioHost::DrainMeterBatch()
+    3 (anonymous namespace)::WriteU32(std::vector<unsigned char>&, unsigned int)
+    2 pthread_mutex_lock
+14 / 3772 busy  Thread_13202672   DispatchQueue_1: com.apple.main-thread  (serial)
+    9 read
+    4 _platform_memmove
+    1 operator new(unsigned long)

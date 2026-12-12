@@ -1,0 +1,50 @@
+reachable total 137.08 MB, nodes 910719
+-- shallow size by constructor/type
+   92.16 MB      501 native:system / JSArrayBufferData
+   12.34 MB   143477 code
+    7.20 MB      626 native:system / ExternalStringData
+    5.41 MB   204707 closure
+    4.08 MB    97475 object:Object
+    3.07 MB    45094 array
+    1.43 MB    98942 string
+    0.70 MB    18200 object shape:system / Map
+    0.48 MB     5073 object shape:system / DescriptorArray
+    0.39 MB    17010 native:system / PropertyArray
+    0.38 MB     8226 object:a
+    0.25 MB    16093 object:Array
+    0.24 MB     3982 native:system / FunctionTemplateInfo
+    0.24 MB     3709 object:system / Context / scope @123423
+    0.24 MB     3709 object:system / Context / scope @122469
+    0.21 MB      660 native:blink::GeometryMapperTransformCache
+    0.20 MB      665 native:blink::ComputedStyleBase::StyleSurroundData
+    0.17 MB     2477 native:blink::ComputedStyle
+-- biggest retained (dominator) objects
+-- array buffer backing stores by owner chain
+   50.67 MB   400 ArrayBuffer < Float32Array < Map
+   32.96 MB     2 native:ArrayBuffer < native:Float32Array < native:AudioBuffer
+    8.52 MB    73 ArrayBuffer < Float32Array
+    0.01 MB     9 ArrayBuffer < Uint32Array
+    0.00 MB     8 ArrayBuffer < Float64Array
+    0.00 MB     1 ArrayBuffer < Uint32Array < native:Modulator
+    0.00 MB     1 ArrayBuffer < Uint8ClampedArray
+    0.00 MB     4 ArrayBuffer < Uint8Array < Map
+    0.00 MB     2 ArrayBuffer < Uint8Array
+    0.00 MB     1 (unowned)
+  137.08 MB  synthetic:(GC roots)  (shallow 0.00, dominator synthetic:)
+   32.96 MB  native:AudioBuffer  (shallow 0.00, dominator synthetic:(GC roots))
+   32.96 MB  native:blink::HeapVectorBacking<cppgc::internal::BasicMember<blink::DOMTypedArray<float, v8::Floa  (shallow 0.00, dominator native:AudioBuffer)
+   16.48 MB  native:Float32Array  (shallow 0.00, dominator native:blink::HeapVectorBacking<cppgc::internal)
+   16.48 MB  native:Float32Array  (shallow 0.00, dominator native:blink::HeapVectorBacking<cppgc::internal)
+   16.48 MB  native:ArrayBuffer  (shallow 0.00, dominator native:Float32Array)
+   16.48 MB  native:ArrayBuffer  (shallow 0.00, dominator native:Float32Array)
+   16.48 MB  native:system / JSArrayBufferData  (shallow 16.48, dominator native:ArrayBuffer)
+   16.48 MB  native:system / JSArrayBufferData  (shallow 16.48, dominator native:ArrayBuffer)
+    6.17 MB  code:system / Script / daw://app/assets/index-BYGxYisE.js  (shallow 0.00, dominator synthetic:(GC roots))
+    6.04 MB  string:const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./project-archive-BpmcHIff.js","  (shallow 0.00, dominator code:system / Script / daw://app/assets/index)
+    6.04 MB  native:system / ExternalStringData  (shallow 6.04, dominator string:const __vite__mapDeps=(i,m=__vite__mapDe)
+    5.33 MB  object:system / Context / scope @72471  (shallow 0.03, dominator synthetic:(GC roots))
+    3.65 MB  object:Promise  (shallow 0.00, dominator synthetic:(GC roots))
+    3.65 MB  native:system / PromiseReaction  (shallow 0.00, dominator object:Promise)
+    3.64 MB  native:system / PromiseReaction  (shallow 0.00, dominator native:system / PromiseReaction)
+    3.63 MB  native:system / PromiseReaction  (shallow 0.00, dominator native:system / PromiseReaction)
+    3.63 MB  native:system / PromiseReaction  (shallow 0.00, dominator native:system / PromiseReaction)

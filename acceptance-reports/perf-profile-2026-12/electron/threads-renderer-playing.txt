@@ -1,0 +1,25 @@
+USER   PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND
+juan  6195   ??   41.9 R    47T   0:00.62   0:12.11 /Users/juan/.t3/worktrees/daw-browser-convex/t3-e95ae3bc-a5a525fa93e3143c/apps/desktop/out/Crossplat DAW-darwin-arm64/Crossplat DAW.app/Contents/Frameworks/Crossplat DAW Helper (Renderer).app/Contents/MacOS/Crossplat DAW Helper (Renderer) --type=renderer --user-data-dir=/private/tmp/dawprof-2GqBZ3 --standard-schemes=daw --secure-schemes=daw --cors-schemes=daw --fetch-schemes=daw --app-path=/Users/juan/.t3/worktrees/daw-browser-convex/t3-e95ae3bc-a5a525fa93e3143c/apps/desktop/out/Crossplat DAW-darwin-arm64/Crossplat DAW.app/Contents/Resources/app.asar --enable-sandbox --allow-file-access-from-files --remote-debugging-port=0 --lang=en-US --num-raster-threads=4 --enable-zero-copy --enable-gpu-memory-buffer-compositor-resources --enable-main-frame-before-activation --renderer-client-id=5 --launch-time-ticks=155320495361 --shared-files --field-trial-handle=1718379636,r,1522508073923971259,932715585700243156,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma,ThrottleResizeIpc --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,15691697842102664233,7238846565176645641,4 --trace-process-track-uuid=3190708990997080739 --daw-total-memory-bytes=19327352832 --daw-app-version=0.1.0 --seatbelt-client=66
+      6195         0.0 S    37T   0:00.00   0:00.00 
+      6195         0.0 S    37T   0:00.00   0:00.00 
+      6195         0.0 S    37T   0:00.00   0:00.00 
+      6195         2.7 S    37T   0:00.08   0:00.94 
+      6195         0.0 S    47T   0:00.00   0:00.00 
+      6195         0.0 S    47T   0:00.00   0:00.00 
+      6195         0.0 S     4T   0:00.00   0:00.00 
+      6195         1.2 S    47T   0:00.22   0:00.14 
+      6195         0.6 S    37T   0:00.05   0:00.45 
+      6195         2.4 S    47T   0:00.14   0:00.52 
+      6195         0.0 S    37T   0:00.00   0:00.00 
+      6195         0.5 S    37T   0:00.04   0:00.30 
+      6195         0.5 S    37T   0:00.03   0:00.25 
+      6195         0.4 S    37T   0:00.03   0:00.26 
+      6195         0.4 S    37T   0:00.03   0:00.24 
+      6195         0.3 S    37T   0:00.02   0:00.12 
+      6195         0.1 S    37T   0:00.03   0:00.20 
+      6195         0.0 S    37T   0:00.00   0:00.05 
+      6195         0.0 S    37T   0:00.00   0:00.03 
+      6195         0.0 S    37T   0:00.00   0:00.02 
+      6195         0.0 S    37T   0:00.00   0:00.01 
+      6195         0.0 S    37T   0:00.00   0:00.00 
+      6195         0.9 S    31T   0:00.08   0:00.10 

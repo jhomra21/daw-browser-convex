@@ -1,0 +1,38 @@
+======================================================================
+daw-audio-host-macos [6197]: 64-bit    Footprint: 255 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+ 247 MB        0 B          0 B          6    Malloc Large
+4240 KB        0 B          0 B          6    Malloc Small
+ 864 KB        0 B          0 B         24    Stack
+ 651 KB        0 B          0 B        415    __DATA
+ 593 KB        0 B          0 B          1    page table
+ 592 KB        0 B          0 B          9    Malloc Metadata
+ 502 KB        0 B          0 B        447    __DATA_DIRTY
+ 320 KB        0 B          0 B         11    Untagged
+ 176 KB        0 B          0 B          1    Malloc Tiny
+ 140 KB        0 B          0 B       1358    unused dyld shared cache area
+  48 KB        0 B          0 B          4    __TPRO_CONST
+  47 KB      16 KB          0 B        450    __DATA_CONST
+  36 KB        0 B          0 B          1    __OBJC_RW
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    Malloc Nano
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    Activity Tracing
+ 2088 B        0 B          0 B        198    __AUTH
+    0 B      33 MB          0 B          5    mapped file
+    0 B     768 KB          0 B        526    __TEXT
+    0 B      48 KB          0 B          2    __LINKEDIT
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B        451    __AUTH_CONST
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __OBJC_RO
+    ---        ---          ---        ---    ---
+ 255 MB      34 MB          0 B       3924    TOTAL
+
+Auxiliary data:
+    phys_footprint: 255 MB
+    phys_footprint_peak: 255 MB
+

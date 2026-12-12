@@ -1,0 +1,21 @@
+213 / 4662 busy  Thread_13202436   DispatchQueue_1: com.apple.main-thread  (serial)
+    35 ???
+    10 uv_handle_set_data
+    10 mach_absolute_time
+    10 semaphore_signal_trap
+    8 _kernelrpc_mach_port_extract_member_trap
+    7 _platform_memset
+21 / 4662 busy  Thread_13202505
+    11 __psynch_mutexdrop
+    3 v8::TryCatch::TryCatch(v8::Isolate*)
+    2 mach_absolute_time
+    1 voucher_mach_msg_fill_aux
+    1 _pthread_mutex_firstfit_lock_slow
+    1 kdebug_trace
+18 / 4662 busy  Thread_13202469: ThreadPoolForegroundWorker
+    4 _v8_internal_Node_Print(void*)
+    2 cppgc::internal::WriteBarrier::DijkstraMarkingBarrierRangeSlow(cppgc::HeapHandle
+    2 v8::internal::compiler::CompilationDependencies::PrepareInstall()
+    1 node::PerIsolatePlatformData::DeleteFromScheduledTasks(node::DelayedTask*)
+    1 _platform_memmove
+    1 ares_dns_rr_get_ttl

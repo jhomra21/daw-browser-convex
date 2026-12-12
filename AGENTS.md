@@ -143,6 +143,7 @@ Solid rules: `AGENTS-solid.md`
 ## Development Workflow
 - Build with `bun run build`
 - Run tests with `bun run test <paths>`, which passes `--conditions=browser`. A bare `bun test` resolves Solid's server build and many suites fail; bunfig.toml cannot set export conditions, so call `bun --conditions=browser test <paths>` when not going through the script.
+- Run `bun run ci` before opening or merging a PR. It runs lint, typecheck, the wasm build, the tests per directory (browser tests excluded) and the native core tests, stops at the first failure, and prints each step's wall time. Needs CMake and Emscripten on PATH.
 
 ### Consumer-shaped APIs
 If a helper or component has one real consumer, shape its API around that call site instead of making it look generically reusable.

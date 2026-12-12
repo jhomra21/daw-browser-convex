@@ -25,6 +25,7 @@ import { type PortableStartResult, type PortableSessionFault, initialPositionSeg
 import type { SessionLifecycle } from "~/lib/portable-playback-session"
 import type { PlaybackSeek } from "~/lib/portable-playback-seek"
 import { isPlaybackCancellation, plainEngineFaultText } from "~/lib/engine-fault-text"
+import { perfMark } from "~/lib/perf-marks"
 
 const audioOutputNotReady = "Playback is unavailable: the browser audio output is not ready."
 
@@ -340,6 +341,7 @@ const commitRuntime = (runtime: PreparedRuntime, runTransport: boolean) => {
     playback.activeSourceSequence = runtime.prepared.sources.length === 0
       ? 0
       : runtime.prepared.sources[runtime.prepared.sources.length - 1]?.sequence ?? 0
+    perfMark("daw:ready-to-play")
   }
 
 const startAttempt = async (

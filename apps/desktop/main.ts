@@ -252,7 +252,7 @@ const registerIpc = (pluginCatalog: ReturnType<typeof createPluginCatalogOwner>)
     allowed: (event) => audio.allowed(event) && event.senderFrame === event.sender.mainFrame,
   })
   offlineRender.register({ ipcMain, allowed: audio.allowed, pluginCatalog, hostPath: audio.hostPath })
-  registerNativeAudioSessionIpc({ ipcMain, audio, rendererSession, pluginCatalog, recordingSessionOwner, ae08Evidence, ae08WorkerEnvironment })
+  registerNativeAudioSessionIpc({ ipcMain, audio, rendererSession, pluginCatalog, recordingSessionOwner, ae08Evidence, ae08WorkerEnvironment, reportStage: createBenchmarkStartupReporter() })
   registerPluginCatalogIpc({
     ipcMain,
     catalog: pluginCatalog,

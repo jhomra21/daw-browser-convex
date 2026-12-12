@@ -305,6 +305,8 @@ export type DesktopAudioLifecycle = {
 type DesktopBridge = {
   appVersion?: string
   benchmarkSabRecording?: boolean
+  // True when the app was launched with DAW_BENCHMARK_STARTUP_TRACE=1; the renderer then records product timing marks.
+  benchmarkMarks?: boolean
   /**
    * Present only when the app was launched with DAW_AE08_EXTERNAL_NATIVE_SESSION=1 (the acceptance runner owns the native
    * session) or DAW_AE08_EVIDENCE_DIR (`mark` logs one renderer mark of the edit-to-publish path).

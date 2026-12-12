@@ -135,7 +135,8 @@ export const installBenchmarkWindowTelemetry = (input: {
 
 export const createBenchmarkStartupReporter = () => (
   stage: Parameters<typeof benchmarkStartupStage>[1],
-) => benchmarkStartupStage(desktopEnv.benchmarkStartupTrace(), stage, console.error)
+  epochMs?: number,
+) => benchmarkStartupStage(desktopEnv.benchmarkStartupTrace(), stage, console.error, epochMs)
 
 export const createBenchmarkRecordingTelemetry = (
   enabled = desktopEnv.benchmarkHeartbeat(),

@@ -1,4 +1,5 @@
-import { createMemo, createSignal, type Component, For, Show, onCleanup } from 'solid-js'
+import { createMemo, createSignal, type Component, For, Show, onCleanup, onSettled } from 'solid-js'
+import { perfMark } from '~/lib/perf-marks'
 import { ARRANGEMENT_OVERVIEW_HEIGHT, RULER_HEIGHT, gridStepSec, quantizeSecToGrid } from '~/lib/timeline-utils'
 import { formatBarsBeatsSixteenths } from '~/lib/musical-time-format'
 import { nudgeLoopRegion, resizeLoopRegionEnd, stepPlayheadSec } from '~/lib/timeline-keyboard-navigation'
@@ -41,6 +42,8 @@ const formatTimeInterval = (seconds: number) => {
 }
 
 const TimelineRuler: Component<TimelineRulerProps> = (props) => {
+  onSettled(() => { perfMark('daw:editor-interactive') })
+
   const intervals = createMemo(() => selectTimelineGridIntervals(
     props.pixelsPerSecond,
     props.bpm,

@@ -339,6 +339,7 @@ ipcRenderer.on(hostRequestChannel, (_event, message) => {
 const desktopBridge = {
   appVersion: process.argv.find((argument) => argument.startsWith("--daw-app-version="))?.split("=")[1],
   benchmarkSabRecording: desktopEnv.benchmarkSabRecording(),
+  benchmarkMarks: desktopEnv.benchmarkStartupTraceEnabled(),
   acceptance: desktopEnv.ae08ExternalNativeSession() || desktopEnv.ae08EvidenceDirectory()
     ? {
       externalNativeSession: desktopEnv.ae08ExternalNativeSession(),

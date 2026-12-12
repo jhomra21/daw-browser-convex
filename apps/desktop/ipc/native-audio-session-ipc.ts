@@ -67,8 +67,10 @@ export const registerNativeAudioSessionIpc = (options: {
   recordingSessionOwner: ReturnType<typeof createRecordingSessionOwner>
   ae08Evidence: ReturnType<typeof createAe08Evidence>
   ae08WorkerEnvironment: NodeJS.ProcessEnv
+  // Benchmark reporter: the stage is logged only when DAW_BENCHMARK_STARTUP_TRACE=1.
+  reportStage: (stage: "session-committed", epochMs: number) => void
 }) => {
-  const { ipcMain, audio, rendererSession, pluginCatalog, recordingSessionOwner, ae08Evidence, ae08WorkerEnvironment } = options
+  const { ipcMain, audio, rendererSession, pluginCatalog, recordingSessionOwner, ae08Evidence, ae08WorkerEnvironment, reportStage } = options
 
   ipcMain.handle(lifecycleChannel, (event) => {
     if (!audio.allowed(event)) return { state: "failed" as const, powerGeneration: audio.lifecycle.powerGeneration }
@@ -749,6 +751,7 @@ export const registerNativeAudioSessionIpc = (options: {
       audio.transactions.delete(envelope.data.transactionToken)
       audio.bindings.commit(envelope.data.transactionToken)
       audio.ledger.published()
+      reportStage("session-committed", Date.now())
 
       return { ok: true as const }
     } catch (error) {

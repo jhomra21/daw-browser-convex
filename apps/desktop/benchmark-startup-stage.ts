@@ -1,9 +1,11 @@
 export const benchmarkStartupStage = (
   enabled: string | undefined,
-  stage: "before-native-helper" | "after-native-helper" | "before-socket" | "after-socket" | "window-created" | "window-loaded" | "unexpected-window-loaded",
+  stage: "before-native-helper" | "after-native-helper" | "before-socket" | "after-socket" | "window-created" | "window-loaded" | "unexpected-window-loaded" | "session-committed",
   log: (line: string) => void,
+  // Wall-clock stamp for stages the harness lines up with renderer marks (performance.timeOrigin + mark time).
+  epochMs?: number,
 ) => {
-  if (enabled === "1") log(`[benchmark-startup] ${stage}`)
+  if (enabled === "1") log(epochMs === undefined ? `[benchmark-startup] ${stage}` : `[benchmark-startup] ${stage} epochMs=${epochMs}`)
 }
 
 export const benchmarkLoadFailure = (

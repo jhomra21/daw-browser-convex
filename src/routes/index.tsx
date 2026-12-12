@@ -7,6 +7,7 @@ import { publishLocationSearchParams, readLocationSearchParam, subscribeLocation
 import { markLocalProjectOpened } from '~/lib/local-project-db'
 import { useSessionQuery } from '~/lib/session'
 import { useDashboardRouteParam } from '~/hooks/useDashboardRouteParam'
+import { perfMark } from '~/lib/perf-marks'
 
 export const Route = createFileRoute('/')({
   component: Index,
@@ -29,11 +30,13 @@ function Index() {
     }
 
     syncLocationState()
+    perfMark('daw:landing-ready')
 
     return subscribeLocationSearch(syncLocationState)
   })
 
   const openProject = (nextProjectId: string) => {
+    perfMark('daw:project-open-start')
     publishLocationSearchParams([
       { name: 'projectId', value: nextProjectId },
       { name: 'roomId', value: null },

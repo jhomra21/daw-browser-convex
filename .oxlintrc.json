@@ -23,6 +23,7 @@
     }
   ],
   "ignorePatterns": [
+    "acceptance-reports/**",
     ".agent/**",
     ".agents/**",
     ".claude/**",

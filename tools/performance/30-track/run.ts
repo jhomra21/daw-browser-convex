@@ -56,6 +56,7 @@ import { desktopDiagnosticsSchemaV2, desktopHostStatusSchemaV1, desktopTransport
 import { projectSnapshotSchemaV2 } from "@daw-browser/control"
 
 import { createCommandTimings } from "../command-timings"
+import { createElectronBaselineProbe } from "../baseline/electron-probe"
 
 const commandTimings = createCommandTimings(Bun.argv.includes("--command-timings"))
 const browserCommand = (session: string, args: readonly string[]) => invokeBrowserCommand(session, args, commandTimings)
@@ -690,11 +691,13 @@ const runElectronBenchmark = async (
     app.stderr?.on("data", (chunk: Buffer) => { appOutput += chunk.toString().slice(-4_000) })
 
     if (!app.pid) throw new Error("Packaged Electron launch did not return a process ID.")
+    const baselineProbe = process.env.DAW_PERF_BASELINE_OUT ? createElectronBaselineProbe(process.env.DAW_PERF_BASELINE_OUT, app.pid) : undefined
 
     const cdp = await waitForCdp(profile, app.pid, executablePath).catch((error) => {
       throw new Error(`${error instanceof Error ? error.message : String(error)}; packaged app output: ${appOutput.slice(-4_000)}`)
     })
 
+    baselineProbe?.mark("cdpReady")
     await browserCommand(session, ["connect", cdp.websocketUrl])
     browserAttached = true
     const cdpUrl = new URL(cdp.websocketUrl)
@@ -724,6 +727,7 @@ const runElectronBenchmark = async (
     await browserCommand(session, ["eval", "(()=>{const button=[...document.querySelectorAll('button')].find((element)=>element.textContent?.trim()==='New project');if(!button)throw new Error('Accessible New project button is missing.');button.click()})()"])
     await waitForBrowserValue(session, "location.search.includes('projectId=') && document.querySelector('[data-timeline-ruler=\"1\"]') !== null ? location.search : null", 60_000)
     await waitForBrowserValue(session, "window.__thirtyTrackBenchmark.state().saveStatus", 30_000)
+    baselineProbe?.mark("editorInteractive")
     const starterProjectId = new URL(await browserCommand(session, ["get", "url"])).searchParams.get("projectId")
 
     if (!starterProjectId) throw new Error("Starter local project ID was not mounted.")
@@ -821,6 +825,7 @@ const runElectronBenchmark = async (
     for (let index = 0; index < 4; index += 1) { await scroll("top", 0); await scroll("bottom", 1000); await scroll("top", 1000) }
 
     await browserCommand(session, ["eval", "window.__thirtyTrackBenchmark.finishPhase();window.__thirtyTrackBenchmark.startPhase('playback',{activation:'agent-browser-role-click',minimumActivityDurationMs:10000,zoomPairs:5,verticalSweeps:5,pacingMs:1000})"])
+    await baselineProbe?.snapshot("afterOpen")
     stage = "diagnostics-before-playback"
     const beforePlayback = commandData(desktopDiagnosticsSchemaV2, await commandJson(root, profile, ["host", "diagnostics-v2"]))
     report({ ...progress, stage, host: { ...progress.host, beforePlayback } })
@@ -892,6 +897,7 @@ const runElectronBenchmark = async (
       if (height !== null) maxTier2MeterHeight = Math.max(maxTier2MeterHeight ?? 0, height)
     }
 
+    await baselineProbe?.hold(Number(process.env.DAW_PERF_BASELINE_PLAY_SECONDS ?? "60"))
     stage = "transport-playing"
     const playing = commandData(desktopTransportStatusSchemaV1, await commandJson(root, profile, ["host", "transport-status"]))
     const duringPlayback = await processMetrics(app.pid ?? 0)

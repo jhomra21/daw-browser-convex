@@ -1,0 +1,70 @@
+{
+  "startupMs": {},
+  "windowSeconds": 30.000514416999994,
+  "snapshots": {
+    "afterOpen": {
+      "processCount": 5,
+      "totalRssMb": 1086.953125,
+      "totalCpuPercent": 0,
+      "byType": {
+        "Crossplat-DAW": {
+          "count": 1,
+          "rssMb": 240.484375,
+          "cpuPercent": 0
+        },
+        "daw-audio-host-macos": {
+          "count": 1,
+          "rssMb": 277.59375,
+          "cpuPercent": 0
+        },
+        "renderer": {
+          "count": 1,
+          "rssMb": 427.046875,
+          "cpuPercent": 0
+        },
+        "utility": {
+          "count": 1,
+          "rssMb": 51.765625,
+          "cpuPercent": 0
+        },
+        "gpu-process": {
+          "count": 1,
+          "rssMb": 90.0625,
+          "cpuPercent": 0
+        }
+      }
+    },
+    "playing": {
+      "processCount": 6,
+      "totalRssMb": 1482.140625,
+      "totalCpuPercent": 96.33168151151307,
+      "byType": {
+        "Crossplat-DAW": {
+          "count": 1,
+          "rssMb": 185.90625,
+          "cpuPercent": 8.133193871560275
+        },
+        "utility": {
+          "count": 2,
+          "rssMb": 165.6875,
+          "cpuPercent": 0.06666552353737927
+        },
+        "daw-audio-host-macos": {
+          "count": 1,
+          "rssMb": 290.359375,
+          "cpuPercent": 23.799591902844405
+        },
+        "renderer": {
+          "count": 1,
+          "rssMb": 750.65625,
+          "cpuPercent": 57.865674430445225
+        },
+        "gpu-process": {
+          "count": 1,
+          "rssMb": 89.53125,
+          "cpuPercent": 6.4665557831257905
+        }
+      }
+    }
+  }
+}

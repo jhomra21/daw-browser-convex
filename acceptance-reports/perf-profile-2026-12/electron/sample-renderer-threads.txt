@@ -1,0 +1,28 @@
+3176 / 3312 busy  Thread_13202596   DispatchQueue_1: com.apple.main-thread  (serial)
+    649 ???
+    255 v8::Value::BooleanValue(v8::Isolate*) const
+    173 v8::BigInt::NewFromUnsigned(v8::Isolate*, unsigned long long)
+    162 ares_llist_node_next
+    158 cppgc::internal::ExplicitManagementImpl::FreeUnreferencedObject(cppgc::HeapHandl
+    154 v8::internal::StrongRootAllocatorBase::deallocate_impl(unsigned long*, unsigned 
+188 / 3311 busy  Thread_13202634: ThreadPoolForegroundWorker
+    19 v8::External::New(v8::Isolate*, void*, unsigned short)
+    14 v8::Object::SetIntegrityLevel(v8::Local<v8::Context>, v8::IntegrityLevel)
+    8 v8::TryCatch::SetCaptureMessage(bool)
+    7 v8::String::MakeExternal(v8::String::ExternalOneByteStringResource*)
+    7 v8::internal::StrongRootAllocatorBase::StrongRootAllocatorBase(v8::internal::Loc
+    7 cppgc::internal::ExplicitManagementImpl::FreeUnreferencedObject(cppgc::HeapHandl
+110 / 3312 busy  Thread_13202641: Compositor
+    8 v8::internal::compiler::CompilationDependencies::PrepareInstall()
+    8 _platform_memmove
+    8 v8::String::NewExternalTwoByte(v8::Isolate*, v8::String::ExternalStringResource*
+    5 v8::ArrayBuffer::SetDetachKey(v8::Local<v8::Value>)
+    5 cxxbridge1$string$capacity
+    4 v8::Object::SetLazyDataProperty(v8::Local<v8::Context>, v8::Local<v8::Name>, voi
+80 / 3312 busy  Thread_13202639: ThreadPoolForegroundWorker
+    8 v8::Object::SetIntegrityLevel(v8::Local<v8::Context>, v8::IntegrityLevel)
+    7 v8::internal::StrongRootAllocatorBase::StrongRootAllocatorBase(v8::internal::Loc
+    6 v8::Object::GetIdentityHash()
+    5 cppgc::internal::PrefinalizerRegistration::PrefinalizerRegistration(void*, bool 
+    4 v8::String::MakeExternal(v8::String::ExternalOneByteStringResource*)
+    4 uv_os_environ

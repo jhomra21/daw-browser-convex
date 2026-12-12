@@ -1,0 +1,49 @@
+======================================================================
+Crossplat DAW Helper [6189]: 64-bit    Footprint: 498 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+ 332 MB        0 B          0 B        132    IOSurface
+ 127 MB        0 B        64 MB         68    Owned physical footprint (unmapped) (graphics)
+  17 MB        0 B       144 KB        830    App-Specific Tag 14
+  10 MB        0 B        32 MB        344    IOAccelerator (graphics)
+3072 KB        0 B      3072 KB         48    Owned physical footprint (unmapped)
+1728 KB        0 B          0 B         40    Stack
+1232 KB        0 B          0 B         42    Untagged
+1220 KB      96 KB          0 B       1022    __DATA
+ 960 KB        0 B          0 B         12    Malloc Metadata
+ 945 KB        0 B          0 B          1    page table
+ 880 KB        0 B          0 B          5    Malloc Small
+ 665 KB        0 B          0 B        999    __DATA_DIRTY
+ 224 KB        0 B          0 B          1    Dispatch Continuations
+ 192 KB    5264 KB          0 B         13    mapped file
+ 160 KB        0 B          0 B          4    IOAccelerator
+ 152 KB        0 B          0 B       2721    unused dyld shared cache area
+ 120 KB        0 B          0 B        532    __AUTH
+  96 KB        0 B          0 B          1    Malloc Tiny
+  96 KB        0 B          0 B          2    CoreServices
+  96 KB        0 B          0 B          3    Mach Message
+  96 KB        0 B          0 B          4    __TPRO_CONST
+  80 KB        0 B          0 B          9    IOKit
+  36 KB        0 B          0 B          1    __OBJC_RW
+  32 KB        0 B          0 B          2    ColorSync
+  16 KB        0 B          0 B          1    Activity Tracing
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    CoreGraphics
+    0 B      34 MB          0 B       1154    __TEXT
+    0 B    1472 KB          0 B       1067    __DATA_CONST
+    0 B    1264 KB          0 B          7    __LINKEDIT
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    PROTECTED_MEMORY
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1056    __AUTH_CONST
+    ---        ---          ---        ---    ---
+ 498 MB      42 MB        99 MB      10130    TOTAL
+
+Auxiliary data:
+    phys_footprint: 498 MB
+    phys_footprint_peak: 741 MB
+

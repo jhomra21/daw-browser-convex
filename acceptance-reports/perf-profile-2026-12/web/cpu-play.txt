@@ -1,0 +1,46 @@
+profile 43.8 s sampled, 69444 samples
+-- self time by area
+ 64.8%  28371 ms (idle)
+ 26.8%  11750 ms (program)
+  3.3%   1437 ms npm:@solidjs/signals
+  1.5%    668 ms (garbage collector)
+  0.7%    294 ms src/components/timeline
+  0.4%    192 ms npm:@tanstack/solid-query
+  0.3%    150 ms npm:zod
+  0.3%    145 ms src/components/Timeline.tsx
+  0.3%    145 ms src/hooks
+  0.3%    123 ms (native)
+  0.2%     90 ms pkg:shared
+  0.2%     77 ms npm:@solidjs/web
+  0.1%     40 ms src/lib/settled-query.ts
+  0.1%     37 ms npm:@tanstack/query-core
+-- inclusive time by function (app/library frames, excluding (root)/(program)/(idle))
+  6.4%   2813 ms On node_modules/@solidjs/signals/dist/prod/core/scheduler.js:1257
+  6.4%   2812 ms flush node_modules/@solidjs/signals/dist/prod/core/scheduler.js:690
+  5.0%   2208 ms In node_modules/@solidjs/signals/dist/prod/core/heap.js:99
+  5.0%   2207 ms A._e node_modules/@solidjs/signals/dist/prod/core/core.js:22
+  4.9%   2152 ms F node_modules/@solidjs/signals/dist/prod/core/core.js:122
+  2.5%   1085 ms get panels src/components/timeline/timeline-chrome.tsx:47
+  2.5%   1081 ms get panels src/components/Timeline.tsx:2835
+  2.4%   1070 ms Ha src/components/Timeline.tsx:2625
+  2.3%   1001 ms t src/components/timeline/timeline-panels.tsx:164
+  1.7%    746 ms B node_modules/@solidjs/signals/dist/prod/core/core.js:947
+  1.7%    725 ms a src/hooks/useTimelineData.ts:186
+  1.6%    719 ms get node_modules/@solidjs/signals/dist/prod/store/utils.js:749
+  1.5%    649 ms get data src/lib/settled-query.ts:15
+  1.3%    564 ms kn node_modules/@solidjs/signals/dist/prod/core/scheduler.js:1287
+-- self time by function
+ 64.8%  28371 ms (idle)
+ 26.8%  11750 ms (program)
+  1.5%    668 ms (garbage collector)
+  0.8%    352 ms B node_modules/@solidjs/signals/dist/prod/core/core.js:947
+  0.3%    125 ms Yn node_modules/@solidjs/signals/dist/prod/core/graph.js:126
+  0.3%    110 ms ne node_modules/@tanstack/solid-query/build/index.js:1
+  0.2%    108 ms $r node_modules/@solidjs/signals/dist/prod/core/core.js:835
+  0.2%     84 ms Rr node_modules/@solidjs/signals/dist/prod/core/core.js:607
+  0.2%     80 ms Ha src/components/Timeline.tsx:2625
+  0.2%     67 ms get node_modules/@solidjs/signals/dist/prod/store/store.js:1621
+  0.1%     57 ms setProperty (native):0
+  0.1%     57 ms F node_modules/@solidjs/signals/dist/prod/core/core.js:122
+  0.1%     57 ms ls node_modules/@solidjs/signals/dist/prod/store/store.js:1446
+  0.1%     45 ms get transport src/components/timeline/TransportControls.tsx:430

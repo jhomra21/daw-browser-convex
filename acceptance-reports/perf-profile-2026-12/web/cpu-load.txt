@@ -1,0 +1,40 @@
+profile 0.5 s sampled, 1859 samples
+-- self time by area
+ 62.6%    292 ms (idle)
+ 13.2%     62 ms (program)
+  6.4%     30 ms npm:@solidjs/signals
+  2.9%     14 ms perf-runtime.js
+  2.3%     11 ms npm:zod
+  2.1%     10 ms src/hooks
+  1.6%      8 ms (native)
+  1.6%      8 ms src/components/timeline
+  1.2%      6 ms (garbage collector)
+  0.8%      4 ms npm:@tanstack/solid-query
+  0.7%      3 ms npm:@solidjs/web
+  0.6%      3 ms src/components/Timeline.tsx
+-- inclusive time by function (app/library frames, excluding (root)/(program)/(idle))
+ 11.3%     53 ms F node_modules/@solidjs/signals/dist/prod/core/core.js:122
+ 10.2%     48 ms flush node_modules/@solidjs/signals/dist/prod/core/scheduler.js:690
+ 10.2%     48 ms On node_modules/@solidjs/signals/dist/prod/core/scheduler.js:1257
+  7.1%     33 ms In node_modules/@solidjs/signals/dist/prod/core/heap.js:99
+  7.1%     33 ms A._e node_modules/@solidjs/signals/dist/prod/core/core.js:22
+  6.4%     30 ms z node_modules/@solidjs/signals/dist/prod/core/core.js:806
+  5.7%     27 ms B node_modules/@solidjs/signals/dist/prod/core/core.js:947
+  4.6%     22 ms xi node_modules/@solidjs/signals/dist/prod/core/core.js:1313
+  4.6%     21 ms Vc node_modules/solid-js/dist/solid.js:1350
+  4.4%     21 ms Ar node_modules/@solidjs/signals/dist/prod/core/core.js:470
+  4.4%     21 ms G node_modules/@solidjs/signals/dist/prod/signals.js:96
+  4.4%     20 ms Mc node_modules/solid-js/dist/solid.js:960
+-- self time by function
+ 62.6%    292 ms (idle)
+ 13.2%     62 ms (program)
+  1.4%      7 ms B node_modules/@solidjs/signals/dist/prod/core/core.js:947
+  1.2%      6 ms (garbage collector)
+  0.8%      4 ms (anon) perf-runtime.js:0
+  0.7%      3 ms i src/components/timeline/browser/timeline-left-browser.tsx:396
+  0.6%      3 ms e node_modules/@solidjs/signals/dist/prod/core/error.js:26
+  0.6%      3 ms (anon) index-B8BIuAQI.js:0
+  0.5%      2 ms init perf-runtime.js:612
+  0.5%      2 ms focus (native):0
+  0.5%      2 ms c node_modules/zod/v4/core/core.js:50
+  0.4%      2 ms x src/hooks/useTimelineViewport.ts:102

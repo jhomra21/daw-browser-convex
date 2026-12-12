@@ -1,0 +1,29 @@
+USER   PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND
+juan  5748   ??   18.1 R    47T   0:00.89   0:13.11 /Users/juan/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=renderer --headless=old --enable-precise-memory-info --remote-debugging-port=9333 --allow-pre-commit-input --disable-gpu-compositing --lang=en-US --num-raster-threads=4 --enable-zero-copy --enable-gpu-memory-buffer-compositor-resources --enable-main-frame-before-activation --renderer-client-id=4 --launch-time-ticks=155221893302 --shared-files --field-trial-handle=1718379636,r,13073674824970437913,2317172361869087589,262144 --enable-features=DevToolsWebMCPSupport,NetworkService,NetworkServiceInProcess,WebMCPTesting --disable-features=PaintHolding,Translate --variations-seed-version --pseudonymization-salt-handle=1935764596,r,9039125771245916374,11296152529293106971,4 --trace-process-track-uuid=3190708990060038890 --seatbelt-client=54
+      5748         0.0 S    47T   0:00.00   0:00.00 
+      5748         0.0 S    37T   0:00.00   0:00.00 
+      5748         0.0 S    37T   0:00.00   0:00.00 
+      5748         0.0 S    37T   0:00.11   0:01.09 
+      5748         0.0 S    47T   0:00.00   0:00.00 
+      5748         0.0 S    47T   0:00.00   0:00.00 
+      5748         0.0 S     4T   0:00.00   0:00.00 
+      5748         0.0 S    47T   0:00.04   0:00.03 
+      5748         0.0 S    37T   0:00.07   0:00.50 
+      5748         1.0 S    47T   0:00.19   0:00.65 
+      5748         0.0 S    37T   0:00.00   0:00.00 
+      5748         0.0 S    37T   0:00.06   0:00.39 
+      5748         0.0 S    37T   0:00.05   0:00.29 
+      5748         0.0 S    37T   0:00.04   0:00.32 
+      5748         0.0 S    37T   0:00.04   0:00.23 
+      5748         0.0 S    37T   0:00.03   0:00.22 
+      5748         0.0 S    37T   0:00.03   0:00.15 
+      5748         0.0 S    37T   0:00.00   0:00.07 
+      5748         0.0 S    37T   0:00.00   0:00.04 
+      5748         0.0 S    37T   0:00.00   0:00.00 
+      5748         0.0 S    37T   0:00.00   0:00.02 
+      5748         0.0 S     4T   0:00.00   0:00.00 
+      5748         0.0 S    37T   0:00.00   0:00.00 
+      5748         0.0 S    37T   0:00.00   0:00.00 
+      5748         8.3 S    97R   0:00.11   0:05.11 
+      5748         0.3 S    97R   0:00.17   0:00.07 
+      5748         0.8 S    31T   0:00.30   0:00.26 

@@ -1,0 +1,52 @@
+======================================================================
+Crossplat-DAW [6187]: 64-bit    Footprint: 84 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  35 MB        0 B        27 MB      11739    App-Specific Tag 16
+  35 MB        0 B      8608 KB       1232    App-Specific Tag 14
+2814 KB      32 KB          0 B       1037    __DATA
+1976 KB        0 B          0 B       1014    __DATA_DIRTY
+1392 KB        0 B          0 B          4    Malloc Small
+1376 KB        0 B        64 KB        100    Stack
+1314 KB        0 B          0 B          1    page table
+1280 KB        0 B          0 B         59    Untagged
+1104 KB        0 B          0 B         13    Malloc Metadata
+ 608 KB        0 B          0 B          5    CoreUI Image Data
+ 579 KB        0 B          0 B        545    __AUTH
+ 576 KB        0 B        32 KB         35    CoreAnimation
+ 259 KB        0 B          0 B       2747    unused dyld shared cache area
+ 240 KB        0 B          0 B          1    Dispatch Continuations
+ 208 KB      20 MB          0 B         61    mapped file
+ 128 KB        0 B          0 B          4    Mach Message
+ 128 KB        0 B          0 B          1    Accelerate Framework
+  96 KB        0 B          0 B          4    __TPRO_CONST
+  80 KB        0 B          0 B          1    Malloc Tiny
+  64 KB        0 B          0 B          2    IOAccelerator
+  48 KB        0 B          0 B          3    IOKit
+  36 KB        0 B          0 B          1    __OBJC_RW
+  32 KB        0 B          0 B          1    Activity Tracing
+  32 KB        0 B          0 B          2    CoreServices
+  32 KB        0 B          0 B          2    OS Alloc Once
+  32 KB        0 B          0 B          2    CoreGraphics
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          2    IOAccelerator (graphics)
+  16 KB        0 B          0 B          1    CG Image
+  16 KB        0 B          0 B          2    Foundation
+  16 KB        0 B          0 B          1    ColorSync
+    0 B      71 MB          0 B       1171    __TEXT
+    0 B    3120 KB          0 B       1083    __DATA_CONST
+    0 B    1312 KB          0 B          8    __LINKEDIT
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    PROTECTED_MEMORY
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1072    __AUTH_CONST
+    ---        ---          ---        ---    ---
+  84 MB      96 MB        36 MB      21963    TOTAL
+
+Auxiliary data:
+    phys_footprint: 84 MB
+    phys_footprint_peak: 111 MB
+

@@ -1,0 +1,46 @@
+======================================================================
+Crossplat DAW Helper (Renderer) [6195]: 64-bit    Footprint: 256 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+ 137 MB        0 B        12 MB      12282    App-Specific Tag 16
+ 112 MB        0 B        27 MB       2937    App-Specific Tag 14
+1655 KB     320 KB          0 B       1023    __DATA
+1264 KB        0 B          0 B         48    Untagged
+1250 KB        0 B          0 B          1    page table
+ 832 KB        0 B          0 B         46    Stack
+ 645 KB        0 B          0 B        999    __DATA_DIRTY
+ 608 KB        0 B          0 B         10    Malloc Metadata
+ 384 KB        0 B          0 B          3    Malloc Small
+ 224 KB        0 B          0 B          1    Dispatch Continuations
+ 192 KB        0 B          0 B          8    Mach Message
+ 128 KB    9008 KB          0 B         13    mapped file
+ 122 KB        0 B          0 B       2716    unused dyld shared cache area
+ 118 KB        0 B          0 B        530    __AUTH
+  96 KB        0 B          0 B          1    Malloc Tiny
+  96 KB        0 B          0 B          4    __TPRO_CONST
+  80 KB        0 B          0 B          3    App-Specific Tag 2
+  36 KB        0 B          0 B          1    __OBJC_RW
+  16 KB        0 B          0 B          1    Activity Tracing
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    PROTECTED_MEMORY
+  16 KB        0 B          0 B          1    Foundation
+  16 KB        0 B          0 B          1    ColorSync
+    0 B      67 MB          0 B       1154    __TEXT
+    0 B    4272 KB          0 B       1066    __DATA_CONST
+    0 B    1264 KB          0 B          8    __LINKEDIT
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    App-Specific Tag 1
+    0 B        0 B          0 B          2    CoreServices
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1055    __AUTH_CONST
+    ---        ---          ---        ---    ---
+ 256 MB      81 MB        39 MB      23923    TOTAL
+
+Auxiliary data:
+    phys_footprint: 256 MB
+    phys_footprint_peak: 288 MB
+

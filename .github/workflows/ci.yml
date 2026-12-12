@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      # Non-secret placeholder; the test preload (src/test-support/offline-convex-client.ts) keeps tests off the network.
+      VITE_CONVEX_URL: https://ci-placeholder.convex.cloud
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run lint
+
+      # Includes tools/typecheck.ts, which fails only on errors outside tools/tsc-baseline.txt.
+      - run: bun run typecheck
+
+      # The wasm tests in packages/audio-engine read native/build/audio-core-wasm.
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 6.0.3
+      - run: sh native/audio-core/scripts/build-wasm.sh
+
+      # *.browser.test.ts drive a real Chromium through agent-browser, which the runner does not have.
+      - name: Test packages
+        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./packages/
+      - name: Test src/lib
+        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./src/lib/
+      - name: Test src/hooks
+        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./src/hooks/
+      - name: Test src/components
+        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./src/components/
+      - name: Test apps/desktop
+        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./apps/desktop/
+      - name: Test convex
+        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./convex/
+      - name: Test api
+        run: bun --conditions=browser test --path-ignore-patterns='**/*.browser.test.ts' ./api/
+
+      - run: sh native/audio-core/scripts/test-native.sh
